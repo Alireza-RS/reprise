@@ -1,0 +1,775 @@
+// Turns a song written as ABC text into a score model the rest of the app
+// can reason about: every note with its pitch, written position, length and
+// place in the source text; bars, repeats, chord symbols, lyrics, key and
+// tempo; and the order in which the bars are actually played.
+//
+// abcjs does the parsing of the text. The musical interpretation (key
+// signatures, accidentals that last for a bar, ties, tuplets, repeats and
+// endings) is done here, so that the model also carries what abcjs's own
+// playback data drops: rests, chord symbols, lyrics, written bar numbers and
+// quarter-tone accidentals. The unit tests check this interpretation against
+// abcjs's playback data on a set of tunes.
+//
+// This module has no DOM dependency and runs in Node.
+
+import abcjs from 'abcjs';
+import {
+  LETTERS,
+  spelledToMidi,
+  staffStep,
+  type Clef,
+  type Letter,
+  type SpelledNote,
+} from '../music/notes';
+import { keySignature, type Key, type Mode } from '../music/scales';
+import { parseChord, type Chord } from '../music/chords';
+
+/**
+ * Time is counted in whole-number ticks so that triplets and dotted notes
+ * add up exactly. 5040 ticks make a quarter note; a whole note is 20160.
+ */
+export const TICKS_PER_QUARTER = 5040;
+export const TICKS_PER_WHOLE = TICKS_PER_QUARTER * 4;
+
+export interface ScoreNote {
+  /** Position in `Score.notes` (all voices, ordered by voice then time). */
+  id: number;
+  /** 0 is the melody (the first voice of the first staff). */
+  voice: number;
+  /** Sounding pitch as a MIDI number. Fractional for quarter tones. */
+  midi: number;
+  /** The note as written, after the key signature. */
+  spelled: SpelledNote;
+  /** Clef it is read in, and its vertical position there (0 is the bottom line). */
+  clef: Clef;
+  staffStep: number;
+  /** Written onset in ticks from the start of the piece (repeats not unrolled). */
+  startTick: number;
+  /** Sounding length in ticks. Tied notes are merged into one. */
+  durTicks: number;
+  /** Written bar number: 1 for the first full bar, 0 for a pickup bar. */
+  bar: number;
+  /** Onset within its bar, in ticks. */
+  tickInBar: number;
+  /** Character range of this note in the ABC text. */
+  startChar: number;
+  endChar: number;
+  /** Character ranges of the notes tied onto this one. */
+  tiedChars: [number, number][];
+  /** How many notes sound together at this onset in this voice (1 for a single note). */
+  chordSize: number;
+  /** Lyric syllable under the note, first verse. */
+  lyric?: string;
+  /** True when the syllable continues into the next note (a hyphen in print). */
+  lyricContinues?: boolean;
+}
+
+export interface ScoreRest {
+  voice: number;
+  startTick: number;
+  durTicks: number;
+  bar: number;
+  tickInBar: number;
+}
+
+export interface ScoreChordSymbol {
+  /** As printed, for example "G7". */
+  symbol: string;
+  chord: Chord;
+  startTick: number;
+  bar: number;
+  tickInBar: number;
+}
+
+export interface ScoreBar {
+  /** Written bar number (0 for a pickup). */
+  number: number;
+  startTick: number;
+  /** Actual length; shorter than nominal for pickups and split bars. */
+  lengthTicks: number;
+  /** Length the time signature asks for. */
+  nominalTicks: number;
+  startRepeat: boolean;
+  endRepeat: boolean;
+  /** Which passes play this bar when it sits under a numbered ending, else null. */
+  endings: number[] | null;
+}
+
+export interface ScoreVoice {
+  index: number;
+  clef: Clef;
+  /** Semitones the clef shifts the sound: -12 for the guitar's treble-8 clef. */
+  octaveShift: number;
+  notes: ScoreNote[];
+  rests: ScoreRest[];
+}
+
+/** One sounding of a note in playing order, with repeats unrolled. */
+export interface PerformedNote {
+  note: ScoreNote;
+  /** Onset in ticks from the first sound of the performance. */
+  startTick: number;
+  /** Which time through this note is being played (1, or 2 on a repeat). */
+  pass: number;
+}
+
+export interface Score {
+  title: string;
+  composer: string;
+  abc: string;
+  meter: { num: number; den: number };
+  /** Length of one beat in ticks: a quarter in 4/4, a dotted quarter in 6/8. */
+  beatTicks: number;
+  /** Length of a full bar in ticks, by the opening time signature. */
+  barTicks: number;
+  /** Length of the pickup bar in ticks, 0 when the tune starts on a full bar. */
+  pickupTicks: number;
+  /** Beats per minute as marked, or a default when the tune gives none. */
+  tempoBpm: number;
+  tempoGiven: boolean;
+  key: Key;
+  /** Sharps (positive) or flats (negative) in the opening key signature. */
+  signature: number;
+  voices: ScoreVoice[];
+  /** Every note of every voice. */
+  notes: ScoreNote[];
+  /** The melody: voice 0, top note of any chord, in written order. */
+  melody: ScoreNote[];
+  chordSymbols: ScoreChordSymbol[];
+  bars: ScoreBar[];
+  /** Number of full bars as written. */
+  barCount: number;
+  totalTicks: number;
+  /** Indices into `bars` in the order they are played. */
+  playOrder: number[];
+  hasLyrics: boolean;
+  /** Things the interpreter met and could not honour. */
+  warnings: string[];
+}
+
+export class ScoreError extends Error {}
+
+const ACCIDENTAL_ALTER: Record<string, number> = {
+  sharp: 1,
+  flat: -1,
+  natural: 0,
+  dblsharp: 2,
+  dblflat: -2,
+  quartersharp: 0.5,
+  quarterflat: -0.5,
+};
+
+const DEFAULT_TEMPO = 100;
+
+// The few fields of abcjs's parse tree that this module reads.
+interface AbcPitch {
+  pitch: number;
+  name?: string;
+  accidental?: string;
+  startTie?: unknown;
+  endTie?: boolean;
+}
+interface AbcElement {
+  el_type: string;
+  type?: string;
+  duration?: number;
+  pitches?: AbcPitch[];
+  rest?: { type: string; text?: number };
+  chord?: { name: string; position?: string }[];
+  lyric?: { syllable: string; divider: string }[];
+  startChar?: number;
+  endChar?: number;
+  startTriplet?: number;
+  tripletMultiplier?: number;
+  tripletR?: number;
+  startEnding?: string;
+  endEnding?: boolean;
+  accidentals?: { acc: string; note: string }[];
+  root?: string;
+  acc?: string;
+  mode?: string;
+  value?: { num: string | number; den?: string | number }[];
+}
+interface AbcStaff {
+  clef?: { type: string };
+  key?: { accidentals?: { acc: string; note: string }[]; root?: string; acc?: string; mode?: string };
+  meter?: { type: string; value?: { num: string | number; den?: string | number }[] };
+  voices: AbcElement[][];
+}
+interface AbcLine {
+  staff?: AbcStaff[];
+}
+
+interface VoiceState {
+  index: number;
+  clef: Clef;
+  octaveShift: number;
+  tick: number;
+  barOrdinal: number;
+  barStartTick: number;
+  nominalBarTicks: number;
+  keyAlter: Map<Letter, number>;
+  barAlter: Map<number, number>;
+  openTies: Map<number, ScoreNote>;
+  tupletLeft: number;
+  tupletMultiplier: number;
+  notes: ScoreNote[];
+  rests: ScoreRest[];
+  /** Notes and rests carry the ordinal of their bar until numbering is known. */
+  barOrdinals: Map<ScoreNote | ScoreRest | ScoreChordSymbol, number>;
+}
+
+interface RawBar {
+  startTick: number;
+  lengthTicks: number;
+  nominalTicks: number;
+  startRepeat: boolean;
+  endRepeat: boolean;
+  endings: number[] | null;
+}
+
+function toTicks(wholeNotes: number): number {
+  return Math.round(wholeNotes * TICKS_PER_WHOLE);
+}
+
+function parseClef(type: string | undefined): { clef: Clef; octaveShift: number; known: boolean } {
+  const text = type ?? 'treble';
+  const m = /^(treble|bass|alto|tenor|perc|none)([+-]8)?$/.exec(text);
+  const base = m?.[1] ?? 'treble';
+  const octaveShift = m?.[2] === '+8' ? 12 : m?.[2] === '-8' ? -12 : 0;
+  if (base === 'bass') return { clef: 'bass', octaveShift, known: true };
+  return { clef: 'treble', octaveShift, known: base === 'treble' };
+}
+
+function keyAlterations(accidentals: { acc: string; note: string }[] | undefined): Map<Letter, number> {
+  const map = new Map<Letter, number>();
+  for (const a of accidentals ?? []) {
+    const letter = a.note.toUpperCase() as Letter;
+    const alter = ACCIDENTAL_ALTER[a.acc];
+    if (LETTERS.includes(letter) && alter !== undefined && alter !== 0) map.set(letter, alter);
+  }
+  return map;
+}
+
+function parseKey(key: AbcStaff['key']): Key {
+  const letter = ((key?.root ?? 'C').toUpperCase() as Letter) || 'C';
+  const alter = key?.acc === '#' ? 1 : key?.acc === 'b' ? -1 : 0;
+  const modeText = (key?.mode ?? '').toLowerCase();
+  // Only major and minor are named; the church modes keep their signature
+  // (which is what matters for reading) and are filed under the nearer of the two.
+  const minorish = modeText === 'm' || modeText.startsWith('min') || modeText.startsWith('aeo') ||
+    modeText.startsWith('dor') || modeText.startsWith('phr') || modeText.startsWith('loc');
+  const mode: Mode = minorish ? 'minor' : 'major';
+  return { tonic: { letter: LETTERS.includes(letter) ? letter : 'C', alter }, mode };
+}
+
+function parseEndings(text: string): number[] {
+  const out = new Set<number>();
+  for (const part of text.split(/[,\s]+/)) {
+    const range = /^(\d+)-(\d+)$/.exec(part);
+    if (range) {
+      for (let n = Number(range[1]); n <= Number(range[2]); n++) out.add(n);
+    } else if (/^\d+$/.test(part)) {
+      out.add(Number(part));
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+function meterFraction(meter: AbcStaff['meter'] | AbcElement | undefined): { num: number; den: number } | null {
+  if (!meter) return null;
+  const type = (meter as { type?: string }).type;
+  if (type === 'common_time') return { num: 4, den: 4 };
+  if (type === 'cut_time') return { num: 2, den: 2 };
+  const first = meter.value?.[0];
+  if (!first) return null;
+  const num = String(first.num)
+    .split('+')
+    .reduce((sum, part) => sum + Number(part), 0);
+  const den = Number(first.den ?? 4);
+  if (!Number.isFinite(num) || !Number.isFinite(den) || num <= 0 || den <= 0) return null;
+  return { num, den };
+}
+
+/** Beat length in ticks for a time signature: compound metres count dotted beats. */
+export function beatTicksFor(meter: { num: number; den: number }): number {
+  let multiplier = 1;
+  if (meter.den === 8 && (meter.num === 6 || meter.num === 9 || meter.num === 12 || meter.num === 3)) {
+    multiplier = 3;
+  } else if (meter.den === 8 && (meter.num === 5 || meter.num === 7)) {
+    multiplier = 2;
+  }
+  return Math.round((multiplier / meter.den) * TICKS_PER_WHOLE);
+}
+
+/**
+ * Parses ABC text into a Score. Only the first tune in the text is read.
+ * Throws ScoreError when the text holds no playable notes.
+ */
+export function parseScore(abc: string): Score {
+  const tunes = abcjs.parseOnly(abc) as unknown as {
+    lines: AbcLine[];
+    metaText?: { title?: string; composer?: string; tempo?: { bpm?: number } };
+    getMeterFraction(): { num: number; den: number };
+    getBpm(): number;
+  }[];
+  const tune = tunes[0];
+  if (!tune) throw new ScoreError('No tune found in the text.');
+
+  const warnings: string[] = [];
+  const openingMeter = tune.getMeterFraction?.() ?? { num: 4, den: 4 };
+  const meter = {
+    num: Number(openingMeter.num) || 4,
+    den: Number(openingMeter.den) || 4,
+  };
+  const barTicks = Math.round((meter.num / meter.den) * TICKS_PER_WHOLE);
+  const states = new Map<string, VoiceState>();
+  const chordSymbols: ScoreChordSymbol[] = [];
+  const chordOrdinals = new Map<ScoreChordSymbol, number>();
+  const rawBars: RawBar[] = [];
+  let pendingStartRepeat = false;
+  let currentEndings: number[] | null = null;
+  let openingKey: Key | null = null;
+
+  const closeBar = (state: VoiceState, isMelody: boolean) => {
+    const length = state.tick - state.barStartTick;
+    if (length <= 0) return false;
+    if (isMelody) {
+      rawBars.push({
+        startTick: state.barStartTick,
+        lengthTicks: length,
+        nominalTicks: state.nominalBarTicks,
+        startRepeat: pendingStartRepeat,
+        endRepeat: false,
+        endings: currentEndings,
+      });
+      pendingStartRepeat = false;
+    }
+    state.barOrdinal += 1;
+    state.barStartTick = state.tick;
+    state.barAlter.clear();
+    return true;
+  };
+
+  for (const line of tune.lines ?? []) {
+    if (!line.staff) continue;
+    line.staff.forEach((staff, staffIndex) => {
+      staff.voices.forEach((elements, voiceIndex) => {
+        const id = `${staffIndex}/${voiceIndex}`;
+        let state = states.get(id);
+        const clefInfo = parseClef(staff.clef?.type);
+        if (!state) {
+          state = {
+            index: states.size,
+            clef: clefInfo.clef,
+            octaveShift: clefInfo.octaveShift,
+            tick: 0,
+            barOrdinal: 0,
+            barStartTick: 0,
+            nominalBarTicks: barTicks,
+            keyAlter: keyAlterations(staff.key?.accidentals),
+            barAlter: new Map(),
+            openTies: new Map(),
+            tupletLeft: 0,
+            tupletMultiplier: 1,
+            notes: [],
+            rests: [],
+            barOrdinals: new Map(),
+          };
+          states.set(id, state);
+          if (!clefInfo.known) warnings.push(`Clef "${staff.clef?.type}" is read as treble.`);
+          if (state.index === 0) openingKey = parseKey(staff.key);
+        } else {
+          // A new line restates the clef and key in force.
+          state.clef = clefInfo.clef;
+          state.octaveShift = clefInfo.octaveShift;
+          state.keyAlter = keyAlterations(staff.key?.accidentals);
+        }
+        const isMelody = state.index === 0;
+
+        for (const el of elements) {
+          switch (el.el_type) {
+            case 'key':
+              state.keyAlter = keyAlterations(el.accidentals);
+              state.barAlter.clear();
+              break;
+            case 'clef': {
+              const c = parseClef(el.type);
+              state.clef = c.clef;
+              state.octaveShift = c.octaveShift;
+              break;
+            }
+            case 'meter': {
+              const m = meterFraction(el);
+              if (m) state.nominalBarTicks = Math.round((m.num / m.den) * TICKS_PER_WHOLE);
+              break;
+            }
+            case 'bar': {
+              closeBar(state, isMelody);
+              if (isMelody) {
+                const type = el.type ?? '';
+                const previous = rawBars[rawBars.length - 1];
+                if ((type === 'bar_right_repeat' || type === 'bar_dbl_repeat') && previous) {
+                  previous.endRepeat = true;
+                }
+                if (type === 'bar_left_repeat' || type === 'bar_dbl_repeat') {
+                  pendingStartRepeat = true;
+                  // A new repeated section ends any ending left open before it.
+                  currentEndings = null;
+                }
+                if (el.endEnding) currentEndings = null;
+                if (el.startEnding !== undefined) {
+                  const numbers = parseEndings(String(el.startEnding));
+                  currentEndings = numbers.length > 0 ? numbers : null;
+                }
+              }
+              break;
+            }
+            case 'note': {
+              let duration = el.duration ?? 0;
+              if (el.startTriplet && el.tripletMultiplier) {
+                state.tupletLeft = el.tripletR ?? el.startTriplet;
+                state.tupletMultiplier = el.tripletMultiplier;
+              }
+              if (state.tupletLeft > 0) {
+                duration *= state.tupletMultiplier;
+                state.tupletLeft -= 1;
+              }
+              const durTicks = toTicks(duration);
+
+              if (isMelody && el.chord) {
+                for (const c of el.chord) {
+                  if (c.position && c.position !== 'default') continue;
+                  const parsed = parseChord(c.name);
+                  if (!parsed) continue;
+                  const symbol: ScoreChordSymbol = {
+                    symbol: parsed.symbol,
+                    chord: parsed,
+                    startTick: state.tick,
+                    bar: 0,
+                    tickInBar: state.tick - state.barStartTick,
+                  };
+                  chordSymbols.push(symbol);
+                  chordOrdinals.set(symbol, state.barOrdinal);
+                }
+              }
+
+              if (el.rest || !el.pitches || el.pitches.length === 0) {
+                if (el.rest?.type === 'multimeasure') {
+                  const count = Math.max(1, Number(el.rest.text ?? 1));
+                  const each = Math.round(durTicks / count);
+                  for (let i = 0; i < count; i++) {
+                    const rest: ScoreRest = {
+                      voice: state.index,
+                      startTick: state.tick,
+                      durTicks: each,
+                      bar: 0,
+                      tickInBar: 0,
+                    };
+                    state.rests.push(rest);
+                    state.barOrdinals.set(rest, state.barOrdinal);
+                    state.tick += each;
+                    if (i < count - 1) closeBar(state, isMelody);
+                  }
+                } else if (durTicks > 0 && el.rest?.type !== 'spacer') {
+                  const rest: ScoreRest = {
+                    voice: state.index,
+                    startTick: state.tick,
+                    durTicks,
+                    bar: 0,
+                    tickInBar: state.tick - state.barStartTick,
+                  };
+                  state.rests.push(rest);
+                  state.barOrdinals.set(rest, state.barOrdinal);
+                  state.tick += durTicks;
+                }
+                break;
+              }
+
+              const sounding: ScoreNote[] = [];
+              const nextTies = new Map<number, ScoreNote>();
+              for (const p of el.pitches) {
+                const letterIndex = ((p.pitch % 7) + 7) % 7;
+                const letter = LETTERS[letterIndex]!;
+                const octave = 4 + Math.floor(p.pitch / 7);
+                let alter: number;
+                if (p.accidental !== undefined && ACCIDENTAL_ALTER[p.accidental] !== undefined) {
+                  alter = ACCIDENTAL_ALTER[p.accidental]!;
+                  state.barAlter.set(p.pitch, alter);
+                } else if (state.barAlter.has(p.pitch)) {
+                  alter = state.barAlter.get(p.pitch)!;
+                } else {
+                  alter = state.keyAlter.get(letter) ?? 0;
+                }
+                const spelled: SpelledNote = { letter, alter, octave };
+                const midi = spelledToMidi(spelled) + state.octaveShift;
+
+                const tied = p.endTie ? state.openTies.get(midi) : undefined;
+                if (tied) {
+                  tied.durTicks += durTicks;
+                  tied.tiedChars.push([el.startChar ?? 0, el.endChar ?? 0]);
+                  if (p.startTie) nextTies.set(midi, tied);
+                  continue;
+                }
+                const note: ScoreNote = {
+                  id: 0,
+                  voice: state.index,
+                  midi,
+                  spelled,
+                  clef: state.clef,
+                  staffStep: staffStep(spelled, state.clef),
+                  startTick: state.tick,
+                  durTicks,
+                  bar: 0,
+                  tickInBar: state.tick - state.barStartTick,
+                  startChar: el.startChar ?? 0,
+                  endChar: el.endChar ?? 0,
+                  tiedChars: [],
+                  chordSize: 1,
+                };
+                sounding.push(note);
+                if (p.startTie) nextTies.set(midi, note);
+              }
+              state.openTies = nextTies;
+              if (sounding.length > 0) {
+                const syllable = el.lyric?.[0];
+                for (const note of sounding) {
+                  note.chordSize = sounding.length;
+                  if (syllable && syllable.syllable.trim() !== '') {
+                    note.lyric = syllable.syllable.trim();
+                    note.lyricContinues = syllable.divider === '-';
+                  }
+                  state.notes.push(note);
+                  state.barOrdinals.set(note, state.barOrdinal);
+                }
+              }
+              state.tick += durTicks;
+              break;
+            }
+            default:
+              break;
+          }
+        }
+      });
+    });
+  }
+
+  const voiceStates = [...states.values()].sort((a, b) => a.index - b.index);
+  const melodyState = voiceStates[0];
+  if (!melodyState || voiceStates.every((s) => s.notes.length === 0)) {
+    throw new ScoreError('The text holds no notes.');
+  }
+  // A last bar with no closing barline still counts.
+  for (const state of voiceStates) closeBar(state, state.index === 0);
+
+  // Bar numbering: a short first bar is the pickup, numbered 0.
+  const first = rawBars[0];
+  const hasPickup = !!first && rawBars.length > 1 && first.lengthTicks < first.nominalTicks;
+  const numberOf = (ordinal: number) => (hasPickup ? ordinal : ordinal + 1);
+  const bars: ScoreBar[] = rawBars.map((b, i) => ({ number: numberOf(i), ...b }));
+
+  const voices: ScoreVoice[] = voiceStates.map((state) => {
+    for (const note of state.notes) note.bar = numberOf(state.barOrdinals.get(note) ?? 0);
+    for (const rest of state.rests) rest.bar = numberOf(state.barOrdinals.get(rest) ?? 0);
+    return {
+      index: state.index,
+      clef: state.clef,
+      octaveShift: state.octaveShift,
+      notes: state.notes,
+      rests: state.rests,
+    };
+  });
+  for (const symbol of chordSymbols) symbol.bar = numberOf(chordOrdinals.get(symbol) ?? 0);
+  // The clef recorded for a voice is the one it starts in.
+  voices.forEach((voice) => {
+    if (voice.notes[0]) voice.clef = voice.notes[0].clef;
+  });
+
+  const notes = voices.flatMap((v) => v.notes);
+  notes.forEach((n, i) => {
+    n.id = i;
+  });
+
+  // The melody keeps the top note where the first voice has chords.
+  const melody: ScoreNote[] = [];
+  for (const note of voices[0]!.notes) {
+    const last = melody[melody.length - 1];
+    if (last && last.startTick === note.startTick) {
+      if (note.midi > last.midi) melody[melody.length - 1] = note;
+    } else {
+      melody.push(note);
+    }
+  }
+
+  const totalTicks = Math.max(...voiceStates.map((s) => s.tick));
+  const key = openingKey ?? { tonic: { letter: 'C' as Letter, alter: 0 }, mode: 'major' as Mode };
+  const tempoGiven = typeof tune.metaText?.tempo?.bpm === 'number';
+  const tempoBpm = tempoGiven ? tune.getBpm() : DEFAULT_TEMPO;
+
+  return {
+    title: tune.metaText?.title?.trim() ?? '',
+    composer: tune.metaText?.composer?.trim() ?? '',
+    abc,
+    meter,
+    beatTicks: beatTicksFor(meter),
+    barTicks,
+    pickupTicks: hasPickup ? first!.lengthTicks : 0,
+    tempoBpm,
+    tempoGiven,
+    key,
+    signature: keySignature(key),
+    voices,
+    notes,
+    melody,
+    chordSymbols,
+    bars,
+    barCount: bars.filter((b) => b.number > 0).length,
+    totalTicks,
+    playOrder: unrollRepeats(bars),
+    hasLyrics: notes.some((n) => n.lyric !== undefined),
+    warnings,
+  };
+}
+
+/**
+ * Works out the order in which bars are played. A repeat sign sends the
+ * player back to the start of its section; a bar under a numbered ending is
+ * played only on the passes that ending names.
+ */
+export function unrollRepeats(bars: readonly ScoreBar[]): number[] {
+  const order: number[] = [];
+  let sectionStart = 0;
+  let pass = 1;
+  let previousHadEndings = false;
+  let i = 0;
+  // Endings for a later pass sit directly after the repeat sign.
+  const laterPassExists = (from: number, current: number): boolean => {
+    for (let j = from; j < bars.length; j++) {
+      const endings = bars[j]!.endings;
+      if (!endings || bars[j]!.startRepeat) return false;
+      if (endings.some((n) => n > current)) return true;
+    }
+    return false;
+  };
+  // A guard against malformed repeat structures: no tune needs more steps.
+  let guard = bars.length * 8 + 16;
+  while (i < bars.length && guard-- > 0) {
+    const bar = bars[i]!;
+    if (bar.startRepeat && i !== sectionStart) {
+      sectionStart = i;
+      pass = 1;
+    } else if (!bar.endings && previousHadEndings && pass > 1) {
+      // Walking out of the last ending closes the repeated section.
+      sectionStart = i;
+      pass = 1;
+    }
+    if (bar.endings && !bar.endings.includes(pass)) {
+      i += 1;
+      continue;
+    }
+    order.push(i);
+    previousHadEndings = !!bar.endings;
+    if (bar.endRepeat) {
+      if (pass === 1 || laterPassExists(i + 1, pass)) {
+        pass += 1;
+        i = sectionStart;
+        previousHadEndings = false;
+        continue;
+      }
+      pass = 1;
+      sectionStart = i + 1;
+      previousHadEndings = false;
+    }
+    i += 1;
+  }
+  return order;
+}
+
+/** The notes of one voice in the order they are played, with repeats unrolled. */
+export function performVoice(score: Score, voiceIndex = 0): PerformedNote[] {
+  const voice = score.voices[voiceIndex];
+  if (!voice) return [];
+  const source = voiceIndex === 0 ? score.melody : voice.notes;
+  return performNotes(score, source);
+}
+
+/** Every note of a voice (chords included) in playing order. */
+export function performAllNotes(score: Score, voiceIndex: number): PerformedNote[] {
+  const voice = score.voices[voiceIndex];
+  return voice ? performNotes(score, voice.notes) : [];
+}
+
+function performNotes(score: Score, source: readonly ScoreNote[]): PerformedNote[] {
+  const byBar = new Map<number, ScoreNote[]>();
+  for (const note of source) {
+    const barIndex = barIndexAt(score, note.startTick);
+    const list = byBar.get(barIndex);
+    if (list) list.push(note);
+    else byBar.set(barIndex, [note]);
+  }
+  const out: PerformedNote[] = [];
+  const seen = new Map<number, number>();
+  let clock = 0;
+  for (const barIndex of score.playOrder) {
+    const bar = score.bars[barIndex]!;
+    const pass = (seen.get(barIndex) ?? 0) + 1;
+    seen.set(barIndex, pass);
+    for (const note of byBar.get(barIndex) ?? []) {
+      out.push({ note, startTick: clock + (note.startTick - bar.startTick), pass });
+    }
+    clock += bar.lengthTicks;
+  }
+  return out;
+}
+
+/** Index into `score.bars` of the bar that contains a written tick. */
+export function barIndexAt(score: Score, tick: number): number {
+  const bars = score.bars;
+  let lo = 0;
+  let hi = bars.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (bars[mid]!.startTick <= tick) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** Length of the whole performance in ticks, repeats included. */
+export function performanceTicks(score: Score): number {
+  return score.playOrder.reduce((sum, i) => sum + score.bars[i]!.lengthTicks, 0);
+}
+
+export function ticksToBeats(score: Score, ticks: number): number {
+  return ticks / score.beatTicks;
+}
+
+export function ticksToSeconds(score: Score, ticks: number, bpm = score.tempoBpm): number {
+  return (ticks / score.beatTicks) * (60 / bpm);
+}
+
+/** Notes of the melody that start inside the written bars `fromBar..toBar` (inclusive). */
+export function melodyInBars(score: Score, fromBar: number, toBar: number): ScoreNote[] {
+  return score.melody.filter((n) => n.bar >= fromBar && n.bar <= toBar);
+}
+
+/** The chord symbol in force at a written tick, if any. */
+export function chordAt(score: Score, tick: number): ScoreChordSymbol | null {
+  let current: ScoreChordSymbol | null = null;
+  for (const c of score.chordSymbols) {
+    if (c.startTick <= tick) current = c;
+    else break;
+  }
+  return current;
+}
+
+/** Lowest and highest MIDI notes of the melody. */
+export function melodyRange(score: Score): { low: number; high: number } {
+  let low = Infinity;
+  let high = -Infinity;
+  for (const n of score.melody) {
+    if (n.midi < low) low = n.midi;
+    if (n.midi > high) high = n.midi;
+  }
+  return { low, high };
+}
