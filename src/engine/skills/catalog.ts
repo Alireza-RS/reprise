@@ -1,0 +1,424 @@
+// The skill catalogue: every skill the app can practise, by id.
+//
+// Ids are namespaced by area ("reading.treble.64", "song.five-finger-walk.notes.1-2",
+// "guitar.chord.Em") so that a new phase adds a table here and a drill, not a
+// new app. Skills of a song are derived from the song itself, so a song the
+// learner imports gets its own skills without any code knowing about it.
+
+import { LESSONS, lessonById } from '../../content/lessons';
+import { RHYTHM_SETS } from '../../content/rhythms';
+import { noteName, spelledToMidi, type Clef } from '../music/notes';
+import { chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
+import { TICKS_PER_QUARTER, type ScoreNote } from '../score/score';
+import type { Song } from '../songs/library';
+import type { BktParams } from './bkt';
+import type { Area, InputNeed, SkillDef } from './types';
+
+interface FixedSkill {
+  id: string;
+  title: string;
+  short: string;
+  drill: string;
+  params?: Record<string, unknown>;
+  prereqs?: string[];
+  why: string;
+  options?: number;
+  seconds: number;
+  needs: InputNeed;
+}
+
+const VOICE_SKILLS: FixedSkill[] = [
+  { id: 'voice.match', title: 'Match a note and hold it', short: 'Match', drill: 'sing-note', why: 'voice', seconds: 15, needs: 'mic' },
+  { id: 'voice.steady', title: 'Hold one note steady on a single breath', short: 'Breath', drill: 'voice-steady', prereqs: ['voice.match'], why: 'voice', seconds: 20, needs: 'mic' },
+  { id: 'voice.slide', title: 'Slide up to a note and land on it', short: 'Slide', drill: 'voice-slide', prereqs: ['voice.match'], why: 'cents', seconds: 15, needs: 'mic' },
+  { id: 'voice.legato', title: 'Join three notes without a gap', short: 'Legato', drill: 'voice-legato', prereqs: ['voice.match'], why: 'interval', seconds: 20, needs: 'mic' },
+  { id: 'voice.onset', title: 'Start a note exactly on the beat', short: 'Timing', drill: 'voice-onset', prereqs: ['voice.match', 'rhythm.pulse'], why: 'latency', seconds: 25, needs: 'mic' },
+  { id: 'voice.interval', title: 'Sing a note a set distance above another', short: 'Jump', drill: 'voice-interval', prereqs: ['voice.match', 'ear.step-jump'], why: 'interval', seconds: 15, needs: 'mic' },
+];
+
+const EAR_SKILLS: FixedSkill[] = [
+  { id: 'ear.higher', title: 'Hear which of two notes is higher', short: 'Higher', drill: 'ear-choice', params: { game: 'higher' }, why: 'sound', options: 2, seconds: 8, needs: 'none' },
+  { id: 'ear.step-jump', title: 'Hear a step from a jump', short: 'Step', drill: 'ear-choice', params: { game: 'step-jump' }, prereqs: ['ear.higher'], why: 'interval', options: 2, seconds: 8, needs: 'none' },
+  { id: 'ear.interval.1', title: 'Name a second, third, fifth or octave by ear', short: '2 3 5 8', drill: 'ear-choice', params: { game: 'interval', set: [2, 4, 7, 12] }, prereqs: ['ear.step-jump'], why: 'interval', options: 4, seconds: 10, needs: 'none' },
+  { id: 'ear.interval.2', title: 'Name seconds to sixths and the octave by ear', short: '2 to 6', drill: 'ear-choice', params: { game: 'interval', set: [2, 3, 4, 5, 7, 9, 12] }, prereqs: ['ear.interval.1'], why: 'interval', options: 7, seconds: 10, needs: 'none' },
+  { id: 'ear.interval.3', title: 'Name any interval up to an octave by ear', short: 'All', drill: 'ear-choice', params: { game: 'interval', set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, prereqs: ['ear.interval.2'], why: 'interval', options: 12, seconds: 10, needs: 'none' },
+  { id: 'ear.mode', title: 'Hear major from minor', short: 'Maj/min', drill: 'ear-choice', params: { game: 'mode' }, why: 'mode', options: 2, seconds: 8, needs: 'none' },
+  { id: 'ear.meter', title: 'Hear three in a bar from four in a bar', short: '3 or 4', drill: 'ear-choice', params: { game: 'meter' }, why: 'meter', options: 2, seconds: 12, needs: 'none' },
+  { id: 'ear.tempo', title: 'Tap the tempo of what you hear', short: 'Tempo', drill: 'ear-tempo', why: 'beat', seconds: 15, needs: 'tap' },
+  { id: 'ear.tonic', title: 'Find the resting note of a phrase', short: 'Home', drill: 'ear-tonic', prereqs: ['ear.higher'], why: 'key', seconds: 15, needs: 'note' },
+];
+
+export const GUITAR_CHORDS = ['Em', 'Am', 'E', 'A', 'D', 'Dm', 'G', 'C'] as const;
+export const GUITAR_CHANGES: readonly [string, string][] = [
+  ['Em', 'Am'], ['E', 'A'], ['A', 'D'], ['Am', 'Dm'], ['D', 'G'], ['G', 'C'], ['C', 'Am'], ['Em', 'G'],
+];
+export const STRUM_PATTERNS: { id: string; title: string; slots: string }[] = [
+  // One character per eighth note of a 4/4 bar: D down, U up, - a silent swing.
+  { id: 'downs', title: 'Down on every beat', slots: 'D-D-D-D-' },
+  { id: 'down-up', title: 'Down and up, even', slots: 'DUDUDUDU' },
+  { id: 'd-du-d-du', title: 'Down, down-up, down, down-up', slots: 'D-DUD-DU' },
+  { id: 'd-du-udu', title: 'Down, down-up, up-down-up', slots: 'D-DU-UDU' },
+];
+/** Natural notes in first position: sounding MIDI numbers from the open sixth string to the third fret of the first. */
+export const GUITAR_FIRST_POSITION = [40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67] as const;
+
+function guitarSkills(): FixedSkill[] {
+  const out: FixedSkill[] = [
+    { id: 'guitar.tune', title: 'Tune all six strings', short: 'Tune', drill: 'guitar-tune', why: 'tuning', seconds: 90, needs: 'mic' },
+  ];
+  for (const midi of GUITAR_FIRST_POSITION) {
+    out.push({
+      id: `guitar.note.${midi}`,
+      title: `Find ${noteName(midi)} on the fretboard`,
+      short: noteName(midi),
+      drill: 'guitar-find',
+      params: { midi },
+      why: 'string',
+      options: 17,
+      seconds: 8,
+      needs: 'note',
+    });
+  }
+  for (const name of GUITAR_CHORDS) {
+    out.push({
+      id: `guitar.chord.${name}`,
+      title: `Play the ${name} chord from memory`,
+      short: name,
+      drill: 'guitar-chord',
+      params: { chord: name },
+      prereqs: ['guitar.tune'],
+      why: 'chord',
+      seconds: 15,
+      needs: 'mic',
+    });
+  }
+  for (const [a, b] of GUITAR_CHANGES) {
+    out.push({
+      id: `guitar.change.${a}-${b}`,
+      title: `Change between ${a} and ${b} for one minute`,
+      short: `${a}/${b}`,
+      drill: 'guitar-change',
+      params: { from: a, to: b },
+      prereqs: [`guitar.chord.${a}`, `guitar.chord.${b}`],
+      why: 'chord',
+      seconds: 75,
+      needs: 'mic',
+    });
+  }
+  for (const p of STRUM_PATTERNS) {
+    out.push({
+      id: `guitar.strum.${p.id}`,
+      title: `Strum: ${p.title.toLowerCase()}`,
+      short: p.slots,
+      drill: 'guitar-strum',
+      params: { slots: p.slots },
+      prereqs: ['rhythm.pulse'],
+      why: 'strum',
+      seconds: 30,
+      needs: 'mic',
+    });
+  }
+  return out;
+}
+
+function fixedSkills(): SkillDef[] {
+  const out: SkillDef[] = [];
+  const add = (area: Area, list: FixedSkill[]) => {
+    for (const s of list) {
+      out.push({
+        id: s.id,
+        area,
+        title: s.title,
+        short: s.short,
+        drill: s.drill,
+        params: s.params ?? {},
+        prereqs: s.prereqs ?? [],
+        why: s.why,
+        options: s.options ?? 0,
+        seconds: s.seconds,
+        needs: s.needs,
+      });
+    }
+  };
+  add(
+    'theory',
+    LESSONS.map((l) => ({
+      id: `theory.${l.id}`,
+      title: l.title,
+      short: l.title,
+      drill: 'why',
+      params: { lesson: l.id },
+      prereqs: l.builds.map((b) => `theory.${b}`),
+      why: l.id,
+      options: l.question.options.length,
+      seconds: 60,
+      needs: 'none' as const,
+    })),
+  );
+  add(
+    'rhythm',
+    RHYTHM_SETS.map((r) => ({
+      id: `rhythm.${r.id}`,
+      title: r.title,
+      short: r.title,
+      drill: 'tap-rhythm',
+      params: { set: r.id },
+      prereqs: r.builds,
+      why: r.why,
+      seconds: 25,
+      needs: 'tap' as const,
+    })),
+  );
+  add('voice', VOICE_SKILLS);
+  add('ear', EAR_SKILLS);
+  add('guitar', guitarSkills());
+  return out;
+}
+
+/** One step of learning a song: the notes first met in a chunk, then the chunk itself. */
+export interface SongStep {
+  chunk: Chunk;
+  /** Notes that appear for the first time in this chunk, in order of appearance. */
+  newNotes: { read: string; find: string; midi: number }[];
+  /** Wait mode: the right notes in order, no timing. */
+  notes: string;
+  /** In time with the metronome, stepped up to the song's tempo. */
+  time: string;
+  /** Sung, in a key that fits the voice. */
+  sing: string;
+  /** Left-hand chords under the melody, where the song has chord symbols and the chunk is long enough. */
+  chords: string | null;
+  /** Both written hands together, for songs on two staves. */
+  hands: string | null;
+}
+
+export interface SongPath {
+  songId: string;
+  steps: SongStep[];
+  /** The whole song from memory: the month-later milestone. */
+  whole: string;
+}
+
+function writtenMidi(note: ScoreNote): number {
+  return spelledToMidi(note.spelled);
+}
+
+/** Which rhythm skills a stretch of melody leans on, judged from its note lengths. */
+export function rhythmNeeds(notes: readonly ScoreNote[], meterNum: number, beatTicks: number): string[] {
+  const needs = new Set<string>(['rhythm.pulse']);
+  for (const n of notes) {
+    const beats = n.durTicks / beatTicks;
+    if (beats >= 3) needs.add('rhythm.three-four');
+    else if (beats >= 1) needs.add('rhythm.one-two');
+    if (Math.abs(beats - 1.5) < 0.01) needs.add('rhythm.dotted');
+    if (beats <= 0.5 + 0.01 && beats > 0.26) needs.add('rhythm.eighths');
+    if (beats <= 0.26) needs.add('rhythm.sixteenths');
+    if (n.tiedChars.length > 0) needs.add('rhythm.tie');
+  }
+  if (meterNum === 3) needs.add('rhythm.waltz');
+  void TICKS_PER_QUARTER;
+  return [...needs];
+}
+
+export class Catalog {
+  private readonly fixed = new Map<string, SkillDef>();
+  private readonly songs = new Map<string, Song>();
+  private readonly paths = new Map<string, SongPath>();
+  private readonly cache = new Map<string, SkillDef | null>();
+
+  constructor(songs: readonly Song[]) {
+    for (const s of fixedSkills()) this.fixed.set(s.id, s);
+    for (const song of songs) this.songs.set(song.id, song);
+  }
+
+  song(id: string): Song | null {
+    return this.songs.get(id) ?? null;
+  }
+
+  allSongs(): Song[] {
+    return [...this.songs.values()];
+  }
+
+  /** Skills that exist whatever songs are loaded. */
+  fixedSkills(): SkillDef[] {
+    return [...this.fixed.values()];
+  }
+
+  /** The ordered path through one song. */
+  path(songId: string): SongPath | null {
+    const cached = this.paths.get(songId);
+    if (cached) return cached;
+    const song = this.songs.get(songId);
+    if (!song) return null;
+    const byId = new Map(song.plan.chunks.map((c) => [c.id, c]));
+    const seen = new Set<number>();
+    const guitar = song.instrument === 'guitar';
+    const twoStaves = song.score.voices.length > 1;
+    const steps: SongStep[] = [];
+    for (const chunkId of song.plan.order) {
+      const chunk = byId.get(chunkId)!;
+      const notes = song.score.melody.filter((n) => n.bar >= chunk.fromBar && n.bar <= chunk.toBar);
+      const newNotes: SongStep['newNotes'] = [];
+      for (const n of notes) {
+        const midi = Math.round(n.midi);
+        if (seen.has(midi)) continue;
+        seen.add(midi);
+        newNotes.push({
+          read: `reading.${n.clef}.${writtenMidi(n)}`,
+          find: guitar ? `guitar.note.${midi}` : `keys.${n.clef}.${midi}`,
+          midi,
+        });
+      }
+      const hasChords =
+        !guitar &&
+        (chunk.level >= 1 || chunkId === song.plan.rootId) &&
+        song.score.chordSymbols.some((c) => c.bar >= chunk.fromBar && c.bar <= chunk.toBar);
+      steps.push({
+        chunk,
+        newNotes,
+        notes: `song.${songId}.notes.${chunkId}`,
+        time: `song.${songId}.time.${chunkId}`,
+        sing: `song.${songId}.sing.${chunkId}`,
+        chords: hasChords ? `song.${songId}.chords.${chunkId}` : null,
+        hands: twoStaves ? `song.${songId}.hands.${chunkId}` : null,
+      });
+    }
+    const path: SongPath = { songId, steps, whole: `song.${songId}.whole` };
+    this.paths.set(songId, path);
+    return path;
+  }
+
+  get(id: string): SkillDef | null {
+    const fixed = this.fixed.get(id);
+    if (fixed) return fixed;
+    if (this.cache.has(id)) return this.cache.get(id)!;
+    const def = this.derive(id);
+    this.cache.set(id, def);
+    return def;
+  }
+
+  private derive(id: string): SkillDef | null {
+    const note = /^(reading|keys)\.(treble|bass)\.(\d+)$/.exec(id);
+    if (note) {
+      const clef = note[2] as Clef;
+      const midi = Number(note[3]);
+      if (midi < 21 || midi > 108) return null;
+      const name = noteName(midi);
+      if (note[1] === 'reading') {
+        return {
+          id, area: 'reading', title: `Read ${name} on the ${clef} staff`, short: name,
+          drill: 'name-note', params: { clef, midi }, prereqs: [], why: 'staff',
+          options: 7, seconds: 6, needs: 'none',
+        };
+      }
+      return {
+        id, area: 'keys', title: `Find ${name} on the keys`, short: name,
+        drill: 'find-note', params: { clef, midi }, prereqs: [`reading.${clef}.${midi}`], why: 'keyboard',
+        options: 12, seconds: 7, needs: 'note',
+      };
+    }
+    const whole = /^song\.([a-z0-9-]+)\.whole$/.exec(id);
+    if (whole) {
+      const song = this.songs.get(whole[1]!);
+      const path = song && this.path(song.id);
+      if (!song || !path) return null;
+      const root = path.steps.find((s) => s.chunk.id === song.plan.rootId) ?? path.steps[path.steps.length - 1];
+      return {
+        id, area: 'song', title: `Play ${song.title} from start to finish, cold`, short: 'Whole song',
+        drill: 'whole-song', params: { songId: song.id }, prereqs: root ? [root.time] : [], why: 'spacing',
+        options: 0, seconds: 20 + Math.round(song.score.melody.length * 0.8), needs: 'note',
+      };
+    }
+    const part = /^song\.([a-z0-9-]+)\.(notes|time|sing|chords|hands)\.(\d+-\d+)$/.exec(id);
+    if (part) {
+      const song = this.songs.get(part[1]!);
+      const kind = part[2] as 'notes' | 'time' | 'sing' | 'chords' | 'hands';
+      const path = song && this.path(song.id);
+      const chunk = song?.plan.chunks.find((c) => c.id === part[3]);
+      if (!song || !path || !chunk) return null;
+      const label = chunkLabel(chunk);
+      const notes = song.score.melody.filter((n) => n.bar >= chunk.fromBar && n.bar <= chunk.toBar);
+      const params = { songId: song.id, chunkId: chunk.id, fromBar: chunk.fromBar, toBar: chunk.toBar };
+      const children = chunkPrerequisites(song.plan, chunk.id);
+      const guitar = song.instrument === 'guitar';
+      const seconds = 8 + Math.round(notes.length * 1.4);
+      const base = { id, area: 'song' as const, short: label, params, options: 0 };
+      switch (kind) {
+        case 'notes': {
+          const pitches = [...new Set(notes.map((n) => Math.round(n.midi)))];
+          const finds = pitches.map((midi) => {
+            const n = notes.find((x) => Math.round(x.midi) === midi)!;
+            return guitar ? `guitar.note.${midi}` : `keys.${n.clef}.${midi}`;
+          });
+          return {
+            ...base, title: `Play ${label} of ${song.title}, note by note`, drill: 'wait-chunk',
+            prereqs: [...children.map((c) => `song.${song.id}.notes.${c}`), ...finds],
+            why: 'staff', seconds, needs: 'note',
+          };
+        }
+        case 'time':
+          return {
+            ...base, title: `Play ${label} of ${song.title} in time`, drill: 'play-time',
+            prereqs: [
+              `song.${song.id}.notes.${chunk.id}`,
+              ...children.map((c) => `song.${song.id}.time.${c}`),
+              ...rhythmNeeds(notes, song.score.meter.num, song.score.beatTicks),
+            ],
+            why: 'beat', seconds: seconds + 10, needs: 'note',
+          };
+        case 'sing':
+          return {
+            ...base, title: `Sing ${label} of ${song.title}`, drill: 'sing-chunk',
+            prereqs: ['voice.match', ...children.map((c) => `song.${song.id}.sing.${c}`)],
+            why: 'transpose', seconds: seconds + 10, needs: 'mic',
+          };
+        case 'chords':
+          return {
+            ...base, title: `Add the left-hand chords to ${label} of ${song.title}`, drill: 'chords-chunk',
+            prereqs: [`song.${song.id}.time.${chunk.id}`], why: 'chord', seconds: seconds + 15, needs: 'cable',
+          };
+        case 'hands':
+          return {
+            ...base, title: `Play both hands in ${label} of ${song.title}`, drill: 'hands-chunk',
+            prereqs: [`song.${song.id}.notes.${chunk.id}`, ...children.map((c) => `song.${song.id}.hands.${c}`)],
+            why: 'staff', seconds: seconds + 15, needs: 'cable',
+          };
+      }
+    }
+    return null;
+  }
+
+  /** Slip, guess and learning rates for a skill, from how its drill can be answered. */
+  bkt(id: string): BktParams {
+    const def = this.get(id);
+    const options = def?.options ?? 0;
+    const long = def ? ['wait-chunk', 'play-time', 'sing-chunk', 'chords-chunk', 'hands-chunk', 'whole-song', 'tap-rhythm'].includes(def.drill) : false;
+    return {
+      guess: options > 1 ? 1 / options : 0.05,
+      slip: long ? 0.15 : 0.1,
+      learn: 0.1,
+    };
+  }
+
+  /** Every skill id that directly rests on the given one, among fixed skills and loaded songs. */
+  dependents(id: string): string[] {
+    const out: string[] = [];
+    for (const def of this.fixed.values()) if (def.prereqs.includes(id)) out.push(def.id);
+    for (const song of this.songs.values()) {
+      const path = this.path(song.id);
+      if (!path) continue;
+      const ids = [
+        ...path.steps.flatMap((s) => [s.notes, s.time, s.sing, ...(s.chords ? [s.chords] : []), ...(s.hands ? [s.hands] : [])]),
+        path.whole,
+      ];
+      for (const candidate of ids) {
+        if (this.get(candidate)?.prereqs.includes(id)) out.push(candidate);
+      }
+    }
+    return out;
+  }
+
+  lessonTitle(lessonId: string): string {
+    return lessonById(lessonId)?.title ?? lessonId;
+  }
+}

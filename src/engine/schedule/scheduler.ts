@@ -60,7 +60,9 @@ export async function createScheduler(options: { retention?: number } = {}): Pro
   return {
     retention,
     newCard(now) {
-      return library.newCard({ now });
+      // The library gives each card a random id. The app keys cards by skill,
+      // and a fixed value keeps a replayed log identical every time.
+      return { ...library.newCard({ now }), cardId: 'card' };
     },
     review(card, grade, now) {
       return library.review({ card, grade: RATING[grade], now }).card;
