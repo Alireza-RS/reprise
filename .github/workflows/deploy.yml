@@ -5,6 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Every push runs the tests. Publishing is a separate, deliberate act: the
+# publishing steps and jobs below run only when this workflow is started by
+# hand from the Actions tab ("Run workflow"). While the app is being built
+# that keeps the public link on the one holding page it already has, with
+# no new entry under Deployments for every push.
+
 # Least privilege by default; the deploy job asks for what Pages needs.
 permissions:
   contents: read
@@ -47,18 +53,22 @@ jobs:
       # The app itself was built and tested above; this second build is
       # what gets published. Remove this step to publish the app.
       - name: Build the holding page for the public link
+        if: github.event_name == 'workflow_dispatch'
         run: |
           npm run build
           grep -rq "This app is being built" dist/assets
         env:
           REPRISE_HOLDING: '1'
       - uses: actions/configure-pages@v5
+        if: github.event_name == 'workflow_dispatch'
       - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           path: dist
 
   deploy:
     name: Publish to GitHub Pages
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -76,6 +86,7 @@ jobs:
 
   live-check:
     name: Check the published site
+    if: github.event_name == 'workflow_dispatch'
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 10
