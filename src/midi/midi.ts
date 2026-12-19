@@ -3,7 +3,7 @@
 
 import { signal } from '@preact/signals';
 import { describeMidi, isPlayedNote, parseMidi } from '../engine/input/midi';
-import { notes } from '../input/hub';
+import { midiKeys, notes } from '../input/hub';
 
 export type MidiState = 'off' | 'asking' | 'on' | 'denied' | 'unavailable';
 
@@ -24,6 +24,11 @@ export function setMidiChannel(value: number): void {
   channel = Math.min(16, Math.max(1, Math.round(value)));
 }
 
+/** The channel the learner's own keys are taken from. */
+export function midiChannel(): number {
+  return channel;
+}
+
 function attach(): void {
   if (!access) return;
   const names: string[] = [];
@@ -37,13 +42,17 @@ function attach(): void {
         return;
       }
       midiLast.value = describeMidi(message);
-      if (isPlayedNote(message, channel)) {
-        notes.emit({
+      const t = event.timeStamp || performance.now();
+      if (message.kind === 'note-on' && message.channel !== null) {
+        midiKeys.emit({
           midi: message.note!,
-          velocity: message.velocity,
-          t: event.timeStamp || performance.now(),
-          source: 'midi',
+          channel: message.channel,
+          velocity: message.velocity ?? 0,
+          t,
         });
+      }
+      if (isPlayedNote(message, channel)) {
+        notes.emit({ midi: message.note!, velocity: message.velocity, t, source: 'midi' });
       } else if (message.kind === 'note-on') {
         midiOtherChannels.value += 1;
       }

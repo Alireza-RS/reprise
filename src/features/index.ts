@@ -2,3 +2,4 @@
 // own screens and drills when it is loaded.
 import './about';
 import './listen';
+import './time';

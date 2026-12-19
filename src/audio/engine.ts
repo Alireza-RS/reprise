@@ -1,10 +1,41 @@
 // Sound out: one audio context, a small synthesiser and a click.
 // Nothing here is a recording; every sound is made from oscillators.
 
-import { midiToHz } from '../engine/music/pitch';
+import { hzToMidi, midiToHz } from '../engine/music/pitch';
+import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
 
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
+
+/**
+ * The notes the app itself is sounding, so that the microphone code can tell
+ * the app's own voice from the learner's playing. Each entry is a note name
+ * (0 for C to 11 for B) and the stretch of audio-clock time it sounds for.
+ */
+const ownSounds: { pc: number; from: number; until: number }[] = [];
+/** How long after one of its own notes ends the app still expects to hear it ring in the room and come back through the microphone, in seconds. */
+const OWN_SOUND_TAIL = 0.5;
+
+function noteOwnSound(hz: number, from: number, until: number): void {
+  const now = context?.currentTime ?? 0;
+  while (ownSounds.length > 0 && ownSounds[0]!.until + OWN_SOUND_TAIL < now - 1) ownSounds.shift();
+  const pc = ((Math.round(hzToMidi(hz)) % 12) + 12) % 12;
+  ownSounds.push({ pc, from, until });
+}
+
+/**
+ * Whether the app itself is sounding a note of this name at a moment on the
+ * audio clock (or was, within the last half second). With no note name:
+ * whether it is sounding anything at all.
+ */
+export function soundingOwn(audioSeconds: number, pc?: number): boolean {
+  return ownSounds.some(
+    (s) =>
+      (pc === undefined || s.pc === pc) &&
+      audioSeconds >= s.from - 0.02 &&
+      audioSeconds <= s.until + OWN_SOUND_TAIL,
+  );
+}
 
 /** The shared audio context. Browsers only let sound start after a tap or key press, so call this from one. */
 export function audio(): AudioContext {
@@ -26,6 +57,38 @@ export function output(): AudioNode {
   return master!;
 }
 
+/**
+ * Resolves once the audio clock is running. A browser keeps a new audio
+ * context asleep until the page has been tapped or a key pressed, and waking
+ * it takes a moment; anything that must be timed waits for this first.
+ */
+export async function audioReady(): Promise<AudioContext> {
+  const ctx = audio();
+  if (ctx.state !== 'running') {
+    try {
+      await ctx.resume();
+    } catch {
+      // Still asleep: sounds will simply start when it wakes.
+    }
+  }
+  return ctx;
+}
+
+// Two clocks, and the bridge between them.
+//
+// The audio clock counts the samples the app has made. A sample made "now"
+// is heard a little later: it still has to travel through the sound card.
+// The browser reports, as a pair, which sample is leaving the speakers right
+// now and what the page's clock said at that instant. The two functions
+// below use that pair, so "the page-clock time of an audio time" means the
+// moment that sound is heard, as far as the browser can tell, and not the
+// moment it was made.
+
+/** The delay from making a sample to hearing it, as the browser reports it, in seconds. */
+function outputDelay(ctx: AudioContext): number {
+  return ctx.outputLatency || ctx.baseLatency || 0;
+}
+
 /** Seconds on the audio clock for a moment given on the page's clock (performance.now, in ms). */
 export function audioTimeOf(perfMs: number): number {
   const ctx = audio();
@@ -33,17 +96,18 @@ export function audioTimeOf(perfMs: number): number {
   if (stamp && stamp.performanceTime && stamp.contextTime) {
     return stamp.contextTime + (perfMs - stamp.performanceTime) / 1000;
   }
-  return ctx.currentTime + (perfMs - performance.now()) / 1000;
+  // No pair yet (the first instants of a context): work it out from the reported delay.
+  return ctx.currentTime - outputDelay(ctx) + (perfMs - performance.now()) / 1000;
 }
 
-/** The page-clock time (ms) of a moment on the audio clock. */
+/** The page-clock time (ms) at which a moment on the audio clock is heard. */
 export function perfTimeOf(audioSeconds: number): number {
   const ctx = audio();
   const stamp = ctx.getOutputTimestamp?.();
   if (stamp && stamp.performanceTime && stamp.contextTime) {
     return stamp.performanceTime + (audioSeconds - stamp.contextTime) * 1000;
   }
-  return performance.now() + (audioSeconds - ctx.currentTime) * 1000;
+  return performance.now() + (audioSeconds - ctx.currentTime + outputDelay(ctx)) * 1000;
 }
 
 export type Voice = 'keys' | 'pluck' | 'sine' | 'hum' | 'bright';
@@ -113,6 +177,7 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
     osc.start(when);
     osc.stop(when + dur + tail + 0.05);
   }
+  noteOwnSound(hz, when, when + dur + tail);
   return when + dur;
 }
 
@@ -129,19 +194,30 @@ export function playChord(midis: readonly number[], options: PlayOptions = {}): 
   return end;
 }
 
-/** A metronome click. The accented one is higher. */
-export function click(when?: number, accent = false, gain = 0.5): void {
+/**
+ * A metronome click: a very short, high beep, higher still on the first beat
+ * of a bar. It sits far above the notes the app listens for, so the
+ * microphone code can ignore it (see engine/time/clicksound).
+ * Returns the audio-clock time it sounds at.
+ */
+export function click(
+  when?: number,
+  accent = false,
+  gain = 0.5,
+  target: AudioNode = output(),
+): number {
   const ctx = audio();
   const t = Math.max(ctx.currentTime, when ?? ctx.currentTime);
+  if (!(gain > 0)) return t;
   const osc = ctx.createOscillator();
   const env = ctx.createGain();
-  osc.frequency.value = accent ? 1500 : 1000;
-  env.gain.setValueAtTime(0.0001, t);
-  env.gain.exponentialRampToValueAtTime(gain, t + 0.001);
-  env.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-  osc.connect(env).connect(output());
+  osc.frequency.value = accent ? CLICK_ACCENT_HZ : CLICK_HZ;
+  env.gain.value = 0;
+  env.gain.setValueCurveAtTime(clickEnvelope(256, gain), t, CLICK_SECONDS);
+  osc.connect(env).connect(target);
   osc.start(t);
-  osc.stop(t + 0.05);
+  osc.stop(t + CLICK_SECONDS + 0.01);
+  return t;
 }
 
 /** A soft two-note chime for a right answer, a low thud for a wrong one. Kept short and quiet. */
@@ -163,19 +239,21 @@ export interface Sequence {
 
 /**
  * Plays a list of timed notes. Times are in seconds from `startIn` seconds
- * ahead. `onNote` is called (roughly on time) as each note sounds, for
- * moving a cursor.
+ * ahead, or from the exact audio-clock time `startAt` when the notes must
+ * line up with a metronome. `onNote` is called (roughly on time) as each
+ * note sounds, for moving a cursor.
  */
 export function playSequence(
   events: readonly { at: number; dur: number; midi: number | readonly number[] }[],
   options: PlayOptions & {
     startIn?: number;
+    startAt?: number;
     onNote?: (index: number) => void;
     onEnd?: () => void;
   } = {},
 ): Sequence {
   const ctx = audio();
-  const start = ctx.currentTime + (options.startIn ?? 0.08);
+  const start = options.startAt ?? ctx.currentTime + (options.startIn ?? 0.08);
   const timers: number[] = [];
   let end = start;
   events.forEach((e, index) => {

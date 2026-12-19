@@ -587,3 +587,152 @@ canvas {
   display: grid;
   gap: 0.5rem;
 }
+
+/* Time: beat lights, tempo chips, the strip that shows a run note by note */
+.left {
+  text-align: left;
+  justify-self: stretch;
+}
+ul.left {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.tap-pad.down {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.tap-pad:disabled {
+  opacity: 0.45;
+}
+.beat-lights {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  min-height: 2.6rem;
+}
+.beat-light {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--soft);
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.beat-light.first {
+  border-color: var(--muted);
+}
+.beat-light.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.chip {
+  min-width: 2.6rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+}
+.chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.tempo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+}
+.tempo-row strong {
+  min-width: 3rem;
+  font-size: 1.3rem;
+}
+.metro {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: center;
+}
+.metro-number {
+  display: grid;
+  justify-items: center;
+  min-width: 12rem;
+}
+.metro-number strong {
+  font-size: 3rem;
+  line-height: 1.1;
+}
+.run-report {
+  width: 100%;
+  max-width: 38rem;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+}
+.timing-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  justify-content: center;
+}
+.timing-cell {
+  position: relative;
+  width: 2.3rem;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.timing-cell.bar-start {
+  margin-left: 0.5rem;
+}
+.timing-track {
+  position: relative;
+  width: 100%;
+  height: 1.3rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background:
+    linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat,
+    var(--card);
+}
+.timing-dot {
+  position: absolute;
+  top: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--good);
+  transform: translate(-50%, -50%);
+}
+.timing-cell.far .timing-dot {
+  background: var(--warn);
+}
+.timing-cell.wrong .timing-track,
+.timing-cell.missed .timing-track {
+  border-color: var(--bad);
+}
+.timing-cell.wrong .timing-dot {
+  background: var(--bad);
+}
+.timing-cell.wrong .timing-label,
+.timing-cell.missed .timing-label {
+  color: var(--bad);
+  font-weight: 700;
+}
+.timing-extra {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.3rem;
+  font-size: 0.65rem;
+  color: var(--bad);
+  font-weight: 700;
+}
+details > summary {
+  cursor: pointer;
+  color: var(--muted);
+}

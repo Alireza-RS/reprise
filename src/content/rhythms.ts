@@ -9,6 +9,8 @@ export interface RhythmSet {
   /** What the learner is told to do. */
   prompt: string;
   meter: '4/4' | '3/4';
+  /** Beats a minute the pattern is tapped at: slower where the notes are quicker. */
+  bpm: number;
   why: string;
   builds: string[];
   patterns: string[];
@@ -20,6 +22,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     title: 'Keep a steady beat',
     prompt: 'Tap once on every click.',
     meter: '4/4',
+    bpm: 80,
     why: 'beat',
     builds: [],
     patterns: ['B B B B | B B B B |'],
@@ -29,6 +32,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     title: 'One-beat and two-beat notes',
     prompt: 'Tap at the start of each note and count through the long ones.',
     meter: '4/4',
+    bpm: 80,
     why: 'note-values',
     builds: ['rhythm.pulse'],
     patterns: [
@@ -44,6 +48,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     title: 'Three-beat and four-beat notes',
     prompt: 'Tap at the start of each note. A dotted half lasts three beats, a whole note four.',
     meter: '4/4',
+    bpm: 80,
     why: 'note-values',
     builds: ['rhythm.one-two'],
     patterns: ['B3 B | B4 |', 'B4 | B3 B |', 'B3 B | B2 B2 |', 'B2 B2 | B4 |', 'B B B2 | B3 B |'],
@@ -53,6 +58,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     title: 'Ties',
     prompt: 'Tap only where a new sound starts. A tied note is held, not tapped again.',
     meter: '4/4',
+    bpm: 80,
     why: 'tie',
     builds: ['rhythm.one-two'],
     patterns: ['B B B B- | B2 B2 |', 'B2 B2- | B2 B2 |', 'B B B2- | B B B2 |', 'B3 B- | B B B2 |'],
@@ -62,6 +68,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     title: 'Rests',
     prompt: 'Tap the notes and stay silent through the rests.',
     meter: '4/4',
+    bpm: 80,
     why: 'note-values',
     builds: ['rhythm.one-two'],
     patterns: [
@@ -76,6 +83,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     title: 'Eighth notes',
     prompt: 'Two even taps share one beat wherever the notes are joined by a beam.',
     meter: '4/4',
+    bpm: 72,
     why: 'note-values',
     builds: ['rhythm.one-two'],
     patterns: [
@@ -91,6 +99,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     prompt:
       'The dotted note takes a beat and a half; the short note after it comes just before the next beat.',
     meter: '4/4',
+    bpm: 72,
     why: 'note-values',
     builds: ['rhythm.eighths'],
     patterns: [
@@ -104,6 +113,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     title: 'Three in a bar',
     prompt: 'Count one, two, three. Tap at the start of each note.',
     meter: '3/4',
+    bpm: 96,
     why: 'meter',
     builds: ['rhythm.one-two'],
     patterns: ['B B B | B2 B |', 'B2 B | B3 |', 'B B2 | B B B |', 'B3 | B B B |'],
@@ -113,6 +123,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
     title: 'Sixteenth notes',
     prompt: 'Four even taps share one beat where four notes are beamed together.',
     meter: '4/4',
+    bpm: 60,
     why: 'flow',
     builds: ['rhythm.eighths'],
     patterns: [

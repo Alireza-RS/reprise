@@ -44,6 +44,41 @@ function AboutScreen() {
         </p>
       </section>
 
+      <section class="card" data-testid="about-timing">
+        <h2>How it marks timing</h2>
+        <p>
+          In a timed drill every written note has its own moment, counted on the same clock that
+          makes the metronome's click. A note played within about a tenth of a second of its moment
+          counts as in time. For quick notes the allowance is smaller, so that one tap can never
+          belong to two notes.
+        </p>
+        <p>
+          Before comparing, the app takes off the delay it has measured for that way of playing on
+          this device. That measurement is the weak point, and here is what it can and cannot be.
+          Tapping along measures you and the device together and cannot tell the two apart. The
+          round-trip check measures the device alone, but only the path from its speakers to its
+          microphone. Until something has been measured, a run is marked only on how even it was,
+          and the result says so.
+        </p>
+        <p>
+          <strong>The click and the microphone.</strong> The click is pitched far above the notes
+          the app listens for, and a filter removes it before any note is looked for. That works on
+          generated sound and in a simulated room, where the app's own output was fed back into its
+          microphone. It has never been run through a real speaker and a real microphone. A small
+          speaker can rattle at lower pitches than the sound it was given, and a filter cannot
+          remove that. The round-trip check on the <a href={href('time')}>Time page</a> tests
+          exactly this on your device and reports what it found.
+        </p>
+        <p>
+          <strong>Left-hand chords</strong> are read from the cable only. Three ways of making a
+          chord are accepted: its own notes, the single-finger style, and the keyboard's backing
+          band. The single-finger rules were taken from a Yamaha owner's manual (the key alone is
+          the major chord; with a black key to its left, minor; with a white key to its left, a
+          seventh; with both, a minor seventh). Other makes may differ, and none of it has been
+          tried on a real keyboard.
+        </p>
+      </section>
+
       <section class="card">
         <h2>What it cannot see</h2>
         <p>

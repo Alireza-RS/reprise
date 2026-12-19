@@ -136,10 +136,14 @@ export function SongScreen(props: { songId: string }) {
                   const id = step[k.key];
                   const def = id ? catalog.value.get(id) : null;
                   if (!id || !def || !hasDrill(def.drill)) return <td class="muted">·</td>;
+                  // For the timed parts: the fastest tempo this part has been played through at.
+                  const best =
+                    k.key === 'time' || k.key === 'chords' ? (model.get(id)?.level ?? 0) : 0;
                   return (
                     <td>
                       <a href={href(`practise/${id}`)} data-testid={`practise-${id}`}>
                         <Status skill={id} />
+                        {best > 0 && <span class="small muted"> {best}</span>}
                       </a>
                     </td>
                   );
@@ -148,6 +152,10 @@ export function SongScreen(props: { songId: string }) {
             ))}
           </tbody>
         </table>
+        <p class="small muted">
+          A number beside a timed part is the fastest tempo you have played it through at, in beats
+          a minute. This song is marked at {Math.round(song.score.tempoBpm)}.
+        </p>
         {song.score.voices.length > 1 && (
           <p class="small muted">
             Both hands together need the cable: a microphone cannot follow two notes at once.

@@ -1,0 +1,162 @@
+// Lays a passage out in time: when each note should start at a given tempo.
+//
+// Written music gives lengths in beats. A tempo turns beats into seconds
+// (one beat lasts 60 / tempo seconds), so every note gets an exact moment,
+// counted from the bar line where the passage begins. A count-in of one full
+// bar comes before that bar line.
+
+import { rhythmAbc } from '../../content/rhythms';
+import type { Chord } from '../music/chords';
+import { chordAt, parseScore, type Score } from '../score/score';
+
+export interface Onset {
+  /** When the note starts, in milliseconds from the passage's first bar line. */
+  ms: number;
+  /** The same moment in beats. */
+  beat: number;
+  /** How long the note lasts, in beats. */
+  beats: number;
+  /** The pitch to play, or null when only the rhythm is asked for. */
+  midi: number | null;
+  /** Written bar number, and where the note starts in the tune's text (for marking the notation). */
+  bar: number;
+  startChar: number;
+  /** Length in beats of the note before this one, or 0 for the first note or after a rest. */
+  previousBeats: number;
+}
+
+export interface ChordSpot {
+  ms: number;
+  beat: number;
+  symbol: string;
+  chord: Chord;
+  bar: number;
+}
+
+export interface Timeline {
+  bpm: number;
+  beatsPerBar: number;
+  /** Length of one beat in milliseconds. */
+  beatMs: number;
+  /** Beats of count-in before the passage: one full bar. */
+  countInBeats: number;
+  /** Length of the passage in beats, from its first bar line to its last. */
+  beats: number;
+  lengthMs: number;
+  onsets: Onset[];
+  /** Where the chord changes, when the passage has chord symbols. A chord that simply carries on is not listed again. */
+  chords: ChordSpot[];
+}
+
+/** One beat in milliseconds at a tempo. */
+export function beatMs(bpm: number): number {
+  return 60_000 / bpm;
+}
+
+/**
+ * The written bars `fromBar` to `toBar` of a tune, laid out at a tempo.
+ * A pickup bar is padded at the front so that its notes fall at the end of
+ * a full bar, where they are counted.
+ */
+export function passageTimeline(
+  score: Score,
+  fromBar: number,
+  toBar: number,
+  bpm: number,
+  options: { pitched?: boolean } = {},
+): Timeline {
+  const pitched = options.pitched !== false;
+  const bars = score.bars.filter((b) => b.number >= fromBar && b.number <= toBar);
+  const first = bars[0];
+  const last = bars[bars.length - 1];
+  const per = beatMs(bpm);
+  const beatsPerBar = score.barTicks / score.beatTicks;
+  if (!first || !last) {
+    return {
+      bpm,
+      beatsPerBar,
+      beatMs: per,
+      countInBeats: beatsPerBar,
+      beats: 0,
+      lengthMs: 0,
+      onsets: [],
+      chords: [],
+    };
+  }
+  // A short opening bar is a pickup: its notes lead into bar 1.
+  const pad = first.lengthTicks < first.nominalTicks ? first.nominalTicks - first.lengthTicks : 0;
+  const origin = first.startTick - pad;
+  const endTick = last.startTick + last.lengthTicks;
+  const toBeats = (tick: number) => (tick - origin) / score.beatTicks;
+
+  const notes = score.melody.filter((n) => n.bar >= fromBar && n.bar <= toBar);
+  const onsets: Onset[] = notes.map((n, i) => {
+    const before = notes[i - 1];
+    const follows = !!before && before.startTick + before.durTicks === n.startTick;
+    return {
+      ms: toBeats(n.startTick) * per,
+      beat: toBeats(n.startTick),
+      beats: n.durTicks / score.beatTicks,
+      midi: pitched ? Math.round(n.midi) : null,
+      bar: n.bar,
+      startChar: n.startChar,
+      previousBeats: follows ? before.durTicks / score.beatTicks : 0,
+    };
+  });
+
+  // The chord already sounding when the passage begins counts as its first chord.
+  const carried = chordAt(score, first.startTick);
+  const symbols = [
+    ...(carried && carried.startTick < first.startTick
+      ? [{ ...carried, startTick: first.startTick, bar: first.number }]
+      : []),
+    ...score.chordSymbols.filter((c) => c.startTick >= first.startTick && c.startTick < endTick),
+  ];
+  const chords: ChordSpot[] = [];
+  for (const c of symbols) {
+    if (chords[chords.length - 1]?.chord.symbol === c.chord.symbol) continue;
+    chords.push({
+      ms: toBeats(c.startTick) * per,
+      beat: toBeats(c.startTick),
+      symbol: c.symbol,
+      chord: c.chord,
+      bar: c.bar,
+    });
+  }
+
+  const beats = toBeats(endTick);
+  return {
+    bpm,
+    beatsPerBar,
+    beatMs: per,
+    countInBeats: beatsPerBar,
+    beats,
+    lengthMs: beats * per,
+    onsets,
+    chords,
+  };
+}
+
+const patternScores = new Map<string, Score>();
+
+/** A two-bar rhythm pattern (see content/rhythms) laid out at a tempo. Only the starts matter, not pitches. */
+export function patternTimeline(meter: string, pattern: string, bpm: number): Timeline {
+  const key = `${meter}|${pattern}`;
+  let score = patternScores.get(key);
+  if (!score) {
+    score = parseScore(rhythmAbc(meter, pattern));
+    patternScores.set(key, score);
+  }
+  const bars = score.bars.map((b) => b.number);
+  return passageTimeline(score, Math.min(...bars), Math.max(...bars), bpm, { pitched: false });
+}
+
+/** The shortest gap between two neighbouring note starts, in milliseconds. Infinity for fewer than two notes. */
+export function shortestGap(onsets: readonly Pick<Onset, 'ms'>[]): number {
+  let gap = Infinity;
+  for (let i = 1; i < onsets.length; i += 1) {
+    const d = onsets[i]!.ms - onsets[i - 1]!.ms;
+    if (d > 0 && d < gap) gap = d;
+  }
+  return gap;
+}

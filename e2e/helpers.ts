@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test';
-import { builtInSongs } from '../src/engine/songs/library';
+import { chordVoicing } from '../src/engine/music/chords';
+import { melodyRange } from '../src/engine/score/score';
+import { builtInSongs, type Song } from '../src/engine/songs/library';
+import { passageTimeline, patternTimeline, type Timeline } from '../src/engine/time/timeline';
 
 const LETTERS = ['C', 'C', 'D', 'D', 'E', 'F', 'F', 'G', 'G', 'A', 'A', 'B'];
 const songs = builtInSongs();
@@ -70,6 +73,11 @@ export async function installMidi(page: Page): Promise<void> {
     (navigator as unknown as { requestMIDIAccess: unknown }).requestMIDIAccess = async () => access;
     (window as unknown as { __midiSend: unknown }).__midiSend = (bytes: number[]) =>
       input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() });
+    // A real cable stamps each message with the moment it arrived, which is earlier than the moment the page hears of it.
+    (window as unknown as { __midiSendAt: unknown }).__midiSendAt = (
+      bytes: number[],
+      timeStamp: number,
+    ) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp });
   });
 }
 
@@ -256,10 +264,167 @@ export async function answerDrill(
       .locator(`[data-testid^=option-][data-right=${wrong ? 'no' : 'yes'}]`)
       .first()
       .click();
+  } else if (drill === 'tap-rhythm') {
+    const root = page.getByTestId('drill-tap-rhythm');
+    const timeline = patternTimeline(
+      (await root.getAttribute('data-meter'))!,
+      (await root.getAttribute('data-pattern'))!,
+      Number(await root.getAttribute('data-bpm')),
+    );
+    await page.getByTestId('start-run').click();
+    // A miss: one tap, then nothing.
+    const onsets = wrong ? timeline.onsets.slice(0, 1) : timeline.onsets;
+    await perform(
+      page,
+      'drill-tap-rhythm',
+      onsets.map((o) => ({ at: o.ms, kind: 'tap' as const })),
+    );
+    await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
+    return;
+  } else if (drill === 'play-time') {
+    const root = page.getByTestId('drill-play-time');
+    const timeline = skillTimeline(skill, Number(await root.getAttribute('data-bpm')));
+    await page.getByTestId('start-run').click();
+    const onsets = wrong ? timeline.onsets.slice(0, 1) : timeline.onsets;
+    await perform(
+      page,
+      'drill-play-time',
+      onsets.map((o) => ({ at: o.ms, kind: 'key' as const, midi: o.midi! })),
+    );
+    await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
+    return;
+  } else if (drill === 'chords-chunk') {
+    const root = page.getByTestId('drill-chords-chunk');
+    const timeline = skillTimeline(skill, Number(await root.getAttribute('data-bpm')));
+    const split = Number(await root.getAttribute('data-split'));
+    await page.getByTestId('start-run').click();
+    const melody = (wrong ? timeline.onsets.slice(0, 1) : timeline.onsets).map((o) => ({
+      at: o.ms,
+      kind: 'midi' as const,
+      bytes: [0x90, o.midi!, 80],
+    }));
+    const left = (wrong ? [] : timeline.chords).flatMap((spot) =>
+      leftHand(spot.chord, split).map((key) => ({
+        at: spot.ms,
+        kind: 'midi' as const,
+        bytes: [0x90, key, 70],
+      })),
+    );
+    await perform(page, 'drill-chords-chunk', [...melody, ...left]);
+    await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
+    return;
   } else {
     throw new Error(`The test helper cannot answer the drill "${drill}" yet.`);
   }
   await expect(page.getByTestId('outcome')).toBeVisible();
+}
+
+/** How long a timed run takes from Start to its result, with room to spare, in milliseconds. */
+export function runMs(timeline: Pick<Timeline, 'countInBeats' | 'beats' | 'beatMs'>): number {
+  return (timeline.countInBeats + timeline.beats) * timeline.beatMs + 8000;
+}
+
+/** The passage a "play in time" or "with chords" skill asks for, laid out at a tempo, from the same song data the app uses. */
+export function skillTimeline(skillId: string, bpm: number, extra: Song[] = []): Timeline {
+  const m = /^song\.([a-z0-9-]+)\.(?:time|chords)\.(\d+)-(\d+)$/.exec(skillId);
+  if (!m) throw new Error(`Not a timed song skill: ${skillId}`);
+  const song = [...extra, ...songs].find((s) => s.id === m[1]);
+  if (!song) throw new Error(`Unknown song in ${skillId}`);
+  return passageTimeline(song.score, Number(m[2]), Number(m[3]), bpm);
+}
+
+/** The lowest note of a song's tune: everything below it is the left hand. */
+export function splitOf(song: Song): number {
+  return Math.round(melodyRange(song.score).low);
+}
+
+/** A chord's own notes, close together, just under the split. */
+export function leftHand(chord: Parameters<typeof chordVoicing>[0], split: number): number[] {
+  let shape = chordVoicing(chord, split - 8);
+  while (Math.max(...shape) >= split) shape = shape.map((k) => k - 12);
+  return shape;
+}
+
+export interface TimedAction {
+  /** Milliseconds after the moment the element names in its `data-start` (a time on the page's clock). */
+  at: number;
+  /** tap: the tap button. key: an on-screen piano key. space: the space bar. midi: a message from the pretend keyboard. */
+  kind: 'tap' | 'key' | 'space' | 'midi';
+  /** For key: which key. */
+  midi?: number;
+  /** For midi: the bytes. */
+  bytes?: number[];
+}
+
+/**
+ * Does things at exact moments of a run, timed inside the page against the
+ * run's own start. A tap is made on the stroke of its moment (the page is
+ * held still for the last few milliseconds); a cable message is stamped with
+ * its moment, as a real one would be.
+ */
+export function perform(page: Page, rootTestId: string, actions: TimedAction[]): Promise<void> {
+  const list = [...actions].sort((a, b) => a.at - b.at);
+  return page.evaluate(
+    ({ id, todo }) =>
+      new Promise<void>((resolve, reject) => {
+        const root = document.querySelector(`[data-testid="${id}"]`);
+        if (!root) return reject(new Error(`No element ${id}`));
+        const sendAt = (window as unknown as { __midiSendAt?: (b: number[], t: number) => void })
+          .__midiSendAt;
+        const giveUp = performance.now() + 120_000;
+        let i = 0;
+        const step = (): void => {
+          for (;;) {
+            if (i >= todo.length) return resolve();
+            // Read afresh each time: the page keeps this moment current while its sound clock settles.
+            const start = Number(root.getAttribute('data-start') || NaN);
+            if (!Number.isFinite(start)) {
+              if (performance.now() > giveUp) return reject(new Error('The run never started.'));
+              setTimeout(step, 10);
+              return;
+            }
+            const action = todo[i]!;
+            const due = start + action.at;
+            const wait = due - performance.now();
+            if (wait > 16) {
+              setTimeout(step, Math.min(wait - 14, 150));
+              return;
+            }
+            if (action.kind === 'midi') {
+              if (wait > 0) {
+                setTimeout(step, wait);
+                return;
+              }
+              if (!sendAt) return reject(new Error('The pretend keyboard is not installed.'));
+              sendAt(action.bytes!, due);
+            } else {
+              while (performance.now() < due) {
+                // Hold the page still until the exact moment.
+              }
+              if (action.kind === 'space') {
+                window.dispatchEvent(
+                  new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+                );
+              } else {
+                const target = document.querySelector(
+                  action.kind === 'tap'
+                    ? '[data-testid="tap-pad"]'
+                    : `[data-testid="key-${action.midi}"]`,
+                );
+                if (!target)
+                  return reject(new Error(`Nothing to press: ${action.kind} ${action.midi ?? ''}`));
+                target.dispatchEvent(
+                  new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
+                );
+              }
+            }
+            i += 1;
+          }
+        };
+        step();
+      }),
+    { id: rootTestId, todo: list },
+  );
 }
 
 /** Plays a session from the first drill to the summary. Returns what was shown, in order. */

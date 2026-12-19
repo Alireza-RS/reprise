@@ -2,17 +2,16 @@
 // second, and notes recognised from those readings.
 
 import { signal } from '@preact/signals';
-import { PitchDetector } from 'pitchy';
-import { PitchTracker, rms, type PitchFrame } from '../engine/input/pitchtracker';
+import { Ear, type EarFrame } from '../engine/input/ear';
 import { hzToMidi } from '../engine/music/pitch';
-import { notes } from '../input/hub';
-import { audio, perfTimeOf } from './engine';
+import { notes, taps } from '../input/hub';
+import { audio, perfTimeOf, soundingOwn } from './engine';
 
 export type MicState = 'off' | 'asking' | 'on' | 'denied' | 'unavailable' | 'error';
 
 export const micState = signal<MicState>('off');
 export const micError = signal('');
-/** Loudness of the latest block (about a hundredth of a second), 0..1. */
+/** Loudness of the latest block (about a hundredth of a second), 0..1. Everything the microphone picks up counts. */
 export const micLevel = signal(0);
 /**
  * Loudness for a level bar: it jumps up at once and falls back slowly, as a
@@ -30,20 +29,20 @@ export const micReading = signal<{
   clarity: number;
 } | null>(null);
 
-export interface MicFrame extends PitchFrame {
+export interface MicFrame extends EarFrame {
   /** Time of the block's end on the audio clock, in seconds. */
   audioTime: number;
-  /** The latest 512 samples. */
+  /** The latest 512 samples, exactly as the microphone gave them (the metronome's click included). */
   samples: Float32Array;
 }
 
-const WINDOW = 2048;
 const frameListeners = new Set<(frame: MicFrame) => void>();
 let stream: MediaStream | null = null;
 let node: AudioWorkletNode | null = null;
 let source: MediaStreamAudioSourceNode | null = null;
-let tracker = new PitchTracker();
+let ear: Ear | null = null;
 let emitNotes = true;
+let emitTaps = false;
 
 /** Subscribes to every pitch reading. Returns the function that unsubscribes. */
 export function onMicFrame(listener: (frame: MicFrame) => void): () => void {
@@ -54,7 +53,19 @@ export function onMicFrame(listener: (frame: MicFrame) => void): () => void {
 /** Turns note recognition on or off. Singing drills read the raw pitch line instead. */
 export function setNoteEvents(on: boolean): void {
   emitNotes = on;
-  tracker.reset();
+  if (ear) {
+    ear.tracking = on;
+    ear.resetNotes();
+  }
+}
+
+/**
+ * Lets sounds heard by the microphone count as taps: a clap, a tap on the
+ * table, a struck note. Off unless a drill asks, because a room is full of
+ * sudden sounds that are not the learner.
+ */
+export function setMicTaps(on: boolean): void {
+  emitTaps = on;
 }
 
 export function micSampleRate(): number {
@@ -69,6 +80,9 @@ export async function startMic(): Promise<boolean> {
     return false;
   }
   micState.value = 'asking';
+  // Wake the sound clock now, while the tap that asked for the microphone still counts as a tap:
+  // a browser may refuse to start sound once a permission prompt has come and gone.
+  audio();
   try {
     // Voice processing is switched off: echo cancelling and noise suppression bend musical pitch.
     stream = await navigator.mediaDevices.getUserMedia({
@@ -102,21 +116,21 @@ export async function startMic(): Promise<boolean> {
     const silent = ctx.createGain();
     silent.gain.value = 0;
     source.connect(node).connect(silent).connect(ctx.destination);
-    const detector = PitchDetector.forFloat32Array(WINDOW);
-    const window = new Float32Array(WINDOW);
-    tracker = new PitchTracker();
+    const listening = new Ear(ctx.sampleRate);
+    listening.tracking = emitNotes;
+    ear = listening;
     let fall = 1;
+    // A note that was the app's own sound coming back: its follow-up is dropped too.
+    let echoAt = -1;
     node.port.onmessage = (message: MessageEvent<{ samples: Float32Array; time: number }>) => {
       const { samples, time } = message.data;
-      window.copyWithin(0, samples.length);
-      window.set(samples, WINDOW - samples.length);
-      const level = rms(samples);
-      const [hz, clarity] = detector.findPitch(window, ctx.sampleRate);
       const t = perfTimeOf(time);
-      micLevel.value = level;
+      const heard = listening.push(samples, t);
+      const { hz, clarity, rms: level, raw } = heard.frame;
+      micLevel.value = raw;
       if (fall === 1) fall = 0.5 ** (samples.length / ctx.sampleRate / METER_HALF_LIFE);
       const held = micMeter.value * fall;
-      micMeter.value = level > held ? level : held < 0.0005 ? 0 : held;
+      micMeter.value = raw > held ? raw : held < 0.0005 ? 0 : held;
       const clear = clarity >= 0.9 && level >= 0.01 && hz >= 60 && hz <= 2000;
       if (clear) {
         const exact = hzToMidi(hz);
@@ -125,19 +139,30 @@ export async function startMic(): Promise<boolean> {
       } else if (micReading.value) {
         micReading.value = null;
       }
-      const frame: MicFrame = { t, hz, clarity, rms: level, audioTime: time, samples };
-      if (emitNotes) {
-        const note = tracker.push(frame);
-        if (note) {
+      // While the app itself is making a note, sudden sounds are most likely that note.
+      if (emitTaps && heard.onsets.length > 0 && !soundingOwn(time)) {
+        for (const onset of heard.onsets) taps.emit({ t: onset, source: 'mic' });
+      }
+      const note = heard.note;
+      if (note) {
+        // The app's own note, out of the speakers and back in: not the learner's playing.
+        const echo =
+          note.stage === 'confirm'
+            ? note.t === echoAt
+            : soundingOwn(time, ((note.midi % 12) + 12) % 12);
+        if (echo) echoAt = note.t;
+        else {
           notes.emit({
             midi: note.midi,
             t: note.t,
+            onset: note.onset,
             source: 'mic',
             cents: note.cents,
             ...(note.stage === 'confirm' ? { confirm: true } : {}),
           });
         }
       }
+      const frame: MicFrame = { ...heard.frame, t, audioTime: time, samples };
       for (const listener of [...frameListeners]) listener(frame);
     };
     stream.getAudioTracks()[0]?.addEventListener('ended', () => stopMic());
@@ -159,6 +184,7 @@ export function stopMic(resetState = true): void {
   node = null;
   source = null;
   stream = null;
+  ear = null;
   micLevel.value = 0;
   micMeter.value = 0;
   micReading.value = null;

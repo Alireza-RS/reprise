@@ -74,7 +74,10 @@ export interface AttemptData {
   wrong?: number;
   total?: number;
   cents?: number;
-  /** A level reached, where a drill has one: beats per minute, changes per minute. */
+  /**
+   * The level the try was made at, where a drill has one: beats per minute,
+   * changes per minute. It counts as reached only when the try was right.
+   */
   level?: number;
   /** True for extra tries inside a session after a miss. They never move the schedule. */
   practice?: boolean;

@@ -85,6 +85,8 @@ test('a new learner completes a first session with the on-screen keys', async ({
 });
 
 test("tomorrow, yesterday's notes come back first, then something new", async ({ page }) => {
+  // Three sessions, and from the second one on they hold rhythm drills that run in real time.
+  test.setTimeout(300_000);
   await installClock(page);
   await openFresh(page);
   await page.getByTestId('start-session').click();
@@ -113,6 +115,20 @@ test("tomorrow, yesterday's notes come back first, then something new", async ({
   ];
   expect(fresh).toContain('song.stepping-stones.notes.3-4');
   expect(fresh.filter((id) => id.startsWith('theory.')).length).toBe(1);
+  // Time starts here too, with the smallest thing: one tap on every click, and why a beat is a beat.
+  expect(fresh).toContain('rhythm.pulse');
+  expect(fresh).toContain('theory.beat');
+  expect(shown.find((s) => s.skill === 'rhythm.pulse')).toMatchObject({
+    drill: 'tap-rhythm',
+    label: 'New',
+  });
+  // A new short drill gets a second go in the same session.
+  expect(shown.filter((s) => s.skill === 'rhythm.pulse').map((s) => s.label)).toEqual([
+    'New',
+    'Once more',
+  ]);
+  // No timed passage yet: tapping has not come back right on a later day.
+  expect(shown.some((s) => s.drill === 'play-time')).toBe(false);
   await expect(page.getByTestId('summary-reviews')).toContainText('8 of 8 right');
 
   // Spaced further out. What was new on day 1 is due on day 2; what came back
@@ -127,6 +143,14 @@ test("tomorrow, yesterday's notes come back first, then something new", async ({
   const dayThree = await playSession(page);
   const back = dayThree.filter(isReview).map((s) => s.skill);
   for (const skill of [...FIRST_SESSION, ...fresh]) expect(back).toContain(skill);
+  // The tapping came back right, so the tune's first bars now arrive with the click.
+  expect(dayThree.find((s) => s.drill === 'play-time')).toMatchObject({
+    skill: 'song.stepping-stones.time.1-2',
+    label: 'New',
+  });
+  expect(dayThree.findIndex((s) => s.drill === 'play-time')).toBeGreaterThan(
+    dayThree.findIndex((s) => s.skill === 'rhythm.pulse'),
+  );
   // Looking at the calendar moved nothing: the log only grew by the day-3 session.
   expect((await storedEvents(page)).slice(0, dayTwo.length)).toEqual(dayTwo);
 });

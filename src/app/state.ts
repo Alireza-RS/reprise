@@ -19,6 +19,24 @@ import { midiInputs, setMidiChannel } from '../midi/midi';
 import { RepriseDb } from '../store/db';
 import { Store } from '../store/store';
 
+/** How late one input's events arrive on this device, as last measured. */
+export interface TimingCal {
+  /** Milliseconds taken off this input's times before judging. Negative when it runs early. */
+  offset: number;
+  /** How widely the measurements scattered, in milliseconds. */
+  spread: number;
+  /** How many taps or clicks it was measured from. */
+  n: number;
+  /** When it was measured (the app's clock, in ms). */
+  at: number;
+  /**
+   * tap-along and drill come from a person tapping to the click, so they hold
+   * the person's own habit as well as the device's delay. loopback is the
+   * device alone: the click out of the speakers and back in through the microphone.
+   */
+  how: 'tap-along' | 'drill' | 'loopback';
+}
+
 export interface Prefs {
   /** Session length in minutes. */
   minutes: number;
@@ -34,8 +52,12 @@ export interface Prefs {
   a4: number;
   /** Comfortable singing range as MIDI numbers, once measured. */
   voice: { low: number; high: number; measuredAt: number } | null;
-  /** Usual tap offset in milliseconds for each input, from calibration. */
-  latency: Record<string, number>;
+  /** Usual lateness of each kind of input on this device (see engine/time/calibrate for the kinds). */
+  timing: Record<string, TimingCal>;
+  /** Loudness of the metronome's click, 0 to 1. */
+  clickVolume: number;
+  /** Let claps and taps heard by the microphone count in rhythm tapping. */
+  micTaps: boolean;
   /** Keep the sound clip when measuring a record (off by default; measurements are always kept). */
   keepClips: boolean;
 }
@@ -48,9 +70,39 @@ export const DEFAULT_PREFS: Prefs = {
   keyHints: true,
   a4: 440,
   voice: null,
-  latency: {},
+  timing: {},
+  clickVolume: 0.5,
+  micTaps: false,
   keepClips: false,
 };
+
+/**
+ * Settings that describe this device and not the learner: which channel its
+ * cable uses, whether its microphone works, how late its inputs run, how
+ * loud its click is. They are kept in a document of their own, named after
+ * the device, so that a backup opened on a second device brings the
+ * learner's choices with it and leaves the first device's measurements behind.
+ */
+const DEVICE_KEYS = ['midiChannel', 'micOk', 'timing', 'clickVolume', 'micTaps'] as const;
+type DeviceKey = (typeof DEVICE_KEYS)[number];
+const isDeviceKey = (key: string): key is DeviceKey =>
+  (DEVICE_KEYS as readonly string[]).includes(key);
+
+function pickPrefs(all: Prefs, device: boolean): Partial<Prefs> {
+  return Object.fromEntries(
+    Object.entries(all).filter(([key]) => isDeviceKey(key) === device),
+  ) as Partial<Prefs>;
+}
+
+async function loadPrefs(): Promise<Prefs> {
+  const shared = (await store.getDoc<Partial<Prefs>>('settings', 'prefs')) ?? {};
+  const device = (await store.getDoc<Partial<Prefs>>('device', store.deviceId)) ?? {};
+  return {
+    ...DEFAULT_PREFS,
+    ...pickPrefs({ ...DEFAULT_PREFS, ...shared }, false),
+    ...pickPrefs({ ...DEFAULT_PREFS, ...device }, true),
+  };
+}
 
 export const store = new Store(new RepriseDb());
 export const booted = signal<'loading' | 'ready' | 'error'>('loading');
@@ -114,8 +166,7 @@ async function rebuildLearner(): Promise<void> {
 export async function boot(): Promise<void> {
   try {
     await store.init();
-    const saved = await store.getDoc<Partial<Prefs>>('settings', 'prefs');
-    prefs.value = { ...DEFAULT_PREFS, ...(saved ?? {}) };
+    prefs.value = await loadPrefs();
     setMidiChannel(prefs.value.midiChannel);
     await loadLibrary();
     await rebuildLearner();
@@ -128,8 +179,7 @@ export async function boot(): Promise<void> {
 
 /** Reloads everything from storage: after a backup is imported or the data is wiped. */
 export async function reloadAll(): Promise<void> {
-  const saved = await store.getDoc<Partial<Prefs>>('settings', 'prefs');
-  prefs.value = { ...DEFAULT_PREFS, ...(saved ?? {}) };
+  prefs.value = await loadPrefs();
   setMidiChannel(prefs.value.midiChannel);
   await loadLibrary();
   await rebuildLearner();
@@ -179,7 +229,25 @@ export function recordAttempt(data: Omit<AttemptData, 'day'>): Promise<void> {
 export async function savePrefs(patch: Partial<Prefs>): Promise<void> {
   prefs.value = { ...prefs.value, ...patch };
   if (patch.midiChannel !== undefined) setMidiChannel(prefs.value.midiChannel);
-  await store.putDoc('settings', 'prefs', prefs.value, now().getTime());
+  const keys = Object.keys(patch);
+  const at = now().getTime();
+  if (keys.some((key) => !isDeviceKey(key)))
+    await store.putDoc('settings', 'prefs', pickPrefs(prefs.value, false), at);
+  if (keys.some(isDeviceKey))
+    await store.putDoc('device', store.deviceId, pickPrefs(prefs.value, true), at);
+}
+
+/** Keeps a new measurement of how late one kind of input runs on this device. */
+export function saveTiming(kind: string, cal: Omit<TimingCal, 'at'>): Promise<void> {
+  return savePrefs({
+    timing: { ...prefs.value.timing, [kind]: { ...cal, at: now().getTime() } },
+  });
+}
+
+/** Forgets the measurement for one kind of input. */
+export function forgetTiming(kind: string): Promise<void> {
+  const { [kind]: _gone, ...rest } = prefs.value.timing;
+  return savePrefs({ timing: rest });
 }
 
 /** Adds or replaces songs in the learner's own library. Returns how many were stored. */

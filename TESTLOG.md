@@ -146,3 +146,134 @@ record list.
 
 - The fifteen-second question appeared at the top of a long page and could
   be scrolled out of sight. The clock and the question now stay in view.
+
+## Version 1, slice 3: Time (19 December 2026)
+
+The plan's test for this slice: play the full page at 80, then at 116.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | 256 of 256 pass, 14 files (93 new: the beat clock, laying a rhythm out in time, the tempo steps, judging taps and whole runs, measuring an input's usual lateness, the click and the filter that keeps it out of the listening, finding where notes start, reading left-hand chords) |
+| Production build | builds |
+| Browser tests | 36 of 36 pass (10 new; the 26 from slices 1 and 2 run again and pass, one of them changed as described below) |
+
+**How timing is marked, so the numbers below can be read**
+
+A tap or a note is compared with the moment its click was due. Both moments
+are read on the sound card's own clock, because the page's clock and the
+sound card's clock are two different clocks. A note counts as in time
+within 110 ms either side, less for quick notes (four tenths of the gap to
+the nearest neighbour). Every input arrives late by an amount that belongs
+to the device, so the app first learns the usual lateness of each way in
+(screen, computer keys, cable, microphone) and takes it off. Where nothing
+has been measured it marks a run on its evenness instead, and says so.
+
+**What the new browser tests do**
+
+1. The metronome, measured from its own sound. The test records what the
+   app sends to the speakers and finds each click in the recording. At 120
+   beats a minute no gap between clicks was out by more than one sample
+   (0.023 ms at 44,100 samples a second), over the whole stretch as well as
+   click to click. With three in a bar, every third click is the higher
+   one (read from the recording as 5,499 and 4,388 cycles a second, made at
+   5,500 and 4,400). A change to 90 takes over cleanly. Stopped is silent.
+   Turned down to nothing, the lights still keep the beat. Six taps half a
+   second apart set it to 120.
+2. Rhythm tapping. Eight taps about 30 ms behind the click: the run is
+   marked on its evenness, and the app keeps 30 ms as the usual lateness of
+   that way in. The four note lengths tapped with the same habit are then
+   marked against the click itself and found in time. Taps 70 ms ahead of
+   the habit are called rushing. Taps that suddenly sit 100 ms later are
+   taken as a changed sound path, not as bad playing, and the app says so.
+   The space bar is measured separately from the screen.
+3. A long note cut short is named as that ("came in early ... keep counting
+   inside the note"). A tap on a note tied over the bar line is one tap too
+   many, and the app says the note was still sounding. "Hear it first"
+   stores nothing and takes no taps.
+4. Tapping along on the Time page: sixteen clicks tapped 60 ms late give a
+   measurement of 60 ms from the last twelve taps. Ragged tapping and too
+   few taps store nothing and keep the old measurement. The measurement
+   stays on the device, survives a reload, and is forgotten with one tap.
+5. Speakers to microphone, in a pretend room: the app's own output is fed
+   back into its microphone input through a delay. With the room set to
+   60 ms the app measured 81.8 ms, and with 160 ms it measured 181.8 ms, so
+   moving the microphone 100 ms away moved the answer by 100 ms; the other
+   21.8 ms is the test browser's own sound path. Ten clicks out of ten were
+   found, steady to half a millisecond. The click reached the microphone at
+   a level of 0.19 and 0.001 of it got past the filter, a tenth of what a
+   note needs to be heard, and no click was taken for playing. With the
+   room silent (headphones) the app says nothing came back and keeps what
+   it had.
+6. The plan's test. A sixteen-bar tune of 37 notes, made up for this test
+   and marked at 116, is brought in as a file. The app offers 80, 92, 104
+   and 116. The whole page is played over the pretend cable at 80: all 37
+   notes in time, marked "hard" because it is below the marked speed, and
+   the next offer is 92. Then at 116: all 37 in time, marked "good". The
+   song's page shows 116 as the best speed.
+7. On the on-screen keys, two notes of six played wrong: the strip shows
+   which, the log holds "expected D4, got F4" against the passage and
+   against the note D itself, and after two misses in a row the offer drops
+   below the slowest step, from 60 to 52. The learner can still choose any
+   speed. A run that is stopped stores nothing.
+8. Playing by microphone in the pretend room, with the clicks sounding in
+   the same room: six fading notes are found, none missing, none of the
+   twelve clicks taken for a note, and the run is marked against the click
+   using the measurement from test 5. The same notes a fifth of a second
+   late are marked late. The app's own "Hear it" playing comes back in
+   through the microphone and is not taken for the learner, in the timed
+   drill and in wait mode.
+9. Left-hand chords over the pretend cable, three ways: the chord's own
+   notes pressed a few hundredths of a second apart, one key in the
+   keyboard's single-finger style, and no left-hand keys at all with the
+   keyboard's own backing on channels 2 and 3 (drums on 10 ignored). A
+   wrong chord is named ("the app read F") and a missing one is noticed.
+10. The Time page opens from the list of everything, and the page of limits
+    says what was and was not proven.
+
+**Proven only on simulated input**
+
+- No real speaker, microphone or room. The pretend room is a delay with no
+  echo, no background noise and a perfect microphone. A real room adds all
+  three, and that is where a click is most likely to leak into the
+  listening. The round-trip check on the Time page is there to show it on
+  the real device.
+- No person tapped. The taps were scripted, with a fixed lateness and a
+  wobble of 5 to 12 ms. People are less even than that.
+- No real keyboard and no cable. The chord shapes for single-finger playing
+  and the channels of the backing band are taken from a Yamaha owner's
+  manual. The manual does not say on which channel the keys of the
+  accompaniment section are sent, so the app accepts the left hand either
+  as keys on the played channel or as backing on the others. Which it is
+  on the real instrument is not known.
+- The plan's test shows that a page played in time at 80 and at 116 is
+  followed, marked and stepped up correctly. It was played by a script.
+- The two clocks were compared only in a test browser on a server. Real
+  devices differ, Bluetooth speakers most of all, which is why the app
+  measures each device and does not assume.
+
+**Found and fixed while testing this slice**
+
+- With chords, the tune and the chords were counted in one pile, so a
+  perfect tune could carry missing chords: one chord of three wrong and one
+  left out still passed. Each hand now has to pass on its own, and a failed
+  run says how each hand did.
+- For the first moments after the sound clock wakes, the browser's link
+  between the two clocks is not settled, and the start moment shown to the
+  page was out by about 11 ms. The marking was not affected, because each
+  tap is converted when it arrives. The shown moment is now refreshed on
+  every beat.
+- A run marked on its own evenness reported "the middle of your taps" as
+  about nought, which is true by construction and says nothing. The middle
+  is now shown only when the run was marked against a measurement.
+- The beat lights stayed lit on the result. The metronome did not report
+  that it had stopped at the end of a counted passage.
+- Sessions now bring in tapping and timed playing by themselves, so the
+  slice 1 test of the second and third day was changed: it now also checks
+  that tapping on every click arrives on the second day with its "why", and
+  that the first timed bars arrive only after the tapping has come back
+  right on a later day.
+- Two faults were in the tests and not in the app: one read the log before
+  it had been written, and one expected twelve notes in a passage of eleven.
