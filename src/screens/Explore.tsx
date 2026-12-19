@@ -1,4 +1,5 @@
 import { href } from '../app/router';
+import { isBuilt } from './registry';
 
 interface Place {
   path: string;
@@ -123,6 +124,7 @@ export const ALL_PLACES: Place[] = GROUPS.flatMap((g) => g.places);
 
 /** Every part of the app on one page. Nothing is locked. */
 export function ExploreScreen() {
+  const unbuilt = ALL_PLACES.filter((p) => !isBuilt(p.path)).length;
   return (
     <main class="page wide" data-testid="explore">
       <div class="topbar">
@@ -135,16 +137,35 @@ export function ExploreScreen() {
         The Start button is the recommended path: it works through one song and brings each skill
         back before it fades. Everything else is open whenever you want it.
       </p>
+      {unbuilt > 0 && (
+        <p class="note-box" data-testid="being-built">
+          This app is still being built. {ALL_PLACES.length - unbuilt} of its {ALL_PLACES.length}{' '}
+          parts are here and tested; the {unbuilt} marked “Not built yet” are still to come.
+        </p>
+      )}
       {GROUPS.map((group) => (
         <section>
           <h2>{group.title}</h2>
           <div class="tiles" style={{ marginBottom: '1.2rem' }}>
-            {group.places.map((p) => (
-              <a class="tile" href={href(p.path)} data-testid={`place-${p.path}`}>
-                <strong>{p.title}</strong>
-                <span class="small muted">{p.text}</span>
-              </a>
-            ))}
+            {group.places.map((p) =>
+              isBuilt(p.path) ? (
+                <a
+                  class="tile"
+                  href={href(p.path)}
+                  data-testid={`place-${p.path}`}
+                  data-built="yes"
+                >
+                  <strong>{p.title}</strong>
+                  <span class="small muted">{p.text}</span>
+                </a>
+              ) : (
+                <div class="tile unbuilt" data-testid={`place-${p.path}`} data-built="no">
+                  <strong>{p.title}</strong>
+                  <span class="small muted">{p.text}</span>
+                  <span class="pill">Not built yet</span>
+                </div>
+              ),
+            )}
           </div>
         </section>
       ))}

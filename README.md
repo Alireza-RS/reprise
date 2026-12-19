@@ -8,10 +8,11 @@ It is a web app that installs like a program and works offline. There is no
 server and no account: practice records, imported songs and recordings stay in
 the browser's own storage on the device that made them.
 
-**Status:** under construction. Until the app is finished, the public link
-shows a holding page; the app itself is built and tested on every push. This
-file is rewritten when the first complete version is ready. `TESTLOG.md`
-records what has been tested so far, and how.
+**Status:** under construction, and published as it grows. The public link,
+<https://alireza-rs.github.io/reprise/>, shows the latest build that passed
+every test. Parts that are planned and not built yet are marked "Not built
+yet" inside the app. `TESTLOG.md` records what has been tested so far, and
+how.
 
 ## Run it yourself
 
@@ -24,6 +25,15 @@ npm run check      # type-check, unit tests, production build, end-to-end tests
 Node 24 or later is required. The end-to-end tests drive Chromium through
 Playwright (`npx playwright install chromium` once, or set `REPRISE_CHROME` to
 an installed Chrome).
+
+## How it is published
+
+Every push to `main` is type-checked, unit-tested, built, and tested in a
+browser against that build. Only if all of that passes are those same files
+published. A last check then opens the public link in a real browser, makes
+sure it serves the commit that was just tested, and reopens the app with the
+network switched off. Older entries under Deployments are removed after each
+publish, so the list shows the current one only.
 
 ## What is deliberately not in this repository
 

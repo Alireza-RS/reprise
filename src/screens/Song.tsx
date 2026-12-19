@@ -8,6 +8,7 @@ import { wholeTune } from '../engine/score/excerpt';
 import { performVoice, ticksToSeconds } from '../engine/score/score';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { Notation } from '../ui/Notation';
+import { isBuilt } from './registry';
 
 function Status(props: { skill: string }) {
   const model = learner();
@@ -28,7 +29,7 @@ export function SongScreen(props: { songId: string }) {
 
   if (!song || !path) {
     return (
-      <main class="page">
+      <main class="page" data-testid="missing-song">
         <p>This song is not in your library.</p>
         <a class="button" href={href('songs')}>
           Back to the songs
@@ -217,9 +218,11 @@ export function SongScreen(props: { songId: string }) {
             </div>
           ) : (
             <div class="row">
-              <a class="button" href={href(`editor/${song.id}`)}>
-                Edit the notation
-              </a>
+              {isBuilt('editor') && (
+                <a class="button" href={href(`editor/${song.id}`)}>
+                  Edit the notation
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => setConfirmRemove(true)}

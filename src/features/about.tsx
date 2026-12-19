@@ -1,9 +1,11 @@
-import { APP_NAME, APP_VERSION, BUILD_TIME } from '../app/brand';
+import { APP_NAME, APP_VERSION, BUILD_COMMIT, BUILD_TIME } from '../app/brand';
 import { href } from '../app/router';
-import { registerScreen } from '../screens/registry';
+import { ALL_PLACES } from '../screens/Explore';
+import { isBuilt, registerScreen } from '../screens/registry';
 
 /** The limits of the app, said once and plainly. Later parts of the app add their own entries. */
 function AboutScreen() {
+  const unbuilt = ALL_PLACES.filter((p) => !isBuilt(p.path));
   return (
     <main class="page" data-testid="about">
       <div class="topbar">
@@ -158,9 +160,21 @@ function AboutScreen() {
         </p>
       </section>
 
+      {unbuilt.length > 0 && (
+        <section class="card" data-testid="about-building">
+          <h2>What is not built yet</h2>
+          <p>
+            This app is published while it is still being built. What is here has been tested as
+            this page describes. These parts are planned and are not here yet:{' '}
+            {unbuilt.map((p) => p.title).join('; ')}.
+          </p>
+        </section>
+      )}
+
       <p class="small muted" data-testid="version">
         {APP_NAME} version {APP_VERSION}
-        {BUILD_TIME ? `, built ${BUILD_TIME.slice(0, 10)}` : ''}.
+        {BUILD_TIME ? `, built ${BUILD_TIME.slice(0, 10)}` : ''}
+        {BUILD_COMMIT ? ` from commit ${BUILD_COMMIT.slice(0, 7)}` : ''}.
       </p>
     </main>
   );

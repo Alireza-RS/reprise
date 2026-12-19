@@ -15,6 +15,7 @@ import type { DrillResult } from '../drills/types';
 import { heavyDay } from '../engine/session/planner';
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
 import { sessionCan } from './Session';
+import { isBuilt } from './registry';
 
 /** One skill, practised on its own from anywhere in the app. */
 export function PractiseScreen(props: { skillId: string }) {
@@ -27,11 +28,14 @@ export function PractiseScreen(props: { skillId: string }) {
       wasNew &&
       heavyDay({ learner: learner(), catalog: catalog.value, now: now(), can: sessionCan }),
   );
-  const back = def?.area === 'song' ? href(`song/${String(def.params.songId)}`) : href('skills');
+  const back =
+    def?.area === 'song'
+      ? href(`song/${String(def.params.songId)}`)
+      : href(isBuilt('skills') ? 'skills' : 'explore');
 
   if (!def || !hasDrill(def.drill)) {
     return (
-      <main class="page">
+      <main class="page" data-testid="missing-practice">
         <p>This practice does not exist in this build of the app.</p>
         <a class="button" href={href('')}>
           Home

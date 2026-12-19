@@ -44,7 +44,7 @@ function ListenIndex() {
   const verdicts = useDocs<TrackVerdicts>('verdict');
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
-  if (!vinyl || !verdicts) return <main class="page" />;
+  if (!vinyl || !verdicts) return <main class="page" data-testid="loading" />;
 
   const done = new Map(verdicts.map((v) => [v.id, v.data]));
   const tracks = vinyl.map((v) => v.data).sort(byPlace);
@@ -378,7 +378,7 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
     if (gutAsked && l.gut === null) navigator.vibrate?.(200);
   }, [gutAsked]);
 
-  if (info === undefined) return <main class="page" />;
+  if (info === undefined) return <main class="page" data-testid="loading" />;
   if (info === null) {
     return (
       <main class="page" data-testid="listen-missing">

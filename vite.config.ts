@@ -1,21 +1,41 @@
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 import brand from './brand.json' with { type: 'json' };
 
 // The build is fully relative (base './') so the same files work from a
 // GitHub Pages sub-path, from http://localhost and inside a desktop shell.
-// REPRISE_HOLDING=1 builds the holding page instead of the app: what the
-// public link serves until the app is finished. Its service worker removes
-// itself and its caches, so that the finished app is picked up on the first
-// visit after it is published.
-const holding = process.env.REPRISE_HOLDING === '1';
+
+const version = process.env.npm_package_version ?? '0.0.0';
+const builtAt = new Date().toISOString();
+// Set by GitHub Actions. A build made by hand has no commit to name.
+const commit = process.env.GITHUB_SHA ?? '';
+
+/**
+ * Writes build.json beside the app: which version and commit these files are.
+ * The check that runs after publishing reads it from the public link, to be
+ * sure that the link serves the build that was just tested and not an older one.
+ */
+function buildInfo(): Plugin {
+  return {
+    name: 'reprise-build-info',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'build.json',
+        source: `${JSON.stringify({ version, commit, builtAt }, null, 2)}\n`,
+      });
+    },
+  };
+}
 
 export default defineConfig({
   base: './',
   define: {
-    __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
-    __HOLDING__: JSON.stringify(holding),
+    __APP_VERSION__: JSON.stringify(version),
+    __BUILD_TIME__: JSON.stringify(builtAt),
+    __BUILD_COMMIT__: JSON.stringify(commit),
   },
   build: {
     target: 'es2022',
@@ -23,10 +43,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
   },
   plugins: [
+    buildInfo(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      selfDestroying: holding,
       includeAssets: ['icons/*.svg', 'icons/*.png', 'worklets/*.js'],
       manifest: {
         name: brand.name,

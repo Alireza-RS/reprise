@@ -28,6 +28,7 @@ import {
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
 import { weekOf } from '../engine/skills/learner';
 import type { SkillDef } from '../engine/skills/types';
+import { isBuilt } from './registry';
 
 const REASON_LABEL: Record<PlanItem['reason'], string> = {
   warmup: 'Warm-up',
@@ -374,9 +375,11 @@ function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }
         <a class="button" href={href('songs')}>
           Songs
         </a>
-        <a class="button" href={href('skills')}>
-          What I know
-        </a>
+        {isBuilt('skills') && (
+          <a class="button" href={href('skills')}>
+            What I know
+          </a>
+        )}
       </div>
     </main>
   );

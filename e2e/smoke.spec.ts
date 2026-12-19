@@ -65,3 +65,60 @@ test('the service worker takes control and the app reloads offline', async ({ pa
   expect(worklet).toBe(true);
   await context.setOffline(false);
 });
+
+test('only parts that exist are offered, parts still to come say so, and no link leads nowhere', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto('./#/explore');
+  await expect(page.getByTestId('explore')).toBeVisible();
+  const tiles = await page.locator('[data-testid^="place-"]').evaluateAll((els) =>
+    els.map((el) => ({
+      id: el.getAttribute('data-testid')!.slice('place-'.length),
+      built: el.getAttribute('data-built') === 'yes',
+      link: el.tagName === 'A',
+    })),
+  );
+  expect(tiles.length).toBeGreaterThan(10);
+  // A part is a link exactly when it has been built.
+  for (const tile of tiles) expect(tile.link, tile.id).toBe(tile.built);
+  const unbuilt = tiles.filter((t) => !t.built);
+  if (unbuilt.length > 0) {
+    await expect(page.getByTestId('being-built')).toContainText(
+      `${tiles.length - unbuilt.length} of its ${tiles.length} parts are here`,
+    );
+    // Its own address says that it is planned, not that nothing is there.
+    await page.goto(`./#/${unbuilt[0]!.id}`);
+    await expect(page.getByTestId('missing')).toHaveAttribute('data-planned', 'yes');
+    await expect(page.getByTestId('missing')).toContainText('not built yet');
+    await page.goto('./#/about');
+    await expect(page.getByTestId('about-building')).toContainText('still being built');
+    await page.goto('./');
+    await expect(page.getByTestId('building-line')).toBeVisible();
+  } else {
+    await expect(page.getByTestId('being-built')).toHaveCount(0);
+  }
+  await page.goto('./#/nowhere-at-all');
+  await expect(page.getByTestId('missing')).toHaveAttribute('data-planned', 'no');
+
+  // Follow every link inside the app, two steps out from the main pages: none may end on the "missing" page.
+  const seen = new Set<string>();
+  let frontier = ['', 'explore', 'songs', 'song/stepping-stones', 'about', 'settings', 'setup'];
+  for (let depth = 0; depth < 3; depth += 1) {
+    const next: string[] = [];
+    for (const path of frontier) {
+      if (seen.has(path)) continue;
+      seen.add(path);
+      await page.goto(`./#/${path}`);
+      // The opening screen has no test id; every real screen has one, and so has every dead end.
+      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      expect(await page.locator('main[data-testid^="missing"]').count(), `#/${path}`).toBe(0);
+      const links = await page
+        .locator('a[href*="#/"]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('href')!.split('#/')[1] ?? ''));
+      next.push(...links);
+    }
+    frontier = [...new Set(next)].filter((p) => !seen.has(p));
+  }
+  expect(seen.size).toBeGreaterThan(20);
+});

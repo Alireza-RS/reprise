@@ -8,6 +8,8 @@ import { currentSong, planSession } from '../engine/session/planner';
 import { weekOf } from '../engine/skills/learner';
 import { midiInputs } from '../midi/midi';
 import { sessionCan } from './Session';
+import { ALL_PLACES } from './Explore';
+import { isBuilt } from './registry';
 
 const MONTH_MS = 30 * 86_400_000;
 
@@ -72,6 +74,8 @@ export function HomeScreen() {
         ? 'the microphone'
         : 'the on-screen keys';
 
+  const stillBuilding = ALL_PLACES.some((p) => !isBuilt(p.path));
+
   return (
     <main class="page home" data-testid="home">
       <img src="./icons/icon.svg" alt="" width="72" height="72" />
@@ -123,6 +127,11 @@ export function HomeScreen() {
         <button type="button" class="quiet small" onClick={() => installer.prompt()}>
           Install {APP_NAME} on this device
         </button>
+      )}
+      {stillBuilding && (
+        <p class="small muted" data-testid="building-line">
+          This app is still being built. <a href={href('explore')}>See which parts are here</a>.
+        </p>
       )}
     </main>
   );

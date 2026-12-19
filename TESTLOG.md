@@ -277,3 +277,38 @@ has been measured it marks a run on its evenness instead, and says so.
   right on a later day.
 - Two faults were in the tests and not in the app: one read the log before
   it had been written, and one expected twelve notes in a passage of eleven.
+
+## Publishing the latest tested build (19 December 2026)
+
+From this entry on, the public link shows the app itself, as far as it has
+been built and tested, in place of a holding page.
+
+**What was added and checked**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | 256 of 256 pass |
+| Browser tests | 37 of 37 pass (1 new) |
+| Check of a published copy | 3 of 3 pass against a copy served on this machine; the same three run against the public link after every publish |
+
+- The new browser test reads the list of everything in the app. A part is
+  a link exactly when it has been built; the others are marked "Not built
+  yet" and say so at their own address. It then follows every link inside
+  the app, three steps out from the main pages, and none may end on a
+  missing page. Links to parts that are still to come were removed from the
+  song pages and the session summary until those parts exist.
+- The published files are the files the browser tests ran against, not a
+  second build. Each build carries the commit it was made from, and the
+  page of limits shows it.
+- After each publish three checks open the public link in a real browser:
+  it serves the commit that was just tested (asked again for up to three
+  minutes while the host swaps the files over), it opens with no errors and
+  its first drill draws its notation, and it opens again with the network
+  switched off.
+
+**Not proven here**
+
+- The check of the public link itself can only run on GitHub, after a
+  publish. On this machine it was run against a local copy.
+

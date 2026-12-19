@@ -5,18 +5,18 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Every push runs the tests. Publishing is a separate, deliberate act: the
-# publishing steps and jobs below run only when this workflow is started by
-# hand from the Actions tab ("Run workflow"). While the app is being built
-# that keeps the public link on the one holding page it already has, with
-# no new entry under Deployments for every push.
+# Every push is type-checked, tested and built. Only a build that passed every
+# test is published, and the files that are published are the very files the
+# browser tests ran against. So the public link always shows the latest tested
+# version. After each publish the older entries under Deployments are removed,
+# so that the list holds the current one only.
 
-# Least privilege by default; the deploy job asks for what Pages needs.
+# Least privilege by default; each job below asks for what it needs.
 permissions:
   contents: read
 
-# One deployment at a time; a newer push waits rather than cancelling a
-# deployment that is half way through.
+# One run at a time; a newer push waits rather than cancelling a deployment
+# that is half way through.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -49,26 +49,14 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
-      # Until the app is finished the public link shows a holding page.
-      # The app itself was built and tested above; this second build is
-      # what gets published. Remove this step to publish the app.
-      - name: Build the holding page for the public link
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          npm run build
-          grep -rq "This app is being built" dist/assets
-        env:
-          REPRISE_HOLDING: '1'
+      # What is handed on to be published is the build the tests above ran against.
       - uses: actions/configure-pages@v5
-        if: github.event_name == 'workflow_dispatch'
       - uses: actions/upload-pages-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
         with:
           path: dist
 
   deploy:
     name: Publish to GitHub Pages
-    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -85,25 +73,73 @@ jobs:
         uses: actions/deploy-pages@v4
 
   live-check:
-    name: Check the published site
-    if: github.event_name == 'workflow_dispatch'
+    name: Check the published site in a real browser
     needs: deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: The page, its manifest and its service worker are served
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: The public link serves this build, opens, and works with no connection
+        run: npm run e2e:live
         env:
-          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          REPRISE_LIVE_URL: ${{ needs.deploy.outputs.page_url }}
+          REPRISE_EXPECT_COMMIT: ${{ github.sha }}
+      - name: Keep the trace when the check fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-check
+          path: test-results/
+          retention-days: 7
+
+  tidy:
+    name: Keep one entry under Deployments
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      deployments: write
+    steps:
+      - name: Remove every entry older than the one just published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          echo "Checking $PAGE_URL"
-          for attempt in 1 2 3 4 5 6; do
-            if curl --fail --silent --show-error --location "$PAGE_URL" -o index.html; then break; fi
-            echo "Not there yet (attempt $attempt); waiting"; sleep 10
-          done
-          grep -q '<div id="app">' index.html
-          curl --fail --silent --show-error --location "${PAGE_URL}manifest.webmanifest" -o manifest.json
-          grep -q '"display":"standalone"' manifest.json
-          curl --fail --silent --show-error --location "${PAGE_URL}sw.js" -o sw.js
-          test -s sw.js
-          echo "Published site answers at $PAGE_URL"
+          list() {
+            gh api "repos/$REPO/deployments?environment=github-pages&per_page=100" \
+              --jq 'sort_by(.created_at) | .[] | "\(.id) \(.sha) \(.created_at)"'
+          }
+          # Every entry of the Pages environment, oldest first.
+          list > all.txt
+          count=$(wc -l < all.txt)
+          echo "Entries found: $count"
+          if [ "$count" -lt 2 ]; then
+            echo "Nothing older to remove."
+            exit 0
+          fi
+          # The newest entry must be the one this run made. If it is not, the
+          # list is not what this step expects, and nothing is removed.
+          newest=$(tail -n 1 all.txt | cut -d' ' -f2)
+          if [ "$newest" != "$GITHUB_SHA" ]; then
+            echo "The newest entry is for commit $newest, not this run's $GITHUB_SHA. Nothing removed."
+            exit 1
+          fi
+          head -n -1 all.txt > older.txt
+          while read -r id sha created; do
+            # An entry can be removed only once it is inactive. Publishing a
+            # newer one has marked the older ones inactive; this makes sure.
+            gh api -X POST "repos/$REPO/deployments/$id/statuses" -f state=inactive > /dev/null
+            gh api -X DELETE "repos/$REPO/deployments/$id"
+            echo "Removed the entry made at $created for commit ${sha:0:7}"
+          done < older.txt
+          left=$(list | wc -l)
+          echo "Entries left: $left"
+          test "$left" -eq 1

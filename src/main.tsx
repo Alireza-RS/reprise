@@ -6,7 +6,7 @@ import { applyUpdate, initPwa, offlineReady, updateReady } from './app/pwa';
 import { href, route } from './app/router';
 import { boot, bootError, booted } from './app/state';
 import { midiPermission, startMidi } from './midi/midi';
-import { ExploreScreen } from './screens/Explore';
+import { ALL_PLACES, ExploreScreen } from './screens/Explore';
 import { HomeScreen } from './screens/Home';
 import { PractiseScreen } from './screens/Practise';
 import { SCREENS } from './screens/registry';
@@ -19,14 +19,25 @@ import { WhyListScreen, WhyScreen } from './screens/WhyScreens';
 import './features';
 import './styles/base.css';
 
-function Missing() {
+function Missing({ name }: { name: string }) {
+  // A planned part that has not been built yet is said to be that, not "nothing".
+  const planned = ALL_PLACES.find((p) => p.path === name);
   return (
-    <main class="page" data-testid="missing">
-      <h1>Nothing here</h1>
-      <p>This address does not lead to a part of the app.</p>
-      <a class="button primary" href={href('')}>
-        Home
-      </a>
+    <main class="page" data-testid="missing" data-planned={planned ? 'yes' : 'no'}>
+      <h1>{planned ? `${planned.title}: not built yet` : 'Nothing here'}</h1>
+      <p>
+        {planned
+          ? 'This part of the app is planned and has not been built yet.'
+          : 'This address does not lead to a part of the app.'}
+      </p>
+      <div class="row">
+        <a class="button primary" href={href('')}>
+          Home
+        </a>
+        <a class="button" href={href('explore')}>
+          Everything that is here
+        </a>
+      </div>
     </main>
   );
 }
@@ -54,7 +65,7 @@ function Screen(): ComponentChildren {
       return args[0] ? <WhyScreen key={args[0]} lessonId={args[0]} /> : <WhyListScreen />;
     default: {
       const Extra = SCREENS[name];
-      return Extra ? <Extra key={args.join('/')} args={args} /> : <Missing />;
+      return Extra ? <Extra key={args.join('/')} args={args} /> : <Missing name={name} />;
     }
   }
 }

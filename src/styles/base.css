@@ -367,6 +367,17 @@ td {
   display: block;
   margin-bottom: 0.2rem;
 }
+/* A part of the app that is planned and not built yet: shown, not offered. */
+.tile.unbuilt {
+  background: transparent;
+  border-style: dashed;
+}
+.tile.unbuilt strong {
+  color: var(--muted);
+}
+.tile.unbuilt .pill {
+  margin-top: 0.4rem;
+}
 
 /* Notation */
 .notation {

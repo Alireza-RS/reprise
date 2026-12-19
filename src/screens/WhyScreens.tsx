@@ -54,7 +54,7 @@ export function WhyScreen(props: { lessonId: string }) {
   const [answered, setAnswered] = useState(false);
   if (!lesson || !def) {
     return (
-      <main class="page">
+      <main class="page" data-testid="missing-lesson">
         <p>There is no lesson by that name.</p>
         <a class="button" href={href('why')}>
           All lessons

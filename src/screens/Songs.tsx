@@ -5,6 +5,7 @@ import { addSongs, brokenSongs, catalog, learner, prefs, putDoc, songs } from '.
 import { currentSong } from '../engine/session/planner';
 import { PackError, readPack, vinylKey } from '../engine/songs/library';
 import { parseScore } from '../engine/score/score';
+import { isBuilt } from './registry';
 
 /** Reads a file the learner chose: a private pack, or a single tune in ABC text. */
 export async function importSongFile(
@@ -117,12 +118,16 @@ export function SongsScreen() {
           >
             Add my songs
           </button>
-          <a class="button" href={href('editor')}>
-            Write or import a score
-          </a>
-          <a class="button" href={href('find')}>
-            Find a song
-          </a>
+          {isBuilt('editor') && (
+            <a class="button" href={href('editor')}>
+              Write or import a score
+            </a>
+          )}
+          {isBuilt('find') && (
+            <a class="button" href={href('find')}>
+              Find a song
+            </a>
+          )}
         </div>
         <input
           ref={picker}
