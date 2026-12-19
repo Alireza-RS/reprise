@@ -12,6 +12,7 @@ import { sessionCan } from './Session';
 import { ALL_PLACES } from './Explore';
 import { DeviceSettingsOffer, FolderOnHome } from './RecordFolder';
 import { isBuilt } from './registry';
+import { Logo } from '../ui/Logo';
 
 const MONTH_MS = 30 * 86_400_000;
 
@@ -89,7 +90,7 @@ export function HomeScreen() {
 
   return (
     <main class="page home" data-testid="home">
-      <img src="./icons/icon.svg" alt="" width="72" height="72" />
+      <Logo size={96} />
       <div>
         <h1>{APP_NAME}</h1>
         <p class="muted">{APP_TAGLINE}</p>

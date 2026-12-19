@@ -3,6 +3,7 @@ import { APP_NAME, APP_VERSION, BUILD_TIME } from '../app/brand';
 import { downloadText, readFileText } from '../app/format';
 import { href } from '../app/router';
 import { askForDurableStorage, prefs, reloadAll, savePrefs, store, today } from '../app/state';
+import { LOOKS, lookOf } from '../app/looks';
 import { noteBackupSaved, stopSavingToFolder, vaultStatus } from '../app/vault';
 import { BackupError, type ImportResult } from '../store/store';
 import { DeviceSettingsOffer, FolderCard } from './RecordFolder';
@@ -135,6 +136,36 @@ export function SettingsScreen() {
           />
           Show which computer key plays each on-screen key
         </label>
+      </section>
+
+      <section class="card" data-testid="look-card">
+        <h2>Look</h2>
+        <div class="themes" role="radiogroup" aria-label="The look of the app">
+          {LOOKS.map((look) => (
+            <button
+              type="button"
+              class="theme-choice"
+              role="radio"
+              aria-checked={lookOf(prefs.value.theme).id === look.id}
+              data-theme={look.id}
+              data-testid={`look-${look.id}`}
+              onClick={() => void savePrefs({ theme: look.id })}
+            >
+              <span class="theme-sample" aria-hidden="true">
+                <span class="sample-accent">Aa</span>
+                <span class="sample-good" />
+                <span class="sample-bad" />
+                <span class="sample-link">link</span>
+              </span>
+              <span class="theme-name">{look.name}</span>
+              <span class="theme-blurb">{look.blurb}</span>
+            </button>
+          ))}
+        </div>
+        <p class="small muted">
+          The choice is part of your practice record, so it comes along to another device with the
+          record.
+        </p>
       </section>
 
       <section class="card">

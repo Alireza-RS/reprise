@@ -5,6 +5,7 @@ import { APP_NAME } from './app/brand';
 import { applyUpdate, initPwa, offlineReady, updateReady } from './app/pwa';
 import { href, route } from './app/router';
 import { boot, bootError, booted } from './app/state';
+import { watchLook } from './app/theme';
 import { initVault } from './app/vault';
 import { midiPermission, startMidi } from './midi/midi';
 import { ALL_PLACES, ExploreScreen } from './screens/Explore';
@@ -17,6 +18,7 @@ import { SetupScreen } from './screens/Setup';
 import { SongScreen } from './screens/Song';
 import { SongsScreen } from './screens/Songs';
 import { WhyListScreen, WhyScreen } from './screens/WhyScreens';
+import { Logo } from './ui/Logo';
 import './features';
 import './styles/base.css';
 
@@ -75,7 +77,7 @@ function App() {
   if (booted.value === 'loading') {
     return (
       <main class="boot">
-        <img src="./icons/icon.svg" alt="" width="96" height="96" />
+        <Logo size={96} />
         <h1>{APP_NAME}</h1>
         <p class="muted">Opening your practice record…</p>
       </main>
@@ -126,6 +128,7 @@ function OfflineNotice() {
 
 document.title = APP_NAME;
 initPwa();
+watchLook();
 void boot().then(async () => {
   // The folder chosen on an earlier visit, if any: what it holds is merged in, then saving carries on.
   if (booted.value === 'ready') void initVault();

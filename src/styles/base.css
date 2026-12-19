@@ -1,19 +1,139 @@
-:root {
-  color-scheme: light dark;
+/*
+ * Looks. The learner picks one in Settings. Each look is a block of colours
+ * under [data-theme], so any element can carry one (the samples in the chooser
+ * do) and the page carries the chosen one on <html>. "charcoal" is the look the
+ * app starts with, so it also applies when nothing has been chosen.
+ *
+ * What each colour is for:
+ *   --paper       the page                  --card   a panel lying on the page
+ *   --soft        buttons, chips, insets    --line   hairlines and panel edges
+ *   --edge        the border of a control   --ink    text
+ *   --muted       quieter text              --accent filled controls and marks
+ *   --accent-ink  text on the accent        --link   the accent used as text
+ *   --good --bad --warn   right, wrong, take care
+ *   --key-*       the on-screen piano keys
+ *   --shine --shade       the lit top edge and the shadow of a raised button
+ *
+ * tests/themes.test.ts reads these blocks and fails when text would be hard to read.
+ */
+:root,
+[data-theme='charcoal'] {
+  color-scheme: dark;
+  --paper: #1c1c1c;
+  --card: #282828;
+  --soft: #333333;
+  --line: #3a3a3a;
+  --edge: #4a4a4a;
+  --ink: #dadada;
+  --muted: #b3b3b3;
+  --accent: #8253f3;
+  --accent-ink: #ffffff;
+  --link: #a88bfa;
+  --good: #6cc48a;
+  --bad: #f0857a;
+  --warn: #e0bb5e;
+  --key-white: #ececec;
+  --key-black: #101010;
+  --key-ink: #262626;
+  --key-black-ink: #cfcfcf;
+  --key-edge: #5a5a5a;
+  --shine: rgba(255, 255, 255, 0.06);
+  --shade: rgba(0, 0, 0, 0.35);
+}
+[data-theme='ember'] {
+  color-scheme: dark;
+  --paper: #1d1a17;
+  --card: #272320;
+  --soft: #352f2a;
+  --line: #3f3832;
+  --edge: #564c43;
+  --ink: #efe7dc;
+  --muted: #b8ab9c;
+  --accent: #e8853a;
+  --accent-ink: #1d1a17;
+  --link: #f2a25c;
+  --good: #86c68f;
+  --bad: #f28b7d;
+  --warn: #e9c46a;
+  --key-white: #f1e9dc;
+  --key-black: #120f0d;
+  --key-ink: #2b2520;
+  --key-black-ink: #d6cabb;
+  --key-edge: #6a5f54;
+  --shine: rgba(255, 240, 220, 0.06);
+  --shade: rgba(0, 0, 0, 0.35);
+}
+[data-theme='midnight'] {
+  color-scheme: dark;
+  --paper: #141a2b;
+  --card: #1c2439;
+  --soft: #232d47;
+  --line: #2e3953;
+  --edge: #3f4c6b;
+  --ink: #f1ede4;
+  --muted: #a3acc2;
+  --accent: #e58a5c;
+  --accent-ink: #141a2b;
+  --link: #e58a5c;
+  --good: #6fcf97;
+  --bad: #f08a80;
+  --warn: #e6c36a;
+  --key-white: #e9e4d8;
+  --key-black: #0b0f1a;
+  --key-ink: #1f2a44;
+  --key-black-ink: #d9d0bf;
+  --key-edge: #5b6478;
+  --shine: rgba(255, 255, 255, 0.05);
+  --shade: rgba(0, 0, 0, 0.35);
+}
+[data-theme='paper'] {
+  color-scheme: light;
   --paper: #f6f1e7;
   --card: #fffdf8;
-  --ink: #1f2a44;
-  --muted: #5b6478;
+  --soft: #ebe4d4;
   --line: #d9d0bf;
+  --edge: #c3b8a3;
+  --ink: #1f2a44;
+  --muted: #566074;
   --accent: #b4532a;
   --accent-ink: #ffffff;
-  --good: #2f7d4f;
+  --link: #a34a24;
+  --good: #297046;
   --bad: #b3372f;
   --warn: #8a6100;
-  --soft: #ebe4d4;
   --key-white: #fffdf8;
   --key-black: #1f2a44;
-  --radius: 14px;
+  --key-ink: #1f2a44;
+  --key-black-ink: #d9d0bf;
+  --key-edge: #5b6478;
+  --shine: rgba(255, 255, 255, 0.7);
+  --shade: rgba(60, 40, 10, 0.14);
+}
+[data-theme='daylight'] {
+  color-scheme: light;
+  --paper: #f3f3f5;
+  --card: #ffffff;
+  --soft: #e9e9ed;
+  --line: #dcdce1;
+  --edge: #c4c4cc;
+  --ink: #222226;
+  --muted: #5d5d66;
+  --accent: #6d3fe8;
+  --accent-ink: #ffffff;
+  --link: #6236d6;
+  --good: #22794a;
+  --bad: #b93229;
+  --warn: #855d00;
+  --key-white: #ffffff;
+  --key-black: #1c1c20;
+  --key-ink: #222226;
+  --key-black-ink: #dcdce2;
+  --key-edge: #6c6c76;
+  --shine: rgba(255, 255, 255, 0.8);
+  --shade: rgba(20, 20, 40, 0.14);
+}
+:root {
+  --radius: 12px;
   font-family:
     system-ui,
     -apple-system,
@@ -24,23 +144,6 @@
     sans-serif;
   font-size: 17px;
   line-height: 1.5;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #141a2b;
-    --card: #1c2439;
-    --ink: #f1ede4;
-    --muted: #a3acc2;
-    --line: #34405c;
-    --accent: #e58a5c;
-    --accent-ink: #141a2b;
-    --good: #6fcf97;
-    --bad: #f08a80;
-    --warn: #e6c36a;
-    --soft: #232d47;
-    --key-white: #e9e4d8;
-    --key-black: #0b0f1a;
-  }
 }
 * {
   box-sizing: border-box;
@@ -73,7 +176,7 @@ p {
   margin: 0 0 0.7em;
 }
 a {
-  color: var(--accent);
+  color: var(--link);
 }
 .muted {
   color: var(--muted);
@@ -119,9 +222,13 @@ a {
   font-size: 1.4rem;
   line-height: 1;
   padding: 0.3rem 0.6rem;
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--ink);
   background: var(--soft);
+  border: 1px solid var(--edge);
+  box-shadow:
+    inset 0 1px 0 var(--shine),
+    0 1px 2px var(--shade);
 }
 .card {
   background: var(--card);
@@ -158,8 +265,12 @@ button,
   font: inherit;
   color: var(--ink);
   background: var(--soft);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  /* A lit top edge and a small shadow: the button reads as raised on any look. */
+  box-shadow:
+    inset 0 1px 0 var(--shine),
+    0 1px 2px var(--shade);
   padding: 0.55rem 0.95rem;
   cursor: pointer;
   text-decoration: none;
@@ -185,8 +296,30 @@ button.quiet,
 .button.quiet {
   background: transparent;
   border-color: transparent;
-  color: var(--accent);
+  box-shadow: none;
+  color: var(--link);
   padding-inline: 0.4rem;
+}
+/* Only where a pointer can hover: on a touch screen a hover colour sticks after the tap. */
+@media (hover: hover) {
+  button:hover:not(:disabled):not(.primary):not(.quiet):not(.right):not(.wrong):not(.white):not(
+      .black
+    ):not(.theme-choice),
+  .button:hover:not(.primary):not(.quiet),
+  .back:hover {
+    background: color-mix(in srgb, var(--ink) 9%, var(--soft));
+  }
+  button.primary:hover:not(:disabled),
+  .button.primary:hover {
+    background: color-mix(in srgb, var(--accent-ink) 12%, var(--accent));
+  }
+  button.quiet:hover:not(:disabled),
+  .button.quiet:hover {
+    background: color-mix(in srgb, var(--link) 12%, transparent);
+  }
+  .tile:hover {
+    border-color: var(--edge);
+  }
 }
 button.big {
   font-size: 1.5rem;
@@ -218,8 +351,12 @@ button.wrong,
   border-color: var(--bad);
 }
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--link) 80%, transparent);
   outline-offset: 2px;
+}
+/* Sliders, ticks and radio buttons take the look's accent. */
+input {
+  accent-color: var(--accent);
 }
 input[type='text'],
 input[type='number'],
@@ -228,9 +365,9 @@ select,
 textarea {
   font: inherit;
   color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
   padding: 0.5rem 0.6rem;
   max-width: 100%;
 }
@@ -432,7 +569,7 @@ td {
   color: var(--good);
 }
 .notation .n-current {
-  color: var(--accent);
+  color: var(--link);
 }
 .notation .n-wrong {
   color: var(--bad);
@@ -453,7 +590,8 @@ td {
   flex: 1 1 0;
   min-width: 0;
   background: var(--key-white);
-  border: 1px solid #5b6478;
+  border: 1px solid var(--key-edge);
+  box-shadow: none;
   border-radius: 0 0 8px 8px;
   margin: 0 1px;
   padding: 0 0 0.4rem;
@@ -462,7 +600,7 @@ td {
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  color: #1f2a44;
+  color: var(--key-ink);
   font-size: 0.8rem;
 }
 .keys .black {
@@ -470,11 +608,12 @@ td {
   top: 0;
   height: 60%;
   background: var(--key-black);
-  border: 1px solid #000;
+  border: 1px solid var(--key-black);
+  box-shadow: none;
   border-radius: 0 0 6px 6px;
   padding: 0 0 0.3rem;
   min-height: 0;
-  color: #d9d0bf;
+  color: var(--key-black-ink);
   font-size: 0.7rem;
   display: flex;
   flex-direction: column;
@@ -762,4 +901,82 @@ ul.left {
 details > summary {
   cursor: pointer;
   color: var(--muted);
+}
+
+/* The app's mark: reviews spaced wider and wider, ending on a note. */
+.logo {
+  display: block;
+}
+.logo .logo-dot {
+  fill: var(--accent);
+}
+.logo .logo-note {
+  fill: var(--ink);
+}
+
+/* Settings: choosing a look. Each sample carries its own look, so it shows true colours. */
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.7rem;
+}
+button.theme-choice {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem;
+  justify-content: stretch;
+  justify-items: stretch;
+  text-align: left;
+  padding: 0.6rem;
+  min-height: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: none;
+}
+button.theme-choice[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.theme-sample {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45rem 0.5rem;
+}
+.theme-sample .sample-accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 6px;
+  padding: 0.05rem 0.5rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.theme-sample .sample-good,
+.theme-sample .sample-bad {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--good);
+}
+.theme-sample .sample-bad {
+  background: var(--bad);
+}
+.theme-sample .sample-link {
+  color: var(--link);
+  font-size: 0.85rem;
+  margin-left: auto;
+}
+.theme-choice .theme-name {
+  font-weight: 600;
+}
+.theme-choice .theme-blurb {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.3;
 }

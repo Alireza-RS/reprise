@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#1f2a44" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#1c1c1c" />
     <meta
       name="description"
       content="A practice coach with a memory. Read, play, sing and listen, with every skill brought back just before you would forget it."
@@ -13,6 +13,14 @@
     <link rel="icon" href="./icons/favicon-48.png" sizes="48x48" type="image/png" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>Reprise</title>
+    <script>
+      // The look chosen last time goes on before anything is drawn, so the page
+      // does not flash in other colours while the practice record loads.
+      try {
+        var look = localStorage.getItem('reprise.theme');
+        if (look) document.documentElement.setAttribute('data-theme', look);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

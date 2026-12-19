@@ -18,6 +18,7 @@ import {
 import { midiInputs, setMidiChannel } from '../midi/midi';
 import { RepriseDb } from '../store/db';
 import { Store } from '../store/store';
+import { DEFAULT_LOOK } from './looks';
 
 /** How late one input's events arrive on this device, as last measured. */
 export interface TimingCal {
@@ -60,6 +61,8 @@ export interface Prefs {
   micTaps: boolean;
   /** Keep the sound clip when measuring a record (off by default; measurements are always kept). */
   keepClips: boolean;
+  /** The look of the app: one of the ids in app/theme. */
+  theme: string;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -74,6 +77,7 @@ export const DEFAULT_PREFS: Prefs = {
   clickVolume: 0.5,
   micTaps: false,
   keepClips: false,
+  theme: DEFAULT_LOOK,
 };
 
 /**
