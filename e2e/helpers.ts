@@ -316,3 +316,58 @@ export async function openFresh(page: Page): Promise<void> {
   await page.goto('./');
   await expect(page.getByTestId('home')).toBeVisible();
 }
+
+/** Taps an element a number of times, a known number of milliseconds apart, timed inside the page. */
+export function tapTimed(page: Page, testId: string, count: number, gapMs: number): Promise<void> {
+  return page.evaluate(
+    ({ id, n, gap }) =>
+      new Promise<void>((resolve, reject) => {
+        const el = document.querySelector(`[data-testid="${id}"]`);
+        if (!el) return reject(new Error(`No element ${id}`));
+        const start = performance.now();
+        let i = 0;
+        const step = () => {
+          const due = start + i * gap;
+          if (performance.now() >= due) {
+            el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+            i += 1;
+          }
+          if (i < n) setTimeout(step, Math.max(0, start + i * gap - performance.now() - 2));
+          else resolve();
+        };
+        step();
+      }),
+    { id: testId, n: count, gap: gapMs },
+  );
+}
+
+export interface StoredDocRow {
+  key: string;
+  kind: string;
+  id: string;
+  data: unknown;
+  deleted?: boolean;
+}
+
+/** Reads stored documents of one kind straight from the browser's storage. */
+export function storedDocs(page: Page, kind: string): Promise<StoredDocRow[]> {
+  return page.evaluate(
+    (wanted) =>
+      new Promise<StoredDocRow[]>((resolve, reject) => {
+        const open = indexedDB.open('reprise-practice-v1');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const request = db.transaction('docs').objectStore('docs').getAll();
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            db.close();
+            resolve(
+              (request.result as StoredDocRow[]).filter((d) => d.kind === wanted && !d.deleted),
+            );
+          };
+        };
+      }),
+    kind,
+  );
+}

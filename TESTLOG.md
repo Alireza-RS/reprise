@@ -93,3 +93,56 @@ and see yesterday's notes come back.
   sound was invisible. It now falls back slowly.
 - On a phone the notation shrank to fit. It now refills its lines to the
   width of the screen.
+
+## Version 1, slice 2: Listening lab (19 December 2026)
+
+The plan's test for this slice: judge five of the unheard songs from the
+record list.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | 163 of 163 pass, 11 files (20 new: tempo from taps, the resting note, key names, verdicts) |
+| Production build | builds |
+| Browser tests | 26 of 26 pass (4 new; the 22 from slice 1 run again and pass) |
+
+**What the new browser tests do**
+
+1. The plan's test, in real time. A made-up record list of eight tracks is
+   imported as a private file. Six are marked unheard and wait in the lab.
+   Five are judged: Start is pressed, the test waits the real fifteen
+   seconds, the gut verdict and its sureness are given, the song is ended
+   and the final verdict given. The lab then reports "5 songs judged, 3
+   liked. Your fifteen-second verdict matched your final one for 3 of 5",
+   split by sureness, and says these are counts, not rates.
+2. On the first of the five every tool is used. Twelve taps half a second
+   apart read as 120 beats a minute, shown with 60 and 240 beside it. The
+   gut verdict is not offered before fifteen seconds. The resting note is
+   found by trying keys (A), the colour chosen by ear (minor), and a
+   streaming app's "240" and "C" are recognised as the same pulse at double
+   speed and as the key that shares all seven notes.
+3. The verdicts leave the app as a spreadsheet file with one line per
+   listening. They are stored on the device as documents, not as practice.
+4. A generated hum (a sawtooth on the A below middle C, 20 cents flat, with
+   a slide up to it and a slow wobble) is read as "A", flat. Eight seconds
+   of silence are reported as "no steady note was heard" and change nothing.
+5. A song ended before fifteen seconds has no gut verdict, and the lab says
+   it does not count towards the opening test.
+6. Uneven taps are called rough. A pause of three seconds starts a new count.
+7. With no record list on the device the lab says where the list comes
+   from, and shows no list of its own.
+
+**Proven only on simulated input**
+
+- No record was played. The app does not listen to the record in this
+  slice: the tempo comes from taps and the key from a hum or a key press.
+- The hum was a generated tone, not a voice.
+- The record list was made up for the test. The real list is private and
+  was not used.
+
+**Found and fixed while testing this slice**
+
+- The fifteen-second question appeared at the top of a long page and could
+  be scrolled out of sight. The clock and the question now stay in view.

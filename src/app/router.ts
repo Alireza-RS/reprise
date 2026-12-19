@@ -10,8 +10,16 @@ export interface Route {
   args: string[];
 }
 
+function decode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part; // a stray "%" typed into the address bar
+  }
+}
+
 function parse(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decode);
   return { name: parts[0] ?? '', args: parts.slice(1) };
 }
 
