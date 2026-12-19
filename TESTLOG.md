@@ -444,3 +444,65 @@ thread. Opening the app with 20,000 entries took 0.9 s, with one stretch of
   folder window from Chromium.
 - No test here covers the Windows program, which does not exist yet; it is
   to keep the record in a normal file by itself, with no folder to choose.
+
+
+## The look, the mark, and the Deployments list (19 December 2026)
+
+Three changes that came from using the published app.
+
+**What was added and checked**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | 304 of 304 pass (26 new: 11 for the looks, 15 for the Deployments list) |
+| Browser tests | 50 of 50 pass (3 new) |
+
+- **Five looks, chosen in Settings.** Charcoal is the one the app starts
+  with: dark grey with a violet accent. Ember is dark and warm, Midnight and
+  Paper are the two the app had before, Daylight is light. The unit tests
+  read the colours out of the stylesheet and measure them: ordinary text
+  against each background it lies on has to reach 7 to 1, quieter text,
+  links, the text on a filled button, the right, wrong and take-care colours
+  and the letters on the piano keys 4.5 to 1 (the WCAG AA line), and filled
+  shapes 3 to 1. Every look has to define the same set of colours.
+  Two colours of the earlier light look fell just short (links at 4.43 and
+  3.94, the "right" green at 4.48) and were darkened.
+- The browser tests choose a look and read what the page is really drawn
+  in: the background, the text, the colour of the browser's own bar. The
+  choice holds on other screens and after the page is opened again. A second
+  test opens the page with the app's own program held back and finds the
+  chosen look already on, which is what spares a flash of other colours. A
+  third saves the record to a folder, empties the browser's storage, finds
+  the app back in the look it starts with, restores the record, and finds
+  the chosen look again.
+- **A new mark.** The earlier one was the repeat sign of printed music, and
+  another music app uses the same sign. The new one is three dots spaced
+  wider and wider, ending on a note: reviews that come further apart each
+  time. Inside the app it is drawn in the colours of the chosen look.
+- **The list under Deployments.** Until Version 1 is released the list holds
+  one entry; from then on, one for each released version and one for the
+  build in progress. The rule is a function with its own tests, including
+  the day Version 1 arrives, a version published twice, and a release
+  candidate that must not count as the release. The part that talks to
+  GitHub is tested against a stand-in that refuses, as GitHub does, to
+  remove an entry that is still active. Nothing is removed when the newest
+  entry is not the one the run just made, or when a version cannot be read.
+
+**Checked that the tests can fail**
+
+- A quieter text colour set too dark made "keeps text readable in Charcoal"
+  fail with the three ratios it found.
+- A colour removed from one look made "gives every look the same set of
+  colours" fail.
+- With the first few lines taken out of the built page, the test "the chosen
+  look is on the page before the app itself has started" failed.
+
+**Not proven here**
+
+- Whether the looks please the eye is a matter of taste, not of a test.
+  Contrast is measured; colour-blind viewing was not simulated.
+- The Deployments rule has only ever met GitHub itself in its first case
+  (several entries, all before Version 1). The cases after Version 1 are
+  tested against the stand-in.
+

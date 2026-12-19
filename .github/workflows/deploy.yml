@@ -8,8 +8,9 @@ on:
 # Every push is type-checked, tested and built. Only a build that passed every
 # test is published, and the files that are published are the very files the
 # browser tests ran against. So the public link always shows the latest tested
-# version. After each publish the older entries under Deployments are removed,
-# so that the list holds the current one only.
+# version. After each publish the list under Deployments is tidied: until
+# Version 1 is released it holds the current entry only, and from then on one
+# entry for each released version (the rule is in scripts/tidy-deployments.ts).
 
 # Least privilege by default; each job below asks for what it needs.
 permissions:
@@ -100,46 +101,22 @@ jobs:
           retention-days: 7
 
   tidy:
-    name: Keep one entry under Deployments
+    name: Tidy the list under Deployments
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       deployments: write
     steps:
-      - name: Remove every entry older than the one just published
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Keeps the entry just published and, from Version 1 on, the last entry
+      # of each released version. The version in package.json decides, so
+      # nothing here has to be changed when Version 1 arrives.
+      - name: Remove the entries the rule does not keep
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          list() {
-            gh api "repos/$REPO/deployments?environment=github-pages&per_page=100" \
-              --jq 'sort_by(.created_at) | .[] | "\(.id) \(.sha) \(.created_at)"'
-          }
-          # Every entry of the Pages environment, oldest first.
-          list > all.txt
-          count=$(wc -l < all.txt)
-          echo "Entries found: $count"
-          if [ "$count" -lt 2 ]; then
-            echo "Nothing older to remove."
-            exit 0
-          fi
-          # The newest entry must be the one this run made. If it is not, the
-          # list is not what this step expects, and nothing is removed.
-          newest=$(tail -n 1 all.txt | cut -d' ' -f2)
-          if [ "$newest" != "$GITHUB_SHA" ]; then
-            echo "The newest entry is for commit $newest, not this run's $GITHUB_SHA. Nothing removed."
-            exit 1
-          fi
-          head -n -1 all.txt > older.txt
-          while read -r id sha created; do
-            # An entry can be removed only once it is inactive. Publishing a
-            # newer one has marked the older ones inactive; this makes sure.
-            gh api -X POST "repos/$REPO/deployments/$id/statuses" -f state=inactive > /dev/null
-            gh api -X DELETE "repos/$REPO/deployments/$id"
-            echo "Removed the entry made at $created for commit ${sha:0:7}"
-          done < older.txt
-          left=$(list | wc -l)
-          echo "Entries left: $left"
-          test "$left" -eq 1
+        run: node scripts/tidy-deployments.ts

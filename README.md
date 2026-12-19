@@ -54,8 +54,22 @@ Every push to `main` is type-checked, unit-tested, built, and tested in a
 browser against that build. Only if all of that passes are those same files
 published. A last check then opens the public link in a real browser, makes
 sure it serves the commit that was just tested, and reopens the app with the
-network switched off. Older entries under Deployments are removed after each
-publish, so the list shows the current one only.
+network switched off.
+
+The list under Deployments is tidied after each publish by
+`scripts/tidy-deployments.ts`. Until Version 1 is released the list holds one
+entry, the build that is live. From Version 1 on it holds one entry for each
+released version, plus the build in progress when there is one. The version in
+`package.json` decides which case applies: 1.0.0 or later with nothing after
+the three numbers is a released version, so nothing has to be switched over.
+
+## The look
+
+Five looks come with the app, chosen in Settings: Charcoal (the one it starts
+with), Ember, Midnight, Paper and Daylight. Each is a block of colours in
+`src/styles/base.css`, and `tests/themes.test.ts` measures every block, so a
+colour changed by hand cannot quietly make text hard to read. The choice is
+kept in the practice record.
 
 ## What is deliberately not in this repository
 
