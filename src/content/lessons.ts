@@ -43,12 +43,20 @@ export const LESSONS: Lesson[] = [
       'One note is fixed by agreement so that instruments match: the A above middle C is 440 Hz. Every other note is measured from it.',
     ],
     demo: 'pitch-slider',
-    demoHint: 'Drag slowly and listen to the tone rise as the number of vibrations per second rises.',
+    demoHint:
+      'Drag slowly and listen to the tone rise as the number of vibrations per second rises.',
     question: {
-      prompt: 'One string vibrates 220 times a second and another 440 times a second. Which sounds higher?',
-      options: ['The one at 220', 'The one at 440', 'They sound the same', 'It depends on loudness'],
+      prompt:
+        'One string vibrates 220 times a second and another 440 times a second. Which sounds higher?',
+      options: [
+        'The one at 220',
+        'The one at 440',
+        'They sound the same',
+        'It depends on loudness',
+      ],
       answer: 1,
-      explain: 'More vibrations per second means a higher pitch. Loudness is the size of the vibration, not its rate.',
+      explain:
+        'More vibrations per second means a higher pitch. Loudness is the size of the vibration, not its rate.',
     },
     builds: [],
   },
@@ -62,7 +70,8 @@ export const LESSONS: Lesson[] = [
       'That is why seven letter names are enough: after G the pattern starts again at A, one octave up.',
     ],
     demo: 'two-tones',
-    demoHint: 'Play the octave pair together, then the uneven pair. The octave blends; the other pair grinds.',
+    demoHint:
+      'Play the octave pair together, then the uneven pair. The octave blends; the other pair grinds.',
     question: {
       prompt: 'Middle C is about 262 Hz. About what frequency is the C one octave above it?',
       options: ['349 Hz', '392 Hz', '523 Hz', '786 Hz'],
@@ -86,7 +95,8 @@ export const LESSONS: Lesson[] = [
       prompt: 'How many semitones make one octave?',
       options: ['7', '8', '10', '12'],
       answer: 3,
-      explain: 'Seven letter names, but twelve semitones: five of the steps between letters are split by a black key.',
+      explain:
+        'Seven letter names, but twelve semitones: five of the steps between letters are split by a black key.',
     },
     builds: ['octave'],
   },
@@ -100,7 +110,8 @@ export const LESSONS: Lesson[] = [
       'Middle C is the C nearest the middle of a piano, about 262 Hz. On a 61-key keyboard it is the third C from the left. Musicians number it C4.',
     ],
     demo: 'keys',
-    demoHint: 'Press the keys and read their names. Find each C by the pair of black keys to its right.',
+    demoHint:
+      'Press the keys and read their names. Find each C by the pair of black keys to its right.',
     question: {
       prompt: 'How do you find a C on the keyboard?',
       options: [
@@ -126,7 +137,8 @@ export const LESSONS: Lesson[] = [
     demo: 'staff',
     demoHint: 'Move the note up and down. Each step changes the letter by one.',
     question: {
-      prompt: 'The bottom line of the treble staff is E. Which note sits in the space just above it?',
+      prompt:
+        'The bottom line of the treble staff is E. Which note sits in the space just above it?',
       options: ['D', 'F', 'G', 'A'],
       answer: 1,
       explain: 'Line to the next space is one letter up: E, then F.',
@@ -201,7 +213,8 @@ export const LESSONS: Lesson[] = [
     demo: 'tie',
     demoHint: 'Hear the same two notes played separately and then tied.',
     question: {
-      prompt: 'A half note is tied to a quarter note of the same pitch. How many beats does the sound last?',
+      prompt:
+        'A half note is tied to a quarter note of the same pitch. How many beats does the sound last?',
       options: ['1', '2', '3', '4'],
       answer: 2,
       explain: '2 beats and 1 beat joined make one sound of 3 beats.',
@@ -237,7 +250,8 @@ export const LESSONS: Lesson[] = [
       'The key signature, the sharps or flats written at the start of each line, lists the black keys that scale needs, so they do not have to be marked on every note.',
     ],
     demo: 'resolve',
-    demoHint: 'Play the phrase that stops early, then the one that comes home. The first one hangs.',
+    demoHint:
+      'Play the phrase that stops early, then the one that comes home. The first one hangs.',
     question: {
       prompt: 'A tune in C major most often ends on which note?',
       options: ['C', 'D', 'F', 'B'],
@@ -256,7 +270,8 @@ export const LESSONS: Lesson[] = [
       'A minor uses exactly the white keys of C major but rests on A. Two keys that share their notes like this are called relatives, and an automatic key guess can confuse them for that reason.',
     ],
     demo: 'triads',
-    demoHint: 'Switch the middle note between major and minor and listen to the chord change colour.',
+    demoHint:
+      'Switch the middle note between major and minor and listen to the chord change colour.',
     question: {
       prompt: 'How many semitones above the tonic is the third note of a minor scale?',
       options: ['2', '3', '4', '5'],
@@ -313,9 +328,11 @@ export const LESSONS: Lesson[] = [
       'The program cannot see all of that delay, so it measures: you tap along to clicks and it keeps the usual gap for that input. People also tend to tap slightly ahead of a click, so the number describes you and your device together. The app uses it only to judge your timing against your own normal.',
     ],
     demo: 'delay',
-    demoHint: 'Add delay between the flash and the click until they feel apart. Small delays are hard to notice but still move a timing score.',
+    demoHint:
+      'Add delay between the flash and the click until they feel apart. Small delays are hard to notice but still move a timing score.',
     question: {
-      prompt: 'Sound travels about 343 metres a second. About how long does it take to cross 3.4 metres?',
+      prompt:
+        'Sound travels about 343 metres a second. About how long does it take to cross 3.4 metres?',
       options: ['1 millisecond', '10 milliseconds', '100 milliseconds', '1 second'],
       answer: 1,
       explain: '3.4 divided by 343 is about 0.01 seconds, which is 10 milliseconds.',
@@ -332,7 +349,8 @@ export const LESSONS: Lesson[] = [
       'Every voice has its own span of comfortable notes. That is why singers move songs: the same tune, shifted to where the voice sits. The app measures your span first and picks the shift for you.',
     ],
     demo: 'pitch-slider',
-    demoHint: 'Slide through the range and hum along. Notice where your voice has to strain: that is the edge of your range.',
+    demoHint:
+      'Slide through the range and hum along. Notice where your voice has to strain: that is the edge of your range.',
     question: {
       prompt: 'What makes a sung note higher?',
       options: [
@@ -342,7 +360,8 @@ export const LESSONS: Lesson[] = [
         'Breathing in more air',
       ],
       answer: 2,
-      explain: 'Pitch is the rate of vibration of the vocal folds. Loudness and mouth shape change other things.',
+      explain:
+        'Pitch is the rate of vibration of the vocal folds. Loudness and mouth shape change other things.',
     },
     builds: ['sound'],
   },
@@ -375,12 +394,15 @@ export const LESSONS: Lesson[] = [
       'One number follows this well: the spectral centroid. Take all the frequencies present, weight each by how much energy it carries, and find the balance point. The app reports that balance point as brightness.',
     ],
     demo: 'brightness',
-    demoHint: 'Keep the note the same and open the filter. The pitch does not move; the colour does.',
+    demoHint:
+      'Keep the note the same and open the filter. The pitch does not move; the colour does.',
     question: {
-      prompt: 'Two notes have the same pitch and loudness, but one has stronger high harmonics. How does it sound?',
+      prompt:
+        'Two notes have the same pitch and loudness, but one has stronger high harmonics. How does it sound?',
       options: ['Higher', 'Brighter', 'Longer', 'Slower'],
       answer: 1,
-      explain: 'The pitch is set by the basic frequency. Extra energy high in the stack changes the colour to bright.',
+      explain:
+        'The pitch is set by the basic frequency. Extra energy high in the stack changes the colour to bright.',
     },
     builds: ['octave'],
   },
@@ -395,7 +417,8 @@ export const LESSONS: Lesson[] = [
     ],
     demo: null,
     question: {
-      prompt: 'Why is the start of a drum hit easier for the app to catch than the start of a softly sung vowel?',
+      prompt:
+        'Why is the start of a drum hit easier for the app to catch than the start of a softly sung vowel?',
       options: [
         'The drum is lower in pitch',
         'The drum adds a lot of energy all at once',
@@ -403,7 +426,8 @@ export const LESSONS: Lesson[] = [
         'The drum lasts longer',
       ],
       answer: 1,
-      explain: 'The detector looks for sudden rises in energy. A drum rises in an instant; a soft vowel swells gradually.',
+      explain:
+        'The detector looks for sudden rises in energy. A drum rises in an instant; a soft vowel swells gradually.',
     },
     builds: ['brightness'],
   },
@@ -426,7 +450,8 @@ export const LESSONS: Lesson[] = [
         'A minor has no tonic',
       ],
       answer: 1,
-      explain: 'They are relative keys: the same notes, resting on a different one. Only the balance between the notes tells them apart.',
+      explain:
+        'They are relative keys: the same notes, resting on a different one. Only the balance between the notes tells them apart.',
     },
     builds: ['key', 'mode'],
   },
@@ -441,7 +466,8 @@ export const LESSONS: Lesson[] = [
     ],
     demo: null,
     question: {
-      prompt: 'You like two songs in three. A model is right on 60 percent of hidden songs. What does that tell you?',
+      prompt:
+        'You like two songs in three. A model is right on 60 percent of hidden songs. What does that tell you?',
       options: [
         'It is a good model',
         'It does worse than always guessing "liked"',
@@ -449,7 +475,8 @@ export const LESSONS: Lesson[] = [
         'It proves tempo decides your taste',
       ],
       answer: 1,
-      explain: 'Always guessing "liked" would be right about 67 percent of the time. 60 percent is below that floor.',
+      explain:
+        'Always guessing "liked" would be right about 67 percent of the time. 60 percent is below that floor.',
     },
     builds: ['brightness'],
   },
@@ -463,10 +490,16 @@ export const LESSONS: Lesson[] = [
       'So the app measures the split instead of assuming it: where, on average, the in-between notes fall inside the beat.',
     ],
     demo: 'swing',
-    demoHint: 'Move the split from even towards long and short. Somewhere past the middle it starts to swing.',
+    demoHint:
+      'Move the split from even towards long and short. Somewhere past the middle it starts to swing.',
     question: {
       prompt: 'In straight eighth notes, how is the beat divided?',
-      options: ['Into two equal halves', 'Into a long and a short part', 'Into three equal parts', 'It is not divided'],
+      options: [
+        'Into two equal halves',
+        'Into a long and a short part',
+        'Into three equal parts',
+        'It is not divided',
+      ],
       answer: 0,
       explain: 'Straight means even. Swing is the long and short version.',
     },
@@ -501,9 +534,11 @@ export const LESSONS: Lesson[] = [
       'The tuning pegs change the tension. The low strings are thicker and heavier so they can sound low without hanging slack.',
     ],
     demo: 'string',
-    demoHint: 'Shorten the string fret by fret. At fret 12 the length is half and the note is the octave.',
+    demoHint:
+      'Shorten the string fret by fret. At fret 12 the length is half and the note is the octave.',
     question: {
-      prompt: 'Pressing at the twelfth fret halves the sounding length of the string. What happens to the note?',
+      prompt:
+        'Pressing at the twelfth fret halves the sounding length of the string. What happens to the note?',
       options: [
         'It drops an octave',
         'It rises a semitone',
@@ -559,11 +594,12 @@ export const LESSONS: Lesson[] = [
     gist: 'A cent is a hundredth of a semitone. It lets pitch be measured without assuming a scale.',
     paragraphs: [
       'A cent is one hundredth of a semitone, so an octave is 1200 cents. The distance in cents between two frequencies is 1200 times the base-2 logarithm of their ratio. Doubling the frequency gives exactly 1200.',
-      'Cents make it possible to describe pitches that fall between piano keys. That matters for the voice, which slides and shades, and for musical traditions whose scale steps are not the piano\'s. In Persian classical music some steps lie between a semitone and a whole tone, and their size differs between performers and pieces.',
+      "Cents make it possible to describe pitches that fall between piano keys. That matters for the voice, which slides and shades, and for musical traditions whose scale steps are not the piano's. In Persian classical music some steps lie between a semitone and a whole tone, and their size differs between performers and pieces.",
       'So for that music the app does not snap what it hears to a grid. It measures each sung pitch in cents from the resting note and shows how often each distance was actually sung.',
     ],
     demo: 'cents',
-    demoHint: 'Pull the second tone away a few cents at a time and notice when you first hear two notes instead of one.',
+    demoHint:
+      'Pull the second tone away a few cents at a time and notice when you first hear two notes instead of one.',
     question: {
       prompt: 'How many cents are there in one octave?',
       options: ['100', '120', '1000', '1200'],
@@ -582,7 +618,8 @@ export const LESSONS: Lesson[] = [
       'The app aims to ask while you still have about a 97 percent chance of remembering. Only your first try of the day counts as the review, because a second try minutes later is recalling the answer you just saw, not the skill.',
     ],
     demo: 'forgetting',
-    demoHint: 'Move the days and see how the chance of recall falls, and how much slower it falls after each review.',
+    demoHint:
+      'Move the days and see how the chance of recall falls, and how much slower it falls after each review.',
     question: {
       prompt: 'Which makes a skill last longer?',
       options: [
@@ -592,7 +629,8 @@ export const LESSONS: Lesson[] = [
         'Waiting until it is completely forgotten',
       ],
       answer: 1,
-      explain: 'Spaced recall beats massed repetition for long-term memory. Waiting too long means relearning from the start.',
+      explain:
+        'Spaced recall beats massed repetition for long-term memory. Waiting too long means relearning from the start.',
     },
     builds: [],
   },

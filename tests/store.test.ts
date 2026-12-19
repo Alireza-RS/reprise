@@ -42,7 +42,9 @@ describe('Store', () => {
 
   it('tells subscribers what changed', async () => {
     const seen: string[] = [];
-    const stop = store.subscribe((c) => seen.push(c.events ? `event:${c.events[0]!.type}` : c.reset ? 'reset' : 'docs'));
+    const stop = store.subscribe((c) =>
+      seen.push(c.events ? `event:${c.events[0]!.type}` : c.reset ? 'reset' : 'docs'),
+    );
     await store.append('attempt', {});
     await store.putDoc('song', 's1', { title: 'One' });
     await store.wipe();
@@ -56,7 +58,10 @@ describe('Store', () => {
     await store.putDoc('song', 'a', { title: 'A' });
     await store.putDoc('setting', 'theme', 'dark');
     expect(await store.getDoc('song', 'a')).toEqual({ title: 'A' });
-    expect((await store.listDocs<{ title: string }>('song')).map((d) => d.data.title)).toEqual(['A', 'B']);
+    expect((await store.listDocs<{ title: string }>('song')).map((d) => d.data.title)).toEqual([
+      'A',
+      'B',
+    ]);
     expect(await store.getDoc('setting', 'theme')).toBe('dark');
     await store.deleteDoc('song', 'a');
     expect(await store.getDoc('song', 'a')).toBeUndefined();
@@ -65,7 +70,9 @@ describe('Store', () => {
   });
 
   it('keeps recordings', async () => {
-    const record = await store.putBlob('voice', new Blob(['abc'], { type: 'audio/webm' }), { note: 60 });
+    const record = await store.putBlob('voice', new Blob(['abc'], { type: 'audio/webm' }), {
+      note: 60,
+    });
     const back = await store.getBlob(record.id);
     expect(back!.mime).toBe('audio/webm');
     expect(await back!.blob.text()).toBe('abc');
@@ -109,7 +116,12 @@ describe('Store', () => {
 
     const first = await store.importBackup(fileB, 'merge');
     expect(first.eventsAdded).toBe(2);
-    expect((await store.events()).map((e) => (e.data as { from: string }).from)).toEqual(['a1', 'b1', 'a2', 'b2']);
+    expect((await store.events()).map((e) => (e.data as { from: string }).from)).toEqual([
+      'a1',
+      'b1',
+      'a2',
+      'b2',
+    ]);
 
     const second = await store.importBackup(fileB, 'merge');
     expect(second.eventsAdded).toBe(0);
@@ -118,7 +130,9 @@ describe('Store', () => {
 
     // And the other way round, both devices end up with the same log.
     await other.importBackup(JSON.parse(JSON.stringify(await store.exportBackup())), 'merge');
-    expect((await other.events()).map((e) => e.id)).toEqual((await store.events()).map((e) => e.id));
+    expect((await other.events()).map((e) => e.id)).toEqual(
+      (await store.events()).map((e) => e.id),
+    );
   });
 
   it('keeps the newer copy of a doc when merging, deletions included', async () => {
@@ -135,7 +149,10 @@ describe('Store', () => {
     await other.deleteDoc('song', 'gone');
     clockB.t = 50;
     await other.putDoc('song', 'mine', { title: 'stale copy' });
-    const result = await store.importBackup(JSON.parse(JSON.stringify(await other.exportBackup())), 'merge');
+    const result = await store.importBackup(
+      JSON.parse(JSON.stringify(await other.exportBackup())),
+      'merge',
+    );
     expect(result.docsUpdated).toBe(2);
     expect(result.docsKept).toBe(1);
     expect(await store.getDoc('song', 's')).toEqual({ title: 'new title' });
@@ -146,12 +163,23 @@ describe('Store', () => {
   it('refuses files that are not backups', async () => {
     await expect(store.importBackup({ hello: 'world' })).rejects.toThrow(BackupError);
     await expect(store.importBackup(null)).rejects.toThrow(BackupError);
-    expect(() => validateBackup({ format: 'reprise-backup', version: 99, events: [], docs: [] })).toThrow(/newer version/);
-    expect(() => validateBackup({ format: 'reprise-backup', version: 1, events: [{ id: 1 }], docs: [] })).toThrow(/damaged/);
-    expect(() => validateBackup({ format: 'reprise-backup', version: 1, events: [] })).toThrow(/incomplete/);
+    expect(() =>
+      validateBackup({ format: 'reprise-backup', version: 99, events: [], docs: [] }),
+    ).toThrow(/newer version/);
+    expect(() =>
+      validateBackup({ format: 'reprise-backup', version: 1, events: [{ id: 1 }], docs: [] }),
+    ).toThrow(/damaged/);
+    expect(() => validateBackup({ format: 'reprise-backup', version: 1, events: [] })).toThrow(
+      /incomplete/,
+    );
     // A failed import changes nothing.
     await store.append('attempt', {});
-    await expect(store.importBackup({ format: 'reprise-backup', version: 1, events: [{}], docs: [] }, 'replace')).rejects.toThrow();
+    await expect(
+      store.importBackup(
+        { format: 'reprise-backup', version: 1, events: [{}], docs: [] },
+        'replace',
+      ),
+    ).rejects.toThrow();
     expect(await store.eventCount()).toBe(1);
   });
 });

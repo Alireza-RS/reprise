@@ -104,7 +104,9 @@ export function parseChord(symbol: string): Chord | null {
 
 /** Shows a chord symbol with real sharp and flat signs. */
 export function prettyChord(symbol: string): string {
-  return normalise(symbol).replace(/#/g, '♯').replace(/([A-G])b/g, '$1♭');
+  return normalise(symbol)
+    .replace(/#/g, '♯')
+    .replace(/([A-G])b/g, '$1♭');
 }
 
 /**

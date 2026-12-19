@@ -31,7 +31,11 @@ describe('MIDI bytes', () => {
     expect(parseMidi([0xf0, 0x43, 0xf7]).kind).toBe('system');
   });
   it('reads other channel messages without mistaking them for notes', () => {
-    expect(parseMidi([0xb0, 64, 127])).toMatchObject({ kind: 'control', controller: 64, value: 127 });
+    expect(parseMidi([0xb0, 64, 127])).toMatchObject({
+      kind: 'control',
+      controller: 64,
+      value: 127,
+    });
     expect(parseMidi([0xc0, 5]).kind).toBe('program');
     expect(parseMidi([0x40]).kind).toBe('unknown');
   });
@@ -53,7 +57,13 @@ function listen(samples: Float32Array, options = {}): TrackedNote[] {
   return notes;
 }
 
-const piano = (midi: number, at: number, dur = 0.5): ToneSpec => ({ hz: midiHz(midi), at, dur, decay: 0.25, gain: 0.6 });
+const piano = (midi: number, at: number, dur = 0.5): ToneSpec => ({
+  hz: midiHz(midi),
+  at,
+  dur,
+  decay: 0.25,
+  gain: 0.6,
+});
 
 describe('microphone pitch tracker', () => {
   it('hears a steady C4 within a few cents', () => {
@@ -74,28 +84,37 @@ describe('microphone pitch tracker', () => {
 
   it('follows a melody of decaying notes', () => {
     const tune = [60, 62, 64, 62, 60];
-    const notes = listen(render(tune.map((m, i) => piano(m, 0.1 + i * 0.5)), 3)).filter((n) => n.stage === 'start');
+    const notes = listen(
+      render(
+        tune.map((m, i) => piano(m, 0.1 + i * 0.5)),
+        3,
+      ),
+    ).filter((n) => n.stage === 'start');
     expect(notes.map((n) => n.midi)).toEqual(tune);
   });
 
   it('hears the same key struck again when the sound decays between strikes', () => {
-    const notes = listen(render([piano(60, 0.1), piano(60, 0.6), piano(60, 1.1), piano(62, 1.6)], 2.4)).filter(
-      (n) => n.stage === 'start',
-    );
+    const notes = listen(
+      render([piano(60, 0.1), piano(60, 0.6), piano(60, 1.1), piano(62, 1.6)], 2.4),
+    ).filter((n) => n.stage === 'start');
     expect(notes.map((n) => n.midi)).toEqual([60, 60, 60, 62]);
   });
 
   it('cannot separate repeated notes on a voice that does not decay, and says nothing false', () => {
     // An organ-like tone held with no gap is one long note to any listener.
     const organ = (at: number): ToneSpec => ({ hz: midiHz(60), at, dur: 0.5, decay: 0, gain: 0.5 });
-    const notes = listen(render([organ(0.1), organ(0.6), organ(1.1)], 1.8)).filter((n) => n.stage === 'start');
+    const notes = listen(render([organ(0.1), organ(0.6), organ(1.1)], 1.8)).filter(
+      (n) => n.stage === 'start',
+    );
     expect(notes.length).toBeLessThan(3);
     expect(notes.every((n) => n.midi === 60)).toBe(true);
   });
 
   it('stays silent for noise and for sounds too short to be a note', () => {
     expect(listen(render([], 1, RATE, 0.2))).toEqual([]);
-    expect(listen(render([{ hz: 440, at: 0.2, dur: 0.04 }], 0.6)).filter((n) => n.stage === 'start')).toEqual([]);
+    expect(
+      listen(render([{ hz: 440, at: 0.2, dur: 0.04 }], 0.6)).filter((n) => n.stage === 'start'),
+    ).toEqual([]);
   });
 
   it('confirms a note only once it has been held', () => {
@@ -106,7 +125,20 @@ describe('microphone pitch tracker', () => {
   });
 
   it('follows a voice with vibrato as one note', () => {
-    const notes = listen(render([{ hz: 220, at: 0.1, dur: 1.2, vibrato: { cents: 40, hz: 5.5 }, harmonics: [1, 0.7, 0.5, 0.3, 0.2] }], 1.5));
+    const notes = listen(
+      render(
+        [
+          {
+            hz: 220,
+            at: 0.1,
+            dur: 1.2,
+            vibrato: { cents: 40, hz: 5.5 },
+            harmonics: [1, 0.7, 0.5, 0.3, 0.2],
+          },
+        ],
+        1.5,
+      ),
+    );
     expect(notes.filter((n) => n.stage === 'start').map((n) => n.midi)).toEqual([57]);
   });
 });

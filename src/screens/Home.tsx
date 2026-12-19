@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'preact/hooks';
+import { APP_NAME, APP_TAGLINE } from '../app/brand';
+import { minutesPhrase, plural, whenPhrase } from '../app/format';
+import { go, href } from '../app/router';
+import { catalog, learner, now, prefs, today } from '../app/state';
+import { micState } from '../audio/mic';
+import { currentSong, planSession } from '../engine/session/planner';
+import { weekOf } from '../engine/skills/learner';
+import { midiInputs } from '../midi/midi';
+import { sessionCan } from './Session';
+
+const MONTH_MS = 30 * 86_400_000;
+
+/** Songs whose month-later play-through has come due and has not been tried since. */
+export function milestonesDue(): { songId: string; title: string }[] {
+  const model = learner();
+  const out: { songId: string; title: string }[] = [];
+  for (const song of catalog.value.allSongs()) {
+    const root = model.get(`song.${song.id}.notes.${song.plan.rootId}`);
+    if (!root?.knownAt) continue;
+    const dueAt = root.knownAt + MONTH_MS;
+    const tried = model.get(`song.${song.id}.whole`);
+    if (now().getTime() >= dueAt && (!tried || tried.lastAt < dueAt))
+      out.push({ songId: song.id, title: song.title });
+  }
+  return out;
+}
+
+export function HomeScreen() {
+  const model = learner();
+  const songId = currentSong(model, catalog.value, prefs.value.songId);
+  const song = songId ? catalog.value.song(songId) : null;
+  const plan = planSession({
+    learner: model,
+    catalog: catalog.value,
+    now: now(),
+    minutes: prefs.value.minutes,
+    songId,
+    can: sessionCan,
+  });
+  const first = model.skills.size === 0;
+  const next = model.nextReviewAt(now());
+  const thisWeek = model.sessionsInWeek(weekOf(today()));
+  const milestones = milestonesDue();
+  const [installer, setInstaller] = useState<{ prompt: () => void } | null>(null);
+
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstaller(event as unknown as { prompt: () => void });
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  }, []);
+
+  let line: string;
+  if (first) {
+    line = song
+      ? `Your first session: ${plural(plan.newSkills.filter((id) => id.startsWith('reading.')).length, 'note')} and the opening of “${song.title}”.`
+      : 'Your first session is ready.';
+  } else if (plan.reviews > 0) {
+    line = `${plural(plan.reviews, 'thing')} to bring back${plan.newSkills.length > 0 ? ', then something new' : ''}.`;
+  } else if (plan.newSkills.length > 0) {
+    line = 'Nothing is due. Today brings something new.';
+  } else {
+    line = `Nothing is due right now.${next ? ` The next review falls ${whenPhrase(next, now())}.` : ''}`;
+  }
+  const hearing =
+    midiInputs.value.length > 0
+      ? `the cable (${midiInputs.value[0]})`
+      : micState.value === 'on'
+        ? 'the microphone'
+        : 'the on-screen keys';
+
+  return (
+    <main class="page home" data-testid="home">
+      <img src="./icons/icon.svg" alt="" width="72" height="72" />
+      <div>
+        <h1>{APP_NAME}</h1>
+        <p class="muted">{APP_TAGLINE}</p>
+      </div>
+      <button
+        type="button"
+        class="primary big"
+        onClick={() => go('session')}
+        data-testid="start-session"
+      >
+        Start
+      </button>
+      <p data-testid="due-line">
+        {line}
+        <br />
+        <span class="small muted">
+          About {minutesPhrase(Math.max(60, plan.seconds))}
+          {song ? `, working on “${song.title}”` : ''}. Listening through {hearing}.
+        </span>
+      </p>
+      {milestones.map((m) => (
+        <p class="note-box" data-testid="milestone">
+          It is a month since you learned “{m.title}”.{' '}
+          <a href={href(`practise/song.${m.songId}.whole`)}>Play it through cold</a> to see what
+          stayed.
+        </p>
+      ))}
+      <nav class="links" aria-label="Other places">
+        <a href={href('setup')} data-testid="link-setup">
+          Set-up check
+        </a>
+        <a href={href('songs')} data-testid="link-songs">
+          Songs
+        </a>
+        <a href={href('explore')} data-testid="link-explore">
+          Everything else
+        </a>
+      </nav>
+      {!first && (
+        <p class="small muted" data-testid="week-line">
+          Sessions this week: {thisWeek}. Three makes a full week; full weeks so far:{' '}
+          {model.weeksWithThreeSessions()}.
+        </p>
+      )}
+      {installer && (
+        <button type="button" class="quiet small" onClick={() => installer.prompt()}>
+          Install {APP_NAME} on this device
+        </button>
+      )}
+    </main>
+  );
+}

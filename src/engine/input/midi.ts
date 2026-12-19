@@ -5,7 +5,16 @@
 import { noteName } from '../music/notes';
 
 export interface MidiMessage {
-  kind: 'note-on' | 'note-off' | 'control' | 'program' | 'bend' | 'pressure' | 'realtime' | 'system' | 'unknown';
+  kind:
+    | 'note-on'
+    | 'note-off'
+    | 'control'
+    | 'program'
+    | 'bend'
+    | 'pressure'
+    | 'realtime'
+    | 'system'
+    | 'unknown';
   /** 1 to 16, or null for messages that have no channel. */
   channel: number | null;
   note?: number;
@@ -26,7 +35,9 @@ export function parseMidi(bytes: ArrayLike<number>): MidiMessage {
   switch (status & 0xf0) {
     case 0x90:
       // A note-on with velocity 0 is the common way of sending a note-off.
-      return b > 0 ? { kind: 'note-on', channel, note: a, velocity: b } : { kind: 'note-off', channel, note: a, velocity: 0 };
+      return b > 0
+        ? { kind: 'note-on', channel, note: a, velocity: b }
+        : { kind: 'note-off', channel, note: a, velocity: 0 };
     case 0x80:
       return { kind: 'note-off', channel, note: a, velocity: b };
     case 0xb0:
@@ -67,8 +78,8 @@ export function describeMidi(message: MidiMessage): string {
 /**
  * Whether a message is a key the learner pressed. Home keyboards with
  * automatic accompaniment send the played keys on channel 1 and the backing
- * band on other channels (on the Yamaha PSR-240: bass on 2, chords on 3,
- * drums on 10), so only the chosen channel counts.
+ * band on other channels (commonly bass on 2, chords on 3 and drums on 10),
+ * so only the chosen channel counts.
  */
 export function isPlayedNote(message: MidiMessage, channel = 1): boolean {
   return message.kind === 'note-on' && message.channel === channel;

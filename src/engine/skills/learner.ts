@@ -7,7 +7,12 @@
 // logs can be merged and replayed with no special cases.
 
 import type { EventRecord } from '../../store/db';
-import { DAY_ROLLOVER_HOUR, learnerDay, type CardState, type Scheduler } from '../schedule/scheduler';
+import {
+  DAY_ROLLOVER_HOUR,
+  learnerDay,
+  type CardState,
+  type Scheduler,
+} from '../schedule/scheduler';
 import { BKT_DEFAULT, BKT_PRIOR, KNOWN_THRESHOLD, bktUpdate, type BktParams } from './bkt';
 import type { AttemptData, SessionData } from './types';
 
@@ -72,7 +77,8 @@ export class Learner {
 
   apply(event: EventRecord): void {
     if (event.type === 'attempt') this.applyAttempt(event.data as unknown as AttemptData, event.t);
-    else if (event.type === 'session') this.sessions.push({ ...(event.data as unknown as SessionData), t: event.t });
+    else if (event.type === 'session')
+      this.sessions.push({ ...(event.data as unknown as SessionData), t: event.t });
     else if (event.type === 'lesson') {
       const lesson = (event.data as { lesson?: unknown }).lesson;
       if (typeof lesson === 'string') this.lessonsSeen.set(lesson, event.t);
@@ -112,13 +118,15 @@ export class Learner {
     state.lastCorrect = correct;
     if (data.got !== undefined) state.lastGot = data.got;
     if (data.expected !== undefined) state.lastExpected = data.expected;
-    if (correct && typeof data.level === 'number' && data.level > state.level) state.level = data.level;
+    if (correct && typeof data.level === 'number' && data.level > state.level)
+      state.level = data.level;
     if (state.knownAt === null && state.pKnow >= KNOWN_THRESHOLD) state.knownAt = t;
 
     // Only the first try of the day moves the schedule.
     if (!data.practice && state.reviewDay !== day) {
       const now = new Date(t);
-      const grade = data.grade === 1 || data.grade === 2 || data.grade === 3 ? data.grade : correct ? 3 : 1;
+      const grade =
+        data.grade === 1 || data.grade === 2 || data.grade === 3 ? data.grade : correct ? 3 : 1;
       state.card = this.scheduler.review(state.card ?? this.scheduler.newCard(now), grade, now);
       state.reviewDay = day;
     }
@@ -186,7 +194,8 @@ export class Learner {
     for (const s of this.skills.values()) {
       if (!s.card) continue;
       const due = new Date(s.card.dueAt).getTime();
-      const at = s.reviewDay === today ? Math.max(due, nextDay.getTime()) : Math.max(due, now.getTime());
+      const at =
+        s.reviewDay === today ? Math.max(due, nextDay.getTime()) : Math.max(due, now.getTime());
       if (best === null || at < best) best = at;
     }
     return best === null ? null : new Date(best);
@@ -204,7 +213,8 @@ export class Learner {
   /** How many skills were tried for the first time on a given learner day, optionally filtered by id prefix. */
   newOn(day: string, prefix = ''): number {
     let count = 0;
-    for (const s of this.skills.values()) if (s.firstDay === day && s.id.startsWith(prefix)) count += 1;
+    for (const s of this.skills.values())
+      if (s.firstDay === day && s.id.startsWith(prefix)) count += 1;
     return count;
   }
 

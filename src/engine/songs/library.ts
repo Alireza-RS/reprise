@@ -23,7 +23,7 @@ export interface Song extends SongRecord {
   plan: ChunkPlan;
 }
 
-/** Turns any title into a safe id: "White Rose of Athens" becomes "white-rose-of-athens". */
+/** Turns any title into a safe id: "The Skye Boat Song" becomes "the-skye-boat-song". */
 export function songSlug(text: string): string {
   const slug = text
     .normalize('NFKD')
@@ -83,10 +83,12 @@ export class PackError extends Error {}
 
 /** Checks a private pack file and returns it in a known shape. Songs that cannot be read are reported, not dropped silently. */
 export function readPack(input: unknown): { pack: PrivatePack; problems: string[] } {
-  if (typeof input !== 'object' || input === null) throw new PackError('This file is not a song pack.');
+  if (typeof input !== 'object' || input === null)
+    throw new PackError('This file is not a song pack.');
   const file = input as Record<string, unknown>;
   if (file.format !== PACK_FORMAT) throw new PackError('This file is not a Reprise song pack.');
-  if (file.version !== 1) throw new PackError('This pack was made for a different version of the app.');
+  if (file.version !== 1)
+    throw new PackError('This pack was made for a different version of the app.');
   const problems: string[] = [];
   const songs: PrivatePack['songs'] = [];
   for (const raw of Array.isArray(file.songs) ? file.songs : []) {
@@ -104,7 +106,9 @@ export function readPack(input: unknown): { pack: PrivatePack; problems: string[
         source: typeof s.source === 'string' ? s.source : '',
       });
     } catch (error) {
-      problems.push(`"${s.title}" could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      problems.push(
+        `"${s.title}" could not be read: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
   const vinyl: PackVinylTrack[] = [];

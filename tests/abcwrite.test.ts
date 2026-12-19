@@ -3,7 +3,10 @@ import { pitchToAbc, spellInKey, writeAbc } from '../src/engine/score/abcwrite';
 import { TICKS_PER_QUARTER as Q, parseScore } from '../src/engine/score/score';
 import { builtInSongs } from '../src/engine/songs/library';
 
-const C: { tonic: { letter: 'C'; alter: number }; mode: 'major' } = { tonic: { letter: 'C', alter: 0 }, mode: 'major' };
+const C: { tonic: { letter: 'C'; alter: number }; mode: 'major' } = {
+  tonic: { letter: 'C', alter: 0 },
+  mode: 'major',
+};
 
 describe('ABC writer', () => {
   it('writes pitches in every octave', () => {
@@ -35,18 +38,29 @@ describe('ABC writer', () => {
         tempoBpm: s.tempoBpm,
         pickupTicks: s.pickupTicks,
         clef: s.voices[0]!.octaveShift === -12 ? 'treble-8' : 'treble',
-        notes: s.melody.map((n) => ({ midi: n.midi - s.voices[0]!.octaveShift, startTick: n.startTick, durTicks: n.durTicks, spelled: n.spelled, lyric: n.lyric })),
+        notes: s.melody.map((n) => ({
+          midi: n.midi - s.voices[0]!.octaveShift,
+          startTick: n.startTick,
+          durTicks: n.durTicks,
+          spelled: n.spelled,
+          lyric: n.lyric,
+        })),
         chords: s.chordSymbols.map((c) => ({ symbol: c.symbol, startTick: c.startTick })),
       });
       const again = parseScore(written);
       expect(again.warnings, song.id).toEqual([]);
-      expect(again.melody.map((n) => [n.midi, n.startTick, n.durTicks]), song.id).toEqual(
-        s.melody.map((n) => [n.midi, n.startTick, n.durTicks]),
-      );
-      expect(again.chordSymbols.map((c) => [c.symbol, c.startTick]), song.id).toEqual(
-        s.chordSymbols.map((c) => [c.symbol, c.startTick]),
-      );
-      expect(again.melody.map((n) => n.lyric ?? ''), song.id).toEqual(s.melody.map((n) => n.lyric ?? ''));
+      expect(
+        again.melody.map((n) => [n.midi, n.startTick, n.durTicks]),
+        song.id,
+      ).toEqual(s.melody.map((n) => [n.midi, n.startTick, n.durTicks]));
+      expect(
+        again.chordSymbols.map((c) => [c.symbol, c.startTick]),
+        song.id,
+      ).toEqual(s.chordSymbols.map((c) => [c.symbol, c.startTick]));
+      expect(
+        again.melody.map((n) => n.lyric ?? ''),
+        song.id,
+      ).toEqual(s.melody.map((n) => n.lyric ?? ''));
       expect(again.signature).toBe(s.signature);
       expect(again.pickupTicks).toBe(s.pickupTicks);
     }
@@ -64,12 +78,18 @@ describe('ABC writer', () => {
         { midi: 65, startTick: 5 * Q, durTicks: Q / 2 }, // F natural after the tied F sharp
       ],
     });
-    const body = abc.split('\n').filter((l) => !/^[A-Z]:/.test(l) && l.trim()).join(' ');
+    const body = abc
+      .split('\n')
+      .filter((l) => !/^[A-Z]:/.test(l) && l.trim())
+      .join(' ');
     // The tied note repeats its sharp after the bar line, so the text is unambiguous, and the natural is then marked.
     expect(body).toContain('C2 z2 ^F2 F2- | ^F2 =F');
     const score = parseScore(abc);
     expect(score.melody.map((n) => [n.midi, n.startTick, n.durTicks])).toEqual([
-      [60, 0, Q], [66, 2 * Q, Q], [66, 3 * Q, 2 * Q], [65, 5 * Q, Q / 2],
+      [60, 0, Q],
+      [66, 2 * Q, Q],
+      [66, 3 * Q, 2 * Q],
+      [65, 5 * Q, Q / 2],
     ]);
     expect(score.bars.every((b) => b.lengthTicks === b.nominalTicks)).toBe(true);
   });
@@ -87,7 +107,9 @@ describe('ABC writer', () => {
     });
     const score = parseScore(abc);
     expect(score.melody.map((n) => [n.midi, n.startTick, n.durTicks])).toEqual([
-      [60, 0, Q], [62, Q, Q], [64, 2 * Q + Q / 4, Q / 4],
+      [60, 0, Q],
+      [62, Q, Q],
+      [64, 2 * Q + Q / 4, Q / 4],
     ]);
   });
 

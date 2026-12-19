@@ -64,10 +64,38 @@ export function signatureLetters(signature: number): Letter[] {
 
 /** Major key names by signature, -7 (seven flats) to +7 (seven sharps). */
 const MAJOR_BY_SIGNATURE = [
-  'Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#',
+  'Cb',
+  'Gb',
+  'Db',
+  'Ab',
+  'Eb',
+  'Bb',
+  'F',
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F#',
+  'C#',
 ] as const;
 const MINOR_BY_SIGNATURE = [
-  'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#',
+  'Ab',
+  'Eb',
+  'Bb',
+  'F',
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F#',
+  'C#',
+  'G#',
+  'D#',
+  'A#',
 ] as const;
 
 /** Name of the key with a given signature: keyNameForSignature(1, 'major') is "G". */

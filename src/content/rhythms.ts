@@ -64,7 +64,12 @@ export const RHYTHM_SETS: RhythmSet[] = [
     meter: '4/4',
     why: 'note-values',
     builds: ['rhythm.one-two'],
-    patterns: ['B z B z | B B B z |', 'B B z2 | B2 z2 |', 'z B B B | B2 z2 |', 'B z B B | z B B2 |'],
+    patterns: [
+      'B z B z | B B B z |',
+      'B B z2 | B2 z2 |',
+      'z B B B | B2 z2 |',
+      'B z B B | z B B2 |',
+    ],
   },
   {
     id: 'eighths',
@@ -83,11 +88,16 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'dotted',
     title: 'Dotted quarter and eighth',
-    prompt: 'The dotted note takes a beat and a half; the short note after it comes just before the next beat.',
+    prompt:
+      'The dotted note takes a beat and a half; the short note after it comes just before the next beat.',
     meter: '4/4',
     why: 'note-values',
     builds: ['rhythm.eighths'],
-    patterns: ['B3/2 B/2 B B | B3/2 B/2 B2 |', 'B B3/2 B/2 B | B4 |', 'B3/2 B/2 B3/2 B/2 | B2 B2 |'],
+    patterns: [
+      'B3/2 B/2 B B | B3/2 B/2 B2 |',
+      'B B3/2 B/2 B | B4 |',
+      'B3/2 B/2 B3/2 B/2 | B2 B2 |',
+    ],
   },
   {
     id: 'waltz',

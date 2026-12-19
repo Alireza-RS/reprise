@@ -95,7 +95,11 @@ export class PitchTracker {
   push(frame: PitchFrame): TrackedNote | null {
     const o = this.options;
     const valid =
-      Number.isFinite(frame.hz) && frame.hz >= o.minHz && frame.hz <= o.maxHz && frame.clarity >= o.clarity && frame.rms >= o.silence;
+      Number.isFinite(frame.hz) &&
+      frame.hz >= o.minHz &&
+      frame.hz <= o.maxHz &&
+      frame.clarity >= o.clarity &&
+      frame.rms >= o.silence;
     if (!valid) {
       if (this.runCount > 0 && frame.t - this.lastValid >= o.releaseMs) this.reset();
       return null;

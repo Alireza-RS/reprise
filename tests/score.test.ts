@@ -24,7 +24,16 @@ const Q = TICKS_PER_QUARTER;
 /** What abcjs's own playback data says: [midi, start in ticks, duration in ticks] per voice. */
 function abcjsTracks(abc: string): [number, number, number][][] {
   const tune = abcjs.parseOnly(abc)[0] as unknown as {
-    setUpAudio(): { tracks: { cmd: string; pitch: number; start: number; duration: number; startChar?: number; cents?: number }[][] };
+    setUpAudio(): {
+      tracks: {
+        cmd: string;
+        pitch: number;
+        start: number;
+        duration: number;
+        startChar?: number;
+        cents?: number;
+      }[][];
+    };
   };
   return tune
     .setUpAudio()
@@ -46,7 +55,9 @@ function abcjsTracks(abc: string): [number, number, number][][] {
 function ours(abc: string): [number, number, number][][] {
   const score = parseScore(abc);
   return score.voices.map((_, v) =>
-    performAllNotes(score, v).map((p) => [p.note.midi, p.startTick, p.note.durTicks] as [number, number, number]),
+    performAllNotes(score, v).map(
+      (p) => [p.note.midi, p.startTick, p.note.durTicks] as [number, number, number],
+    ),
   );
 }
 
@@ -111,7 +122,9 @@ describe('parseScore: the basics', () => {
   });
 
   it('gives every note its pitch, place and spelling', () => {
-    expect(score.melody.map((n) => n.midi)).toEqual([60, 60, 60, 60, 62, 64, 62, 67, 65, 64, 62, 65, 64, 62, 60]);
+    expect(score.melody.map((n) => n.midi)).toEqual([
+      60, 60, 60, 60, 62, 64, 62, 67, 65, 64, 62, 65, 64, 62, 60,
+    ]);
     expect([...new Set(score.melody.map((n) => n.midi))].sort()).toEqual([60, 62, 64, 65, 67]);
     const first = score.melody[0]!;
     expect(first.spelled).toEqual({ letter: 'C', alter: 0, octave: 4 });
@@ -217,8 +230,20 @@ describe('parseScore: rhythm', () => {
     const abc = 'X:1\nM:4/4\nL:1/8\nK:C\n(3CDE (3FGA c2 (3d2e2f2 |]\n';
     const s = parseScore(abc);
     expect(s.melody.slice(0, 3).map((n) => n.durTicks)).toEqual([Q / 3, Q / 3, Q / 3]);
-    expect(s.melody.slice(0, 7).map((n) => n.startTick)).toEqual([0, Q / 3, (2 * Q) / 3, Q, (4 * Q) / 3, (5 * Q) / 3, 2 * Q]);
-    expect(s.melody.slice(7).map((n) => n.durTicks)).toEqual([(2 * Q) / 3, (2 * Q) / 3, (2 * Q) / 3]);
+    expect(s.melody.slice(0, 7).map((n) => n.startTick)).toEqual([
+      0,
+      Q / 3,
+      (2 * Q) / 3,
+      Q,
+      (4 * Q) / 3,
+      (5 * Q) / 3,
+      2 * Q,
+    ]);
+    expect(s.melody.slice(7).map((n) => n.durTicks)).toEqual([
+      (2 * Q) / 3,
+      (2 * Q) / 3,
+      (2 * Q) / 3,
+    ]);
     expect(s.totalTicks).toBe(5 * Q);
     expectSameAsAbcjs(abc);
   });
@@ -269,7 +294,9 @@ describe('parseScore: repeats and endings', () => {
   });
 
   it('unrolls a plain repeat', () => {
-    expect(unrollRepeats([bar({ startRepeat: true }), bar({ endRepeat: true }), bar({})])).toEqual([0, 1, 0, 1, 2]);
+    expect(unrollRepeats([bar({ startRepeat: true }), bar({ endRepeat: true }), bar({})])).toEqual([
+      0, 1, 0, 1, 2,
+    ]);
     expect(unrollRepeats([bar({}), bar({ endRepeat: true }), bar({})])).toEqual([0, 1, 0, 1, 2]);
     expect(unrollRepeats([bar({}), bar({}), bar({})])).toEqual([0, 1, 2]);
   });
@@ -303,7 +330,9 @@ describe('parseScore: repeats and endings', () => {
     expectSameAsAbcjs('X:1\nM:4/4\nL:1/4\nK:C\n|: C D E F | G A B c :| c B A G |]\n');
     expectSameAsAbcjs('X:1\nM:4/4\nL:1/4\nK:C\nC D E F |: G A B c |1 c B A G :|2 c4 |]\n');
     expectSameAsAbcjs('X:1\nM:2/4\nL:1/8\nK:D\nA2 |: d2 fd | e2 ge :|: f2 af | g2 e2 :|\n');
-    expectSameAsAbcjs('X:1\nM:6/8\nL:1/8\nK:G\nD |: G2 A B2 c | d3 d2 D :|\n|: g2 f e2 d |1 c3 B2 A :|2 G6 |]\n');
+    expectSameAsAbcjs(
+      'X:1\nM:6/8\nL:1/8\nK:G\nD |: G2 A B2 c | d3 d2 D :|\n|: g2 f e2 d |1 c3 B2 A :|2 G6 |]\n',
+    );
   });
 
   it('keeps written and played positions apart', () => {

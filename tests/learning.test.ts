@@ -5,12 +5,25 @@ import { BUILT_IN_TUNES } from '../src/content/tunes';
 import { createScheduler, learnerDay, type Scheduler } from '../src/engine/schedule/scheduler';
 import { parseScore } from '../src/engine/score/score';
 import { gradeAnswer, gradeRun } from '../src/engine/session/grade';
-import { currentSong, easyWin, nextNew, planSession, songLearned } from '../src/engine/session/planner';
+import {
+  currentSong,
+  easyWin,
+  nextNew,
+  planSession,
+  songLearned,
+} from '../src/engine/session/planner';
 import { Catalog } from '../src/engine/skills/catalog';
 import { diagnose, readMiss } from '../src/engine/skills/diagnose';
 import { Learner, weekOf } from '../src/engine/skills/learner';
 import type { AttemptData } from '../src/engine/skills/types';
-import { PACK_FORMAT, PackError, builtInSongs, readPack, songSlug, vinylKey } from '../src/engine/songs/library';
+import {
+  PACK_FORMAT,
+  PackError,
+  builtInSongs,
+  readPack,
+  songSlug,
+  vinylKey,
+} from '../src/engine/songs/library';
 import type { EventRecord } from '../src/store/db';
 
 let scheduler: Scheduler;
@@ -24,7 +37,12 @@ const DAY = 86_400_000;
 const T0 = new Date(2026, 11, 19, 10, 0, 0).getTime();
 
 let counter = 0;
-function attempt(skill: string, correct: boolean, t: number, extra: Partial<AttemptData> = {}): EventRecord {
+function attempt(
+  skill: string,
+  correct: boolean,
+  t: number,
+  extra: Partial<AttemptData> = {},
+): EventRecord {
   counter += 1;
   const data: AttemptData = {
     skill,
@@ -34,7 +52,13 @@ function attempt(skill: string, correct: boolean, t: number, extra: Partial<Atte
     drill: catalog.get(skill)?.drill ?? 'x',
     ...extra,
   };
-  return { id: `e${counter}`, deviceId: 'test', t, type: 'attempt', data: data as unknown as Record<string, unknown> };
+  return {
+    id: `e${counter}`,
+    deviceId: 'test',
+    t,
+    type: 'attempt',
+    data: data as unknown as Record<string, unknown>,
+  };
 }
 const newLearner = () => new Learner(scheduler, (id) => catalog.bkt(id));
 const canAll = () => true;
@@ -48,7 +72,8 @@ describe('content', () => {
       for (const bar of song.score.bars) {
         if (bar.number === 0) continue;
         const last = bar === song.score.bars[song.score.bars.length - 1];
-        if (!last || song.score.pickupTicks === 0) expect(bar.lengthTicks, `${song.id} bar ${bar.number}`).toBe(bar.nominalTicks);
+        if (!last || song.score.pickupTicks === 0)
+          expect(bar.lengthTicks, `${song.id} bar ${bar.number}`).toBe(bar.nominalTicks);
       }
       expect(song.plan.order.length).toBeGreaterThan(0);
     }
@@ -68,7 +93,9 @@ describe('content', () => {
   it('the song with words carries one syllable per note', () => {
     const round = songs.find((s) => s.id === 'morning-round')!;
     expect(round.score.hasLyrics).toBe(true);
-    expect(round.score.melody.every((n) => typeof n.lyric === 'string' && n.lyric.length > 0)).toBe(true);
+    expect(round.score.melody.every((n) => typeof n.lyric === 'string' && n.lyric.length > 0)).toBe(
+      true,
+    );
     expect(round.score.melody[0]!.lyric).toBe('Morn');
   });
 
@@ -79,7 +106,8 @@ describe('content', () => {
         const score = parseScore(rhythmAbc(set.meter, pattern));
         expect(score.warnings, `${set.id}: ${pattern}`).toEqual([]);
         expect(score.bars.length, `${set.id}: ${pattern}`).toBe(2);
-        for (const bar of score.bars) expect(bar.lengthTicks, `${set.id}: ${pattern}`).toBe(bar.nominalTicks);
+        for (const bar of score.bars)
+          expect(bar.lengthTicks, `${set.id}: ${pattern}`).toBe(bar.nominalTicks);
       }
     }
   });
@@ -106,13 +134,15 @@ describe('content', () => {
     expect(2 ** (7 / 12)).toBeCloseTo(1.5, 2); // a fifth is close to 3 to 2
     expect(60 / 116).toBeCloseTo(0.52, 2);
     expect(3.4 / 343).toBeCloseTo(0.01, 3);
-    expect([40, 45, 50, 55, 59, 64].map((m, i, a) => (i ? m - a[i - 1]! : 0))).toEqual([0, 5, 5, 5, 4, 5]);
+    expect([40, 45, 50, 55, 59, 64].map((m, i, a) => (i ? m - a[i - 1]! : 0))).toEqual([
+      0, 5, 5, 5, 4, 5,
+    ]);
   });
 });
 
 describe('song library and private pack', () => {
   it('makes safe ids', () => {
-    expect(songSlug('White Rose of Athens')).toBe('white-rose-of-athens');
+    expect(songSlug('The Skye Boat Song')).toBe('the-skye-boat-song');
     expect(songSlug('  Ça va?  ')).toBe('ca-va');
     expect(songSlug('...')).toBe('song');
   });
@@ -122,10 +152,26 @@ describe('song library and private pack', () => {
       format: PACK_FORMAT,
       version: 1,
       songs: [
-        { id: 'x', title: 'Good One', abc: 'X:1\nM:4/4\nL:1/4\nK:C\nC D E F|]\n', source: 'typed in' },
+        {
+          id: 'x',
+          title: 'Good One',
+          abc: 'X:1\nM:4/4\nL:1/4\nK:C\nC D E F|]\n',
+          source: 'typed in',
+        },
         { title: 'No notes' },
       ],
-      vinyl: [{ record: 3, side: 'B', track: 4, title: 'A Song', writers: 'W', artist: 'A', label: 'liked', dagger: 'yes' }],
+      vinyl: [
+        {
+          record: 3,
+          side: 'B',
+          track: 4,
+          title: 'A Song',
+          writers: 'W',
+          artist: 'A',
+          label: 'liked',
+          dagger: 'yes',
+        },
+      ],
     });
     expect(pack.songs.map((s) => s.id)).toEqual(['x']);
     expect(problems.length).toBe(1);
@@ -173,7 +219,11 @@ describe('skill catalogue', () => {
 
   it('uses the guitar for the notes of a guitar tune', () => {
     const path = catalog.path('open-strings')!;
-    expect(path.steps[0]!.newNotes[0]).toEqual({ read: 'reading.treble.52', find: 'guitar.note.40', midi: 40 });
+    expect(path.steps[0]!.newNotes[0]).toEqual({
+      read: 'reading.treble.52',
+      find: 'guitar.note.40',
+      midi: 40,
+    });
   });
 
   it('sets the guess rate from the number of answers', () => {
@@ -234,7 +284,7 @@ describe('learner model', () => {
     expect(days).toEqual([0, 1, 3, 7, 14, 27, 49, 86]);
   });
 
-  it('says the next review is tomorrow when today\'s is done, even if the card asks for minutes', () => {
+  it("says the next review is tomorrow when today's is done, even if the card asks for minutes", () => {
     const l = newLearner();
     expect(l.nextReviewAt(new Date(T0))).toBeNull();
     l.apply(attempt('reading.treble.62', true, T0));
@@ -259,14 +309,23 @@ describe('learner model', () => {
     l.apply(attempt('reading.treble.60', false, tomorrow.getTime()));
     // Missed: the card is due again within the day, but today's review is done.
     expect(l.isDue('reading.treble.60', new Date(tomorrow.getTime() + 3600_000))).toBe(false);
-    expect(l.missedToday(new Date(tomorrow.getTime() + 3600_000)).map((s) => s.id)).toEqual(['reading.treble.60']);
+    expect(l.missedToday(new Date(tomorrow.getTime() + 3600_000)).map((s) => s.id)).toEqual([
+      'reading.treble.60',
+    ]);
     expect(l.isDue('reading.treble.60', new Date(tomorrow.getTime() + DAY))).toBe(true);
   });
 
   it('gives the same state whatever order two devices merge in, once replayed in time order', () => {
-    const a = [attempt('reading.treble.60', true, T0), attempt('reading.treble.60', false, T0 + DAY)];
-    const b = [attempt('reading.treble.62', true, T0 + 5000), attempt('reading.treble.60', true, T0 + 2 * DAY)];
-    const sort = (list: EventRecord[]) => [...list].sort((x, y) => x.t - y.t || (x.id < y.id ? -1 : 1));
+    const a = [
+      attempt('reading.treble.60', true, T0),
+      attempt('reading.treble.60', false, T0 + DAY),
+    ];
+    const b = [
+      attempt('reading.treble.62', true, T0 + 5000),
+      attempt('reading.treble.60', true, T0 + 2 * DAY),
+    ];
+    const sort = (list: EventRecord[]) =>
+      [...list].sort((x, y) => x.t - y.t || (x.id < y.id ? -1 : 1));
     const one = newLearner().replay(sort([...a, ...b]));
     const two = newLearner().replay(sort([...b, ...a]));
     expect(one.get('reading.treble.60')).toEqual(two.get('reading.treble.60'));
@@ -276,7 +335,9 @@ describe('learner model', () => {
   it("uses the learner's own usual speed, once there are five answers", () => {
     const l = newLearner();
     expect(l.medianMs('name-note')).toBeNull();
-    [900, 1100, 1000, 5000, 1200].forEach((ms, i) => l.apply(attempt(`reading.treble.${60 + i}`, true, T0 + i, { ms })));
+    [900, 1100, 1000, 5000, 1200].forEach((ms, i) =>
+      l.apply(attempt(`reading.treble.${60 + i}`, true, T0 + i, { ms })),
+    );
     expect(l.medianMs('name-note')).toBe(1100);
   });
 
@@ -284,10 +345,15 @@ describe('learner model', () => {
     expect(weekOf('2026-12-19')).toBe('2026-12-14'); // a Saturday belongs to the week of Monday the 14th
     const l = newLearner();
     const session = (day: string, attempts = 5): EventRecord => ({
-      id: `s${(counter += 1)}`, deviceId: 'test', t: T0, type: 'session',
+      id: `s${(counter += 1)}`,
+      deviceId: 'test',
+      t: T0,
+      type: 'session',
       data: { id: day, day, seconds: 300, attempts, right: attempts, newSkills: 0 },
     });
-    ['2026-12-14', '2026-12-16', '2026-12-19', '2026-12-21', '2026-12-22'].forEach((d) => l.apply(session(d)));
+    ['2026-12-14', '2026-12-16', '2026-12-19', '2026-12-21', '2026-12-22'].forEach((d) =>
+      l.apply(session(d)),
+    );
     l.apply(session('2026-12-23', 0)); // opened and closed with nothing done
     expect(l.weeksWithThreeSessions()).toBe(1);
     expect(l.sessionsInWeek('2026-12-21')).toBe(2);
@@ -298,7 +364,11 @@ describe('grading', () => {
   it('marks a single answer by rightness and by speed against the usual', () => {
     expect(gradeAnswer(false, 500, 1000)).toBe(1);
     expect(gradeAnswer(true, 1500, 1000)).toBe(3);
-    expect(gradeAnswer(true, 2500, 1000)).toBe(2);
+    expect(gradeAnswer(true, 5000, 3000)).toBe(3);
+    expect(gradeAnswer(true, 6500, 3000)).toBe(2);
+    // Under two and a half seconds is fluent, however fast the learner usually is.
+    expect(gradeAnswer(true, 2400, 800)).toBe(3);
+    expect(gradeAnswer(true, 2600, 800)).toBe(2);
     expect(gradeAnswer(true, 4000, null)).toBe(3);
     expect(gradeAnswer(true, 12000, null)).toBe(2);
   });
@@ -323,7 +393,8 @@ describe('slip or gap', () => {
 
   it('calls two misses in a row a gap and probes the weakest prerequisite first', () => {
     const l = newLearner();
-    for (let i = 0; i < 4; i += 1) l.apply(attempt('song.stepping-stones.notes.1-2', true, T0 + i * 1000));
+    for (let i = 0; i < 4; i += 1)
+      l.apply(attempt('song.stepping-stones.notes.1-2', true, T0 + i * 1000));
     // The learner knows C and D well, E badly.
     for (let i = 0; i < 3; i += 1) {
       l.apply(attempt('keys.treble.60', true, T0 + 100 + i));
@@ -365,10 +436,17 @@ describe('session planner', () => {
     const plan = planSession({ learner: l, catalog, now, minutes: 5, songId, can: canNoMic });
     const firstPass = plan.items.filter((i) => i.reason === 'new').map((i) => i.skill);
     expect(firstPass).toEqual([
-      'reading.treble.60', 'keys.treble.60', 'reading.treble.62', 'keys.treble.62',
-      'reading.treble.64', 'keys.treble.64', 'song.stepping-stones.notes.1-2',
+      'reading.treble.60',
+      'keys.treble.60',
+      'reading.treble.62',
+      'keys.treble.62',
+      'reading.treble.64',
+      'keys.treble.64',
+      'song.stepping-stones.notes.1-2',
     ]);
-    expect(plan.items.filter((i) => i.reason === 'why').map((i) => i.skill)).toEqual(['theory.staff']);
+    expect(plan.items.filter((i) => i.reason === 'why').map((i) => i.skill)).toEqual([
+      'theory.staff',
+    ]);
     expect(plan.items[1]!.skill).toBe('theory.staff'); // straight after the first staff drill
     expect(plan.items.every((i) => i.reason !== 'new' || i.fresh)).toBe(true);
     // The rest of the time goes to more tries at the new things, marked as practice.
@@ -380,7 +458,14 @@ describe('session planner', () => {
 
   it('never brings in more than three new notes in a session', () => {
     const l = newLearner();
-    const plan = planSession({ learner: l, catalog, now, minutes: 15, songId: 'five-finger-walk', can: canNoMic });
+    const plan = planSession({
+      learner: l,
+      catalog,
+      now,
+      minutes: 15,
+      songId: 'five-finger-walk',
+      can: canNoMic,
+    });
     const reads = plan.newSkills.filter((id) => id.startsWith('reading.'));
     expect(reads.length).toBe(3);
     // The first chunk needs five notes, so it waits for the next session.
@@ -389,22 +474,40 @@ describe('session planner', () => {
 
   it('puts reviews first the next day, two easy ones to warm up, then the least remembered', () => {
     const l = newLearner();
-    const ids = ['reading.treble.60', 'keys.treble.60', 'reading.treble.62', 'keys.treble.62', 'reading.treble.64', 'keys.treble.64'];
+    const ids = [
+      'reading.treble.60',
+      'keys.treble.60',
+      'reading.treble.62',
+      'keys.treble.62',
+      'reading.treble.64',
+      'keys.treble.64',
+    ];
     ids.forEach((id, i) => l.apply(attempt(id, true, T0 + i * 1000)));
     l.apply(attempt('reading.treble.64', false, T0 + 60_000, { practice: true }));
     l.apply(attempt('song.stepping-stones.notes.1-2', true, T0 + 90_000));
     // Three days later the first reviews are overdue by different amounts.
     const later = new Date(T0 + 3 * DAY);
-    const plan = planSession({ learner: l, catalog, now: later, minutes: 5, songId: 'stepping-stones', can: canNoMic });
+    const plan = planSession({
+      learner: l,
+      catalog,
+      now: later,
+      minutes: 5,
+      songId: 'stepping-stones',
+      can: canNoMic,
+    });
     expect(plan.items.slice(0, 2).every((i) => i.reason === 'warmup')).toBe(true);
-    const reviewCount = plan.items.filter((i) => i.reason === 'warmup' || i.reason === 'review').length;
+    const reviewCount = plan.items.filter(
+      (i) => i.reason === 'warmup' || i.reason === 'review',
+    ).length;
     expect(reviewCount).toBe(7);
     expect(plan.reviews).toBe(7);
     const firstNew = plan.items.findIndex((i) => i.reason === 'new');
     const lastReview = plan.items.map((i) => i.reason).lastIndexOf('review');
     expect(firstNew).toBeGreaterThan(lastReview);
     // No two drills of one kind next to each other while another kind is waiting.
-    const reviewDrills = plan.items.filter((i) => i.reason === 'review').map((i) => catalog.get(i.skill)!.drill);
+    const reviewDrills = plan.items
+      .filter((i) => i.reason === 'review')
+      .map((i) => catalog.get(i.skill)!.drill);
     expect(reviewDrills[0]).not.toBe(reviewDrills[1]);
     // Next along the path: bars 3 and 4 use notes already met.
     expect(plan.newSkills).toContain('song.stepping-stones.notes.3-4');
@@ -417,7 +520,14 @@ describe('session planner', () => {
       l.apply(attempt(`keys.treble.${midi}`, true, T0 + 100 + midi));
     }
     const later = new Date(T0 + 4 * DAY);
-    const plan = planSession({ learner: l, catalog, now: later, minutes: 5, songId: 'stepping-stones', can: canNoMic });
+    const plan = planSession({
+      learner: l,
+      catalog,
+      now: later,
+      minutes: 5,
+      songId: 'stepping-stones',
+      can: canNoMic,
+    });
     expect(plan.newSkills).toEqual([]);
     expect(plan.seconds).toBeLessThanOrEqual(5 * 60);
     expect(plan.items.length).toBeLessThan(72);
@@ -425,7 +535,14 @@ describe('session planner', () => {
 
   it('skips drills that need an input that is not there', () => {
     const l = newLearner();
-    const plan = planSession({ learner: l, catalog, now, minutes: 5, songId: 'stepping-stones', can: (d) => d.needs === 'none' });
+    const plan = planSession({
+      learner: l,
+      catalog,
+      now,
+      minutes: 5,
+      songId: 'stepping-stones',
+      can: (d) => d.needs === 'none',
+    });
     expect(plan.items.every((i) => catalog.get(i.skill)!.needs === 'none')).toBe(true);
     expect(plan.items.some((i) => i.skill.startsWith('reading.'))).toBe(true);
   });
@@ -436,16 +553,32 @@ describe('session planner', () => {
     l.apply(attempt('song.stepping-stones.notes.3-4', true, T0 + 1000));
     l.apply(attempt('song.stepping-stones.notes.1-4', true, T0 + 2000));
     const later = new Date(T0 + 2 * DAY);
-    const plan = planSession({ learner: l, catalog, now: later, minutes: 5, songId: 'stepping-stones', can: canNoMic });
-    const reviewed = plan.items.filter((i) => i.reason !== 'new' && i.reason !== 'why').map((i) => i.skill);
+    const plan = planSession({
+      learner: l,
+      catalog,
+      now: later,
+      minutes: 5,
+      songId: 'stepping-stones',
+      can: canNoMic,
+    });
+    const reviewed = plan.items
+      .filter((i) => i.reason !== 'new' && i.reason !== 'why')
+      .map((i) => i.skill);
     expect(reviewed).toContain('song.stepping-stones.notes.1-4');
     expect(reviewed).not.toContain('song.stepping-stones.notes.1-2');
   });
 
   it('opens the time and voice tracks beside a chunk once its notes are known', () => {
     const l = newLearner();
-    ['reading.treble.60', 'keys.treble.60', 'reading.treble.62', 'keys.treble.62', 'reading.treble.64', 'keys.treble.64',
-      'song.stepping-stones.notes.1-2'].forEach((id, i) => l.apply(attempt(id, true, T0 + i)));
+    [
+      'reading.treble.60',
+      'keys.treble.60',
+      'reading.treble.62',
+      'keys.treble.62',
+      'reading.treble.64',
+      'keys.treble.64',
+      'song.stepping-stones.notes.1-2',
+    ].forEach((id, i) => l.apply(attempt(id, true, T0 + i)));
     const withMic = nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canAll });
     expect(withMic).toContain('rhythm.pulse');
     expect(withMic).toContain('voice.match');
@@ -454,16 +587,22 @@ describe('session planner', () => {
     expect(noMic).not.toContain('voice.match');
     l.apply(attempt('rhythm.pulse', true, T0 + 100));
     l.apply(attempt('rhythm.one-two', true, T0 + 200));
-    expect(nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic })).toContain('song.stepping-stones.time.1-2');
+    expect(nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic })).toContain(
+      'song.stepping-stones.time.1-2',
+    );
   });
 
   it('widens to other areas only after the song is learned', () => {
     const l = newLearner();
-    expect(nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic })).not.toContain('ear.higher');
+    expect(
+      nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic }),
+    ).not.toContain('ear.higher');
     const root = catalog.song('stepping-stones')!.plan.rootId;
     l.apply(attempt(`song.stepping-stones.notes.${root}`, true, T0));
     expect(songLearned(l, catalog, 'stepping-stones')).toBe(true);
-    expect(nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic })).toContain('ear.higher');
+    expect(nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic })).toContain(
+      'ear.higher',
+    );
   });
 
   it('finds an easy win to end on', () => {

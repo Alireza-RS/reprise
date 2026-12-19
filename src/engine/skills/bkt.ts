@@ -36,7 +36,11 @@ export function bktPosterior(pKnow: number, correct: boolean, params: BktParams)
 }
 
 /** One full update: read the answer, then add the chance that this practice taught the skill. */
-export function bktUpdate(pKnow: number, correct: boolean, params: BktParams = BKT_DEFAULT): number {
+export function bktUpdate(
+  pKnow: number,
+  correct: boolean,
+  params: BktParams = BKT_DEFAULT,
+): number {
   const posterior = bktPosterior(pKnow, correct, params);
   return clamp01(posterior + (1 - posterior) * params.learn);
 }

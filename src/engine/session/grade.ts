@@ -7,11 +7,20 @@ import type { Grade } from '../schedule/scheduler';
 const SLOW_WITHOUT_HISTORY_MS = 9000;
 
 /**
+ * An answer this quick is fluent whatever the learner's usual time is.
+ * "Slow" is meant to catch an answer that had to be worked out (counting up
+ * the lines of the staff, say). Below a couple of seconds nobody is working
+ * anything out, and the differences are only how fast a finger moved.
+ */
+export const FLUENT_MS = 2500;
+
+/**
  * A single answer: right and at the learner's usual speed is Good; right
  * but more than twice their own usual time is Hard; wrong is Again.
  */
 export function gradeAnswer(correct: boolean, ms: number, usualMs: number | null): Grade {
   if (!correct) return 1;
+  if (ms <= FLUENT_MS) return 3;
   if (usualMs !== null ? ms > 2 * usualMs : ms > SLOW_WITHOUT_HISTORY_MS) return 2;
   return 3;
 }

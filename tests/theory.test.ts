@@ -85,7 +85,9 @@ describe('staff positions', () => {
   });
 
   it('a sharp or flat does not move a note on the staff', () => {
-    expect(staffStep(parseNoteName('F#4')!, 'treble')).toBe(staffStep(parseNoteName('F4')!, 'treble'));
+    expect(staffStep(parseNoteName('F#4')!, 'treble')).toBe(
+      staffStep(parseNoteName('F4')!, 'treble'),
+    );
     expect(diatonicIndex(parseNoteName('Bb3')!)).toBe(diatonicIndex(parseNoteName('B3')!));
   });
 
@@ -162,8 +164,12 @@ describe('scales and keys', () => {
     expect(scaleDegree(0, cMajor)).toBe(1);
     expect(scaleDegree(7, cMajor)).toBe(5);
     expect(scaleDegree(6, cMajor)).toBeNull();
-    expect(inKey({ letter: 'F', alter: 1 }, { tonic: { letter: 'D', alter: 0 }, mode: 'major' })).toBe(true);
-    expect(inKey({ letter: 'F', alter: 0 }, { tonic: { letter: 'D', alter: 0 }, mode: 'major' })).toBe(false);
+    expect(
+      inKey({ letter: 'F', alter: 1 }, { tonic: { letter: 'D', alter: 0 }, mode: 'major' }),
+    ).toBe(true);
+    expect(
+      inKey({ letter: 'F', alter: 0 }, { tonic: { letter: 'D', alter: 0 }, mode: 'major' }),
+    ).toBe(false);
   });
 
   it('matches the plan: moving the five-note tune from C to D turns every E into F sharp', () => {

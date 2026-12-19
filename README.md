@@ -8,8 +8,10 @@ It is a web app that installs like a program and works offline. There is no
 server and no account: practice records, imported songs and recordings stay in
 the browser's own storage on the device that made them.
 
-**Status:** under construction. This file is rewritten when the first complete
-version is ready.
+**Status:** under construction. Until the app is finished, the public link
+shows a holding page; the app itself is built and tested on every push. This
+file is rewritten when the first complete version is ready. `TESTLOG.md`
+records what has been tested so far, and how.
 
 ## Run it yourself
 

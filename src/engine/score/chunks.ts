@@ -59,7 +59,15 @@ export function planChunks(score: Score, options: { leafBars?: number } = {}): C
     const id = `${fromBar}-${toBar}`;
     const duplicateOf = seen.get(sig) ?? null;
     if (!duplicateOf && notes.length > 0) seen.set(sig, id);
-    const chunk: Chunk = { id, fromBar, toBar, level, children, duplicateOf, noteCount: notes.length };
+    const chunk: Chunk = {
+      id,
+      fromBar,
+      toBar,
+      level,
+      children,
+      duplicateOf,
+      noteCount: notes.length,
+    };
     chunks.push(chunk);
     return chunk;
   };

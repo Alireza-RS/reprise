@@ -192,7 +192,12 @@ interface AbcElement {
 }
 interface AbcStaff {
   clef?: { type: string };
-  key?: { accidentals?: { acc: string; note: string }[]; root?: string; acc?: string; mode?: string };
+  key?: {
+    accidentals?: { acc: string; note: string }[];
+    root?: string;
+    acc?: string;
+    mode?: string;
+  };
   meter?: { type: string; value?: { num: string | number; den?: string | number }[] };
   voices: AbcElement[][];
 }
@@ -241,7 +246,9 @@ function parseClef(type: string | undefined): { clef: Clef; octaveShift: number;
   return { clef: 'treble', octaveShift, known: base === 'treble' };
 }
 
-function keyAlterations(accidentals: { acc: string; note: string }[] | undefined): Map<Letter, number> {
+function keyAlterations(
+  accidentals: { acc: string; note: string }[] | undefined,
+): Map<Letter, number> {
   const map = new Map<Letter, number>();
   for (const a of accidentals ?? []) {
     const letter = a.note.toUpperCase() as Letter;
@@ -257,8 +264,13 @@ function parseKey(key: AbcStaff['key']): Key {
   const modeText = (key?.mode ?? '').toLowerCase();
   // Only major and minor are named; the church modes keep their signature
   // (which is what matters for reading) and are filed under the nearer of the two.
-  const minorish = modeText === 'm' || modeText.startsWith('min') || modeText.startsWith('aeo') ||
-    modeText.startsWith('dor') || modeText.startsWith('phr') || modeText.startsWith('loc');
+  const minorish =
+    modeText === 'm' ||
+    modeText.startsWith('min') ||
+    modeText.startsWith('aeo') ||
+    modeText.startsWith('dor') ||
+    modeText.startsWith('phr') ||
+    modeText.startsWith('loc');
   const mode: Mode = minorish ? 'minor' : 'major';
   return { tonic: { letter: LETTERS.includes(letter) ? letter : 'C', alter }, mode };
 }
@@ -276,7 +288,9 @@ function parseEndings(text: string): number[] {
   return [...out].sort((a, b) => a - b);
 }
 
-function meterFraction(meter: AbcStaff['meter'] | AbcElement | undefined): { num: number; den: number } | null {
+function meterFraction(
+  meter: AbcStaff['meter'] | AbcElement | undefined,
+): { num: number; den: number } | null {
   if (!meter) return null;
   const type = (meter as { type?: string }).type;
   if (type === 'common_time') return { num: 4, den: 4 };
@@ -294,7 +308,10 @@ function meterFraction(meter: AbcStaff['meter'] | AbcElement | undefined): { num
 /** Beat length in ticks for a time signature: compound metres count dotted beats. */
 export function beatTicksFor(meter: { num: number; den: number }): number {
   let multiplier = 1;
-  if (meter.den === 8 && (meter.num === 6 || meter.num === 9 || meter.num === 12 || meter.num === 3)) {
+  if (
+    meter.den === 8 &&
+    (meter.num === 6 || meter.num === 9 || meter.num === 12 || meter.num === 3)
+  ) {
     multiplier = 3;
   } else if (meter.den === 8 && (meter.num === 5 || meter.num === 7)) {
     multiplier = 2;

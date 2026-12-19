@@ -43,10 +43,23 @@ describe('chunk planning', () => {
   });
 
   it('gives the order the plan lists for a tune shaped A B A C with a new last phrase', () => {
-    const abc = ABAC.replace('E E F G | G F E D | C D E D | C4 |]', 'G G F F | E E D D | C D E D | C4 |]');
+    const abc = ABAC.replace(
+      'E E F G | G F E D | C D E D | C4 |]',
+      'G G F F | E E D D | C D E D | C4 |]',
+    );
     const plan = planChunks(parseScore(abc));
     expect(plan.order).toEqual([
-      '1-2', '3-4', '1-4', '5-6', '7-8', '5-8', '1-8', '13-14', '15-16', '13-16', '1-16',
+      '1-2',
+      '3-4',
+      '1-4',
+      '5-6',
+      '7-8',
+      '5-8',
+      '1-8',
+      '13-14',
+      '15-16',
+      '13-16',
+      '1-16',
     ]);
   });
 
@@ -60,11 +73,19 @@ describe('chunk planning', () => {
   });
 
   it('handles a pickup bar, odd lengths and very short tunes', () => {
-    const pickup = planChunks(parseScore('X:1\nM:3/4\nL:1/4\nK:G\nD | G A B | c B A | G3 | D3 | G A B | d c B | A3 | G3 |]\n'));
+    const pickup = planChunks(
+      parseScore(
+        'X:1\nM:3/4\nL:1/4\nK:G\nD | G A B | c B A | G3 | D3 | G A B | d c B | A3 | G3 |]\n',
+      ),
+    );
     expect(pickup.chunks[0]!.fromBar).toBe(0);
     expect(pickup.order[0]).toBe('0-2');
     expect(pickup.rootId).toBe('0-8');
-    const six = planChunks(parseScore('X:1\nM:4/4\nL:1/4\nK:C\nC D E F | G A G F | E D C D | E F G A | G F E D | C4 |]\n'));
+    const six = planChunks(
+      parseScore(
+        'X:1\nM:4/4\nL:1/4\nK:C\nC D E F | G A G F | E D C D | E F G A | G F E D | C4 |]\n',
+      ),
+    );
     expect(six.order).toEqual(['1-2', '3-4', '1-4', '5-6', '1-6']);
     const tiny = planChunks(parseScore('X:1\nM:4/4\nL:1/4\nK:C\nC D E F | G4 |]\n'));
     expect(tiny.order).toEqual(['1-2']);
@@ -72,10 +93,14 @@ describe('chunk planning', () => {
   });
 
   it('takes longer pieces when bars hold few notes, shorter when they hold many', () => {
-    const sparse = planChunks(parseScore('X:1\nM:4/4\nL:1/4\nK:C\nC4 | D4 | E4 | F4 | G4 | A4 | B4 | c4 |]\n'));
+    const sparse = planChunks(
+      parseScore('X:1\nM:4/4\nL:1/4\nK:C\nC4 | D4 | E4 | F4 | G4 | A4 | B4 | c4 |]\n'),
+    );
     expect(sparse.leafBars).toBe(4);
     expect(sparse.order).toEqual(['1-4', '5-8', '1-8']);
-    const busy = planChunks(parseScore('X:1\nM:4/4\nL:1/8\nK:C\nCDEF GABc | cBAG FEDC | CEGc CEGc | cGEC cGEC |]\n'));
+    const busy = planChunks(
+      parseScore('X:1\nM:4/4\nL:1/8\nK:C\nCDEF GABc | cBAG FEDC | CEGc CEGc | cGEC cGEC |]\n'),
+    );
     expect(busy.leafBars).toBe(1);
     expect(busy.order[0]).toBe('1-1');
   });
@@ -125,7 +150,11 @@ describe('scheduler', () => {
   const DAY = 86_400_000;
 
   /** One session a day at the same hour: the day on which each review falls. */
-  function reviewDays(s: Scheduler, grades: (day: number, n: number) => Grade, count: number): number[] {
+  function reviewDays(
+    s: Scheduler,
+    grades: (day: number, n: number) => Grade,
+    count: number,
+  ): number[] {
     let card: CardState = s.newCard(start);
     let now = start;
     const days: number[] = [];

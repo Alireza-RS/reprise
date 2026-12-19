@@ -2,7 +2,16 @@ import type { Grade } from '../schedule/scheduler';
 
 export type Area = 'theory' | 'reading' | 'keys' | 'rhythm' | 'song' | 'voice' | 'ear' | 'guitar';
 
-export const AREAS: readonly Area[] = ['song', 'reading', 'keys', 'rhythm', 'voice', 'ear', 'guitar', 'theory'];
+export const AREAS: readonly Area[] = [
+  'song',
+  'reading',
+  'keys',
+  'rhythm',
+  'voice',
+  'ear',
+  'guitar',
+  'theory',
+];
 
 export const AREA_LABEL: Readonly<Record<Area, string>> = {
   song: 'Songs',

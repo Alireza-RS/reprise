@@ -1,0 +1,383 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { startMic } from '../audio/mic';
+import { minutesPhrase, plural, whenPhrase } from '../app/format';
+import { go, href } from '../app/router';
+import {
+  askForDurableStorage,
+  canRun,
+  catalog,
+  learner,
+  now,
+  prefs,
+  record,
+  recordAttempt,
+  sittingIsLong,
+  sittingMinutes,
+  today,
+} from '../app/state';
+import { DrillHost } from '../drills/DrillHost';
+import { hasDrill } from '../drills/registry';
+import type { DrillResult } from '../drills/types';
+import {
+  MAX_MINUTES,
+  currentSong,
+  easyWin,
+  planSession,
+  type PlanItem,
+} from '../engine/session/planner';
+import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
+import { weekOf } from '../engine/skills/learner';
+import type { SkillDef } from '../engine/skills/types';
+
+const REASON_LABEL: Record<PlanItem['reason'], string> = {
+  warmup: 'Warm-up',
+  review: 'Bringing back',
+  retry: 'Once more',
+  new: 'New',
+  why: 'Why it works',
+};
+
+interface Done {
+  skill: string;
+  correct: boolean;
+  reason: PlanItem['reason'];
+  practice: boolean;
+}
+
+export const sessionCan = (def: SkillDef) => hasDrill(def.drill) && canRun(def);
+
+/** One practice session: a queue of small drills, a note when something goes wrong, and a short summary. */
+export function SessionScreen() {
+  const [plan] = useState(() => {
+    const model = learner();
+    const songId = currentSong(model, catalog.value, prefs.value.songId);
+    return planSession({
+      learner: model,
+      catalog: catalog.value,
+      now: now(),
+      minutes: prefs.value.minutes,
+      songId,
+      can: sessionCan,
+    });
+  });
+  const queue = useRef<PlanItem[]>([...plan.items]);
+  const [position, setPosition] = useState(0);
+  const [phase, setPhase] = useState<'run' | 'note' | 'pause' | 'summary'>(
+    plan.items.length > 0 ? 'run' : 'summary',
+  );
+  const [note, setNote] = useState<Diagnosis | null>(null);
+  const done = useRef<Done[]>([]);
+  const sessionId = useRef(
+    typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : String(Date.now()),
+  );
+  const startedAt = useRef(performance.now());
+  const saved = useRef(false);
+  const endedOnWin = useRef(false);
+  const lessonsShown = useRef(new Set<string>());
+  const stopOffered = useRef(false);
+
+  useEffect(() => {
+    void askForDurableStorage();
+    if (prefs.value.micOk) void startMic();
+    return () => void save();
+  }, []);
+
+  const save = async () => {
+    if (saved.current || done.current.length === 0) return;
+    saved.current = true;
+    await record('session', {
+      id: sessionId.current,
+      day: today(),
+      seconds: Math.round((performance.now() - startedAt.current) / 1000),
+      attempts: done.current.length,
+      right: done.current.filter((d) => d.correct).length,
+      newSkills: plan.newSkills.length,
+    });
+  };
+
+  const finish = async () => {
+    await save();
+    setPhase('summary');
+  };
+
+  const advance = async () => {
+    const elapsed = (performance.now() - startedAt.current) / 1000;
+    const budget = Math.min(MAX_MINUTES, prefs.value.minutes) * 60;
+    const next = position + 1;
+    // Past the planned time, extra tries are dropped; past the hard cap, everything is.
+    if (elapsed > MAX_MINUTES * 60) queue.current.length = next;
+    else if (elapsed > budget + 60) {
+      queue.current = [
+        ...queue.current.slice(0, next),
+        ...queue.current.slice(next).filter((i) => i.reason !== 'retry'),
+      ];
+    }
+    if (next >= queue.current.length) {
+      const last = done.current[done.current.length - 1];
+      if (last && !last.correct && !endedOnWin.current) {
+        // End on a success: one thing the learner knows well.
+        endedOnWin.current = true;
+        const win = easyWin(
+          { learner: learner(), catalog: catalog.value, now: now(), can: sessionCan },
+          [last.skill],
+        );
+        if (win) {
+          queue.current.push({ skill: win, reason: 'retry', practice: true, fresh: false });
+          setPosition(next);
+          setPhase('run');
+          return;
+        }
+      }
+      await finish();
+      return;
+    }
+    setPosition(next);
+    setPhase('run');
+  };
+
+  const onDone = async (item: PlanItem, def: SkillDef, result: DrillResult) => {
+    await recordAttempt({
+      skill: def.id,
+      correct: result.correct,
+      grade: result.grade,
+      drill: def.drill,
+      ms: Math.round(result.ms),
+      session: sessionId.current,
+      ...(result.source ? { source: result.source } : {}),
+      ...(result.expected !== undefined ? { expected: result.expected } : {}),
+      ...(result.got !== undefined ? { got: result.got } : {}),
+      ...(result.wrong !== undefined ? { wrong: result.wrong, total: result.total ?? 0 } : {}),
+      ...(result.cents !== undefined ? { cents: result.cents } : {}),
+      ...(result.level !== undefined ? { level: result.level } : {}),
+      ...(item.practice ? { practice: true } : {}),
+    });
+    for (const extra of result.also ?? []) {
+      await recordAttempt({
+        skill: extra.skill,
+        correct: extra.correct,
+        grade: extra.correct ? 3 : 1,
+        drill: `inside:${def.drill}`,
+        session: sessionId.current,
+        practice: true,
+        ...(extra.expected !== undefined ? { expected: extra.expected } : {}),
+        ...(extra.got !== undefined ? { got: extra.got } : {}),
+      });
+    }
+    done.current.push({
+      skill: def.id,
+      correct: result.correct,
+      reason: item.reason,
+      practice: item.practice,
+    });
+    if (def.drill === 'why') lessonsShown.current.add(def.id);
+
+    if (!result.correct) {
+      const model = learner();
+      const diagnosis = diagnose(def.id, model, catalog.value);
+      const ahead = queue.current.slice(position + 1);
+      const retry: PlanItem = { skill: def.id, reason: 'retry', practice: true, fresh: false };
+      if (diagnosis?.kind === 'gap') {
+        // Look underneath: the weakest things this rests on, then its lesson, then the skill again.
+        const inserts: PlanItem[] = [];
+        for (const id of diagnosis.probes) {
+          const probe = catalog.value.get(id);
+          if (!probe || !sessionCan(probe)) continue;
+          // A probe that was coming later anyway is brought forward instead of being asked twice.
+          const coming = queue.current.findIndex((i, n) => n > position && i.skill === id);
+          if (coming >= 0) inserts.push(queue.current.splice(coming, 1)[0]!);
+          else
+            inserts.push({
+              skill: id,
+              reason: 'retry',
+              practice: false,
+              fresh: !model.introduced(id) && id.startsWith('theory.'),
+            });
+        }
+        const lesson = `theory.${diagnosis.reteach}`;
+        if (
+          catalog.value.get(lesson) &&
+          !lessonsShown.current.has(lesson) &&
+          !inserts.some((i) => i.skill === lesson)
+        ) {
+          inserts.push({ skill: lesson, reason: 'why', practice: false, fresh: true });
+        }
+        queue.current.splice(position + 1, 0, ...inserts, retry);
+      } else if (!ahead.slice(0, 4).some((i) => i.skill === def.id)) {
+        queue.current.splice(Math.min(queue.current.length, position + 3), 0, retry);
+      }
+      if (diagnosis) {
+        setNote(diagnosis);
+        setPhase('note');
+        return;
+      }
+    }
+    // After about 25 minutes in one sitting, a right answer is the moment to suggest stopping. Offered once.
+    if (
+      result.correct &&
+      !stopOffered.current &&
+      sittingIsLong() &&
+      position + 1 < queue.current.length
+    ) {
+      stopOffered.current = true;
+      setPhase('pause');
+      return;
+    }
+    await advance();
+  };
+
+  if (phase === 'summary')
+    return <Summary done={done.current} newSkills={plan.newSkills} startedAt={startedAt.current} />;
+
+  const item = queue.current[position]!;
+  const def = catalog.value.get(item.skill);
+  if (!def) {
+    void advance();
+    return null;
+  }
+
+  return (
+    <main class="page" data-testid="session">
+      <div class="topbar">
+        <div class="progress" aria-label="Progress through this session">
+          <span style={{ width: `${(position / Math.max(1, queue.current.length)) * 100}%` }} />
+        </div>
+        <button
+          type="button"
+          class="quiet small"
+          onClick={() => void finish()}
+          data-testid="stop-session"
+        >
+          Stop here
+        </button>
+      </div>
+      {phase === 'pause' ? (
+        <div class="card" data-testid="stop-suggestion">
+          <h2>A good place to stop</h2>
+          <p>
+            You have been practising for about {Math.round(sittingMinutes())} minutes, and that last
+            one was right. Ending on a success leaves a good last memory of the session, and sleep
+            does part of the learning from here. What is left will be waiting.
+          </p>
+          <div class="row">
+            <button
+              type="button"
+              class="primary"
+              onClick={() => void finish()}
+              data-testid="stop-now"
+            >
+              Stop here
+            </button>
+            <button type="button" onClick={() => void advance()} data-testid="carry-on">
+              Carry on
+            </button>
+          </div>
+        </div>
+      ) : phase === 'note' && note ? (
+        <div class="card" data-testid="diagnosis" data-kind={note.kind}>
+          <h2>
+            {note.kind === 'gap'
+              ? 'Looking for the gap'
+              : note.kind === 'slip'
+                ? 'A slip, most likely'
+                : 'A closer look'}
+          </h2>
+          <p>{note.message}</p>
+          <button
+            type="button"
+            class="primary"
+            onClick={() => void advance()}
+            data-testid="continue"
+          >
+            Carry on
+          </button>
+        </div>
+      ) : (
+        <DrillHost
+          key={`${position}:${item.skill}`}
+          def={def}
+          fresh={item.fresh}
+          label={REASON_LABEL[item.reason]}
+          onDone={(result) => void onDone(item, def, result)}
+        />
+      )}
+    </main>
+  );
+}
+
+function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }) {
+  const model = learner();
+  const reviews = props.done.filter((d) => d.reason === 'warmup' || d.reason === 'review');
+  const reviewsRight = reviews.filter((d) => d.correct).length;
+  const seconds = (performance.now() - props.startedAt) / 1000;
+  const next = model.nextReviewAt(now());
+  const week = weekOf(today());
+  const thisWeek = model.sessionsInWeek(week);
+  const weeks = model.weeksWithThreeSessions();
+  const fresh = props.newSkills
+    .map((id) => catalog.value.get(id))
+    .filter((d): d is SkillDef => !!d);
+
+  if (props.done.length === 0) {
+    return (
+      <main class="page" data-testid="summary">
+        <h1>Nothing is waiting</h1>
+        <p>
+          Nothing is due right now, and today's new material is done.{' '}
+          {next ? `The next review falls ${whenPhrase(next, now())}.` : ''}
+        </p>
+        <p>You can still play anything you like from the song list. Nothing is locked.</p>
+        <div class="row">
+          <a class="button primary" href={href('')}>
+            Home
+          </a>
+          <a class="button" href={href('songs')}>
+            Songs
+          </a>
+          <a class="button" href={href('explore')}>
+            Everything else
+          </a>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main class="page" data-testid="summary">
+      <h1>Done for now</h1>
+      <p class="muted">
+        {minutesPhrase(seconds)}, {plural(props.done.length, 'drill')}.
+      </p>
+      <div class="card">
+        {reviews.length > 0 && (
+          <p data-testid="summary-reviews">
+            <strong>Came back:</strong> {reviewsRight} of {reviews.length} right at the first try.
+          </p>
+        )}
+        {fresh.length > 0 && (
+          <p data-testid="summary-new">
+            <strong>New today:</strong> {fresh.map((d) => d.title).join('; ')}.
+          </p>
+        )}
+        {next && (
+          <p data-testid="summary-next">
+            <strong>Next review:</strong> {whenPhrase(next, now())}.
+          </p>
+        )}
+        <p class="small muted" data-testid="summary-week">
+          Sessions this week: {thisWeek} (three makes a full week). Full weeks so far: {weeks}.
+        </p>
+      </div>
+      <div class="row">
+        <button type="button" class="primary" onClick={() => go('')} data-testid="summary-home">
+          Home
+        </button>
+        <a class="button" href={href('songs')}>
+          Songs
+        </a>
+        <a class="button" href={href('skills')}>
+          What I know
+        </a>
+      </div>
+    </main>
+  );
+}

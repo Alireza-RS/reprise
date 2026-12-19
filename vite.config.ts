@@ -4,11 +4,18 @@ import brand from './brand.json' with { type: 'json' };
 
 // The build is fully relative (base './') so the same files work from a
 // GitHub Pages sub-path, from http://localhost and inside a desktop shell.
+// REPRISE_HOLDING=1 builds the holding page instead of the app: what the
+// public link serves until the app is finished. Its service worker removes
+// itself and its caches, so that the finished app is picked up on the first
+// visit after it is published.
+const holding = process.env.REPRISE_HOLDING === '1';
+
 export default defineConfig({
   base: './',
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    __HOLDING__: JSON.stringify(holding),
   },
   build: {
     target: 'es2022',
@@ -19,6 +26,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
+      selfDestroying: holding,
       includeAssets: ['icons/*.svg', 'icons/*.png', 'worklets/*.js'],
       manifest: {
         name: brand.name,

@@ -1,0 +1,228 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { playSequence, type Sequence } from '../audio/engine';
+import { go, href } from '../app/router';
+import { catalog, learner, prefs, removeSong, savePrefs } from '../app/state';
+import { hasDrill } from '../drills/registry';
+import { chunkLabel } from '../engine/score/chunks';
+import { wholeTune } from '../engine/score/excerpt';
+import { performVoice, ticksToSeconds } from '../engine/score/score';
+import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
+import { Notation } from '../ui/Notation';
+
+function Status(props: { skill: string }) {
+  const model = learner();
+  const state = model.get(props.skill);
+  if (!state) return <span class="pill">new</span>;
+  if (state.pKnow >= KNOWN_THRESHOLD) return <span class="pill good">known</span>;
+  return <span class="pill warn">learning</span>;
+}
+
+/** One song: the notation, playback, and each part to practise. Nothing here is locked. */
+export function SongScreen(props: { songId: string }) {
+  const song = catalog.value.song(props.songId);
+  const path = catalog.value.path(props.songId);
+  const [playing, setPlaying] = useState<number | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const player = useRef<Sequence | null>(null);
+  useEffect(() => () => player.current?.stop(), []);
+
+  if (!song || !path) {
+    return (
+      <main class="page">
+        <p>This song is not in your library.</p>
+        <a class="button" href={href('songs')}>
+          Back to the songs
+        </a>
+      </main>
+    );
+  }
+  const model = learner();
+  const performed = performVoice(song.score, 0);
+  const cut = wholeTune(song.score);
+  const isSessionSong = prefs.value.songId === song.id;
+  const root = model.get(`song.${song.id}.notes.${song.plan.rootId}`);
+  const milestone = root?.knownAt ? new Date(root.knownAt + 30 * 86_400_000) : null;
+
+  const play = () => {
+    player.current?.stop();
+    if (playing !== null) {
+      setPlaying(null);
+      return;
+    }
+    const events = performed.map((p) => ({
+      at: ticksToSeconds(song.score, p.startTick),
+      dur: Math.max(0.12, ticksToSeconds(song.score, p.note.durTicks) * 0.92),
+      midi: Math.round(p.note.midi),
+    }));
+    player.current = playSequence(events, {
+      voice: song.instrument === 'guitar' ? 'pluck' : 'keys',
+      onNote: (i) => setPlaying(performed[i]!.note.startChar),
+      onEnd: () => setPlaying(null),
+    });
+  };
+
+  const kinds: { key: 'notes' | 'time' | 'sing' | 'chords' | 'hands'; label: string }[] = [
+    { key: 'notes', label: 'Note by note' },
+    { key: 'time', label: 'In time' },
+    { key: 'sing', label: 'Sing' },
+    { key: 'chords', label: 'With chords' },
+    { key: 'hands', label: 'Both hands' },
+  ];
+
+  return (
+    <main class="page" data-testid="song">
+      <div class="topbar">
+        <a class="back" href={href('songs')} aria-label="Back to the songs">
+          ←
+        </a>
+        <h1>{song.title}</h1>
+      </div>
+      <p class="muted small">
+        {song.purpose ? `${song.purpose} ` : ''}
+        {song.source}. {song.score.meter.num}/{song.score.meter.den},{' '}
+        {Math.round(song.score.tempoBpm)} beats a minute
+        {song.score.tempoGiven ? '' : ' (no tempo was written, so this is a default)'}.
+      </p>
+      <div class="card">
+        <Notation
+          abc={cut.abc}
+          current={playing !== null && cut.charAt(playing) !== null ? [cut.charAt(playing)!] : []}
+          label={`The notation of ${song.title}`}
+        />
+        <div class="row">
+          <button type="button" onClick={play} data-testid="play-song">
+            {playing !== null ? 'Stop' : 'Play it'}
+          </button>
+          {isSessionSong ? (
+            <span class="pill good" data-testid="session-song">
+              Your sessions work on this song
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void savePrefs({ songId: song.id })}
+              data-testid="make-session-song"
+            >
+              Work on this in my sessions
+            </button>
+          )}
+          {isSessionSong && (
+            <button type="button" class="quiet" onClick={() => void savePrefs({ songId: null })}>
+              Let the app choose again
+            </button>
+          )}
+        </div>
+      </div>
+
+      <section class="card">
+        <h2>Practise a part</h2>
+        <p class="small muted">
+          The sessions bring these in one at a time. You can also start any of them here.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Part</th>
+              {kinds.map((k) => (
+                <th>{k.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {path.steps.map((step) => (
+              <tr>
+                <td>{chunkLabel(step.chunk)}</td>
+                {kinds.map((k) => {
+                  const id = step[k.key];
+                  const def = id ? catalog.value.get(id) : null;
+                  if (!id || !def || !hasDrill(def.drill)) return <td class="muted">·</td>;
+                  return (
+                    <td>
+                      <a href={href(`practise/${id}`)} data-testid={`practise-${id}`}>
+                        <Status skill={id} />
+                      </a>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {song.score.voices.length > 1 && (
+          <p class="small muted">
+            Both hands together need the cable: a microphone cannot follow two notes at once.
+          </p>
+        )}
+      </section>
+
+      <section class="card" data-testid="milestone-card">
+        <h2>The month-later play-through</h2>
+        {milestone ? (
+          <p>
+            You could play every part of this song on{' '}
+            {new Date(root!.knownAt!).toLocaleDateString(undefined, {
+              day: 'numeric',
+              month: 'long',
+            })}
+            . The real test is whether it is still there a month on, with no warm-up: that falls on{' '}
+            <strong>
+              {milestone.toLocaleDateString(undefined, {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })}
+            </strong>
+            . It holds nothing back in the meantime.
+          </p>
+        ) : (
+          <p>
+            Once you can play the whole song note by note, the app sets a date one month later to
+            play it through cold. It holds nothing back in the meantime.
+          </p>
+        )}
+        <a class="button" href={href(`practise/song.${song.id}.whole`)} data-testid="play-whole">
+          Play it through now
+        </a>
+      </section>
+
+      {song.origin === 'mine' && (
+        <section class="card">
+          {confirmRemove ? (
+            <div class="row">
+              <span>
+                Remove “{song.title}” from this device? Your practice record of it is kept.
+              </span>
+              <button
+                type="button"
+                class="wrong"
+                data-testid="confirm-remove"
+                onClick={async () => {
+                  await removeSong(song.id);
+                  go('songs');
+                }}
+              >
+                Remove it
+              </button>
+              <button type="button" onClick={() => setConfirmRemove(false)}>
+                Keep it
+              </button>
+            </div>
+          ) : (
+            <div class="row">
+              <a class="button" href={href(`editor/${song.id}`)}>
+                Edit the notation
+              </a>
+              <button
+                type="button"
+                onClick={() => setConfirmRemove(true)}
+                data-testid="remove-song"
+              >
+                Remove this song
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

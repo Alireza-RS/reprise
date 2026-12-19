@@ -1,10 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-test('the app shell loads from a sub-path', async ({ page }) => {
+test('the app opens from a sub-path with no errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
   await page.goto('./');
   await expect(page.locator('h1')).toHaveText('Reprise');
+  await expect(page.getByTestId('start-session')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -51,5 +55,13 @@ test('the service worker takes control and the app reloads offline', async ({ pa
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('h1')).toHaveText('Reprise');
+  // The whole app works offline, not only its first screen: a drill with notation and the microphone code.
+  await page.getByTestId('start-session').click();
+  await expect(page.getByTestId('drill')).toBeVisible();
+  await expect(page.locator('.notation svg')).toBeVisible();
+  await page.goto('./#/setup');
+  await expect(page.getByTestId('panel-keys')).toBeVisible();
+  const worklet = await page.evaluate(async () => (await fetch('./worklets/capture.js')).ok);
+  expect(worklet).toBe(true);
   await context.setOffline(false);
 });

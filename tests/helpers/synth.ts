@@ -36,13 +36,16 @@ export function render(tones: ToneSpec[], seconds: number, rate = RATE, noise = 
     let phase = 0;
     for (let i = 0; i < length && start + i < out.length; i += 1) {
       const t = i / rate;
-      const bend = tone.vibrato ? 2 ** ((tone.vibrato.cents * Math.sin(2 * Math.PI * tone.vibrato.hz * t)) / 1200) : 1;
+      const bend = tone.vibrato
+        ? 2 ** ((tone.vibrato.cents * Math.sin(2 * Math.PI * tone.vibrato.hz * t)) / 1200)
+        : 1;
       phase += (2 * Math.PI * tone.hz * bend) / rate;
       const attack = Math.min(1, t / 0.008);
       const release = Math.min(1, (tone.dur - t) / 0.02);
       const env = attack * release * (tone.decay ? Math.exp(-t / tone.decay) : 1);
       let sample = 0;
-      for (let h = 0; h < harmonics.length; h += 1) sample += harmonics[h]! * Math.sin(phase * (h + 1));
+      for (let h = 0; h < harmonics.length; h += 1)
+        sample += harmonics[h]! * Math.sin(phase * (h + 1));
       out[start + i]! += ((tone.gain ?? 0.5) * env * sample) / total;
     }
   }

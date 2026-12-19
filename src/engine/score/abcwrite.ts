@@ -30,7 +30,10 @@ function letterWithOctave(letter: Letter, octave: number): string {
 /** A note as an ABC pitch without a length: C4 is "C", C5 is "c", C3 is "C,", F sharp 4 is "^F". */
 export function pitchToAbc(note: SpelledNote, accidental: 'show' | 'hide' = 'show'): string {
   const acc = accidental === 'hide' ? '' : (ACCIDENTAL[String(note.alter)] ?? '');
-  return (note.alter === 0 && accidental === 'show' ? '' : acc) + letterWithOctave(note.letter, note.octave);
+  return (
+    (note.alter === 0 && accidental === 'show' ? '' : acc) +
+    letterWithOctave(note.letter, note.octave)
+  );
 }
 
 /** Spells a MIDI number the way a key would write it: B flat in F major, A sharp in B major. */
@@ -38,15 +41,37 @@ export function spellInKey(midi: number, key: Key): SpelledNote {
   const whole = Math.round(midi);
   const pc = ((whole % 12) + 12) % 12;
   const scale = spellScale(key);
-  const fromScale = scale.find((n) => (((LETTER_SEMITONES[n.letter] + n.alter) % 12) + 12) % 12 === pc);
+  const fromScale = scale.find(
+    (n) => (((LETTER_SEMITONES[n.letter] + n.alter) % 12) + 12) % 12 === pc,
+  );
   const flats = keySignature(key) < 0;
   const sharpNames: [Letter, number][] = [
-    ['C', 0], ['C', 1], ['D', 0], ['D', 1], ['E', 0], ['F', 0],
-    ['F', 1], ['G', 0], ['G', 1], ['A', 0], ['A', 1], ['B', 0],
+    ['C', 0],
+    ['C', 1],
+    ['D', 0],
+    ['D', 1],
+    ['E', 0],
+    ['F', 0],
+    ['F', 1],
+    ['G', 0],
+    ['G', 1],
+    ['A', 0],
+    ['A', 1],
+    ['B', 0],
   ];
   const flatNames: [Letter, number][] = [
-    ['C', 0], ['D', -1], ['D', 0], ['E', -1], ['E', 0], ['F', 0],
-    ['G', -1], ['G', 0], ['A', -1], ['A', 0], ['B', -1], ['B', 0],
+    ['C', 0],
+    ['D', -1],
+    ['D', 0],
+    ['E', -1],
+    ['E', 0],
+    ['F', 0],
+    ['G', -1],
+    ['G', 0],
+    ['A', -1],
+    ['A', 0],
+    ['B', -1],
+    ['B', 0],
   ];
   const [letter, alter] = fromScale
     ? [fromScale.letter, fromScale.alter]
@@ -132,15 +157,20 @@ export function writeAbc(tune: WriteTune): string {
     const n = sorted[i]!;
     if (n.startTick < cursor) continue; // swallowed by an earlier note at the same instant
     const next = sorted.slice(i + 1).find((m) => m.startTick > n.startTick);
-    const end = next ? Math.min(n.startTick + n.durTicks, next.startTick) : n.startTick + n.durTicks;
-    if (n.startTick > cursor) line.push({ midi: null, startTick: cursor, durTicks: n.startTick - cursor });
+    const end = next
+      ? Math.min(n.startTick + n.durTicks, next.startTick)
+      : n.startTick + n.durTicks;
+    if (n.startTick > cursor)
+      line.push({ midi: null, startTick: cursor, durTicks: n.startTick - cursor });
     line.push({ ...n, durTicks: end - n.startTick });
     cursor = end;
   }
   // Pad the last bar with rest.
   const firstBarEnd = pickup > 0 ? pickup : barTicks;
   const barEndAfter = (tick: number) =>
-    tick <= firstBarEnd ? firstBarEnd : firstBarEnd + Math.ceil((tick - firstBarEnd) / barTicks) * barTicks;
+    tick <= firstBarEnd
+      ? firstBarEnd
+      : firstBarEnd + Math.ceil((tick - firstBarEnd) / barTicks) * barTicks;
   const total = barEndAfter(Math.max(cursor, 1));
   if (cursor < total && !(pickup > 0 && cursor <= pickup && line.length === 0)) {
     line.push({ midi: null, startTick: cursor, durTicks: total - cursor });
@@ -191,13 +221,17 @@ export function writeAbc(tune: WriteTune): string {
         } else {
           const spelled = n.spelled ?? spellInKey(n.midi, tune.key);
           const slot = `${spelled.letter}${spelled.octave}`;
-          const current = altered.has(slot) ? altered.get(slot)! : (signed.get(spelled.letter) ?? 0);
+          const current = altered.has(slot)
+            ? altered.get(slot)!
+            : (signed.get(spelled.letter) ?? 0);
           const needsMark = current !== spelled.alter;
           if (needsMark) altered.set(slot, spelled.alter);
           const mark = needsMark ? (ACCIDENTAL[String(spelled.alter)] ?? '') : '';
           text += `${mark}${letterWithOctave(spelled.letter, spelled.octave)}${lengthToAbc(piece)}`;
           if (!lastOfNote) text += '-';
-          lyrics.push(firstPiece ? (n.lyric?.trim() ? n.lyric.trim().replace(/\s+/g, '~') : '*') : '*');
+          lyrics.push(
+            firstPiece ? (n.lyric?.trim() ? n.lyric.trim().replace(/\s+/g, '~') : '*') : '*',
+          );
         }
         music.push(text);
         firstPiece = false;

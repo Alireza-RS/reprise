@@ -28,29 +28,180 @@ interface FixedSkill {
 }
 
 const VOICE_SKILLS: FixedSkill[] = [
-  { id: 'voice.match', title: 'Match a note and hold it', short: 'Match', drill: 'sing-note', why: 'voice', seconds: 15, needs: 'mic' },
-  { id: 'voice.steady', title: 'Hold one note steady on a single breath', short: 'Breath', drill: 'voice-steady', prereqs: ['voice.match'], why: 'voice', seconds: 20, needs: 'mic' },
-  { id: 'voice.slide', title: 'Slide up to a note and land on it', short: 'Slide', drill: 'voice-slide', prereqs: ['voice.match'], why: 'cents', seconds: 15, needs: 'mic' },
-  { id: 'voice.legato', title: 'Join three notes without a gap', short: 'Legato', drill: 'voice-legato', prereqs: ['voice.match'], why: 'interval', seconds: 20, needs: 'mic' },
-  { id: 'voice.onset', title: 'Start a note exactly on the beat', short: 'Timing', drill: 'voice-onset', prereqs: ['voice.match', 'rhythm.pulse'], why: 'latency', seconds: 25, needs: 'mic' },
-  { id: 'voice.interval', title: 'Sing a note a set distance above another', short: 'Jump', drill: 'voice-interval', prereqs: ['voice.match', 'ear.step-jump'], why: 'interval', seconds: 15, needs: 'mic' },
+  {
+    id: 'voice.match',
+    title: 'Match a note and hold it',
+    short: 'Match',
+    drill: 'sing-note',
+    why: 'voice',
+    seconds: 15,
+    needs: 'mic',
+  },
+  {
+    id: 'voice.steady',
+    title: 'Hold one note steady on a single breath',
+    short: 'Breath',
+    drill: 'voice-steady',
+    prereqs: ['voice.match'],
+    why: 'voice',
+    seconds: 20,
+    needs: 'mic',
+  },
+  {
+    id: 'voice.slide',
+    title: 'Slide up to a note and land on it',
+    short: 'Slide',
+    drill: 'voice-slide',
+    prereqs: ['voice.match'],
+    why: 'cents',
+    seconds: 15,
+    needs: 'mic',
+  },
+  {
+    id: 'voice.legato',
+    title: 'Join three notes without a gap',
+    short: 'Legato',
+    drill: 'voice-legato',
+    prereqs: ['voice.match'],
+    why: 'interval',
+    seconds: 20,
+    needs: 'mic',
+  },
+  {
+    id: 'voice.onset',
+    title: 'Start a note exactly on the beat',
+    short: 'Timing',
+    drill: 'voice-onset',
+    prereqs: ['voice.match', 'rhythm.pulse'],
+    why: 'latency',
+    seconds: 25,
+    needs: 'mic',
+  },
+  {
+    id: 'voice.interval',
+    title: 'Sing a note a set distance above another',
+    short: 'Jump',
+    drill: 'voice-interval',
+    prereqs: ['voice.match', 'ear.step-jump'],
+    why: 'interval',
+    seconds: 15,
+    needs: 'mic',
+  },
 ];
 
 const EAR_SKILLS: FixedSkill[] = [
-  { id: 'ear.higher', title: 'Hear which of two notes is higher', short: 'Higher', drill: 'ear-choice', params: { game: 'higher' }, why: 'sound', options: 2, seconds: 8, needs: 'none' },
-  { id: 'ear.step-jump', title: 'Hear a step from a jump', short: 'Step', drill: 'ear-choice', params: { game: 'step-jump' }, prereqs: ['ear.higher'], why: 'interval', options: 2, seconds: 8, needs: 'none' },
-  { id: 'ear.interval.1', title: 'Name a second, third, fifth or octave by ear', short: '2 3 5 8', drill: 'ear-choice', params: { game: 'interval', set: [2, 4, 7, 12] }, prereqs: ['ear.step-jump'], why: 'interval', options: 4, seconds: 10, needs: 'none' },
-  { id: 'ear.interval.2', title: 'Name seconds to sixths and the octave by ear', short: '2 to 6', drill: 'ear-choice', params: { game: 'interval', set: [2, 3, 4, 5, 7, 9, 12] }, prereqs: ['ear.interval.1'], why: 'interval', options: 7, seconds: 10, needs: 'none' },
-  { id: 'ear.interval.3', title: 'Name any interval up to an octave by ear', short: 'All', drill: 'ear-choice', params: { game: 'interval', set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, prereqs: ['ear.interval.2'], why: 'interval', options: 12, seconds: 10, needs: 'none' },
-  { id: 'ear.mode', title: 'Hear major from minor', short: 'Maj/min', drill: 'ear-choice', params: { game: 'mode' }, why: 'mode', options: 2, seconds: 8, needs: 'none' },
-  { id: 'ear.meter', title: 'Hear three in a bar from four in a bar', short: '3 or 4', drill: 'ear-choice', params: { game: 'meter' }, why: 'meter', options: 2, seconds: 12, needs: 'none' },
-  { id: 'ear.tempo', title: 'Tap the tempo of what you hear', short: 'Tempo', drill: 'ear-tempo', why: 'beat', seconds: 15, needs: 'tap' },
-  { id: 'ear.tonic', title: 'Find the resting note of a phrase', short: 'Home', drill: 'ear-tonic', prereqs: ['ear.higher'], why: 'key', seconds: 15, needs: 'note' },
+  {
+    id: 'ear.higher',
+    title: 'Hear which of two notes is higher',
+    short: 'Higher',
+    drill: 'ear-choice',
+    params: { game: 'higher' },
+    why: 'sound',
+    options: 2,
+    seconds: 8,
+    needs: 'none',
+  },
+  {
+    id: 'ear.step-jump',
+    title: 'Hear a step from a jump',
+    short: 'Step',
+    drill: 'ear-choice',
+    params: { game: 'step-jump' },
+    prereqs: ['ear.higher'],
+    why: 'interval',
+    options: 2,
+    seconds: 8,
+    needs: 'none',
+  },
+  {
+    id: 'ear.interval.1',
+    title: 'Name a second, third, fifth or octave by ear',
+    short: '2 3 5 8',
+    drill: 'ear-choice',
+    params: { game: 'interval', set: [2, 4, 7, 12] },
+    prereqs: ['ear.step-jump'],
+    why: 'interval',
+    options: 4,
+    seconds: 10,
+    needs: 'none',
+  },
+  {
+    id: 'ear.interval.2',
+    title: 'Name seconds to sixths and the octave by ear',
+    short: '2 to 6',
+    drill: 'ear-choice',
+    params: { game: 'interval', set: [2, 3, 4, 5, 7, 9, 12] },
+    prereqs: ['ear.interval.1'],
+    why: 'interval',
+    options: 7,
+    seconds: 10,
+    needs: 'none',
+  },
+  {
+    id: 'ear.interval.3',
+    title: 'Name any interval up to an octave by ear',
+    short: 'All',
+    drill: 'ear-choice',
+    params: { game: 'interval', set: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+    prereqs: ['ear.interval.2'],
+    why: 'interval',
+    options: 12,
+    seconds: 10,
+    needs: 'none',
+  },
+  {
+    id: 'ear.mode',
+    title: 'Hear major from minor',
+    short: 'Maj/min',
+    drill: 'ear-choice',
+    params: { game: 'mode' },
+    why: 'mode',
+    options: 2,
+    seconds: 8,
+    needs: 'none',
+  },
+  {
+    id: 'ear.meter',
+    title: 'Hear three in a bar from four in a bar',
+    short: '3 or 4',
+    drill: 'ear-choice',
+    params: { game: 'meter' },
+    why: 'meter',
+    options: 2,
+    seconds: 12,
+    needs: 'none',
+  },
+  {
+    id: 'ear.tempo',
+    title: 'Tap the tempo of what you hear',
+    short: 'Tempo',
+    drill: 'ear-tempo',
+    why: 'beat',
+    seconds: 15,
+    needs: 'tap',
+  },
+  {
+    id: 'ear.tonic',
+    title: 'Find the resting note of a phrase',
+    short: 'Home',
+    drill: 'ear-tonic',
+    prereqs: ['ear.higher'],
+    why: 'key',
+    seconds: 15,
+    needs: 'note',
+  },
 ];
 
 export const GUITAR_CHORDS = ['Em', 'Am', 'E', 'A', 'D', 'Dm', 'G', 'C'] as const;
 export const GUITAR_CHANGES: readonly [string, string][] = [
-  ['Em', 'Am'], ['E', 'A'], ['A', 'D'], ['Am', 'Dm'], ['D', 'G'], ['G', 'C'], ['C', 'Am'], ['Em', 'G'],
+  ['Em', 'Am'],
+  ['E', 'A'],
+  ['A', 'D'],
+  ['Am', 'Dm'],
+  ['D', 'G'],
+  ['G', 'C'],
+  ['C', 'Am'],
+  ['Em', 'G'],
 ];
 export const STRUM_PATTERNS: { id: string; title: string; slots: string }[] = [
   // One character per eighth note of a 4/4 bar: D down, U up, - a silent swing.
@@ -60,11 +211,21 @@ export const STRUM_PATTERNS: { id: string; title: string; slots: string }[] = [
   { id: 'd-du-udu', title: 'Down, down-up, up-down-up', slots: 'D-DU-UDU' },
 ];
 /** Natural notes in first position: sounding MIDI numbers from the open sixth string to the third fret of the first. */
-export const GUITAR_FIRST_POSITION = [40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67] as const;
+export const GUITAR_FIRST_POSITION = [
+  40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67,
+] as const;
 
 function guitarSkills(): FixedSkill[] {
   const out: FixedSkill[] = [
-    { id: 'guitar.tune', title: 'Tune all six strings', short: 'Tune', drill: 'guitar-tune', why: 'tuning', seconds: 90, needs: 'mic' },
+    {
+      id: 'guitar.tune',
+      title: 'Tune all six strings',
+      short: 'Tune',
+      drill: 'guitar-tune',
+      why: 'tuning',
+      seconds: 90,
+      needs: 'mic',
+    },
   ];
   for (const midi of GUITAR_FIRST_POSITION) {
     out.push({
@@ -204,7 +365,11 @@ function writtenMidi(note: ScoreNote): number {
 }
 
 /** Which rhythm skills a stretch of melody leans on, judged from its note lengths. */
-export function rhythmNeeds(notes: readonly ScoreNote[], meterNum: number, beatTicks: number): string[] {
+export function rhythmNeeds(
+  notes: readonly ScoreNote[],
+  meterNum: number,
+  beatTicks: number,
+): string[] {
   const needs = new Set<string>(['rhythm.pulse']);
   for (const n of notes) {
     const beats = n.durTicks / beatTicks;
@@ -306,15 +471,31 @@ export class Catalog {
       const name = noteName(midi);
       if (note[1] === 'reading') {
         return {
-          id, area: 'reading', title: `Read ${name} on the ${clef} staff`, short: name,
-          drill: 'name-note', params: { clef, midi }, prereqs: [], why: 'staff',
-          options: 7, seconds: 6, needs: 'none',
+          id,
+          area: 'reading',
+          title: `Read ${name} on the ${clef} staff`,
+          short: name,
+          drill: 'name-note',
+          params: { clef, midi },
+          prereqs: [],
+          why: 'staff',
+          options: 7,
+          seconds: 6,
+          needs: 'none',
         };
       }
       return {
-        id, area: 'keys', title: `Find ${name} on the keys`, short: name,
-        drill: 'find-note', params: { clef, midi }, prereqs: [`reading.${clef}.${midi}`], why: 'keyboard',
-        options: 12, seconds: 7, needs: 'note',
+        id,
+        area: 'keys',
+        title: `Find ${name} on the keys`,
+        short: name,
+        drill: 'find-note',
+        params: { clef, midi },
+        prereqs: [`reading.${clef}.${midi}`],
+        why: 'keyboard',
+        options: 12,
+        seconds: 7,
+        needs: 'note',
       };
     }
     const whole = /^song\.([a-z0-9-]+)\.whole$/.exec(id);
@@ -322,11 +503,21 @@ export class Catalog {
       const song = this.songs.get(whole[1]!);
       const path = song && this.path(song.id);
       if (!song || !path) return null;
-      const root = path.steps.find((s) => s.chunk.id === song.plan.rootId) ?? path.steps[path.steps.length - 1];
+      const root =
+        path.steps.find((s) => s.chunk.id === song.plan.rootId) ??
+        path.steps[path.steps.length - 1];
       return {
-        id, area: 'song', title: `Play ${song.title} from start to finish, cold`, short: 'Whole song',
-        drill: 'whole-song', params: { songId: song.id }, prereqs: root ? [root.time] : [], why: 'spacing',
-        options: 0, seconds: 20 + Math.round(song.score.melody.length * 0.8), needs: 'note',
+        id,
+        area: 'song',
+        title: `Play ${song.title} from start to finish, cold`,
+        short: 'Whole song',
+        drill: 'whole-song',
+        params: { songId: song.id },
+        prereqs: root ? [root.time] : [],
+        why: 'spacing',
+        options: 0,
+        seconds: 20 + Math.round(song.score.melody.length * 0.8),
+        needs: 'note',
       };
     }
     const part = /^song\.([a-z0-9-]+)\.(notes|time|sing|chords|hands)\.(\d+-\d+)$/.exec(id);
@@ -338,7 +529,12 @@ export class Catalog {
       if (!song || !path || !chunk) return null;
       const label = chunkLabel(chunk);
       const notes = song.score.melody.filter((n) => n.bar >= chunk.fromBar && n.bar <= chunk.toBar);
-      const params = { songId: song.id, chunkId: chunk.id, fromBar: chunk.fromBar, toBar: chunk.toBar };
+      const params = {
+        songId: song.id,
+        chunkId: chunk.id,
+        fromBar: chunk.fromBar,
+        toBar: chunk.toBar,
+      };
       const children = chunkPrerequisites(song.plan, chunk.id);
       const guitar = song.instrument === 'guitar';
       const seconds = 8 + Math.round(notes.length * 1.4);
@@ -351,37 +547,61 @@ export class Catalog {
             return guitar ? `guitar.note.${midi}` : `keys.${n.clef}.${midi}`;
           });
           return {
-            ...base, title: `Play ${label} of ${song.title}, note by note`, drill: 'wait-chunk',
+            ...base,
+            title: `Play ${label} of ${song.title}, note by note`,
+            drill: 'wait-chunk',
             prereqs: [...children.map((c) => `song.${song.id}.notes.${c}`), ...finds],
-            why: 'staff', seconds, needs: 'note',
+            why: 'staff',
+            seconds,
+            needs: 'note',
           };
         }
         case 'time':
           return {
-            ...base, title: `Play ${label} of ${song.title} in time`, drill: 'play-time',
+            ...base,
+            title: `Play ${label} of ${song.title} in time`,
+            drill: 'play-time',
             prereqs: [
               `song.${song.id}.notes.${chunk.id}`,
               ...children.map((c) => `song.${song.id}.time.${c}`),
               ...rhythmNeeds(notes, song.score.meter.num, song.score.beatTicks),
             ],
-            why: 'beat', seconds: seconds + 10, needs: 'note',
+            why: 'beat',
+            seconds: seconds + 10,
+            needs: 'note',
           };
         case 'sing':
           return {
-            ...base, title: `Sing ${label} of ${song.title}`, drill: 'sing-chunk',
+            ...base,
+            title: `Sing ${label} of ${song.title}`,
+            drill: 'sing-chunk',
             prereqs: ['voice.match', ...children.map((c) => `song.${song.id}.sing.${c}`)],
-            why: 'transpose', seconds: seconds + 10, needs: 'mic',
+            why: 'transpose',
+            seconds: seconds + 10,
+            needs: 'mic',
           };
         case 'chords':
           return {
-            ...base, title: `Add the left-hand chords to ${label} of ${song.title}`, drill: 'chords-chunk',
-            prereqs: [`song.${song.id}.time.${chunk.id}`], why: 'chord', seconds: seconds + 15, needs: 'cable',
+            ...base,
+            title: `Add the left-hand chords to ${label} of ${song.title}`,
+            drill: 'chords-chunk',
+            prereqs: [`song.${song.id}.time.${chunk.id}`],
+            why: 'chord',
+            seconds: seconds + 15,
+            needs: 'cable',
           };
         case 'hands':
           return {
-            ...base, title: `Play both hands in ${label} of ${song.title}`, drill: 'hands-chunk',
-            prereqs: [`song.${song.id}.notes.${chunk.id}`, ...children.map((c) => `song.${song.id}.hands.${c}`)],
-            why: 'staff', seconds: seconds + 15, needs: 'cable',
+            ...base,
+            title: `Play both hands in ${label} of ${song.title}`,
+            drill: 'hands-chunk',
+            prereqs: [
+              `song.${song.id}.notes.${chunk.id}`,
+              ...children.map((c) => `song.${song.id}.hands.${c}`),
+            ],
+            why: 'staff',
+            seconds: seconds + 15,
+            needs: 'cable',
           };
       }
     }
@@ -392,7 +612,17 @@ export class Catalog {
   bkt(id: string): BktParams {
     const def = this.get(id);
     const options = def?.options ?? 0;
-    const long = def ? ['wait-chunk', 'play-time', 'sing-chunk', 'chords-chunk', 'hands-chunk', 'whole-song', 'tap-rhythm'].includes(def.drill) : false;
+    const long = def
+      ? [
+          'wait-chunk',
+          'play-time',
+          'sing-chunk',
+          'chords-chunk',
+          'hands-chunk',
+          'whole-song',
+          'tap-rhythm',
+        ].includes(def.drill)
+      : false;
     return {
       guess: options > 1 ? 1 / options : 0.05,
       slip: long ? 0.15 : 0.1,
@@ -408,7 +638,13 @@ export class Catalog {
       const path = this.path(song.id);
       if (!path) continue;
       const ids = [
-        ...path.steps.flatMap((s) => [s.notes, s.time, s.sing, ...(s.chords ? [s.chords] : []), ...(s.hands ? [s.hands] : [])]),
+        ...path.steps.flatMap((s) => [
+          s.notes,
+          s.time,
+          s.sing,
+          ...(s.chords ? [s.chords] : []),
+          ...(s.hands ? [s.hands] : []),
+        ]),
         path.whole,
       ];
       for (const candidate of ids) {

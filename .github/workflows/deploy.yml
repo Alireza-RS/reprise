@@ -43,6 +43,15 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      # Until the app is finished the public link shows a holding page.
+      # The app itself was built and tested above; this second build is
+      # what gets published. Remove this step to publish the app.
+      - name: Build the holding page for the public link
+        run: |
+          npm run build
+          grep -rq "This app is being built" dist/assets
+        env:
+          REPRISE_HOLDING: '1'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

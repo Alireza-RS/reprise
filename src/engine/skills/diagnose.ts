@@ -21,8 +21,18 @@ export interface MissReading {
 
 /** Reads a wrong answer for what it reveals. `expected` and `got` are note names such as "E4". */
 export function readMiss(def: SkillDef, expected: unknown, got: unknown): MissReading {
-  const want = typeof expected === 'string' ? parseNoteName(expected) : typeof expected === 'number' ? midiToSpelled(expected) : null;
-  const had = typeof got === 'string' ? parseNoteName(got) : typeof got === 'number' ? midiToSpelled(got) : null;
+  const want =
+    typeof expected === 'string'
+      ? parseNoteName(expected)
+      : typeof expected === 'number'
+        ? midiToSpelled(expected)
+        : null;
+  const had =
+    typeof got === 'string'
+      ? parseNoteName(got)
+      : typeof got === 'number'
+        ? midiToSpelled(got)
+        : null;
   if (!want || !had) return { text: null, probeFirst: null };
 
   if (def.drill === 'name-note') {
@@ -68,7 +78,8 @@ export function readMiss(def: SkillDef, expected: unknown, got: unknown): MissRe
 }
 
 export interface Diagnosis {
-  kind: 'slip' | 'gap';
+  /** A slip (known skill, one miss), a gap (two misses in a row), or just a hint about a miss on something still new. */
+  kind: 'slip' | 'gap' | 'hint';
   /** One or two sentences for the learner. */
   message: string;
   /** Skills to try, in order. Empty for a slip. */
@@ -102,7 +113,7 @@ export function diagnose(skillId: string, learner: Learner, catalog: Catalog): D
   if (state.missesInARow < 2) {
     // A first miss on something still new: no verdict yet, just the hint.
     return reading.text
-      ? { kind: 'slip', message: reading.text, probes: [], reteach: def.why }
+      ? { kind: 'hint', message: reading.text, probes: [], reteach: def.why }
       : null;
   }
 
@@ -112,9 +123,10 @@ export function diagnose(skillId: string, learner: Learner, catalog: Catalog): D
   const ranked = candidates
     .filter((id) => catalog.get(id))
     .sort((a, b) => learner.pKnow(a) - learner.pKnow(b));
-  const probes = reading.probeFirst && catalog.get(reading.probeFirst)
-    ? [reading.probeFirst, ...ranked.filter((id) => id !== reading.probeFirst)]
-    : ranked;
+  const probes =
+    reading.probeFirst && catalog.get(reading.probeFirst)
+      ? [reading.probeFirst, ...ranked.filter((id) => id !== reading.probeFirst)]
+      : ranked;
 
   return {
     kind: 'gap',

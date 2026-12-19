@@ -70,8 +70,19 @@ function kindOfNew(id: string): NewKind {
 
 /** Areas the session opens up, one skill at a time, once the first song is learned. */
 const WIDEN_ORDER = [
-  'ear.higher', 'ear.mode', 'ear.step-jump', 'ear.meter', 'ear.interval.1', 'ear.tempo', 'ear.tonic',
-  'rhythm.eighths', 'rhythm.rest', 'rhythm.dotted', 'ear.interval.2', 'rhythm.waltz', 'ear.interval.3',
+  'ear.higher',
+  'ear.mode',
+  'ear.step-jump',
+  'ear.meter',
+  'ear.interval.1',
+  'ear.tempo',
+  'ear.tonic',
+  'rhythm.eighths',
+  'rhythm.rest',
+  'rhythm.dotted',
+  'ear.interval.2',
+  'rhythm.waltz',
+  'ear.interval.3',
 ];
 
 /**
@@ -88,13 +99,22 @@ function covered(def: SkillDef, learner: Learner, catalog: Catalog): boolean {
 }
 
 /** The song to work on: the first, in library order, whose notes are not yet all known. */
-export function currentSong(learner: Learner, catalog: Catalog, preferred: string | null): string | null {
+export function currentSong(
+  learner: Learner,
+  catalog: Catalog,
+  preferred: string | null,
+): string | null {
   const songs = catalog.allSongs();
   const done = (path: SongPath | null) =>
-    !!path && path.steps.length > 0 && path.steps.every((s) => learner.known(s.notes) || s.chunk.duplicateOf !== null);
+    !!path &&
+    path.steps.length > 0 &&
+    path.steps.every((s) => learner.known(s.notes) || s.chunk.duplicateOf !== null);
   if (preferred && catalog.song(preferred)) return preferred;
   const mine = songs.filter((s) => s.origin === 'mine' && s.instrument !== 'guitar');
-  const builtIn = songs.filter((s) => s.origin === 'built-in' && (s.instrument ?? 'keys') === 'keys' && s.score.voices.length === 1);
+  const builtIn = songs.filter(
+    (s) =>
+      s.origin === 'built-in' && (s.instrument ?? 'keys') === 'keys' && s.score.voices.length === 1,
+  );
   for (const song of [...mine, ...builtIn]) if (!done(catalog.path(song.id))) return song.id;
   return mine[0]?.id ?? builtIn[0]?.id ?? null;
 }
@@ -145,17 +165,20 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
           const rhythm = timeDef.prereqs.filter((p) => p.startsWith('rhythm.'));
           const missing = rhythm.filter((p) => !learner.introduced(p));
           if (missing.length > 0) missing.forEach(push);
-          else if (timeDef.prereqs.filter((p) => p.includes('.time.')).every(ready)) push(step.time);
+          else if (timeDef.prereqs.filter((p) => p.includes('.time.')).every(ready))
+            push(step.time);
         }
         const singDef = catalog.get(step.sing);
         if (singDef && can(singDef) && !learner.introduced(step.sing)) {
           if (!learner.introduced('voice.match')) push('voice.match');
-          else if (singDef.prereqs.filter((p) => p.includes('.sing.')).every(ready)) push(step.sing);
+          else if (singDef.prereqs.filter((p) => p.includes('.sing.')).every(ready))
+            push(step.sing);
         }
         if (step.chords && ready(step.time)) push(step.chords);
         if (step.hands) {
           const handsDef = catalog.get(step.hands);
-          if (handsDef && handsDef.prereqs.filter((p) => p.includes('.hands.')).every(ready)) push(step.hands);
+          if (handsDef && handsDef.prereqs.filter((p) => p.includes('.hands.')).every(ready))
+            push(step.hands);
         }
       }
     }
@@ -174,11 +197,16 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
 
 /** Picks the lesson to show in a session: the "why" of something practised in it that has not been read yet. */
 function pickLesson(items: readonly PlanItem[], learner: Learner, catalog: Catalog): string | null {
-  const unseen = (lesson: string) => !learner.lessonsSeen.has(lesson) && !learner.introduced(`theory.${lesson}`);
-  const ordered = [...items.filter((i) => i.reason === 'new'), ...items.filter((i) => i.reason !== 'new')];
+  const unseen = (lesson: string) =>
+    !learner.lessonsSeen.has(lesson) && !learner.introduced(`theory.${lesson}`);
+  const ordered = [
+    ...items.filter((i) => i.reason === 'new'),
+    ...items.filter((i) => i.reason !== 'new'),
+  ];
   for (const item of ordered) {
     const def = catalog.get(item.skill);
-    if (def && def.area !== 'theory' && unseen(def.why) && catalog.get(`theory.${def.why}`)) return `theory.${def.why}`;
+    if (def && def.area !== 'theory' && unseen(def.why) && catalog.get(`theory.${def.why}`))
+      return `theory.${def.why}`;
   }
   // Everything practised has been explained: go one layer deeper into what those lessons build on.
   for (const item of ordered) {
@@ -295,14 +323,15 @@ export function planSession(input: PlanInput): SessionPlan {
     }
   }
 
-  // One "why" per session, right after the first drill it explains.
+  // One "why" per session, right after the first drill it explains, but never in among the reviews.
   const lessonSkill = items.length > 0 && !overflow ? pickLesson(items, learner, catalog) : null;
   const lessonDef = lessonSkill ? catalog.get(lessonSkill) : null;
   if (lessonDef && lessonSkill && seconds + lessonDef.seconds <= budget + 60) {
     const lesson = lessonSkill.replace(/^theory\./, '');
     const at = items.findIndex((i) => catalog.get(i.skill)?.why === lesson);
     const item: PlanItem = { skill: lessonSkill, reason: 'why', practice: false, fresh: true };
-    items.splice(at < 0 ? items.length : at + 1, 0, item);
+    // The reviews are never interrupted: a lesson about one of them waits until they are done.
+    items.splice(at < 0 ? items.length : Math.max(at + 1, reviews), 0, item);
     seconds += lessonDef.seconds;
     newSkills.push(lessonSkill);
   }
@@ -325,7 +354,10 @@ export function heavyDay(input: Omit<PlanInput, 'minutes' | 'songId'>): boolean 
 }
 
 /** The easiest thing the learner knows that can run now: used to end a session on a success. */
-export function easyWin(input: Omit<PlanInput, 'minutes' | 'songId'>, exclude: readonly string[] = []): string | null {
+export function easyWin(
+  input: Omit<PlanInput, 'minutes' | 'songId'>,
+  exclude: readonly string[] = [],
+): string | null {
   const { learner, catalog, can } = input;
   let best: { id: string; p: number } | null = null;
   for (const state of learner.skills.values()) {
