@@ -298,6 +298,64 @@ export async function putDoc<T>(kind: string, id: string, data: T): Promise<void
   docsVersion.value += 1;
 }
 
+const DEVICE_OFFER_KEY = 'deviceSettingsAnswer';
+
+export interface DeviceSettingsOffer {
+  /** The installation they were stored under. */
+  from: string;
+  /** When they last changed (ms). */
+  changedAt: number;
+  /** How many kinds of input have a measured lateness. */
+  measured: number;
+}
+
+/**
+ * Settings that describe a device (how late its inputs run, which channel
+ * its cable uses) are stored under the installation's id. When a browser's
+ * storage is emptied the installation gets a new id, so once the record is
+ * brought back those settings are in it but belong to "another device".
+ * This finds them: the newest such set, when this installation has none of
+ * its own and the learner has not answered the question before.
+ */
+export async function deviceSettingsOnOffer(): Promise<DeviceSettingsOffer | null> {
+  if ((await store.getDoc('device', store.deviceId)) !== undefined) return null;
+  if ((await store.db.meta.get(DEVICE_OFFER_KEY)) !== undefined) return null;
+  let best: DeviceSettingsOffer | null = null;
+  for (const doc of await store.listDocs<Partial<Prefs> | null>('device')) {
+    if (doc.id === store.deviceId || !doc.data) continue;
+    const measured = Object.keys(doc.data.timing ?? {}).length;
+    const worthIt =
+      measured > 0 ||
+      doc.data.micOk === true ||
+      (doc.data.midiChannel ?? DEFAULT_PREFS.midiChannel) !== DEFAULT_PREFS.midiChannel;
+    if (worthIt && (!best || doc.updatedAt > best.changedAt))
+      best = { from: doc.id, changedAt: doc.updatedAt, measured };
+  }
+  return best;
+}
+
+/** Takes over another installation's device settings: for the same computer and browser after its storage was emptied. */
+export async function adoptDeviceSettings(from: string): Promise<void> {
+  const theirs = await store.getDoc<Partial<Prefs>>('device', from);
+  if (theirs)
+    await store.putDoc(
+      'device',
+      store.deviceId,
+      pickPrefs({ ...DEFAULT_PREFS, ...theirs }, true),
+      now().getTime(),
+    );
+  await store.db.meta.put({ key: DEVICE_OFFER_KEY, value: 'used' });
+  prefs.value = await loadPrefs();
+  setMidiChannel(prefs.value.midiChannel);
+  docsVersion.value += 1;
+}
+
+/** The learner said this is a different computer: the question is not asked again. */
+export async function declineDeviceSettings(): Promise<void> {
+  await store.db.meta.put({ key: DEVICE_OFFER_KEY, value: 'declined' });
+  docsVersion.value += 1;
+}
+
 /** Whether a drill can run with the inputs at hand. The on-screen keys always count as a way to play a note. */
 export function canRun(def: SkillDef): boolean {
   switch (def.needs) {

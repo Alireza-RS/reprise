@@ -133,11 +133,13 @@ function AboutScreen() {
           </li>
           <li>
             <strong>An account or a server.</strong> The app has no server of its own. Your practice
-            record, your songs and your verdicts live in this browser on this device. A second
-            device keeps its own record, and the backup file in{' '}
-            <a href={href('settings')}>Settings</a> carries one across. Where a feature asks an
-            outside service a question, such as a search for a song, the screen says so first, and
-            only the search text is sent.
+            record, your songs and your verdicts live in this browser on this device, and a browser
+            can empty that storage. So in Chrome and Edge the app can also write the record to a
+            folder you choose on your own disk, and read it back from there; other browsers can only
+            save it as a backup file. Both are in <a href={href('settings')}>Settings</a>. A second
+            device keeps its own record, and the backup file carries one across. Where a feature
+            asks an outside service a question, such as a search for a song, the screen says so
+            first, and only the search text is sent.
           </li>
         </ul>
       </section>

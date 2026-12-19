@@ -2,6 +2,12 @@ import { RepriseDb, type BlobRecord, type DocRecord, type EventRecord } from './
 
 export const BACKUP_FORMAT = 'reprise-backup';
 export const BACKUP_VERSION = 1;
+/**
+ * Doc kind that remembers a recording the learner deleted. Recordings are
+ * files of their own and carry no history, so without this note a second
+ * device, or the folder copy, would bring a deleted recording back.
+ */
+export const GONE_KIND = 'recording-gone';
 
 export interface BackupBlob {
   id: string;
@@ -207,8 +213,36 @@ export class Store {
       .map(({ blob: _blob, ...rest }) => rest);
   }
 
+  /** Every recording with its sound, oldest first. */
+  async allBlobs(): Promise<BlobRecord[]> {
+    return (await this.db.blobs.toArray()).sort(
+      (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
+    );
+  }
+
+  /** Puts back a recording exactly as it was stored elsewhere: same id, same date. */
+  async restoreBlob(record: BlobRecord): Promise<void> {
+    await this.db.blobs.put(record);
+    this.emit({ docs: true });
+  }
+
+  /** Removes this device's copy of a recording that is already marked as deleted elsewhere. */
+  async dropBlob(id: string): Promise<void> {
+    await this.db.blobs.delete(id);
+    this.emit({ docs: true });
+  }
+
   async deleteBlob(id: string): Promise<void> {
     await this.db.blobs.delete(id);
+    // The note stays in the record, so that neither a backup nor another device brings the recording back.
+    await this.db.docs.put({
+      key: `${GONE_KIND}:${id}`,
+      kind: GONE_KIND,
+      id,
+      updatedAt: this.now(),
+      deviceId: this.device,
+      data: { at: this.now() },
+    });
     this.emit({ docs: true });
   }
 

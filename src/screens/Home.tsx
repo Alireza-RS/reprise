@@ -2,13 +2,15 @@ import { useEffect, useState } from 'preact/hooks';
 import { APP_NAME, APP_TAGLINE } from '../app/brand';
 import { minutesPhrase, plural, whenPhrase } from '../app/format';
 import { go, href } from '../app/router';
-import { catalog, learner, now, prefs, today } from '../app/state';
+import { catalog, learner, now, prefs, songs, today } from '../app/state';
+import { resumeFolder, vaultStatus } from '../app/vault';
 import { micState } from '../audio/mic';
 import { currentSong, planSession } from '../engine/session/planner';
 import { weekOf } from '../engine/skills/learner';
 import { midiInputs } from '../midi/midi';
 import { sessionCan } from './Session';
 import { ALL_PLACES } from './Explore';
+import { DeviceSettingsOffer, FolderOnHome } from './RecordFolder';
 import { isBuilt } from './registry';
 
 const MONTH_MS = 30 * 86_400_000;
@@ -75,6 +77,15 @@ export function HomeScreen() {
         : 'the on-screen keys';
 
   const stillBuilding = ALL_PLACES.some((p) => !isBuilt(p.path));
+  // Something that would be lost if the browser emptied its storage.
+  const hasRecord = !first || songs.value.some((s) => s.origin === 'mine');
+
+  const start = async () => {
+    // The tap on Start is the learner's own action, which is what the browser
+    // waits for before it lets the app use the folder again.
+    if (vaultStatus.value.kind === 'paused') await resumeFolder();
+    go('session');
+  };
 
   return (
     <main class="page home" data-testid="home">
@@ -86,7 +97,7 @@ export function HomeScreen() {
       <button
         type="button"
         class="primary big"
-        onClick={() => go('session')}
+        onClick={() => void start()}
         data-testid="start-session"
       >
         Start
@@ -117,6 +128,12 @@ export function HomeScreen() {
           Everything else
         </a>
       </nav>
+      <FolderOnHome hasRecord={hasRecord} />
+      {hasRecord && (
+        <div class="folder-home">
+          <DeviceSettingsOffer />
+        </div>
+      )}
       {!first && (
         <p class="small muted" data-testid="week-line">
           Sessions this week: {thisWeek}. Three makes a full week; full weeks so far:{' '}

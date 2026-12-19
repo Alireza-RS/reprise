@@ -5,6 +5,7 @@ import { APP_NAME } from './app/brand';
 import { applyUpdate, initPwa, offlineReady, updateReady } from './app/pwa';
 import { href, route } from './app/router';
 import { boot, bootError, booted } from './app/state';
+import { initVault } from './app/vault';
 import { midiPermission, startMidi } from './midi/midi';
 import { ALL_PLACES, ExploreScreen } from './screens/Explore';
 import { HomeScreen } from './screens/Home';
@@ -126,6 +127,8 @@ function OfflineNotice() {
 document.title = APP_NAME;
 initPwa();
 void boot().then(async () => {
+  // The folder chosen on an earlier visit, if any: what it holds is merged in, then saving carries on.
+  if (booted.value === 'ready') void initVault();
   // If the cable was allowed on an earlier visit, pick it up again without asking.
   if ((await midiPermission()) === 'granted') void startMidi();
 });

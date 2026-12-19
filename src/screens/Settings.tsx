@@ -3,7 +3,9 @@ import { APP_NAME, APP_VERSION, BUILD_TIME } from '../app/brand';
 import { downloadText, readFileText } from '../app/format';
 import { href } from '../app/router';
 import { askForDurableStorage, prefs, reloadAll, savePrefs, store, today } from '../app/state';
+import { noteBackupSaved, stopSavingToFolder, vaultStatus } from '../app/vault';
 import { BackupError, type ImportResult } from '../store/store';
+import { DeviceSettingsOffer, FolderCard } from './RecordFolder';
 
 /** Settings, and the backup file that carries the practice record between devices. */
 export function SettingsScreen() {
@@ -28,6 +30,7 @@ export function SettingsScreen() {
   const exportBackup = async () => {
     const file = await store.exportBackup({ includeRecordings: withRecordings });
     downloadText(`reprise-backup-${today()}.json`, JSON.stringify(file));
+    await noteBackupSaved();
     setMessage({
       ok: true,
       text: `Saved a backup with ${file.events.length} log entries, ${file.docs.length} stored items and ${file.blobs.length} recordings.`,
@@ -41,6 +44,8 @@ export function SettingsScreen() {
     if (!file) return;
     try {
       const parsed: unknown = JSON.parse(await readFileText(file));
+      // The folder still holds the record that is being replaced, and would merge it straight back in.
+      const folder = mode === 'replace' ? await leaveFolder() : '';
       const result: ImportResult = await store.importBackup(parsed, mode);
       await reloadAll();
       await refresh();
@@ -48,7 +53,11 @@ export function SettingsScreen() {
         ok: true,
         text:
           mode === 'replace'
-            ? `Replaced everything here with the backup: ${result.eventsAdded} log entries.`
+            ? `Replaced everything here with the backup: ${result.eventsAdded} log entries.${
+                folder
+                  ? ` Saving to the folder “${folder}” has stopped, because that folder still holds the earlier record and would merge it back in. Its files were left as they are. To save this record, choose a new, empty folder.`
+                  : ''
+              }`
             : `Merged: ${result.eventsAdded} new log entries added, ${result.eventsAlreadyPresent} were already here, ${result.docsUpdated} stored items updated, ${result.blobsAdded} recordings added.`,
       });
     } catch (error) {
@@ -64,12 +73,27 @@ export function SettingsScreen() {
     }
   };
 
+  /** Stops saving to the folder, if one is in use. Returns its name, or '' when there was none. */
+  const leaveFolder = async (): Promise<string> => {
+    const status = vaultStatus.value;
+    if (!('name' in status)) return '';
+    await stopSavingToFolder();
+    return status.name;
+  };
+
   const wipe = async () => {
+    // First, so that the folder's copy is not read straight back in.
+    const folder = await leaveFolder();
     await store.wipe();
     await reloadAll();
     await refresh();
     setConfirmWipe(false);
-    setMessage({ ok: true, text: 'Everything on this device was erased.' });
+    setMessage({
+      ok: true,
+      text: folder
+        ? `Everything on this device was erased. The folder “${folder}” is no longer connected, and its files were left as they are: delete that folder yourself if they should go too.`
+        : 'Everything on this device was erased.',
+    });
   };
 
   return (
@@ -140,8 +164,11 @@ export function SettingsScreen() {
         </p>
       </section>
 
+      <FolderCard hasRecord={(count ?? 0) > 0} />
+      <DeviceSettingsOffer />
+
       <section class="card">
-        <h2>Backup, and moving between devices</h2>
+        <h2>A backup file, and moving between devices</h2>
         <p>
           The app has no account and no server. Each device keeps its own practice record, and this
           file carries it across: save it here, open the app on the other device, and bring the file
@@ -221,8 +248,8 @@ export function SettingsScreen() {
           {durable === true
             ? 'The browser has agreed to keep this app’s data even when the device runs short of space.'
             : durable === false
-              ? 'The browser may clear this app’s data if the device runs very short of space. Installing the app, or using it regularly, usually makes the browser agree to keep it. A backup file is the sure way.'
-              : 'This browser does not say whether it will keep the data. Save a backup file now and then.'}
+              ? 'The browser may clear this app’s data if the device runs very short of space. Installing the app, or using it regularly, usually makes the browser agree to keep it. A folder on disk (above) or a backup file is the sure way.'
+              : 'This browser does not say whether it will keep the data. A folder on disk (above) or a backup file is the sure way.'}
         </p>
         {durable === false && (
           <button type="button" onClick={async () => setDurable(await askForDurableStorage())}>
@@ -234,7 +261,7 @@ export function SettingsScreen() {
           <div class="row">
             <span>
               Erase the practice record, your songs and your recordings from this device? This
-              cannot be undone without a backup file.
+              cannot be undone without a backup file or a folder that holds the record.
             </span>
             <button
               type="button"

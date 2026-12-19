@@ -286,6 +286,22 @@ td {
 .note-box.bad {
   border-color: var(--bad);
 }
+.note-box.warn {
+  border-color: var(--warn);
+}
+.note-box > :last-child {
+  margin-bottom: 0;
+}
+.row.center-row {
+  justify-content: center;
+  margin-bottom: 0.5rem;
+}
+.folder-home {
+  max-width: 34rem;
+}
+.folder-home .note-box {
+  text-align: left;
+}
 .meter {
   height: 0.8rem;
   background: var(--soft);

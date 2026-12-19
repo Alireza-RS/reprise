@@ -312,3 +312,135 @@ been built and tested, in place of a holding page.
 - The check of the public link itself can only run on GitHub, after a
   publish. On this machine it was run against a local copy.
 
+
+## Keeping the record outside the browser's storage (19 December 2026)
+
+The practice record lives in the browser's own storage for the site, and a
+browser can empty that: when "cookies and site data" are cleared, when a
+clean-up tool runs, when the browser is reset. From this entry on the record
+is also written to a folder the learner chooses once (Chrome and Edge), and
+read back from it.
+
+**What was added and checked**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | 278 of 278 pass (22 new) |
+| Browser tests | 47 of 47 pass (10 new) |
+
+The rules of the saving, each with a unit test on a pretend folder:
+
+- The first save writes the whole record and leaves a note in the folder
+  that says what the files are. A save with nothing new writes nothing.
+- New practice is saved, and once a day the record as it stood before that
+  day's first save is copied into `history`. Fourteen copies are kept; a
+  file of the learner's own in that folder is left alone.
+- An installation whose storage was emptied gets everything back from the
+  folder (30 log entries, a song, the settings and a recording in the test,
+  the recording with the same id, date and bytes), and the file in the
+  folder is byte for byte what it was: the empty app wrote nothing over it.
+- Practice done after the storage was emptied is joined with what the
+  folder held, in both directions.
+- Two installations that share one folder end up with the same log, and
+  the newer copy of a song wins on both. A run of 12 rounds, each with
+  three installations doing 40 random steps of practice, edits and saves,
+  always ends with every entry on all three and in the folder.
+- A record file that cannot be read is copied into `set-aside` untouched
+  before a new one is written, and the newest daily copy that can be read
+  is used in its place. The same when the record file has gone missing.
+- A record written by a newer version of the app stops the save: nothing in
+  the folder and nothing on the device is changed.
+- A save that fails half way leaves the old record whole and loses nothing
+  on the device; the next save completes.
+- Recordings are written as files of their own with a list. A recording
+  deleted on one installation leaves the folder and is dropped from a second
+  installation too, and does not come back from either side.
+
+To check that these tests can fail, each rule was broken on purpose in the
+code (never merge, always write, no daily copy, no setting aside, a newer
+record treated as damaged, deleted recordings kept): every one of the six
+made at least one test fail, and the tests passed again on the real code.
+
+In the browser, on a folder in the browser's private file system standing in
+for a folder on disk:
+
+- The plan for this piece, end to end: practise, choose a folder, see the
+  record in it, practise more and see it saved by itself with a daily copy,
+  change a setting and see that saved, empty the browser's storage, open the
+  app (it is new and empty, and has written nothing to the folder), choose
+  the folder again: every log entry is back with the same ids, the setting
+  is back, the folder's file is unchanged, and on the next visit saving
+  carries on.
+- On a new visit the browser wants its permission asked again. Until it is
+  given nothing is written to the folder and nothing is lost in the browser;
+  "no" is said in words and the app keeps waiting; "yes" catches the folder
+  up. The Start button asks too, then starts the session.
+- Closing the folder window without choosing changes nothing.
+- "Erase everything on this device" disconnects the folder first and leaves
+  its files alone, and nothing creeps back on the next visit.
+- Stopping, saving on request and choosing the folder again work from
+  Settings; a folder that was disconnected catches up when reconnected.
+- A folder that holds a record from a newer version is left exactly as it
+  was, and the app says why.
+- A torn record file is kept aside and the daily copy used, and the message
+  says that practice after that copy may be missing (one try, in the test).
+- A folder that disappears is reported on the home page, the practice stays
+  in the browser, and choosing the folder again saves everything.
+- With the folder window removed from the browser (as in Firefox and
+  Safari) the app says it cannot write to a folder there, and reminds about
+  the backup file until one has been saved within the last seven days.
+- Settings that belong to the computer and not the learner (the cable's
+  channel, measured input lateness) come back under the old installation's
+  name. The app asks once whether this is the same computer: "use them"
+  takes them over, "a different computer" leaves them and is not asked again.
+
+**How long a save takes as the record grows**
+
+Measured in Chromium 158 on this machine, from the tap to the message, with
+log entries shaped like real tries at 50 a day:
+
+| Log entries | Record file | Choosing the folder (first save) | A save with nothing to write | Longest stretch the page was held still |
+| --- | --- | --- | --- | --- |
+| 1,000 | 0.24 MB | 0.13 s | 0.11 s | under 50 ms |
+| 5,000 | 1.2 MB | 0.32 s | 0.30 s | under 50 ms |
+| 20,000 | 4.8 MB | 0.83 s | 0.81 s | under 50 ms |
+| 50,000 | 11.9 MB | 1.85 s | 1.80 s | 0.13 s |
+
+20,000 entries is about 400 days at 50 tries a day. Saves that are asked for
+while one is running join a single waiting save, so they do not pile up.
+Before a record nears 50,000 entries the save should move off the page's own
+thread. Opening the app with 20,000 entries took 0.9 s, with one stretch of
+0.17 s spent rebuilding the learner's state from the log.
+
+**Found and fixed**
+
+- A first draft skipped the write whenever the folder's file had not
+  changed, even when the device had new practice. The write is now decided
+  by comparing both sides.
+- A recording deleted on one installation stayed on the other. It is now
+  dropped there at the next save.
+- The home page said "kept in the folder" a moment before the first save
+  had finished: a browser test read the folder at that moment and found it
+  empty. The state now turns on only when the first save has succeeded.
+- "Replace everything with the file" and "Erase everything" would have been
+  undone by the next save, which merges the folder's record back in. Both
+  now disconnect the folder first and say so.
+
+**Not proven here**
+
+- The folder in the browser tests is the browser's private file system: the
+  same kinds of handle and the same file calls as a folder on disk. The
+  system's own folder window, the browser's own permission prompts
+  (including "Allow on every visit"), a folder inside OneDrive, a full disk
+  and a file held by another program were not exercised. The permission
+  states were produced by answering the app's two permission questions from
+  the test.
+- Two computers sharing one folder through a sync service: the merging is
+  tested with several installations and one folder, not what a sync service
+  does when both write at once (it may leave a "conflict copy", which the
+  app does not read).
+- Firefox and Safari were not run. Their case is tested by removing the
+  folder window from Chromium.
+- No test here covers the Windows program, which does not exist yet; it is
+  to keep the record in a normal file by itself, with no folder to choose.
