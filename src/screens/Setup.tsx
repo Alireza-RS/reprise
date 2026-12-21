@@ -13,6 +13,7 @@ import {
   startMidi,
 } from '../midi/midi';
 import { Keyboard } from '../ui/Keyboard';
+import { Title } from '../ui/Title';
 
 const SOURCE_NAME = {
   midi: 'the cable',
@@ -75,7 +76,7 @@ export function SetupScreen() {
         <a class="back" href={href('')} aria-label="Back to the start">
           ←
         </a>
-        <h1>Set-up check</h1>
+        <Title text="Set-up check" />
       </div>
       <p>
         Each panel shows live proof that the app can hear one way of playing. You need only one of

@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Reprise">
-  <rect width="512" height="512" rx="112" fill="#8253f3"/>
-  <g fill="#ffffff">
-    <circle cx="94" cy="396" r="20" opacity="0.5"/>
-    <circle cx="158" cy="372" r="25" opacity="0.68"/>
-    <circle cx="254" cy="322" r="32" opacity="0.84"/>
+  <rect width="512" height="512" rx="72" fill="#1a1208"/>
+  <g fill="#b8922a">
+    <circle cx="94" cy="396" r="20" opacity="0.55"/>
+    <circle cx="158" cy="372" r="25" opacity="0.78"/>
+    <circle cx="254" cy="322" r="32"/>
+  </g>
+  <g fill="#f5f0e8">
     <ellipse cx="384" cy="238" rx="58" ry="43" transform="rotate(-22 384 238)"/>
     <rect x="422" y="88" width="20" height="146" rx="10"/>
   </g>

@@ -1,25 +1,41 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOOK, LOOKS, lookOf } from '../src/app/looks';
+import { DEFAULT_LOOK, LOOK_KEY, LOOKS, lookOf } from '../src/app/looks';
 
 // The looks are plain CSS. These tests read that CSS and measure it, so a
-// colour changed by hand cannot quietly make text hard to read.
+// colour changed by hand cannot quietly make text hard to read, and a look
+// cannot be added with a name missing.
 
-const css = readFileSync(new URL('../src/styles/base.css', import.meta.url), 'utf8');
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const css = read('../src/styles/base.css');
+const fontsCss = read('../src/styles/fonts.css');
+const indexHtml = read('../index.html');
 
 type Palette = Record<string, string>;
 
+/**
+ * Every named value of every look. A look's values are spread over more than
+ * one block (its colours in a block of its own, its type and shape in a block
+ * shared with its family), so blocks are gathered by the looks they name.
+ */
 function readLooks(): Map<string, Palette> {
   const out = new Map<string, Palette>();
-  const block = /(?:^|\n)(?::root,\n)?\[data-theme='([a-z]+)'\] \{([^}]*)\}/g;
+  const block = /(?:^|\n)((?:\[data-theme='[a-z]+'\],?\s*)+)\{([^{}]*)\}/g;
   for (const match of css.matchAll(block)) {
-    const palette: Palette = {};
+    const ids = [...match[1]!.matchAll(/\[data-theme='([a-z]+)'\]/g)].map((m) => m[1]!);
     for (const line of match[2]!.split(';')) {
-      const colon = line.indexOf(':');
+      const text = line.replace(/\/\*[\s\S]*?\*\//g, '');
+      const colon = text.indexOf(':');
       if (colon < 0) continue;
-      palette[line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
+      const name = text.slice(0, colon).trim();
+      const value = text.slice(colon + 1).trim();
+      for (const id of ids) {
+        const palette = out.get(id) ?? {};
+        if (name in palette) throw new Error(`${id} sets ${name} twice`);
+        palette[name] = value;
+        out.set(id, palette);
+      }
     }
-    out.set(match[1]!, palette);
   }
   return out;
 }
@@ -58,14 +74,32 @@ function mix(a: string, share: number, b: string): string {
 
 const looks = readLooks();
 
+/** A colour of a look, following "var(--other)" to the colour it stands for. */
+function colour(id: string, name: string, seen: string[] = []): string {
+  const value = looks.get(id)?.[`--${name}`];
+  if (value === undefined) throw new Error(`${id} has no --${name}`);
+  const ref = /^var\(--([a-z-]+)\)$/.exec(value);
+  if (!ref) return value;
+  if (seen.includes(name)) throw new Error(`${id}: --${name} refers to itself`);
+  return colour(id, ref[1]!, [...seen, name]);
+}
+
 describe('the looks', () => {
   it('lists exactly the looks that the stylesheet defines', () => {
     expect([...looks.keys()].sort()).toEqual(LOOKS.map((look) => look.id).sort());
     expect(looks.has(DEFAULT_LOOK)).toBe(true);
   });
 
-  it('starts the stylesheet with the default look, for a page that names none', () => {
-    expect(css).toContain(`:root,\n[data-theme='${DEFAULT_LOOK}'] {`);
+  it('starts the page in the default look, before any program has run', () => {
+    // The page names the look itself, so a first visit is drawn in it at once.
+    expect(indexHtml).toContain(`<html lang="en" data-theme="${DEFAULT_LOOK}">`);
+    // The few lines at the top of the page read the same key the app writes.
+    expect(indexHtml).toContain(`localStorage.getItem('${LOOK_KEY}')`);
+    const starting = looks.get(DEFAULT_LOOK)!;
+    expect(indexHtml).toContain(`<meta name="theme-color" content="${starting['--paper']}" />`);
+    expect(indexHtml).toContain(
+      `<meta name="color-scheme" content="${starting['color-scheme']}" />`,
+    );
   });
 
   it('falls back to the default look for an id it does not know', () => {
@@ -74,11 +108,17 @@ describe('the looks', () => {
     expect(lookOf('paper').id).toBe('paper');
   });
 
-  it('gives every look the same set of colours', () => {
+  it('gives every look the same set of named values', () => {
     const wanted = Object.keys(looks.get(DEFAULT_LOOK)!).sort();
-    expect(wanted.length).toBeGreaterThan(15);
+    expect(wanted.length).toBeGreaterThan(60);
     for (const [id, palette] of looks)
       expect([id, Object.keys(palette).sort()]).toEqual([id, wanted]);
+  });
+
+  it('uses no name that the looks do not define', () => {
+    const defined = new Set(Object.keys(looks.get(DEFAULT_LOOK)!));
+    const used = new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]!));
+    expect([...used].filter((name) => !defined.has(name))).toEqual([]);
   });
 
   it('tells the browser whether each look is dark or light', () => {
@@ -90,19 +130,52 @@ describe('the looks', () => {
     }
   });
 
-  // 4.5 to 1 is the WCAG AA line for ordinary text; 3 to 1 for shapes that carry meaning.
+  it('sets each look in the typefaces and corners of its family', () => {
+    for (const look of LOOKS) {
+      const p = looks.get(look.id)!;
+      const folio = look.family === 'folio';
+      expect([look.id, p['--font-body']!.startsWith("'DM Mono'")]).toEqual([look.id, folio]);
+      expect([look.id, p['--font-display']!.startsWith("'Cormorant Garamond'")]).toEqual([
+        look.id,
+        folio,
+      ]);
+      expect([look.id, p['--font-title']!.startsWith("'Playfair Display'")]).toEqual([
+        look.id,
+        folio,
+      ]);
+      expect([look.id, p['--radius'] === '0px']).toEqual([look.id, folio]);
+      // Every stack ends in a kind of typeface the device is sure to have.
+      for (const name of ['--font-body', '--font-display', '--font-title', '--font-label'])
+        if (!p[name]!.startsWith('var('))
+          expect([look.id, name, /(serif|sans-serif|monospace)$/.test(p[name]!)]).toEqual([
+            look.id,
+            name,
+            true,
+          ]);
+    }
+  });
+
+  // 4.5 to 1 is the WCAG AA line for ordinary text; 3 to 1 for large text and
+  // for shapes that carry meaning.
   for (const look of LOOKS) {
     it(`keeps text readable in ${look.name}`, () => {
-      const p = looks.get(look.id)!;
-      const c = (name: string) => p[`--${name}`]!;
+      const c = (name: string) => colour(look.id, name);
       const checks: [string, string, string, number][] = [];
       for (const ground of ['paper', 'card', 'soft']) {
         checks.push([`text on ${ground}`, c('ink'), c(ground), 7]);
         checks.push([`quiet text on ${ground}`, c('muted'), c(ground), 4.5]);
         checks.push([`links on ${ground}`, c('link'), c(ground), 4.5]);
       }
-      checks.push(['text on a filled button', c('accent-ink'), c('accent'), 4.5]);
+      checks.push(['text on a filled mark', c('accent-ink'), c('accent'), 4.5]);
+      checks.push(['text on the main button', c('primary-ink'), c('primary'), 4.5]);
+      checks.push(['the main button on the page', c('primary'), c('paper'), 3]);
+      checks.push(['the main button on a panel', c('primary'), c('card'), 3]);
       checks.push(['a notice (page colour on text colour)', c('paper'), c('ink'), 7]);
+      // The stressed word of a title is large type. (In the plain looks it is the text colour itself.)
+      if (looks.get(look.id)!['--em'] !== 'currentColor') {
+        checks.push(['the stressed word of a title, on the page', c('em'), c('paper'), 3]);
+        checks.push(['the stressed word of a title, on a panel', c('em'), c('card'), 3]);
+      }
       for (const mark of ['good', 'bad', 'warn']) {
         checks.push([`${mark} as text on a panel`, c(mark), c('card'), 4.5]);
         checks.push([`${mark} as text on the page`, c(mark), c('paper'), 4.5]);
@@ -122,6 +195,9 @@ describe('the looks', () => {
         4.5,
       ]);
       checks.push(['letters on black keys', c('key-black-ink'), c('key-black'), 4.5]);
+      // The dot or cross on a black key that is marked right or wrong.
+      checks.push(['the dot on a black key marked right', c('paper'), c('good'), 3]);
+      checks.push(['the cross on a black key marked wrong', c('paper'), c('bad'), 3]);
       checks.push(['a filled shape on the page', c('accent'), c('paper'), 3]);
       checks.push(['a filled shape on a panel', c('accent'), c('card'), 3]);
       checks.push(['white keys against black keys', c('key-white'), c('key-black'), 7]);
@@ -133,9 +209,86 @@ describe('the looks', () => {
     });
   }
 
+  it('draws the mark on a filled black key in the page colour, which is what was measured', () => {
+    const rule = /\.keys \.black\.mark::before,\s*\.keys \.black\.miss::before \{([^}]*)\}/.exec(
+      css,
+    );
+    expect(rule?.[1]).toContain('color: var(--paper);');
+    expect(css).toMatch(/\.keys \.black\.mark \{\s*background: var\(--good\);/);
+    expect(css).toMatch(/\.keys \.black\.miss \{\s*background: var\(--bad\);/);
+  });
+
+  it('keeps a shape for every sign that right or wrong would otherwise give by colour alone', () => {
+    // Each of these rules draws a shape. If one were deleted the colour would be the only sign left.
+    const rules: [string, RegExp][] = [
+      ['a tick on the right answer', /button\.choice\.right::after \{\s*content: '✓';/],
+      ['a cross on the answer picked wrongly', /button\.choice\.wrong::after \{\s*content: '✗';/],
+      ['a dot on the key that was meant', /\.keys \.mark::before \{\s*content: '●';/],
+      ['a cross on the key played wrongly', /\.keys \.miss::before \{\s*content: '✗';/],
+      [
+        'a ring for a note far from the click',
+        /\.timing-cell\.far \.timing-dot \{\s*background: transparent;\s*border: 2px solid var\(--warn\);/,
+      ],
+      [
+        'a square for a wrong note',
+        /\.timing-cell\.wrong \.timing-dot \{\s*background: var\(--bad\);\s*border-radius: 0;/,
+      ],
+      [
+        'a dashed box for a note left out',
+        /\.timing-cell\.missed \.timing-track \{\s*border-color: var\(--bad\);\s*border-style: dashed;/,
+      ],
+      ['a tick beside the chosen look', /\.theme-name::after \{\s*content: ' ✓';/],
+    ];
+    for (const [what, rule] of rules) expect([what, rule.test(css)]).toEqual([what, true]);
+  });
+
   it('measures contrast the way the standard does', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
     expect(contrast('#777777', '#ffffff')).toBeCloseTo(4.48, 2);
     expect(mix('#000000', 0.5, '#ffffff')).toBe('#808080');
+  });
+});
+
+describe('the typefaces that come with the app', () => {
+  const faces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]!);
+  const families = [
+    ...new Set(faces.map((face) => /font-family:\s*'([^']+)'/.exec(face)?.[1] ?? '')),
+  ];
+
+  it('are the three the folio looks are set in', () => {
+    expect(families.sort()).toEqual(['Cormorant Garamond', 'DM Mono', 'Playfair Display']);
+    for (const family of families) expect(css).toContain(`'${family}'`);
+  });
+
+  it('each come with the text of their licence, which the app serves', () => {
+    for (const family of families) {
+      const file = `../public/licences/${family.toLowerCase().replace(/ /g, '-')}-OFL.txt`;
+      expect([family, existsSync(new URL(file, import.meta.url))]).toEqual([family, true]);
+      expect(read(file)).toContain('SIL OPEN FONT LICENSE Version 1.1');
+    }
+  });
+
+  it('are served by the app itself and never fetched from another site', () => {
+    for (const face of faces) {
+      const urls = [...face.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/['"]/g, ''));
+      expect(urls.length).toBe(1);
+      // A package path, which the build turns into a file of the app. Never an address.
+      expect(urls[0]).toMatch(/^@fontsource(-variable)?\/[a-z-]+\/files\/[a-z0-9-]+\.woff2$/);
+      // The page is shown at once in a fallback and redrawn when the typeface arrives.
+      expect(face).toContain('font-display: swap');
+    }
+    expect(fontsCss).not.toMatch(/https?:\/\//);
+    expect(css).not.toMatch(/https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
+    expect(indexHtml).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+  });
+
+  it('are not asked for a weight they lack: text in DM Mono is never bolder than medium', () => {
+    // DM Mono comes in regular and medium. The page forbids a faked bold.
+    expect(css).toMatch(/font-synthesis:\s*style;/);
+    const weights = faces
+      .filter((face) => face.includes("'DM Mono'"))
+      .map((face) => /font-weight:\s*(\d+)/.exec(face)?.[1]);
+    expect([...new Set(weights)].sort()).toEqual(['400', '500']);
+    expect(looks.get('folio')!['--strong-weight']).toBe('500');
   });
 });

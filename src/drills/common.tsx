@@ -35,7 +35,13 @@ export function Outcome(props: {
       data-right={props.right ? 'yes' : 'no'}
       style={{ textAlign: 'left', width: '100%', maxWidth: '34rem' }}
     >
-      <div>{props.children}</div>
+      <div class="verdict">
+        {/* A tick or a cross, so that right and wrong are not told by the colour of the bar alone. */}
+        <span class="verdict-mark" aria-hidden="true">
+          {props.right ? '✓' : '✗'}
+        </span>
+        <div>{props.children}</div>
+      </div>
       <div class="row" style={{ marginTop: '0.5rem' }}>
         <button
           type="button"

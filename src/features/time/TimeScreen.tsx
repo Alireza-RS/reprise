@@ -34,6 +34,7 @@ import { TEMPO_MAX, TEMPO_MIN, clampTempo } from '../../engine/time/tempo';
 import { taps } from '../../input/hub';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, KIND_WORDS } from './parts';
+import { Title } from '../../ui/Title';
 
 const METRO_KEY = 'reprise.metronome';
 
@@ -668,10 +669,10 @@ export function TimeScreen() {
   return (
     <main class="page" data-testid="time">
       <div class="topbar">
-        <a class="back" href={href('explore')} aria-label="Back">
+        <a class="back" href={href('roadmap')} aria-label="Back">
           ←
         </a>
-        <h1>Time</h1>
+        <Title text="Time" />
       </div>
       <p>
         A tune is notes in the right order <em>and</em> at the right moments. This page is for the

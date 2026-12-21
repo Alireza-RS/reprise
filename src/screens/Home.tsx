@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { APP_NAME, APP_TAGLINE } from '../app/brand';
+import { APP_NAME, APP_TAGLINE, SOURCE_URL } from '../app/brand';
 import { minutesPhrase, plural, whenPhrase } from '../app/format';
 import { go, href } from '../app/router';
 import { catalog, learner, now, prefs, songs, today } from '../app/state';
@@ -9,7 +9,7 @@ import { currentSong, planSession } from '../engine/session/planner';
 import { weekOf } from '../engine/skills/learner';
 import { midiInputs } from '../midi/midi';
 import { sessionCan } from './Session';
-import { ALL_PLACES } from './Explore';
+import { ALL_PLACES } from './Roadmap';
 import { DeviceSettingsOffer, FolderOnHome } from './RecordFolder';
 import { isBuilt } from './registry';
 import { Logo } from '../ui/Logo';
@@ -93,7 +93,7 @@ export function HomeScreen() {
       <Logo size={96} />
       <div>
         <h1>{APP_NAME}</h1>
-        <p class="muted">{APP_TAGLINE}</p>
+        <p class="aside muted">{APP_TAGLINE}</p>
       </div>
       <button
         type="button"
@@ -125,8 +125,8 @@ export function HomeScreen() {
         <a href={href('songs')} data-testid="link-songs">
           Songs
         </a>
-        <a href={href('explore')} data-testid="link-explore">
-          Everything else
+        <a href={href('roadmap')} data-testid="link-roadmap">
+          Roadmap
         </a>
       </nav>
       <FolderOnHome hasRecord={hasRecord} />
@@ -146,9 +146,16 @@ export function HomeScreen() {
           Install {APP_NAME} on this device
         </button>
       )}
+      {/* A visitor with no practice here yet is told whose copy this is. Its owner has a record and is not. */}
+      {!hasRecord && SOURCE_URL && (
+        <p class="small muted" data-testid="own-copy-line">
+          This is a personal copy of {APP_NAME}. <a href={href('about')}>How to have your own</a>.
+        </p>
+      )}
       {stillBuilding && (
         <p class="small muted" data-testid="building-line">
-          This app is still being built. <a href={href('explore')}>See which parts are here</a>.
+          This app is still being built. <a href={href('roadmap')}>The roadmap</a> shows which parts
+          are here.
         </p>
       )}
     </main>

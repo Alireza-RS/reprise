@@ -105,8 +105,8 @@ export function FindNote({ def, fresh, onDone }: DrillProps) {
             <>Yes: {noteName(midi)}.</>
           ) : (
             <>
-              The note is <strong>{noteName(midi)}</strong> (shown in green). You played{' '}
-              {noteName(played ?? 0)}.
+              The note is <strong>{noteName(midi)}</strong>, the key with the dot. You played{' '}
+              {noteName(played ?? 0)}, the key with the cross.
             </>
           )}
         </Outcome>

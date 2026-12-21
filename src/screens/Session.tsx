@@ -29,6 +29,7 @@ import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
 import { weekOf } from '../engine/skills/learner';
 import type { SkillDef } from '../engine/skills/types';
 import { isBuilt } from './registry';
+import { Title } from '../ui/Title';
 
 const REASON_LABEL: Record<PlanItem['reason'], string> = {
   warmup: 'Warm-up',
@@ -321,7 +322,7 @@ function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }
   if (props.done.length === 0) {
     return (
       <main class="page" data-testid="summary">
-        <h1>Nothing is waiting</h1>
+        <Title text="Nothing is waiting" />
         <p>
           Nothing is due right now, and today's new material is done.{' '}
           {next ? `The next review falls ${whenPhrase(next, now())}.` : ''}
@@ -334,8 +335,8 @@ function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }
           <a class="button" href={href('songs')}>
             Songs
           </a>
-          <a class="button" href={href('explore')}>
-            Everything else
+          <a class="button" href={href('roadmap')}>
+            Roadmap
           </a>
         </div>
       </main>
@@ -344,7 +345,7 @@ function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }
 
   return (
     <main class="page" data-testid="summary">
-      <h1>Done for now</h1>
+      <Title text="Done for now" />
       <p class="muted">
         {minutesPhrase(seconds)}, {plural(props.done.length, 'drill')}.
       </p>

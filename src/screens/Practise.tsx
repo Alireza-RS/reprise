@@ -16,6 +16,7 @@ import { heavyDay } from '../engine/session/planner';
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
 import { sessionCan } from './Session';
 import { isBuilt } from './registry';
+import { Title } from '../ui/Title';
 
 /** One skill, practised on its own from anywhere in the app. */
 export function PractiseScreen(props: { skillId: string }) {
@@ -31,7 +32,7 @@ export function PractiseScreen(props: { skillId: string }) {
   const back =
     def?.area === 'song'
       ? href(`song/${String(def.params.songId)}`)
-      : href(isBuilt('skills') ? 'skills' : 'explore');
+      : href(isBuilt('skills') ? 'skills' : 'roadmap');
 
   if (!def || !hasDrill(def.drill)) {
     return (
@@ -79,7 +80,7 @@ export function PractiseScreen(props: { skillId: string }) {
         <a class="back" href={back} aria-label="Back">
           ←
         </a>
-        <h1>Practise</h1>
+        <Title text="Practise" />
       </div>
       {heavy && (
         <p class="note-box" data-testid="heavy-note">

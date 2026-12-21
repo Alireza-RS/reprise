@@ -7,6 +7,7 @@ import { LOOKS, lookOf } from '../app/looks';
 import { noteBackupSaved, stopSavingToFolder, vaultStatus } from '../app/vault';
 import { BackupError, type ImportResult } from '../store/store';
 import { DeviceSettingsOffer, FolderCard } from './RecordFolder';
+import { Title } from '../ui/Title';
 
 /** Settings, and the backup file that carries the practice record between devices. */
 export function SettingsScreen() {
@@ -103,7 +104,7 @@ export function SettingsScreen() {
         <a class="back" href={href('')} aria-label="Back to the start">
           ←
         </a>
-        <h1>Settings and backup</h1>
+        <Title text="Settings and backup" />
       </div>
 
       <section class="card">
@@ -146,13 +147,14 @@ export function SettingsScreen() {
               type="button"
               class="theme-choice"
               role="radio"
-              aria-checked={lookOf(prefs.value.theme).id === look.id}
+              aria-checked={lookOf(prefs.value.look).id === look.id}
               data-theme={look.id}
               data-testid={`look-${look.id}`}
-              onClick={() => void savePrefs({ theme: look.id })}
+              onClick={() => void savePrefs({ look: look.id })}
             >
               <span class="theme-sample" aria-hidden="true">
                 <span class="sample-accent">Aa</span>
+                <span class="sample-mark" />
                 <span class="sample-good" />
                 <span class="sample-bad" />
                 <span class="sample-link">link</span>
@@ -163,8 +165,8 @@ export function SettingsScreen() {
           ))}
         </div>
         <p class="small muted">
-          The choice is part of your practice record, so it comes along to another device with the
-          record.
+          Folio and Nocturne are set in three typefaces that come with the app. The choice is part
+          of your practice record, so it comes along to another device with the record.
         </p>
       </section>
 
@@ -296,7 +298,7 @@ export function SettingsScreen() {
             </span>
             <button
               type="button"
-              class="wrong"
+              class="danger"
               onClick={() => void wipe()}
               data-testid="confirm-wipe"
             >

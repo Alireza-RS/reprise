@@ -313,7 +313,7 @@ export function FolderCard({ hasRecord }: { hasRecord: boolean }) {
               <>
                 <button
                   type="button"
-                  class="wrong"
+                  class="danger"
                   onClick={() => void stop()}
                   data-testid="folder-stop-confirm"
                 >

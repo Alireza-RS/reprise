@@ -1,22 +1,91 @@
 /*
- * Looks. The learner picks one in Settings. Each look is a block of colours
- * under [data-theme], so any element can carry one (the samples in the chooser
- * do) and the page carries the chosen one on <html>. "charcoal" is the look the
- * app starts with, so it also applies when nothing has been chosen.
+ * Looks. The learner picks one in Settings. A look is a set of named values
+ * under [data-theme]: any element can carry one (the samples in the chooser do)
+ * and the page carries the chosen one on <html>. index.html names the look the
+ * app starts with, so there is always one.
  *
- * What each colour is for:
+ * A look has two halves.
+ *
+ * 1. Its colours, one block per look:
  *   --paper       the page                  --card   a panel lying on the page
- *   --soft        buttons, chips, insets    --line   hairlines and panel edges
+ *   --soft        chips and insets          --line   hairlines and panel edges
  *   --edge        the border of a control   --ink    text
- *   --muted       quieter text              --accent filled controls and marks
- *   --accent-ink  text on the accent        --link   the accent used as text
+ *   --muted       quieter text              --accent marks that carry meaning
+ *   --accent-ink  text on the accent        --link   the accent used as small text
+ *   --primary     the main button           --primary-ink  text on it
+ *   --em          the stressed word of a title          --gilt   decoration only
  *   --good --bad --warn   right, wrong, take care
  *   --key-*       the on-screen piano keys
  *   --shine --shade       the lit top edge and the shadow of a raised button
  *
- * tests/themes.test.ts reads these blocks and fails when text would be hard to read.
+ * 2. Its type and shape, shared by the looks of one family:
+ *   plain  (Charcoal, Ember, Midnight, Paper, Daylight): the device's own
+ *          typeface, rounded corners, raised buttons.
+ *   folio  (Folio, Nocturne): a printed page. Page titles in Cormorant
+ *          Garamond, headings in Playfair Display, text and labels in DM Mono,
+ *          square corners, hairlines, flat buttons.
+ *
+ * Every rule below the looks is written with these names only, so a new look is
+ * a new block and nothing else. tests/themes.test.ts reads the blocks: it fails
+ * when a look lacks a name another look has, and when text would be hard to read.
  */
-:root,
+
+/* ---- Folio: cream paper, dark ink, gold. The look the app starts with. ---- */
+[data-theme='folio'] {
+  color-scheme: light;
+  --paper: #f5f0e8;
+  --card: #ede8dc;
+  --soft: #e3ddcd;
+  --line: rgba(26, 18, 8, 0.12);
+  --edge: rgba(26, 18, 8, 0.3);
+  --ink: #1a1208;
+  --muted: #675c4e;
+  --accent: #a07f25;
+  --accent-ink: #1a1208;
+  --link: #745b1b;
+  --primary: #1a1208;
+  --primary-ink: #f5f0e8;
+  --em: #a07f25;
+  --gilt: #b8922a;
+  --good: #3d5c35;
+  --bad: #7a2e12;
+  --warn: #875328;
+  --key-white: #fbf8f1;
+  --key-black: #1a1208;
+  --key-ink: #1a1208;
+  --key-black-ink: #e3ddcd;
+  --key-edge: #7a6e5f;
+  --shine: transparent;
+  --shade: transparent;
+}
+/* ---- Nocturne: the same page by lamplight. ---- */
+[data-theme='nocturne'] {
+  color-scheme: dark;
+  --paper: #1a1208;
+  --card: #271f15;
+  --soft: #322a21;
+  --line: rgba(245, 240, 232, 0.13);
+  --edge: rgba(245, 240, 232, 0.3);
+  --ink: #ede8dc;
+  --muted: #a9a498;
+  --accent: #b8922a;
+  --accent-ink: #1a1208;
+  --link: #c4a04a;
+  --primary: #ede8dc;
+  --primary-ink: #1a1208;
+  --em: #c4a04a;
+  --gilt: #b8922a;
+  --good: #a8c796;
+  --bad: #e8937a;
+  --warn: #e2b36a;
+  --key-white: #ede8dc;
+  --key-black: #0c0803;
+  --key-ink: #1a1208;
+  --key-black-ink: #cfc6b4;
+  --key-edge: #6b5f4e;
+  --shine: transparent;
+  --shade: transparent;
+}
 [data-theme='charcoal'] {
   color-scheme: dark;
   --paper: #1c1c1c;
@@ -132,30 +201,148 @@
   --shine: rgba(255, 255, 255, 0.8);
   --shade: rgba(20, 20, 40, 0.14);
 }
-:root {
+
+/* ---- The folio family: type and shape ---- */
+[data-theme='folio'],
+[data-theme='nocturne'] {
+  --font-body: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --font-display: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-title: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-label: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --font-aside: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --text: 0.9rem;
+  --text-small: 0.8rem;
+  --leading: 1.6;
+  --display-size: clamp(2.1rem, 1.5rem + 3vw, 2.9rem);
+  --display-weight: 300;
+  --display-track: -0.01em;
+  --bar-title-size: clamp(1.8rem, 1.3rem + 2.4vw, 2.3rem);
+  --hero-size: clamp(3.2rem, 2rem + 6vw, 4.4rem);
+  --section-size: 1.9rem;
+  --section-weight: 400;
+  --h2-size: 1.3rem;
+  --h3-size: 1.08rem;
+  --strong-weight: 500;
+  --em-style: italic;
+  --aside-style: italic;
+  --aside-size: 1.3em;
+  --label-size: 0.68rem;
+  --label-case: uppercase;
+  --label-track: 0.16em;
+  --btn-size: 0.74rem;
+  --btn-case: uppercase;
+  --btn-track: 0.12em;
+  --btn-weight: 500;
+  --btn-bg: transparent;
+  --btn-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --btn-hover-edge: var(--gilt);
+  --big-size: 1rem;
+  --big-track: 0.3em;
+  --big-after: '→';
+  --quiet-line: underline;
+  --choice-font: var(--font-title);
+  --number-font: var(--font-title);
+  --number-ink: var(--em);
+  --radius: 0px;
+  --radius-ctl: 0px;
+  --radius-round: 0px;
+  --radius-key: 2px;
+  --card-pad: 1.3rem 1.4rem;
+  --note-bar: 3px;
+  --note-bg: color-mix(in srgb, var(--ink) 5%, transparent);
+  --track: color-mix(in srgb, var(--ink) 13%, transparent);
+  --progress-h: 3px;
+  --rule: 1px;
+  /* The tooth of the paper: faint noise drawn by the browser, no picture file. */
+  --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+}
+/* ---- The plain family: type and shape ---- */
+[data-theme='charcoal'],
+[data-theme='ember'],
+[data-theme='midnight'],
+[data-theme='paper'],
+[data-theme='daylight'] {
+  --primary: var(--accent);
+  --primary-ink: var(--accent-ink);
+  --em: currentColor;
+  --gilt: var(--accent);
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-body);
+  --font-title: var(--font-body);
+  --font-label: var(--font-body);
+  --font-aside: var(--font-body);
+  --text: 1rem;
+  --text-small: 0.88rem;
+  --leading: 1.5;
+  --display-size: 1.6rem;
+  --display-weight: 700;
+  --display-track: normal;
+  --bar-title-size: 1.3rem;
+  --hero-size: 1.6rem;
+  --section-size: 1.25rem;
+  --section-weight: 700;
+  --h2-size: 1.25rem;
+  --h3-size: 1.05rem;
+  --strong-weight: 700;
+  --em-style: normal;
+  --aside-style: normal;
+  --aside-size: 1em;
+  --label-size: 0.85rem;
+  --label-case: none;
+  --label-track: normal;
+  --btn-size: 1em;
+  --btn-case: none;
+  --btn-track: normal;
+  --btn-weight: 400;
+  --btn-bg: var(--soft);
+  --btn-hover: color-mix(in srgb, var(--ink) 9%, var(--soft));
+  --btn-hover-edge: var(--edge);
+  --big-size: 1.5rem;
+  --big-track: normal;
+  --big-after: none;
+  --quiet-line: none;
+  --choice-font: var(--font-body);
+  --number-font: var(--font-body);
+  --number-ink: var(--ink);
   --radius: 12px;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
+  --radius-ctl: 8px;
+  --radius-round: 999px;
+  --radius-key: 8px;
+  --card-pad: 1rem;
+  --note-bar: 4px;
+  --note-bg: var(--soft);
+  --track: var(--soft);
+  --progress-h: 6px;
+  --rule: 0px;
+  --grain: none;
+}
+
+:root {
   font-size: 17px;
-  line-height: 1.5;
+  /* A typeface that has no bold of its own is not smeared into one. Slanting is allowed. */
+  font-synthesis: style;
 }
 * {
   box-sizing: border-box;
 }
+html {
+  background-color: var(--paper);
+  background-image: var(--grain);
+  background-size: 200px;
+}
 html,
 body {
   margin: 0;
-  background: var(--paper);
   color: var(--ink);
 }
 body {
   min-height: 100dvh;
+  font-family: var(--font-body);
+  font-size: var(--text);
+  line-height: var(--leading);
+}
+::selection {
+  background: color-mix(in srgb, var(--gilt) 35%, transparent);
 }
 h1,
 h2,
@@ -164,28 +351,65 @@ h3 {
   margin: 0 0 0.4em;
 }
 h1 {
-  font-size: 1.6rem;
+  font-family: var(--font-display);
+  font-size: var(--display-size);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-track);
+  line-height: 1.1;
+}
+/* The stressed word of a title. A look may set it apart; the plain looks do not. */
+h1 em,
+h2 em {
+  font-style: var(--em-style);
+  color: var(--em);
+}
+h2,
+h3 {
+  font-family: var(--font-title);
+  font-weight: 700;
 }
 h2 {
-  font-size: 1.25rem;
+  font-size: var(--h2-size);
 }
 h3 {
-  font-size: 1.05rem;
+  font-size: var(--h3-size);
+}
+strong,
+b,
+th {
+  font-weight: var(--strong-weight);
 }
 p {
   margin: 0 0 0.7em;
 }
 a {
   color: var(--link);
+  text-decoration-color: color-mix(in srgb, var(--gilt) 70%, transparent);
+  text-underline-offset: 0.18em;
 }
 .muted {
   color: var(--muted);
 }
 .small {
-  font-size: 0.88rem;
+  font-size: var(--text-small);
 }
 .center {
   text-align: center;
+}
+/* A small heading above something: "THIS WEEK" on a printed page, plain small text elsewhere. */
+.label {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-track);
+  color: var(--muted);
+}
+/* A remark beside the main text: a tagline, an empty state. */
+.aside {
+  font-family: var(--font-aside);
+  font-style: var(--aside-style);
+  font-size: var(--aside-size);
+  line-height: 1.35;
 }
 .boot {
   min-height: 100dvh;
@@ -211,20 +435,23 @@ a {
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 1rem;
+  padding-bottom: calc(var(--rule) * 14);
+  border-bottom: var(--rule) solid var(--line);
 }
 .topbar h1 {
   margin: 0;
   flex: 1;
-  font-size: 1.3rem;
+  font-size: var(--bar-title-size);
 }
 .back {
   text-decoration: none;
+  font-family: var(--font-label);
   font-size: 1.4rem;
   line-height: 1;
   padding: 0.3rem 0.6rem;
-  border-radius: 8px;
+  border-radius: var(--radius-ctl);
   color: var(--ink);
-  background: var(--soft);
+  background: var(--btn-bg);
   border: 1px solid var(--edge);
   box-shadow:
     inset 0 1px 0 var(--shine),
@@ -234,7 +461,7 @@ a {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 1rem;
+  padding: var(--card-pad);
   margin-bottom: 1rem;
 }
 .card > :last-child {
@@ -258,16 +485,35 @@ a {
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   gap: 0.8rem;
 }
+/* The heading of a group of things on a page, with room for a count at its right. */
+.section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.9rem;
+  font-family: var(--font-display);
+  font-size: var(--section-size);
+  font-weight: var(--section-weight);
+  letter-spacing: var(--display-track);
+  margin: 0 0 0.6rem;
+  padding-bottom: calc(var(--rule) * 8);
+  border-bottom: var(--rule) solid var(--line);
+}
 
 /* Buttons */
 button,
 .button {
-  font: inherit;
+  font-family: var(--font-label);
+  font-size: var(--btn-size);
+  font-weight: var(--btn-weight);
+  line-height: 1.35;
+  text-transform: var(--btn-case);
+  letter-spacing: var(--btn-track);
   color: var(--ink);
-  background: var(--soft);
+  background: var(--btn-bg);
   border: 1px solid var(--edge);
-  border-radius: 8px;
-  /* A lit top edge and a small shadow: the button reads as raised on any look. */
+  border-radius: var(--radius-ctl);
+  /* A lit top edge and a small shadow where the look has raised buttons. */
   box-shadow:
     inset 0 1px 0 var(--shine),
     0 1px 2px var(--shade);
@@ -287,9 +533,9 @@ button:disabled {
 }
 button.primary,
 .button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
   font-weight: 600;
 }
 button.quiet,
@@ -299,43 +545,63 @@ button.quiet,
   box-shadow: none;
   color: var(--link);
   padding-inline: 0.4rem;
+  text-decoration: var(--quiet-line);
+  text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent);
+  text-underline-offset: 0.35em;
+}
+/* A button that erases or removes: it says so in words, and takes the colour of a warning. */
+button.danger {
+  background: color-mix(in srgb, var(--bad) 20%, var(--card));
+  border-color: var(--bad);
 }
 /* Only where a pointer can hover: on a touch screen a hover colour sticks after the tap. */
 @media (hover: hover) {
-  button:hover:not(:disabled):not(.primary):not(.quiet):not(.right):not(.wrong):not(.white):not(
-      .black
-    ):not(.theme-choice),
+  button:hover:not(:disabled):not(.primary):not(.quiet):not(.right):not(.wrong):not(.danger):not(
+      .white
+    ):not(.black):not(.theme-choice),
   .button:hover:not(.primary):not(.quiet),
   .back:hover {
-    background: color-mix(in srgb, var(--ink) 9%, var(--soft));
+    background: var(--btn-hover);
+    border-color: var(--btn-hover-edge);
   }
   button.primary:hover:not(:disabled),
   .button.primary:hover {
-    background: color-mix(in srgb, var(--accent-ink) 12%, var(--accent));
+    background: color-mix(in srgb, var(--primary-ink) 14%, var(--primary));
   }
   button.quiet:hover:not(:disabled),
   .button.quiet:hover {
     background: color-mix(in srgb, var(--link) 12%, transparent);
   }
-  .tile:hover {
+  .tile:not(.unbuilt):hover {
     border-color: var(--edge);
   }
 }
 button.big {
-  font-size: 1.5rem;
+  font-size: var(--big-size);
+  letter-spacing: var(--big-track);
   padding: 1.1rem 2.6rem;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   min-width: 12rem;
 }
+button.big::after {
+  content: var(--big-after);
+  color: var(--gilt);
+  letter-spacing: 0;
+}
+/* An answer to pick. A single letter or number is set large; a sentence reads as text. */
 button.choice {
   min-width: 3.2rem;
+  font-family: var(--choice-font);
   font-size: 1.25rem;
   font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
 }
 button.choice.wide {
   min-width: 0;
-  font-size: 1rem;
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-size: var(--text);
+  font-weight: var(--strong-weight);
   text-align: left;
   justify-content: flex-start;
   width: 100%;
@@ -349,6 +615,31 @@ button.wrong,
 .wrong {
   background: color-mix(in srgb, var(--bad) 20%, var(--card));
   border-color: var(--bad);
+}
+/*
+ * Right and wrong are never told by colour alone: the answer carries a tick or
+ * a cross. The two answers that matter stay at full strength when the row is
+ * switched off; the others fade.
+ */
+button.choice.right:disabled,
+button.choice.wrong:disabled {
+  opacity: 1;
+}
+button.choice.right::after,
+button.choice.wrong::after {
+  font-family: var(--font-body);
+  font-size: 1.15rem;
+  font-weight: var(--strong-weight);
+  margin-left: auto;
+  padding-left: 0.5rem;
+}
+button.choice.right::after {
+  content: '✓';
+  color: var(--good);
+}
+button.choice.wrong::after {
+  content: '✗';
+  color: var(--bad);
 }
 :focus-visible {
   outline: 3px solid color-mix(in srgb, var(--link) 80%, transparent);
@@ -367,9 +658,16 @@ textarea {
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: var(--radius-ctl);
   padding: 0.5rem 0.6rem;
   max-width: 100%;
+}
+input[type='text']:focus,
+input[type='number']:focus,
+input[type='search']:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--gilt);
 }
 textarea {
   width: 100%;
@@ -397,9 +695,10 @@ td {
 .pill {
   display: inline-block;
   padding: 0.1rem 0.6rem;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   background: var(--soft);
-  font-size: 0.85rem;
+  font-family: var(--font-label);
+  font-size: 0.85em;
 }
 .pill.good {
   background: color-mix(in srgb, var(--good) 22%, var(--card));
@@ -411,10 +710,10 @@ td {
   background: color-mix(in srgb, var(--warn) 22%, var(--card));
 }
 .note-box {
-  border-left: 4px solid var(--accent);
-  background: var(--soft);
+  border-left: var(--note-bar) solid var(--gilt);
+  background: var(--note-bg);
   padding: 0.6rem 0.8rem;
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0;
   margin-bottom: 0.8rem;
 }
 .note-box.good {
@@ -429,6 +728,21 @@ td {
 .note-box > :last-child {
   margin-bottom: 0;
 }
+/* The tick or cross that opens the verdict on an answer. */
+.verdict {
+  display: flex;
+  gap: 0.55rem;
+  align-items: baseline;
+}
+.verdict-mark {
+  font-weight: var(--strong-weight);
+}
+.note-box.good .verdict-mark {
+  color: var(--good);
+}
+.note-box.bad .verdict-mark {
+  color: var(--bad);
+}
 .row.center-row {
   justify-content: center;
   margin-bottom: 0.5rem;
@@ -441,8 +755,8 @@ td {
 }
 .meter {
   height: 0.8rem;
-  background: var(--soft);
-  border-radius: 999px;
+  background: var(--track);
+  border-radius: var(--radius-round);
   overflow: hidden;
   border: 1px solid var(--line);
 }
@@ -453,9 +767,9 @@ td {
   transition: width 60ms linear;
 }
 .progress {
-  height: 6px;
-  background: var(--soft);
-  border-radius: 999px;
+  height: var(--progress-h);
+  background: var(--track);
+  border-radius: var(--radius-round);
   overflow: hidden;
   flex: 1;
 }
@@ -475,7 +789,8 @@ td {
   background: var(--ink);
   color: var(--paper);
   padding: 0.6rem 0.9rem;
-  border-radius: 12px;
+  border-radius: var(--radius);
+  border-left: calc(var(--rule) * 3) solid var(--gilt);
   display: flex;
   gap: 0.75rem;
   align-items: center;
@@ -485,6 +800,10 @@ td {
 .toast button {
   min-height: 2rem;
   padding: 0.2rem 0.7rem;
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
 }
 
 /* Home */
@@ -495,6 +814,14 @@ td {
   justify-items: center;
   gap: 1.1rem;
   text-align: center;
+}
+.home h1 {
+  font-size: var(--hero-size);
+  margin-bottom: 0.15em;
+}
+.home .aside {
+  max-width: 24rem;
+  margin: 0 auto;
 }
 .home .links {
   display: flex;
@@ -519,17 +846,25 @@ td {
 .tile strong {
   display: block;
   margin-bottom: 0.2rem;
+  font-family: var(--font-title);
+  font-size: var(--h3-size);
+  font-weight: 700;
 }
 /* A part of the app that is planned and not built yet: shown, not offered. */
 .tile.unbuilt {
   background: transparent;
   border-style: dashed;
+  border-color: var(--edge);
 }
 .tile.unbuilt strong {
   color: var(--muted);
 }
+/* "Not built yet" sits on a line of its own, wherever the text before it ends. */
 .tile.unbuilt .pill {
-  margin-top: 0.4rem;
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 0.5rem;
 }
 
 /* Notation */
@@ -574,6 +909,20 @@ td {
 .notation .n-wrong {
   color: var(--bad);
 }
+/*
+ * Shapes drawn beside marked notes, so that the mark does not rest on colour:
+ * a pointer under the note to play now, a cross over a note played wrong.
+ */
+.notation svg .n-cue-current {
+  fill: var(--link);
+  stroke: none;
+}
+.notation svg .n-cue-wrong {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
 
 /* On-screen keys */
 .keys {
@@ -586,13 +935,21 @@ td {
   -webkit-user-select: none;
   touch-action: none;
 }
+.keys .white,
+.keys .black {
+  font-family: var(--font-label);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+}
 .keys .white {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   background: var(--key-white);
   border: 1px solid var(--key-edge);
   box-shadow: none;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--radius-key) var(--radius-key);
   margin: 0 1px;
   padding: 0 0 0.4rem;
   min-height: 0;
@@ -610,7 +967,7 @@ td {
   background: var(--key-black);
   border: 1px solid var(--key-black);
   box-shadow: none;
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 calc(var(--radius-key) * 0.75) calc(var(--radius-key) * 0.75);
   padding: 0 0 0.3rem;
   min-height: 0;
   color: var(--key-black-ink);
@@ -635,6 +992,40 @@ td {
 }
 .keys .black.miss {
   background: var(--bad);
+}
+/* A key shown as the right one carries a dot, a key played wrong a cross: shape, not only colour. */
+.keys .mark::before,
+.keys .miss::before {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  font-weight: var(--strong-weight);
+  line-height: 1;
+  color: var(--key-ink);
+}
+.keys .white.mark::before,
+.keys .white.miss::before {
+  top: 68%;
+}
+.keys .mark::before {
+  content: '●';
+}
+.keys .miss::before {
+  content: '✗';
+}
+/* A black key marked right or wrong is filled with --good or --bad. Both are made to be
+   read on the page, so the page's own colour is the one that is sure to show on them. */
+.keys .black.mark,
+.keys .black.miss {
+  color: var(--paper);
+}
+.keys .black.mark::before,
+.keys .black.miss::before {
+  color: var(--paper);
+  font-size: 0.85rem;
 }
 .keys .hint {
   opacity: 0.55;
@@ -671,7 +1062,8 @@ td {
   margin: 0 auto;
 }
 .demo {
-  background: var(--soft);
+  background: var(--note-bg);
+  border: var(--rule) solid var(--line);
   border-radius: var(--radius);
   padding: 0.8rem;
   margin-bottom: 0.8rem;
@@ -692,31 +1084,11 @@ canvas {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-.dots {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.dot {
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 50%;
-  background: var(--soft);
-  border: 1px solid var(--line);
-}
-.dot.on {
-  background: var(--good);
-  border-color: var(--good);
-}
-.dot.off {
-  background: var(--bad);
-  border-color: var(--bad);
-}
 .beat {
   width: 3.2rem;
   height: 3.2rem;
   border-radius: 50%;
-  background: var(--soft);
+  background: var(--track);
   border: 2px solid var(--line);
 }
 .beat.flash {
@@ -727,6 +1099,8 @@ canvas {
   width: min(100%, 24rem);
   min-height: 7rem;
   font-size: 1.3rem;
+  text-transform: none;
+  letter-spacing: normal;
   border-radius: var(--radius);
 }
 .bar-chart {
@@ -739,7 +1113,7 @@ canvas {
   flex: 1;
   background: var(--accent);
   min-height: 1px;
-  border-radius: 3px 3px 0 0;
+  border-radius: calc(var(--radius-ctl) * 0.4) calc(var(--radius-ctl) * 0.4) 0 0;
 }
 
 /* A strip that stays at the top of the screen while the page scrolls under it. */
@@ -780,10 +1154,11 @@ ul.left {
   width: 2.4rem;
   height: 2.4rem;
   border-radius: 50%;
-  background: var(--soft);
+  background: var(--track);
   border: 2px solid var(--line);
   display: grid;
   place-items: center;
+  font-family: var(--number-font);
   font-weight: 700;
   font-size: 1.1rem;
 }
@@ -798,7 +1173,7 @@ ul.left {
 .chip {
   min-width: 2.6rem;
   padding: 0.3rem 0.7rem;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
 }
 .chip.on {
   background: var(--accent);
@@ -814,6 +1189,8 @@ ul.left {
 }
 .tempo-row strong {
   min-width: 3rem;
+  font-family: var(--number-font);
+  font-weight: 700;
   font-size: 1.3rem;
 }
 .metro {
@@ -828,8 +1205,11 @@ ul.left {
   min-width: 12rem;
 }
 .metro-number strong {
+  font-family: var(--number-font);
+  font-weight: 700;
   font-size: 3rem;
   line-height: 1.1;
+  color: var(--number-ink);
 }
 .run-report {
   width: 100%;
@@ -860,10 +1240,10 @@ ul.left {
   position: relative;
   width: 100%;
   height: 1.3rem;
-  border: 1px solid var(--line);
-  border-radius: 5px;
+  border: 1px solid var(--edge);
+  border-radius: calc(var(--radius-ctl) * 0.6);
   background:
-    linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat,
+    linear-gradient(var(--edge), var(--edge)) center / 1px 100% no-repeat,
     var(--card);
 }
 .timing-dot {
@@ -875,20 +1255,27 @@ ul.left {
   background: var(--good);
   transform: translate(-50%, -50%);
 }
+/* A note that came far from the click: a ring and not a filled dot. */
 .timing-cell.far .timing-dot {
-  background: var(--warn);
+  background: transparent;
+  border: 2px solid var(--warn);
 }
-.timing-cell.wrong .timing-track,
+/* A wrong note: a square, and its letter below with a cross. A note left out: a dashed, empty box. */
+.timing-cell.wrong .timing-track {
+  border-color: var(--bad);
+}
 .timing-cell.missed .timing-track {
   border-color: var(--bad);
+  border-style: dashed;
 }
 .timing-cell.wrong .timing-dot {
   background: var(--bad);
+  border-radius: 0;
 }
 .timing-cell.wrong .timing-label,
 .timing-cell.missed .timing-label {
   color: var(--bad);
-  font-weight: 700;
+  font-weight: var(--strong-weight);
 }
 .timing-extra {
   position: absolute;
@@ -896,7 +1283,7 @@ ul.left {
   right: -0.3rem;
   font-size: 0.65rem;
   color: var(--bad);
-  font-weight: 700;
+  font-weight: var(--strong-weight);
 }
 details > summary {
   cursor: pointer;
@@ -914,10 +1301,13 @@ details > summary {
   fill: var(--ink);
 }
 
-/* Settings: choosing a look. Each sample carries its own look, so it shows true colours. */
+/*
+ * Settings: choosing a look. Each sample carries its own look, so it shows
+ * that look's true colours, typefaces and corners whatever the page is in.
+ */
 .themes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   gap: 0.6rem;
   margin-bottom: 0.7rem;
 }
@@ -927,18 +1317,31 @@ button.theme-choice {
   gap: 0.45rem;
   justify-content: stretch;
   justify-items: stretch;
+  align-content: start;
   text-align: left;
   padding: 0.6rem;
   min-height: 0;
+  font-family: var(--font-body);
+  font-size: var(--text);
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: none;
+  letter-spacing: normal;
   background: var(--paper);
   color: var(--ink);
   border: 2px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: none;
 }
 button.theme-choice[aria-checked='true'] {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent);
+}
+/* The chosen one is ticked as well as ringed. */
+button.theme-choice[aria-checked='true'] .theme-name::after {
+  content: ' ✓';
+  font-family: var(--font-body);
+  font-weight: 400;
 }
 .theme-sample {
   display: flex;
@@ -946,19 +1349,21 @@ button.theme-choice[aria-checked='true'] {
   gap: 0.4rem;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-ctl);
   padding: 0.45rem 0.5rem;
 }
 .theme-sample .sample-accent {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-radius: 6px;
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-radius: calc(var(--radius-ctl) * 0.75);
   padding: 0.05rem 0.5rem;
+  font-family: var(--font-display);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
 }
 .theme-sample .sample-good,
-.theme-sample .sample-bad {
+.theme-sample .sample-bad,
+.theme-sample .sample-mark {
   width: 0.8rem;
   height: 0.8rem;
   border-radius: 50%;
@@ -967,16 +1372,101 @@ button.theme-choice[aria-checked='true'] {
 .theme-sample .sample-bad {
   background: var(--bad);
 }
+.theme-sample .sample-mark {
+  background: var(--accent);
+}
 .theme-sample .sample-link {
   color: var(--link);
-  font-size: 0.85rem;
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-track);
   margin-left: auto;
 }
 .theme-choice .theme-name {
-  font-weight: 600;
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 .theme-choice .theme-blurb {
   color: var(--muted);
-  font-size: 0.82rem;
-  line-height: 1.3;
+  font-size: var(--text-small);
+  line-height: 1.35;
+}
+
+/*
+ * Folio and Nocturne only: arrangements that differ in more than type and
+ * shape. None of these reach inside a sample in the chooser.
+ */
+:is([data-theme='folio'], [data-theme='nocturne']) {
+  /* Home: the three places as small boxed labels, like the tabs of a ledger. */
+  .home .links {
+    gap: 0.5rem;
+  }
+  .home .links a {
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--line);
+    font-family: var(--font-label);
+    font-size: var(--label-size);
+    text-transform: uppercase;
+    letter-spacing: var(--label-track);
+    text-decoration: none;
+    color: var(--muted);
+  }
+  .home button.big {
+    padding: 1.25rem 2.6rem 1.25rem 2.9rem;
+    min-width: 15rem;
+  }
+  .topbar {
+    align-items: flex-end;
+  }
+  .back {
+    font-size: 1.1rem;
+    padding: 0.55rem 0.7rem;
+    margin-bottom: 0.15rem;
+  }
+  .card > h2:first-child {
+    margin-bottom: 0.55em;
+  }
+  .tile {
+    padding: 1.1rem 1.2rem 1.2rem;
+  }
+  .pill {
+    background: var(--paper);
+    border: 1px solid var(--line);
+  }
+  .pill.good,
+  .pill.bad,
+  .pill.warn {
+    border-color: transparent;
+  }
+  .drill .prompt {
+    font-size: 1rem;
+  }
+  th {
+    font-size: var(--label-size);
+    text-transform: uppercase;
+    letter-spacing: var(--label-track);
+    color: var(--muted);
+  }
+  @media (hover: hover) {
+    .home .links a:hover {
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+    .tile:not(.unbuilt):hover {
+      box-shadow: 0 6px 24px color-mix(in srgb, #000 9%, transparent);
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .tile:not(.unbuilt) {
+      transition:
+        box-shadow 0.2s ease,
+        transform 0.2s ease,
+        border-color 0.2s ease;
+    }
+    .tile:not(.unbuilt):hover {
+      transform: translateY(-2px);
+    }
+  }
 }

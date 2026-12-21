@@ -1,7 +1,8 @@
-import { APP_NAME, APP_VERSION, BUILD_COMMIT, BUILD_TIME } from '../app/brand';
+import { APP_NAME, APP_VERSION, BUILD_COMMIT, BUILD_TIME, SOURCE_URL } from '../app/brand';
 import { href } from '../app/router';
-import { ALL_PLACES } from '../screens/Explore';
+import { ALL_PLACES } from '../screens/Roadmap';
 import { isBuilt, registerScreen } from '../screens/registry';
+import { Title } from '../ui/Title';
 
 /** The limits of the app, said once and plainly. Later parts of the app add their own entries. */
 function AboutScreen() {
@@ -9,10 +10,10 @@ function AboutScreen() {
   return (
     <main class="page" data-testid="about">
       <div class="topbar">
-        <a class="back" href={href('explore')} aria-label="Back">
+        <a class="back" href={href('roadmap')} aria-label="Back">
           ←
         </a>
-        <h1>What this app can and cannot know</h1>
+        <Title text="What this app can and cannot know" />
       </div>
       <p>
         {APP_NAME} is a practice coach with a memory. It measures a few things exactly, estimates
@@ -159,6 +160,58 @@ function AboutScreen() {
         <p>
           The play-through a month after learning a song needs the month. Checking the review dates
           against your own forgetting needs weeks of your reviews.
+        </p>
+      </section>
+
+      <section class="card" data-testid="about-copy">
+        <h2>Whose copy this is</h2>
+        <p>
+          This is a personal copy of {APP_NAME}: one person put it on the web for their own
+          practice, and it can change or go away without notice. Nothing you do in it reaches them
+          or anyone else. Your practice record stays in this browser, and in the folder you choose
+          for it.
+        </p>
+        {SOURCE_URL && (
+          <p>
+            To have a copy that is yours and stays, publish one yourself. The code is kept at{' '}
+            <a
+              href={SOURCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="source-link"
+            >
+              {SOURCE_URL.replace(/^https?:\/\//, '')}
+            </a>
+            , and the page there says how, under “Your own copy”. It takes a free GitHub account and
+            a few minutes.
+          </p>
+        )}
+      </section>
+
+      <section class="card" data-testid="about-made-of">
+        <h2>What it is made of</h2>
+        <p>
+          Parts of {APP_NAME} were written by other people and shared for anyone to build on.{' '}
+          <a href="./licences/third-party.txt" target="_blank" rel="noopener">
+            The list of those parts
+          </a>{' '}
+          names each one with the licence it is shared under.
+        </p>
+        <p>
+          The Folio and Nocturne looks are set in three typefaces that come with the app, so no
+          other site is asked for them:{' '}
+          <a href="./licences/cormorant-garamond-OFL.txt" target="_blank" rel="noopener">
+            Cormorant Garamond
+          </a>
+          ,{' '}
+          <a href="./licences/playfair-display-OFL.txt" target="_blank" rel="noopener">
+            Playfair Display
+          </a>{' '}
+          and{' '}
+          <a href="./licences/dm-mono-OFL.txt" target="_blank" rel="noopener">
+            DM Mono
+          </a>
+          . Each name opens its licence, the SIL Open Font License.
         </p>
       </section>
 

@@ -18,14 +18,27 @@ function decode(part: string): string {
   }
 }
 
+/** Pages that were given a new address. An old link or bookmark still arrives. */
+const MOVED: Record<string, string> = { explore: 'roadmap' };
+
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decode);
-  return { name: parts[0] ?? '', args: parts.slice(1) };
+  const name = parts[0] ?? '';
+  return { name: MOVED[name] ?? name, args: parts.slice(1) };
 }
 
+/** Shows the new address in the address bar when the page was reached by an old one. */
+function showNewAddress(): void {
+  const old = /^#\/?([^/]*)/.exec(location.hash)?.[1] ?? '';
+  const now = MOVED[decode(old)];
+  if (now) history.replaceState(null, '', location.hash.replace(/^#\/?[^/]*/, `#/${now}`));
+}
+
+showNewAddress();
 export const route = signal<Route>(parse(location.hash));
 
 window.addEventListener('hashchange', () => {
+  showNewAddress();
   route.value = parse(location.hash);
   window.scrollTo(0, 0);
 });

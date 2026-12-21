@@ -23,6 +23,71 @@ type TuneObject = {
 };
 
 const MARKS = ['n-current', 'n-done', 'n-dim', 'n-wrong'] as const;
+const SVG = 'http://www.w3.org/2000/svg';
+
+/**
+ * Draws a shape beside each marked note, so that the mark does not rest on
+ * colour alone: a pointer under the note to play now, a cross over a note
+ * played wrong. The shapes are drawn inside the drawing itself, in its own
+ * units, so they stay with their notes when the page resizes the drawing.
+ */
+function drawCues(host: HTMLElement, current: Element[][], wrong: Element[][]): void {
+  const svg = host.querySelector('svg');
+  if (!svg) return;
+  svg.querySelector('.n-cues')?.remove();
+  if (current.length === 0 && wrong.length === 0) return;
+  const layer = document.createElementNS(SVG, 'g');
+  layer.setAttribute('class', 'n-cues');
+  layer.setAttribute('aria-hidden', 'true');
+  svg.append(layer);
+  // From where things are on the screen back to the drawing's own units.
+  const toDrawing = layer.getScreenCTM()?.inverse();
+  if (!toDrawing) return;
+  const boxOf = (nodes: Element[]) => {
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const node of nodes) {
+      const r = node.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const a = new DOMPoint(r.left, r.top).matrixTransform(toDrawing);
+      const b = new DOMPoint(r.right, r.bottom).matrixTransform(toDrawing);
+      left = Math.min(left, a.x, b.x);
+      right = Math.max(right, a.x, b.x);
+      top = Math.min(top, a.y, b.y);
+      bottom = Math.max(bottom, a.y, b.y);
+    }
+    return Number.isFinite(left)
+      ? { x: (left + right) / 2, top, bottom, width: right - left }
+      : null;
+  };
+  const add = (kind: string, d: string) => {
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('class', kind);
+    path.setAttribute('d', d);
+    layer.append(path);
+  };
+  const n = (v: number) => v.toFixed(1);
+  for (const nodes of current) {
+    const box = boxOf(nodes);
+    if (!box) continue;
+    // As wide as the note's own head, so that it is seen at a glance and not searched for.
+    const half = Math.min(9, Math.max(5, box.width * 0.55));
+    const y = box.bottom + 3;
+    add(
+      'n-cue-current',
+      `M${n(box.x)} ${n(y)}L${n(box.x + half)} ${n(y + half * 1.5)}L${n(box.x - half)} ${n(y + half * 1.5)}Z`,
+    );
+  }
+  for (const nodes of wrong) {
+    const box = boxOf(nodes);
+    if (!box) continue;
+    const arm = Math.min(7, Math.max(4, box.width * 0.45));
+    const y = box.top - arm - 3;
+    add(
+      'n-cue-wrong',
+      `M${n(box.x - arm)} ${n(y - arm)}L${n(box.x + arm)} ${n(y + arm)}M${n(box.x + arm)} ${n(y - arm)}L${n(box.x - arm)} ${n(y + arm)}`,
+    );
+  }
+}
 
 /** Width of staff, in the library's own units, that reads comfortably at a given scale. */
 function staffWidthFor(boxWidth: number, scale: number): number {
@@ -58,7 +123,8 @@ export function Notation(props: NotationProps) {
         staffwidth: props.single ? 130 : staffWidthFor(width, scale),
         scale,
         paddingtop: 6,
-        paddingbottom: 6,
+        // Room under the lowest note for the pointer that marks the note to play.
+        paddingbottom: props.single ? 6 : 20,
         paddingleft: 4,
         paddingright: 4,
         selectTypes: false,
@@ -80,16 +146,21 @@ export function Notation(props: NotationProps) {
     if (!el) return;
     for (const mark of MARKS)
       el.querySelectorAll(`.${mark}`).forEach((node) => node.classList.remove(mark));
-    const apply = (chars: readonly number[] | undefined, mark: string) => {
+    const apply = (chars: readonly number[] | undefined, mark: string): Element[][] => {
+      const marked: Element[][] = [];
       for (const char of chars ?? []) {
         const found = tune.current?.getElementFromChar?.(char);
-        for (const node of found?.abselem?.elemset ?? []) node.classList.add(mark);
+        const nodes = found?.abselem?.elemset ?? [];
+        for (const node of nodes) node.classList.add(mark);
+        if (nodes.length > 0) marked.push(nodes);
       }
+      return marked;
     };
     apply(props.dim, 'n-dim');
     apply(props.done, 'n-done');
-    apply(props.current, 'n-current');
-    apply(props.wrong, 'n-wrong');
+    const current = apply(props.current, 'n-current');
+    const wrong = apply(props.wrong, 'n-wrong');
+    drawCues(el, current, wrong);
     const box = el.parentElement;
     const mark = props.follow && box ? el.querySelector('.n-current') : null;
     if (box && mark) {

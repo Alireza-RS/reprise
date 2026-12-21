@@ -1,5 +1,6 @@
 import { href } from '../app/router';
 import { isBuilt } from './registry';
+import { Stressed, Title } from '../ui/Title';
 
 interface Place {
   path: string;
@@ -122,16 +123,16 @@ const GROUPS: { title: string; places: Place[] }[] = [
 
 export const ALL_PLACES: Place[] = GROUPS.flatMap((g) => g.places);
 
-/** Every part of the app on one page. Nothing is locked. */
-export function ExploreScreen() {
+/** Every part of the app on one page: what is built and what is still to come. Nothing is locked. */
+export function RoadmapScreen() {
   const unbuilt = ALL_PLACES.filter((p) => !isBuilt(p.path)).length;
   return (
-    <main class="page wide" data-testid="explore">
+    <main class="page wide" data-testid="roadmap">
       <div class="topbar">
         <a class="back" href={href('')} aria-label="Back to the start">
           ←
         </a>
-        <h1>Everything</h1>
+        <Title text="Roadmap" />
       </div>
       <p class="muted">
         The Start button is the recommended path: it works through one song and brings each skill
@@ -143,32 +144,44 @@ export function ExploreScreen() {
           parts are here and tested; the {unbuilt} marked “Not built yet” are still to come.
         </p>
       )}
-      {GROUPS.map((group) => (
-        <section>
-          <h2>{group.title}</h2>
-          <div class="tiles" style={{ marginBottom: '1.2rem' }}>
-            {group.places.map((p) =>
-              isBuilt(p.path) ? (
-                <a
-                  class="tile"
-                  href={href(p.path)}
-                  data-testid={`place-${p.path}`}
-                  data-built="yes"
-                >
-                  <strong>{p.title}</strong>
-                  <span class="small muted">{p.text}</span>
-                </a>
-              ) : (
-                <div class="tile unbuilt" data-testid={`place-${p.path}`} data-built="no">
-                  <strong>{p.title}</strong>
-                  <span class="small muted">{p.text}</span>
-                  <span class="pill">Not built yet</span>
-                </div>
-              ),
-            )}
-          </div>
-        </section>
-      ))}
+      {GROUPS.map((group) => {
+        const here = group.places.filter((p) => isBuilt(p.path)).length;
+        return (
+          <section>
+            <h2 class="section-title">
+              <span>
+                <Stressed text={group.title} />
+              </span>
+              <span class="label">
+                {here === group.places.length
+                  ? `${here} here`
+                  : `${here} of ${group.places.length} here`}
+              </span>
+            </h2>
+            <div class="tiles" style={{ marginBottom: '1.2rem' }}>
+              {group.places.map((p) =>
+                isBuilt(p.path) ? (
+                  <a
+                    class="tile"
+                    href={href(p.path)}
+                    data-testid={`place-${p.path}`}
+                    data-built="yes"
+                  >
+                    <strong>{p.title}</strong>
+                    <span class="small muted">{p.text}</span>
+                  </a>
+                ) : (
+                  <div class="tile unbuilt" data-testid={`place-${p.path}`} data-built="no">
+                    <strong>{p.title}</strong>
+                    <span class="small muted">{p.text}</span>
+                    <span class="pill">Not built yet</span>
+                  </div>
+                ),
+              )}
+            </div>
+          </section>
+        );
+      })}
     </main>
   );
 }

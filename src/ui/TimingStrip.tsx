@@ -85,7 +85,8 @@ export function TimingStrip(props: { timeline: Timeline; match: MatchResult }) {
               )}
             </span>
             <span class="timing-label">
-              {w ? noteName(w.got, { octave: false }) : countLabel(inBar)}
+              {/* A wrong note shows what was played, with a cross: the colour is not the only sign. */}
+              {w ? `✗${noteName(w.got, { octave: false })}` : countLabel(inBar)}
             </span>
             {(extraAfter.get(i) ?? 0) > 0 && (
               <span class="timing-extra" title="A tap that belongs to no note">

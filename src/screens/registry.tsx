@@ -16,7 +16,7 @@ const CORE_SCREENS = [
   'song',
   'practise',
   'settings',
-  'explore',
+  'roadmap',
   'why',
 ];
 

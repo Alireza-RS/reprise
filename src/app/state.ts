@@ -61,8 +61,13 @@ export interface Prefs {
   micTaps: boolean;
   /** Keep the sound clip when measuring a record (off by default; measurements are always kept). */
   keepClips: boolean;
-  /** The look of the app: one of the ids in app/theme. */
-  theme: string;
+  /**
+   * The look of the app: one of the ids in app/looks. (Records made before the
+   * Folio look hold an older choice under "theme". It is left where it is and
+   * not read: nothing could tell a look that was chosen from the one the app
+   * merely started in, so everyone begins in the new starting look once.)
+   */
+  look: string;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -77,7 +82,7 @@ export const DEFAULT_PREFS: Prefs = {
   clickVolume: 0.5,
   micTaps: false,
   keepClips: false,
-  theme: DEFAULT_LOOK,
+  look: DEFAULT_LOOK,
 };
 
 /**

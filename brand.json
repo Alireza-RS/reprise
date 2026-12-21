@@ -3,6 +3,7 @@
   "shortName": "Reprise",
   "tagline": "Practice that comes back just before you would forget it.",
   "description": "A practice coach with a memory. Read, play, sing and listen, with every skill brought back just before you would forget it.",
-  "themeColor": "#1c1c1c",
-  "backgroundColor": "#1c1c1c"
+  "themeColor": "#f5f0e8",
+  "backgroundColor": "#f5f0e8",
+  "source": "https://github.com/Alireza-RS/reprise"
 }

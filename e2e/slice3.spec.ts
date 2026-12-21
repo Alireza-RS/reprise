@@ -72,6 +72,30 @@ async function report(page: Page) {
   };
 }
 
+/** How each note of the result is drawn, read from the browser: the shapes, which do not depend on the colours. */
+function stripShapes(
+  page: Page,
+): Promise<{ state: string; dot: string; track: string; label: string }[]> {
+  return page.locator('[data-testid="timing-strip"] .timing-cell').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const dot = cell.querySelector('.timing-dot');
+      const style = dot ? getComputedStyle(dot) : null;
+      return {
+        state: cell.getAttribute('data-state') ?? '',
+        dot: !style
+          ? 'none'
+          : parseFloat(style.borderTopLeftRadius) === 0
+            ? 'square'
+            : style.backgroundColor === 'rgba(0, 0, 0, 0)'
+              ? 'ring'
+              : 'round',
+        track: getComputedStyle(cell.querySelector('.timing-track')!).borderTopStyle,
+        label: cell.querySelector('.timing-label')!.textContent ?? '',
+      };
+    }),
+  );
+}
+
 /** Leaves the result of a practice round and starts the same skill again. */
 async function again(page: Page): Promise<void> {
   await page.getByTestId('next').click();
@@ -583,6 +607,16 @@ test('on the on-screen keys: wrong notes are named, logged against the note, and
     total: 6,
   });
   await expect(page.getByTestId('outcome')).toContainText('4 of 6 in time at 60');
+  // Shape, not only colour: a wrong note is a square, with a cross before the letter that was played.
+  let shapes = await stripShapes(page);
+  expect(shapes.map((s) => s.state)).toEqual(['hit', 'wrong', 'hit', 'hit', 'wrong', 'hit']);
+  for (const cell of shapes)
+    expect(cell).toMatchObject(
+      cell.state === 'wrong'
+        ? { dot: 'square', track: 'solid', label: '✗F' }
+        : { dot: 'round', track: 'solid' },
+    );
+  expect(shapes.filter((s) => s.state === 'hit').some((s) => s.label.startsWith('✗'))).toBe(false);
   await page.getByTestId('next').click();
   // The log is written before the result card shows, so wait for the card before reading it.
   await expect(page.getByTestId('practise-result')).toBeVisible();
@@ -613,6 +647,12 @@ test('on the on-screen keys: wrong notes are named, logged against the note, and
   await perform(page, 'drill-play-time', [{ at: timeline.onsets[0]!.ms, kind: 'key', midi: 60 }]);
   await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
   expect(await report(page)).toMatchObject({ hits: 1, missed: 5 });
+  // A note left out is an empty box with a dashed edge.
+  shapes = await stripShapes(page);
+  expect(shapes.map((s) => [s.state, s.dot, s.track])).toEqual([
+    ['hit', 'round', 'solid'],
+    ...Array.from({ length: 5 }, () => ['missed', 'none', 'dashed']),
+  ]);
   await page.getByTestId('next').click();
 
   // After two misses in a row the offer drops below the lowest step: 85 per cent of 60, to the nearest four.
@@ -865,10 +905,10 @@ test('left-hand chords over the cable: fingered, single finger, or from the back
   expect(attempts[3]!.data).toMatchObject({ total: 14, wrong: 2 });
 });
 
-test('the Time page is reached from the list of everything, and the page of limits says what was and was not proven', async ({
+test('the Time page is reached from the roadmap, and the page of limits says what was and was not proven', async ({
   page,
 }) => {
-  await page.goto('./#/explore');
+  await page.goto('./#/roadmap');
   await page.getByTestId('place-time').click();
   await expect(page.getByTestId('time')).toBeVisible();
   await expect(page.getByTestId('fair-marks')).toContainText('not a measurement of the device');

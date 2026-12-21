@@ -4,6 +4,7 @@ import { catalog, learner, recordAttempt } from '../app/state';
 import { LESSONS, lessonById } from '../content/lessons';
 import { Why } from '../drills/Why';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
+import { Title } from '../ui/Title';
 
 /** The list of lessons, in an order where each comes after what it builds on. */
 export function WhyListScreen() {
@@ -11,10 +12,10 @@ export function WhyListScreen() {
   return (
     <main class="page" data-testid="why-list">
       <div class="topbar">
-        <a class="back" href={href('explore')} aria-label="Back">
+        <a class="back" href={href('roadmap')} aria-label="Back">
           ←
         </a>
-        <h1>Why it works</h1>
+        <Title text="Why it works" />
       </div>
       <p class="muted">
         Each lesson explains one idea from the ground up, lets you hear it, and asks one question.
@@ -68,7 +69,7 @@ export function WhyScreen(props: { lessonId: string }) {
         <a class="back" href={href('why')} aria-label="Back to the lessons">
           ←
         </a>
-        <h1>Why it works</h1>
+        <Title text="Why it works" />
       </div>
       {answered ? (
         <div class="card">

@@ -506,3 +506,122 @@ Three changes that came from using the published app.
   (several entries, all before Version 1). The cases after Version 1 are
   tested against the stand-in.
 
+
+
+## The Folio look, shapes beside colours, the Roadmap, and a copy of one's own (21 December 2026)
+
+Four changes that came from using the published app.
+
+**What was added and checked**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | 314 of 314 pass (10 new, all for the looks and their typefaces) |
+| Browser tests | 55 of 55 pass (5 new, and two earlier ones extended) |
+
+- **A new starting look, Folio, and its dark sibling, Nocturne.** Folio is
+  set like a printed page: cream paper, dark ink, gold, hairline rules,
+  square corners, a light book face for titles with the last word in italic,
+  a heavier one for headings and figures, and a typewriter face for text and
+  small capital labels. The five earlier looks stay in the chooser and keep
+  the device's own typeface and rounded shapes. A look is now two things,
+  colours and a family of type and shape, and the unit tests require every
+  look to define the same full set of names (more than 60) and every name a
+  screen uses to exist.
+- **Measured, not judged by eye.** The gold of the design is 2.58 to 1
+  against the paper, too faint to read or to carry meaning, so it is kept
+  for decoration only; gold that is text or a sign is a darker gold (3.3 to
+  1 as a shape, 5.7 to 1 as a link). The quiet text colour of the design was
+  4.38 to 1 and was darkened to 5.75. The same checks as before run on all
+  seven looks, with four new ones: the main button against the page and a
+  panel, the stressed word of a title, and the mark on a black key.
+- **The typefaces come with the app.** Three families, ten files, about a
+  quarter of a megabyte, Latin and extended Latin only. The browser test
+  loads each family and reads its state from the browser, checks that every
+  request of the visit went to the app's own address, then cuts the
+  connection, reloads, and finds all three still loaded and their licence
+  texts still readable. A unit test forbids a web address in the font rules
+  and a faked bold (the typewriter face has no bold of its own).
+- **Records made before this look.** The earlier choice was stored under
+  another name and named a look from a different set, and nothing could tell
+  a look that was chosen from the one the app merely started in. So everyone
+  opens in Folio once, and the choice made after that stays. The browser
+  test rewrites a stored record into the old form, reopens the app, finds
+  Folio, finds the session length untouched, chooses another look, reopens,
+  and finds that one.
+- **A shape beside every colour that means right or wrong.** A tick on the
+  right answer and a cross on the one picked wrongly; the same sign opening
+  the verdict; a dot on the key that was meant and a cross on the key that
+  was played; a pointer under the note to play, as wide as the note's head;
+  on a run's result a ring for a note far from the click, a square for a
+  wrong note with a cross before its letter, a dashed empty box for a note
+  left out; a tick beside the chosen look. The browser tests read each sign
+  from the browser on four screens, find the pointer under the note and see
+  it move on, and read the shapes of a result with two wrong notes and of
+  one with five notes left out. The result text of "find the note" no longer
+  says "shown in green".
+- **The page of parts is called Roadmap.** Its old address still arrives,
+  from a bookmark and from inside the open app, the address bar then shows
+  the new one, and Back does not loop between the two.
+- **Whose copy this is.** A visitor with no practice here is told on the
+  first screen that this is a personal copy, with a link to how to have
+  their own; once there is practice the line is gone. The About page says
+  the same, links to the code, and to the licences. Search engines are asked
+  to leave the page out.
+- **A list of other people's work, made by the build.** Every package whose
+  code ends up in the app is listed with its version and its licence text
+  (14 packages). The browser test checks that everything the app asks for by
+  name, and everything the service worker names itself as built from, is on
+  the list under a licence that allows it.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* The choice
+   of look is part of the practice record, so the record folder carries it:
+   the browser test saves to a folder, empties the browser's storage, finds
+   the starting look, restores, and finds the chosen look again. A copy of
+   the choice is also kept under the app's own name in the page's quick
+   storage, only so that the page can be drawn in the right look before the
+   record has loaded. Nothing else here stores anything. One older item does
+   not yet follow the rule: the free metronome's last tempo is kept in the
+   page's quick storage and not in the record.
+2. *How does the learner's own material get in, and get corrected?* Nothing
+   here takes in material. That is the next piece of work.
+3. *Does every colour come from the list, and does every state have a sign
+   other than colour?* Yes for the first: the unit tests fail on a name no
+   look defines. For the second, every use of the right, wrong and take-care
+   colours was gone through: each now has a shape or words beside it (the
+   list above; coloured labels all carry words). Notes already played are
+   told from notes to come by their place before the pointer.
+
+**Checked that the tests can fail**
+
+Twenty-two faults were put in one at a time, and each was caught by the test
+named for it: the mark on a black key drawn in the wrong colour; the
+design's own, fainter quiet text put back; a tick removed; the dashed box
+removed; a typeface fetched from another site; a faked bold allowed; a
+colour of the dark sibling set too dark; the starting look changed; the old
+quick copy left behind; the old choice read after all; the typefaces left
+out of the files kept for use without a connection; the cross on a key
+removed; the pointer not drawn; the verdict always a tick; the look not put
+on before the app starts; the old address forgotten; the address bar left
+on the old address; a package left off the list; the line for visitors
+shown to everyone; the request to search engines removed; a wrong note
+drawn round. A licence taken off the allowed list stops the build itself.
+
+**Not proven here**
+
+- Whether the look pleases is a matter of taste. Contrast is measured;
+  colour-blind viewing was not simulated.
+- The typefaces were drawn by Chromium on Linux only. How Windows, Android
+  or Safari smooth them was not seen.
+- Two signs are checked only by reading the stylesheet, because no test run
+  produces them: the ring for a note far from the click, and the mark on a
+  black key (no exercise that comes with the app marks a black key yet).
+  The cross over a wrong note in the printed notes is drawn by code that no
+  screen calls yet.
+- The steps in the README for making one's own copy were written from
+  GitHub's documentation. They were not run in a second account.
+- Asking search engines to leave the page out does not remove a page they
+  have already listed, and not every crawler honours the request.

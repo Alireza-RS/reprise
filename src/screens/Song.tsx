@@ -9,6 +9,7 @@ import { performVoice, ticksToSeconds } from '../engine/score/score';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { Notation } from '../ui/Notation';
 import { isBuilt } from './registry';
+import { Title } from '../ui/Title';
 
 function Status(props: { skill: string }) {
   const model = learner();
@@ -76,7 +77,7 @@ export function SongScreen(props: { songId: string }) {
         <a class="back" href={href('songs')} aria-label="Back to the songs">
           ←
         </a>
-        <h1>{song.title}</h1>
+        <Title text={song.title} />
       </div>
       <p class="muted small">
         {song.purpose ? `${song.purpose} ` : ''}
@@ -203,7 +204,7 @@ export function SongScreen(props: { songId: string }) {
               </span>
               <button
                 type="button"
-                class="wrong"
+                class="danger"
                 data-testid="confirm-remove"
                 onClick={async () => {
                   await removeSong(song.id);

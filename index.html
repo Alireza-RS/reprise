@@ -1,10 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="folio">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#1c1c1c" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f5f0e8" />
+    <!-- A personal copy: search engines are asked to leave it out. Remove this line if yours should be found. -->
+    <meta name="robots" content="noindex" />
     <meta
       name="description"
       content="A practice coach with a memory. Read, play, sing and listen, with every skill brought back just before you would forget it."
@@ -14,10 +16,11 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>Reprise</title>
     <script>
-      // The look chosen last time goes on before anything is drawn, so the page
-      // does not flash in other colours while the practice record loads.
+      // The page starts in the look named on the first line of this file. If
+      // another was chosen last time it goes on here, before anything is drawn,
+      // so the page does not flash in other colours while the practice record loads.
       try {
-        var look = localStorage.getItem('reprise.theme');
+        var look = localStorage.getItem('reprise.look');
         if (look) document.documentElement.setAttribute('data-theme', look);
       } catch (e) {}
     </script>

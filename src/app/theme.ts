@@ -1,13 +1,9 @@
 import { effect } from '@preact/signals';
-import { lookOf } from './looks';
+import { LOOK_KEY, lookOf } from './looks';
 import { booted, prefs } from './state';
 
-/**
- * Where the choice is repeated so the page can put it on before anything is
- * drawn (index.html reads this key). The practice record holds the choice
- * itself; this copy only spares a flash of the wrong colours while it loads.
- */
-export const LOOK_KEY = 'reprise.theme';
+/** The key an earlier version used. Its looks were a different set, so the value is not carried over. */
+const OLD_LOOK_KEY = 'reprise.theme';
 
 function setMeta(name: string, content: string): void {
   let meta = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
@@ -19,7 +15,7 @@ function setMeta(name: string, content: string): void {
   meta.content = content;
 }
 
-/** Puts a look on the page: its colours, the browser's own bars and controls, and the quick copy. */
+/** Puts a look on the page: its colours and type, the browser's own bars and controls, and the quick copy. */
 export function applyLook(id: unknown): void {
   const look = lookOf(id);
   const root = document.documentElement;
@@ -30,6 +26,7 @@ export function applyLook(id: unknown): void {
   if (paper) setMeta('theme-color', paper);
   try {
     if (localStorage.getItem(LOOK_KEY) !== look.id) localStorage.setItem(LOOK_KEY, look.id);
+    localStorage.removeItem(OLD_LOOK_KEY);
   } catch {
     // No local storage: the look is still applied once the record has loaded.
   }
@@ -38,6 +35,6 @@ export function applyLook(id: unknown): void {
 /** Keeps the page in the look the record names, from the moment the record is open. */
 export function watchLook(): void {
   effect(() => {
-    if (booted.value === 'ready') applyLook(prefs.value.theme);
+    if (booted.value === 'ready') applyLook(prefs.value.look);
   });
 }

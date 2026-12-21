@@ -8,7 +8,7 @@ import { boot, bootError, booted } from './app/state';
 import { watchLook } from './app/theme';
 import { initVault } from './app/vault';
 import { midiPermission, startMidi } from './midi/midi';
-import { ALL_PLACES, ExploreScreen } from './screens/Explore';
+import { ALL_PLACES, RoadmapScreen } from './screens/Roadmap';
 import { HomeScreen } from './screens/Home';
 import { PractiseScreen } from './screens/Practise';
 import { SCREENS } from './screens/registry';
@@ -19,7 +19,9 @@ import { SongScreen } from './screens/Song';
 import { SongsScreen } from './screens/Songs';
 import { WhyListScreen, WhyScreen } from './screens/WhyScreens';
 import { Logo } from './ui/Logo';
+import { Title } from './ui/Title';
 import './features';
+import './styles/fonts.css';
 import './styles/base.css';
 
 function Missing({ name }: { name: string }) {
@@ -27,7 +29,7 @@ function Missing({ name }: { name: string }) {
   const planned = ALL_PLACES.find((p) => p.path === name);
   return (
     <main class="page" data-testid="missing" data-planned={planned ? 'yes' : 'no'}>
-      <h1>{planned ? `${planned.title}: not built yet` : 'Nothing here'}</h1>
+      <Title text={planned ? `${planned.title}: not built yet` : 'Nothing here'} />
       <p>
         {planned
           ? 'This part of the app is planned and has not been built yet.'
@@ -37,8 +39,8 @@ function Missing({ name }: { name: string }) {
         <a class="button primary" href={href('')}>
           Home
         </a>
-        <a class="button" href={href('explore')}>
-          Everything that is here
+        <a class="button" href={href('roadmap')}>
+          Roadmap
         </a>
       </div>
     </main>
@@ -62,8 +64,8 @@ function Screen(): ComponentChildren {
       return <PractiseScreen key={args[0]} skillId={args[0] ?? ''} />;
     case 'settings':
       return <SettingsScreen />;
-    case 'explore':
-      return <ExploreScreen />;
+    case 'roadmap':
+      return <RoadmapScreen />;
     case 'why':
       return args[0] ? <WhyScreen key={args[0]} lessonId={args[0]} /> : <WhyListScreen />;
     default: {
@@ -93,7 +95,7 @@ function App() {
     );
   }
   // Notices wait for a calm screen: nothing pops up over a drill.
-  const calm = ['', 'explore', 'settings', 'about'].includes(route.value.name);
+  const calm = ['', 'roadmap', 'settings', 'about'].includes(route.value.name);
   return (
     <>
       <Screen />

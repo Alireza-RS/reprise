@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 test('the app opens from a sub-path with no errors', async ({ page }) => {
@@ -70,8 +71,13 @@ test('only parts that exist are offered, parts still to come say so, and no link
   page,
 }) => {
   test.setTimeout(120_000);
-  await page.goto('./#/explore');
-  await expect(page.getByTestId('explore')).toBeVisible();
+  // The page of parts is called the roadmap, and Home's link to it says so.
+  await page.goto('./');
+  await expect(page.getByTestId('link-roadmap')).toHaveText('Roadmap');
+  await page.getByTestId('link-roadmap').click();
+  await expect(page.getByTestId('roadmap')).toBeVisible();
+  await expect(page.getByTestId('roadmap').locator('h1')).toHaveText('Roadmap');
+  expect(new URL(page.url()).hash).toBe('#/roadmap');
   const tiles = await page.locator('[data-testid^="place-"]').evaluateAll((els) =>
     els.map((el) => ({
       id: el.getAttribute('data-testid')!.slice('place-'.length),
@@ -103,7 +109,7 @@ test('only parts that exist are offered, parts still to come say so, and no link
 
   // Follow every link inside the app, two steps out from the main pages: none may end on the "missing" page.
   const seen = new Set<string>();
-  let frontier = ['', 'explore', 'songs', 'song/stepping-stones', 'about', 'settings', 'setup'];
+  let frontier = ['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'settings', 'setup'];
   for (let depth = 0; depth < 3; depth += 1) {
     const next: string[] = [];
     for (const path of frontier) {
@@ -121,4 +127,102 @@ test('only parts that exist are offered, parts still to come say so, and no link
     frontier = [...new Set(next)].filter((p) => !seen.has(p));
   }
   expect(seen.size).toBeGreaterThan(20);
+});
+
+test('the address the roadmap had before still arrives, and the address bar then shows the new one', async ({
+  page,
+}) => {
+  // Opened cold on the old address, as from a bookmark.
+  await page.goto('./#/explore');
+  await expect(page.getByTestId('roadmap')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#/roadmap');
+  // Reached while the app is already open, as from a link written before the move.
+  await page.goto('./#/settings');
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = '#/explore';
+  });
+  await expect(page.getByTestId('roadmap')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#/roadmap');
+  // Back leads to where the learner was, not into a loop between the two addresses.
+  await page.goBack();
+  await expect(page.getByTestId('settings')).toBeVisible();
+});
+
+test('the app says whose copy it is, where its code is kept, and whose work it is built on', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.goto('./');
+  // Someone who has not practised here is told that this is a personal copy, and how to have their own.
+  await expect(page.getByTestId('own-copy-line')).toContainText('personal copy');
+  await page.getByTestId('own-copy-line').getByRole('link').click();
+  await expect(page.getByTestId('about-copy')).toContainText('Your own copy');
+  await expect(page.getByTestId('source-link')).toHaveAttribute(
+    'href',
+    /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/,
+  );
+  // Search engines are asked to leave a personal copy out.
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+
+  // The list of other people's work: every package the app is built from, each with a licence that lets it be.
+  const made = page.getByTestId('about-made-of');
+  const links = await made
+    .locator('a')
+    .evaluateAll((list) => list.map((a) => a.getAttribute('href')!));
+  expect(links).toEqual([
+    './licences/third-party.txt',
+    './licences/cormorant-garamond-OFL.txt',
+    './licences/playfair-display-OFL.txt',
+    './licences/dm-mono-OFL.txt',
+  ]);
+  for (const link of links) {
+    const res = await request.get(new URL(link, baseURL).toString());
+    expect(res.ok(), link).toBe(true);
+    expect((await res.text()).length, link).toBeGreaterThan(1000);
+  }
+  const list = await (
+    await request.get(new URL('licences/third-party.txt', baseURL).toString())
+  ).text();
+  const listed = new Map(
+    [...list.matchAll(/^(@?[\w./-]+) (\d+\.\d+\.\d+\S*)\nLicence: (.+)$/gm)].map((m) => [
+      m[1]!,
+      m[3]!,
+    ]),
+  );
+  // What the app's own code asks for by name.
+  const wanted = Object.keys(
+    (JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> })
+      .dependencies,
+  );
+  // What the service worker is put together from: it carries the names itself.
+  const worker = readdirSync('dist')
+    .filter((name) => /^(sw|workbox-[\w-]+)\.js$/.test(name))
+    .map((name) => readFileSync(`dist/${name}`, 'utf8'))
+    .join('\n');
+  const inWorker = [...new Set([...worker.matchAll(/workbox:([a-z-]+):/g)].map((m) => m[1]!))];
+  expect(inWorker.length).toBeGreaterThan(2);
+  for (const name of [...wanted, ...inWorker.map((part) => `workbox-${part}`)])
+    expect([name, listed.has(name)]).toEqual([name, true]);
+  for (const [name, licence] of listed)
+    expect([name, licence]).toEqual([
+      name,
+      expect.stringMatching(/^(MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|0BSD)$/),
+    ]);
+  // Each entry carries the text of its licence, not only its name.
+  expect(list.match(/Permission is hereby granted, free of charge/g)!.length).toBeGreaterThan(8);
+  expect(list).toContain('Apache License');
+
+  // Once there is practice here, the line for visitors is gone: the copy's owner is not told it daily.
+  await page.goto('./#/practise/reading.treble.60');
+  const tryIt = page.getByTestId('try-it');
+  await expect(page.getByTestId('drill-name-note')).toBeVisible();
+  if (await tryIt.isVisible().catch(() => false)) await tryIt.click();
+  await page.getByTestId('answer-C').click();
+  await page.getByTestId('next').click();
+  await expect(page.getByTestId('practise-result')).toBeVisible();
+  await page.goto('./');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await expect(page.getByTestId('own-copy-line')).toHaveCount(0);
 });

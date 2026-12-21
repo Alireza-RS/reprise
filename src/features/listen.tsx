@@ -27,6 +27,7 @@ import { songSlug, vinylKey, type PackVinylTrack } from '../engine/songs/library
 import { notes } from '../input/hub';
 import { registerScreen } from '../screens/registry';
 import { Keyboard } from '../ui/Keyboard';
+import { Title } from '../ui/Title';
 
 const SURENESS = ['a coin toss', 'leaning', 'fairly sure', 'sure', 'certain'] as const;
 
@@ -78,10 +79,10 @@ function ListenIndex() {
   return (
     <main class="page" data-testid="listen">
       <div class="topbar">
-        <a class="back" href={href('explore')} aria-label="Back">
+        <a class="back" href={href('roadmap')} aria-label="Back">
           ←
         </a>
-        <h1>Listening lab</h1>
+        <Title text="Listening lab" />
       </div>
       <p>
         Put a record on, or a track on another device, and press Start as the song begins. Fifteen
@@ -405,7 +406,7 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
         <a class="back" href={href('listen')} aria-label="Back to the Listening lab">
           ←
         </a>
-        <h1>{info.title}</h1>
+        <Title text={info.title} />
       </div>
       <p class="muted small">
         {info.artist}
