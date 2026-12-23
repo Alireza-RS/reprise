@@ -222,7 +222,7 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
       <Keyboard
         low={range.low}
         high={range.high}
-        hints={prefs.value.keyHints}
+        hints={prefs.value.keyLetters}
         missed={slip && !finished ? slip.got : null}
         computerKeys={!finished}
       />

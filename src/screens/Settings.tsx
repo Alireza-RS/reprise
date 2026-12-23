@@ -224,11 +224,17 @@ export function SettingsScreen() {
         <label>
           <input
             type="checkbox"
-            checked={prefs.value.keyHints}
-            onChange={(e) => void savePrefs({ keyHints: (e.target as HTMLInputElement).checked })}
+            checked={prefs.value.keyLetters}
+            data-testid="key-letters"
+            onChange={(e) => void savePrefs({ keyLetters: (e.target as HTMLInputElement).checked })}
           />
-          Show which computer key plays each on-screen key
+          Print the computer’s letters on the on-screen keys
         </label>
+        <p class="small muted">
+          A computer keyboard can play them too: A S D F G and on for the white keys, W E T Y U for
+          the black ones. Those letters are not the names of the notes, so they stay hidden unless
+          you want them.
+        </p>
       </section>
 
       <OpeningCard />

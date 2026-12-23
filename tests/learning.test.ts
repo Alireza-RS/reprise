@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { LESSONS } from '../src/content/lessons';
+import { lessonById } from '../src/content/lessons';
+import { nextPart } from '../src/content/lessons/parts';
 import { RHYTHM_SETS, rhythmAbc } from '../src/content/rhythms';
 import { BUILT_IN_TUNES } from '../src/content/tunes';
 import { createScheduler, learnerDay, type Scheduler } from '../src/engine/schedule/scheduler';
@@ -110,33 +111,6 @@ describe('content', () => {
           expect(bar.lengthTicks, `${set.id}: ${pattern}`).toBe(bar.nominalTicks);
       }
     }
-  });
-
-  it('every lesson has one right answer and builds only on lessons that exist', () => {
-    const ids = new Set(LESSONS.map((l) => l.id));
-    expect(ids.size).toBe(LESSONS.length);
-    for (const lesson of LESSONS) {
-      expect(lesson.paragraphs.length).toBeGreaterThan(0);
-      expect(lesson.question.options.length).toBeGreaterThanOrEqual(3);
-      expect(lesson.question.answer).toBeGreaterThanOrEqual(0);
-      expect(lesson.question.answer).toBeLessThan(lesson.question.options.length);
-      expect(new Set(lesson.question.options).size).toBe(lesson.question.options.length);
-      for (const b of lesson.builds) expect(ids.has(b), `${lesson.id} builds on ${b}`).toBe(true);
-    }
-  });
-
-  it('the numbers quoted in the lessons are right', () => {
-    const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
-    expect(hz(60)).toBeCloseTo(261.63, 1); // "middle C is about 262"
-    expect(hz(72)).toBeCloseTo(523.25, 1); // "about 523"
-    expect(2 ** (1 / 12)).toBeCloseTo(1.0595, 4);
-    expect(2 ** (2 / 12)).toBeCloseTo(1.12, 2);
-    expect(2 ** (7 / 12)).toBeCloseTo(1.5, 2); // a fifth is close to 3 to 2
-    expect(60 / 116).toBeCloseTo(0.52, 2);
-    expect(3.4 / 343).toBeCloseTo(0.01, 3);
-    expect([40, 45, 50, 55, 59, 64].map((m, i, a) => (i ? m - a[i - 1]! : 0))).toEqual([
-      0, 5, 5, 5, 4, 5,
-    ]);
   });
 });
 
@@ -613,5 +587,145 @@ describe('session planner', () => {
     l.apply(attempt('reading.treble.62', false, T0 + 2));
     expect(easyWin({ learner: l, catalog, now, can: canNoMic })).toBe('reading.treble.60');
     expect(easyWin({ learner: l, catalog, now, can: canNoMic }, ['reading.treble.60'])).toBeNull();
+  });
+});
+
+describe('lessons, in the record and in a session', () => {
+  const now = new Date(T0);
+  function event(type: string, data: Record<string, unknown>, t: number): EventRecord {
+    counter += 1;
+    return { id: `e${counter}`, deviceId: 'test', t, type, data };
+  }
+  const read = (lesson: string, step: number, t = T0) => event('lesson', { lesson, step }, t);
+  const plan = (l: Learner, minutes = 5, at = now) =>
+    planSession({
+      learner: l,
+      catalog,
+      now: at,
+      minutes,
+      songId: 'stepping-stones',
+      can: canNoMic,
+    });
+  const whyOf = (p: ReturnType<typeof plan>) =>
+    p.items.filter((i) => i.reason === 'why').map((i) => i.skill);
+
+  it('knows how far each lesson was read, and reading it again does not make it unread', () => {
+    const l = newLearner();
+    l.apply(read('staff', 1));
+    l.apply(read('staff', 2, T0 + 1000));
+    expect(l.stepsRead('staff')).toBe(2);
+    l.apply(read('staff', 1, T0 + 2000));
+    expect(l.lessons.get('staff')).toEqual({ steps: 2, at: T0 + 2000 });
+    // A record from before the lessons had steps only says that one was opened.
+    l.apply(event('lesson', { lesson: 'sound' }, T0));
+    expect(l.stepsRead('sound')).toBe(0);
+    expect(l.stepsRead('octave')).toBe(0);
+    l.apply(event('lesson', {}, T0)); // damaged: ignored
+    expect(l.lessons.size).toBe(2);
+  });
+
+  it('keeps the latest explanation in the learner’s own words', () => {
+    const l = newLearner();
+    l.apply(event('explain', { lesson: 'octave', text: 'first', points: [], of: 3 }, T0));
+    l.apply(event('explain', { lesson: 'octave', text: 'second', points: [0, 2], of: 3 }, T0 + 5));
+    expect(l.explained.get('octave')).toMatchObject({ text: 'second', points: [0, 2], t: T0 + 5 });
+    expect(l.replay([]).explained.size).toBe(0);
+    expect(l.lessons.size).toBe(0);
+  });
+
+  it('keeps count of each question of a lesson by itself', () => {
+    const l = newLearner();
+    l.apply(attempt('theory.octave', false, T0, { item: 0 }));
+    l.apply(attempt('theory.octave', true, T0 + 1000, { item: 1 }));
+    l.apply(attempt('theory.octave', true, T0 + 2000, { item: 0 }));
+    const { asked } = l.get('theory.octave')!;
+    expect(asked!.get(0)).toEqual({ times: 2, lastAt: T0 + 2000, lastCorrect: true });
+    expect(asked!.get(1)).toEqual({ times: 1, lastAt: T0 + 1000, lastCorrect: true });
+    l.apply(attempt('keys.treble.60', true, T0));
+    expect(l.get('keys.treble.60')!.asked).toBeUndefined();
+  });
+
+  it('reads a lesson over several sessions and asks about it only at its end', () => {
+    const l = newLearner();
+    const staff = lessonById('staff')!;
+    let sessions = 0;
+    for (let ends = false; !ends; sessions += 1) {
+      expect(sessions).toBeLessThan(6);
+      const p = plan(l);
+      expect(whyOf(p)).toEqual(['theory.staff']);
+      const part = nextPart(staff, l.stepsRead('staff'));
+      ends = part.ends;
+      // It is a new skill only in the session in which its question comes up.
+      expect(p.newSkills.includes('theory.staff')).toBe(ends);
+      l.apply(read('staff', part.to, T0 + sessions));
+    }
+    expect(sessions).toBeGreaterThan(1);
+    // Read to the end, but the question was never answered: it still comes up.
+    expect(whyOf(plan(l))).toEqual(['theory.staff']);
+    l.apply(attempt('theory.staff', true, T0 + 100, { item: 0 }));
+    expect(whyOf(plan(l))).not.toContain('theory.staff');
+  });
+
+  it('finishes a lesson that was begun before it starts another', () => {
+    const l = newLearner();
+    l.apply(read('swing', 1, T0));
+    l.apply(read('strum', 2, T0 + 10));
+    expect(whyOf(plan(l))).toEqual(['theory.strum']); // the one read last
+    l.apply(read('strum', lessonById('strum')!.steps.length, T0 + 20));
+    l.apply(attempt('theory.strum', true, T0 + 30, { item: 0 }));
+    expect(whyOf(plan(l))).toEqual(['theory.swing']);
+  });
+
+  it('goes one layer deeper once what was practised has been explained', () => {
+    const l = newLearner();
+    // Everything the first song's drills rest on directly has been read and answered.
+    const done = (id: string) => {
+      l.apply(read(id, lessonById(id)!.steps.length));
+      l.apply(attempt(`theory.${id}`, true, T0, { item: 0 }));
+    };
+    const first = plan(l);
+    const direct = new Set(first.items.map((i) => catalog.get(i.skill)!.why));
+    direct.forEach(done);
+    const next = whyOf(plan(l));
+    expect(next).toHaveLength(1);
+    const deeper = next[0]!.replace('theory.', '');
+    expect(direct.has(deeper)).toBe(false);
+    expect([...direct].some((id) => lessonById(id)!.builds.includes(deeper))).toBe(true);
+  });
+
+  it('sets the time for a lesson aside before the extra tries fill what is left', () => {
+    for (const minutes of [2, 5, 10, 15]) {
+      const p = plan(newLearner(), minutes);
+      expect(p.seconds, `${minutes} minutes`).toBeLessThanOrEqual(minutes * 60 + 60);
+      const part = nextPart(lessonById('staff')!, 0).seconds;
+      const drills = p.items
+        .filter((i) => i.reason !== 'why')
+        .reduce((sum, i) => sum + catalog.get(i.skill)!.seconds, 0);
+      expect(p.seconds).toBe(drills + (whyOf(p).length > 0 ? part : 0));
+    }
+    expect(whyOf(plan(newLearner(), 5))).toHaveLength(1);
+  });
+
+  it('never breaks into the reviews with a lesson', () => {
+    const l = newLearner();
+    ['60', '62', '64'].forEach((midi, i) => {
+      l.apply(attempt(`reading.treble.${midi}`, true, T0 + i));
+      l.apply(attempt(`keys.treble.${midi}`, true, T0 + 10 + i));
+    });
+    const p = plan(l, 5, new Date(T0 + 3 * DAY));
+    expect(p.reviews).toBe(6);
+    const at = p.items.findIndex((i) => i.reason === 'why');
+    expect(at).toBeGreaterThanOrEqual(p.reviews);
+  });
+
+  it('a lesson that keeps going wrong is gone over itself, not checked against itself', () => {
+    const l = newLearner();
+    l.apply(attempt('theory.octave', false, T0, { item: 0 }));
+    l.apply(attempt('theory.octave', false, T0 + 1000, { item: 1 }));
+    const d = diagnose('theory.octave', l, catalog)!;
+    expect(d.kind).toBe('gap');
+    expect(d.probes).not.toContain('theory.octave');
+    expect(d.probes).toContain('theory.sound');
+    expect(d.reteach).toBe('octave');
   });
 });

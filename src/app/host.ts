@@ -75,6 +75,18 @@ export function scrollToTop(): void {
   else window.scrollTo(0, 0);
 }
 
+/** Scrolls so that something which has just appeared on a screen begins near its top. */
+export function bringToTop(element: HTMLElement): void {
+  const box = setup.root;
+  const edge = box ? box.getBoundingClientRect().top : 0;
+  const view = viewWindow();
+  const calm = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (box ?? view).scrollBy({
+    top: element.getBoundingClientRect().top - edge - 12,
+    behavior: calm ? 'auto' : 'smooth',
+  });
+}
+
 export function databaseName(): string | undefined {
   return setup.database;
 }

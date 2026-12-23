@@ -1,116 +1,130 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { feedbackSound } from '../audio/engine';
-import { learner, record } from '../app/state';
-import { lessonById } from '../content/lessons';
+import { learner } from '../app/state';
+import { lessonById, type Lesson } from '../content/lessons';
+import { nextQuestion } from '../content/lessons/ask';
+import { nextPart } from '../content/lessons/parts';
 import { gradeAnswer } from '../engine/session/grade';
-import { Demo } from '../ui/demos';
+import { Explanation, Question } from '../ui/lesson/Question';
+import { Reader } from '../ui/lesson/Reader';
+import { InShort } from '../ui/lesson/Text';
 import { Outcome } from './common';
 import type { DrillProps, DrillResult } from './types';
-import { rem } from '../ui/rem';
 
-/** The text and demonstration of a lesson, without its question. */
-export function LessonBody(props: { lessonId: string }) {
-  const lesson = lessonById(props.lessonId);
-  if (!lesson) return <p>This lesson does not exist.</p>;
-  return (
-    <div class="lesson" data-testid="lesson" data-lesson={lesson.id}>
-      <h2>{lesson.title}</h2>
-      {lesson.paragraphs.map((text) => (
-        <p>{text}</p>
-      ))}
-      {lesson.demo && (
-        <>
-          <h3>Try it</h3>
-          <Demo name={lesson.demo} hint={lesson.demoHint} />
-        </>
-      )}
-    </div>
-  );
-}
-
-/** A "why": the lesson when it is new, then one question that tests the idea. */
-export function Why({ def, fresh, onDone }: DrillProps) {
-  const lesson = lessonById(def.params.lesson as string);
-  const [phase, setPhase] = useState<'read' | 'ask' | 'done'>(fresh ? 'read' : 'ask');
+/** One question about a lesson, and what is said after the answer. Never the question asked last. */
+export function AskAbout(props: {
+  lesson: Lesson;
+  /** Offer the argument in short beside the question. Not to somebody who has just had it on the screen. */
+  help: boolean;
+  onDone: (result: DrillResult) => void;
+}) {
+  const { lesson } = props;
+  const [ask] = useState(() => {
+    const asked = learner().get(`theory.${lesson.id}`)?.asked;
+    const number = nextQuestion(lesson.questions.length, asked);
+    return { number, times: asked?.get(number)?.times ?? 0, at: performance.now() };
+  });
+  const [help, setHelp] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
-  const [reread, setReread] = useState(false);
-  const started = useRef(performance.now());
   const result = useRef<DrillResult | null>(null);
-
-  useEffect(() => {
-    if (lesson && fresh) void record('lesson', { lesson: lesson.id });
-  }, []);
-
-  if (!lesson) return <p>This lesson does not exist.</p>;
-  const q = lesson.question;
+  const question = lesson.questions[ask.number]!;
 
   const answer = (index: number) => {
-    if (phase !== 'ask') return;
-    const correct = index === q.answer;
-    const ms = performance.now() - started.current;
+    if (picked !== null) return;
+    const correct = index === question.answer;
     result.current = {
       correct,
       // Reading a question takes longer than naming a note; speed is not judged here.
       grade: gradeAnswer(correct, 0, learner().medianMs('why')),
-      ms,
-      expected: q.options[q.answer]!,
-      got: q.options[index]!,
+      ms: performance.now() - ask.at,
+      expected: question.options[question.answer]!,
+      got: question.options[index]!,
+      item: ask.number,
       source: 'screen',
     };
     setPicked(index);
-    setPhase('done');
     feedbackSound(correct);
   };
 
   return (
-    <div class="drill" data-testid="drill-why">
-      {(phase === 'read' || reread) && <LessonBody lessonId={lesson.id} />}
-      {phase === 'read' ? (
-        <button
-          type="button"
-          class="primary"
-          data-testid="try-it"
-          onClick={() => {
-            started.current = performance.now();
-            setPhase('ask');
-          }}
-        >
-          Check that it made sense
+    <>
+      {help && <InShort lesson={lesson} />}
+      <Question
+        lesson={lesson}
+        number={ask.number}
+        times={ask.times}
+        picked={picked}
+        onPick={answer}
+      />
+      {props.help && !help && picked === null && (
+        <button type="button" class="quiet" data-testid="read-again" onClick={() => setHelp(true)}>
+          Go over the argument first
         </button>
+      )}
+      {picked !== null && result.current && (
+        <Outcome result={result.current} auto={false} onNext={() => props.onDone(result.current!)}>
+          <Explanation lesson={lesson} number={ask.number} picked={picked} />
+        </Outcome>
+      )}
+    </>
+  );
+}
+
+/**
+ * A "why". The first time, the lesson is read from where it was left, and its
+ * end asks for the learner's own explanation before a question. After that, a
+ * review is one question.
+ */
+export function Why({ def, fresh, inShort, inParts, onDone }: DrillProps) {
+  const lesson = lessonById(def.params.lesson as string);
+  const [start] = useState(() => {
+    const from = lesson ? Math.min(learner().stepsRead(lesson.id), lesson.steps.length) : 0;
+    return { from, part: lesson && inParts ? nextPart(lesson, from) : null, at: performance.now() };
+  });
+  const [reading, setReading] = useState(fresh || !!inShort);
+  if (!lesson) return <p>This lesson does not exist.</p>;
+  const of = lesson.steps.length;
+
+  /** Left before its end: there is nothing to mark, only how far the reading came. */
+  const leave = (to: number) =>
+    onDone({
+      correct: true,
+      grade: 3,
+      ms: performance.now() - start.at,
+      unmarked: true,
+      read: { from: start.from, to, of },
+    });
+
+  return (
+    <div class="drill" data-testid="drill-why" data-phase={reading ? 'read' : 'ask'}>
+      {!reading ? (
+        <AskAbout
+          lesson={lesson}
+          help={!fresh && !inShort}
+          onDone={(result) =>
+            onDone(fresh ? { ...result, read: { from: start.from, to: of, of } } : result)
+          }
+        />
+      ) : fresh ? (
+        <Reader
+          lesson={lesson}
+          from={start.from}
+          part={start.part}
+          {...(inParts ? { onLeave: leave } : {})}
+          onEnd={() => setReading(false)}
+        />
       ) : (
         <>
-          {!fresh && !reread && phase === 'ask' && (
-            <p class="small muted">
-              From the lesson “{lesson.title}”.{' '}
-              <button type="button" class="quiet" onClick={() => setReread(true)}>
-                Read it again
-              </button>
-            </p>
-          )}
-          <p class="prompt" style={{ maxWidth: rem(34) }}>
-            {q.prompt}
-          </p>
-          <div class="stackanswers">
-            {q.options.map((option, i) => (
-              <button
-                type="button"
-                class={`choice wide${phase === 'done' && i === q.answer ? ' right' : ''}${phase === 'done' && i === picked && i !== q.answer ? ' wrong' : ''}`}
-                data-testid={`option-${i}`}
-                data-right={i === q.answer ? 'yes' : 'no'}
-                disabled={phase === 'done'}
-                onClick={() => answer(i)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
+          <InShort lesson={lesson} />
+          <button
+            type="button"
+            class="primary"
+            data-testid="try-it"
+            onClick={() => setReading(false)}
+          >
+            Ask me a question about it
+          </button>
         </>
-      )}
-      {phase === 'done' && result.current && (
-        <Outcome result={result.current} auto={false} onNext={() => onDone(result.current!)}>
-          {result.current.correct ? 'Right. ' : 'Not quite. '}
-          {q.explain}
-        </Outcome>
       )}
     </div>
   );

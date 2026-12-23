@@ -14,7 +14,7 @@ import {
   type Scheduler,
 } from '../schedule/scheduler';
 import { BKT_DEFAULT, BKT_PRIOR, KNOWN_THRESHOLD, bktUpdate, type BktParams } from './bkt';
-import type { AttemptData, SessionData } from './types';
+import type { AttemptData, ExplainData, LessonData, SessionData } from './types';
 
 export interface SkillState {
   id: string;
@@ -37,6 +37,20 @@ export interface SkillState {
   knownAt: number | null;
   lastGot?: string | number;
   lastExpected?: string | number;
+  /** For a skill with several questions: how each has gone so far, by its number. */
+  asked?: Map<number, Asked>;
+}
+
+/** How one question of a lesson has gone. */
+export interface Asked {
+  times: number;
+  lastAt: number;
+  lastCorrect: boolean;
+}
+
+/** The learner's latest explanation of a lesson. */
+export interface Explained extends ExplainData {
+  t: number;
 }
 
 export interface SessionRecord extends SessionData {
@@ -56,8 +70,10 @@ export function weekOf(day: string): string {
 export class Learner {
   readonly skills = new Map<string, SkillState>();
   readonly sessions: SessionRecord[] = [];
-  /** Lesson id to the time it was last opened. */
-  readonly lessonsSeen = new Map<string, number>();
+  /** Lesson id to how far it has been read, and when. */
+  readonly lessons = new Map<string, { steps: number; at: number }>();
+  /** Lesson id to what the learner last said about it in their own words. */
+  readonly explained = new Map<string, Explained>();
   private readonly answerTimes = new Map<string, number[]>();
 
   constructor(
@@ -69,7 +85,8 @@ export class Learner {
   replay(events: readonly EventRecord[]): this {
     this.skills.clear();
     this.sessions.length = 0;
-    this.lessonsSeen.clear();
+    this.lessons.clear();
+    this.explained.clear();
     this.answerTimes.clear();
     for (const event of events) this.apply(event);
     return this;
@@ -80,8 +97,15 @@ export class Learner {
     else if (event.type === 'session')
       this.sessions.push({ ...(event.data as unknown as SessionData), t: event.t });
     else if (event.type === 'lesson') {
-      const lesson = (event.data as { lesson?: unknown }).lesson;
-      if (typeof lesson === 'string') this.lessonsSeen.set(lesson, event.t);
+      const { lesson, step } = event.data as Partial<LessonData>;
+      if (typeof lesson !== 'string') return;
+      const before = this.lessons.get(lesson)?.steps ?? 0;
+      // Reading a lesson again from the start does not make it unread.
+      const steps = typeof step === 'number' ? Math.max(before, step) : before;
+      this.lessons.set(lesson, { steps, at: event.t });
+    } else if (event.type === 'explain') {
+      const data = event.data as unknown as ExplainData;
+      if (typeof data.lesson === 'string') this.explained.set(data.lesson, { ...data, t: event.t });
     }
   }
 
@@ -118,6 +142,11 @@ export class Learner {
     state.lastCorrect = correct;
     if (data.got !== undefined) state.lastGot = data.got;
     if (data.expected !== undefined) state.lastExpected = data.expected;
+    if (typeof data.item === 'number') {
+      state.asked ??= new Map();
+      const times = (state.asked.get(data.item)?.times ?? 0) + 1;
+      state.asked.set(data.item, { times, lastAt: t, lastCorrect: correct });
+    }
     if (correct && typeof data.level === 'number' && data.level > state.level)
       state.level = data.level;
     if (state.knownAt === null && state.pKnow >= KNOWN_THRESHOLD) state.knownAt = t;
@@ -145,6 +174,11 @@ export class Learner {
 
   introduced(id: string): boolean {
     return this.skills.has(id);
+  }
+
+  /** How many steps of a lesson have been read. */
+  stepsRead(lesson: string): number {
+    return this.lessons.get(lesson)?.steps ?? 0;
   }
 
   /** Belief that a skill is known. A skill never tried has the starting belief. */

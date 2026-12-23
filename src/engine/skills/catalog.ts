@@ -6,6 +6,7 @@
 // learner imports gets its own skills without any code knowing about it.
 
 import { LESSONS, lessonById } from '../../content/lessons';
+import { nextPart, type LessonPart } from '../../content/lessons/parts';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { noteName, spelledToMidi, type Clef } from '../music/notes';
 import { chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
@@ -311,8 +312,9 @@ function fixedSkills(): SkillDef[] {
       params: { lesson: l.id },
       prereqs: l.builds.map((b) => `theory.${b}`),
       why: l.id,
-      options: l.question.options.length,
-      seconds: 60,
+      options: l.questions[0]!.options.length,
+      // One question. Reading the lesson itself is planned for separately, in parts.
+      seconds: 20,
       needs: 'none' as const,
     })),
   );
@@ -656,5 +658,17 @@ export class Catalog {
 
   lessonTitle(lessonId: string): string {
     return lessonById(lessonId)?.title ?? lessonId;
+  }
+
+  /** What to read next of a lesson of which `read` steps are done, or null for a lesson that does not exist. */
+  lessonPart(lessonId: string, read: number): LessonPart | null {
+    const lesson = lessonById(lessonId);
+    return lesson ? nextPart(lesson, read) : null;
+  }
+
+  /** Whether there is still something to read in a lesson of which `read` steps are done. */
+  lessonOpen(lessonId: string, read: number): boolean {
+    const lesson = lessonById(lessonId);
+    return !!lesson && read < lesson.steps.length;
   }
 }

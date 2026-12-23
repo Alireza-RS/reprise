@@ -210,7 +210,7 @@ describe('the plugin’s manifest', () => {
   });
 
   it('comes with build files that name nobody’s vault: the path stays out of git', () => {
-    expect(read('../.gitignore').split('\n')).toContain('.vault-plugin-dir');
+    expect(read('../.gitignore').split(/\r?\n/)).toContain('.vault-plugin-dir');
     for (const file of ['../vite.obsidian.config.ts', '../build/vaultdir.ts', '../package.json'])
       expect(read(file)).not.toMatch(/\b[A-Za-z]:[\\/]{1,2}\w/);
   });

@@ -746,3 +746,114 @@ Obsidian already does that work, and it was removed.
   sync program was involved.
 - The figures above are one computer's. Obsidian shows anyone their own.
 
+## The lessons, each taken apart from the ground up (23 December 2026)
+
+The 28 "Why it works" lessons were short notes with one question each. They
+are written afresh. A lesson now argues in four to six steps that rest on each
+other, asks for a guess before the steps worth guessing at, has something to
+hear or move where it matters, asks the learner to say it back in their own
+words, and has three to five questions, of which each review asks another one:
+133 steps, 44 demonstrations and 110 questions in all.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 403 pass |
+| Browser tests of the web page | all 67 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 19 pass in each |
+
+**What the new tests do**
+
+1. *Shape* (`tests/lessons.test.ts`). Every lesson has its steps, its argument
+   in short, its points to say back and at least three questions; every wrong
+   answer of a question that has them carries the thought behind it; a lesson
+   only builds on lessons that come before it; every demonstration and every
+   place in the app that a text names exists.
+2. *Numbers.* Every number a lesson quotes is worked out again in the test and
+   then looked for in the text, so changing one without the other fails: the
+   702 cents of a true fifth, why 12 is better than any number of steps up to
+   28, frets, beats, swing, delays, the chance behind a sum of 2, and the days
+   between reviews, which are asked of the app's own scheduler.
+3. *Parts.* A session has room for a part of a lesson. No part is longer than
+   110 seconds of reading, the parts add up to the whole, a lesson that was
+   begun is finished before another is started, reviews are never interrupted
+   by one, and its question is asked only at its end.
+4. *Questions.* Never the one that was asked last; a miss comes back before a
+   question not asked yet; answers change places from one asking to the next
+   unless they have an order of their own, as numbers do. Over all lessons the
+   right answer stands in each place about equally often.
+5. *The small instruments behind the demonstrations* (`tests/analysis.test.ts`):
+   the split by frequency against the slow way of doing it, the starts of
+   notes in sounds made for the purpose, the key of four tunes in every
+   transposition, the fitted verdict against one worked out by hand.
+6. *Reading* (`e2e/lessons.spec.ts`). A browser reads all 28 lessons to the
+   end. In each demonstration it moves every slider from end to end, presses
+   every button, looks for figures without a proper number in them and for
+   parts that spill out of their box, and listens at the speakers until it
+   hears something. Then it says the lesson back, compares, answers, and finds
+   all of it in the record. Further tests leave a lesson in the middle and go
+   on with it, read on and stop inside a session, and check that starting one
+   demonstration stops the one before.
+7. *Width.* All 28 lessons, whole, at 360 pixels in both families of looks and
+   at 1280 pixels.
+8. *In Obsidian.* A lesson is read in the tab: each step comes to the top and
+   has the focus, letters typed into the text box are not taken for piano
+   keys, and what was written is in the vault.
+
+**Faults found on the way**
+
+- The lesson on spacing gave the days of the reviews (1, 3, 7, 14, 27, 49) as
+  the waits between them and spoke of three months. The waits are 1, 2, 4, 7,
+  13 and 22 days, seven weeks in all.
+- The demonstration of finding starts missed the second, softer note. The
+  height a peak has to reach was fixed; it now depends on what surrounds the
+  peak. After that a quieter copy of the same sound still lost a start, so the
+  sound is now measured against its own loudest moment.
+- The demonstration of guessing by coin toss drew new songs at every move of
+  its slider, so that its first view could show a lucky 85 percent. The songs
+  now stay the same and only the number of facts about them changes.
+- Steps just read folded themselves away while the next one was being read.
+- While a question was open, a link beside it still showed the whole lesson.
+- Letters of the computer's keyboard were printed on the piano keys (A on C, S
+  on D), which a beginner reads as names of notes. They are off unless they are
+  switched on in the settings, and never shown where the task is to find a key.
+- A lesson that went wrong twice was looked into by asking about that same
+  lesson.
+- One unit test failed on Windows, on the ends of lines in a file. The
+  repository now says how lines end, and the test no longer minds.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* In the same
+   record as everything else, as two kinds of entry: how far a lesson was read,
+   step by step, and what the learner said about it, with how many points they
+   found in it. The tries at its questions also say which question it was. An
+   older record opens unchanged: lessons opened before count as not read.
+2. *How does the learner's own material get in, and get corrected?* Their own
+   explanation is kept as written and shown beside the lesson the next time.
+   Saying it again replaces it on the screen; the older ones stay in the
+   record.
+3. *Does every colour come from the list, and does every state have a sign
+   other than colour?* Yes. In figures the marks of a second note are dashed as
+   well as differently coloured, places where two notes meet have a ring and
+   places where they rub a jagged line, a step that has been read has a filled
+   dot, and the answers have the tick and the cross they had.
+
+**Checked that the tests can fail**
+
+Thirty-four faults were put in one at a time, in copies of the code.
+Twenty-eight were caught at once. Five more needed a better test, among them a
+silent demonstration: the first version of the listening test took the end of
+one sound for the beginning of the next. The last one, a part of a lesson
+treated like a finished drill, shows only after 25 minutes in one sitting, when
+the app would suggest stopping after something that was never answered.
+
+**Not proven here**
+
+- Whether the lessons teach. The numbers are checked and the sources are
+  named in each lesson, but nobody has yet learned from them.
+- The reading times are an estimate (180 words a minute, and time for guesses
+  and demonstrations), not measured on a reader.
+

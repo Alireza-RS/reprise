@@ -1,0 +1,582 @@
+import type { Lesson } from './types';
+
+// How the app itself works things out: what it hears, what it guesses, and
+// how it decides what to ask you next.
+
+export const MACHINE_LESSONS: Lesson[] = [
+  {
+    id: 'onset',
+    title: 'How the app hears a note start',
+    gist: 'A new note adds energy suddenly. The app looks for those jumps.',
+    opening:
+      'A microphone gives the app nothing but a list of numbers, tens of thousands a second: where a small membrane was. Nobody has marked where the notes begin. How would you find the places?',
+    steps: [
+      {
+        title: 'One sound in a quiet room is easy',
+        text: [
+          'Clap once, or pluck one string. Cut the sound into very short slices, about a thousandth and a half of a second each, and measure how loud each slice is. If one is at least three times as loud as the moment before it, something has started. This is what the app does when you tap a rhythm into the microphone, and with a clean clap it is right to within a few thousandths of a second.',
+        ],
+      },
+      {
+        title: 'In a full recording, loudness hides more than it shows',
+        text: [
+          'Now take a record. A second note starts while the first is still ringing, over a bass and a voice, and the total hardly grows. Something new has happened, and the loudness has slept through it.',
+        ],
+      },
+      {
+        title: 'So look at every pitch separately',
+        describes: 'taste',
+        guess: {
+          prompt:
+            'One note is ringing loudly and a softer one is struck. Where does the new note show most clearly?',
+          options: [
+            'In the overall loudness',
+            'In frequencies that were quiet until then',
+            'In the loud note getting quieter',
+            'Nowhere',
+          ],
+          answer: 1,
+        },
+        text: [
+          'Cut the sound into slices of a few hundredths of a second, and split each slice by frequency, much as your ear does. The harmonics of the new note light up in places that were dark a moment ago, even if the old note is louder.',
+          'Now compare each slice with the one before, one frequency at a time. Where the energy has grown, keep the growth. Where it has shrunk, count nothing, because a note dying away is not a note starting. Add up all the growth. That one number per slice is called the *spectral flux*.',
+        ],
+        demo: 'flux',
+        hint: 'Three sounds: a drum, a plucked note over another that is still ringing, and a soft hum that swells. Compare the loudness on top with the growth underneath.',
+      },
+      {
+        title: 'Peaks are starts',
+        text: [
+          'Where the growth shoots up, a note has begun. The app does not compare it with a fixed line. A line that suits a loud chorus would miss every note of a quiet verse. It compares each peak with what surrounds it, a little before and a little after.',
+        ],
+      },
+      {
+        title: 'Some starts have no exact moment',
+        text: [
+          'A drum has its full strength within a few thousandths of a second. A softly sung “mmm” may take a tenth of a second to grow, and if you ask when exactly it began, there is no true answer, for the app or for a listener. This is why the app is strict about time when you tap and generous when you sing.',
+        ],
+      },
+      {
+        title: 'What starts are good for',
+        text: [
+          'Count them, and you know how busy a piece is. Measure the gaps between them, and the most common gap points to the beat. Put them next to the written rhythm, and you know whether you came early or late.',
+        ],
+      },
+    ],
+    chain: [
+      'One sound in a quiet room is a jump in loudness.',
+      'In a full recording other sounds hide that jump.',
+      'Split by frequency, the new energy shows up where it was quiet before.',
+      'Add up the growth from slice to slice, and ignore what fades.',
+      'A peak that stands out from its surroundings is the start of a note.',
+      'Soft starts have no sharp peak, because they have no sharp moment.',
+    ],
+    say: {
+      prompt: 'How can a program find where notes begin in a recording, and when does it struggle?',
+      points: [
+        'For a single clap it is enough to look for a jump in loudness',
+        'In a full recording it splits each short slice by frequency, and adds up how much each one grew',
+        'A sudden jump means a new note, even under a louder one',
+        'Soft beginnings, like a hum, grow slowly and give no clear jump',
+      ],
+    },
+    questions: [
+      {
+        prompt:
+          'Why is the start of a drum hit easier for the app to catch than the start of a softly sung vowel?',
+        options: [
+          'The drum is lower in pitch',
+          'The drum adds a lot of energy all at once',
+          'The voice has no harmonics',
+          'The drum lasts longer',
+        ],
+        answer: 1,
+        explain:
+          'The app looks for sudden growth. A drum grows in an instant, a soft vowel little by little.',
+        because: [
+          'High drums are just as easy.',
+          '',
+          'It has a great many. They only arrive slowly.',
+          'It is over much sooner.',
+        ],
+      },
+      {
+        prompt: 'Why does the app ignore frequencies whose energy went down?',
+        options: [
+          'It cannot measure them',
+          'A sound that fades is not a new note',
+          'They are too low to matter',
+          'To save time',
+        ],
+        answer: 1,
+        explain:
+          'If the fading of old notes were counted too, it could cancel out the arrival of a new one.',
+        because: [
+          'It measures them, and then leaves them out of the sum.',
+          '',
+          'They can be anywhere, high or low.',
+          'It would be just as quick to add them.',
+        ],
+      },
+      {
+        prompt: 'Why not simply call it a note when the loudness passes a fixed line?',
+        options: [
+          'Loudness cannot be measured',
+          'The line would be wrong for either the loud or the quiet parts',
+          'Notes are never loud',
+          'It would find notes too early',
+        ],
+        answer: 1,
+        explain:
+          'Set it high and you miss the quiet verse. Set it low and the loud chorus never drops below it.',
+        because: [
+          'It is the easiest thing to measure of all.',
+          '',
+          'Some are.',
+          'It would miss them, or never see them end.',
+        ],
+      },
+    ],
+    sources: [
+      {
+        text: 'Bello and others (2005), A tutorial on onset detection in music signals',
+        doi: '10.1109/tsa.2005.851998',
+      },
+    ],
+    builds: ['brightness'],
+  },
+  {
+    id: 'key-estimate',
+    title: 'How the app guesses a key',
+    gist: 'It adds up the energy in each of the 12 note names and matches the pattern.',
+    opening:
+      'Play the app half a minute of a record, and it says “probably E flat major”. It has no ear and no idea of home. What did it do?',
+    steps: [
+      {
+        title: 'Forget the octave',
+        describes: 'taste',
+        text: [
+          'Every bit of sound has a frequency, and every frequency lies near one of the twelve note names. The app puts all of a name into one box, whether it was a deep C or a high one. For a key only the name matters, because notes an octave apart play the same part in it.',
+          'At the end there are twelve boxes, each with a number: how much of this name there was.',
+        ],
+      },
+      {
+        title: 'A key has a profile',
+        text: [
+          'In a piece in C major there is a lot of C and G, a good deal of E, some of the other white keys, and little of the black ones. That is what a home does: it is used more. Draw the twelve numbers as bars and you get a skyline.',
+        ],
+        demo: 'key-bars',
+        hint: 'Choose a tune and look at its skyline. Before you look at the answer, say which note is home.',
+      },
+      {
+        title: 'Compare with twenty-four patterns',
+        guess: {
+          prompt:
+            'The skyline of G major looks like that of C major. What do you have to do to turn one into the other?',
+          options: [
+            'Flip it over',
+            'Slide it round by seven places',
+            'Make it taller',
+            'Nothing, they are the same',
+          ],
+          answer: 1,
+        },
+        text: [
+          'There are only two typical skylines, one for major and one for minor, taken from how well listeners say each note fits. Every other key is one of them, slid round to a new home. Twelve homes times two make 24 patterns. The app lays each of them over your twelve bars and picks the one that matches best.',
+        ],
+      },
+      {
+        title: 'Where it goes wrong',
+        text: [
+          'Keys that share most of their notes have skylines that nearly match. So when the app misses, it usually misses by a neighbour: the relative minor, which has the same seven notes, or the key a fifth away, which has six of them.',
+          'Drums add noise to all the boxes at once. And a record that runs a little fast or slow puts every note between two boxes, so that its energy is split between two names. The app checks for that and slides its boxes to where the notes are.',
+        ],
+      },
+      {
+        title: 'How sure is it?',
+        text: [
+          'It looks at how far the best match is ahead of the second best. Far ahead: it says so. Neck and neck: it shows you both and calls it unsure. Then your ear has the last word. Hum the note that feels like home and find it on the keyboard.',
+        ],
+      },
+    ],
+    chain: [
+      'All the sound is sorted into twelve boxes, one for each note name, whatever the octave.',
+      'A key uses its home and fifth most and foreign notes least, which gives a typical skyline.',
+      'The app compares the boxes with 24 such skylines and takes the closest.',
+      'Keys that share notes look alike, so the likeliest mistake is a neighbour.',
+      'The lead over the second best says how much to trust it.',
+    ],
+    say: {
+      prompt:
+        'How does a program guess what key a song is in, and what mistake would you expect from it?',
+      points: [
+        'It adds up how much there is of each of the twelve note names',
+        'It compares that with the typical pattern of each of the 24 keys',
+        'The best match wins, and a close second means it is unsure',
+        'It mixes up keys that share notes, above all relatives such as C major and A minor',
+      ],
+    },
+    questions: [
+      {
+        prompt: 'Why might the app confuse C major with A minor?',
+        options: [
+          'They have the same tempo',
+          'They use the same seven notes',
+          'They are an octave apart',
+          'A minor has no home note',
+        ],
+        answer: 1,
+        explain:
+          'They are relatives. Only how often each note is used can tell them apart, and that may be close.',
+        because: [
+          'A key has no tempo.',
+          '',
+          'C and A are three semitones apart.',
+          'It has one: A.',
+        ],
+      },
+      {
+        prompt: 'A song is in C major. Which wrong answer is the least likely?',
+        options: ['A minor', 'G major', 'F major', 'F sharp major'],
+        answer: 3,
+        explain:
+          'F sharp major shares only two of its seven notes with C major. The other three share six or all seven.',
+        because: [
+          'It shares all seven notes. This is the likeliest mistake.',
+          'It shares six of seven.',
+          'It shares six of seven.',
+          '',
+        ],
+      },
+      {
+        prompt: 'Why does the app put high and low C’s into the same box?',
+        options: [
+          'It cannot tell them apart',
+          'They play the same part in a key',
+          'High notes are too quiet to count',
+          'To have fewer numbers on the screen',
+        ],
+        answer: 1,
+        explain:
+          'Home is home in every octave. Keeping them apart would only spread the evidence thin.',
+        because: [
+          'It can, and it does when it follows your playing.',
+          '',
+          'They count like all the others.',
+          'It would be worth it even if nobody ever saw them.',
+        ],
+      },
+    ],
+    sources: [
+      {
+        text: 'Krumhansl and Kessler (1982), Tracing the dynamic changes in perceived tonal organization',
+        doi: '10.1037/0033-295x.89.4.334',
+      },
+    ],
+    builds: ['key', 'mode'],
+  },
+  {
+    id: 'model',
+    title: 'How the taste model works, and when to believe it',
+    gist: 'A weighted sum turned into a chance, checked on songs it has not seen.',
+    opening:
+      'A program looks at your likes and dislikes, finds a rule, and reports that the rule is right for 9 songs out of 10. How impressed should you be?',
+    steps: [
+      {
+        title: 'The rule is a weighted sum',
+        describes: 'taste',
+        text: [
+          'Each measured song is a handful of numbers: how fast, how busy, how bright, how loud, how much it swings, major or minor. The model gives each of them a weight, a plus if more of it goes with your liking and a minus if it goes against, and adds everything up.',
+          'A sum can be any number, and a chance has to lie between 0 and 1. So the sum is squeezed: 0 becomes 50 percent, 2 becomes 88, minus 2 becomes 12, and however far you go you never quite reach 0 or 100.',
+        ],
+        demo: 'squeeze',
+        hint: 'Move the sum and watch the chance. Near the middle a small push changes a lot, and far out it changes hardly anything.',
+      },
+      {
+        title: 'Fitting means choosing the weights',
+        text: [
+          'The program starts with all the weights at zero, compares its chances with your verdicts, and nudges each weight in the direction that makes the verdicts less surprising. It does that until nudging no longer helps. It understands nothing about music. It only finds which mixture of the numbers goes with your yes.',
+        ],
+      },
+      {
+        title: 'Any model looks good on what it has seen',
+        guess: {
+          prompt:
+            'You toss a coin for each of 20 songs, heads for like. Then you give a model 15 random numbers about every song and let it fit. How many of the 20 will it get right?',
+          options: ['About 10', 'About 13', 'Nearly all of them'],
+          answer: 2,
+          inOrder: true,
+        },
+        text: [
+          'Nearly all of them, although there is nothing to find. With enough knobs to turn, there is always some setting that happens to fit. It has learned the answers by heart, and it knows nothing about the next song.',
+        ],
+        demo: 'hidden-test',
+        hint: 'The verdicts here are coin tosses. Give the model more and more numbers to work with, and watch both bars.',
+        after: [
+          'The score on the songs it has seen climbs to the top. The score on hidden songs stays at one half, because a coin cannot be predicted. Only the second bar tells you anything.',
+        ],
+      },
+      {
+        title: 'So some songs are hidden',
+        text: [
+          'The app puts some songs aside, fits on the rest, and then predicts the ones it has never seen. It does this again and again until every song has been hidden once.',
+          'It hides a whole record at a time, not single songs. Likes run along records: if you love one song on an album, you probably like the next one too. Hide only one, and the model could simply recognise the album.',
+        ],
+      },
+      {
+        title: 'And it has to beat the lazy guess',
+        text: [
+          'Suppose you like two songs out of three. Then “you will like it”, said every time without looking, is right 67 times in 100. A model with 67 percent has found nothing at all. Only what lies above that is worth something.',
+          'So the answer to the question at the top is: it depends. Right on songs it had already seen? Not impressed. Right on hidden ones, and better than the lazy guess? Then yes.',
+        ],
+      },
+    ],
+    chain: [
+      'A model weighs a few numbers about each song and turns the sum into a chance.',
+      'Fitting finds the weights that agree best with the verdicts it is shown.',
+      'With enough numbers it can agree with anything, even with coin tosses.',
+      'So it is judged only on songs that were hidden, a whole record at a time.',
+      'And it counts only as far as it beats always guessing the more common answer.',
+    ],
+    say: {
+      prompt:
+        'Somebody shows you a program that is “95 percent right”. Which two questions do you ask?',
+      points: [
+        'Was it tested on examples that it had never seen?',
+        'A model can learn the examples it was fitted to by heart',
+        'How often would you be right by always giving the most common answer?',
+        'Only what lies above that is worth anything',
+      ],
+    },
+    questions: [
+      {
+        prompt:
+          'You like two songs in three. A model is right on 60 percent of hidden songs. What does that tell you?',
+        options: [
+          'It is a good model',
+          'It does worse than always guessing “liked”',
+          'It needs fewer songs',
+          'It proves that tempo decides your taste',
+        ],
+        answer: 1,
+        explain:
+          'Always guessing “liked” would be right about 67 percent of the time. 60 lies below that.',
+        because: [
+          'More than half sounds good, but half is not the mark to beat here.',
+          '',
+          'Fewer songs would make it worse.',
+          'It proves nothing, except that it has found nothing yet.',
+        ],
+      },
+      {
+        prompt: 'Why is a model’s score on the songs it was fitted to worth so little?',
+        options: [
+          'The songs are too well known',
+          'With enough numbers it can match any verdicts, even random ones',
+          'It is always zero',
+          'It is worth just as much as any other',
+        ],
+        answer: 1,
+        explain:
+          'It may have learned the answers and not the rule. Only new songs can show the difference.',
+        because: [
+          'The model has never heard of any of them.',
+          '',
+          'It is usually very high, and that is the trouble.',
+          'Compare the two bars in the demonstration.',
+        ],
+      },
+      {
+        prompt: 'Why does the app hide a whole record at a time and not one song?',
+        options: [
+          'It is quicker',
+          'Songs on a record resemble each other, so one could give the others away',
+          'Records are easier to name',
+          'A record has only one tempo',
+        ],
+        answer: 1,
+        explain:
+          'If the model has seen the rest of the album, it may recognise the album instead of your taste.',
+        because: ['It is, but that is not the reason.', '', 'The names are not used.', 'Rarely.'],
+      },
+    ],
+    sources: [
+      {
+        text: 'Hastie, Tibshirani and Friedman (2009), The Elements of Statistical Learning',
+        doi: '10.1007/978-0-387-84858-7',
+      },
+    ],
+    builds: ['brightness'],
+  },
+  {
+    id: 'spacing',
+    title: 'Why the app brings things back',
+    gist: 'Recalling something just before it fades is what makes it last.',
+    opening:
+      'You practise something ten times in a row until it is perfect. Two days later it is gone. You did not practise too little. So what went wrong?',
+    steps: [
+      {
+        title: 'Forgetting is fast, then slow',
+        text: [
+          'Something new fades quickly at first and more slowly later. More than a hundred years ago Hermann Ebbinghaus measured it on himself with lists of nonsense syllables, and a careful repeat of his experiment in 2015 found the same curve: most of the loss comes in the first day.',
+        ],
+        demo: 'forgetting',
+        hint: 'With one review, move the days and watch the chance of recall fall. Then set two, three and four reviews and move the days again.',
+      },
+      {
+        title: 'Pulling it out strengthens it, putting it in again does not',
+        guess: {
+          prompt:
+            'Two groups read a text. One reads it again and again, the other reads it once and then tries to recall it. Who remembers more a week later?',
+          options: ['The ones who read it again', 'The ones who recalled it', 'Both the same'],
+          answer: 1,
+        },
+        text: [
+          'The ones who recalled it, and by a clear margin. Five minutes after studying it is the other way round, and that is the trap: reading again feels better *now*. What feels like learning and what lasts are two different things.',
+          'So the app does not show you the answer and ask you to repeat it. It asks first.',
+        ],
+      },
+      {
+        title: 'The harder the recall, the more it does',
+        text: [
+          'Bringing something back right after you learned it costs nothing and gains next to nothing. It is still lying on the table. Bringing it back when it has begun to fade takes effort, and the effort is what makes the next fading slower. Wait too long, and there is nothing left to pull out.',
+          'So the best moment is late, but not too late. The app aims to ask while you still have about a 97 percent chance.',
+        ],
+      },
+      {
+        title: 'So the gaps grow',
+        text: [
+          'Every success slows down the forgetting, so the next gap can be longer. For something you keep getting right the app waits 1 day, then 2, 4, 7, 13 and 22. Six short tries, spread over seven weeks, do more than sixty on one afternoon.',
+          'Miss it, and it comes back sooner. That is no punishment. It only means that the gap was too long for this one.',
+        ],
+      },
+      {
+        title: 'Only the first try of the day counts',
+        text: [
+          'If you miss something and try it again two minutes later, you are recalling the answer you have just seen, not the skill. It is good practice, and the app lets you do it, but it says nothing about next week. So only the first try of each day moves the schedule.',
+          'It also mixes the kinds of drill. In a row of the same thing you know what is coming, and half of the work is done for you. Mixed, you have to work out each time what is being asked, as you do when you make music. It feels harder, and it is.',
+        ],
+      },
+    ],
+    chain: [
+      'What you have just learned fades fast at first, then more slowly.',
+      'Pulling it out of memory makes it last. Looking at it again mostly feels as if it did.',
+      'Recall helps most when it takes some effort, just before it would fail.',
+      'Each success slows the fading, so the gaps grow: 1, 2, 4, 7, 13, 22 days.',
+      'Only the first try of a day shows what has lasted.',
+    ],
+    say: {
+      prompt:
+        'A friend practises one thing for an hour the day before it is needed. What would you tell them, and why?',
+      points: [
+        'Most of what is learned in one go fades within a day or two',
+        'Recalling it on several days makes it last, because each recall slows the forgetting',
+        'It should feel a little hard, since effortless repetition does little',
+        'Growing gaps between the days are enough, and take less time in all',
+      ],
+    },
+    questions: [
+      {
+        prompt: 'Which makes a skill last longer?',
+        options: [
+          'Repeating it ten times in a row today',
+          'Recalling it once today and again after a gap of days',
+          'Reading about it carefully',
+          'Waiting until it is completely forgotten',
+        ],
+        answer: 1,
+        explain:
+          'Recall with gaps beats repetition in one go. The gap lets it fade a little, and bringing it back is what strengthens it.',
+        because: [
+          'After the second time it is no longer recall. It is still lying on the table.',
+          '',
+          'Reading feels like learning. Being able to do it without the page is learning.',
+          'Then you start again from the beginning.',
+        ],
+      },
+      {
+        prompt:
+          'You miss a note, see the answer, and get it right a minute later. Why does the app not count that as a review?',
+        options: [
+          'It thinks you cheated',
+          'You recalled what you had just seen, and that says nothing about next week',
+          'It only counts mistakes',
+          'A minute is too long',
+        ],
+        answer: 1,
+        explain: 'It is worth doing. It just cannot tell anybody whether the note has stuck.',
+        because: [
+          'Trying again is just what you should do.',
+          '',
+          'It counts the first try of the day, right or wrong.',
+          'It is far too short.',
+        ],
+      },
+      {
+        prompt: 'Why do the gaps between reviews get longer?',
+        options: [
+          'The app loses interest',
+          'Each successful recall makes the forgetting slower',
+          'There are more and more things to review',
+          'Because longer gaps are easier',
+        ],
+        answer: 1,
+        explain: 'What would have faded in a day lasts two, then four, then a week.',
+        because: [
+          'Never.',
+          '',
+          'It does keep the pile small, but it is a result and not the reason.',
+          'They are harder, and that is the use of them.',
+        ],
+      },
+      {
+        prompt:
+          'Practising three different things mixed up feels harder than one after another. What does that mean?',
+        options: [
+          'It works less well',
+          'You have to work out each time what is asked, and that is part of the skill',
+          'You are tired',
+          'The three do not belong together',
+        ],
+        answer: 1,
+        explain:
+          'In studies of practice, mixing usually looks worse on the day and better afterwards.',
+        because: [
+          'On the day it looks that way. Later it is often the other way round.',
+          '',
+          'It feels like this when you are fresh, too.',
+          'That is why it helps to mix them: real music does not come sorted.',
+        ],
+      },
+    ],
+    limits:
+      'The day numbers come from a model fitted to the flashcards of about ten thousand users of the program Anki. Flashcards hold facts, and movements may fade at another speed. That is why the app keeps comparing its forecast with what you really remember. Mixing helps in many studies and not in all of them, and for music there are fewer studies than for sport.',
+    sources: [
+      {
+        text: 'Murre and Dros (2015), Replication and analysis of Ebbinghaus’ forgetting curve',
+        doi: '10.1371/journal.pone.0120644',
+      },
+      {
+        text: 'Roediger and Karpicke (2006), Test-enhanced learning',
+        doi: '10.1111/j.1467-9280.2006.01693.x',
+      },
+      {
+        text: 'Cepeda and others (2006), Distributed practice in verbal recall tasks',
+        doi: '10.1037/0033-2909.132.3.354',
+      },
+      {
+        text: 'Shea and Morgan (1979), Contextual interference effects on a motor skill',
+        doi: '10.1037/0278-7393.5.2.179',
+      },
+      {
+        text: 'Carter and Grahn (2016), Optimizing music learning: how blocked and interleaved practice schedules affect advanced performance',
+        doi: '10.3389/fpsyg.2016.01251',
+      },
+      {
+        text: 'Ye, Su and Cao (2022), A stochastic shortest path algorithm for optimizing spaced repetition scheduling',
+        doi: '10.1145/3534678.3539081',
+      },
+    ],
+    builds: [],
+  },
+];

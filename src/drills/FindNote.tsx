@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { feedbackSound } from '../audio/engine';
-import { learner, prefs } from '../app/state';
+import { learner } from '../app/state';
 import { midiToSpelled, noteName, type Clef } from '../engine/music/notes';
 import { pitchToAbc } from '../engine/score/abcwrite';
 import { gradeAnswer } from '../engine/session/grade';
@@ -66,14 +66,7 @@ export function FindNote({ def, fresh, onDone }: DrillProps) {
           <p class="prompt" data-testid="teach">
             New: this is <strong>{noteName(midi)}</strong>, and here is its key.
           </p>
-          <Keyboard
-            low={range.low}
-            high={range.high}
-            marked={[midi]}
-            labels
-            hints={prefs.value.keyHints}
-            computerKeys={false}
-          />
+          <Keyboard low={range.low} high={range.high} marked={[midi]} labels computerKeys={false} />
           <button
             type="button"
             class="primary"
@@ -94,7 +87,6 @@ export function FindNote({ def, fresh, onDone }: DrillProps) {
             high={range.high}
             marked={phase === 'done' ? [midi] : []}
             missed={phase === 'done' && played !== midi ? played : null}
-            hints={prefs.value.keyHints}
             computerKeys={phase === 'ask'}
           />
         </>

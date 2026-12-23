@@ -23,6 +23,8 @@ export interface PlanItem {
   practice: boolean;
   /** True the first time a skill is ever shown: the drill then teaches before it tests. */
   fresh: boolean;
+  /** For a lesson brought in because something went wrong: its argument in short, not the whole of it. */
+  inShort?: boolean;
 }
 
 export interface SessionPlan {
@@ -195,24 +197,37 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
   return out;
 }
 
-/** Picks the lesson to show in a session: the "why" of something practised in it that has not been read yet. */
+/**
+ * Picks the lesson a session goes on with. A lesson that has been begun is
+ * finished first: it is one argument, and it is best followed without another
+ * one in between. Otherwise it is the "why" of something practised in this
+ * session that has not been read yet.
+ */
 function pickLesson(items: readonly PlanItem[], learner: Learner, catalog: Catalog): string | null {
-  const unseen = (lesson: string) =>
-    !learner.lessonsSeen.has(lesson) && !learner.introduced(`theory.${lesson}`);
+  // A lesson is finished when it has been read to the end and its question has been asked.
+  const unfinished = (lesson: string) =>
+    catalog.lessonOpen(lesson, learner.stepsRead(lesson)) ||
+    !learner.introduced(`theory.${lesson}`);
+  let begun: { lesson: string; at: number } | null = null;
+  for (const [lesson, { steps, at }] of learner.lessons) {
+    if (steps > 0 && unfinished(lesson) && catalog.get(`theory.${lesson}`))
+      if (!begun || at > begun.at) begun = { lesson, at };
+  }
+  if (begun) return `theory.${begun.lesson}`;
   const ordered = [
     ...items.filter((i) => i.reason === 'new'),
     ...items.filter((i) => i.reason !== 'new'),
   ];
   for (const item of ordered) {
     const def = catalog.get(item.skill);
-    if (def && def.area !== 'theory' && unseen(def.why) && catalog.get(`theory.${def.why}`))
+    if (def && def.area !== 'theory' && unfinished(def.why) && catalog.get(`theory.${def.why}`))
       return `theory.${def.why}`;
   }
   // Everything practised has been explained: go one layer deeper into what those lessons build on.
   for (const item of ordered) {
     const def = catalog.get(item.skill);
     const why = def && catalog.get(`theory.${def.why}`);
-    const deeper = why?.prereqs.find((p) => unseen(p.replace(/^theory\./, '')));
+    const deeper = why?.prereqs.find((p) => unfinished(p.replace(/^theory\./, '')));
     if (deeper) return deeper;
   }
   return null;
@@ -308,32 +323,38 @@ export function planSession(input: PlanInput): SessionPlan {
       newSkills.push(id);
       if (!partner) used[kind] += 1;
     }
+  }
 
-    // A second and third look at what is new, mixed up, while there is time.
-    // These are practice: only the first try of the day moves the schedule.
-    const again = newSkills.map((id) => catalog.get(id)!).filter((d) => d.seconds <= 30);
-    for (let round = 0; round < 2 && again.length > 0; round += 1) {
-      const order = round === 0 ? [...again].reverse() : interleave([...again]);
-      for (const def of order) {
-        if (seconds + def.seconds > budget) break;
-        if (round === 1 && kindOfNew(def.id) !== 'note') continue;
-        if (items[items.length - 1]?.skill === def.id) continue;
-        add(def, 'retry', true, false);
-      }
+  // One "why" per session, or as much of one as fits: a lesson is longer than a session has room
+  // for, and is read in parts. Its time is set aside here, before the extra tries fill what is left.
+  const lessonSkill = items.length > 0 && !overflow ? pickLesson(items, learner, catalog) : null;
+  const lesson = lessonSkill?.replace(/^theory\./, '') ?? '';
+  const part = lessonSkill ? catalog.lessonPart(lesson, learner.stepsRead(lesson)) : null;
+  let lessonAt = -1;
+  if (part && seconds + part.seconds <= budget + 60) {
+    seconds += part.seconds;
+    // Right after the first drill it explains, but the reviews are never interrupted: a lesson
+    // about one of them waits until they are done. So does one that explains nothing practised today.
+    const explains = items.findIndex((i) => catalog.get(i.skill)?.why === lesson);
+    lessonAt = Math.min(items.length, Math.max(explains + 1, reviews, 1));
+  }
+
+  // A second and third look at what is new, mixed up, while there is time.
+  // These are practice: only the first try of the day moves the schedule.
+  const again = newSkills.map((id) => catalog.get(id)!).filter((d) => d.seconds <= 30);
+  for (let round = 0; round < 2 && again.length > 0; round += 1) {
+    const order = round === 0 ? [...again].reverse() : interleave([...again]);
+    for (const def of order) {
+      if (seconds + def.seconds > budget) break;
+      if (round === 1 && kindOfNew(def.id) !== 'note') continue;
+      if (items[items.length - 1]?.skill === def.id) continue;
+      add(def, 'retry', true, false);
     }
   }
 
-  // One "why" per session, right after the first drill it explains, but never in among the reviews.
-  const lessonSkill = items.length > 0 && !overflow ? pickLesson(items, learner, catalog) : null;
-  const lessonDef = lessonSkill ? catalog.get(lessonSkill) : null;
-  if (lessonDef && lessonSkill && seconds + lessonDef.seconds <= budget + 60) {
-    const lesson = lessonSkill.replace(/^theory\./, '');
-    const at = items.findIndex((i) => catalog.get(i.skill)?.why === lesson);
-    const item: PlanItem = { skill: lessonSkill, reason: 'why', practice: false, fresh: true };
-    // The reviews are never interrupted: a lesson about one of them waits until they are done.
-    items.splice(at < 0 ? items.length : Math.max(at + 1, reviews), 0, item);
-    seconds += lessonDef.seconds;
-    newSkills.push(lessonSkill);
+  if (lessonSkill && lessonAt >= 0) {
+    items.splice(lessonAt, 0, { skill: lessonSkill, reason: 'why', practice: false, fresh: true });
+    if (part!.ends && !learner.introduced(lessonSkill)) newSkills.push(lessonSkill);
   }
 
   return { items, seconds, songId: input.songId, newSkills, reviews };

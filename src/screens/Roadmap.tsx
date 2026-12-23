@@ -96,7 +96,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'why',
         title: 'Why it works',
-        text: 'The short lessons behind every skill, from first principles.',
+        text: 'The lessons behind every skill. Each builds one idea up from the ground, step by step.',
       },
     ],
   },

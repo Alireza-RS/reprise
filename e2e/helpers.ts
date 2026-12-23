@@ -255,13 +255,44 @@ export interface PlayOptions {
   stopAfter?: boolean;
 }
 
-/** Answers one drill of the kinds built so far. */
+/** What a lesson can have on the screen that moves it on, in the order it comes. */
+const LESSON_BUTTONS = ['guess-skip', 'part-done', 'go-on', 'say-skip', 'try-it'];
+
+/**
+ * Reads a lesson from where it stands, without guessing or explaining, up to
+ * its question. Returns false when a session's part of it ended before that:
+ * then the lesson is left for another day, and nothing was asked.
+ */
+export async function readLesson(page: Page): Promise<boolean> {
+  const next = page
+    .locator([...LESSON_BUTTONS, 'question'].map((id) => `[data-testid=${id}]`).join(', '))
+    .first();
+  for (let guard = 0; guard < 60; guard += 1) {
+    await next.waitFor();
+    const id = await next.getAttribute('data-testid');
+    if (id === 'question') return true;
+    await next.click();
+    if (id === 'part-done') return false;
+  }
+  throw new Error('The lesson has no end.');
+}
+
+/** Answers one drill of the kinds built so far. Returns false for part of a lesson, where nothing is asked. */
 export async function answerDrill(
   page: Page,
   skill: string,
   drill: string,
   wrong: boolean,
-): Promise<void> {
+): Promise<boolean> {
+  if (drill === 'why') {
+    if (!(await readLesson(page))) return false;
+    await page
+      .locator(`[data-testid^=option-][data-right=${wrong ? 'no' : 'yes'}]`)
+      .first()
+      .click();
+    await expect(page.getByTestId('outcome')).toBeVisible();
+    return true;
+  }
   const tryIt = page.getByTestId('try-it');
   if (await tryIt.isVisible().catch(() => false)) await tryIt.click();
   if (drill === 'name-note') {
@@ -281,11 +312,6 @@ export async function answerDrill(
       for (let i = 0; i < 3; i += 1) await page.getByTestId(`key-${stranger}`).click();
     }
     for (const midi of targets) await page.getByTestId(`key-${midi}`).click();
-  } else if (drill === 'why') {
-    await page
-      .locator(`[data-testid^=option-][data-right=${wrong ? 'no' : 'yes'}]`)
-      .first()
-      .click();
   } else if (drill === 'tap-rhythm') {
     const root = page.getByTestId('drill-tap-rhythm');
     const timeline = patternTimeline(
@@ -302,7 +328,7 @@ export async function answerDrill(
       onsets.map((o) => ({ at: o.ms, kind: 'tap' as const })),
     );
     await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
-    return;
+    return true;
   } else if (drill === 'play-time') {
     const root = page.getByTestId('drill-play-time');
     const timeline = skillTimeline(skill, Number(await root.getAttribute('data-bpm')));
@@ -314,7 +340,7 @@ export async function answerDrill(
       onsets.map((o) => ({ at: o.ms, kind: 'key' as const, midi: o.midi! })),
     );
     await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
-    return;
+    return true;
   } else if (drill === 'chords-chunk') {
     const root = page.getByTestId('drill-chords-chunk');
     const timeline = skillTimeline(skill, Number(await root.getAttribute('data-bpm')));
@@ -334,11 +360,12 @@ export async function answerDrill(
     );
     await perform(page, 'drill-chords-chunk', [...melody, ...left]);
     await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
-    return;
+    return true;
   } else {
     throw new Error(`The test helper cannot answer the drill "${drill}" yet.`);
   }
   await expect(page.getByTestId('outcome')).toBeVisible();
+  return true;
 }
 
 /** How long a timed run takes from Start to its result, with room to spare, in milliseconds. */
@@ -450,12 +477,18 @@ export function perform(page: Page, rootTestId: string, actions: TimedAction[]):
   );
 }
 
+export interface Shown {
+  skill: string;
+  drill: string;
+  label: string;
+  wrong: boolean;
+  /** False for part of a lesson, which is read and not asked about. */
+  asked: boolean;
+}
+
 /** Plays a session from the first drill to the summary. Returns what was shown, in order. */
-export async function playSession(
-  page: Page,
-  options: PlayOptions = {},
-): Promise<{ skill: string; drill: string; label: string; wrong: boolean }[]> {
-  const shown: { skill: string; drill: string; label: string; wrong: boolean }[] = [];
+export async function playSession(page: Page, options: PlayOptions = {}): Promise<Shown[]> {
+  const shown: Shown[] = [];
   const max = options.maxDrills ?? 80;
   for (let i = 0; ; i += 1) {
     if (shown.length >= max) {
@@ -491,11 +524,15 @@ export async function playSession(
     options.onDrill?.(skill, drill, label);
     const wrong =
       options.miss?.(skill, drill, shown.filter((s) => s.skill === skill).length) ?? false;
-    shown.push({ skill, drill, label, wrong });
-    await answerDrill(page, skill, drill, wrong);
-    await page.getByTestId('next').click();
+    const asked = await answerDrill(page, skill, drill, wrong);
+    shown.push({ skill, drill, label, wrong: wrong && asked, asked });
     // Wait for this drill to leave the screen before looking for the next thing.
-    await expect(page.getByTestId('outcome')).toHaveCount(0);
+    if (asked) {
+      await page.getByTestId('next').click();
+      await expect(page.getByTestId('outcome')).toHaveCount(0);
+    } else {
+      await expect(page.locator(`[data-testid=drill][data-skill="${skill}"]`)).toHaveCount(0);
+    }
   }
   throw new Error('The session did not end.');
 }

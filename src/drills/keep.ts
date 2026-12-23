@@ -22,6 +22,7 @@ export async function keepResult(
     ...(result.wrong !== undefined ? { wrong: result.wrong, total: result.total ?? 0 } : {}),
     ...(result.cents !== undefined ? { cents: result.cents } : {}),
     ...(result.level !== undefined ? { level: result.level } : {}),
+    ...(result.item !== undefined ? { item: result.item } : {}),
     ...(more.practice ? { practice: true } : {}),
   });
   for (const extra of result.also ?? []) {

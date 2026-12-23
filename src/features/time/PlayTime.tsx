@@ -403,7 +403,7 @@ function TimedPassage({
         <Keyboard
           low={range.low}
           high={range.high}
-          hints={prefs.value.keyHints}
+          hints={prefs.value.keyLetters}
           marked={demoKeys}
           computerKeys={!run.demo}
         />

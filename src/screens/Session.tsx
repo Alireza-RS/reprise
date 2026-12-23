@@ -44,6 +44,15 @@ interface Done {
   correct: boolean;
   reason: PlanItem['reason'];
   practice: boolean;
+  /** Whether this was the first time the skill was ever tried. */
+  first: boolean;
+}
+
+/** How far a lesson was read, in steps. */
+interface Read {
+  lesson: string;
+  to: number;
+  of: number;
 }
 
 export const sessionCan = (def: SkillDef) => hasDrill(def.drill) && canRun(def);
@@ -69,6 +78,7 @@ export function SessionScreen() {
   );
   const [note, setNote] = useState<Diagnosis | null>(null);
   const done = useRef<Done[]>([]);
+  const read = useRef<Read[]>([]);
   /** The try being written into the log. */
   const kept = useRef<Promise<void>>(Promise.resolve());
   const sessionId = useRef(
@@ -95,7 +105,7 @@ export function SessionScreen() {
       seconds: Math.round((performance.now() - startedAt.current) / 1000),
       attempts: done.current.length,
       right: done.current.filter((d) => d.correct).length,
-      newSkills: plan.newSkills.length,
+      newSkills: done.current.filter((d) => d.first).length,
     });
   };
 
@@ -141,6 +151,7 @@ export function SessionScreen() {
 
   /** A try counts from the moment its result is shown, also for a learner who stops right there. */
   const onShown = (item: PlanItem, def: SkillDef, result: DrillResult) => {
+    const first = !learner().introduced(def.id);
     kept.current = keepResult(def, result, {
       session: sessionId.current,
       practice: item.practice,
@@ -150,13 +161,20 @@ export function SessionScreen() {
       correct: result.correct,
       reason: item.reason,
       practice: item.practice,
+      first,
     });
-    if (def.drill === 'why') lessonsShown.current.add(def.id);
   };
 
   const onDone = async (item: PlanItem, def: SkillDef, result: DrillResult) => {
     // What comes next is worked out with this try in the log.
     await kept.current;
+    if (item.fresh || item.inShort) lessonsShown.current.add(def.id);
+    if (result.read && result.read.to > result.read.from)
+      read.current.push({ lesson: def.title, to: result.read.to, of: result.read.of });
+    if (result.unmarked) {
+      await advance();
+      return;
+    }
     if (!result.correct) {
       const model = learner();
       const diagnosis = diagnose(def.id, model, catalog.value);
@@ -176,7 +194,9 @@ export function SessionScreen() {
               skill: id,
               reason: 'retry',
               practice: false,
-              fresh: !model.introduced(id) && id.startsWith('theory.'),
+              fresh: false,
+              // A lesson nobody has read yet cannot be asked about cold.
+              inShort: !model.introduced(id) && id.startsWith('theory.'),
             });
         }
         const lesson = `theory.${diagnosis.reteach}`;
@@ -185,9 +205,17 @@ export function SessionScreen() {
           !lessonsShown.current.has(lesson) &&
           !inserts.some((i) => i.skill === lesson)
         ) {
-          inserts.push({ skill: lesson, reason: 'why', practice: false, fresh: true });
+          inserts.push({
+            skill: lesson,
+            reason: 'why',
+            practice: false,
+            fresh: false,
+            inShort: true,
+          });
         }
-        queue.current.splice(position + 1, 0, ...inserts, retry);
+        // Going over the lesson ends with a question of its own: that is the other try.
+        const again = inserts.some((i) => i.skill === def.id) ? [] : [retry];
+        queue.current.splice(position + 1, 0, ...inserts, ...again);
       } else if (!ahead.slice(0, 4).some((i) => i.skill === def.id)) {
         queue.current.splice(Math.min(queue.current.length, position + 3), 0, retry);
       }
@@ -212,7 +240,14 @@ export function SessionScreen() {
   };
 
   if (phase === 'summary')
-    return <Summary done={done.current} newSkills={plan.newSkills} startedAt={startedAt.current} />;
+    return (
+      <Summary
+        done={done.current}
+        read={read.current}
+        planned={plan.items.length}
+        startedAt={startedAt.current}
+      />
+    );
 
   const item = queue.current[position]!;
   const def = catalog.value.get(item.skill);
@@ -282,6 +317,8 @@ export function SessionScreen() {
           key={`${position}:${item.skill}`}
           def={def}
           fresh={item.fresh}
+          inShort={item.inShort ?? false}
+          inParts
           label={REASON_LABEL[item.reason]}
           onShown={(result) => onShown(item, def, result)}
           onDone={(result) => void onDone(item, def, result)}
@@ -291,7 +328,7 @@ export function SessionScreen() {
   );
 }
 
-function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }) {
+function Summary(props: { done: Done[]; read: Read[]; planned: number; startedAt: number }) {
   const model = learner();
   const reviews = props.done.filter((d) => d.reason === 'warmup' || d.reason === 'review');
   const reviewsRight = reviews.filter((d) => d.correct).length;
@@ -300,11 +337,27 @@ function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }
   const week = weekOf(today());
   const thisWeek = model.sessionsInWeek(week);
   const weeks = model.weeksWithThreeSessions();
-  const fresh = props.newSkills
-    .map((id) => catalog.value.get(id))
+  const fresh = props.done
+    .filter((d) => d.first)
+    .map((d) => catalog.value.get(d.skill))
     .filter((d): d is SkillDef => !!d);
 
-  if (props.done.length === 0) {
+  if (props.planned > 0 && props.done.length === 0 && props.read.length === 0) {
+    return (
+      <main class="page" data-testid="summary">
+        <Title text="Another time" />
+        <p>
+          You stopped before the first answer, so nothing has changed. The same things will be here
+          when you come back.
+        </p>
+        <a class="button primary" href={href('')} data-testid="summary-home">
+          Home
+        </a>
+      </main>
+    );
+  }
+
+  if (props.planned === 0) {
     return (
       <main class="page" data-testid="summary">
         <Title text="Nothing is waiting" />
@@ -332,7 +385,11 @@ function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }
     <main class="page" data-testid="summary">
       <Title text="Done for now" />
       <p class="muted">
-        {minutesPhrase(seconds)}, {plural(props.done.length, 'drill')}.
+        {[
+          minutesPhrase(seconds),
+          ...(props.done.length > 0 ? [plural(props.done.length, 'drill')] : []),
+        ].join(', ')}
+        .
       </p>
       <div class="card">
         {reviews.length > 0 && (
@@ -345,6 +402,14 @@ function Summary(props: { done: Done[]; newSkills: string[]; startedAt: number }
             <strong>New today:</strong> {fresh.map((d) => d.title).join('; ')}.
           </p>
         )}
+        {props.read.map((r) => (
+          <p data-testid="summary-read">
+            <strong>Read:</strong> {r.lesson}
+            {r.to < r.of
+              ? `, ${r.to} of its ${r.of} steps. It goes on from there next time.`
+              : ', to the end.'}
+          </p>
+        ))}
         {next && (
           <p data-testid="summary-next">
             <strong>Next review:</strong> {whenPhrase(next, now())}.

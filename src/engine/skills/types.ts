@@ -79,8 +79,27 @@ export interface AttemptData {
    * changes per minute. It counts as reached only when the try was right.
    */
   level?: number;
+  /** Which question was asked, where a skill has several: its place in the lesson's list. */
+  item?: number;
   /** True for extra tries inside a session after a miss. They never move the schedule. */
   practice?: boolean;
+}
+
+/** Written each time a step of a lesson has been read. */
+export interface LessonData {
+  lesson: string;
+  /** How many of its steps have been read. Older entries lack it: they come from lessons that had none. */
+  step?: number;
+}
+
+/** Written when the learner has explained a lesson in their own words. */
+export interface ExplainData {
+  lesson: string;
+  /** What they wrote, if they wrote it down. */
+  text?: string;
+  /** How many of the points of a full explanation they found in their own. */
+  points: number;
+  of: number;
 }
 
 export interface SessionData {

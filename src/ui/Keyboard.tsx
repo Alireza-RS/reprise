@@ -3,6 +3,7 @@ import { listenToKeys, momentOf } from '../app/host';
 import { playNote } from '../audio/engine';
 import { isNatural, noteName } from '../engine/music/notes';
 import { notes } from '../input/hub';
+import { rem } from './rem';
 
 export interface KeyboardProps {
   /** Lowest and highest MIDI notes to show. Widened to whole white keys. */
@@ -91,7 +92,11 @@ export function Keyboard(props: KeyboardProps) {
   });
 
   return (
-    <div class="keys" style={{ width: `min(100%, ${whites.length * 3.6}rem)` }} data-testid="keys">
+    <div
+      class="keys"
+      style={{ width: `min(100%, ${rem(whites.length * 3.6)})` }}
+      data-testid="keys"
+    >
       {whites.map((midi) => (
         <button
           type="button"

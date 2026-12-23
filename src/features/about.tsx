@@ -132,6 +132,17 @@ function AboutScreen() {
         </p>
       </section>
 
+      <section class="card" data-testid="about-lessons">
+        <h2>What the lessons rest on</h2>
+        <p>
+          Every number in the <a href={href('why')}>lessons</a> is worked out again by a test each
+          time the app is built, and where a lesson rests on a study, it names the study. What you
+          write when you say a lesson back is kept, not judged: you compare it with the lesson
+          yourself, and the ticks are yours. How much people learn from these lessons has not been
+          measured.
+        </p>
+      </section>
+
       <section class="card">
         <h2>What it does not contain</h2>
         <ul>

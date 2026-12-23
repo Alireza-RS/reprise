@@ -14,6 +14,12 @@ export interface DrillResult {
   total?: number;
   cents?: number;
   level?: number;
+  /** Which question was asked, for a lesson that has several. */
+  item?: number;
+  /** How far a lesson was read, in steps: from how many to how many, of how many. */
+  read?: { from: number; to: number; of: number };
+  /** Nothing was asked, so there is nothing to log as a try: part of a lesson, read. */
+  unmarked?: boolean;
   /** Evidence about other skills that came out of this drill, such as a note missed inside a passage. */
   also?: { skill: string; correct: boolean; expected?: string | number; got?: string | number }[];
 }
@@ -22,5 +28,9 @@ export interface DrillProps {
   def: SkillDef;
   /** True the first time the skill is shown: teach before testing. */
   fresh: boolean;
+  /** For a lesson brought in because something went wrong: its argument in short, then a question. */
+  inShort?: boolean;
+  /** Take on only as much of a lesson as a session has room for. */
+  inParts?: boolean;
   onDone: (result: DrillResult) => void;
 }

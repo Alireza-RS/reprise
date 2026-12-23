@@ -14,6 +14,7 @@ import {
   skillTimeline,
   storedEvents,
 } from '../e2e/helpers';
+import { lessonById } from '../src/content/lessons';
 import { patternTimeline } from '../src/engine/time/timeline';
 import { expect, test, VAULT_DATABASE } from './obsidian';
 
@@ -92,7 +93,7 @@ test('a whole first session works, with a miss that comes back, and Obsidian’s
   await page.getByTestId('summary-home').click();
   await expect(page.getByTestId('week-line')).toContainText('Sessions this week: 1');
   const attempts = (await storedEvents(page, VAULT_DATABASE)).filter((e) => e.type === 'attempt');
-  expect(attempts.length).toBe(shown.length);
+  expect(attempts.length).toBe(shown.filter((s) => s.asked).length);
 
   await page.getByTestId('link-roadmap').click();
   await expect(page.getByTestId('roadmap')).toBeVisible();
@@ -157,6 +158,61 @@ test('the computer’s keys answer a drill, and words typed in a note beside it 
   const attempts = (await storedEvents(page, VAULT_DATABASE)).filter((e) => e.type === 'attempt');
   expect(attempts.map((a) => a.data.correct)).toEqual([true]);
   expect(obsidian.read('A note.md')).toContain('of my own. cab bed face');
+});
+
+test('a lesson reads to its end in the tab, and what was said about it is in the vault', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  const octave = lessonById('octave')!;
+  await obsidian.openApp();
+  await obsidian.show('why/octave');
+  for (const [i, step] of octave.steps.entries()) {
+    const here = page.getByTestId(`step-${i + 1}`);
+    await expect(here).toBeVisible();
+    if (i > 0) {
+      // Each step comes up to the top of the tab, unless the page ends before that, and has the focus.
+      await expect
+        .poll(() =>
+          here.evaluate((el) => {
+            const root = el.getRootNode() as ShadowRoot;
+            const app = root.querySelector('[data-testid=reprise-app]')!;
+            const down = el.getBoundingClientRect().top - app.getBoundingClientRect().top;
+            const atEnd = app.scrollTop + app.clientHeight >= app.scrollHeight - 2;
+            return (Math.abs(down - 12) < 2 || (atEnd && down > 0)) && root.activeElement === el;
+          }),
+        )
+        .toBe(true);
+    }
+    if (step.guess) await page.getByTestId(`guess-${step.guess.answer}`).click();
+    if (step.demo) {
+      await expect(here.getByTestId('demo')).toHaveAttribute('data-demo', step.demo);
+      await here.getByTestId('demo-play').click();
+    }
+    await page.getByTestId('go-on').click();
+  }
+  // Letters that are piano keys elsewhere in the app are only letters here.
+  const words = 'As fast again: all of it fits. (a, s, d, f)';
+  await page.getByTestId('say-text').click();
+  await page.keyboard.type(words);
+  await expect(page.getByTestId('say-text')).toHaveValue(words);
+  await page.getByTestId('say-done').click();
+  await page.getByTestId('point-0').check();
+  await page.getByTestId('try-it').click();
+  await page.locator('[data-testid^=option-][data-right=yes]').click();
+  await page.getByTestId('next').click();
+  await expect(page.getByTestId('lesson-answered')).toBeVisible();
+  const kept = (type: string) =>
+    (obsidian.record()?.events ?? []).filter((e) => e.type === type).map((e) => e.data);
+  await expect
+    .poll(() => kept('explain').at(-1))
+    .toEqual({ lesson: 'octave', text: words, points: 1, of: octave.say.points.length });
+  await expect
+    .poll(() => kept('lesson'))
+    .toEqual(octave.steps.map((_, i) => ({ lesson: 'octave', step: i + 1 })));
+  await expect
+    .poll(() => kept('attempt'))
+    .toMatchObject([{ skill: 'theory.octave', correct: true, item: 0 }]);
 });
 
 test('Obsidian looks the same with the app open, and the loudest theme does not change the app', async ({
@@ -437,7 +493,15 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
   await expect(page.getByTestId('settings')).toBeVisible();
   await expect(page.getByTestId('opening-card')).toHaveCount(0);
 
-  for (const path of ['', 'roadmap', 'settings', 'practise/keys.treble.60', 'about']) {
+  for (const path of [
+    '',
+    'roadmap',
+    'settings',
+    'practise/keys.treble.60',
+    'about',
+    'why',
+    'why/octave',
+  ]) {
     await obsidian.show(path);
     await expect(page.locator('main[data-testid]')).toBeVisible();
     const app = page.getByTestId('reprise-app');

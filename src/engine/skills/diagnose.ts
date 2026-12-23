@@ -119,7 +119,8 @@ export function diagnose(skillId: string, learner: Learner, catalog: Catalog): D
 
   const candidates = [...def.prereqs];
   const whySkill = `theory.${def.why}`;
-  if (catalog.get(whySkill) && !candidates.includes(whySkill)) candidates.push(whySkill);
+  if (catalog.get(whySkill) && whySkill !== skillId && !candidates.includes(whySkill))
+    candidates.push(whySkill);
   const ranked = candidates
     .filter((id) => catalog.get(id))
     .sort((a, b) => learner.pKnow(a) - learner.pKnow(b));

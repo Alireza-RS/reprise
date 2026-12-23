@@ -211,6 +211,11 @@
   --font-title: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-label: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
   --font-aside: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* Text that is read for minutes and not for a moment: a book's typeface, and room between lines. */
+  --font-read: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --read-size: 1.3rem;
+  --read-weight: 500;
+  --read-leading: 1.42;
   --text: 0.9rem;
   --text-small: 0.8rem;
   --leading: 1.6;
@@ -272,6 +277,10 @@
   --font-title: var(--font-body);
   --font-label: var(--font-body);
   --font-aside: var(--font-body);
+  --font-read: var(--font-body);
+  --read-size: 1.05rem;
+  --read-weight: 400;
+  --read-leading: 1.6;
   --text: 1rem;
   --text-small: 0.88rem;
   --leading: 1.5;
@@ -1038,25 +1047,617 @@ td {
   width: 100%;
   max-width: 34rem;
 }
-.lesson p {
-  text-align: left;
+/* Something said to a screen reader and not shown. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
+.bare {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/*
+ * A lesson: a page to read. Steps stand one under the other with a hairline
+ * between them and their number in the margin.
+ */
 .lesson {
+  --gutter: clamp(1.5rem, 7vw, 2.9rem);
+  width: 100%;
   max-width: 38rem;
   margin: 0 auto;
+  text-align: left;
+  font-family: var(--font-read);
+  font-size: var(--read-size);
+  font-weight: var(--read-weight);
+  line-height: var(--read-leading);
+  /* Figures of one height: the text is full of numbers that are compared with each other. */
+  font-variant-numeric: lining-nums;
 }
+.lesson h2 {
+  font-family: var(--font-display);
+  font-size: var(--section-size);
+  font-weight: var(--section-weight);
+  letter-spacing: var(--display-track);
+  line-height: 1.15;
+}
+.lesson h3 {
+  line-height: 1.3;
+}
+.lesson p {
+  margin: 0 0 0.75em;
+}
+.lesson em {
+  font-style: italic;
+}
+.lesson h4 {
+  margin: 0 0 0.4rem;
+  font-weight: var(--btn-weight);
+}
+.lesson .label {
+  line-height: 1.5;
+}
+.lesson-head {
+  margin-bottom: 1rem;
+}
+.lesson-head .label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  margin-bottom: 1rem;
+}
+/* The puzzle a lesson sets out to solve. */
+.lesson .lesson-opening {
+  font-family: var(--font-aside);
+  font-style: var(--aside-style);
+  font-size: 1.12em;
+  line-height: 1.38;
+}
+.step-dots {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+.step-dots i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+}
+.step-dots i.read {
+  background: var(--accent);
+}
+.lesson-step {
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  padding: 1.2rem 0 0.7rem;
+}
+.lesson-step:focus {
+  outline: none;
+}
+.step-number {
+  font-family: var(--number-font);
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--number-ink);
+}
+.guess-prompt {
+  font-family: var(--font-aside);
+  font-style: var(--aside-style);
+  font-size: 1.05em;
+}
+.guess .stack {
+  margin-bottom: 0.4rem;
+}
+.guess-result {
+  border-left: var(--note-bar) solid var(--gilt);
+  background: var(--note-bg);
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.9em;
+}
+.guess-result > * {
+  margin-bottom: 0.3em;
+}
+.guess-result > :last-child {
+  margin-bottom: 0;
+}
+.lesson-go {
+  padding: 0.4rem 0 1.4rem var(--gutter);
+}
+/* The argument in short: each line follows from the one above it. */
+.lesson-chain {
+  list-style: none;
+  counter-reset: chain;
+  margin: 0 0 1.1rem;
+  padding: 0;
+}
+.lesson-chain li {
+  counter-increment: chain;
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.lesson-chain li > * {
+  grid-column: 2;
+}
+.lesson-chain li::before {
+  content: counter(chain);
+  font-family: var(--number-font);
+  font-weight: 700;
+  color: var(--number-ink);
+}
+.so-far {
+  margin-bottom: 1rem;
+}
+.folded-steps details {
+  border-top: 1px solid var(--line);
+  padding: 0.35rem 0;
+}
+.folded-steps details[open] {
+  padding-bottom: 0.7rem;
+}
+.folded-steps summary {
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  list-style: none;
+  color: var(--ink);
+}
+.folded-steps summary::-webkit-details-marker {
+  display: none;
+}
+.folded-steps details > :not(summary) {
+  margin-left: var(--gutter);
+}
+.folded-steps details[open] > summary {
+  margin-bottom: 0.5rem;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 0.9em;
+}
+.lesson-end {
+  border-top: 1px solid var(--line);
+  padding-top: 1.2rem;
+}
+.lesson-end:focus {
+  outline: none;
+}
+.lesson textarea.say-text {
+  font-family: var(--font-read);
+  font-size: 1em;
+  font-weight: var(--read-weight);
+  line-height: 1.4;
+  margin-bottom: 0.6rem;
+}
+.say-points {
+  list-style: none;
+  margin: 0 0 1.2rem;
+  padding: 0;
+}
+.say-points li {
+  border-bottom: 1px solid var(--line);
+}
+.say-points label {
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  gap: 0;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+.say-points input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+}
+.own-words {
+  border-left: var(--note-bar) solid var(--gilt);
+  background: var(--note-bg);
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 1.1rem;
+}
+.own-words p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lesson-footing {
+  font-size: 0.92em;
+  margin-bottom: 1.1rem;
+}
+.lesson-footing > p,
+.lesson-footing > ul {
+  margin: 0 0 1.1rem;
+}
+.lesson-sources {
+  list-style: none;
+  padding: 0;
+}
+.lesson-sources li {
+  margin-bottom: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.take-apart > summary {
+  font-family: var(--font-label);
+  font-size: var(--text-small);
+  font-weight: 400;
+  margin-bottom: 0.6rem;
+}
+/* A lesson that is opened inside something smaller than a page takes a smaller voice. */
+.card .lesson,
+.note-box .lesson {
+  --gutter: 1.7rem;
+  --read-size: 1.15rem;
+  --section-size: 1.5rem;
+  max-width: none;
+}
+.chapter {
+  margin-top: 2.2rem;
+}
+.lesson-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  margin-top: 0.6rem;
+}
+
+/*
+ * A demonstration: something to hear or to move, set apart from the text
+ * around it and in the app's own typeface, whatever the text is set in.
+ */
 .demo {
   background: var(--note-bg);
-  border: var(--rule) solid var(--line);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 0.8rem;
-  margin-bottom: 0.8rem;
+  padding: 0.9rem 0.8rem;
+  margin: 0.3rem 0 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  justify-items: center;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.lesson .demo p {
+  margin: 0;
+}
+.demo-hint {
+  max-width: 28rem;
+}
+.demo .row {
+  justify-content: center;
+}
+.demo-slider {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: center;
+  width: 100%;
+}
+.demo-slider input {
+  width: min(100%, 24rem);
+  min-height: 1.8rem;
+}
+.demo-choice {
+  gap: 0.4rem;
+}
+.demo-choice .chip {
+  min-height: 2.4rem;
+}
+.lesson .demo-readout {
+  min-height: 1.5em;
+  max-width: 28rem;
+  font-weight: var(--strong-weight);
+  color: var(--ink);
+}
+/* Figures. Lines are told apart by their pattern or weight as well as by their colour. */
+.figure {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  height: auto;
+  overflow: visible;
+}
+.f-text {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  fill: var(--muted);
+}
+.f-line,
+.f-mark,
+.f-curve,
+.f-join,
+.f-ring,
+.f-rub,
+.f-string {
+  fill: none;
+  stroke-width: 1;
+}
+.f-line {
+  stroke: var(--edge);
+}
+.f-line.strong {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.f-mark {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.f-mark.second {
+  stroke: var(--accent);
+  stroke-dasharray: 5 2;
+}
+.f-mark.now {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+.f-mark-fill {
+  fill: var(--accent);
+}
+.f-curve {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.f-curve.second {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.f-curve.ghost {
+  stroke: var(--edge);
+  stroke-dasharray: 5 4;
+}
+.f-bar {
+  fill: var(--ink);
+}
+.f-bar.now {
+  fill: var(--accent);
+  stroke: var(--ink);
+}
+.f-join {
+  stroke: var(--good);
+  stroke-width: 3;
+}
+.f-ring {
+  stroke: var(--good);
+  stroke-width: 2;
+}
+.f-rub {
+  stroke: var(--bad);
+  stroke-width: 1.5;
+}
+.f-area {
+  fill: color-mix(in srgb, var(--accent) 35%, transparent);
+  stroke: var(--accent);
+}
+.f-string {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.f-dot {
+  fill: var(--ink);
+}
+.f-dot.now {
+  fill: var(--accent);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.bar-rows {
   display: grid;
   gap: 0.5rem;
-  justify-items: center;
+  width: 100%;
+  max-width: 28rem;
 }
-.demo input[type='range'] {
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3rem;
+  gap: 0.1rem 0.6rem;
+  align-items: center;
+  text-align: left;
+}
+.bar-row > :first-child {
+  grid-column: 1 / -1;
+}
+.recipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.2rem, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+button.recipe {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--text-small);
+}
+/* Rows of things that light up in time with the sound. The one sounding is larger as well. */
+.counts,
+.ticks,
+.chain-names,
+.scale-row,
+.strings,
+.strum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.counts span,
+.chain-names span,
+.scale-row b,
+.strum span {
+  display: grid;
+  place-items: center;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctl);
+  font-weight: 400;
+}
+.counts span.on,
+.chain-names span.on,
+.scale-row b.on,
+.strum span.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.counts span.on,
+.scale-row b.on,
+.strum span.on,
+.chain-names span.now {
+  transform: scale(1.18);
+}
+.strum span.miss {
+  border-style: dashed;
+  color: var(--muted);
+}
+.strum span.miss.on {
+  background: transparent;
+  color: var(--ink);
+}
+.gap {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.gap.odd {
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+  border-bottom: 2px solid var(--accent);
+}
+.ticks {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0.25rem;
   width: min(100%, 22rem);
+  min-height: 2rem;
+}
+.ticks span {
+  flex: 1 1 0;
+  max-width: 0.5rem;
+  height: 1rem;
+  background: var(--edge);
+}
+.ticks span.strong {
+  height: 1.8rem;
+  background: var(--ink);
+}
+.ticks span.on {
+  background: var(--accent);
+  outline: 2px solid var(--accent);
+}
+.length-rows {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 28rem;
+}
+button.length-row {
+  display: grid;
+  gap: 0.3rem;
+  justify-content: stretch;
+  justify-items: start;
+  width: 100%;
+  min-height: 0;
+  padding: 0.4rem 0.6rem;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--text-small);
+}
+.length-name {
+  text-align: left;
+}
+.length-bars {
+  display: flex;
+  gap: 3px;
+  height: 0.8rem;
+}
+.length-bars span {
+  flex-basis: 0;
+  background: var(--ink);
+}
+.length-bars span.on {
+  background: var(--accent);
+  outline: 2px solid var(--accent);
+}
+.swing-picture {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+  max-width: 24rem;
+  height: 1.6rem;
+}
+/* Four beats, each cut into its two notes. */
+.swing-picture span {
+  flex: 1 1 0;
+  display: flex;
+  border: 1px solid var(--ink);
+}
+.swing-picture i {
+  background: var(--ink);
+}
+.swing-picture i + i {
+  background: var(--accent);
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  max-width: 28rem;
+}
+.slots button {
+  min-width: 0;
+  min-height: 2.6rem;
+  padding: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+.slots button:nth-child(4n + 1) {
+  border-color: var(--ink);
+}
+.slots button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.slots button.now {
+  outline: 2px solid var(--ink);
+}
+.phrases {
+  display: grid;
+  gap: 0.2rem;
+}
+/* Eight strokes in one row, however narrow the screen. */
+.strum {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  width: min(100%, 22rem);
+}
+.strum span {
+  min-width: 0;
+  height: 2.8rem;
+  padding: 0;
+  align-content: center;
+  line-height: 1.1;
+}
+.strum span small {
+  font-size: 0.7rem;
 }
 canvas {
   max-width: 100%;

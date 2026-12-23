@@ -48,8 +48,13 @@ export interface Prefs {
   micOk: boolean;
   /** The song the one-tap session works on, or null to let the app choose. */
   songId: string | null;
-  /** Show which computer key plays each on-screen key. */
-  keyHints: boolean;
+  /**
+   * Print the letter of the computer key on each on-screen key. Off unless
+   * asked for: the computer's A sits on the note C, and two sets of letters
+   * are the last thing needed by somebody learning one. (Records from before
+   * hold "keyHints", which was on for everyone. It is left alone and not read.)
+   */
+  keyLetters: boolean;
   /** Tuning reference: the frequency of the A above middle C. */
   a4: number;
   /** Comfortable singing range as MIDI numbers, once measured. */
@@ -76,7 +81,7 @@ export const DEFAULT_PREFS: Prefs = {
   midiChannel: 1,
   micOk: false,
   songId: null,
-  keyHints: true,
+  keyLetters: false,
   a4: 440,
   voice: null,
   timing: {},

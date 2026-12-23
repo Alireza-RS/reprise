@@ -1,0 +1,103 @@
+// The small demonstrations inside the lessons. Each one makes its idea
+// something to hear or move. Lessons name them; this is the list.
+
+import type { ComponentType } from 'preact';
+import {
+  AddHertz,
+  Chords,
+  Keys,
+  Resolve,
+  Scale,
+  Staff,
+  Transpose,
+  Triads,
+  TwoHomes,
+} from './harmony';
+import { Flux, Forgetting, HiddenTest, KeyBars, Squeeze } from './machine';
+import {
+  AddOrMultiply,
+  Beating,
+  Cents,
+  Chain,
+  Divide,
+  Fifths,
+  IntervalDemo,
+  OpenStrings,
+  Overlap,
+  OverlapChords,
+  StringDemo,
+} from './relations';
+import {
+  BeatGap,
+  Delay,
+  Grid16,
+  Groups,
+  Meter,
+  Metronome,
+  PulseFit,
+  Strum,
+  Swing,
+  Tie,
+  Values,
+} from './rhythm';
+import { Brightness, ClickTrain, Formants, Partials, PitchSlider, Recipes, Wave } from './tone';
+
+const DEMOS: Record<string, ComponentType> = {
+  'add-hertz': AddHertz,
+  'add-or-multiply': AddOrMultiply,
+  'beat-gap': BeatGap,
+  beating: Beating,
+  brightness: Brightness,
+  cents: Cents,
+  chain: Chain,
+  chords: Chords,
+  'click-train': ClickTrain,
+  delay: Delay,
+  divide: Divide,
+  fifths: Fifths,
+  flux: Flux,
+  forgetting: Forgetting,
+  formants: Formants,
+  grid16: Grid16,
+  groups: Groups,
+  'hidden-test': HiddenTest,
+  interval: IntervalDemo,
+  'key-bars': KeyBars,
+  keys: Keys,
+  meter: Meter,
+  metronome: Metronome,
+  'open-strings': OpenStrings,
+  overlap: () => <Overlap />,
+  'overlap-chords': OverlapChords,
+  'overlap-fifth': () => <Overlap start="fifth" />,
+  partials: Partials,
+  'pitch-slider': PitchSlider,
+  'pulse-fit': PulseFit,
+  recipes: Recipes,
+  resolve: Resolve,
+  scale: Scale,
+  squeeze: Squeeze,
+  staff: Staff,
+  string: StringDemo,
+  strum: Strum,
+  swing: Swing,
+  tie: Tie,
+  transpose: Transpose,
+  triads: Triads,
+  'two-homes': TwoHomes,
+  values: Values,
+  wave: Wave,
+};
+
+export const DEMO_NAMES = Object.keys(DEMOS);
+
+export function Demo(props: { name: string; hint?: string }) {
+  const Component = DEMOS[props.name];
+  if (!Component) return null;
+  return (
+    <div class="demo" data-testid="demo" data-demo={props.name}>
+      {props.hint && <p class="demo-hint">{props.hint}</p>}
+      <Component />
+    </div>
+  );
+}

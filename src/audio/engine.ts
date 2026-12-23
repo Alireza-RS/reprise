@@ -134,6 +134,8 @@ export interface PlayOptions {
   voice?: Voice;
   /** Low-pass cutoff in hertz, for the "bright" voice. */
   cutoff?: number;
+  /** Where the sound goes. Default: straight to the speakers. */
+  target?: AudioNode;
 }
 
 /** Plays one tone at a frequency. Returns the time it ends. */
@@ -164,7 +166,7 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
     filter.connect(env);
     target = filter;
   }
-  env.connect(output());
+  env.connect(options.target ?? output());
   const partials: [OscillatorType, number, number][] =
     voice === 'sine'
       ? [['sine', 1, 1]]
@@ -192,6 +194,71 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   }
   noteOwnSound(hz, when, when + dur + tail);
   return when + dur;
+}
+
+/**
+ * Plays one steady tone built from given harmonics: `levels[0]` is the
+ * strength of the lowest vibration, `levels[1]` of the one at twice its
+ * rate, and so on. Mixtures come out about equally loud whatever is in them,
+ * so that a change of colour is not heard as a change of loudness.
+ */
+export function playHarmonics(
+  hz: number,
+  levels: readonly number[],
+  options: PlayOptions & { vibrato?: boolean } = {},
+): number {
+  const ctx = audio();
+  const when = Math.max(ctx.currentTime, options.when ?? ctx.currentTime);
+  const dur = options.dur ?? 1.2;
+  const power = Math.sqrt(levels.reduce((sum, a) => sum + a * a, 0));
+  if (!(power > 0)) return when;
+  const sine = new Float32Array(levels.length + 1);
+  levels.forEach((a, i) => (sine[i + 1] = a / power));
+  const osc = ctx.createOscillator();
+  osc.setPeriodicWave(
+    ctx.createPeriodicWave(new Float32Array(sine.length), sine, { disableNormalization: true }),
+  );
+  osc.frequency.value = hz;
+  const env = ctx.createGain();
+  const peak = options.gain ?? 0.2;
+  env.gain.setValueAtTime(0, when);
+  env.gain.linearRampToValueAtTime(peak, when + 0.03);
+  env.gain.setValueAtTime(peak, when + Math.max(0.04, dur - 0.08));
+  env.gain.linearRampToValueAtTime(0, when + dur);
+  osc.connect(env).connect(options.target ?? output());
+  osc.start(when);
+  osc.stop(when + dur + 0.02);
+  if (options.vibrato) {
+    // The small, slow waver of a sung note: without it a vowel sounds like a buzzer.
+    const waver = ctx.createOscillator();
+    const depth = ctx.createGain();
+    waver.frequency.value = 5.2;
+    depth.gain.value = hz * 0.008;
+    waver.connect(depth).connect(osc.frequency);
+    waver.start(when);
+    waver.stop(when + dur + 0.02);
+  }
+  noteOwnSound(hz, when, when + dur);
+  return when + dur;
+}
+
+/** Plays samples made by the app itself. Returns the time they end. */
+export function playSamples(
+  samples: Float32Array,
+  sampleRate: number,
+  options: Pick<PlayOptions, 'when' | 'gain' | 'target'> = {},
+): number {
+  const ctx = audio();
+  const when = Math.max(ctx.currentTime, options.when ?? ctx.currentTime + 0.03);
+  const buffer = ctx.createBuffer(1, samples.length, sampleRate);
+  buffer.getChannelData(0).set(samples);
+  const source = ctx.createBufferSource();
+  const level = ctx.createGain();
+  source.buffer = buffer;
+  level.gain.value = options.gain ?? 0.6;
+  source.connect(level).connect(options.target ?? output());
+  source.start(when);
+  return when + samples.length / sampleRate;
 }
 
 /** Plays a note by its MIDI number. */

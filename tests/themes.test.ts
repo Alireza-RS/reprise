@@ -120,7 +120,9 @@ describe('the looks', () => {
   it('uses no name that the looks do not define', () => {
     const defined = new Set(Object.keys(looks.get(DEFAULT_LOOK)!));
     const used = new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]!));
-    expect([...used].filter((name) => !defined.has(name))).toEqual([]);
+    // The one measure that a part of the page sets for itself: the margin a lesson's numbers stand in.
+    expect([...used].filter((name) => !defined.has(name))).toEqual(['--gutter']);
+    expect(css).toMatch(/\.lesson \{[^}]*--gutter:/);
   });
 
   it('tells the browser whether each look is dark or light', () => {

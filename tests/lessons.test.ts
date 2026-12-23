@@ -1,0 +1,518 @@
+// The lessons as data: that each has the shape the screens rely on, that they
+// come in an order in which nothing is used before it is explained, and that
+// every number they quote is right. A quoted number is worked out here and
+// then looked for in the text, so changing one without the other fails.
+
+import { describe, expect, it } from 'vitest';
+import { CHAPTERS, LESSONS, lessonById, type Lesson } from '../src/content/lessons';
+import { inNaturalOrder, nextQuestion, optionOrder } from '../src/content/lessons/ask';
+import { PART_SECONDS, lessonMinutes, nextPart, pieceSeconds } from '../src/content/lessons/parts';
+import { median } from '../src/engine/listen/tempo';
+import { SCALE_STEPS } from '../src/engine/music/scales';
+import { shuffled } from '../src/engine/random';
+import { createScheduler } from '../src/engine/schedule/scheduler';
+import type { Asked } from '../src/engine/skills/learner';
+import { chanceOf } from '../src/engine/taste/logistic';
+import { ALL_PLACES } from '../src/screens/Roadmap';
+import { DEMO_NAMES } from '../src/ui/demos';
+import { coinTossTrial, forecast, makeSound } from '../src/ui/demos/machine';
+import { pickStarts, spectralFlux } from '../src/engine/dsp/flux';
+
+const allText = (l: Lesson): string[] => [
+  l.title,
+  l.gist,
+  l.opening,
+  ...l.steps.flatMap((s) => [
+    s.title,
+    ...(s.guess ? [s.guess.prompt, ...s.guess.options] : []),
+    ...s.text,
+    s.hint ?? '',
+    ...(s.after ?? []),
+  ]),
+  ...l.chain,
+  l.say.prompt,
+  ...l.say.points,
+  ...l.questions.flatMap((q) => [q.prompt, ...q.options, q.explain, ...(q.because ?? [])]),
+  l.limits ?? '',
+];
+
+/** Checks that a lesson says something, word for word, and says so clearly when it does not. */
+function says(id: string, ...phrases: string[]): void {
+  const text = allText(lessonById(id)!).join('\n');
+  for (const phrase of phrases) expect(text, `“${phrase}” in the lesson “${id}”`).toContain(phrase);
+}
+
+/** The text of the right answer to the question that starts like this. */
+function answerTo(id: string, start: string): string {
+  const q = lessonById(id)!.questions.find((x) => x.prompt.startsWith(start));
+  expect(q, `a question of “${id}” that starts “${start}”`).toBeDefined();
+  return q!.options[q!.answer]!;
+}
+
+describe('the shape of every lesson', () => {
+  it('there are twenty-eight, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(28);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(28);
+    expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
+    const seen = new Set<string>();
+    for (const lesson of LESSONS) {
+      for (const b of lesson.builds) expect(seen, `${lesson.id} builds on ${b}`).toContain(b);
+      seen.add(lesson.id);
+    }
+  });
+
+  it('each argues in several steps, is said back, and has at least three questions', () => {
+    for (const l of LESSONS) {
+      expect(l.steps.length, l.id).toBeGreaterThanOrEqual(4);
+      expect(l.chain.length, l.id).toBeGreaterThanOrEqual(3);
+      expect(l.say.points.length, l.id).toBeGreaterThanOrEqual(3);
+      expect(l.questions.length, l.id).toBeGreaterThanOrEqual(3);
+      expect(
+        l.steps.some((s) => s.demo),
+        `${l.id} has something to hear or move`,
+      ).toBe(true);
+      expect(
+        l.steps.some((s) => s.guess),
+        `${l.id} asks for a guess`,
+      ).toBe(true);
+      for (const s of l.steps) expect(s.text.length, `${l.id}: ${s.title}`).toBeGreaterThan(0);
+      for (const text of allText(l).filter(Boolean)) {
+        expect((text.match(/\*/g) ?? []).length % 2, `stars in pairs: ${text}`).toBe(0);
+        expect(text, 'no leftover markup or double spaces').not.toMatch(
+          / {2}|\bTODO\b|<|undefined/,
+        );
+      }
+    }
+  });
+
+  it('every question and guess has one right answer and different options', () => {
+    for (const l of LESSONS) {
+      for (const q of [...l.questions, ...l.steps.flatMap((s) => (s.guess ? [s.guess] : []))]) {
+        expect(q.options[q.answer], q.prompt).toBeTruthy();
+        expect(new Set(q.options).size, q.prompt).toBe(q.options.length);
+      }
+      for (const q of l.questions) {
+        expect(q.options.length, q.prompt).toBeGreaterThanOrEqual(3);
+        if (!q.because) continue;
+        expect(q.because, q.prompt).toHaveLength(q.options.length);
+        expect(
+          q.because[q.answer],
+          `nothing to put right about the right answer: ${q.prompt}`,
+        ).toBe('');
+      }
+    }
+  });
+
+  it('every demonstration and every place it names exists, and no demonstration is left over', () => {
+    const used = new Set(LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.demo ? [s.demo] : []))));
+    for (const name of used) expect(DEMO_NAMES).toContain(name);
+    expect([...DEMO_NAMES].filter((name) => !used.has(name))).toEqual([]);
+    const places = ALL_PLACES.map((p) => p.path);
+    for (const l of LESSONS)
+      for (const s of l.steps) if (s.describes) expect(places, l.id).toContain(s.describes);
+  });
+
+  it('sources are given in full, and a DOI is only the DOI', () => {
+    const sources = LESSONS.flatMap((l) => l.sources ?? []);
+    expect(sources.length).toBeGreaterThan(20);
+    for (const s of sources) {
+      expect(s.text).toMatch(/\(\d{4}\)/);
+      if (s.doi) expect(s.doi).toMatch(/^10\.\d{4,}\/\S+$/);
+    }
+  });
+});
+
+describe('reading a lesson in parts', () => {
+  it('no part is longer than a session can carry, and the parts add up to the whole lesson', () => {
+    for (const l of LESSONS) {
+      let from = 0;
+      let seconds = 0;
+      let ended = false;
+      for (let guard = 0; guard < 20 && !ended; guard += 1) {
+        const part = nextPart(l, from);
+        expect(part.seconds, `${l.id} from step ${from}`).toBeLessThanOrEqual(PART_SECONDS);
+        expect(part.to > from || part.ends, `${l.id} moves on from step ${from}`).toBe(true);
+        seconds += part.seconds;
+        from = part.to;
+        ended = part.ends;
+      }
+      expect(ended, `${l.id} comes to an end`).toBe(true);
+      expect(from).toBe(l.steps.length);
+      const all = pieceSeconds(l).reduce((a, b) => a + b, 0);
+      expect(Math.abs(seconds - all)).toBeLessThan(5);
+      expect(lessonMinutes(l)).toBeGreaterThanOrEqual(3);
+      expect(lessonMinutes(l)).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it('somebody who has read every step still gets the end, with its question', () => {
+    const l = LESSONS[0]!;
+    expect(nextPart(l, l.steps.length)).toMatchObject({ to: l.steps.length, ends: true });
+    expect(nextPart(l, 99)).toMatchObject({ to: l.steps.length, ends: true });
+  });
+
+  it('takes at least one step, however little room there is', () => {
+    expect(nextPart(LESSONS[0]!, 0, 1)).toMatchObject({ to: 1, ends: false });
+  });
+});
+
+describe('which question comes next', () => {
+  const asked = (entries: [number, Partial<Asked>][]) =>
+    new Map(entries.map(([n, a]) => [n, { times: 1, lastAt: 0, lastCorrect: true, ...a }]));
+
+  it('starts with the first and goes round all of them', () => {
+    expect(nextQuestion(4)).toBe(0);
+    const log = new Map<number, Asked>();
+    const order: number[] = [];
+    for (let t = 1; t <= 8; t += 1) {
+      const n = nextQuestion(4, log);
+      order.push(n);
+      log.set(n, { times: (log.get(n)?.times ?? 0) + 1, lastAt: t, lastCorrect: true });
+    }
+    expect(order).toEqual([0, 1, 2, 3, 0, 1, 2, 3]);
+  });
+
+  it('brings a miss back, but never the question that was on the screen last', () => {
+    // Just missed number 0: another one first, and then number 0 again.
+    expect(nextQuestion(4, asked([[0, { lastAt: 5, lastCorrect: false }]]))).toBe(1);
+    expect(
+      nextQuestion(
+        4,
+        asked([
+          [0, { lastAt: 5, lastCorrect: false }],
+          [1, { lastAt: 6 }],
+        ]),
+      ),
+    ).toBe(0);
+    // Two misses: the one that has waited longest.
+    expect(
+      nextQuestion(
+        4,
+        asked([
+          [3, { lastAt: 2, lastCorrect: false }],
+          [2, { lastAt: 4, lastCorrect: false }],
+          [1, { lastAt: 9 }],
+        ]),
+      ),
+    ).toBe(3);
+  });
+
+  it('asks the only question there is again', () => {
+    expect(nextQuestion(1, asked([[0, { lastAt: 1 }]]))).toBe(0);
+  });
+
+  it('ignores a question number that no longer exists', () => {
+    expect(nextQuestion(3, asked([[7, { lastAt: 9, lastCorrect: false }]]))).toBe(0);
+  });
+});
+
+describe('the order of the answers', () => {
+  it('is a true shuffle, and the same one for the same seed', () => {
+    const q = { options: ['a', 'b', 'c', 'd'] };
+    const once = optionOrder(q, 'x:0:0');
+    expect(optionOrder(q, 'x:0:0')).toEqual(once);
+    expect([...once].sort()).toEqual([0, 1, 2, 3]);
+    const seen = new Set(
+      Array.from({ length: 200 }, (_, i) => optionOrder(q, `x:0:${i}`).join('')),
+    );
+    expect(seen.size).toBe(24);
+    // Every number lands in every place about equally often.
+    const places = Array.from({ length: 4 }, () => 0);
+    for (let seed = 0; seed < 4000; seed += 1) places[shuffled(4, seed * 7919).indexOf(0)]! += 1;
+    for (const n of places) expect(Math.abs(n - 1000)).toBeLessThan(120);
+  });
+
+  it('leaves numbers that go up where they are, and anything marked as in order', () => {
+    expect(inNaturalOrder({ options: ['About 13 Hz', 'About 26 Hz', 'About 52 Hz'] })).toBe(true);
+    expect(inNaturalOrder({ options: ['30', '20', '10'] })).toBe(false);
+    expect(inNaturalOrder({ options: ['The one at 220', 'The one at 440', 'Neither'] })).toBe(
+      false,
+    );
+    expect(inNaturalOrder({ options: ['Once', 'Twice', 'Three times'] })).toBe(false);
+    expect(inNaturalOrder({ options: ['Once', 'Twice', 'Three times'], inOrder: true })).toBe(true);
+    for (const seed of ['a', 'b', 'c', 'd', 'e']) {
+      expect(optionOrder({ options: ['Once', 'Twice'], inOrder: true }, seed)).toEqual([0, 1]);
+      expect(optionOrder({ options: ['12 Hz', '24 Hz', '48 Hz', '96 Hz'] }, seed)).toEqual([
+        0, 1, 2, 3,
+      ]);
+    }
+  });
+
+  it('gives no place away: over all lessons the right answer stands everywhere about as often', () => {
+    const places = [0, 0, 0, 0];
+    let total = 0;
+    for (const l of LESSONS)
+      l.questions.forEach((q, n) => {
+        for (let times = 0; times < 4; times += 1) {
+          places[optionOrder(q, `${l.id}:${n}:${times}`).indexOf(q.answer)]! += 1;
+          total += 1;
+        }
+      });
+    for (const n of places) expect(n / total).toBeGreaterThan(0.18);
+    for (const n of places) expect(n / total).toBeLessThan(0.34);
+  });
+});
+
+describe('the numbers the lessons quote', () => {
+  const octaves = (ratio: number) => Math.log2(ratio);
+  const cents = (ratio: number) => 1200 * octaves(ratio);
+  const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+
+  it('sound and octaves', () => {
+    expect(1000 / 440).toBeCloseTo(2.27, 2);
+    says('sound', 'one 440th of a second, a little over 2 thousandths', '343 metres a second');
+    expect(hz(57)).toBeCloseTo(220, 6);
+    says('sound', '220 Hz is the A below middle C');
+    expect(answerTo('sound', 'A record player turns 6 percent')).toContain(
+      'every note sounds higher',
+    );
+    expect(Math.round(hz(60))).toBe(262);
+    expect(Math.round(hz(72))).toBe(523);
+    expect(answerTo('octave', 'Middle C is about 262 Hz')).toBe('523 Hz');
+    const family = (f: number, n: number) => Array.from({ length: n }, (_, i) => f * (i + 1));
+    says('octave', `gives out ${family(220, 5).slice(0, 4).join(', ')}, ${220 * 5} Hz`);
+    says('octave', `gives out ${family(440, 4).join(', ')}.`);
+    for (const f of family(440, 4)) expect(f % 220).toBe(0);
+    // Where 130 meets 100: the first number both divide.
+    expect(family(130, 20).find((f) => f % 100 === 0)).toBe(1300);
+    says('octave', 'They first meet at 1300');
+    expect(answerTo('octave', 'Which of these notes has all its harmonics')).toBe('One of 200 Hz');
+    expect(answerTo('octave', 'Going up three octaves')).toBe(String(2 ** 3));
+  });
+
+  it('twelve semitones', () => {
+    const step = 2 ** (1 / 12);
+    expect(step.toFixed(4)).toBe('1.0595');
+    says('semitone', 'the twelfth root of 2, about 1.0595', 'about 18 Hz a step');
+    expect(220 / 12).toBeCloseTo(18.3, 1);
+    expect((1.5 ** 12).toFixed(1)).toBe('129.7');
+    expect(2 ** 7).toBe(128);
+    says('semitone', 'multiply the frequency by 129.7', 'multiply it by 128');
+    expect((step ** 7).toFixed(4)).toBe('1.4983');
+    says('semitone', 'multiply the frequency by 1.4983', 'one part in nine hundred');
+    expect(1.5 / (1.5 - step ** 7)).toBeCloseTo(886, 0);
+    /** How far the nearest step of an equal division lies from a true fifth, in cents. */
+    const miss = (n: number) =>
+      Math.min(...Array.from({ length: n + 1 }, (_, k) => Math.abs((1200 * k) / n - cents(1.5))));
+    expect(Math.round(miss(12))).toBe(2);
+    expect(Math.round(miss(10))).toBe(18);
+    expect(Math.round(miss(11))).toBe(47);
+    says(
+      'semitone',
+      '2 hundredths of a semitone',
+      '18 hundredths of a semitone',
+      'eleven it is 47',
+    );
+    const better = Array.from({ length: 40 }, (_, i) => i + 13).find(
+      (n) => miss(n) < miss(12) - 1e-6,
+    );
+    expect(better).toBe(29);
+    says('semitone', 'up to 29 steps before an equal division does better than twelve');
+    expect((step ** 4).toFixed(2)).toBe('1.26');
+    expect(Math.round(400 - cents(5 / 4))).toBe(14);
+    says('semitone', 'four equal steps give 1.26, about 14 hundredths of a semitone too wide');
+    expect(12 / 100).toBeCloseTo(1 / 8, 1);
+    expect((880 * (step - 1)).toFixed(0)).toBe('52');
+    expect(answerTo('semitone', 'One semitone up from 440 Hz')).toBe('About 52 Hz');
+    expect((step ** 2).toFixed(2)).toBe('1.12');
+    expect(answerTo('semitone', 'Two semitones up')).toBe('1.12');
+  });
+
+  it('intervals and cents', () => {
+    expect(answerTo('interval', 'How many semitones is it from C')).toBe(String(67 - 60));
+    // Harmonics shared between two notes, among the first eight units of the lower one.
+    const shared = (up: number, down: number) =>
+      Array.from({ length: 200 }, (_, i) => (i + 1) * (up / down)).filter(
+        (f) => f <= 200 && Math.abs(f - Math.round(f)) < 1e-9,
+      ).length;
+    const [octave, fifth, fourth, third, minor] = [
+      shared(2, 1),
+      shared(3, 2),
+      shared(4, 3),
+      shared(5, 4),
+      shared(6, 5),
+    ];
+    expect(octave! > fifth! && fifth! > fourth! && fourth! > third! && third! > minor!).toBe(true);
+    expect(answerTo('interval', 'Which pair of notes shares')).toContain('2 to 1');
+    expect(Math.round(100 * (2 ** (1 / 12) - 1))).toBe(6);
+    expect(Math.round(1000 * (2 ** (1 / 12) - 1))).toBe(59);
+    says('cents', 'A semitone at 100 Hz is 6 Hz wide', 'At 1000 Hz it is 60');
+    expect(cents(105 / 100)).toBeGreaterThan(80); // "nearly a whole semitone"
+    expect(cents(1005 / 1000)).toBeLessThan(10); // "less than a tenth"
+    expect(octaves(1.5).toFixed(3)).toBe('0.585');
+    expect(Math.round(cents(1.5))).toBe(702);
+    says('cents', '0.585 of a doubling: 702 cents', 'The piano’s is 700');
+    expect(cents(110 / 100)).toBeGreaterThan(160); // "well over a semitone"
+    expect(Math.round(cents(2010 / 2000))).toBe(9);
+    says('cents', 'about 9 cents');
+  });
+
+  it('keys and staff', () => {
+    expect(5 * 2 + 2 * 1).toBe(12);
+    // A full piano runs from A0 (21) to C8, a keyboard of 61 keys usually from C2 (36).
+    const cs = (lowest: number) =>
+      Array.from({ length: 9 }, (_, i) => 12 * (i + 1)).filter((m) => m >= lowest);
+    expect(cs(21).indexOf(60) + 1).toBe(4);
+    expect(cs(36).indexOf(60) + 1).toBe(3);
+    says('keyboard', 'the fourth C from the left', 'the third C from the left');
+    expect(answerTo('keyboard', 'How many semitones is it from F')).toBe(String(71 - 65));
+  });
+
+  it('beats, bars and note lengths', () => {
+    expect(60 / 80).toBe(0.75);
+    expect((60 / 116).toFixed(2)).toBe('0.52');
+    says('beat', 'At 80 it is three quarters of a second, and at 116 about 0.52');
+    expect(answerTo('beat', 'At 120 beats a minute')).toBe('Half a second');
+    expect(answerTo('beat', 'At 75 beats a minute')).toBe(`${60 / 75} seconds`);
+    expect(60 / 0.6).toBeCloseTo(100, 6);
+    says(
+      'beat',
+      'That is 100 beats a minute',
+      'That is 240 beats a minute'.replace('is', 'would be'),
+    );
+    expect(answerTo('note-values', 'A quarter note is one beat')).toBe(String(2 * 1.5));
+    expect(answerTo('note-values', 'How many eighth notes last')).toBe(String((1 * 1.5) / 0.5));
+    expect(answerTo('note-values', 'A bar of 4/4 holds a half note')).toContain('One beat');
+    expect(answerTo('tie', 'A half note is tied')).toBe('3');
+    // Which lengths a dot and halving can write, and which are left out.
+    const plain = [4, 2, 1, 0.5];
+    const written = new Set([...plain, ...plain.map((n) => n * 1.5)]);
+    expect([6, 3, 1.5].every((n) => written.has(n))).toBe(true);
+    expect([5, 2.5].some((n) => written.has(n))).toBe(false);
+    says('tie', '5, for one, and two and a half');
+  });
+
+  it('swing, lateness, flow and strumming', () => {
+    expect(67 / 33).toBeCloseTo(2, 1);
+    expect(75 / 25).toBe(3);
+    expect(60 / 40).toBe(1.5);
+    says('swing', 'At 75 percent it is three to one', 'That is 60 percent against 40');
+    expect(60 / 200).toBeCloseTo(0.3, 6);
+    expect(60 / 300).toBeCloseTo(0.2, 6);
+    says(
+      'swing',
+      'At 200 beats a minute a beat lasts three tenths',
+      'At 300 a beat lasts two tenths',
+    );
+    expect(Math.round(1000 / 343)).toBe(3);
+    expect(10_000 / 343).toBeCloseTo(29, 0);
+    says('latency', 'costs about 3 thousandths of a second', 'nearly 30 thousandths late');
+    const taps = [85, 92, 88, 90, 87, 91, 89, 93, 86, 89];
+    says('latency', 'Ten taps come 85, 92, 88, 90, 87, 91, 89, 93, 86 and 89 thousandths');
+    expect(median(taps)).toBe(89);
+    expect(Math.max(...taps.map((t) => Math.abs(t - 89)))).toBe(4);
+    says('latency', 'here 89', 'never more than 4 either way');
+    expect(3.4 / 343).toBeCloseTo(0.01, 3);
+    expect(answerTo('latency', 'Sound travels about 343')).toBe('10 thousandths');
+    expect(Math.round(60_000 / 90 / 4)).toBe(167);
+    expect(answerTo('flow', 'At 90 beats a minute')).toBe('167 thousandths of a second');
+    expect(answerTo('flow', 'How many sixteenth-note')).toBe(String(4 * 4));
+    expect(2 ** 8).toBe(256);
+    says('strum', 'eight times over, is 256');
+  });
+
+  it('scales, chords and moving a tune', () => {
+    expect(SCALE_STEPS.major).toEqual([2, 2, 1, 2, 2, 2, 1]);
+    says('scale', '2 and 2 and 1 and 2 and 2 and 2 and 1: twelve');
+    expect(answerTo('mode', 'How many semitones above home')).toBe(
+      String(SCALE_STEPS.minor[0]! + SCALE_STEPS.minor[1]!),
+    );
+    // The chords of the piano against the simple ratios they are close to.
+    const near = (midi: number[], parts: number[]) =>
+      midi.every((m, i) => Math.abs((m - midi[0]!) * 100 - cents(parts[i]! / parts[0]!)) < 17);
+    expect(near([60, 64, 67], [4, 5, 6])).toBe(true);
+    expect(near([60, 63, 67], [10, 12, 15])).toBe(true);
+    says('mode', 'in the ratio 4 to 5 to 6', 'nearly 10 to 12 to 15');
+    says('chord', 'Its major third is 14 hundredths of a semitone too wide');
+    expect((200 + 50) / 50).toBe(5);
+    expect((300 + 50) / 50).toBe(7);
+    says('transpose', '250 and 350, which is 7 to 5');
+    expect((2 ** (2 / 12)).toFixed(2)).toBe('1.12');
+    expect((2 ** (-3 / 12)).toFixed(2)).toBe('0.84');
+    says('transpose', 'Up two semitones is times 1.12', 'Down three is times 0.84');
+    expect(17 - 12 + 1).toBe(6);
+    says('transpose', 'spans 12 semitones and you have 17, there are six places');
+    expect([60, 64, 67].map((m) => (m + 5) % 12)).toEqual([5, 9, 0]); // F, A and C
+    expect(answerTo('transpose', 'The notes C, E and G')).toBe('F, A and C');
+  });
+
+  it('colour, strings and tuning', () => {
+    const balance = (f: number[], s: number[]) =>
+      f.reduce((a, x, i) => a + x * s[i]!, 0) / s.reduce((a, x) => a + x, 0);
+    expect(Math.round(balance([200, 400, 600], [3, 2, 1]))).toBe(333);
+    expect(balance([200, 400, 600], [3, 2, 3])).toBe(400);
+    says(
+      'brightness',
+      '600 and 800 and 600 make 2000, shared by 6: 333 Hz',
+      '3200 shared by 8: 400 Hz',
+    );
+    expect(answerTo('brightness', 'A sound has just two harmonics')).toBe(
+      `${balance([100, 300], [1, 1])} Hz`,
+    );
+    const left = (fret: number) => 2 ** (-fret / 12);
+    expect(((1 - left(1)) * 100).toFixed(1)).toBe('5.6');
+    expect(1 - left(24)).toBeCloseTo(0.75, 9);
+    expect(left(12)).toBeCloseTo(0.5, 9);
+    says(
+      'string',
+      'about 5.6 percent *of what is left*',
+      'Half the length gives double the frequency',
+    );
+    expect(Math.round(-12 * Math.log2(2 / 3))).toBe(7);
+    expect(Math.round(-12 * Math.log2(3 / 4))).toBe(5);
+    expect(answerTo('string', 'The open string sounds at 110 Hz')).toBe(`${110 * 1.5} Hz`);
+    says('string', 'That is fret 7', 'three quarters of the length, fret 5');
+    const strings = [40, 45, 50, 55, 59, 64];
+    const gaps = strings.slice(1).map((m, i) => m - strings[i]!);
+    expect(gaps).toEqual([5, 5, 5, 4, 5]);
+    says('tuning', 'by 5, 5, 5, 4 and 5 semitones', 'Five fives are 25, one more than two octaves');
+    expect(Math.round(hz(40))).toBe(82);
+    says('tuning', 'about 82 Hz');
+    expect(answerTo('tuning', 'Which pair of neighbouring')).toBe('G and B');
+    expect(answerTo('tuning', 'Two strings are meant')).toBe('3 Hz');
+  });
+
+  it('how the app decides: chances, coin tosses and starts of notes', () => {
+    expect(chanceOf(0)).toBe(0.5);
+    expect(Math.round(chanceOf(2) * 100)).toBe(88);
+    expect(Math.round(chanceOf(-2) * 100)).toBe(12);
+    says('model', '0 becomes 50 percent, 2 becomes 88, minus 2 becomes 12');
+    expect(Math.round((2 / 3) * 100)).toBe(67);
+    says('model', 'is right 67 times in 100');
+    // The coin-toss claim, tried on forty different sets of tosses.
+    const trials = Array.from({ length: 40 }, (_, i) => coinTossTrial(15, i + 1));
+    const mean = (of: 'seen' | 'hidden') => trials.reduce((a, t) => a + t[of], 0) / trials.length;
+    expect(mean('seen')).toBeGreaterThan(0.95);
+    expect(Math.abs(mean('hidden') - 0.5)).toBeLessThan(0.02);
+    expect(12 * 2).toBe(24);
+    says('key-estimate', 'Twelve homes times two make 24 patterns');
+    // The three sounds of the demonstration: one start, two starts, none.
+    const starts = (kind: 'drum' | 'second' | 'hum') => {
+      const curve = spectralFlux(makeSound(kind), 16000, { size: 1024, hop: 128 });
+      return pickStarts(curve.growth).map((i) => curve.times[i]!);
+    };
+    expect(starts('drum')).toHaveLength(1);
+    expect(starts('drum')[0]).toBeCloseTo(0.5, 1);
+    expect(starts('second')).toHaveLength(2);
+    expect(starts('second')[1]).toBeCloseTo(0.95, 1);
+    expect(starts('hum')).toEqual([]);
+  });
+
+  it('the waits between reviews are the ones the app really uses', async () => {
+    const scheduler = await createScheduler();
+    const waits = [1, 2, 3, 4, 5, 6].map((n) => forecast(scheduler, n).nextIn);
+    expect(waits).toEqual([1, 2, 4, 7, 13, 22]);
+    says(
+      'spacing',
+      'waits 1 day, then 2, 4, 7, 13 and 22',
+      `the gaps grow: ${waits.join(', ')} days`,
+      'about a 97 percent chance',
+    );
+    expect(waits.reduce((a, b) => a + b, 0) / 7).toBe(7);
+    says('spacing', 'spread over seven weeks');
+    // What the demonstration shows: the more reviews, the slower the fading.
+    const afterTenDays = [1, 2, 3, 4].map((n) => forecast(scheduler, n).recallAfter(10));
+    for (let i = 1; i < afterTenDays.length; i += 1)
+      expect(afterTenDays[i]!).toBeGreaterThan(afterTenDays[i - 1]!);
+  });
+});
