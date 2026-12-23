@@ -100,7 +100,7 @@ export function FindNote({ def, fresh, onDone }: DrillProps) {
         </>
       )}
       {phase === 'done' && result.current && (
-        <Outcome right={result.current.correct} onNext={() => onDone(result.current!)}>
+        <Outcome result={result.current} onNext={() => onDone(result.current!)}>
           {result.current.correct ? (
             <>Yes: {noteName(midi)}.</>
           ) : (

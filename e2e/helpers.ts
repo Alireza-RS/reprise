@@ -54,31 +54,45 @@ export async function travelDays(page: Page, days: number): Promise<void> {
   );
 }
 
+/**
+ * Runs a preparation in the page: before anything else on its next load, or
+ * at once in a page that cannot be loaded again, such as Obsidian's window.
+ */
+async function prepare(page: Page, work: () => void, when: 'next load' | 'now'): Promise<void> {
+  if (when === 'now') await page.evaluate(work);
+  else await page.addInitScript(work);
+}
+
 /** Replaces the browser's MIDI with a pretend keyboard that tests can press. */
-export async function installMidi(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const input = {
-      id: 'test-in',
-      name: 'Test Keyboard',
-      state: 'connected',
-      type: 'input',
-      onmidimessage: null as null | ((e: unknown) => void),
-    };
-    const access = {
-      inputs: new Map([[input.id, input]]),
-      outputs: new Map(),
-      onstatechange: null,
-      sysexEnabled: false,
-    };
-    (navigator as unknown as { requestMIDIAccess: unknown }).requestMIDIAccess = async () => access;
-    (window as unknown as { __midiSend: unknown }).__midiSend = (bytes: number[]) =>
-      input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() });
-    // A real cable stamps each message with the moment it arrived, which is earlier than the moment the page hears of it.
-    (window as unknown as { __midiSendAt: unknown }).__midiSendAt = (
-      bytes: number[],
-      timeStamp: number,
-    ) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp });
-  });
+export function installMidi(page: Page, when: 'next load' | 'now' = 'next load'): Promise<void> {
+  return prepare(
+    page,
+    () => {
+      const input = {
+        id: 'test-in',
+        name: 'Test Keyboard',
+        state: 'connected',
+        type: 'input',
+        onmidimessage: null as null | ((e: unknown) => void),
+      };
+      const access = {
+        inputs: new Map([[input.id, input]]),
+        outputs: new Map(),
+        onstatechange: null,
+        sysexEnabled: false,
+      };
+      (navigator as unknown as { requestMIDIAccess: unknown }).requestMIDIAccess = async () =>
+        access;
+      (window as unknown as { __midiSend: unknown }).__midiSend = (bytes: number[]) =>
+        input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() });
+      // A real cable stamps each message with the moment it arrived, which is earlier than the moment the page hears of it.
+      (window as unknown as { __midiSendAt: unknown }).__midiSendAt = (
+        bytes: number[],
+        timeStamp: number,
+      ) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp });
+    },
+    when,
+  );
 }
 
 export function midiSend(page: Page, bytes: number[]): Promise<void> {
@@ -112,66 +126,70 @@ export function midiSendTimed(
 }
 
 /** Replaces the microphone with generated sound that tests can play into it. */
-export async function installMic(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    let ctx: AudioContext | null = null;
-    let dest: MediaStreamAudioDestinationNode | null = null;
-    const ensure = () => {
-      if (!ctx) {
-        ctx = new AudioContext();
-        dest = ctx.createMediaStreamDestination();
-      }
-      return ctx;
-    };
-    navigator.mediaDevices.getUserMedia = async () => {
-      ensure();
-      void ctx!.resume();
-      return dest!.stream;
-    };
-    const w = window as unknown as Record<string, unknown>;
-    /** tones: [{ hz, at, dur, decay?, gain?, type?, vibrato? }], times in seconds from now. */
-    w.__micPlay = (
-      tones: {
-        hz: number;
-        at: number;
-        dur: number;
-        decay?: boolean;
-        gain?: number;
-        type?: OscillatorType;
-        vibrato?: number;
-      }[],
-    ) => {
-      const c = ensure();
-      const t0 = c.currentTime + 0.05;
-      for (const tone of tones) {
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = tone.type ?? 'triangle';
-        osc.frequency.value = tone.hz;
-        if (tone.vibrato) {
-          const lfo = c.createOscillator();
-          const depth = c.createGain();
-          lfo.frequency.value = 5.5;
-          depth.gain.value = tone.hz * (2 ** (tone.vibrato / 1200) - 1);
-          lfo.connect(depth).connect(osc.frequency);
-          lfo.start(t0 + tone.at);
-          lfo.stop(t0 + tone.at + tone.dur + 0.1);
+export function installMic(page: Page, when: 'next load' | 'now' = 'next load'): Promise<void> {
+  return prepare(
+    page,
+    () => {
+      let ctx: AudioContext | null = null;
+      let dest: MediaStreamAudioDestinationNode | null = null;
+      const ensure = () => {
+        if (!ctx) {
+          ctx = new AudioContext();
+          dest = ctx.createMediaStreamDestination();
         }
-        const peak = tone.gain ?? 0.5;
-        const start = t0 + tone.at;
-        g.gain.setValueAtTime(0.0001, start);
-        g.gain.exponentialRampToValueAtTime(peak, start + 0.01);
-        if (tone.decay) g.gain.exponentialRampToValueAtTime(0.002, start + tone.dur);
-        else {
-          g.gain.setValueAtTime(peak, start + Math.max(0.02, tone.dur - 0.03));
-          g.gain.linearRampToValueAtTime(0.0001, start + tone.dur);
+        return ctx;
+      };
+      navigator.mediaDevices.getUserMedia = async () => {
+        ensure();
+        void ctx!.resume();
+        return dest!.stream;
+      };
+      const w = window as unknown as Record<string, unknown>;
+      /** tones: [{ hz, at, dur, decay?, gain?, type?, vibrato? }], times in seconds from now. */
+      w.__micPlay = (
+        tones: {
+          hz: number;
+          at: number;
+          dur: number;
+          decay?: boolean;
+          gain?: number;
+          type?: OscillatorType;
+          vibrato?: number;
+        }[],
+      ) => {
+        const c = ensure();
+        const t0 = c.currentTime + 0.05;
+        for (const tone of tones) {
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = tone.type ?? 'triangle';
+          osc.frequency.value = tone.hz;
+          if (tone.vibrato) {
+            const lfo = c.createOscillator();
+            const depth = c.createGain();
+            lfo.frequency.value = 5.5;
+            depth.gain.value = tone.hz * (2 ** (tone.vibrato / 1200) - 1);
+            lfo.connect(depth).connect(osc.frequency);
+            lfo.start(t0 + tone.at);
+            lfo.stop(t0 + tone.at + tone.dur + 0.1);
+          }
+          const peak = tone.gain ?? 0.5;
+          const start = t0 + tone.at;
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(peak, start + 0.01);
+          if (tone.decay) g.gain.exponentialRampToValueAtTime(0.002, start + tone.dur);
+          else {
+            g.gain.setValueAtTime(peak, start + Math.max(0.02, tone.dur - 0.03));
+            g.gain.linearRampToValueAtTime(0.0001, start + tone.dur);
+          }
+          osc.connect(g).connect(dest!);
+          osc.start(start);
+          osc.stop(start + tone.dur + 0.05);
         }
-        osc.connect(g).connect(dest!);
-        osc.start(start);
-        osc.stop(start + tone.dur + 0.05);
-      }
-    };
-  });
+      };
+    },
+    when,
+  );
 }
 
 export interface MicTone {
@@ -201,12 +219,15 @@ export interface StoredEvent {
   data: Record<string, unknown>;
 }
 
+/** The name of the app's database in the browser. */
+export const DATABASE = 'reprise-practice-v1';
+
 /** Reads the practice log straight from the browser's storage. */
-export function storedEvents(page: Page): Promise<StoredEvent[]> {
+export function storedEvents(page: Page, database = DATABASE): Promise<StoredEvent[]> {
   return page.evaluate(
-    () =>
+    (name) =>
       new Promise<StoredEvent[]>((resolve, reject) => {
-        const open = indexedDB.open('reprise-practice-v1');
+        const open = indexedDB.open(name);
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const db = open.result;
@@ -218,6 +239,7 @@ export function storedEvents(page: Page): Promise<StoredEvent[]> {
           };
         };
       }),
+    database,
   );
 }
 
@@ -364,14 +386,17 @@ export interface TimedAction {
  */
 export function perform(page: Page, rootTestId: string, actions: TimedAction[]): Promise<void> {
   const list = [...actions].sort((a, b) => a.at - b.at);
-  return page.evaluate(
-    ({ id, todo }) =>
+  return page.getByTestId(rootTestId).evaluate(
+    (root, todo) =>
       new Promise<void>((resolve, reject) => {
-        const root = document.querySelector(`[data-testid="${id}"]`);
-        if (!root) return reject(new Error(`No element ${id}`));
-        const sendAt = (window as unknown as { __midiSendAt?: (b: number[], t: number) => void })
+        // The page or, inside Obsidian, the box the app is drawn in.
+        const around = root.getRootNode() as Document | ShadowRoot;
+        // In a window that another one opened, the app runs in the first: the moments are on that one's clock.
+        const first = (window.opener as Window | null) ?? window;
+        const clock = first.performance;
+        const sendAt = (first as unknown as { __midiSendAt?: (b: number[], t: number) => void })
           .__midiSendAt;
-        const giveUp = performance.now() + 120_000;
+        const giveUp = clock.now() + 120_000;
         let i = 0;
         const step = (): void => {
           for (;;) {
@@ -379,13 +404,13 @@ export function perform(page: Page, rootTestId: string, actions: TimedAction[]):
             // Read afresh each time: the page keeps this moment current while its sound clock settles.
             const start = Number(root.getAttribute('data-start') || NaN);
             if (!Number.isFinite(start)) {
-              if (performance.now() > giveUp) return reject(new Error('The run never started.'));
+              if (clock.now() > giveUp) return reject(new Error('The run never started.'));
               setTimeout(step, 10);
               return;
             }
             const action = todo[i]!;
             const due = start + action.at;
-            const wait = due - performance.now();
+            const wait = due - clock.now();
             if (wait > 16) {
               setTimeout(step, Math.min(wait - 14, 150));
               return;
@@ -398,24 +423,22 @@ export function perform(page: Page, rootTestId: string, actions: TimedAction[]):
               if (!sendAt) return reject(new Error('The pretend keyboard is not installed.'));
               sendAt(action.bytes!, due);
             } else {
-              while (performance.now() < due) {
+              while (clock.now() < due) {
                 // Hold the page still until the exact moment.
               }
+              // Like a real press, each carries the window it was made in.
+              const how = { bubbles: true, cancelable: true, view: window };
               if (action.kind === 'space') {
-                window.dispatchEvent(
-                  new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
-                );
+                window.dispatchEvent(new KeyboardEvent('keydown', { ...how, key: ' ' }));
               } else {
-                const target = document.querySelector(
+                const target = around.querySelector(
                   action.kind === 'tap'
                     ? '[data-testid="tap-pad"]'
                     : `[data-testid="key-${action.midi}"]`,
                 );
                 if (!target)
                   return reject(new Error(`Nothing to press: ${action.kind} ${action.midi ?? ''}`));
-                target.dispatchEvent(
-                  new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
-                );
+                target.dispatchEvent(new PointerEvent('pointerdown', how));
               }
             }
             i += 1;
@@ -423,7 +446,7 @@ export function perform(page: Page, rootTestId: string, actions: TimedAction[]):
         };
         step();
       }),
-    { id: rootTestId, todo: list },
+    list,
   );
 }
 
@@ -484,11 +507,9 @@ export async function openFresh(page: Page): Promise<void> {
 
 /** Taps an element a number of times, a known number of milliseconds apart, timed inside the page. */
 export function tapTimed(page: Page, testId: string, count: number, gapMs: number): Promise<void> {
-  return page.evaluate(
-    ({ id, n, gap }) =>
-      new Promise<void>((resolve, reject) => {
-        const el = document.querySelector(`[data-testid="${id}"]`);
-        if (!el) return reject(new Error(`No element ${id}`));
+  return page.getByTestId(testId).evaluate(
+    (el, { n, gap }) =>
+      new Promise<void>((resolve) => {
         const start = performance.now();
         let i = 0;
         const step = () => {
@@ -502,7 +523,7 @@ export function tapTimed(page: Page, testId: string, count: number, gapMs: numbe
         };
         step();
       }),
-    { id: testId, n: count, gap: gapMs },
+    { n: count, gap: gapMs },
   );
 }
 
@@ -515,11 +536,11 @@ export interface StoredDocRow {
 }
 
 /** Reads stored documents of one kind straight from the browser's storage. */
-export function storedDocs(page: Page, kind: string): Promise<StoredDocRow[]> {
+export function storedDocs(page: Page, kind: string, database = DATABASE): Promise<StoredDocRow[]> {
   return page.evaluate(
-    (wanted) =>
+    ({ wanted, name }) =>
       new Promise<StoredDocRow[]>((resolve, reject) => {
-        const open = indexedDB.open('reprise-practice-v1');
+        const open = indexedDB.open(name);
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const db = open.result;
@@ -533,6 +554,6 @@ export function storedDocs(page: Page, kind: string): Promise<StoredDocRow[]> {
           };
         };
       }),
-    kind,
+    { wanted: kind, name: database },
   );
 }

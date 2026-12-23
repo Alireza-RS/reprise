@@ -1,21 +1,24 @@
 {
   "name": "reprise",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "A practice coach with a memory: learn music by reading, playing, singing and listening, with reviews that come back just before you would forget.",
   "engines": {
-    "node": ">=24"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:obsidian": "vite build -c vite.obsidian.config.ts",
+    "build:vault": "vite build -c vite.obsidian.config.ts --mode vault",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "e2e:live": "playwright test -c playwright.live.config.ts",
+    "e2e:obsidian": "playwright test -c playwright.obsidian.config.ts",
     "check": "npm run typecheck && npm run test && npm run build && npm run e2e"
   },
   "dependencies": {
@@ -33,6 +36,7 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "fake-indexeddb": "^6.2.9",
+    "obsidian": "1.16.0",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",

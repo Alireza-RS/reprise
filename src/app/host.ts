@@ -1,0 +1,157 @@
+// The app runs in two places: as a web page of its own, and as a tab inside
+// Obsidian. The handful of things that differ between the two are gathered
+// here, so that the rest of the app never has to ask where it is.
+//
+// A web page owns its whole window: the address bar, the <html> element, the
+// scrolling, every key that is pressed. A tab inside another program owns
+// only the box it was given, and shares the keyboard with everything around it.
+
+import type { VaultFolder } from '../store/vault';
+
+declare const __HOST__: string | undefined;
+
+/** Where this build runs. It is decided when the files are built, not while they run. */
+export const HOST: 'web' | 'obsidian' =
+  typeof __HOST__ === 'string' && __HOST__ === 'obsidian' ? 'obsidian' : 'web';
+
+/** A choice of where the app opens, for a host that has more than one place for it. */
+export type OpensIn = 'tab' | 'window';
+
+interface Setup {
+  /** The element the app is drawn in. It carries the look. Null on a web page: the page itself. */
+  root: HTMLElement | null;
+  /** The name of the practice record's database on this device, where it is not the usual one. */
+  database: string | undefined;
+  /** A folder the host keeps the record in without being asked. Null where the learner chooses one. */
+  folder: VaultFolder | null;
+  /** The address the microphone's listening code is loaded from. */
+  captureWorklet: () => string;
+  /** Called when the app has moved to another screen. */
+  onNavigate: ((path: string) => void) | null;
+  /** Whether the app is the thing the learner is working in, and so may answer the computer's keys. */
+  hasTheKeys: () => boolean;
+  /**
+   * Puts a text file where the learner can find it. Resolves to the place, in
+   * words. Null on a web page, where the browser saves it as a download.
+   */
+  saveText: ((name: string, text: string) => Promise<string>) | null;
+  /** Where the app opens, and how to change that. Null where there is only one place. */
+  opening: { get: () => OpensIn; set: (value: OpensIn) => Promise<void> } | null;
+}
+
+const setup: Setup = {
+  root: null,
+  database: undefined,
+  folder: null,
+  captureWorklet: () => new URL('./worklets/capture.js', document.baseURI).href,
+  onNavigate: null,
+  hasTheKeys: () => true,
+  saveText: null,
+  opening: null,
+};
+
+/** Tells the app about the place it runs in. Called by the host before the app starts. */
+export function configureHost(next: Partial<Setup>): void {
+  Object.assign(setup, next);
+}
+
+/** The element that carries the look and does the scrolling: the app's own box, or the whole page. */
+export function appRoot(): HTMLElement {
+  return setup.root ?? document.documentElement;
+}
+
+/**
+ * The window the app is shown in. Obsidian can move a tab into a window of
+ * its own; the app's code goes on running in the first window, which may then
+ * be hidden behind the second one, and a hidden window draws no frames.
+ */
+export function viewWindow(): Window {
+  return setup.root?.ownerDocument.defaultView ?? window;
+}
+
+/** Shows the top of a screen that has just been opened. */
+export function scrollToTop(): void {
+  if (setup.root) setup.root.scrollTop = 0;
+  else window.scrollTo(0, 0);
+}
+
+export function databaseName(): string | undefined {
+  return setup.database;
+}
+
+export function hostFolder(): VaultFolder | null {
+  return setup.folder;
+}
+
+export function captureWorkletUrl(): string {
+  return setup.captureWorklet();
+}
+
+export function navigated(path: string): void {
+  setup.onNavigate?.(path);
+}
+
+export function opening(): Setup['opening'] {
+  return setup.opening;
+}
+
+export function hostSaveText(): Setup['saveText'] {
+  return setup.saveText;
+}
+
+/**
+ * When an event happened, in milliseconds on the clock the rest of the app
+ * uses (performance.now). Every window has such a clock, and each starts at
+ * zero when its window opens. An event from a second window carries that
+ * window's time, so it is moved over to this one's.
+ */
+export function momentOf(event: Event): number {
+  if (!event.timeStamp) return performance.now();
+  const theirs = (event as Partial<UIEvent>).view?.performance.timeOrigin;
+  return event.timeStamp + (theirs === undefined ? 0 : theirs - performance.timeOrigin);
+}
+
+/** True when the key was pressed in a place where the learner types text or picks from a list. */
+function intoAField(event: KeyboardEvent): boolean {
+  // Seen from outside, everything in the app's own box looks like one element;
+  // the path names the element the key was really pressed in.
+  const target = event.composedPath()[0];
+  if (!target || !('tagName' in target)) return false;
+  const element = target as HTMLElement;
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) || element.isContentEditable;
+}
+
+const keyHandlers = new Set<(event: KeyboardEvent) => void>();
+let listeningOn: Window | null = null;
+
+function relayKey(event: KeyboardEvent): void {
+  // Obsidian hands its first window a copy of every key pressed in its other ones, such as the
+  // one with its settings. A copy says nothing of where the key went, so it is never an answer.
+  if (event.view && event.view !== listeningOn) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (intoAField(event) || !setup.hasTheKeys()) return;
+  for (const handler of [...keyHandlers]) handler(event);
+}
+
+/** Moves the listening to the window the app is shown in now, or ends it when nothing listens. */
+export function followKeys(): void {
+  const wanted = keyHandlers.size > 0 ? viewWindow() : null;
+  if (wanted === listeningOn) return;
+  listeningOn?.removeEventListener('keydown', relayKey);
+  wanted?.addEventListener('keydown', relayKey);
+  listeningOn = wanted;
+}
+
+/**
+ * Hears the computer's keys while a drill wants them: plain keys only (no
+ * shortcuts), and never one that is being typed into a field or into another
+ * part of the program the app runs in. Returns the function that stops it.
+ */
+export function listenToKeys(handler: (event: KeyboardEvent) => void): () => void {
+  keyHandlers.add(handler);
+  followKeys();
+  return () => {
+    keyHandlers.delete(handler);
+    followKeys();
+  };
+}

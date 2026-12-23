@@ -7,6 +7,7 @@ import { PackError, readPack, vinylKey } from '../engine/songs/library';
 import { parseScore } from '../engine/score/score';
 import { isBuilt } from './registry';
 import { Title } from '../ui/Title';
+import { rem } from '../ui/rem';
 
 /** Reads a file the learner chose: a private pack, or a single tune in ABC text. */
 export async function importSongFile(
@@ -110,7 +111,7 @@ export function SongsScreen() {
             “{b.record.title}” is stored but its notation cannot be read: {b.reason}
           </p>
         ))}
-        <div class="row" style={{ marginTop: '0.8rem' }}>
+        <div class="row" style={{ marginTop: rem(0.8) }}>
           <button
             type="button"
             class="primary"
@@ -142,7 +143,7 @@ export function SongsScreen() {
           <div
             class={`note-box ${message.ok ? 'good' : 'bad'}`}
             data-testid="import-message"
-            style={{ marginTop: '0.8rem' }}
+            style={{ marginTop: rem(0.8) }}
           >
             {message.lines.map((l) => (
               <p>{l}</p>

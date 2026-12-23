@@ -255,11 +255,12 @@ test('rhythm tapping learns where your taps fall, then marks you against the cli
   expect(Math.abs(timing.keys!.offset - 12)).toBeLessThan(8);
   expect(Math.abs(timing.touch!.offset - learned)).toBeLessThan(0.01);
 
-  // Every run is in the log.
+  // Every run is in the log, the last one too, although its result is still on the screen.
   const attempts = (await storedEvents(page)).filter((e) => e.type === 'attempt');
   expect(attempts.map((a) => a.data.skill)).toEqual([
     'rhythm.pulse',
     'rhythm.three-four',
+    'rhythm.pulse',
     'rhythm.pulse',
     'rhythm.pulse',
   ]);

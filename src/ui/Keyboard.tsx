@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
+import { listenToKeys, momentOf } from '../app/host';
 import { playNote } from '../audio/engine';
 import { isNatural, noteName } from '../engine/music/notes';
 import { notes } from '../input/hub';
@@ -58,19 +59,15 @@ export function Keyboard(props: KeyboardProps) {
 
   useLayoutEffect(() => {
     if (props.computerKeys === false) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+    return listenToKeys((event) => {
+      if (event.repeat) return;
       const midi = keyMap.get(event.key.toLowerCase());
       if (midi === undefined) return;
       event.preventDefault();
       setDown(midi);
       window.setTimeout(() => setDown((d) => (d === midi ? null : d)), 150);
-      press(midi, 'keys', event.timeStamp || performance.now(), sound);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+      press(midi, 'keys', momentOf(event), sound);
+    });
   }, [low, high, props.computerKeys, sound]);
 
   const whites: number[] = [];
@@ -87,7 +84,7 @@ export function Keyboard(props: KeyboardProps) {
     onPointerDown: (event: PointerEvent) => {
       event.preventDefault();
       setDown(midi);
-      press(midi, 'screen', event.timeStamp || performance.now(), sound);
+      press(midi, 'screen', momentOf(event), sound);
     },
     onPointerUp: () => setDown(null),
     onPointerLeave: () => setDown((d) => (d === midi ? null : d)),

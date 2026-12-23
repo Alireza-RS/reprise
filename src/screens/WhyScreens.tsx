@@ -5,6 +5,7 @@ import { LESSONS, lessonById } from '../content/lessons';
 import { Why } from '../drills/Why';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { Title } from '../ui/Title';
+import { rem } from '../ui/rem';
 
 /** The list of lessons, in an order where each comes after what it builds on. */
 export function WhyListScreen() {
@@ -109,7 +110,7 @@ export function WhyScreen(props: { lessonId: string }) {
         />
       )}
       {lesson.builds.length > 0 && (
-        <p class="small muted" style={{ marginTop: '1rem' }}>
+        <p class="small muted" style={{ marginTop: rem(1) }}>
           This builds on:{' '}
           {lesson.builds.map((b, i) => (
             <>

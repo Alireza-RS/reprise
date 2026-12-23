@@ -598,6 +598,27 @@ test('"Stop here" ends a session early and keeps what was done', async ({ page }
   });
 });
 
+test('a try counts from the moment its result is shown, also for someone who stops while reading a miss', async ({
+  page,
+}) => {
+  await openFresh(page);
+  await page.getByTestId('start-session').click();
+  await page.getByTestId('try-it').click();
+  // The first drill asks for C. The answer is B, and nobody presses Next.
+  await page.getByTestId('answer-B').click();
+  await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'no');
+  const attempts = async () => (await storedEvents(page)).filter((e) => e.type === 'attempt');
+  await expect.poll(async () => (await attempts()).length).toBe(1);
+  expect((await attempts())[0]!.data).toMatchObject({ skill: 'reading.treble.60', correct: false });
+  await page.getByTestId('stop-session').click();
+  await expect(page.getByTestId('summary')).toBeVisible();
+  // It is written once, not again when the learner moves on, and the session's own entry counts it.
+  await expect
+    .poll(async () => (await storedEvents(page)).find((e) => e.type === 'session')?.data)
+    .toMatchObject({ attempts: 1, right: 0 });
+  expect((await attempts()).length).toBe(1);
+});
+
 test('every lesson opens, its demonstration runs, and its question is recorded', async ({
   page,
 }) => {

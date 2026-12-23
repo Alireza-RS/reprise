@@ -1,4 +1,5 @@
 import { daysBetween, learnerDay } from '../engine/schedule/scheduler';
+import { hostSaveText } from './host';
 
 /** "today", "tomorrow", "on Monday", "on 3 January": when something falls, from the learner's point of view. */
 export function whenPhrase(target: Date, now: Date): string {
@@ -18,8 +19,17 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** Saves text as a file from the browser. */
-export function downloadText(name: string, text: string, type = 'application/json'): void {
+/**
+ * Gives the learner a text file. Resolves to the place it was put in, or to
+ * '' where the browser saved it as a download.
+ */
+export async function saveTextFile(
+  name: string,
+  text: string,
+  type = 'application/json',
+): Promise<string> {
+  const toHost = hostSaveText();
+  if (toHost) return toHost(name, text);
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement('a');
   link.href = url;
@@ -28,6 +38,7 @@ export function downloadText(name: string, text: string, type = 'application/jso
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return '';
 }
 
 /** Reads a file the learner picked, as text. */

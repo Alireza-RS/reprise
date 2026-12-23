@@ -625,3 +625,124 @@ drawn round. A licence taken off the allowed list stops the build itself.
   GitHub's documentation. They were not run in a second account.
 - Asking search engines to leave the page out does not remove a page they
   have already listed, and not every crawler honours the request.
+
+## Reprise inside Obsidian (23 December 2026)
+
+The same app as a plugin for Obsidian, opened by an icon in the strip on the
+left, with the practice record kept as ordinary files in the vault. The web
+page goes on as before and is built from the same code.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | 346 of 346 pass (32 new) |
+| Browser tests of the web page | 56 of 56 pass (1 new) |
+| Tests inside the real Obsidian 1.15.1, with the built plugin in a new vault | 18 of 18 pass (all new) |
+| The same 18 in two older versions, 1.7.7 and 1.9.14 | 18 of 18 pass in each |
+
+**What the tests inside Obsidian do**
+
+They start the real program with an empty vault, press "Trust author and
+enable plugins" as an owner would, and then click and type.
+
+1. The icon is there, and until it is clicked none of the app has run: the
+   engine itself is asked how many of the plugin's functions have been
+   called (11 before the click, more than a thousand after), and there is no
+   database, no folder and no typeface. The icon opens a tab, leaves a note
+   that is open where it is, and brings the same tab back when it is clicked
+   again.
+2. A whole first session with a deliberate miss. Obsidian's own back and
+   forward then lead through the app's screens.
+3. Keys: with a drill open, words are typed into a note beside it, keys are
+   pressed in the same note opened for reading, in the command palette and in
+   Obsidian's settings. None counts as an answer and every letter reaches the
+   note. The same key pressed in the app does count.
+4. Styles: the computed styles of four parts of Obsidian are the same before
+   and after the app opens. Then a deliberately loud theme is switched on
+   (red, 40 pixel type, margins and rounded corners on everything) and the
+   computed styles of four parts of the app stay the same.
+5. The looks, their typefaces, and the chosen look on the next opening.
+6. A window of its own: the app is drawn there, answers that window's keys
+   and not the first one's, and taps made exactly on the beat are marked as
+   on the beat although that window's clock began at another moment.
+7. A tab moved into a window of its own while a drill is open goes on there.
+8. A second tab says where the app is and can take it over.
+9. The pretend microphone (261.63 Hz read as C4 within 10 cents), the
+   pretend cable, and two bars played in time with the click.
+10. Every screen and every link, with nothing wider than the tab, and the
+    licences of everything that is built in.
+11. Obsidian's phone layout: nothing wider than the screen, and the end of
+    every screen clear of the bar that floats over the bottom.
+12. An engine too old for the app is named as the reason, with what to do.
+13. The record: in the vault a moment after practice; back from there after
+    Obsidian's storage is emptied, before the first screen is drawn; saved
+    also when Obsidian is closed straight after an answer; kept through the
+    plugin being switched off, replaced and switched on; joined with what
+    another device wrote; put aside, not deleted, by "erase" and "replace";
+    a backup saved into the vault, and one from the web page merged in.
+
+**What it costs** (`e2e-obsidian/measure.ts`, on the computer the tests ran on)
+
+| | middle | from | to |
+| --- | --- | --- | --- |
+| Obsidian ready, plugin off (8 starts) | 525 ms | 482 | 695 |
+| Obsidian ready, plugin on (8 starts) | 553 ms | 486 | 611 |
+| The plugin's share, by Obsidian's own stopwatch | 32 ms | 24 | 93 |
+| Icon clicked to first screen, first time (4) | 139 ms | 119 | 145 |
+| Later in the same sitting (4) | 29 ms | 22 | 33 |
+| First time, processor made six times slower (4) | 759 ms | 663 | 826 |
+
+**Faults the new tests found**
+
+- Moving an open tab into a window of its own broke the app at the next
+  answer: parts drawn inside a closed-off box went on belonging to the first
+  window. They now belong to none.
+- Obsidian hands its first window a copy of every key pressed in its other
+  windows, so a letter typed into the search box of its settings would have
+  answered an open drill. Copies are now ignored.
+- A try was written into the record when the learner pressed Next. Whoever
+  closed the app while reading a miss had not made that try. It is now
+  written as soon as its result is shown, on the web page too. The older test
+  of rhythm tapping had the old behaviour written into it (five runs made,
+  four in the log) and now expects all five.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* In the
+   folder `Reprise` in the vault, with a working copy in Obsidian's storage
+   under a name that carries the vault's own id, because all vaults on a
+   computer share one storage. Tests 13 empty that storage and get everything
+   back. Where the app opens (tab or window) is kept in the plugin's own
+   settings file.
+2. *How does the learner's own material get in, and get corrected?* Nothing
+   new here. That is a later piece of work.
+3. *Does every colour come from the list, and does every state have a sign
+   other than colour?* The app uses the same stylesheet as before. New is the
+   gold of the icon in the strip, a deeper one on a light strip; the icon's
+   shape says what it is without it.
+
+**Checked that the tests can fail**
+
+Forty-six faults were put in one at a time, in copies of the code. Each was
+caught by the test meant for it, for instance: the app run as Obsidian
+starts; a new tab at every click; keys answered while another pane is in use;
+taps timed by the wrong window's clock; the theme's type let in; a drill put
+back at start-up; the record erased without being put aside; a damaged backup
+moving the record; an emptied app greeting its owner as new; sound left
+running after the plugin is switched off; another plugin's folder accepted by
+the build. Two were not caught at first. One led to the second fault in the
+list above, and the other showed that a piece of code was not needed, because
+Obsidian already does that work, and it was removed.
+
+**Not proven here**
+
+- No real cable has been connected. Obsidian grants the permission for it
+  without asking, and the pretend keyboard replaces everything after that.
+- Everything ran on Linux. Windows, macOS and Android were not tried; the
+  phone layout is Obsidian's own imitation of one, on a computer.
+- "Another device" was imitated by changing the file from outside. No real
+  sync program was involved.
+- The figures above are one computer's. Obsidian shows anyone their own.
+

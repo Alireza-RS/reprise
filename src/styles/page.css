@@ -1,0 +1,24 @@
+/* The app as a web page of its own: the whole window is dressed in the look. */
+:root {
+  font-size: 17px;
+  /* The type size by name, for styles written on elements (ui/rem.ts). */
+  --rem: 1rem;
+  /* A typeface that has no bold of its own is not smeared into one. Slanting is allowed. */
+  font-synthesis: style;
+}
+html {
+  background-color: var(--paper);
+  background-image: var(--grain);
+  background-size: 200px;
+}
+html,
+body {
+  margin: 0;
+  color: var(--ink);
+}
+body {
+  min-height: 100dvh;
+  font-family: var(--font-body);
+  font-size: var(--text);
+  line-height: var(--leading);
+}

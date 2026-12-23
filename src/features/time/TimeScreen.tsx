@@ -2,6 +2,7 @@
 // fair, and the way into rhythm tapping and playing in time.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { HOST, momentOf } from '../../app/host';
 import { href } from '../../app/router';
 import {
   catalog,
@@ -35,6 +36,7 @@ import { taps } from '../../input/hub';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, KIND_WORDS } from './parts';
 import { Title } from '../../ui/Title';
+import { rem } from '../../ui/rem';
 
 const METRO_KEY = 'reprise.metronome';
 
@@ -164,7 +166,7 @@ function Metronome() {
           type="button"
           onPointerDown={(e) => {
             e.preventDefault();
-            tap(e.timeStamp || performance.now());
+            tap(momentOf(e));
           }}
           data-testid="metro-tap"
         >
@@ -211,12 +213,12 @@ function Metronome() {
       <details>
         <summary>How the app keeps the beat exact</summary>
         <p class="small">
-          A browser has two clocks. Its timers are loose: they can fire tens of thousandths of a
-          second late when the page is busy. The sound card's clock counts samples and is never
-          late. A metronome that clicked whenever a timer fired would wobble with the timer. So the
-          timer is only used to wake up often and look a tenth of a second ahead. Each click that
-          falls inside that window is handed to the sound card with its exact time. The timer can be
-          sloppy; the click cannot.
+          {HOST === 'obsidian' ? 'Obsidian' : 'A browser'} has two clocks. Its timers are loose:
+          they can fire tens of thousandths of a second late when the page is busy. The sound card's
+          clock counts samples and is never late. A metronome that clicked whenever a timer fired
+          would wobble with the timer. So the timer is only used to wake up often and look a tenth
+          of a second ahead. Each click that falls inside that window is handed to the sound card
+          with its exact time. The timer can be sloppy; the click cannot.
         </p>
       </details>
     </section>
@@ -416,7 +418,7 @@ function TapAlong() {
             : 'ready'
         }
       />
-      <div class="center" style={{ display: 'grid', gap: '0.6rem', justifyItems: 'center' }}>
+      <div class="center" style={{ display: 'grid', gap: rem(0.6), justifyItems: 'center' }}>
         {state !== 'running' && (
           <button
             type="button"
@@ -592,7 +594,7 @@ function RoundTrip() {
         <p class="note-box bad" data-testid="loop-report" data-ok="no" data-reason="no-mic">
           The microphone could not be switched on
           {micError.value ? ` (${micError.value})` : ''}. The{' '}
-          <a href={href('setup')}>Set-up check</a> shows what the browser allows.
+          <a href={href('setup')}>Set-up check</a> shows what the app is allowed to use.
         </p>
       )}
       {r && !r.micFailed && r.result && (
@@ -764,7 +766,7 @@ export function TimeScreen() {
         <RoundTrip />
         <label
           class="row"
-          style={{ marginTop: '0.8rem', flexWrap: 'nowrap', alignItems: 'flex-start' }}
+          style={{ marginTop: rem(0.8), flexWrap: 'nowrap', alignItems: 'flex-start' }}
         >
           <input
             type="checkbox"

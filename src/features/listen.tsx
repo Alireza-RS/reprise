@@ -4,8 +4,9 @@
 // prediction of its own.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { clockText, downloadText, plural } from '../app/format';
+import { clockText, plural, saveTextFile } from '../app/format';
 import { useDocs, useElapsed } from '../app/hooks';
+import { HOST, listenToKeys, momentOf } from '../app/host';
 import { go, href } from '../app/router';
 import { now, putDoc, store, today } from '../app/state';
 import { playChord } from '../audio/engine';
@@ -28,6 +29,7 @@ import { notes } from '../input/hub';
 import { registerScreen } from '../screens/registry';
 import { Keyboard } from '../ui/Keyboard';
 import { Title } from '../ui/Title';
+import { rem } from '../ui/rem';
 
 const SURENESS = ['a coin toss', 'leaning', 'fairly sure', 'sure', 'certain'] as const;
 
@@ -45,6 +47,7 @@ function ListenIndex() {
   const verdicts = useDocs<TrackVerdicts>('verdict');
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
+  const [savedAs, setSavedAs] = useState('');
   if (!vinyl || !verdicts) return <main class="page" data-testid="loading" />;
 
   const done = new Map(verdicts.map((v) => [v.id, v.data]));
@@ -119,11 +122,16 @@ function ListenIndex() {
               type="button"
               data-testid="export-verdicts"
               onClick={() =>
-                downloadText(`reprise-verdicts-${today()}.csv`, verdictsCsv(all), 'text/csv')
+                void saveTextFile(
+                  `reprise-verdicts-${today()}.csv`,
+                  verdictsCsv(all),
+                  'text/csv',
+                ).then(setSavedAs)
               }
             >
               Save the verdicts as a spreadsheet file
             </button>
+            {savedAs && <span class="small muted">Saved as {savedAs}.</span>}
           </div>
         )}
       </section>
@@ -295,18 +303,14 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
 
   // The space bar taps the beat; a key on the keyboard (screen, computer or cable) sets the resting note.
   useLayoutEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        event.key !== ' ' ||
-        event.repeat ||
-        (target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName))
-      )
-        return;
+    const stopKeys = listenToKeys((event) => {
+      // A button that has the focus answers the space bar itself.
+      const target = event.composedPath()[0];
+      const onButton = !!target && 'tagName' in target && target.tagName === 'BUTTON';
+      if (event.key !== ' ' || event.repeat || onButton) return;
       event.preventDefault();
-      tap(event.timeStamp || performance.now());
-    };
-    window.addEventListener('keydown', onKey);
+      tap(momentOf(event));
+    });
     const unsubscribe = notes.subscribe((event) => {
       if (event.source === 'mic' || phaseRef.current === 'ready' || phaseRef.current === 'saved')
         return;
@@ -314,7 +318,7 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
       patch({ tonic: { pc, cents: 0, hz: 0, by: 'key' } });
     });
     return () => {
-      window.removeEventListener('keydown', onKey);
+      stopKeys();
       unsubscribe();
     };
   }, []);
@@ -442,7 +446,7 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
             data-seconds={elapsed.toFixed(1)}
             style={{ margin: 0 }}
           >
-            <strong style={{ fontSize: '1.6rem' }}>{clockText(elapsed)}</strong>{' '}
+            <strong style={{ fontSize: rem(1.6) }}>{clockText(elapsed)}</strong>{' '}
             <span class="small muted">
               {l.gut === null && elapsed < GUT_SECONDS
                 ? `Gut verdict in ${Math.ceil(GUT_SECONDS - elapsed)} s.`
@@ -518,7 +522,7 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
                 data-testid="tap-pad"
                 onPointerDown={(e) => {
                   e.preventDefault();
-                  tap(e.timeStamp || performance.now());
+                  tap(momentOf(e));
                 }}
               >
                 Tap
@@ -642,7 +646,9 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
               {hum === 'listening' ? 'Listening: hum one steady note…' : 'Listen to my hum'}
             </button>
             {micState.value === 'denied' && (
-              <span class="pill bad">The microphone is not allowed in this browser.</span>
+              <span class="pill bad">
+                The microphone is not allowed {HOST === 'obsidian' ? 'here' : 'in this browser'}.
+              </span>
             )}
           </div>
           {hum === 'failed' && (
@@ -734,7 +740,7 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
               max="400"
               placeholder="BPM"
               aria-label="Beats per minute shown by the service"
-              style={{ width: '6rem' }}
+              style={{ width: rem(6) }}
               data-testid="service-bpm"
               value={l.service?.bpm ?? ''}
               onInput={(e) => {

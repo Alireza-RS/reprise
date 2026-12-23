@@ -414,11 +414,7 @@ function TimedPassage({
           {chords && (
             <ChordReport spots={finished.outcome.timeline.chords} results={finished.chordResults} />
           )}
-          <Outcome
-            right={finished.result.correct}
-            auto={false}
-            onNext={() => onDone(finished.result)}
-          >
+          <Outcome result={finished.result} auto={false} onNext={() => onDone(finished.result)}>
             {finished.result.correct ? (
               atTarget(finished.bpm, target) ? (
                 finished.result.wrong === 0 ? (

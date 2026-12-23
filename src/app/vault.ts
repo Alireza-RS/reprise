@@ -5,6 +5,9 @@
 // folder between visits, asking for permission again when the browser wants
 // that, saving a moment after each change, and saying plainly what state the
 // saving is in.
+//
+// Inside Obsidian there is nothing to ask: the program hands the app a folder
+// in the learner's own vault (hostFolder), and saving to it is always on.
 
 import { signal } from '@preact/signals';
 import {
@@ -15,6 +18,7 @@ import {
   type SyncResult,
 } from '../store/vault';
 import { plural } from './format';
+import { hostFolder } from './host';
 import { now, reloadAll, store } from './state';
 
 type Permission = 'granted' | 'denied' | 'prompt';
@@ -68,7 +72,7 @@ let queue: Promise<unknown> = Promise.resolve();
 /** The save that has been asked for and has not started yet: a second request joins it. */
 let waiting: Promise<SyncResult | null> | null = null;
 let failures = 0;
-let listening = false;
+let stopListening: (() => void) | null = null;
 let choosing = false;
 
 function picker(): FolderPicker | null {
@@ -191,25 +195,44 @@ export function saveToFolder(): Promise<SyncResult | null> {
   return asked;
 }
 
-function saveSoon(): void {
+/** Saves in a moment: after a change here, or after something else has written to the folder. */
+export function saveSoon(): void {
   // There is a vault exactly when a folder is chosen and the browser allows its use.
   if (!vault) return;
   window.clearTimeout(timer);
   timer = window.setTimeout(() => void saveToFolder(), SAVE_DELAY_MS);
 }
 
+/** Leaving: do not sit on a change that is waiting for its pause to end. Resolves when it is in the folder. */
+export async function flushFolder(): Promise<void> {
+  if (timer !== undefined) void saveToFolder();
+  await queue;
+}
+
 function listen(): void {
-  if (listening) return;
-  listening = true;
-  store.subscribe(() => saveSoon());
-  // Leaving the page: do not sit on a change that is waiting for its pause to end.
-  const flush = () => {
-    if (timer !== undefined) void saveToFolder();
+  if (stopListening) return;
+  const unsubscribe = store.subscribe(() => saveSoon());
+  const onHidden = () => {
+    if (document.visibilityState === 'hidden') void flushFolder();
   };
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flush();
-  });
-  window.addEventListener('pagehide', flush);
+  const onLeave = () => void flushFolder();
+  document.addEventListener('visibilitychange', onHidden);
+  window.addEventListener('pagehide', onLeave);
+  stopListening = () => {
+    unsubscribe();
+    document.removeEventListener('visibilitychange', onHidden);
+    window.removeEventListener('pagehide', onLeave);
+    stopListening = null;
+  };
+}
+
+/** Finishes the saving that is under way and ends it for good: the app is being taken away. */
+export async function endVault(): Promise<void> {
+  stopListening?.();
+  await flushFolder();
+  window.clearTimeout(timer);
+  timer = undefined;
+  vault = null;
 }
 
 /** Called once when the app starts: picks up the folder chosen on an earlier visit. */
@@ -220,6 +243,12 @@ export async function initVault(): Promise<void> {
     lastBackupAt.value = typeof saved?.value === 'number' ? saved.value : null;
   } catch {
     lastBackupAt.value = null;
+  }
+  const given = hostFolder();
+  if (given) {
+    vault = new Vault(store, given, () => now().getTime());
+    await saveToFolder();
+    return;
   }
   if (!folderSavingSupported()) {
     vaultStatus.value = { kind: 'unsupported' };
@@ -356,6 +385,25 @@ export async function stopSavingToFolder(): Promise<void> {
   // Let a save that is under way finish, so that no file is left half written.
   await inTurn(async () => undefined);
   await forget();
+}
+
+/**
+ * Erases or replaces the record in one step with the folder's own copy being
+ * put aside, for a folder that is always in use: no save can come in between
+ * and write the old record back. Returns where the old copy is now, or null
+ * when the folder held none.
+ */
+export function withFolderPutAside(work: () => Promise<void>): Promise<string | null> {
+  return inTurn(() =>
+    acrossTabs(async () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      const current = vault;
+      const aside = current ? await current.putAside() : null;
+      await work();
+      return aside && current ? `${current.folder.name}/${aside}` : null;
+    }),
+  );
 }
 
 /** Notes that a backup file was saved just now. */

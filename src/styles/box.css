@@ -1,0 +1,41 @@
+/*
+ * The app inside a tab of Obsidian. It is drawn in a shadow root: a part of the
+ * page that keeps its own styles. Obsidian's theme cannot reach in, and nothing
+ * here can reach out. page.css does the same job for a web page of its own.
+ */
+.reprise-box {
+  /* Inherited values are the one thing that passes into a shadow root; this stops them. */
+  all: initial;
+  --rem: 17px;
+  display: block;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  /* Its size is its own affair, and what is fixed to "the window" is fixed to this box. */
+  contain: strict;
+  container-type: size;
+}
+/* Stands where <html> and <body> stand on a web page, and does the scrolling. */
+.reprise-app {
+  box-sizing: border-box;
+  display: block;
+  height: 100%;
+  margin: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  background-color: var(--paper);
+  background-image: var(--grain);
+  background-size: 200px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text);
+  line-height: var(--leading);
+  font-synthesis: style;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-tap-highlight-color: transparent;
+  /* On a phone Obsidian's own bar floats over the bottom of the tab. */
+  padding-bottom: var(--view-bottom-spacing, 0px);
+}

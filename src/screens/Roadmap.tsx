@@ -1,6 +1,7 @@
 import { href } from '../app/router';
 import { isBuilt } from './registry';
 import { Stressed, Title } from '../ui/Title';
+import { rem } from '../ui/rem';
 
 interface Place {
   path: string;
@@ -158,7 +159,7 @@ export function RoadmapScreen() {
                   : `${here} of ${group.places.length} here`}
               </span>
             </h2>
-            <div class="tiles" style={{ marginBottom: '1.2rem' }}>
+            <div class="tiles" style={{ marginBottom: rem(1.2) }}>
               {group.places.map((p) =>
                 isBuilt(p.path) ? (
                   <a

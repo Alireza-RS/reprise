@@ -18,6 +18,7 @@ import {
 import { midiInputs, setMidiChannel } from '../midi/midi';
 import { RepriseDb } from '../store/db';
 import { Store } from '../store/store';
+import { databaseName } from './host';
 import { DEFAULT_LOOK } from './looks';
 
 /** How late one input's events arrive on this device, as last measured. */
@@ -113,7 +114,7 @@ async function loadPrefs(): Promise<Prefs> {
   };
 }
 
-export const store = new Store(new RepriseDb());
+export const store = new Store(new RepriseDb(databaseName()));
 export const booted = signal<'loading' | 'ready' | 'error'>('loading');
 export const bootError = signal('');
 export const prefs = signal<Prefs>(DEFAULT_PREFS);
@@ -172,9 +173,15 @@ async function rebuildLearner(): Promise<void> {
   learnerVersion.value += 1;
 }
 
-export async function boot(): Promise<void> {
+/**
+ * Opens the record and draws the first conclusions from it. `first` runs once
+ * the storage is open and before anything in it is read: the place to bring a
+ * record in from elsewhere.
+ */
+export async function boot(first?: () => Promise<void>): Promise<void> {
   try {
     await store.init();
+    await first?.();
     prefs.value = await loadPrefs();
     setMidiChannel(prefs.value.midiChannel);
     await loadLibrary();

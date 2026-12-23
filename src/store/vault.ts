@@ -93,6 +93,8 @@ export interface VaultFolder {
   list(dir: string): Promise<string[]>;
   /** Deletes a file. Deleting one that is not there is not an error. */
   remove(path: string): Promise<void>;
+  /** What the note left beside the record says, where the usual text would not be true. */
+  readonly note?: string;
 }
 
 export interface SyncResult {
@@ -280,6 +282,31 @@ export class Vault {
     return result;
   }
 
+  /**
+   * Moves the whole record (its file, the daily copies, the recordings) into
+   * one folder under "set-aside". For a record that is being erased or
+   * replaced on purpose: left where it was, the next save would read it
+   * straight back in. Nothing is deleted. Returns that folder's path, or null
+   * when there was nothing to move.
+   */
+  async putAside(): Promise<string | null> {
+    const dir = `${SET_ASIDE_DIR}/${timeStamp(this.now())}`;
+    const paths = [RECORD_FILE];
+    for (const sub of [HISTORY_DIR, RECORDINGS_DIR])
+      for (const name of await this.folder.list(sub)) paths.push(`${sub}/${name}`);
+    const held: string[] = [];
+    // Every copy is made before the first original goes, so that stopping half way loses nothing.
+    for (const path of paths) {
+      const blob = await this.folder.readBlob(path);
+      if (!blob) continue;
+      await this.folder.write(`${dir}/${path}`, blob);
+      held.push(path);
+    }
+    for (const path of held) await this.folder.remove(path);
+    this.last = null;
+    return held.length > 0 ? dir : null;
+  }
+
   /** Rule 4: one copy per day of the record as it stood before that day's first save. */
   private async keepDailyCopy(previous: string, at: number): Promise<void> {
     const names = await this.folder.list(HISTORY_DIR);
@@ -308,7 +335,7 @@ export class Vault {
   private async leaveNote(): Promise<void> {
     if (this.noteLeft) return;
     if ((await this.folder.readText(NOTE_FILE)) === null)
-      await this.folder.write(NOTE_FILE, NOTE_TEXT);
+      await this.folder.write(NOTE_FILE, this.folder.note ?? NOTE_TEXT);
     this.noteLeft = true;
   }
 

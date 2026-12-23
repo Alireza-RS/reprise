@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { APP_NAME, APP_TAGLINE, SOURCE_URL } from '../app/brand';
 import { minutesPhrase, plural, whenPhrase } from '../app/format';
+import { HOST } from '../app/host';
 import { go, href } from '../app/router';
 import { catalog, learner, now, prefs, songs, today } from '../app/state';
 import { resumeFolder, vaultStatus } from '../app/vault';
@@ -146,8 +147,8 @@ export function HomeScreen() {
           Install {APP_NAME} on this device
         </button>
       )}
-      {/* A visitor with no practice here yet is told whose copy this is. Its owner has a record and is not. */}
-      {!hasRecord && SOURCE_URL && (
+      {/* A visitor to the web page with no practice here yet is told whose copy this is. Its owner has a record and is not. */}
+      {HOST === 'web' && !hasRecord && SOURCE_URL && (
         <p class="small muted" data-testid="own-copy-line">
           This is a personal copy of {APP_NAME}. <a href={href('about')}>How to have your own</a>.
         </p>

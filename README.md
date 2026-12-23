@@ -4,20 +4,80 @@ A practice coach with a memory. Reprise listens while you play and sing, works
 out what has really stuck, and brings each skill back just before you would
 forget it.
 
-It is a web app that installs like a program and works offline. There is no
-server and no account: practice records, imported songs and recordings stay on
-the device that made them.
+It comes in two forms made from the same code: a plugin for
+[Obsidian](https://obsidian.md), which keeps the practice record as ordinary
+files in your own vault, and a web app that installs like a program and works
+offline. There is no server and no account: practice records, imported songs
+and recordings stay with whoever made them.
 
 **Status:** under construction, and published as it grows. Parts that are
 planned and not built yet are marked "Not built yet" on the app's Roadmap
 page. `TESTLOG.md` records what has been tested so far, and how.
 
-The copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
+The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
 shows the latest build that passed every test, and it may move or be switched
-off without notice. To use Reprise, make a copy of your own: it takes a free
-GitHub account and a few minutes, and the next section says how.
+off without notice. To use Reprise, put the plugin into your own vault, or
+make a web copy of your own. The next two sections say how.
 
-## Your own copy
+## In Obsidian
+
+You need [Node](https://nodejs.org) 22.18 or later, git, and Obsidian on a
+computer.
+
+1. **Get the code** and what it is built with:
+
+   ```sh
+   git clone https://github.com/Alireza-RS/reprise.git
+   cd reprise
+   npm ci
+   ```
+
+2. **Say where your vault keeps its plugins.** Make a file called
+   `.vault-plugin-dir` in the `reprise` folder. Its first line is the path of
+   the plugin's own folder, which does not have to exist yet:
+
+   ```
+   C:\path\to\your vault\.obsidian\plugins\reprise
+   ```
+
+   Git leaves this file out, so the path stays on your computer. The
+   environment variable `REPRISE_PLUGIN_DIR` does the same job.
+
+3. **Build it into the vault:**
+
+   ```sh
+   npm run build:vault
+   ```
+
+   This writes three files into that folder and touches nothing else. It
+   stops, and writes nothing, if the folder belongs to another plugin.
+
+4. **Switch it on.** In Obsidian open Settings, Community plugins, press the
+   button that reads the list again, and switch on Reprise. Its icon, three
+   dots and a gold note, is now in the strip on the left.
+
+To update, run `git pull`, `npm ci` and `npm run build:vault`, then switch the
+plugin off and on again. A phone gets the plugin the way it gets the rest of
+the vault: if your sync copies the `.obsidian` folder it is there already, and
+otherwise the three files can be copied by hand.
+
+Until the icon is clicked the plugin does nothing but show it. On the computer
+the tests run on, that adds about 0.03 seconds to Obsidian's own start, and
+the first click takes about 0.14 seconds to show the app. Obsidian will tell
+you your own figures: Settings, General, the timer button beside the line
+about slow start-ups. `e2e-obsidian/measure.ts` is how ours were taken.
+
+The icon opens the app in a tab. In the app's settings it can be told to use a
+window of its own instead, and there is a command for each, so either can have
+a keyboard shortcut.
+
+**Your record is in your vault**, in a folder called `Reprise`: the whole
+record in `reprise-record.json`, a copy a day in `history/`, and your
+recordings. Removing the plugin leaves the folder where it is. To bring over
+what you practised on the web page, save a backup file there and bring it in
+with "merge" in the plugin's settings.
+
+## Your own web copy
 
 Your copy is yours alone. It has its own address, and whatever you practise
 stays on your own device: nothing is sent to this repository or to anyone
@@ -61,16 +121,26 @@ npm run dev        # development server
 npm run check      # type-check, unit tests, production build, end-to-end tests
 ```
 
-Node 24 or later is required. The end-to-end tests drive Chromium through
-Playwright (`npx playwright install chromium` once, or set `REPRISE_CHROME` to
-an installed Chrome).
+Node 22.18 or later is required; the tests are run with Node 24. The
+end-to-end tests drive Chromium through Playwright (`npx playwright install
+chromium` once, or set `REPRISE_CHROME` to an installed Chrome).
+
+The plugin has end-to-end tests of its own, which start the real Obsidian with
+an empty vault and press its buttons. They run on Linux, with Xvfb for a
+screen:
+
+```sh
+npm run build:obsidian                             # the plugin, into dist-obsidian/
+REPRISE_OBSIDIAN=<folder> npm run e2e:obsidian     # <folder>: Obsidian's Linux .tar.gz, unpacked
+```
 
 ## Where the practice record is kept
 
-The working copy lives in the browser's own storage for the site (IndexedDB).
-A browser can empty that storage, for instance when "cookies and site data"
-are cleared, so in Chrome and Edge the app can also keep the record in a
-folder the learner chooses once:
+The working copy lives in the storage a browser, or Obsidian, sets aside for
+the app (IndexedDB). That storage can be emptied, for instance when "cookies
+and site data" are cleared, so the record is also kept as ordinary files. The
+plugin does that by itself, in the vault. The web app does it in Chrome and
+Edge, in a folder the learner chooses once:
 
 - `reprise-record.json`, the whole record, rewritten a moment after every
   piece of practice;
@@ -80,18 +150,20 @@ folder the learner chooses once:
 
 What the folder holds is always read and merged in before anything is
 written, so an app whose storage was emptied cannot replace a full record
-with an empty one: choosing the same folder again brings everything back. A
-record file that cannot be read is copied aside before a new one is written,
-and the newest readable daily copy is used in its place. Firefox and Safari
-cannot write to a folder; there the record leaves the browser only as a
-backup file saved by hand. The code is in `src/store/vault.ts` (the rules)
-and `src/app/vault.ts` (the browser side).
+with an empty one: the plugin finds its files again by itself, and in the web
+app choosing the same folder again brings everything back. A record file that
+cannot be read is copied aside before a new one is written, and the newest
+readable daily copy is used in its place. Firefox and Safari cannot write to a
+folder; there the record leaves the browser only as a backup file saved by
+hand. The code is in `src/store/vault.ts` (the rules), `src/app/vault.ts`
+(when to save, and the browser's folder) and `src/obsidian/folder.ts` (the
+vault's).
 
 ## How it is published
 
 Every push to `main` is type-checked, unit-tested, built, and tested in a
-browser against that build. Only if all of that passes are those same files
-published. A last check then opens the published address in a real browser,
+browser against that build. The plugin is built and tested inside the real
+Obsidian. Only if all of that passes are the web files published. A last check then opens the published address in a real browser,
 makes sure it serves the commit that was just tested, and reopens the app
 with the network switched off. The address is whatever GitHub gives the
 repository the workflow runs in, so a fork publishes and checks its own.

@@ -211,11 +211,7 @@ export function TapRhythm({ def, fresh, onDone }: DrillProps) {
               taken off before your timing is marked.
             </p>
           )}
-          <Outcome
-            right={finished.result.correct}
-            auto={false}
-            onNext={() => onDone(finished.result)}
-          >
+          <Outcome result={finished.result} auto={false} onNext={() => onDone(finished.result)}>
             {match.wrong === 0 ? (
               finished.result.grade === 3 ? (
                 <>All {match.total} notes in time.</>

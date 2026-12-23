@@ -1,0 +1,19 @@
+/* The few rules that touch Obsidian's own page. The app's looks are not here: they are inside the app. */
+.workspace-leaf-content[data-type='reprise'] .view-content.reprise-view {
+  padding: 0;
+  overflow: hidden;
+}
+.reprise-elsewhere {
+  padding: var(--size-4-8);
+  text-align: center;
+}
+.reprise-elsewhere button {
+  margin: var(--size-4-1);
+}
+/* The note in the icon: gold, a deeper one on a light strip so that it is as easy to see. */
+.reprise-gold {
+  fill: #a07f25;
+}
+.theme-dark .reprise-gold {
+  fill: #d0a83a;
+}

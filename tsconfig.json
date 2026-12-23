@@ -16,6 +16,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
   "include": [
@@ -23,9 +24,13 @@
     "tests",
     "e2e",
     "e2e-live",
+    "e2e-obsidian",
     "scripts",
+    "build",
     "vite.config.ts",
+    "vite.obsidian.config.ts",
     "playwright.config.ts",
-    "playwright.live.config.ts"
+    "playwright.live.config.ts",
+    "playwright.obsidian.config.ts"
   ]
 }

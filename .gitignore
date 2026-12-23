@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-obsidian/
 dev-dist/
 coverage/
 test-results/
@@ -22,3 +23,7 @@ desktop/dist/
 desktop/out/
 src-tauri/target/
 src-tauri/gen/
+
+# Where your own vault keeps its plugins (npm run build:vault). It differs from
+# one computer to the next and is nobody else's business.
+.vault-plugin-dir

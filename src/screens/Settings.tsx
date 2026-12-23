@@ -1,13 +1,61 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { APP_NAME, APP_VERSION, BUILD_TIME } from '../app/brand';
-import { downloadText, readFileText } from '../app/format';
+import { readFileText, saveTextFile } from '../app/format';
+import { HOST, opening, type OpensIn } from '../app/host';
 import { href } from '../app/router';
 import { askForDurableStorage, prefs, reloadAll, savePrefs, store, today } from '../app/state';
 import { LOOKS, lookOf } from '../app/looks';
-import { noteBackupSaved, stopSavingToFolder, vaultStatus } from '../app/vault';
-import { BackupError, type ImportResult } from '../store/store';
+import { noteBackupSaved, stopSavingToFolder, vaultStatus, withFolderPutAside } from '../app/vault';
+import { BackupError, validateBackup, type ImportResult } from '../store/store';
 import { DeviceSettingsOffer, FolderCard } from './RecordFolder';
 import { Title } from '../ui/Title';
+import { rem } from '../ui/rem';
+
+function mergedText(result: ImportResult): string {
+  return `Merged: ${result.eventsAdded} new log entries added, ${result.eventsAlreadyPresent} were already here, ${result.docsUpdated} stored items updated, ${result.blobsAdded} recordings added.`;
+}
+
+/** Where the app opens, for a host that offers a choice. */
+function OpeningCard() {
+  const choice = opening();
+  const [value, setValue] = useState<OpensIn>(choice?.get() ?? 'tab');
+  if (!choice) return null;
+  const pick = (next: OpensIn) => {
+    setValue(next);
+    void choice.set(next);
+  };
+  return (
+    <section class="card" data-testid="opening-card">
+      <h2>Where it opens</h2>
+      <div class="stack">
+        <label>
+          <input
+            type="radio"
+            name="opens-in"
+            checked={value === 'tab'}
+            onChange={() => pick('tab')}
+            data-testid="opens-in-tab"
+          />
+          In a tab among your notes
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="opens-in"
+            checked={value === 'window'}
+            onChange={() => pick('window')}
+            data-testid="opens-in-window"
+          />
+          In a window of its own
+        </label>
+      </div>
+      <p class="small muted">
+        This is what the icon in the strip on the left does from now on. Obsidian has to stay open
+        behind a window of its own.
+      </p>
+    </section>
+  );
+}
 
 /** Settings, and the backup file that carries the practice record between devices. */
 export function SettingsScreen() {
@@ -31,11 +79,17 @@ export function SettingsScreen() {
 
   const exportBackup = async () => {
     const file = await store.exportBackup({ includeRecordings: withRecordings });
-    downloadText(`reprise-backup-${today()}.json`, JSON.stringify(file));
+    let where: string;
+    try {
+      where = await saveTextFile(`reprise-backup-${today()}.json`, JSON.stringify(file));
+    } catch (error) {
+      setMessage({ ok: false, text: `The backup could not be saved: ${String(error)}` });
+      return;
+    }
     await noteBackupSaved();
     setMessage({
       ok: true,
-      text: `Saved a backup with ${file.events.length} log entries, ${file.docs.length} stored items and ${file.blobs.length} recordings.`,
+      text: `Saved a backup${where ? ` as ${where},` : ''} with ${file.events.length} log entries, ${file.docs.length} stored items and ${file.blobs.length} recordings.`,
     });
   };
 
@@ -46,6 +100,10 @@ export function SettingsScreen() {
     if (!file) return;
     try {
       const parsed: unknown = JSON.parse(await readFileText(file));
+      if (HOST === 'obsidian') {
+        setMessage({ ok: true, text: await bringIn(parsed) });
+        return;
+      }
       // The folder still holds the record that is being replaced, and would merge it straight back in.
       const folder = mode === 'replace' ? await leaveFolder() : '';
       const result: ImportResult = await store.importBackup(parsed, mode);
@@ -60,7 +118,7 @@ export function SettingsScreen() {
                   ? ` Saving to the folder “${folder}” has stopped, because that folder still holds the earlier record and would merge it back in. Its files were left as they are. To save this record, choose a new, empty folder.`
                   : ''
               }`
-            : `Merged: ${result.eventsAdded} new log entries added, ${result.eventsAlreadyPresent} were already here, ${result.docsUpdated} stored items updated, ${result.blobsAdded} recordings added.`,
+            : mergedText(result),
       });
     } catch (error) {
       setMessage({
@@ -75,6 +133,25 @@ export function SettingsScreen() {
     }
   };
 
+  /** Merges a backup in, or puts it in place of the record, where the record's folder is always in use. */
+  const bringIn = async (parsed: unknown): Promise<string> => {
+    if (mode === 'merge') {
+      const result = await store.importBackup(parsed, 'merge');
+      await reloadAll();
+      await refresh();
+      return mergedText(result);
+    }
+    // Checked before anything is moved, so that a damaged file changes nothing.
+    validateBackup(parsed);
+    let added = 0;
+    const aside = await withFolderPutAside(async () => {
+      added = (await store.importBackup(parsed, 'replace')).eventsAdded;
+      await reloadAll();
+    });
+    await refresh();
+    return `Replaced everything here with the backup: ${added} log entries.${aside ? ` The earlier record was moved to ${aside}.` : ''}`;
+  };
+
   /** Stops saving to the folder, if one is in use. Returns its name, or '' when there was none. */
   const leaveFolder = async (): Promise<string> => {
     const status = vaultStatus.value;
@@ -84,6 +161,21 @@ export function SettingsScreen() {
   };
 
   const wipe = async () => {
+    if (HOST === 'obsidian') {
+      const aside = await withFolderPutAside(async () => {
+        await store.wipe();
+        await reloadAll();
+      });
+      await refresh();
+      setConfirmWipe(false);
+      setMessage({
+        ok: true,
+        text: aside
+          ? `Erased. The record you had was moved to ${aside} in your vault: delete that folder yourself if it should go too. If you use ${APP_NAME} on another device, erase it there as well, or its copy will come back.`
+          : 'Everything on this device was erased.',
+      });
+      return;
+    }
     // First, so that the folder's copy is not read straight back in.
     const folder = await leaveFolder();
     await store.wipe();
@@ -139,6 +231,8 @@ export function SettingsScreen() {
         </label>
       </section>
 
+      <OpeningCard />
+
       <section class="card" data-testid="look-card">
         <h2>Look</h2>
         <div class="themes" role="radiogroup" aria-label="The look of the app">
@@ -179,7 +273,7 @@ export function SettingsScreen() {
             min={1}
             max={16}
             value={prefs.value.midiChannel}
-            style={{ width: '4.5rem' }}
+            style={{ width: rem(4.5) }}
             data-testid="midi-channel"
             onChange={(e) =>
               void savePrefs({
@@ -202,11 +296,20 @@ export function SettingsScreen() {
 
       <section class="card">
         <h2>A backup file, and moving between devices</h2>
-        <p>
-          The app has no account and no server. Each device keeps its own practice record, and this
-          file carries it across: save it here, open the app on the other device, and bring the file
-          in with “merge”. Merging the same file twice adds nothing twice.
-        </p>
+        {HOST === 'obsidian' ? (
+          <p>
+            The app has no account and no server. If your vault is copied between your devices, your
+            record goes with it. If it is not, this file carries it across: save it here, take it to
+            the other device, and bring it in there with “merge”. That is also how to bring in what
+            you practised on the web page. Merging the same file twice adds nothing twice.
+          </p>
+        ) : (
+          <p>
+            The app has no account and no server. Each device keeps its own practice record, and
+            this file carries it across: save it here, open the app on the other device, and bring
+            the file in with “merge”. Merging the same file twice adds nothing twice.
+          </p>
+        )}
         <p class="small muted" data-testid="log-count">
           Log entries on this device: {count ?? '…'}
         </p>
@@ -228,7 +331,7 @@ export function SettingsScreen() {
             include my recordings
           </label>
         </div>
-        <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '1rem 0' }} />
+        <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: `${rem(1)} 0` }} />
         <div class="stack">
           <label>
             <input
@@ -267,7 +370,7 @@ export function SettingsScreen() {
         {message && (
           <p
             class={`note-box ${message.ok ? 'good' : 'bad'}`}
-            style={{ marginTop: '0.8rem' }}
+            style={{ marginTop: rem(0.8) }}
             data-testid="backup-message"
           >
             {message.text}
@@ -276,25 +379,30 @@ export function SettingsScreen() {
       </section>
 
       <section class="card">
-        <h2>Storage on this device</h2>
-        <p data-testid="durable">
-          {durable === true
-            ? 'The browser has agreed to keep this app’s data even when the device runs short of space.'
-            : durable === false
-              ? 'The browser may clear this app’s data if the device runs very short of space. Installing the app, or using it regularly, usually makes the browser agree to keep it. A folder on disk (above) or a backup file is the sure way.'
-              : 'This browser does not say whether it will keep the data. A folder on disk (above) or a backup file is the sure way.'}
-        </p>
-        {durable === false && (
-          <button type="button" onClick={async () => setDurable(await askForDurableStorage())}>
-            Ask the browser to keep it
-          </button>
+        <h2>{HOST === 'obsidian' ? 'Starting again from nothing' : 'Storage on this device'}</h2>
+        {HOST === 'web' && (
+          <>
+            <p data-testid="durable">
+              {durable === true
+                ? 'The browser has agreed to keep this app’s data even when the device runs short of space.'
+                : durable === false
+                  ? 'The browser may clear this app’s data if the device runs very short of space. Installing the app, or using it regularly, usually makes the browser agree to keep it. A folder on disk (above) or a backup file is the sure way.'
+                  : 'This browser does not say whether it will keep the data. A folder on disk (above) or a backup file is the sure way.'}
+            </p>
+            {durable === false && (
+              <button type="button" onClick={async () => setDurable(await askForDurableStorage())}>
+                Ask the browser to keep it
+              </button>
+            )}
+            <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: `${rem(1)} 0` }} />
+          </>
         )}
-        <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '1rem 0' }} />
         {confirmWipe ? (
           <div class="row">
             <span>
-              Erase the practice record, your songs and your recordings from this device? This
-              cannot be undone without a backup file or a folder that holds the record.
+              {HOST === 'obsidian'
+                ? 'Erase the practice record, your songs and your recordings? The files in your vault are moved aside, not deleted.'
+                : 'Erase the practice record, your songs and your recordings from this device? This cannot be undone without a backup file or a folder that holds the record.'}
             </span>
             <button
               type="button"
@@ -322,9 +430,10 @@ export function SettingsScreen() {
           {BUILD_TIME
             ? `, built ${new Date(BUILD_TIME).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`
             : ''}
-          . Everything runs in this browser. Nothing you play, sing or type leaves the device unless
-          you save a file yourself, or use one of the look-ups that say they fetch from another
-          site.
+          .{' '}
+          {HOST === 'obsidian'
+            ? 'Everything runs inside Obsidian, and your record is kept in your vault. Nothing you play, sing or type is sent anywhere, unless you use one of the look-ups that say they fetch from another site.'
+            : 'Everything runs in this browser. Nothing you play, sing or type leaves the device unless you save a file yourself, or use one of the look-ups that say they fetch from another site.'}
         </p>
         <p class="small">
           <a href={href('about')}>What this app can and cannot know</a>

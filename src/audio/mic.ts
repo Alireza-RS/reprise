@@ -2,6 +2,7 @@
 // second, and notes recognised from those readings.
 
 import { signal } from '@preact/signals';
+import { captureWorkletUrl } from '../app/host';
 import { Ear, type EarFrame } from '../engine/input/ear';
 import { hzToMidi } from '../engine/music/pitch';
 import { notes, taps } from '../input/hub';
@@ -106,7 +107,7 @@ export async function startMic(): Promise<boolean> {
   }
   try {
     const ctx = audio();
-    await ctx.audioWorklet.addModule(new URL('./worklets/capture.js', document.baseURI).href);
+    await ctx.audioWorklet.addModule(captureWorkletUrl());
     source = ctx.createMediaStreamSource(stream);
     node = new AudioWorkletNode(ctx, 'capture', {
       numberOfInputs: 1,

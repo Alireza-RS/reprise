@@ -1,8 +1,21 @@
+import type { ComponentChildren } from 'preact';
 import { APP_NAME, APP_VERSION, BUILD_COMMIT, BUILD_TIME, SOURCE_URL } from '../app/brand';
+import { HOST } from '../app/host';
 import { href } from '../app/router';
 import { ALL_PLACES } from '../screens/Roadmap';
 import { isBuilt, registerScreen } from '../screens/registry';
 import { Title } from '../ui/Title';
+
+/** Opens a licence text: a file beside the web page, or a screen of its own inside Obsidian. */
+function LicenceLink({ of, children }: { of: string; children: ComponentChildren }) {
+  return HOST === 'obsidian' ? (
+    <a href={href(`licences/${of}`)}>{children}</a>
+  ) : (
+    <a href={`./licences/${of}.txt`} target="_blank" rel="noopener">
+      {children}
+    </a>
+  );
+}
 
 /** The limits of the app, said once and plainly. Later parts of the app add their own entries. */
 function AboutScreen() {
@@ -133,14 +146,26 @@ function AboutScreen() {
             findings in their place.
           </li>
           <li>
-            <strong>An account or a server.</strong> The app has no server of its own. Your practice
-            record, your songs and your verdicts live in this browser on this device, and a browser
-            can empty that storage. So in Chrome and Edge the app can also write the record to a
-            folder you choose on your own disk, and read it back from there; other browsers can only
-            save it as a backup file. Both are in <a href={href('settings')}>Settings</a>. A second
-            device keeps its own record, and the backup file carries one across. Where a feature
-            asks an outside service a question, such as a search for a song, the screen says so
-            first, and only the search text is sent.
+            <strong>An account or a server.</strong> The app has no server of its own.{' '}
+            {HOST === 'obsidian' ? (
+              <>
+                Your practice record, your songs and your recordings are files in your own vault,
+                with a working copy in Obsidian’s storage on this device.{' '}
+                <a href={href('settings')}>Settings</a> says where they are and when they were last
+                written. If your vault is copied to another device, they go with it.
+              </>
+            ) : (
+              <>
+                Your practice record, your songs and your verdicts live in this browser on this
+                device, and a browser can empty that storage. So in Chrome and Edge the app can also
+                write the record to a folder you choose on your own disk, and read it back from
+                there; other browsers can only save it as a backup file. Both are in{' '}
+                <a href={href('settings')}>Settings</a>. A second device keeps its own record, and
+                the backup file carries one across.
+              </>
+            )}{' '}
+            Where a feature asks an outside service a question, such as a search for a song, the
+            screen says so first, and only the search text is sent.
           </li>
         </ul>
       </section>
@@ -165,15 +190,24 @@ function AboutScreen() {
 
       <section class="card" data-testid="about-copy">
         <h2>Whose copy this is</h2>
-        <p>
-          This is a personal copy of {APP_NAME}: one person put it on the web for their own
-          practice, and it can change or go away without notice. Nothing you do in it reaches them
-          or anyone else. Your practice record stays in this browser, and in the folder you choose
-          for it.
-        </p>
+        {HOST === 'obsidian' ? (
+          <p>
+            Yours. It is installed in this vault and runs on this device only. Nothing you do in it
+            reaches the people who wrote it, or anyone else.
+          </p>
+        ) : (
+          <p>
+            This is a personal copy of {APP_NAME}: one person put it on the web for their own
+            practice, and it can change or go away without notice. Nothing you do in it reaches them
+            or anyone else. Your practice record stays in this browser, and in the folder you choose
+            for it.
+          </p>
+        )}
         {SOURCE_URL && (
           <p>
-            To have a copy that is yours and stays, publish one yourself. The code is kept at{' '}
+            {HOST === 'obsidian'
+              ? 'The code is kept at'
+              : 'To have a copy that is yours and stays, publish one yourself. The code is kept at'}{' '}
             <a
               href={SOURCE_URL}
               target="_blank"
@@ -182,8 +216,9 @@ function AboutScreen() {
             >
               {SOURCE_URL.replace(/^https?:\/\//, '')}
             </a>
-            , and the page there says how, under “Your own copy”. It takes a free GitHub account and
-            a few minutes.
+            {HOST === 'obsidian'
+              ? ', for anyone who wants to read it, change it or install it.'
+              : ', and the page there says how, under “Your own copy”. It takes a free GitHub account and a few minutes.'}
           </p>
         )}
       </section>
@@ -192,26 +227,16 @@ function AboutScreen() {
         <h2>What it is made of</h2>
         <p>
           Parts of {APP_NAME} were written by other people and shared for anyone to build on.{' '}
-          <a href="./licences/third-party.txt" target="_blank" rel="noopener">
-            The list of those parts
-          </a>{' '}
-          names each one with the licence it is shared under.
+          <LicenceLink of="third-party">The list of those parts</LicenceLink> names each one with
+          the licence it is shared under.
         </p>
         <p>
           The Folio and Nocturne looks are set in three typefaces that come with the app, so no
           other site is asked for them:{' '}
-          <a href="./licences/cormorant-garamond-OFL.txt" target="_blank" rel="noopener">
-            Cormorant Garamond
-          </a>
-          ,{' '}
-          <a href="./licences/playfair-display-OFL.txt" target="_blank" rel="noopener">
-            Playfair Display
-          </a>{' '}
-          and{' '}
-          <a href="./licences/dm-mono-OFL.txt" target="_blank" rel="noopener">
-            DM Mono
-          </a>
-          . Each name opens its licence, the SIL Open Font License.
+          <LicenceLink of="cormorant-garamond-OFL">Cormorant Garamond</LicenceLink>,{' '}
+          <LicenceLink of="playfair-display-OFL">Playfair Display</LicenceLink> and{' '}
+          <LicenceLink of="dm-mono-OFL">DM Mono</LicenceLink>. Each name opens its licence, the SIL
+          Open Font License.
         </p>
       </section>
 

@@ -6,6 +6,7 @@ import { gradeAnswer } from '../engine/session/grade';
 import { Demo } from '../ui/demos';
 import { Outcome } from './common';
 import type { DrillProps, DrillResult } from './types';
+import { rem } from '../ui/rem';
 
 /** The text and demonstration of a lesson, without its question. */
 export function LessonBody(props: { lessonId: string }) {
@@ -86,7 +87,7 @@ export function Why({ def, fresh, onDone }: DrillProps) {
               </button>
             </p>
           )}
-          <p class="prompt" style={{ maxWidth: '34rem' }}>
+          <p class="prompt" style={{ maxWidth: rem(34) }}>
             {q.prompt}
           </p>
           <div class="stackanswers">
@@ -106,7 +107,7 @@ export function Why({ def, fresh, onDone }: DrillProps) {
         </>
       )}
       {phase === 'done' && result.current && (
-        <Outcome right={result.current.correct} auto={false} onNext={() => onDone(result.current!)}>
+        <Outcome result={result.current} auto={false} onNext={() => onDone(result.current!)}>
           {result.current.correct ? 'Right. ' : 'Not quite. '}
           {q.explain}
         </Outcome>

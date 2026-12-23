@@ -1,6 +1,15 @@
-import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { createContext, type ComponentChildren } from 'preact';
+import { useContext, useEffect, useRef } from 'preact/hooks';
 import { describeStaffStep } from '../engine/music/notes';
+import { rem } from '../ui/rem';
+import type { DrillResult } from './types';
+
+/**
+ * Told of a drill's result as soon as it is on the screen, before the learner
+ * goes on. Whoever closes the app while reading what went wrong has still
+ * made that try, and the log should say so.
+ */
+export const ResultShown = createContext<((result: DrillResult) => void) | null>(null);
 
 /** "on the bottom line", "in the second space", "on one ledger line below the staff". */
 export function staffPlace(step: number): string {
@@ -15,34 +24,37 @@ export function staffPlace(step: number): string {
  * A right answer moves on by itself after a moment; a miss waits to be read.
  */
 export function Outcome(props: {
-  right: boolean;
+  result: DrillResult;
   children?: ComponentChildren;
   onNext: () => void;
   auto?: boolean;
   label?: string;
 }) {
+  const right = props.result.correct;
   const button = useRef<HTMLButtonElement>(null);
+  const shown = useContext(ResultShown);
   useEffect(() => {
+    shown?.(props.result);
     button.current?.focus();
-    if (!(props.auto ?? props.right)) return;
+    if (!(props.auto ?? right)) return;
     const id = window.setTimeout(props.onNext, 900);
     return () => window.clearTimeout(id);
   }, []);
   return (
     <div
-      class={`note-box ${props.right ? 'good' : 'bad'}`}
+      class={`note-box ${right ? 'good' : 'bad'}`}
       data-testid="outcome"
-      data-right={props.right ? 'yes' : 'no'}
-      style={{ textAlign: 'left', width: '100%', maxWidth: '34rem' }}
+      data-right={right ? 'yes' : 'no'}
+      style={{ textAlign: 'left', width: '100%', maxWidth: rem(34) }}
     >
       <div class="verdict">
         {/* A tick or a cross, so that right and wrong are not told by the colour of the bar alone. */}
         <span class="verdict-mark" aria-hidden="true">
-          {props.right ? '✓' : '✗'}
+          {right ? '✓' : '✗'}
         </span>
         <div>{props.children}</div>
       </div>
-      <div class="row" style={{ marginTop: '0.5rem' }}>
+      <div class="row" style={{ marginTop: rem(0.5) }}>
         <button
           type="button"
           class="primary"

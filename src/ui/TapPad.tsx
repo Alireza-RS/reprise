@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { listenToKeys, momentOf } from '../app/host';
 import { taps } from '../input/hub';
 
 /** Keys of the computer keyboard that tap: the space bar, and F and J for two fingers taking turns on quick rhythms. */
@@ -20,18 +21,13 @@ export function TapPad(props: { disabled?: boolean; label?: string }) {
 
   useLayoutEffect(() => {
     if (props.disabled) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (!TAP_KEYS.has(event.key.toLowerCase())) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+    return listenToKeys((event) => {
+      if (event.repeat || !TAP_KEYS.has(event.key.toLowerCase())) return;
       // Without this the space bar would also press whichever button has the focus, and scroll the page.
       event.preventDefault();
-      taps.emit({ t: event.timeStamp || performance.now(), source: 'keys' });
+      taps.emit({ t: momentOf(event), source: 'keys' });
       flash();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    });
   }, [props.disabled]);
 
   useLayoutEffect(() => () => window.clearTimeout(timer.current), []);
@@ -44,7 +40,7 @@ export function TapPad(props: { disabled?: boolean; label?: string }) {
       disabled={props.disabled}
       onPointerDown={(event) => {
         event.preventDefault();
-        taps.emit({ t: event.timeStamp || performance.now(), source: 'pad' });
+        taps.emit({ t: momentOf(event), source: 'pad' });
         flash();
       }}
     >

@@ -19,6 +19,7 @@ import { pitchToAbc } from '../engine/score/abcwrite';
 import { notes } from '../input/hub';
 import { Keyboard } from './Keyboard';
 import { Notation } from './Notation';
+import { rem } from './rem';
 
 function Slider(props: {
   label: string;
@@ -593,9 +594,9 @@ function GridDemo() {
             type="button"
             class={on ? 'primary' : ''}
             style={{
-              minWidth: '2rem',
-              padding: '0.2rem',
-              marginLeft: i % 4 === 0 && i > 0 ? '0.5rem' : '0',
+              minWidth: rem(2),
+              padding: rem(0.2),
+              marginLeft: i % 4 === 0 && i > 0 ? rem(0.5) : '0',
             }}
             aria-label={`Slot ${i + 1} ${on ? 'on' : 'off'}`}
             onClick={() => setSlots(slots.map((v, j) => (j === i ? !v : v)))}
@@ -642,7 +643,7 @@ function StringDemo() {
         onInput={setFret}
         testid="demo-slider"
       />
-      <div class="meter" style={{ width: 'min(100%, 22rem)' }}>
+      <div class="meter" style={{ width: `min(100%, ${rem(22)})` }}>
         <span style={{ width: `${length}%`, background: 'var(--accent)' }} />
       </div>
       <p data-testid="demo-readout">
@@ -785,7 +786,7 @@ function ForgettingDemo() {
         onInput={setDays}
         testid="demo-slider"
       />
-      <div class="meter" style={{ width: 'min(100%, 22rem)' }}>
+      <div class="meter" style={{ width: `min(100%, ${rem(22)})` }}>
         <span style={{ width: `${recall * 100}%` }} />
       </div>
       <p data-testid="demo-readout">

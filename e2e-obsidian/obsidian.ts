@@ -1,0 +1,344 @@
+// Starts the real Obsidian with a new, empty vault that has the plugin in it,
+// and lets a test press what a learner would press.
+//
+// Obsidian is a desktop program built on the same engine as Chrome, so
+// Playwright can take hold of its window the way it takes hold of a page.
+// Every test gets a vault, a home folder and a screen of its own, none of
+// which has anything to do with an Obsidian installed on this computer.
+//
+// REPRISE_OBSIDIAN names the folder that Obsidian's Linux download was
+// unpacked into (see README.md). The screen is a pretend one (Xvfb).
+
+import { spawn, type ChildProcess } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium, expect, test as base, type Browser, type Page } from '@playwright/test';
+
+/** Obsidian gives every vault an id of its own on each computer. */
+const VAULT_ID = 'a1b2c3d4e5f60718';
+/** The database the plugin keeps its working copy of the record in, for this vault. */
+export const VAULT_DATABASE = `reprise-practice-v1-${VAULT_ID}`;
+export const RECORD = 'Reprise/reprise-record.json';
+
+const PLUGIN = 'dist-obsidian';
+
+function program(): string {
+  const folder = process.env.REPRISE_OBSIDIAN;
+  if (!folder) throw new Error('Set REPRISE_OBSIDIAN to the folder Obsidian was unpacked into.');
+  return join(folder, 'obsidian');
+}
+
+export class Obsidian {
+  /** Everything of this Obsidian: its settings and storage (home) and the learner's notes (vault). */
+  private readonly base = mkdtempSync(join(tmpdir(), 'reprise-obsidian-'));
+  readonly home = join(this.base, 'home');
+  readonly vault = join(this.base, 'My vault');
+  /** Errors the window reported, from any code in it. */
+  readonly errors: string[] = [];
+  private child: ChildProcess | null = null;
+  private browser: Browser | null = null;
+  private window: Page | null = null;
+
+  /** The number of the pretend screen it is shown on. */
+  private readonly screen: number;
+
+  constructor(screen: number) {
+    this.screen = screen;
+    mkdirSync(this.settings, { recursive: true });
+    mkdirSync(join(this.vault, '.obsidian', 'plugins'), { recursive: true });
+    writeFileSync(
+      join(this.settings, 'obsidian.json'),
+      JSON.stringify({
+        vaults: { [VAULT_ID]: { path: this.vault, ts: Date.now(), open: true } },
+        updateDisabled: true,
+      }),
+    );
+    this.write('A note.md', '# A note\n\nSome words of my own.\n');
+    this.installPlugin();
+    this.write('.obsidian/community-plugins.json', '["reprise"]');
+  }
+
+  /** Obsidian's own folder of settings and storage, outside every vault. */
+  get settings(): string {
+    return join(this.home, '.config', 'obsidian');
+  }
+
+  get page(): Page {
+    if (!this.window) throw new Error('Obsidian is not running');
+    return this.window;
+  }
+
+  /** A picture of the window, for a test that failed. Null when there is no window. */
+  async picture(): Promise<Buffer | null> {
+    return (await this.window?.screenshot().catch(() => null)) ?? null;
+  }
+
+  /** Puts the freshly built plugin into the vault, as a download or an update would. */
+  installPlugin(): void {
+    cpSync(PLUGIN, join(this.vault, '.obsidian', 'plugins', 'reprise'), { recursive: true });
+  }
+
+  write(path: string, text: string): void {
+    mkdirSync(join(this.vault, path, '..'), { recursive: true });
+    writeFileSync(join(this.vault, path), text);
+  }
+
+  read(path: string): string | null {
+    const full = join(this.vault, path);
+    return existsSync(full) ? readFileSync(full, 'utf8') : null;
+  }
+
+  list(path: string): string[] {
+    const full = join(this.vault, path);
+    return existsSync(full) ? readdirSync(full).sort() : [];
+  }
+
+  /** The practice record as it stands in the vault. */
+  record(): { events: { type: string; data: Record<string, unknown> }[] } | null {
+    const text = this.read(RECORD);
+    return text === null ? null : (JSON.parse(text) as ReturnType<Obsidian['record']>);
+  }
+
+  async start(): Promise<Page> {
+    const child = spawn(
+      'xvfb-run',
+      [
+        `--server-num=${this.screen}`,
+        '--server-args=-screen 0 1400x900x24',
+        program(),
+        '--no-sandbox',
+        '--disable-gpu',
+        '--remote-debugging-port=0',
+      ],
+      {
+        env: { ...process.env, HOME: this.home, XDG_CONFIG_HOME: join(this.home, '.config') },
+        detached: true, // a group of its own, so that all of it can be ended together
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    this.child = child;
+    const address = await new Promise<string>((resolve, reject) => {
+      let said = '';
+      const listen = (data: Buffer) => {
+        said += data.toString();
+        const found = /DevTools listening on (ws:\/\/\S+)/.exec(said);
+        if (found) resolve(found[1]!);
+      };
+      child.stdout!.on('data', listen);
+      child.stderr!.on('data', listen);
+      child.on('exit', (code) => reject(new Error(`Obsidian ended (${code}):\n${said}`)));
+      setTimeout(() => reject(new Error(`Obsidian did not start:\n${said}`)), 30_000).unref();
+    });
+    this.browser = await chromium.connectOverCDP(address);
+    const context = this.browser.contexts()[0]!;
+    const isObsidian = (page: Page) => page.url().startsWith('app://obsidian.md/');
+    this.window =
+      context.pages().find(isObsidian) ??
+      (await context.waitForEvent('page', { predicate: isObsidian }));
+    this.watch(this.window);
+    context.on('page', (page) => this.watch(page));
+    await this.ready();
+    return this.window;
+  }
+
+  private watch(page: Page): void {
+    page.on('pageerror', (error) => this.errors.push(String(error)));
+    page.on('console', (message) => {
+      if (message.type() === 'error') this.errors.push(message.text());
+    });
+  }
+
+  /** Waits until Obsidian has drawn its window and put its tabs back. */
+  async ready(): Promise<void> {
+    await this.page.waitForFunction(() => {
+      const { app } = window as unknown as { app?: { workspace?: { layoutReady?: boolean } } };
+      return app?.workspace?.layoutReady;
+    });
+  }
+
+  /** Obsidian runs no plugin of a vault it has not seen before until its owner says that they trust it. */
+  async trust(): Promise<void> {
+    // It then opens its list of plugins, in case the owner wants to look.
+    const settings = await this.settingsAfter(() =>
+      this.page.getByRole('button', { name: /^Trust author/ }).click(),
+    );
+    await expect(settings.page.getByText('A practice coach with a memory')).toBeVisible();
+    await settings.close();
+    await expect(this.icon).toBeVisible();
+  }
+
+  /** Obsidian's settings: a window of their own since version 1.13 or so, and a box over the first window before that. */
+  async settingsAfter(open: () => Promise<void>): Promise<{ page: Page; close(): Promise<void> }> {
+    const box = this.page.locator('.modal.mod-settings');
+    const known = new Set(this.page.context().pages());
+    await open();
+    for (;;) {
+      const own = this.page
+        .context()
+        .pages()
+        .find((page) => !known.has(page));
+      if (own) return { page: own, close: () => own.close() };
+      if (await box.isVisible())
+        return {
+          page: this.page,
+          close: async () => {
+            await this.page.keyboard.press('Escape');
+            await expect(box).toHaveCount(0);
+          },
+        };
+      await this.page.waitForTimeout(50);
+    }
+  }
+
+  /** The app's icon in the strip on the left. */
+  get icon() {
+    return this.page.locator('.side-dock-ribbon-action[aria-label="Open Reprise"]');
+  }
+
+  /** The tabs that hold the app. */
+  get tabs() {
+    return this.page.locator('.workspace-leaf-content[data-type="reprise"]');
+  }
+
+  /** Opens the app with its icon and waits for its first screen. */
+  async openApp(): Promise<void> {
+    await this.icon.click();
+    await expect(this.page.getByTestId('home')).toBeVisible();
+  }
+
+  /** Closes every tab that holds the app. */
+  async closeTabs(): Promise<void> {
+    await this.page.evaluate(() =>
+      (
+        window as unknown as { app: { workspace: { detachLeavesOfType(type: string): void } } }
+      ).app.workspace.detachLeavesOfType('reprise'),
+    );
+    await expect(this.tabs).toHaveCount(0);
+  }
+
+  /** Shows a screen of the app, as a click on a link to it would. */
+  async show(path: string): Promise<void> {
+    await this.page.evaluate(
+      (to) =>
+        (
+          window as unknown as {
+            app: {
+              workspace: {
+                getLeavesOfType(type: string): { setViewState(state: object): Promise<void> }[];
+              };
+            };
+          }
+        ).app.workspace
+          .getLeavesOfType('reprise')[0]!
+          .setViewState({ type: 'reprise', active: true, state: { path: to } }),
+      path,
+    );
+  }
+
+  /** Opens a note of the vault in the tab in use, or in a pane beside it. */
+  async openNote(path: string, where: 'here' | 'beside' = 'here'): Promise<void> {
+    await this.page.evaluate(
+      async ({ name, beside }) => {
+        const { app } = window as unknown as {
+          app: {
+            vault: { getAbstractFileByPath(path: string): unknown };
+            workspace: {
+              getLeaf(how: false | 'split'): { openFile(file: unknown): Promise<void> };
+            };
+          };
+        };
+        await app.workspace
+          .getLeaf(beside ? 'split' : false)
+          .openFile(app.vault.getAbstractFileByPath(name));
+      },
+      { name: path, beside: where === 'beside' },
+    );
+    await expect(this.page.locator('.cm-content').first()).toBeVisible();
+  }
+
+  /** Runs one of Obsidian's commands, as the command palette would. */
+  async command(id: string): Promise<void> {
+    const known = await this.page.evaluate(
+      (name) =>
+        (
+          window as unknown as { app: { commands: { executeCommandById(id: string): boolean } } }
+        ).app.commands.executeCommandById(name),
+      id,
+    );
+    expect([id, known]).toEqual([id, true]);
+  }
+
+  /** Closes Obsidian the way its owner does: the window goes, and it finishes what it was saving. */
+  async quit(): Promise<void> {
+    const child = this.child;
+    if (!child) return;
+    const ended = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+    await this.page.evaluate(() => window.close()).catch(() => undefined);
+    const timer = setTimeout(() => this.signal('SIGKILL'), 10_000);
+    await ended;
+    clearTimeout(timer);
+    // The pretend screen goes a moment later. Its number is free again after that.
+    await this.gone();
+    await this.browser?.close().catch(() => undefined);
+    this.child = this.browser = this.window = null;
+  }
+
+  /** Sends a signal to everything this Obsidian started. False when nothing of it is left. */
+  private signal(signal: NodeJS.Signals | 0): boolean {
+    try {
+      return this.child?.pid ? process.kill(-this.child.pid, signal) : false;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Waits, for three seconds at most, until nothing that this Obsidian started is left. */
+  private async gone(): Promise<void> {
+    for (let i = 0; i < 60 && this.signal(0); i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+
+  /** Ends everything and removes the vault. */
+  async destroy(): Promise<void> {
+    // Asked nicely first, so that the pretend screen clears up after itself.
+    this.signal('SIGTERM');
+    await this.gone();
+    this.signal('SIGKILL');
+    await this.browser?.close().catch(() => undefined);
+    rmSync(this.base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}
+
+/** A test with an Obsidian of its own, started, with the plugin switched on. The test fails if anything reports an error. */
+export const test = base.extend<{ obsidian: Obsidian }>({
+  // Playwright reads the first argument to learn what a fixture needs, so it has to be written this way.
+  // eslint-disable-next-line no-empty-pattern
+  obsidian: async ({}, use, info) => {
+    // Two runs at the same time on one computer need screens with numbers of their own.
+    const obsidian = new Obsidian(Number(process.env.REPRISE_SCREEN ?? 120) + info.parallelIndex);
+    try {
+      await obsidian.start();
+      await obsidian.trust();
+      await use(obsidian);
+      expect(obsidian.errors).toEqual([]);
+    } finally {
+      if (info.status !== info.expectedStatus) {
+        const picture = await obsidian.picture();
+        if (picture) await info.attach('window', { body: picture, contentType: 'image/png' });
+      }
+      await obsidian.destroy();
+    }
+  },
+});
+
+export { expect };

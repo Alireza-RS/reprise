@@ -81,6 +81,19 @@ export async function startMidi(): Promise<boolean> {
   }
 }
 
+/** Lets go of the cable, so that another program can use it. */
+export function stopMidi(): void {
+  if (!access) return;
+  access.onstatechange = null;
+  access.inputs.forEach((input) => {
+    input.onmidimessage = null;
+    void input.close();
+  });
+  access = null;
+  midiInputs.value = [];
+  midiState.value = 'off';
+}
+
 /** Whether the browser already holds permission for MIDI, without asking. */
 export async function midiPermission(): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
   try {

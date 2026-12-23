@@ -1,8 +1,9 @@
 /*
  * Looks. The learner picks one in Settings. A look is a set of named values
  * under [data-theme]: any element can carry one (the samples in the chooser do)
- * and the page carries the chosen one on <html>. index.html names the look the
- * app starts with, so there is always one.
+ * and the app's outermost element carries the chosen one: <html> on a web page,
+ * the app's own box inside Obsidian. It starts with a look named on it, so
+ * there is always one.
  *
  * A look has two halves.
  *
@@ -317,29 +318,12 @@
   --grain: none;
 }
 
-:root {
-  font-size: 17px;
-  /* A typeface that has no bold of its own is not smeared into one. Slanting is allowed. */
-  font-synthesis: style;
-}
+/*
+ * What the app stands on is not here: page.css dresses a web page of its own,
+ * box.css a tab inside Obsidian. Everything from here on is shared by both.
+ */
 * {
   box-sizing: border-box;
-}
-html {
-  background-color: var(--paper);
-  background-image: var(--grain);
-  background-size: 200px;
-}
-html,
-body {
-  margin: 0;
-  color: var(--ink);
-}
-body {
-  min-height: 100dvh;
-  font-family: var(--font-body);
-  font-size: var(--text);
-  line-height: var(--leading);
 }
 ::selection {
   background: color-mix(in srgb, var(--gilt) 35%, transparent);
@@ -1469,4 +1453,12 @@ button.theme-choice[aria-checked='true'] .theme-name::after {
       transform: translateY(-2px);
     }
   }
+}
+
+/* A licence text, as its authors laid it out. */
+.licence {
+  font-family: var(--font-label);
+  font-size: var(--text-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

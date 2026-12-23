@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { APP_NAME } from '../app/brand';
 import { plural } from '../app/format';
+import { HOST } from '../app/host';
 import { href } from '../app/router';
 import {
   chooseFolder,
@@ -23,6 +24,7 @@ import {
   adoptDeviceSettings,
   type DeviceSettingsOffer,
 } from '../app/state';
+import { rem } from '../ui/rem';
 
 /** A backup file older than this is worth a reminder, where a folder cannot be used. */
 const BACKUP_STALE_MS = 7 * 86_400_000;
@@ -135,7 +137,10 @@ export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
     body = (
       <div class="note-box bad">
         <p data-testid="folder-trouble">{status.reason}</p>
-        <p class="small">Your practice is still kept in the browser itself.</p>
+        <p class="small">
+          Your practice is still kept {HOST === 'obsidian' ? 'in Obsidian' : 'in the browser'}{' '}
+          itself.
+        </p>
         <div class="row center-row">
           <button
             type="button"
@@ -218,8 +223,61 @@ export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
   );
 }
 
+/** The same card inside Obsidian, where the folder is in the learner's own vault and there is nothing to choose. */
+function VaultCard({ hasRecord }: { hasRecord: boolean }) {
+  const status = vaultStatus.value;
+  const busy = vaultBusy.value;
+  const result = lastSync.value;
+  const { message, saveNow } = useFolderActions(hasRecord);
+  return (
+    <section class="card" data-testid="folder-card" data-state={status.kind}>
+      <h2>Where your practice record is kept</h2>
+      <p>
+        In your vault, as ordinary files. A moment after every piece of practice the whole record is
+        written to <strong>{'name' in status ? status.name : APP_NAME}/reprise-record.json</strong>.
+        One copy a day is kept beside it for two weeks, in the folder “history”, and your recordings
+        are in “recordings”. Obsidian’s list of files hides the record itself, because it is not a
+        note; your computer’s own file window shows it.
+      </p>
+      <p>
+        The app also keeps a working copy in Obsidian’s own storage, so that it opens at once. If
+        that is ever emptied, or you open this vault on another device, the files bring everything
+        back: what they hold is read in before anything is written. If two devices both practise
+        before the vault is copied between them, nothing is lost. Each adds what the other lacks.
+      </p>
+      {status.kind === 'on' && (
+        <p class="note-box good" data-testid="folder-status">
+          Up to date at {timePhrase(status.checkedAt)}
+          {result ? `, with ${plural(result.events, 'log entry', 'log entries')}` : ''}.
+          {busy && ' Saving…'}
+        </p>
+      )}
+      {status.kind === 'trouble' && (
+        <p class="note-box bad" data-testid="folder-status">
+          {status.reason} Your practice is still kept in Obsidian itself.
+        </p>
+      )}
+      <div class="row">
+        <button
+          type="button"
+          disabled={busy || status.kind === 'starting'}
+          onClick={() => void saveNow()}
+          data-testid="folder-save-now"
+        >
+          {status.kind === 'trouble' ? 'Try again' : 'Save now'}
+        </button>
+      </div>
+      <MessageBox message={message} testId="folder-message" />
+    </section>
+  );
+}
+
 /** The Settings card: what the folder is for, what state the saving is in, and the few things to do about it. */
-export function FolderCard({ hasRecord }: { hasRecord: boolean }) {
+export function FolderCard(props: { hasRecord: boolean }) {
+  return HOST === 'obsidian' ? <VaultCard {...props} /> : <ChosenFolderCard {...props} />;
+}
+
+function ChosenFolderCard({ hasRecord }: { hasRecord: boolean }) {
   const status = vaultStatus.value;
   const busy = vaultBusy.value;
   const result = lastSync.value;
@@ -276,7 +334,7 @@ export function FolderCard({ hasRecord }: { hasRecord: boolean }) {
               {hasRecord ? 'Choose a folder' : 'Choose a folder, or bring a record back'}
             </button>
           </div>
-          <p class="small muted" style={{ marginTop: '0.6rem' }}>
+          <p class="small muted" style={{ marginTop: rem(0.6) }}>
             Make a new folder for it, for instance “{APP_NAME}” inside Documents, and choose that.
             Browsers do not let a website use the whole of Documents, Desktop or Downloads, only a
             folder inside them. The browser tells the app the folder’s name and not where it is, so
@@ -361,7 +419,7 @@ export function FolderCard({ hasRecord }: { hasRecord: boolean }) {
               Stop saving here
             </button>
           </div>
-          <p class="small muted" style={{ marginTop: '0.6rem' }}>
+          <p class="small muted" style={{ marginTop: rem(0.6) }}>
             If the browser offers “Allow on every visit”, choose that and it stops asking. In Chrome
             and Edge, installing the app has the same effect.
           </p>
@@ -433,8 +491,8 @@ export function DeviceSettingsOffer() {
         {offer.measured > 0
           ? `: how late its keys, taps or microphone run (${plural(offer.measured, 'kind')} measured), its cable channel and its click loudness`
           : ': its cable channel, its click loudness and whether its microphone worked'}
-        , last changed on {dayPhrase(offer.changedAt)}. They belong to a computer and its browser,
-        not to you. If this is that same computer and browser, they still hold.
+        , last changed on {dayPhrase(offer.changedAt)}. They belong to a computer and the program
+        the app runs in, not to you. If this is that same computer and program, they still hold.
       </p>
       <div class="row center-row">
         <button

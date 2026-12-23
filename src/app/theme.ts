@@ -1,4 +1,5 @@
 import { effect } from '@preact/signals';
+import { appRoot, HOST } from './host';
 import { LOOK_KEY, lookOf } from './looks';
 import { booted, prefs } from './state';
 
@@ -15,15 +16,20 @@ function setMeta(name: string, content: string): void {
   meta.content = content;
 }
 
-/** Puts a look on the page: its colours and type, the browser's own bars and controls, and the quick copy. */
+/** Puts a look on the app: its colours and type, the browser's own bars and controls, and the quick copy. */
 export function applyLook(id: unknown): void {
   const look = lookOf(id);
-  const root = document.documentElement;
+  const root = appRoot();
   if (root.dataset.theme !== look.id) root.dataset.theme = look.id;
-  setMeta('color-scheme', look.scheme);
-  // The colour of the browser's bar, or of the window's title bar once installed: the page's own.
-  const paper = getComputedStyle(root).getPropertyValue('--paper').trim();
-  if (paper) setMeta('theme-color', paper);
+  if (HOST === 'obsidian') {
+    // The window belongs to Obsidian: only the scroll bars and menus inside the app's box follow the look.
+    root.style.colorScheme = look.scheme;
+  } else {
+    setMeta('color-scheme', look.scheme);
+    // The colour of the browser's bar, or of the window's title bar once installed: the page's own.
+    const paper = getComputedStyle(root).getPropertyValue('--paper').trim();
+    if (paper) setMeta('theme-color', paper);
+  }
   try {
     if (localStorage.getItem(LOOK_KEY) !== look.id) localStorage.setItem(LOOK_KEY, look.id);
     localStorage.removeItem(OLD_LOOK_KEY);
@@ -32,9 +38,18 @@ export function applyLook(id: unknown): void {
   }
 }
 
-/** Keeps the page in the look the record names, from the moment the record is open. */
-export function watchLook(): void {
-  effect(() => {
+/** The look worn last time, for the moment before the practice record is open. */
+export function lastLook(): string {
+  try {
+    return lookOf(localStorage.getItem(LOOK_KEY)).id;
+  } catch {
+    return lookOf(null).id;
+  }
+}
+
+/** Keeps the app in the look the record names, from the moment the record is open. Returns the function that stops it. */
+export function watchLook(): () => void {
+  return effect(() => {
     if (booted.value === 'ready') applyLook(prefs.value.look);
   });
 }

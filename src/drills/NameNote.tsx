@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { feedbackSound, playNote } from '../audio/engine';
+import { listenToKeys } from '../app/host';
 import { learner } from '../app/state';
 import {
   LETTERS,
@@ -47,15 +48,14 @@ export function NameNote({ def, fresh, onDone }: DrillProps) {
     playNote(midi, { when: undefined, dur: 0.5, gain: 0.2 });
   };
 
-  useLayoutEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const letter = event.key.toUpperCase() as Letter;
-      if (LETTERS.includes(letter) && event.key.length === 1) answer(letter);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [phase]);
+  useLayoutEffect(
+    () =>
+      listenToKeys((event) => {
+        const letter = event.key.toUpperCase() as Letter;
+        if (LETTERS.includes(letter) && event.key.length === 1) answer(letter);
+      }),
+    [phase],
+  );
 
   return (
     <div class="drill" data-testid="drill-name-note">
@@ -106,7 +106,7 @@ export function NameNote({ def, fresh, onDone }: DrillProps) {
         </>
       )}
       {phase === 'done' && result.current && (
-        <Outcome right={result.current.correct} onNext={() => onDone(result.current!)}>
+        <Outcome result={result.current} onNext={() => onDone(result.current!)}>
           {result.current.correct ? (
             <>
               Yes: {note.letter}

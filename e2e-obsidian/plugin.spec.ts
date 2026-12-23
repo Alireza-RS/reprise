@@ -1,0 +1,471 @@
+// The plugin as its owner meets it: the icon, the tab, the window of its own,
+// and living beside notes without getting in their way.
+
+import type { Page } from '@playwright/test';
+import {
+  hz,
+  installMic,
+  installMidi,
+  micPlay,
+  midiSend,
+  perform,
+  playSession,
+  runMs,
+  skillTimeline,
+  storedEvents,
+} from '../e2e/helpers';
+import { patternTimeline } from '../src/engine/time/timeline';
+import { expect, test, VAULT_DATABASE } from './obsidian';
+
+/** What the browser works out for an element from every style that reaches it. */
+function stylesOf(page: Page, selectors: string[]): Promise<Record<string, string>> {
+  return page.evaluate((list) => {
+    const box = document.querySelector('.reprise-view > div')?.shadowRoot;
+    const out: Record<string, string> = {};
+    for (const selector of list) {
+      const element = document.querySelector(selector) ?? box?.querySelector(selector);
+      if (!element) throw new Error(`Nothing matches ${selector}`);
+      const style = getComputedStyle(element);
+      out[selector] = [...style]
+        // Names handed down from Obsidian reach the box but mean nothing in it; what counts is what is drawn.
+        .filter((name) => !name.startsWith('--'))
+        .map((name) => `${name}:${style.getPropertyValue(name)}`)
+        .join(';');
+    }
+    return out;
+  }, selectors);
+}
+
+test('the icon opens the app in a tab, and none of the app has run before that', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  // The engine itself can say how many of the plugin's functions have run so far.
+  const engine = await page.context().newCDPSession(page);
+  await engine.send('Profiler.enable');
+  const functionsRun = async () => {
+    const { result } = await engine.send('Profiler.getBestEffortCoverage');
+    const plugin = result.find((script) => script.url.includes('reprise'))!;
+    return plugin.functions.filter((f) => f.ranges[0]!.count > 0).length;
+  };
+  const traces = () =>
+    page.evaluate(async () => ({
+      databases: (await indexedDB.databases()).filter((d) => d.name?.startsWith('reprise')).length,
+      typefaces: document.getElementById('reprise-typefaces') !== null,
+    }));
+  // What puts the icon there is about ten functions. The app is more than a thousand.
+  expect(await functionsRun()).toBeLessThan(25);
+  expect(await traces()).toEqual({ databases: 0, typefaces: false });
+  expect(obsidian.list('Reprise')).toEqual([]);
+
+  // A tab with a note in it is left alone: the app gets a tab of its own.
+  await obsidian.openNote('A note.md');
+  await obsidian.openApp();
+  await expect(
+    page.locator('.workspace-tab-header-inner-title', { hasText: 'A note' }),
+  ).toHaveCount(1);
+  await expect(obsidian.tabs).toHaveCount(1);
+  await expect(page.getByTestId('due-line')).toContainText('Your first session: 3 notes');
+  expect(await functionsRun()).toBeGreaterThan(500);
+  expect(await traces()).toEqual({ databases: 1, typefaces: true });
+  // What only makes sense on the web page is not here.
+  await expect(page.getByTestId('own-copy-line')).toHaveCount(0);
+
+  // The icon again brings the same tab back. It never makes a second one.
+  await page.locator('.workspace-tab-header-inner-title', { hasText: 'A note' }).click();
+  await expect(page.getByTestId('home')).toBeHidden();
+  await obsidian.openApp();
+  await expect(obsidian.tabs).toHaveCount(1);
+});
+
+test('a whole first session works, with a miss that comes back, and Obsidian’s back button leads through the screens', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await obsidian.openApp();
+  await page.getByTestId('start-session').click();
+  const shown = await playSession(page, {
+    miss: (skill, _drill, seen) => skill === 'keys.treble.62' && seen === 0,
+  });
+  expect(shown.filter((s) => s.skill === 'keys.treble.62').length).toBeGreaterThanOrEqual(2);
+  expect(shown.at(-1)!.wrong).toBe(false);
+  await page.getByTestId('summary-home').click();
+  await expect(page.getByTestId('week-line')).toContainText('Sessions this week: 1');
+  const attempts = (await storedEvents(page, VAULT_DATABASE)).filter((e) => e.type === 'attempt');
+  expect(attempts.length).toBe(shown.length);
+
+  await page.getByTestId('link-roadmap').click();
+  await expect(page.getByTestId('roadmap')).toBeVisible();
+  await page.getByTestId('place-songs').click();
+  await expect(page.getByTestId('songs')).toBeVisible();
+  await obsidian.command('app:go-back');
+  await expect(page.getByTestId('roadmap')).toBeVisible();
+  await obsidian.command('app:go-back');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await obsidian.command('app:go-forward');
+  await expect(page.getByTestId('roadmap')).toBeVisible();
+});
+
+test('the computer’s keys answer a drill, and words typed in a note beside it stay in the note', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await obsidian.openApp();
+  await obsidian.show('practise/reading.treble.60');
+  const drill = page.getByTestId('drill');
+  await expect(drill).toBeVisible();
+  const tryIt = page.getByTestId('try-it');
+  if (await tryIt.isVisible()) await tryIt.click();
+
+  // Typing in the note: "c" would be the right answer, "b" a wrong one.
+  await obsidian.openNote('A note.md', 'beside');
+  await expect(drill).toBeVisible();
+  await page.locator('.cm-line', { hasText: 'Some words of my own.' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' cab bed face');
+  await expect.poll(() => obsidian.read('A note.md')).toContain('of my own. cab bed face');
+  await expect(page.getByTestId('outcome')).toHaveCount(0);
+
+  // The same note opened for reading has no place to type, and still a key pressed there is not an answer.
+  await obsidian.command('markdown:toggle-preview');
+  await page.locator('.markdown-preview-view', { hasText: 'cab bed face' }).click();
+  await page.keyboard.press('b');
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('outcome')).toHaveCount(0);
+
+  // Back in the app, with Obsidian's own search box open over it: its letters are not answers either.
+  await drill.click({ position: { x: 5, y: 5 } });
+  await obsidian.command('command-palette:open');
+  await page.keyboard.type('b');
+  await expect(page.locator('.prompt-input')).toHaveValue('b');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.prompt-input')).toHaveCount(0);
+  await expect(page.getByTestId('outcome')).toHaveCount(0);
+
+  // Obsidian's settings have a window of their own, and it hands every key pressed there on to the first one.
+  const settings = await obsidian.settingsAfter(() => obsidian.command('app:open-settings'));
+  await settings.page.keyboard.type('b');
+  await settings.close();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('outcome')).toHaveCount(0);
+
+  // In the app itself the same key is the answer.
+  await drill.click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
+  await expect(page.getByTestId('practise-result')).toBeVisible();
+  const attempts = (await storedEvents(page, VAULT_DATABASE)).filter((e) => e.type === 'attempt');
+  expect(attempts.map((a) => a.data.correct)).toEqual([true]);
+  expect(obsidian.read('A note.md')).toContain('of my own. cab bed face');
+});
+
+test('Obsidian looks the same with the app open, and the loudest theme does not change the app', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  obsidian.write(
+    '.obsidian/snippets/loud.css',
+    `* { color: rgb(255, 0, 0) !important; font: 700 40px/3 serif !important; margin: 9px !important;
+         letter-spacing: 5px !important; border-radius: 20px !important; }
+     body { --ink: red; --paper: lime; --rem: 40px; --font-body: serif; --text: 40px; }
+     button { box-shadow: 0 0 9px red !important; background: lime !important; }`,
+  );
+  const obsidians = ['body', '.workspace-split.mod-left-split', '.nav-file-title', '.status-bar'];
+  // Obsidian holds its own animations back for a moment as it starts.
+  await expect(page.locator('.no-transition')).toHaveCount(0);
+  const before = await stylesOf(page, obsidians);
+  await obsidian.openApp();
+  await page.mouse.move(700, 5);
+  // The app fits its type to its room, so it is measured in a room of one size.
+  await page.locator('.reprise-view > div').evaluate((el) => {
+    el.style.cssText = 'width: 600px !important; height: 500px !important;';
+  });
+  const apps = ['.reprise-app', '.reprise-app h1', '[data-testid=start-session]', '.reprise-app p'];
+  const quiet = await stylesOf(page, apps);
+  expect(await stylesOf(page, obsidians)).toEqual(before);
+
+  await page.evaluate(async () => {
+    const { customCss } = (
+      window as unknown as {
+        app: {
+          customCss: {
+            readSnippets(): Promise<void>;
+            setCssEnabledStatus(name: string, on: boolean): void;
+          };
+        };
+      }
+    ).app;
+    await customCss.readSnippets();
+    customCss.setCssEnabledStatus('loud', true);
+  });
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(255, 0, 0)');
+  expect(await stylesOf(page, apps)).toEqual(quiet);
+});
+
+test('the looks work inside a tab, typefaces included, and the choice is still there on the next opening', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await obsidian.openApp();
+  const box = page.getByTestId('reprise-app');
+  await expect(box).toHaveAttribute('data-theme', 'folio');
+  await expect(box).toHaveCSS('background-color', 'rgb(245, 240, 232)');
+  const faces = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
+  });
+  for (const family of ['Cormorant Garamond', 'DM Mono']) expect(faces.join()).toContain(family);
+
+  await obsidian.show('settings');
+  await page.getByTestId('look-midnight').click();
+  await expect(box).toHaveAttribute('data-theme', 'midnight');
+  await obsidian.closeTabs();
+  await obsidian.openApp();
+  await expect(box).toHaveAttribute('data-theme', 'midnight');
+});
+
+test('in a window of its own the app draws, answers keys, and times taps by the right clock', async ({
+  obsidian,
+}) => {
+  test.setTimeout(120_000);
+  const { page } = obsidian;
+  await obsidian.openApp();
+  await obsidian.show('settings');
+  await page.getByTestId('opens-in-window').check();
+  await expect.poll(() => obsidian.read('.obsidian/plugins/reprise/data.json')).toContain('window');
+  await obsidian.closeTabs();
+
+  const opened = page.context().waitForEvent('page');
+  await obsidian.icon.click();
+  const own = await opened;
+  await expect(own.getByTestId('home')).toBeVisible();
+  await expect(obsidian.tabs).toHaveCount(0);
+  await expect(own.getByTestId('reprise-app')).toHaveCSS('background-color', 'rgb(245, 240, 232)');
+  const faces = await own.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
+  });
+  expect(faces.join()).toContain('Cormorant Garamond');
+
+  // The computer's keys are answered in this window, and no longer in the first one.
+  await obsidian.show('practise/reading.treble.60');
+  const tryIt = own.getByTestId('try-it');
+  await expect(own.getByTestId('drill')).toBeVisible();
+  if (await tryIt.isVisible()) await tryIt.click();
+  await page.keyboard.press('c');
+  await expect(own.getByTestId('outcome')).toHaveCount(0);
+  await own.getByTestId('drill').click({ position: { x: 5, y: 5 } });
+  await own.keyboard.press('c');
+  await expect(own.getByTestId('outcome')).toBeVisible();
+
+  // This window's clock began later than the one the app runs on. Taps made exactly on the beat are judged so.
+  const apart = await own.evaluate(
+    () => performance.timeOrigin - (window.opener as Window).performance.timeOrigin,
+  );
+  expect(apart).toBeGreaterThan(1000);
+  await obsidian.show('practise/rhythm.pulse');
+  const rhythm = own.getByTestId('drill-tap-rhythm');
+  await expect(own.getByTestId('drill')).toBeVisible();
+  if (await tryIt.isVisible()) await tryIt.click();
+  await expect(rhythm).toBeVisible();
+  const timeline = patternTimeline(
+    (await rhythm.getAttribute('data-meter'))!,
+    (await rhythm.getAttribute('data-pattern'))!,
+    Number(await rhythm.getAttribute('data-bpm')),
+  );
+  await own.getByTestId('start-run').click();
+  await perform(
+    own,
+    'drill-tap-rhythm',
+    timeline.onsets.map((o) => ({ at: o.ms, kind: 'tap' as const })),
+  );
+  await expect(own.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
+  const last = (await storedEvents(page, VAULT_DATABASE))
+    .filter((e) => e.type === 'attempt')
+    .at(-1)!;
+  expect(last.data).toMatchObject({ skill: 'rhythm.pulse', correct: true });
+
+  // The icon brings that window forward instead of opening another.
+  await obsidian.icon.click();
+  await page.waitForTimeout(500);
+  expect(page.context().pages().length).toBe(2);
+});
+
+test('a tab that is moved into a window of its own while a drill is open goes on there', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await obsidian.openApp();
+  await obsidian.show('practise/reading.treble.60');
+  const drill = page.getByTestId('drill');
+  await expect(drill).toBeVisible();
+  const tryIt = page.getByTestId('try-it');
+  if (await tryIt.isVisible()) await tryIt.click();
+
+  const opened = page.context().waitForEvent('page');
+  await obsidian.command('workspace:move-to-new-window');
+  const own = await opened;
+  // The same drill, as it was: not started again, and not left behind.
+  await expect(own.getByTestId('answer-C')).toBeVisible();
+  await expect(own.getByTestId('try-it')).toHaveCount(0);
+  await expect(drill).toHaveCount(0);
+  const faces = await own.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
+  });
+  expect(faces.join()).toContain('DM Mono');
+  await own.getByTestId('drill').click({ position: { x: 5, y: 5 } });
+  await own.keyboard.press('c');
+  await expect(own.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
+});
+
+test('a second tab says where the app is, and can take it over', async ({ obsidian }) => {
+  const { page } = obsidian;
+  await obsidian.openApp();
+  await obsidian.command('workspace:split-vertical');
+  await expect(obsidian.tabs).toHaveCount(2);
+  const note = page.locator('.reprise-elsewhere');
+  await expect(note).toContainText('already open in another tab');
+  await expect(page.getByTestId('home')).toHaveCount(1);
+  await note.getByRole('button', { name: 'Open it here instead' }).click();
+  await expect(note).toHaveCount(0);
+  await expect(obsidian.tabs).toHaveCount(1);
+  await expect(page.getByTestId('home')).toBeVisible();
+
+  await obsidian.command('workspace:split-vertical');
+  await note.getByRole('button', { name: 'Go to it' }).click();
+  await expect(obsidian.tabs).toHaveCount(1);
+  await expect(page.getByTestId('home')).toBeVisible();
+});
+
+test('the microphone, the cable and the click work inside Obsidian', async ({ obsidian }) => {
+  test.setTimeout(120_000);
+  const { page } = obsidian;
+  await installMic(page, 'now');
+  await installMidi(page, 'now');
+  await obsidian.openApp();
+  await obsidian.show('setup');
+  // Obsidian allows the cable without asking, so a keyboard that is plugged in is simply there.
+  await expect(page.getByTestId('midi-inputs')).toContainText('Test Keyboard');
+  await midiSend(page, [0x90, 64, 90]);
+  await expect(page.getByTestId('midi-last')).toContainText('E4');
+
+  await page.getByTestId('mic-start').click();
+  await expect(page.getByTestId('mic-state')).toHaveText('Listening.');
+  await micPlay(page, [{ hz: 261.63, at: 0, dur: 4 }]);
+  const note = page.getByTestId('mic-note');
+  await expect(note).toHaveAttribute('data-midi', '60');
+  expect(Math.abs(Number(await note.getAttribute('data-cents')))).toBeLessThan(10);
+  await page.waitForTimeout(4200);
+  await micPlay(page, [{ hz: hz(69), at: 0, dur: 2 }]);
+  await expect(note).toHaveAttribute('data-midi', '69');
+
+  // Two bars played over the cable, in time with the click.
+  const skill = 'song.stepping-stones.time.1-2';
+  await obsidian.show(`practise/${skill}`);
+  const drill = page.getByTestId('drill-play-time');
+  await expect(page.getByTestId('drill')).toBeVisible();
+  const tryIt = page.getByTestId('try-it');
+  if (await tryIt.isVisible()) await tryIt.click();
+  const timeline = skillTimeline(skill, Number(await drill.getAttribute('data-bpm')));
+  await page.getByTestId('start-run').click();
+  await perform(
+    page,
+    'drill-play-time',
+    timeline.onsets.map((o) => ({ at: o.ms, kind: 'midi' as const, bytes: [0x90, o.midi!, 80] })),
+  );
+  await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
+  const last = (await storedEvents(page, VAULT_DATABASE))
+    .filter((e) => e.type === 'attempt')
+    .at(-1)!;
+  expect(last.data).toMatchObject({ skill, correct: true, source: 'midi' });
+});
+
+test('every screen opens in a tab, every link leads somewhere, and nothing is wider than the tab', async ({
+  obsidian,
+}) => {
+  test.setTimeout(150_000);
+  const { page } = obsidian;
+  await obsidian.openApp();
+  const seen = new Set<string>();
+  const wide: string[] = [];
+  let frontier = ['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'settings', 'setup'];
+  for (let depth = 0; depth < 3; depth += 1) {
+    const next: string[] = [];
+    for (const path of frontier) {
+      if (seen.has(path)) continue;
+      seen.add(path);
+      await obsidian.show(path);
+      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      expect(await page.locator('main[data-testid^="missing"]').count(), path).toBe(0);
+      const app = page.getByTestId('reprise-app');
+      if (await app.evaluate((el) => el.scrollWidth > el.clientWidth)) wide.push(path);
+      const links = await page
+        .locator('main a[href]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('href')!));
+      // Either a screen of the app, or a full address that Obsidian opens in the browser.
+      for (const link of links) expect(link, path).toMatch(/^(#\/|https:\/\/)/);
+      next.push(...links.filter((l) => l.startsWith('#/')).map((l) => l.slice(2)));
+    }
+    frontier = [...new Set(next)].filter((p) => !seen.has(p));
+  }
+  expect(wide).toEqual([]);
+  expect(seen.size).toBeGreaterThan(20);
+  expect([...seen].filter((path) => path.startsWith('licences/')).length).toBe(4);
+  await obsidian.show('licences/third-party');
+  for (const name of ['preact', 'dexie', 'abcjs', 'ts-fsrs'])
+    await expect(page.getByTestId('licence')).toContainText(new RegExp(`^${name} \\d`, 'm'));
+});
+
+test('on a phone the app fits above Obsidian’s own bar, with nothing out of reach', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await page.setViewportSize({ width: 390, height: 780 });
+  await Promise.all([
+    page.waitForEvent('load'),
+    page.evaluate(() =>
+      (window as unknown as { app: { emulateMobile(on: boolean): void } }).app.emulateMobile(true),
+    ),
+  ]);
+  await obsidian.ready();
+  await expect(page.locator('body.is-phone')).toBeVisible();
+  await obsidian.command('reprise:open');
+  await expect(page.getByTestId('home')).toBeVisible();
+  // There is one place for it on a phone, so there is nothing to choose.
+  await obsidian.show('settings');
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await expect(page.getByTestId('opening-card')).toHaveCount(0);
+
+  for (const path of ['', 'roadmap', 'settings', 'practise/keys.treble.60', 'about']) {
+    await obsidian.show(path);
+    await expect(page.locator('main[data-testid]')).toBeVisible();
+    const app = page.getByTestId('reprise-app');
+    expect(await app.evaluate((el) => el.scrollWidth - el.clientWidth), path).toBeLessThanOrEqual(
+      0,
+    );
+    // Scrolled to the end, the last thing on the screen is a finger's width clear of the bar that floats over the bottom.
+    const gap = await app.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      const last = el.querySelector('main')!.lastElementChild!.getBoundingClientRect();
+      const bar = document.querySelector('.mobile-navbar')?.getBoundingClientRect();
+      return bar && bar.height > 0 ? bar.top - last.bottom : null;
+    });
+    expect(gap, path).not.toBeNull();
+    expect(gap!, path).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('an engine too old for the app is told so, in words that say what to do', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await page.evaluate(() => {
+    CSS.supports = () => false;
+  });
+  await obsidian.icon.click();
+  await expect(page.locator('.reprise-elsewhere')).toContainText('newest installer');
+  await expect(page.getByTestId('home')).toHaveCount(0);
+  // It is written in the console as well, where someone helping would look.
+  expect(obsidian.errors.splice(0).join()).toContain('too old');
+});

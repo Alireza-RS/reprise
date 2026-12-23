@@ -9,6 +9,8 @@ import { DEFAULT_LOOK, LOOK_KEY, LOOKS, lookOf } from '../src/app/looks';
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const css = read('../src/styles/base.css');
 const fontsCss = read('../src/styles/fonts.css');
+/** What surrounds the app: the page it has to itself, or its box in a tab of Obsidian. */
+const aroundCss = { page: read('../src/styles/page.css'), box: read('../src/styles/box.css') };
 const indexHtml = read('../index.html');
 
 type Palette = Record<string, string>;
@@ -283,8 +285,9 @@ describe('the typefaces that come with the app', () => {
   });
 
   it('are not asked for a weight they lack: text in DM Mono is never bolder than medium', () => {
-    // DM Mono comes in regular and medium. The page forbids a faked bold.
-    expect(css).toMatch(/font-synthesis:\s*style;/);
+    // DM Mono comes in regular and medium. A faked bold is forbidden wherever the app is shown.
+    for (const around of Object.values(aroundCss))
+      expect(around).toMatch(/font-synthesis:\s*style;/);
     const weights = faces
       .filter((face) => face.includes("'DM Mono'"))
       .map((face) => /font-weight:\s*(\d+)/.exec(face)?.[1]);

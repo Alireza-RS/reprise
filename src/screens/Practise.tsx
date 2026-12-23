@@ -1,15 +1,8 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { href } from '../app/router';
-import {
-  canRun,
-  catalog,
-  learner,
-  now,
-  recordAttempt,
-  sittingIsLong,
-  sittingMinutes,
-} from '../app/state';
+import { canRun, catalog, learner, now, sittingIsLong, sittingMinutes } from '../app/state';
 import { DrillHost } from '../drills/DrillHost';
+import { keepResult } from '../drills/keep';
 import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
 import { heavyDay } from '../engine/session/planner';
@@ -23,6 +16,8 @@ export function PractiseScreen(props: { skillId: string }) {
   const def = catalog.value.get(props.skillId);
   const [round, setRound] = useState(0);
   const [last, setLast] = useState<{ result: DrillResult; note: Diagnosis | null } | null>(null);
+  /** The try being written into the log. */
+  const kept = useRef<Promise<void>>(Promise.resolve());
   const [wasNew] = useState(() => !learner().introduced(props.skillId));
   const [heavy] = useState(
     () =>
@@ -47,30 +42,8 @@ export function PractiseScreen(props: { skillId: string }) {
   const blocked = !canRun(def);
 
   const onDone = async (result: DrillResult) => {
-    await recordAttempt({
-      skill: def.id,
-      correct: result.correct,
-      grade: result.grade,
-      drill: def.drill,
-      ms: Math.round(result.ms),
-      ...(result.source ? { source: result.source } : {}),
-      ...(result.expected !== undefined ? { expected: result.expected } : {}),
-      ...(result.got !== undefined ? { got: result.got } : {}),
-      ...(result.wrong !== undefined ? { wrong: result.wrong, total: result.total ?? 0 } : {}),
-      ...(result.cents !== undefined ? { cents: result.cents } : {}),
-      ...(result.level !== undefined ? { level: result.level } : {}),
-    });
-    for (const extra of result.also ?? []) {
-      await recordAttempt({
-        skill: extra.skill,
-        correct: extra.correct,
-        grade: extra.correct ? 3 : 1,
-        drill: `inside:${def.drill}`,
-        practice: true,
-        ...(extra.expected !== undefined ? { expected: extra.expected } : {}),
-        ...(extra.got !== undefined ? { got: extra.got } : {}),
-      });
-    }
+    // The note on a miss is written with the miss itself in view.
+    await kept.current;
     setLast({ result, note: result.correct ? null : diagnose(def.id, learner(), catalog.value) });
   };
 
@@ -131,6 +104,7 @@ export function PractiseScreen(props: { skillId: string }) {
           key={round}
           def={def}
           fresh={wasNew && round === 0}
+          onShown={(r) => (kept.current = keepResult(def, r))}
           onDone={(r) => void onDone(r)}
         />
       )}

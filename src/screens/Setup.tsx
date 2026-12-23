@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { micError, micMeter, micReading, micState, startMic, stopMic } from '../audio/mic';
+import { HOST } from '../app/host';
 import { href } from '../app/router';
 import { prefs, record, savePrefs } from '../app/state';
 import { noteName } from '../engine/music/notes';
@@ -22,23 +23,35 @@ const SOURCE_NAME = {
   keys: 'the computer keyboard',
 } as const;
 
+const IN_OBSIDIAN = HOST === 'obsidian';
+
 const MIC_TEXT: Record<string, string> = {
   off: 'Not switched on yet.',
-  asking: 'Waiting for you to allow the microphone in the browser prompt.',
+  asking: IN_OBSIDIAN
+    ? 'Waiting for the microphone. If the device asks, allow it for Obsidian.'
+    : 'Waiting for you to allow the microphone in the browser prompt.',
   on: 'Listening.',
-  denied:
-    'The browser was told not to allow the microphone. Allow it for this site in the address bar, then press the button again.',
-  unavailable: 'This browser or device offers no microphone to web pages.',
+  denied: IN_OBSIDIAN
+    ? 'This device does not let Obsidian use the microphone, or it has none. On Windows, look in Settings, Privacy & security, Microphone, and allow it for desktop apps. On a phone, look at the permissions of the Obsidian app. Then press the button again.'
+    : 'The browser was told not to allow the microphone. Allow it for this site in the address bar, then press the button again.',
+  unavailable: IN_OBSIDIAN
+    ? 'This device offers Obsidian no microphone. Check that one is plugged in and switched on.'
+    : 'This browser or device offers no microphone to web pages.',
   error: 'The microphone could not be started.',
 };
 
 const MIDI_TEXT: Record<string, string> = {
   off: 'Not switched on yet.',
-  asking: 'Waiting for you to allow MIDI devices in the browser prompt.',
+  asking: IN_OBSIDIAN
+    ? 'Looking for the cable.'
+    : 'Waiting for you to allow MIDI devices in the browser prompt.',
   on: 'Allowed.',
-  denied:
-    'The browser was told not to allow MIDI devices. Allow them for this site in the address bar, then press the button again.',
-  unavailable: 'This browser has no MIDI support. Chrome and Edge do; Safari does not.',
+  denied: IN_OBSIDIAN
+    ? 'The cable could not be opened. Another music program may be holding it: close that program, then press the button again.'
+    : 'The browser was told not to allow MIDI devices. Allow them for this site in the address bar, then press the button again.',
+  unavailable: IN_OBSIDIAN
+    ? 'Obsidian cannot read a keyboard cable on this device. It can on a computer. Here, use the on-screen keys or the microphone.'
+    : 'This browser has no MIDI support. Chrome and Edge do; Safari does not.',
 };
 
 /** Three panels, each showing live proof that one way of playing reaches the app. */
@@ -208,7 +221,8 @@ export function SetupScreen() {
             <li>Some keyboards send nothing while a built-in song is playing.</li>
             <li>
               On Windows a MIDI input can sometimes be used by only one program at a time. Close
-              other music programs and reload this page.
+              other music programs and {IN_OBSIDIAN ? 'press the button again' : 'reload this page'}
+              .
             </li>
           </ul>
         </details>

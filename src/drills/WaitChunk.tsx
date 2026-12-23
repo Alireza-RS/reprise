@@ -227,7 +227,7 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
         computerKeys={!finished}
       />
       {finished && (
-        <Outcome right={finished.correct} onNext={() => onDone(finished)}>
+        <Outcome result={finished} onNext={() => onDone(finished)}>
           {finished.wrong === 0 ? (
             <>All {finished.total} notes, none wrong.</>
           ) : (

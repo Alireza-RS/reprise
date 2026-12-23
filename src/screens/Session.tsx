@@ -10,12 +10,12 @@ import {
   now,
   prefs,
   record,
-  recordAttempt,
   sittingIsLong,
   sittingMinutes,
   today,
 } from '../app/state';
 import { DrillHost } from '../drills/DrillHost';
+import { keepResult } from '../drills/keep';
 import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
 import {
@@ -69,6 +69,8 @@ export function SessionScreen() {
   );
   const [note, setNote] = useState<Diagnosis | null>(null);
   const done = useRef<Done[]>([]);
+  /** The try being written into the log. */
+  const kept = useRef<Promise<void>>(Promise.resolve());
   const sessionId = useRef(
     typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : String(Date.now()),
   );
@@ -137,34 +139,12 @@ export function SessionScreen() {
     setPhase('run');
   };
 
-  const onDone = async (item: PlanItem, def: SkillDef, result: DrillResult) => {
-    await recordAttempt({
-      skill: def.id,
-      correct: result.correct,
-      grade: result.grade,
-      drill: def.drill,
-      ms: Math.round(result.ms),
+  /** A try counts from the moment its result is shown, also for a learner who stops right there. */
+  const onShown = (item: PlanItem, def: SkillDef, result: DrillResult) => {
+    kept.current = keepResult(def, result, {
       session: sessionId.current,
-      ...(result.source ? { source: result.source } : {}),
-      ...(result.expected !== undefined ? { expected: result.expected } : {}),
-      ...(result.got !== undefined ? { got: result.got } : {}),
-      ...(result.wrong !== undefined ? { wrong: result.wrong, total: result.total ?? 0 } : {}),
-      ...(result.cents !== undefined ? { cents: result.cents } : {}),
-      ...(result.level !== undefined ? { level: result.level } : {}),
-      ...(item.practice ? { practice: true } : {}),
+      practice: item.practice,
     });
-    for (const extra of result.also ?? []) {
-      await recordAttempt({
-        skill: extra.skill,
-        correct: extra.correct,
-        grade: extra.correct ? 3 : 1,
-        drill: `inside:${def.drill}`,
-        session: sessionId.current,
-        practice: true,
-        ...(extra.expected !== undefined ? { expected: extra.expected } : {}),
-        ...(extra.got !== undefined ? { got: extra.got } : {}),
-      });
-    }
     done.current.push({
       skill: def.id,
       correct: result.correct,
@@ -172,7 +152,11 @@ export function SessionScreen() {
       practice: item.practice,
     });
     if (def.drill === 'why') lessonsShown.current.add(def.id);
+  };
 
+  const onDone = async (item: PlanItem, def: SkillDef, result: DrillResult) => {
+    // What comes next is worked out with this try in the log.
+    await kept.current;
     if (!result.correct) {
       const model = learner();
       const diagnosis = diagnose(def.id, model, catalog.value);
@@ -299,6 +283,7 @@ export function SessionScreen() {
           def={def}
           fresh={item.fresh}
           label={REASON_LABEL[item.reason]}
+          onShown={(result) => onShown(item, def, result)}
           onDone={(result) => void onDone(item, def, result)}
         />
       )}

@@ -9,6 +9,7 @@
 // a tap's time is turned into "this far into the passage, as heard".
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { viewWindow } from '../../app/host';
 import { prefs } from '../../app/state';
 import { audioReady, audioTimeOf, perfTimeOf } from '../../audio/engine';
 import { micState, setMicTaps } from '../../audio/mic';
@@ -261,6 +262,8 @@ export function useCurrentOnset(run: TimedRun, timeline: Timeline): number {
       setIndex(-1);
       return;
     }
+    // Frames are drawn by the window the app is seen in.
+    const shown = viewWindow();
     let frame = 0;
     const step = () => {
       const now = run.position();
@@ -271,10 +274,10 @@ export function useCurrentOnset(run: TimedRun, timeline: Timeline): number {
           if (timeline.onsets[i]!.ms <= now + 60) reached = i;
         setIndex(reached);
       }
-      frame = requestAnimationFrame(step);
+      frame = shown.requestAnimationFrame(step);
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    frame = shown.requestAnimationFrame(step);
+    return () => shown.cancelAnimationFrame(frame);
   }, [active, timeline]);
   return index;
 }

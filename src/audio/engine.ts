@@ -52,6 +52,19 @@ export function audio(): AudioContext {
   return context;
 }
 
+/** Lets the sound card rest while the app is out of sight. The next sound wakes it. */
+export function restAudio(): void {
+  if (context?.state === 'running') void context.suspend();
+}
+
+/** Gives the sound card back for good. */
+export function endAudio(): void {
+  void context?.close();
+  context = null;
+  master = null;
+  ownSounds.length = 0;
+}
+
 export function output(): AudioNode {
   audio();
   return master!;

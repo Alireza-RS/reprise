@@ -408,6 +408,68 @@ describe('the record kept in a folder', () => {
     });
   });
 
+  it('puts the whole record aside when asked, deletes nothing, and starts the folder afresh', async () => {
+    await store.append('attempt', { n: 1 });
+    await vault.sync();
+    clock.t = at(20);
+    await store.append('attempt', { n: 2 });
+    await vault.sync();
+    folder.files.set(`${RECORDINGS_DIR}/hum.webm`, new Blob(['la la']));
+    folder.files.set('backups/mine.json', 'a backup');
+    const before = new Map(folder.files);
+
+    clock.t = at(20, 15, 30);
+    const dir = (await vault.putAside())!;
+    expect(dir.startsWith(`${SET_ASIDE_DIR}/`)).toBe(true);
+    for (const [path, content] of before) {
+      const moved = path === RECORD_FILE || /^(history|recordings)\//.test(path);
+      const now = folder.files.get(moved ? `${dir}/${path}` : path);
+      const text = async (value: unknown) => (value instanceof Blob ? value.text() : value);
+      expect([path, await text(now)]).toEqual([path, await text(content)]);
+      if (moved) expect(folder.files.has(path)).toBe(false);
+    }
+
+    // An emptied app then finds nothing to bring back, and its next save is a record of its own.
+    const fresh = await install('fresh', clock);
+    const next = new Vault(fresh, folder, () => clock.t);
+    expect((await next.sync()).eventsBroughtIn).toBe(0);
+    await fresh.append('attempt', { n: 3 });
+    await next.sync();
+    expect((await recordIn(folder)).events.map((e) => e.data)).toEqual([{ n: 3 }]);
+    expect(folder.files.has(`${dir}/${RECORD_FILE}`)).toBe(true);
+  });
+
+  it('puts nothing aside when the folder holds no record', async () => {
+    expect(await vault.putAside()).toBeNull();
+    expect(folder.files.size).toBe(0);
+  });
+
+  it('loses nothing when putting aside stops half way', async () => {
+    await store.append('attempt', { n: 1 });
+    await vault.sync();
+    clock.t = at(20);
+    await store.append('attempt', { n: 2 });
+    await vault.sync();
+    const originals = [...folder.files.keys()];
+    let writes = 0;
+    const write = folder.write.bind(folder);
+    folder.write = async (path, data) => {
+      writes += 1;
+      if (writes === 2) throw new Error('The disk is full');
+      await write(path, data);
+    };
+    await expect(vault.putAside()).rejects.toThrow('The disk is full');
+    for (const path of originals) expect(folder.files.has(path)).toBe(true);
+  });
+
+  it('leaves the note that belongs to the place the folder is in', async () => {
+    const other = new MemoryFolder('Reprise');
+    Object.assign(other, { note: 'Kept by the plugin.' });
+    await store.append('attempt', { n: 1 });
+    await new Vault(store, other, () => clock.t).sync();
+    expect(await other.readText(NOTE_FILE)).toBe('Kept by the plugin.');
+  });
+
   it('can say what a folder holds without changing it', async () => {
     expect(await peekRecord(folder)).toBeNull();
     await store.append('attempt', { n: 1 }, at(19, 10));
