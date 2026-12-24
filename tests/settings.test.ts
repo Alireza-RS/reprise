@@ -133,12 +133,12 @@ describe('the list of settings', () => {
       SETTINGS.map((s) => s.key).filter((key) => !shown(some).includes(key));
     expect(gone({ newNotes: 0, newPassages: 0, newOthers: 0 })).toEqual(['newRounds']);
     expect(gone({ firstTempo: 100 })).toEqual(['tempoSteps']);
-    expect(gone({ lookMode: 'light' })).toEqual(['lookDark']);
-    expect(gone({ lookMode: 'dark' })).toEqual(['lookLight']);
+    expect(gone({ scheme: 'light' })).toEqual(['lookDark']);
+    expect(gone({ scheme: 'dark' })).toEqual(['lookLight']);
     // Only Folio and Nocturne have a grain. While either can be worn, the row stays.
     expect(gone({ lookLight: 'paper' })).toEqual([]);
     expect(gone({ lookLight: 'paper', lookDark: 'ember' })).toEqual(['grain']);
-    expect(gone({ lookMode: 'light', lookLight: 'paper' })).toEqual(['lookDark', 'grain']);
+    expect(gone({ scheme: 'light', lookLight: 'paper' })).toEqual(['lookDark', 'grain']);
   });
 });
 
@@ -199,29 +199,48 @@ describe('settings as they are stored', () => {
     expect({ ...mine, ...here }).toEqual(all);
     expect(Object.keys(mine).filter((key) => key in here)).toEqual([]);
     // What the learner has decided travels with the record; what this device can do does not.
-    for (const key of ['minutes', 'recall', 'hitWindow', 'lookMode', 'keyNames', 'brandNew'])
+    for (const key of ['minutes', 'recall', 'hitWindow', 'lookLight', 'keyNames', 'brandNew'])
       expect([key, isDeviceKey(key)]).toEqual([key, false]);
-    for (const key of ['midiChannel', 'timing', 'loudness', 'textSize', 'areasOff', 'micOk'])
+    for (const key of [
+      'midiChannel',
+      'timing',
+      'loudness',
+      'scheme',
+      'textSize',
+      'areasOff',
+      'micOk',
+    ])
       expect([key, isDeviceKey(key)]).toEqual([key, true]);
   });
 
   it('of an earlier version keep a look that was picked, and follow light and dark otherwise', () => {
     const now = (stored: object) => ({ ...DEFAULT_PREFS, ...broughtUpToDate(stored) });
     expect(now({ look: 'ember' })).toMatchObject({
-      lookMode: 'dark',
+      scheme: 'dark',
       lookDark: 'ember',
       lookLight: 'folio',
     });
     expect(now({ look: 'daylight' })).toMatchObject({
-      lookMode: 'light',
+      scheme: 'light',
       lookLight: 'daylight',
       lookDark: 'nocturne',
     });
-    expect(now({ look: 'nocturne' })).toMatchObject({ lookMode: 'dark', lookDark: 'nocturne' });
+    expect(now({ look: 'nocturne' })).toMatchObject({ scheme: 'dark', lookDark: 'nocturne' });
     for (const stored of [{}, { look: 'folio' }, { look: 'gone' }, { look: 7 }])
-      expect(now(stored)).toMatchObject({ lookMode: 'follow', lookLight: 'folio' });
-    // A choice made since then is not undone by the old one, which stays in the record.
-    expect(now({ look: 'ember', lookMode: 'follow' }).lookMode).toBe('follow');
+      expect(now(stored)).toMatchObject({ scheme: 'follow', lookLight: 'folio' });
+    // Light or dark was one choice for all devices for a while. It is where each of them starts now,
+    // and it is not undone by the older one that stays in the record beside it.
+    for (const lookMode of ['follow', 'light', 'dark'])
+      expect(now({ look: 'ember', lookMode })).toMatchObject({
+        scheme: lookMode,
+        lookDark: 'nocturne',
+      });
+    expect(now({ lookMode: 'sideways' }).scheme).toBe('follow');
+    // Neither name is taken out of what is stored: another device may still be on that version.
+    expect(broughtUpToDate({ look: 'ember', lookMode: 'light' })).toMatchObject({
+      look: 'ember',
+      lookMode: 'light',
+    });
   });
 
   it('are compared by what they hold', () => {

@@ -2,11 +2,11 @@
 // grain of its paper, and whether anything on it moves. The choices are in the
 // settings; this puts them on the page and keeps them there.
 
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { appRoot, darkAround, HOST } from './host';
 import { LOOK_KEY, lookFromNote, lookNote, lookToWear, type Look } from './looks';
 import type { Prefs } from './prefs';
-import { booted, prefs } from './state';
+import { booted, prefs, savePrefs } from './state';
 
 /** The key an earlier version used. Its looks were a different set, so the value is not carried over. */
 const OLD_LOOK_KEY = 'reprise.theme';
@@ -19,6 +19,18 @@ const dark = signal(false);
 /** Looks again whether it is light or dark around the app. */
 export function lookAround(): void {
   dark.value = darkAround();
+}
+
+/** Whether the app itself is dark now. */
+export const isDark = computed(() => lookToWear(prefs.value, dark.value).scheme === 'dark');
+
+/**
+ * Turns the app from light to dark, or back. When that makes it the same as
+ * what is around it, it goes on following that instead of holding still.
+ */
+export function flipScheme(): Promise<void> {
+  const wanted = isDark.value ? 'light' : 'dark';
+  return savePrefs({ scheme: wanted === (dark.value ? 'dark' : 'light') ? 'follow' : wanted });
 }
 
 function setMeta(name: string, content: string): void {

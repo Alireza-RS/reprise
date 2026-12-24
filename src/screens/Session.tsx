@@ -22,6 +22,7 @@ import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
 import { weekOf } from '../engine/skills/learner';
 import type { SkillDef } from '../engine/skills/types';
 import { isBuilt } from './registry';
+import { SchemeButton } from '../ui/SchemeButton';
 import { Title } from '../ui/Title';
 
 const REASON_LABEL: Record<PlanItem['reason'], string> = {
@@ -284,6 +285,7 @@ export function SessionScreen() {
         >
           Stop here
         </button>
+        <SchemeButton />
       </div>
       {phase === 'pause' ? (
         <div class="card" data-testid="stop-suggestion">

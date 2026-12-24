@@ -12,6 +12,7 @@ import {
   createScheduler,
   daysBetween,
   learnerDay,
+  waitOf,
   type CardState,
   type Grade,
   type Scheduler,
@@ -149,26 +150,20 @@ describe('scheduler', () => {
   const start = new Date('2026-12-19T18:00:00');
   const DAY = 86_400_000;
 
-  /** One session a day at the same hour: the day on which each review falls. */
+  /** Always reviewed on the day it falls due, at the same hour: the days of the reviews. */
   function reviewDays(
     s: Scheduler,
     grades: (day: number, n: number) => Grade,
     count: number,
   ): number[] {
     let card: CardState = s.newCard(start);
-    let now = start;
-    const days: number[] = [];
-    for (let n = 0; n < count; n++) {
-      const day = Math.round((now.getTime() - start.getTime()) / DAY);
-      days.push(day);
-      card = s.review(card, grades(day, n), now);
-      let next = new Date(now.getTime());
-      do {
-        next = new Date(next.getTime() + DAY);
-      } while (!s.isDue(card, next));
-      now = next;
-    }
-    return days;
+    let day = 0;
+    return Array.from({ length: count }, (_, n) => {
+      const now = day;
+      card = s.review(card, grades(now, n), new Date(start.getTime() + now * DAY));
+      day += waitOf(card);
+      return now;
+    });
   }
 
   it('brings a skill back on days 1, 3, 7, 14, 27 and 49 at 97% recall', async () => {

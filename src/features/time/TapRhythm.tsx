@@ -7,6 +7,7 @@ import { Outcome } from '../../drills/common';
 import type { DrillProps, DrillResult } from '../../drills/types';
 import { calKind, tapAlong, type CalKind } from '../../engine/time/calibrate';
 import { patternTimeline } from '../../engine/time/timeline';
+import { Dock } from '../../ui/Dock';
 import { Notation } from '../../ui/Notation';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, countInWords, KIND_WORDS, RunReport } from './parts';
@@ -84,7 +85,7 @@ export function TapRhythm({ def, fresh, onDone }: DrillProps) {
   const run = useTimedRun({ accept: 'taps', onDone: onRunDone });
   const current = useCurrentOnset(run, timeline ?? EMPTY_TIMELINE);
   useEffect(() => {
-    startButton.current?.focus();
+    startButton.current?.focus({ preventScroll: true });
     // Claps can only count when somebody listens for them.
     if (prefs.value.micTaps) void startMic();
     return () => player.current?.stop();
@@ -113,7 +114,6 @@ export function TapRhythm({ def, fresh, onDone }: DrillProps) {
     });
 
   const { match } = finished?.outcome.judgement ?? { match: null };
-
   return (
     <div
       class="drill"
@@ -150,52 +150,51 @@ export function TapRhythm({ def, fresh, onDone }: DrillProps) {
         {timeline.bpm} beats a minute, {timeline.beatsPerBar} beats in a bar.
       </p>
       {!finished && (
-        <BeatLights
-          beatsPerBar={timeline.beatsPerBar}
-          beat={run.beat}
-          countIn={timeline.countInBeats}
-          phase={run.phase}
-        />
+        <Dock playing={active}>
+          {run.phase === 'ready' && (
+            <div class="row">
+              <button
+                type="button"
+                class="primary big"
+                ref={startButton}
+                onClick={() => void run.start(timeline)}
+                data-testid="start-run"
+              >
+                Start
+              </button>
+              <button type="button" onClick={hear} data-testid="hear-run">
+                Hear it
+              </button>
+            </div>
+          )}
+          {active && (
+            <div class="row">
+              <BeatLights
+                beatsPerBar={timeline.beatsPerBar}
+                beat={run.beat}
+                countIn={timeline.countInBeats}
+                phase={run.phase}
+              />
+              <span class="pill" role="status" data-testid="run-status">
+                {run.demo ? 'Listen' : run.phase === 'count' ? 'Count-in' : 'Tap'}
+              </span>
+              {run.demo && (
+                <button
+                  type="button"
+                  class="quiet"
+                  onClick={() => {
+                    player.current?.stop();
+                    run.stop();
+                  }}
+                >
+                  Stop
+                </button>
+              )}
+            </div>
+          )}
+          <TapPad disabled={!active || run.demo} />
+        </Dock>
       )}
-      {run.phase === 'ready' && !finished && (
-        <div class="row">
-          <button
-            type="button"
-            class="primary big"
-            ref={startButton}
-            onClick={() => void run.start(timeline)}
-            data-testid="start-run"
-          >
-            Start
-          </button>
-          <button type="button" onClick={hear} data-testid="hear-run">
-            Hear it first
-          </button>
-        </div>
-      )}
-      {active && run.demo && (
-        <div class="row">
-          <span class="pill" role="status">
-            Listen: this is how it goes
-          </span>
-          <button
-            type="button"
-            class="quiet"
-            onClick={() => {
-              player.current?.stop();
-              run.stop();
-            }}
-          >
-            Stop
-          </button>
-        </div>
-      )}
-      {active && !run.demo && (
-        <p class="small" role="status" data-testid="run-status">
-          {run.phase === 'count' ? 'Count-in: tap from the next bar.' : 'Tap the rhythm.'}
-        </p>
-      )}
-      {!finished && <TapPad disabled={!active || run.demo} />}
       {!finished && (
         <p class="small muted">
           Tap the big button, press the space bar, or play any key on your keyboard

@@ -7,6 +7,10 @@
 //     1, 3, 7, 14, 27 and 49.
 //  2. Only the first attempt at a skill on a given day is a review. Later
 //     attempts that day are practice and do not move the schedule.
+//
+// And one that follows from the second: waits are counted in the learner's days
+// and not in hours (see waitOf), so practising earlier in the day than last time,
+// or a night in which the clocks change, does not push a review to the day after.
 
 import { DefaultScheduler, Rating } from 'ts-fsrs';
 import { rules } from '../rules';
@@ -35,8 +39,6 @@ export interface Scheduler {
   review(card: CardState, grade: Grade, now: Date): CardState;
   /** Predicted chance of recall at `now`, 0..1. A card never reviewed gives 0. */
   recall(card: CardState, now: Date): number;
-  /** Whether the card's next review time has come. */
-  isDue(card: CardState, now: Date): boolean;
   readonly retention: number;
 }
 
@@ -85,10 +87,19 @@ export async function createScheduler(
       const r = library.model.forgettingCurve(card, elapsed);
       return Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0;
     },
-    isDue(card, now) {
-      return new Date(card.dueAt).getTime() <= now.getTime();
-    },
   };
+}
+
+/**
+ * How many of the learner's days after its last review a card comes back: at
+ * least one. The library names a moment, such as 6.9 days from now, and nobody
+ * practises at the same minute every day. So the wait is rounded up to whole
+ * days, and what falls due on a day may be asked for during all of that day.
+ */
+export function waitOf(card: CardState): number {
+  if (!card.lastReviewAt) return 1;
+  const wait = new Date(card.dueAt).getTime() - new Date(card.lastReviewAt).getTime();
+  return Math.max(1, Math.ceil(wait / DAY_MS));
 }
 
 /**
@@ -96,12 +107,26 @@ export async function createScheduler(
  * four in the morning unless the learner has set another hour. Stored with each
  * review so that a record made in one time zone replays the same way in another.
  */
-export function learnerDay(date: Date, rolloverHour = rules().dayStartsAt): string {
-  const shifted = new Date(date.getTime() - rolloverHour * 3600_000);
-  const y = shifted.getFullYear();
-  const m = String(shifted.getMonth() + 1).padStart(2, '0');
-  const d = String(shifted.getDate()).padStart(2, '0');
+export function learnerDay(date: Date, dayStartsAt = rules().dayStartsAt): string {
+  const at = new Date(date.getTime());
+  // By the clock on the wall, which on two nights of the year is not the same as by hours passed.
+  if (at.getHours() < dayStartsAt) at.setDate(at.getDate() - 1);
+  const y = at.getFullYear();
+  const m = String(at.getMonth() + 1).padStart(2, '0');
+  const d = String(at.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/** The moment a learner day starts. */
+export function startOfDay(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, rules().dayStartsAt);
+}
+
+/** The learner day a number of days after another: "2026-12-31" and 1 give "2027-01-01". */
+export function dayAfter(day: string, days: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
 }
 
 /** Whole days between two learner days ("2026-12-19" to "2026-12-21" is 2). */
@@ -110,7 +135,7 @@ export function daysBetween(fromDay: string, toDay: string): number {
     const [y, m, d] = s.split('-').map(Number);
     return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1);
   };
-  return Math.round((parse(toDay) - parse(fromDay)) / 86_400_000);
+  return Math.round((parse(toDay) - parse(fromDay)) / DAY_MS);
 }
 
 /**
@@ -118,15 +143,12 @@ export function daysBetween(fromDay: string, toDay: string): number {
  * time and a learner who practises once a day.
  */
 export function waitsAhead(scheduler: Scheduler, count: number): number[] {
-  const at = (day: number) => new Date(2026, 0, 1 + day, 10);
-  let card = scheduler.newCard(at(0));
-  let day = 0;
+  let now = new Date(Date.UTC(2026, 0, 1));
+  let card = scheduler.newCard(now);
   return Array.from({ length: count }, () => {
-    card = scheduler.review(card, 3, at(day));
-    let next = day + 1;
-    while (!scheduler.isDue(card, at(next))) next += 1;
-    const wait = next - day;
-    day = next;
+    card = scheduler.review(card, 3, now);
+    const wait = waitOf(card);
+    now = new Date(now.getTime() + wait * DAY_MS);
     return wait;
   });
 }

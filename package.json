@@ -1,7 +1,7 @@
 {
   "name": "reprise",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "A practice coach with a memory: learn music by reading, playing, singing and listening, with reviews that come back just before you would forget.",
   "engines": {
@@ -15,11 +15,12 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:zones": "node scripts/test-zones.mjs",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "e2e:live": "playwright test -c playwright.live.config.ts",
     "e2e:obsidian": "playwright test -c playwright.obsidian.config.ts",
-    "check": "npm run typecheck && npm run test && npm run build && npm run e2e"
+    "check": "npm run typecheck && npm run test && npm run test:zones && npm run build && npm run e2e"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",

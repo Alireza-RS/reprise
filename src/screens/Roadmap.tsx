@@ -2,6 +2,7 @@ import { href } from '../app/router';
 import { isBuilt } from './registry';
 import { Stressed, Title } from '../ui/Title';
 import { rem } from '../ui/rem';
+import { PageTop } from '../ui/PageTop';
 
 interface Place {
   path: string;
@@ -129,12 +130,7 @@ export function RoadmapScreen() {
   const unbuilt = ALL_PLACES.filter((p) => !isBuilt(p.path)).length;
   return (
     <main class="page wide" data-testid="roadmap">
-      <div class="topbar">
-        <a class="back" href={href('')} aria-label="Back to the start">
-          ←
-        </a>
-        <Title text="Roadmap" />
-      </div>
+      <PageTop title="Roadmap" label="The app itself" />
       <p class="muted">
         The Start button is the recommended path: it works through one song and brings each skill
         back before it fades. Everything else is open whenever you want it.

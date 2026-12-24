@@ -59,7 +59,11 @@ function Screen(): ComponentChildren {
   const { name, args } = route.value;
   switch (name) {
     case '':
-      return <HomeScreen />;
+    case 'today':
+    case 'week':
+    case 'stuck':
+      // The last three open over the home page, so it is the same page each time and stays as it is.
+      return <HomeScreen sheet={name} />;
     case 'session':
       return <SessionScreen key={args[0] ?? 'session'} />;
     case 'setup':

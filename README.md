@@ -69,8 +69,8 @@ about slow start-ups. `e2e-obsidian/measure.ts` is how ours were taken.
 
 The icon opens the app in a tab. In the app's settings it can be told to use a
 window of its own instead, and there is a command for each, so either can have
-a keyboard shortcut. It is light or dark as Obsidian is, until you choose one
-of the two for always.
+a keyboard shortcut. It is light or dark as Obsidian is, until you press the
+sun or the moon in the corner of any page.
 
 **Your record is in your vault**, in a folder you choose. It is called
 `Reprise` until you do. In the app's settings, under "Your record", pick
@@ -182,6 +182,30 @@ released version, plus the build in progress when there is one. The version in
 `package.json` decides which case applies: 1.0.0 or later with nothing after
 the three numbers is a released version, so nothing has to be switched over.
 
+## The first page
+
+One card for each part of the app that has something to say today. The large
+one holds the session, with the button that starts it. The others show the song
+that is being learned, the week, what has stuck, the lesson that was begun, and
+what can be played with freely. A card opens when any part of it is pressed.
+
+Two of the numbers on it are worth explaining, since they are what the app
+works towards:
+
+- **Days remembered.** Bring something back after seven days and it was
+  remembered for seven days, so it adds seven. Playing the same thing ten times
+  in one evening adds what playing it once adds. The number therefore grows by
+  remembering and not by the minutes put in, and it never goes down.
+- **Fresh in memory.** A part of a song is full when it has just been played
+  right, half empty on the day it is due to come back, and empty when it has
+  waited twice as long as that. The next right play fills it again, and because
+  the wait grows each time, it then empties more slowly.
+
+A week is full with three sessions on any days. There is no count of days in a
+row, so a missed day breaks nothing. The rules are in `src/engine/progress.ts`,
+and nothing of this is stored: it is worked out from the practice log each time
+it is shown.
+
 ## The settings
 
 There are forty-two, in groups: what a session is made of, when things come
@@ -204,8 +228,10 @@ Folio, the one the app starts with, and Nocturne, its dark sibling, are set
 like a printed page: cream paper, ink and gold, square corners, and three
 typefaces. Charcoal, Ember, Midnight, Paper and Daylight use the device's own
 typeface and rounded shapes. The app wears one look when Obsidian, or the
-device, is light and another when it is dark; which two, and whether it follows
-at all, is the learner's choice.
+device, is light and another when it is dark; which two is the learner's choice.
+A button in the top corner of every page changes between light and dark on the
+spot. When that makes the app the same as what is around it, it goes on
+following it.
 
 A look is a block of named values in `src/styles/base.css`: its colours in a
 block of its own, its typefaces and shapes in a block shared with its family.

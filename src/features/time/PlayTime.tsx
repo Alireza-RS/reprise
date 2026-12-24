@@ -15,6 +15,7 @@ import { isLoose, windowFor } from '../../engine/time/match';
 import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { passageTimeline, type ChordSpot } from '../../engine/time/timeline';
 import { midiChannel } from '../../midi/midi';
+import { Dock } from '../../ui/Dock';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
 import { BeatLights, countInWords, RunReport } from './parts';
@@ -192,7 +193,7 @@ function TimedPassage({
   const chordsRight = finished?.chordResults.filter((c) => c.outcome === 'right').length ?? 0;
   const current = useCurrentOnset(run, timeline);
   useEffect(() => {
-    startButton.current?.focus();
+    startButton.current?.focus({ preventScroll: true });
     return () => player.current?.stop();
   }, []);
 
@@ -243,7 +244,6 @@ function TimedPassage({
 
   const next = nextTempo(Math.max(best, finished?.result.correct ? finished.bpm : 0), target);
   const label = `${def.title}, at ${bpm} beats a minute`;
-
   return (
     <div
       class="drill"
@@ -306,7 +306,7 @@ function TimedPassage({
               : []
           }
           label={label}
-          follow={timeline.onsets.length > 24}
+          follow
         />
       </div>
       {!finished && (
@@ -355,61 +355,59 @@ function TimedPassage({
         </p>
       )}
       {!finished && (
-        <BeatLights
-          beatsPerBar={timeline.beatsPerBar}
-          beat={run.beat}
-          countIn={timeline.countInBeats}
-          phase={run.phase}
-        />
-      )}
-      {run.phase === 'ready' && !finished && (
-        <div class="row">
-          <button
-            type="button"
-            class="primary big"
-            ref={startButton}
-            onClick={() => void run.start(timeline)}
-            data-testid="start-run"
-          >
-            Start
-          </button>
-          <button type="button" onClick={hear} data-testid="hear-run">
-            Hear it in time
-          </button>
-        </div>
-      )}
-      {active && (
-        <div class="row">
-          <span class="pill" role="status" data-testid="run-status">
-            {run.demo
-              ? 'Listen: this is how it goes'
-              : run.phase === 'count'
-                ? 'Count-in: play from the next bar'
-                : 'Play'}
-          </span>
-          <button
-            type="button"
-            class="quiet"
-            onClick={() => {
-              player.current?.stop();
-              setDemoKeys([]);
-              run.stop();
-            }}
-            data-testid="stop-run"
-          >
-            Stop
-          </button>
-        </div>
-      )}
-      {!finished && !chords && (
-        <Keyboard
-          low={range.low}
-          high={range.high}
-          hints={prefs.value.keyLetters}
-          names={prefs.value.keyNames}
-          marked={demoKeys}
-          computerKeys={!run.demo}
-        />
+        <Dock playing={active}>
+          {run.phase === 'ready' && (
+            <div class="row">
+              <button
+                type="button"
+                class="primary big"
+                ref={startButton}
+                onClick={() => void run.start(timeline)}
+                data-testid="start-run"
+              >
+                Start
+              </button>
+              <button type="button" onClick={hear} data-testid="hear-run">
+                Hear it
+              </button>
+            </div>
+          )}
+          {active && (
+            <div class="row">
+              <BeatLights
+                beatsPerBar={timeline.beatsPerBar}
+                beat={run.beat}
+                countIn={timeline.countInBeats}
+                phase={run.phase}
+              />
+              <span class="pill" role="status" data-testid="run-status">
+                {run.demo ? 'Listen' : run.phase === 'count' ? 'Count-in' : 'Play'}
+              </span>
+              <button
+                type="button"
+                class="quiet"
+                onClick={() => {
+                  player.current?.stop();
+                  setDemoKeys([]);
+                  run.stop();
+                }}
+                data-testid="stop-run"
+              >
+                Stop
+              </button>
+            </div>
+          )}
+          {!chords && (
+            <Keyboard
+              low={range.low}
+              high={range.high}
+              hints={prefs.value.keyLetters}
+              names={prefs.value.keyNames}
+              marked={demoKeys}
+              computerKeys={!run.demo}
+            />
+          )}
+        </Dock>
       )}
       {finished && (
         <>

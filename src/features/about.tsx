@@ -5,7 +5,7 @@ import { prefs } from '../app/state';
 import { href } from '../app/router';
 import { ALL_PLACES } from '../screens/Roadmap';
 import { isBuilt, registerScreen } from '../screens/registry';
-import { Title } from '../ui/Title';
+import { PageTop } from '../ui/PageTop';
 
 /** Opens a licence text: a file beside the web page, or a screen of its own inside Obsidian. */
 function LicenceLink({ of, children }: { of: string; children: ComponentChildren }) {
@@ -23,12 +23,7 @@ function AboutScreen() {
   const unbuilt = ALL_PLACES.filter((p) => !isBuilt(p.path));
   return (
     <main class="page" data-testid="about">
-      <div class="topbar">
-        <a class="back" href={href('roadmap')} aria-label="Back">
-          ←
-        </a>
-        <Title text="What this app can and cannot know" />
-      </div>
+      <PageTop title="What this app can and cannot know" label="The app itself" />
       <p>
         {APP_NAME} is a practice coach with a memory. It measures a few things exactly, estimates
         others, and cannot see the rest. This page says which is which.

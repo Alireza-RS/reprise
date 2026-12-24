@@ -311,6 +311,9 @@ test('when the folder disappears the app says so, keeps the practice, and saves 
     timeout: 10_000,
   });
   await expect(page.getByTestId('folder-trouble')).toContainText('cannot be found any more');
+  // It is said before anything else on the page, and not at the foot of it.
+  const at = (id: string) => page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().top);
+  expect(await at('folder-trouble')).toBeLessThan(await at('today-card'));
   await expect(page.getByTestId('folder-home')).toContainText(
     'Your practice is still kept in the browser itself',
   );

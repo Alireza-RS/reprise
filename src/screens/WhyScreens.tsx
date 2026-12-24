@@ -13,7 +13,7 @@ import type { Learner } from '../engine/skills/learner';
 import type { SkillDef } from '../engine/skills/types';
 import { Reader } from '../ui/lesson/Reader';
 import { StepDots, Whole } from '../ui/lesson/Text';
-import { Title } from '../ui/Title';
+import { PageTop } from '../ui/PageTop';
 
 /** One lesson in the list: what it settles, how long it is, and how far it has been read. */
 function LessonTile(props: { lesson: Lesson; model: Learner }) {
@@ -44,12 +44,7 @@ export function WhyListScreen() {
   const model = learner();
   return (
     <main class="page" data-testid="why-list">
-      <div class="topbar">
-        <a class="back" href={href('roadmap')} aria-label="Back">
-          ←
-        </a>
-        <Title text="Why it works" />
-      </div>
+      <PageTop title="Why it works" label="Understand" />
       <p class="muted">
         Each lesson takes one idea apart from the ground up, in steps that rest on each other, with
         something to hear or move at the step where it matters. At the end you say it back in your
@@ -116,12 +111,7 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
 
   return (
     <main class="page" data-testid="why-screen" data-view={view}>
-      <div class="topbar">
-        <a class="back" href={href('why')} aria-label="Back to the lessons">
-          ←
-        </a>
-        <Title text="Why it works" />
-      </div>
+      <PageTop title="Why it works" label="A lesson" back="why" backTo="Lessons" />
       {view === 'read' && (
         <>
           <Reader

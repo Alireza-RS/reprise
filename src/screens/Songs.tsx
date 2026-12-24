@@ -6,8 +6,8 @@ import { currentSong } from '../engine/session/planner';
 import { PackError, readPack, vinylKey } from '../engine/songs/library';
 import { parseScore } from '../engine/score/score';
 import { isBuilt } from './registry';
-import { Title } from '../ui/Title';
 import { rem } from '../ui/rem';
+import { PageTop } from '../ui/PageTop';
 
 /** Reads a file the learner chose: a private pack, or a single tune in ABC text. */
 export async function importSongFile(
@@ -91,12 +91,7 @@ export function SongsScreen() {
 
   return (
     <main class="page" data-testid="songs">
-      <div class="topbar">
-        <a class="back" href={href('')} aria-label="Back to the start">
-          ←
-        </a>
-        <Title text="Songs" />
-      </div>
+      <PageTop title="Songs" label="Play" tone="rust" />
       <section class="card">
         <h2>My songs</h2>
         {mine.length === 0 ? (

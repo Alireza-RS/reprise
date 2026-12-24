@@ -5,7 +5,6 @@ import { href } from '../app/router';
 import { GROUPS, SESSION_LENGTH, type Group, type GroupId, type Slider } from '../app/settings';
 import { store } from '../app/state';
 import { plural } from '../app/format';
-import { Title } from '../ui/Title';
 import { DeviceSettingsOffer, FolderCard } from './RecordFolder';
 import { Backup } from './settings/Backup';
 import { shown } from './settings/draft';
@@ -13,6 +12,7 @@ import { EXAMPLES, NextSession } from './settings/examples';
 import { DeviceMark, Row, SliderControl } from './settings/rows';
 import { ThisApp } from './settings/ThisApp';
 import { YourDefault } from './settings/YourDefault';
+import { PageTop } from '../ui/PageTop';
 
 const GROUP_KEY = 'reprise.settings';
 
@@ -105,12 +105,7 @@ export function SettingsScreen({ at }: { at: string | undefined }) {
   }, []);
   return (
     <main class="page" data-testid="settings" data-group={id}>
-      <div class="topbar">
-        <a class="back" href={href('')} aria-label="Back to the start">
-          ←
-        </a>
-        <Title text="Your settings" />
-      </div>
+      <PageTop title="Your settings" label="The app itself" />
       <Head />
       <div class="set-groups" role="group" aria-label="Groups of settings" ref={groups}>
         {GROUPS.map((group) => (

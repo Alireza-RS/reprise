@@ -6,6 +6,7 @@ import captureCode from '../../public/worklets/capture.js?raw';
 import { configureHost, followKeys, type RecordPlace } from '../app/host';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
+import boardCss from '../styles/board.css?inline';
 import boxCss from '../styles/box.css?inline';
 import fontsCss from '../styles/fonts.css?inline';
 import { fitToBox } from './css';
@@ -124,7 +125,7 @@ export async function openApp(
   frame.style.height = '100%';
   const shadow = frame.attachShadow({ mode: 'open', ...NO_REGISTRY });
   const style = document.createElement('style', NO_REGISTRY);
-  style.textContent = fitToBox(`${boxCss}\n${baseCss}`);
+  style.textContent = fitToBox(`${boxCss}\n${baseCss}\n${boardCss}`);
   const box = document.createElement('div', NO_REGISTRY);
   box.className = 'reprise-box';
   const root = document.createElement('div', NO_REGISTRY);
@@ -145,6 +146,12 @@ export async function openApp(
     isDark: () => document.body.classList.contains('theme-dark'),
     onNavigate: (to) =>
       void view.leaf.setViewState({ type: VIEW_TYPE, active: true, state: { path: to } }),
+    goBack() {
+      const { history } = view.leaf as unknown as { history?: { back?: () => void } };
+      if (!history?.back) return false;
+      history.back();
+      return true;
+    },
     saveText: async (name, text) => {
       const at = `${BACKUPS_DIR}/${name}`;
       await record.folder.write(at, text);

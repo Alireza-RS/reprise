@@ -1,5 +1,5 @@
 import { createContext, type ComponentChildren } from 'preact';
-import { useContext, useEffect, useRef } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { describeStaffStep } from '../engine/music/notes';
 import { rem } from '../ui/rem';
 import type { DrillResult } from './types';
@@ -33,8 +33,11 @@ export function Outcome(props: {
   const right = props.result.correct;
   const button = useRef<HTMLButtonElement>(null);
   const shown = useContext(ResultShown);
-  useEffect(() => {
+  // Before it is drawn: whoever sees the result and closes the app at once has made that try.
+  useLayoutEffect(() => {
     shown?.(props.result);
+  }, []);
+  useEffect(() => {
     button.current?.focus();
     if (!(props.auto ?? right)) return;
     const id = window.setTimeout(props.onNext, 900);

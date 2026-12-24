@@ -81,7 +81,7 @@ test('a new learner completes a first session with the on-screen keys', async ({
   );
   await expect(page.getByTestId('summary-next')).toContainText('tomorrow');
   await page.getByTestId('summary-home').click();
-  await expect(page.getByTestId('week-line')).toContainText('Sessions this week: 1');
+  await expect(page.getByTestId('week-line')).toContainText('1 session this week');
 
   // Every try is in the log with its skill.
   const events = await storedEvents(page);
@@ -191,7 +191,7 @@ test('wait mode moves on only for the right note and logs the wrong ones', async
   await expect(page.locator('.notation .n-dim').first()).toBeVisible();
 
   await page.getByTestId('key-64').click(); // E, but the first note is C
-  await expect(page.getByTestId('slip')).toHaveText('You played E4. This note is C4.');
+  await expect(page.getByTestId('slip')).toHaveText('That was E4, not C4.');
   await expect(drill).toHaveAttribute('data-index', '0');
   await page.getByTestId('key-60').click();
   await expect(drill).toHaveAttribute('data-index', '1');
@@ -375,7 +375,7 @@ test('a keyboard on channel 1 is followed; its backing band on channels 2, 3 and
   await expect(page.getByTestId('slip')).toHaveCount(0);
   // A wrong key on its own is named, after the short wait that forgives chords.
   await midiSend(page, [0x90, 65, 90]);
-  await expect(page.getByTestId('slip')).toHaveText('You played F4. This note is D4.');
+  await expect(page.getByTestId('slip')).toHaveText('That was F4, not D4.');
   // A harmony note arriving 10 ms before the right one is forgiven too.
   await page.waitForTimeout(150);
   await midiSendTimed(page, [

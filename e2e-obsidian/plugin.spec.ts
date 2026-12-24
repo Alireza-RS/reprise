@@ -95,7 +95,7 @@ test('a whole first session works, with a miss that comes back, and Obsidian’s
   expect(shown.filter((s) => s.skill === 'keys.treble.62').length).toBeGreaterThanOrEqual(2);
   expect(shown.at(-1)!.wrong).toBe(false);
   await page.getByTestId('summary-home').click();
-  await expect(page.getByTestId('week-line')).toContainText('Sessions this week: 1');
+  await expect(page.getByTestId('week-line')).toContainText('1 session this week');
   const attempts = (await storedEvents(page, VAULT_DATABASE)).filter((e) => e.type === 'attempt');
   expect(attempts.length).toBe(shown.filter((s) => s.asked).length);
 
@@ -108,6 +108,25 @@ test('a whole first session works, with a miss that comes back, and Obsidian’s
   await obsidian.command('app:go-back');
   await expect(page.getByTestId('home')).toBeVisible();
   await obsidian.command('app:go-forward');
+  await expect(page.getByTestId('roadmap')).toBeVisible();
+
+  // What opens over the board closes with the back button, or by itself. Closed, it is not met again on the way back.
+  await page.getByTestId('page-back').click();
+  await page.getByTestId('week-card-link').click();
+  const sheet = page.getByTestId('sheet-week');
+  await expect(sheet).toBeVisible();
+  await obsidian.command('app:go-back');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByTestId('home')).toBeVisible();
+  for (const close of ['its button', 'the Escape key']) {
+    await page.getByTestId('week-card-link').click();
+    await expect(sheet).toBeFocused();
+    if (close === 'its button') await page.getByTestId('sheet-close').click();
+    else await page.keyboard.press('Escape');
+    await expect(sheet, close).toHaveCount(0);
+    await expect(page.getByTestId('week-card-link'), close).toBeFocused();
+  }
+  await obsidian.command('app:go-back');
   await expect(page.getByTestId('roadmap')).toBeVisible();
 });
 
@@ -320,13 +339,28 @@ test('the app goes light and dark with Obsidian, at once and wherever it is show
   await obsidian.turn('dark');
   await expect(app).toHaveAttribute('data-theme', 'ember');
   // Always light, whatever Obsidian does.
-  await page.getByTestId('lookMode-light').click();
+  await page.getByTestId('scheme-light').click();
   await expect(app).toHaveAttribute('data-theme', 'folio');
   await obsidian.turn('light');
   await obsidian.turn('dark');
   await page.waitForTimeout(300);
   await expect(app).toHaveAttribute('data-theme', 'folio');
-  await page.getByTestId('lookMode-follow').click();
+  await page.getByTestId('scheme-follow').click();
+  await expect(app).toHaveAttribute('data-theme', 'ember');
+
+  // The button in the corner turns the light on in the app, and leaves Obsidian as it is.
+  await obsidian.show('');
+  const flip = page.getByTestId('flip-scheme');
+  await expect(flip).toHaveAccessibleName('Switch to light');
+  await flip.click();
+  await expect(app).toHaveAttribute('data-theme', 'folio');
+  await expect(page.locator('body.theme-dark')).toBeVisible();
+  // Pressed again the two agree, and from then on they go together.
+  await flip.click();
+  await expect(app).toHaveAttribute('data-theme', 'ember');
+  await obsidian.turn('light');
+  await expect(app).toHaveAttribute('data-theme', 'folio');
+  await obsidian.turn('dark');
   await expect(app).toHaveAttribute('data-theme', 'ember');
 
   // In a window of its own as well.
@@ -551,8 +585,12 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
   await expect(page.getByTestId('settings')).toBeVisible();
   await expect(page.getByTestId('opening-card')).toHaveCount(0);
 
+  const app = page.getByTestId('reprise-app');
   for (const path of [
     '',
+    'today',
+    'week',
+    'stuck',
     'roadmap',
     'songs',
     'song/small-waltz',
@@ -565,21 +603,62 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
     'why/octave',
   ]) {
     await obsidian.show(path);
-    await expect(page.locator('main[data-testid]')).toBeVisible();
-    const app = page.getByTestId('reprise-app');
-    expect(await app.evaluate((el) => el.scrollWidth - el.clientWidth), path).toBeLessThanOrEqual(
-      0,
-    );
+    await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+    const over = ['today', 'week', 'stuck'].includes(path);
+    if (over) await expect(page.getByTestId(`sheet-${path}`)).toBeVisible();
     // Scrolled to the end, the last thing on the screen is a finger's width clear of the bar that floats over the bottom.
-    const gap = await app.evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-      const last = el.querySelector('main')!.lastElementChild!.getBoundingClientRect();
+    const { wide, gap } = await app.evaluate((el, sheet) => {
+      const scrolls = sheet ? el.querySelector('.sheet-over')! : el;
+      scrolls.scrollTop = scrolls.scrollHeight;
+      const page = el.querySelector(sheet ? '.sheet' : 'main')!;
+      const last = page.lastElementChild!.getBoundingClientRect();
       const bar = document.querySelector('.mobile-navbar')?.getBoundingClientRect();
-      return bar && bar.height > 0 ? bar.top - last.bottom : null;
-    });
+      return {
+        wide: scrolls.scrollWidth - scrolls.clientWidth,
+        gap: bar && bar.height > 0 ? bar.top - last.bottom : null,
+      };
+    }, over);
+    expect(wide, path).toBeLessThanOrEqual(0);
     expect(gap, path).not.toBeNull();
     expect(gap!, path).toBeGreaterThanOrEqual(44);
   }
+
+  // In a drill, what is pressed stands above that bar from the start, and stays there while the beat runs.
+  const skill = 'song.small-waltz.time.0-4';
+  await obsidian.show(`practise/${skill}`);
+  await expect(page.locator('.notation svg').first()).toBeVisible();
+  const above = (testId: string) =>
+    page.getByTestId(testId).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const bar = document.querySelector('.mobile-navbar')!.getBoundingClientRect();
+      const around = el.getRootNode() as ShadowRoot;
+      const met = around.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { clear: bar.top - box.bottom, top: Math.round(box.top), met: el.contains(met) };
+    });
+  expect(await above('start-run')).toMatchObject({ met: true });
+  const key = await above('key-60');
+  expect(key.met).toBe(true);
+  expect(key.clear).toBeGreaterThanOrEqual(0);
+  const drill = page.getByTestId('drill-play-time');
+  const timeline = skillTimeline(skill, Number(await drill.getAttribute('data-bpm')));
+  await page.getByTestId('start-run').click();
+  await perform(
+    page,
+    'drill-play-time',
+    timeline.onsets.slice(0, 5).map((onset) => ({ at: onset.ms, kind: 'key', midi: onset.midi! })),
+  );
+  expect(await above('key-60')).toEqual(key);
+  // The notes have come up above what is pressed. (The mark under the note to play is drawn anew with each note.)
+  await expect
+    .poll(() =>
+      app.evaluate((el) => {
+        const mark = el.querySelector('.notation .n-cue-current')?.getBoundingClientRect();
+        const dock = el.querySelector('.dock')!.getBoundingClientRect();
+        return !!mark && mark.top > 0 && mark.bottom <= dock.top + 1;
+      }),
+    )
+    .toBe(true);
+  await obsidian.show('');
 });
 
 test('an engine too old for the app is told so, in words that say what to do', async ({

@@ -96,8 +96,8 @@ export interface Prefs {
   a4: number;
 
   // Look
-  /** Light or dark: as the host is, or always the one. */
-  lookMode: 'follow' | 'light' | 'dark';
+  /** Light or dark: as the host is, or always the one. The button in the corner of every page changes it too. */
+  scheme: 'follow' | 'light' | 'dark';
   /** The look worn when it is light, and the one when it is dark: ids in app/looks. */
   lookLight: string;
   lookDark: string;
@@ -178,7 +178,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   noteVoice: 'keys',
   a4: 440,
 
-  lookMode: 'follow',
+  scheme: 'follow',
   lookLight: LOOK_FOR.light,
   lookDark: LOOK_FOR.dark,
   textSize: 100,
@@ -224,6 +224,7 @@ const DEVICE_KEYS = [
   'areasOff',
   'loudness',
   'chime',
+  'scheme',
   'textSize',
   'notationSize',
   'calm',
@@ -244,19 +245,30 @@ export function partOf(all: Partial<Prefs>, device: boolean): Partial<Prefs> {
   ) as Partial<Prefs>;
 }
 
+/** Names under which earlier versions kept the look. They stay in the record as they were. */
+interface EarlierLook {
+  /** One look for always, from before light and dark could be told apart. */
+  look?: unknown;
+  /** Light or dark, when that was one choice for all devices. */
+  lookMode?: unknown;
+}
+
 /**
- * Settings stored by an earlier version, in today's form. Until light and dark
- * could be told apart there was one look for always. Whoever had picked one
- * other than the starting one keeps exactly that; nobody can say of the
- * starting one whether it was picked, so it follows light and dark from now on.
+ * The learner's settings as an earlier version stored them, in today's form.
+ * Light or dark is each device's own choice now, and one that has not made it
+ * starts from the choice that used to count for all. Whoever had picked one
+ * look for always, other than the starting one, keeps exactly that; nobody can
+ * say of the starting one whether it was picked, so it follows light and dark.
  */
-export function broughtUpToDate(stored: Partial<Prefs> & { look?: unknown }): Partial<Prefs> {
-  if (stored.lookMode !== undefined || typeof stored.look !== 'string') return stored;
-  const look = lookOf(stored.look);
-  if (look.id !== stored.look || look.id === LOOK_FOR.light) return stored;
+export function broughtUpToDate(stored: Partial<Prefs> & EarlierLook): Partial<Prefs> {
+  const { look: id, lookMode } = stored;
+  if (lookMode === 'follow' || lookMode === 'light' || lookMode === 'dark')
+    return { ...stored, scheme: lookMode };
+  const look = lookOf(id);
+  if (look.id !== id || look.id === LOOK_FOR.light) return stored;
   return {
     ...stored,
-    lookMode: look.scheme,
+    scheme: look.scheme,
     ...(look.scheme === 'dark' ? { lookDark: look.id } : { lookLight: look.id }),
   };
 }

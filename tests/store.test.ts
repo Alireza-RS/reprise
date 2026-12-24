@@ -53,6 +53,37 @@ describe('Store', () => {
     expect(seen).toEqual(['event:attempt', 'docs', 'reset']);
   });
 
+  it('can wait for what is still on its way into storage', async () => {
+    let told = 0;
+    store.subscribe(() => (told += 1));
+    // Nothing here is waited for by whoever asked for it.
+    void store.append('attempt', { n: 1 });
+    void store.putDoc('settings', 'prefs', { a: 1 });
+    expect(told).toBe(0);
+    await store.settled();
+    expect(told).toBe(2);
+    expect(await store.eventCount()).toBe(1);
+    expect(await store.getDoc('settings', 'prefs')).toEqual({ a: 1 });
+
+    void store.deleteDoc('settings', 'prefs');
+    void store.putBlob('voice', new Blob(['la']), undefined, 'one');
+    await store.settled();
+    expect(await store.getDoc('settings', 'prefs')).toBeUndefined();
+    expect((await store.listBlobs('voice')).map((blob) => blob.id)).toEqual(['one']);
+    void store.deleteBlob('one');
+    await store.settled();
+    expect(await store.listBlobs('voice')).toEqual([]);
+
+    // A change that fails is over too, and is still reported to whoever made it.
+    const same = new Store(store.db, { now: () => clock.t, newId: () => 'same' });
+    await same.init();
+    await same.append('attempt', { n: 2 });
+    const failed = same.append('attempt', { n: 3 });
+    failed.catch(() => undefined);
+    await same.settled();
+    await expect(failed).rejects.toThrow();
+  });
+
   it('keeps, lists and deletes docs', async () => {
     await store.putDoc('song', 'b', { title: 'B' });
     await store.putDoc('song', 'a', { title: 'A' });

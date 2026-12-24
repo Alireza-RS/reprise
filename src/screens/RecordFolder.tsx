@@ -41,7 +41,7 @@ function timePhrase(ms: number): string {
 }
 
 /** The actions both places share, each reporting what happened in words. */
-function useFolderActions(hasRecord: boolean) {
+export function useFolderActions(hasRecord: boolean) {
   const [message, setMessage] = useState<Message | null>(null);
 
   const choose = async () => {
@@ -99,11 +99,17 @@ function MessageBox({ message, testId }: { message: Message | null; testId: stri
 /**
  * The home page's word on where the record is. Quiet when all is well, a
  * box when the learner's practice could be lost and one tap would prevent it.
+ * Its actions belong to the page: what they report stays when the word moves
+ * from the foot of the page to its top, or back.
  */
-export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
+export function FolderOnHome(props: {
+  hasRecord: boolean;
+  actions: ReturnType<typeof useFolderActions>;
+}) {
+  const { hasRecord } = props;
   const status = vaultStatus.value;
   const busy = vaultBusy.value;
-  const { message, choose, resume, saveNow } = useFolderActions(hasRecord);
+  const { message, choose, resume, saveNow } = props.actions;
   if (status.kind === 'starting') return null;
 
   let body = null;

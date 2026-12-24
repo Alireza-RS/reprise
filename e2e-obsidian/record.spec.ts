@@ -6,7 +6,7 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { answerDrill, storedEvents } from '../e2e/helpers';
+import { storedEvents } from '../e2e/helpers';
 import { expect, RECORD, test, VAULT_DATABASE, type Obsidian } from './obsidian';
 
 const count = async (page: Page) => (await storedEvents(page, VAULT_DATABASE)).length;
@@ -16,6 +16,18 @@ const setAside = (obsidian: Obsidian) =>
   obsidian
     .list('Reprise/set-aside')
     .map((stamp) => ({ stamp, files: obsidian.list(`Reprise/set-aside/${stamp}`) }));
+
+/** What Obsidian writes the vault's files with. */
+interface VaultAdapter {
+  write(path: string, ...rest: unknown[]): Promise<void>;
+}
+
+/** Kept on the window while a test makes the vault slow: whether the record is being written, and what lets that finish. */
+interface SlowDisk {
+  writing?: boolean;
+  held: Promise<void>;
+  letGo: () => void;
+}
 
 test('practice is in the vault a moment later, and comes back from there after Obsidian’s storage is emptied', async ({
   obsidian,
@@ -63,13 +75,58 @@ test('what was done in the last moment before Obsidian closes is saved, and a dr
   obsidian,
 }) => {
   await obsidian.openApp();
+  // The first answer is being written into the vault, and that is not over before the window is closed.
+  await obsidian.page.evaluate(() => {
+    const { adapter } = (window as unknown as { app: { vault: { adapter: VaultAdapter } } }).app
+      .vault;
+    const write = adapter.write.bind(adapter);
+    const slow = window as unknown as SlowDisk;
+    slow.held = new Promise((resolve) => (slow.letGo = resolve));
+    adapter.write = async (path, ...rest) => {
+      if (path.startsWith('Reprise/')) {
+        slow.writing = true;
+        await slow.held;
+      }
+      return write(path, ...rest);
+    };
+  });
   await obsidian.practise('reading.treble.60');
-  await expect.poll(() => obsidian.attempts().length).toBe(1);
   await obsidian.show('practise/keys.treble.62');
   const host = obsidian.page.getByTestId('drill');
   await expect(host).toHaveAttribute('data-skill', 'keys.treble.62');
-  await answerDrill(obsidian.page, 'keys.treble.62', 'find-note', false);
-  await obsidian.quit();
+  const tryIt = obsidian.page.getByTestId('try-it');
+  if (await tryIt.isVisible()) await tryIt.click();
+  await obsidian.page.waitForFunction(() => (window as unknown as SlowDisk).writing);
+  expect(obsidian.attempts()).toEqual([]);
+
+  // The second answer comes in the very moment in which the window is closed, on a computer that is slow.
+  await obsidian.quit(() =>
+    obsidian.page.evaluate(async (database) => {
+      const log = await new Promise<IDBObjectStore>((resolve, reject) => {
+        const open = indexedDB.open(database);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () =>
+          resolve(open.result.transaction('events', 'readwrite').objectStore('events'));
+      });
+      // Its storage is busy, so the answer is on its way there for longer than the first one is into the vault.
+      const start = performance.now();
+      const hold = () => {
+        if (performance.now() < start + 800) log.count().onsuccess = hold;
+      };
+      hold();
+      setTimeout((window as unknown as SlowDisk).letGo, 450);
+      document
+        .querySelector('.reprise-view > div')!
+        .shadowRoot!.querySelector('[data-testid="key-62"]')!
+        .dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, cancelable: true, view: window }),
+        );
+      window.close();
+      while (performance.now() < start + 250) {
+        // Nothing else has its turn: the wish to close is there before the answer has been drawn.
+      }
+    }, VAULT_DATABASE),
+  );
   expect(obsidian.attempts()).toEqual(['reading.treble.60', 'keys.treble.62']);
 
   const page = await obsidian.start();

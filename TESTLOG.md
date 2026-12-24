@@ -962,3 +962,108 @@ for these were sharpened, and all twenty-seven are caught.
 
 - Moving a folder on Windows or on a phone, or with a sync program at work:
   the files were changed by the test in the way such a program would.
+
+## The first page, light and dark in one press, and the drills on a phone (24 December 2026)
+
+The first page is a board now: one card for each part of the app that has
+something to say today, and three of the cards open as a sheet over it. Every
+page has the same head, with a button at its right end that changes between
+light and dark. The arrow on Start is drawn in the colour of the word beside it,
+and is larger. In the timed drills and the note-by-note ones, what is pressed
+stays at the bottom of a small screen and the notes come up above it.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 495 pass, in each of four time zones |
+| Browser tests of the web page | all 103 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 27 pass in each |
+
+**What the new tests do**
+
+1. *The numbers on the board* (`e2e/board.spec.ts`, `tests/progress.test.ts`).
+   A practice log of two weeks is written by hand, and what each card should say
+   about it is worked out on paper first: 20 days remembered, one session of
+   three this week and one full week before it, the song's one part of five and
+   its freshness of four fifths, three things due, and how many things wait how
+   long. The length of a bar is measured on the screen as well.
+2. *The way through it.* Every card is pressed near its corner, not on its
+   title. A sheet is closed by its button, by Escape, by the back button and by
+   a press beside it; each time the board is where it was left, with the focus on
+   the card the sheet came out of, and while a sheet is open nothing under it can
+   be reached. In Obsidian the same goes for Obsidian's own back button.
+3. *What Today promises.* The parts of the session are named before it starts,
+   and what is named first is what then comes first.
+4. *A new learner's board* shows the button that starts the first session
+   without scrolling, on a phone of 360 by 640 and in a window of 1280 by 640,
+   and looking around writes nothing into the record.
+5. *Light and dark* (`e2e/look.spec.ts`). The button is found on fifteen pages,
+   wide and narrow, at the right edge and with room for a finger. It changes the
+   page at once, the choice is there after a reload, and once it brings the app
+   back to what is around it the app follows that again. In Obsidian it changes
+   the app and leaves Obsidian as it is.
+6. *The arrow* is measured in a picture of the button, in the light and in the
+   dark look: more than 7 to 1 against the button and at least 24 pixels wide.
+   Before, it was 2.4 to 1 in the dark one.
+7. *On a phone* (`e2e/phone.spec.ts`; two sizes, and the smaller one with the
+   largest letters too). Each drill opens at its beginning with its button on the
+   screen. While a beat runs, the page is watched frame by frame: the keys do not
+   move by a pixel, the lights beside them do not shift, and the note to play is
+   never out of sight for longer than a line takes to scroll. In Obsidian the
+   same is above the bar that floats over the bottom of a phone.
+8. *Days* (`tests/days.test.ts`). When something comes back is worked out for six
+   time zones, for practice early and late in the day, and across the nights in
+   which the clocks change. All unit tests now run in four time zones and the
+   browser tests in one whose clocks change.
+
+**Faults found on the way**
+
+- *A review could come a day too late.* Due times were compared by the hour. In
+  the night the clocks went forward a day has twenty-three hours, and a wait of
+  twenty-one days came out as twenty-two. Someone who practised at ten in the
+  morning after an evening session was told that nothing was due until the
+  evening. Waits are now counted in days. The machines that build the app keep a
+  clock that never changes, so no test there could have seen it; it was found
+  when the tests were run on a computer whose clock does.
+- *An answer given in the very moment Obsidian is closed* was missing from the
+  vault, once, on a busy computer. The app was told of a result only after it had
+  been drawn, and on leaving it did not wait for an answer that was still on its
+  way into the device's own storage. Both are put right, and the test now
+  arranges the worst case instead of hoping to meet it.
+- On the smallest phone with the largest letters the keys shifted by the width of
+  a finger as the beat began. What stood above them took four lines; it is one
+  now.
+- A page could open a little way down when the page before it had still been
+  scrolling.
+- A failed save was reported at the foot of the first page. It is now said before
+  anything else. (The first way of doing this lost the sentence that says why a
+  record was refused; the test for that noticed.)
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* The board stores
+   nothing: it is worked out from the practice log each time. Whether the app is
+   light, dark or follows is one more setting of the device, in the record like
+   the others. An earlier version kept it with the learner's own settings; it is
+   read from there and nothing is lost.
+2. *How does the learner's own material get in, and get corrected?* Nothing new
+   can be brought in yet. The Songs card leads to the page where that will be.
+3. *Does every colour come from the list, and does every state have a sign other
+   than colour?* Yes. The cards' colours are named values, measured in all seven
+   looks like the rest. A day with a session has a tick and one with loose
+   practice a dot, every bar has its number in words, and the button shows a sun
+   or a moon.
+
+**Checked that the tests can fail**
+
+Forty faults were put in one at a time, in copies of the code. Six were not
+noticed at first. Two of them made no difference, because what they changed was
+not needed; those lines are gone. The tests for the other four were sharpened,
+and all are caught.
+
+**Not proven here**
+
+- A real phone: its size, touch and bars are imitated, and so is the way
+  Obsidian looks on one.

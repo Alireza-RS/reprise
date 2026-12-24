@@ -85,14 +85,14 @@ function lookFor(scheme: Look['scheme'], id: unknown): Look {
 }
 
 export interface LookChoice {
-  lookMode: 'follow' | 'light' | 'dark';
+  scheme: 'follow' | 'light' | 'dark';
   lookLight: string;
   lookDark: string;
 }
 
 /** The look to wear, by the learner's choice and by whether the surrounding is dark. */
 export function lookToWear(choice: LookChoice, dark: boolean): Look {
-  const scheme = choice.lookMode === 'follow' ? (dark ? 'dark' : 'light') : choice.lookMode;
+  const scheme = choice.scheme === 'follow' ? (dark ? 'dark' : 'light') : choice.scheme;
   return lookFor(scheme, scheme === 'dark' ? choice.lookDark : choice.lookLight);
 }
 

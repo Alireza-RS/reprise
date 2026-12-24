@@ -1,4 +1,5 @@
 import type { ComponentType } from 'preact';
+import { OVER_HOME } from '../app/router';
 
 /** Screens added by later parts of the app, by the first word of their address. */
 export const SCREENS: Record<string, ComponentType<{ args: string[] }>> = {};
@@ -10,6 +11,7 @@ export function registerScreen(name: string, component: ComponentType<{ args: st
 /** The screens the app's frame always has, whatever parts have been added. */
 const CORE_SCREENS = [
   '',
+  ...OVER_HOME,
   'session',
   'setup',
   'songs',

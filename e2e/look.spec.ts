@@ -57,7 +57,7 @@ test('a new learner gets the Folio look, and can choose another that stays chose
   await page.goto('./#/settings/look');
   const choices = page.locator('.theme-choice');
   await expect(choices).toHaveCount(7);
-  await expect(page.getByTestId('lookMode-follow')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('scheme-follow')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('look-folio')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('look-nocturne')).toHaveAttribute('aria-checked', 'true');
   // Every sample is drawn in its own look, so what is tapped is what is shown.
@@ -102,7 +102,7 @@ test('a new learner gets the Folio look, and can choose another that stays chose
   await expect(page.getByTestId('look-charcoal')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('look-nocturne')).toHaveAttribute('aria-checked', 'false');
   expect(await drawn(page)).toMatchObject(FOLIO);
-  await page.getByTestId('lookMode-dark').click();
+  await page.getByTestId('scheme-dark').click();
   await expect
     .poll(() => drawn(page))
     .toMatchObject({ ...CHARCOAL, bar: '#1c1c1c', scheme: 'dark' });
@@ -114,7 +114,7 @@ test('a new learner gets the Folio look, and can choose another that stays chose
   // The choice is in the practice record, not only in the page.
   await expect
     .poll(() => keptSettings(page))
-    .toMatchObject({ lookMode: 'dark', lookDark: 'charcoal' });
+    .toMatchObject({ scheme: 'dark', lookDark: 'charcoal' });
 
   // It holds on every screen and after the page is opened again.
   await page.goto('./#/songs');
@@ -133,6 +133,94 @@ test('a new learner gets the Folio look, and can choose another that stays chose
   expect(await shapeOf(page, 'body')).toMatchObject({ face: 'DM Mono' });
   expect(await shapeOf(page, '[data-testid="rows-look"]')).toMatchObject({ corner: '0px' });
   expect(errors).toEqual([]);
+});
+
+test('one button in the corner of every page changes between light and dark, and the choice stays', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openFresh(page);
+  const button = page.getByTestId('flip-scheme');
+
+  // On every kind of page: one of it, at the right edge of the page's column, on the first screen, big enough for a finger.
+  for (const [width, height] of [
+    [1280, 720],
+    [360, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const path of [
+      '',
+      'songs',
+      'song/small-waltz',
+      'setup',
+      'settings',
+      'settings/look',
+      'roadmap',
+      'about',
+      'time',
+      'listen',
+      'why',
+      'why/octave',
+      'practise/keys.treble.60',
+      'practise/song.small-waltz.time.0-4',
+      'session',
+    ]) {
+      await page.goto(`./#/${path}`);
+      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      await expect(button, path).toHaveCount(1);
+      const place = await button.evaluate((el) => {
+        const main = document.querySelector('main')!;
+        const box = el.getBoundingClientRect();
+        const edge =
+          main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight);
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        return {
+          fromTheEdge: Math.abs(edge - box.right),
+          bottom: box.bottom,
+          size: Math.min(box.width, box.height),
+          free: el.contains(document.elementFromPoint(x, y)),
+        };
+      });
+      const where = `${path || 'the board'} at ${width}`;
+      expect(place.fromTheEdge, where).toBeLessThanOrEqual(1);
+      expect(place.bottom, where).toBeLessThanOrEqual(170);
+      expect(place.size, where).toBeGreaterThanOrEqual(38);
+      expect(place.free, where).toBe(true);
+    }
+  }
+
+  // It says what it does, does it at once, and is remembered.
+  await page.goto('./#/songs');
+  await expect.poll(() => drawn(page)).toMatchObject(FOLIO);
+  await expect(button).toHaveAccessibleName('Switch to dark');
+  await button.click();
+  await expect.poll(() => drawn(page)).toMatchObject(NOCTURNE);
+  await expect(button).toHaveAccessibleName('Switch to light');
+  await expect(page.getByTestId('songs')).toBeVisible();
+  await expect.poll(async () => (await keptSettings(page)).scheme).toBe('dark');
+  await page.reload();
+  await expect.poll(() => drawn(page)).toMatchObject(NOCTURNE);
+  await page.goto('./#/settings/look');
+  await expect(page.getByTestId('scheme-dark')).toHaveAttribute('aria-checked', 'true');
+
+  // Back to what the device has: from then on it follows the device again.
+  await button.click();
+  await expect.poll(() => drawn(page)).toMatchObject(FOLIO);
+  await expect(page.getByTestId('scheme-follow')).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(async () => (await keptSettings(page)).scheme).toBe('follow');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => drawn(page)).toMatchObject(NOCTURNE);
+
+  // In the dark it turns the light on, and keeps the looks that were chosen for each.
+  await choose(page, { lookLight: 'paper' });
+  await button.click();
+  await expect.poll(() => drawn(page)).toMatchObject(PAPER);
+  await expect.poll(async () => (await keptSettings(page)).scheme).toBe('light');
+  // By the keyboard as well.
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => drawn(page)).toMatchObject(NOCTURNE);
 });
 
 test('the look is on the page before the app itself has started, whichever way it was chosen', async ({
@@ -177,8 +265,8 @@ test('the look comes back with the record after the browser’s storage is empti
 }) => {
   await installFolder(page);
   await openFresh(page);
-  await wear(page, 'ember');
-  expect(await drawn(page)).toMatchObject(EMBER);
+  await choose(page, { lookLight: 'paper', lookDark: 'ember', scheme: 'dark' });
+  await expect.poll(() => drawn(page)).toMatchObject(EMBER);
   await page.goto('./#/settings/record');
   await page.getByTestId('folder-choose').click();
   await expect(page.getByTestId('folder-status')).toContainText('Kept in the folder “Reprise”');
@@ -188,7 +276,7 @@ test('the look comes back with the record after the browser’s storage is empti
         (await folderRecord(page))?.docs.find((d) => d.kind === 'settings' && d.id === 'prefs')
           ?.data,
     )
-    .toMatchObject({ lookMode: 'dark', lookDark: 'ember' });
+    .toMatchObject({ lookLight: 'paper', lookDark: 'ember' });
 
   await emptyBrowserStorage(page);
   await page.goto('./#/');
@@ -197,10 +285,13 @@ test('the look comes back with the record after the browser’s storage is empti
   // Nothing is left in the browser, so the app is back to the look it starts with.
   expect(await drawn(page)).toMatchObject(FOLIO);
 
+  // The looks are the learner's, so they come back with the record, one for the light and one for the dark.
   await page.getByTestId('folder-restore').click();
   await expect(page.getByTestId('folder-home')).toHaveAttribute('data-state', 'on');
-  await expect.poll(async () => (await drawn(page)).look).toBe('ember');
-  expect(await drawn(page)).toMatchObject(EMBER);
+  await expect.poll(() => drawn(page)).toMatchObject(PAPER);
+  // "Always dark" was said of the device, and this could be another one: it follows light and dark again.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => drawn(page)).toMatchObject(EMBER);
 });
 
 test('a record from an earlier version keeps a look that was picked, follows light and dark otherwise, and loses nothing else', async ({
@@ -266,11 +357,11 @@ test('a record from an earlier version keeps a look that was picked, follows lig
   await page.emulateMedia({ colorScheme: 'light' });
   await asBefore({ look: 'ember' }, ['reprise.look', 'ember']);
   expect(await opened()).toMatchObject(EMBER);
-  await expect(page.getByTestId('lookMode-dark')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('scheme-dark')).toHaveAttribute('aria-checked', 'true');
   // And the next choice counts from here on, also after the app is opened again.
-  await page.getByTestId('lookMode-light').click();
+  await page.getByTestId('scheme-light').click();
   await expect.poll(() => drawn(page)).toMatchObject(FOLIO);
-  await expect.poll(() => keptSettings(page)).toMatchObject({ lookMode: 'light' });
+  await expect.poll(() => keptSettings(page)).toMatchObject({ scheme: 'light' });
   expect(await opened()).toMatchObject(FOLIO);
 });
 
@@ -367,6 +458,9 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
     // One page of every kind, and every kind of drill.
     for (const path of [
       '',
+      'today',
+      'week',
+      'stuck',
       'songs',
       'song/small-waltz',
       'song/two-hands',
@@ -398,7 +492,7 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
             if (getComputedStyle(up).overflowX !== 'visible') return true;
           return false;
         };
-        for (const el of document.querySelectorAll('main *')) {
+        for (const el of document.querySelectorAll('main *, .sheet, .sheet *')) {
           const box = el.getBoundingClientRect();
           if (box.width === 0 || el.closest('svg')) continue;
           if ((box.right > edge + 1 || box.left < -1) && !scrolls(el))

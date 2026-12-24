@@ -39,3 +39,6 @@
   /* On a phone Obsidian's own bar floats over the bottom of the tab. */
   padding-bottom: var(--view-bottom-spacing, 0px);
 }
+.sheet-over {
+  padding-bottom: var(--view-bottom-spacing, 0px);
+}

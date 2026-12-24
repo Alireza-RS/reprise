@@ -35,8 +35,8 @@ import { TEMPO_MAX, TEMPO_MIN, clampTempo } from '../../engine/time/tempo';
 import { taps } from '../../input/hub';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, KIND_WORDS } from './parts';
-import { Title } from '../../ui/Title';
 import { rem } from '../../ui/rem';
+import { PageTop } from '../../ui/PageTop';
 
 const METRO_KEY = 'reprise.metronome';
 
@@ -116,7 +116,7 @@ function Metronome() {
   };
 
   return (
-    <section class="card" data-testid="metronome" data-running={running ? 'yes' : 'no'}>
+    <section class="card metronome" data-testid="metronome" data-running={running ? 'yes' : 'no'}>
       <h2>Metronome</h2>
       <div class="metro">
         <button
@@ -683,12 +683,7 @@ export function TimeScreen() {
   const model = learner();
   return (
     <main class="page" data-testid="time">
-      <div class="topbar">
-        <a class="back" href={href('roadmap')} aria-label="Back">
-          ←
-        </a>
-        <Title text="Time" />
-      </div>
+      <PageTop title="Time" label="Play" tone="slate" />
       <p>
         A tune is notes in the right order <em>and</em> at the right moments. This page is for the
         moments: a steady click to play against, rhythms to tap, and your songs played in time.{' '}

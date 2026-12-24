@@ -39,7 +39,7 @@ async function loadPrefs(): Promise<Prefs> {
   const device = (await store.getDoc<Partial<Prefs>>('device', store.deviceId)) ?? {};
   return usable({
     ...DEFAULT_PREFS,
-    ...partOf(broughtUpToDate(shared), false),
+    ...broughtUpToDate(partOf(shared, false)),
     ...partOf(device, true),
   });
 }

@@ -11,7 +11,7 @@ import { keyLabel } from '../../engine/listen/tonic';
 import { pitchClassName } from '../../engine/music/notes';
 import { TICKS_PER_QUARTER, parseScore } from '../../engine/score/score';
 import { dice } from '../../engine/random';
-import type { Scheduler } from '../../engine/schedule/scheduler';
+import { waitOf, type Scheduler } from '../../engine/schedule/scheduler';
 import { chanceOf, fitTaste, shareRight } from '../../engine/taste/logistic';
 import { Choice, FIGURE_WIDTH, Figure, Play, Readout, Slider, line, useStage } from './kit';
 
@@ -308,16 +308,14 @@ export function forecast(
   scheduler: Scheduler,
   reviews: number,
 ): { recallAfter: (days: number) => number; nextIn: number } {
-  const start = new Date(2026, 0, 1, 10).getTime();
-  const at = (day: number) => new Date(start + day * 86_400_000);
+  const at = (day: number) => new Date(Date.UTC(2026, 0, 1 + day));
   let card = scheduler.newCard(at(0));
   let last = 0;
   let next = 0;
   for (let i = 0; i < reviews; i += 1) {
     last = next;
     card = scheduler.review(card, 3, at(last));
-    do next += 1;
-    while (!scheduler.isDue(card, at(next)));
+    next = last + waitOf(card);
   }
   return { recallAfter: (days) => scheduler.recall(card, at(last + days)), nextIn: next - last };
 }

@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
+import { scrollToTop } from '../app/host';
 import { catalog } from '../app/state';
 import { lessonById } from '../content/lessons';
 import type { SkillDef } from '../engine/skills/types';
@@ -6,7 +7,6 @@ import { ResultShown } from './common';
 import { DRILLS } from './registry';
 import type { DrillResult } from './types';
 import { InShort } from '../ui/lesson/Text';
-import { rem } from '../ui/rem';
 
 /** Runs one drill for one skill, with its "why" a tap away. */
 export function DrillHost(props: {
@@ -27,10 +27,12 @@ export function DrillHost(props: {
   const lesson = lessonById(def.why);
   // A lesson that is about to be read opens with its own title.
   const titled = def.drill !== 'why' || (!props.fresh && !props.inShort);
+  // Whatever the one before it was scrolled to, a drill is met from its beginning.
+  useLayoutEffect(scrollToTop, []);
   void catalog.value;
   return (
     <section data-testid="drill" data-skill={def.id} data-drill={def.drill}>
-      <div class="row spread" style={{ marginBottom: rem(0.6) }}>
+      <div class="drill-top">
         <span class="small muted">
           {[props.label, titled ? def.title : undefined].filter(Boolean).join(': ')}
         </span>

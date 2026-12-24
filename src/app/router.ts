@@ -4,7 +4,7 @@
 // so there the current screen is simply remembered.
 
 import { signal } from '@preact/signals';
-import { HOST, navigated, scrollToTop } from './host';
+import { goBack, HOST, navigated, scrollToTop } from './host';
 
 export interface Route {
   /** First part of the path: "" for home, "song", "setup" ... */
@@ -35,6 +35,22 @@ export function parse(hash: string): Route {
   return { name: MOVED[name] ?? name, args: parts.slice(1) };
 }
 
+/** Pages that open over the home page, which stays where it is beneath them. */
+export const OVER_HOME: readonly string[] = ['today', 'week', 'stuck'];
+
+const atHome = (r: Route) => r.name === '' || OVER_HOME.includes(r.name);
+
+/** Whether what is open over the home page was opened from there, so that going back closes it. */
+let openedFromHome = false;
+
+/** Shows a route, from its top unless it only opens or closes something over the page that is there. */
+function arrive(next: Route): void {
+  const stays = atHome(route.value) && atHome(next);
+  openedFromHome = route.value.name === '' && OVER_HOME.includes(next.name);
+  route.value = next;
+  if (!stays) scrollToTop();
+}
+
 /** The path of a route, without the leading "#/". */
 export function pathOf(r: Route): string {
   return [r.name, ...r.args].filter(Boolean).map(encodeURIComponent).join('/');
@@ -56,8 +72,7 @@ export const route = signal<Route>(parse(ownAddress ? location.hash : ''));
 if (ownAddress) {
   window.addEventListener('hashchange', () => {
     showNewAddress();
-    route.value = parse(location.hash);
-    scrollToTop();
+    arrive(parse(location.hash));
   });
 }
 
@@ -68,8 +83,7 @@ if (ownAddress) {
 export function show(path: string): void {
   const next = parse(path);
   if (pathOf(next) === pathOf(route.value)) return;
-  route.value = next;
-  scrollToTop();
+  arrive(next);
 }
 
 export function go(path: string): void {
@@ -77,13 +91,17 @@ export function go(path: string): void {
   if (!ownAddress) {
     const next = parse(target);
     const moved = pathOf(next) !== pathOf(route.value);
-    route.value = next;
-    scrollToTop();
+    arrive(next);
     if (moved) navigated(pathOf(next));
     return;
   }
   if (location.hash === target) route.value = parse(target);
   else location.hash = target;
+}
+
+/** Closes what is open over the home page. The back button then leads away from the home page and does not open it again. */
+export function closeOverHome(): void {
+  if (!openedFromHome || !goBack()) go('');
 }
 
 export function href(path: string): string {

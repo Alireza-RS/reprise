@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { playSequence, type Sequence } from '../audio/engine';
 import { go, href } from '../app/router';
-import { catalog, learner, prefs, removeSong, savePrefs } from '../app/state';
+import { catalog, learner, now, prefs, removeSong, savePrefs } from '../app/state';
 import { hasDrill } from '../drills/registry';
+import { songProgress } from '../engine/progress';
 import { chunkLabel } from '../engine/score/chunks';
 import { wholeTune } from '../engine/score/excerpt';
 import { performVoice, ticksToSeconds } from '../engine/score/score';
+import { currentSong } from '../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { Notation } from '../ui/Notation';
+import { Gauge } from './board/parts';
 import { isBuilt } from './registry';
-import { Title } from '../ui/Title';
+import { PageTop } from '../ui/PageTop';
 
 function Status(props: { skill: string }) {
   const model = learner();
@@ -41,7 +44,9 @@ export function SongScreen(props: { songId: string }) {
   const model = learner();
   const performed = performVoice(song.score, 0);
   const cut = wholeTune(song.score);
-  const isSessionSong = prefs.value.songId === song.id;
+  const chosen = prefs.value.songId === song.id;
+  const isSessionSong = currentSong(model, catalog.value, prefs.value.songId) === song.id;
+  const { parts, notes, time, fresh } = songProgress(model, catalog.value, song.id, now())!;
   const root = model.get(`song.${song.id}.notes.${song.plan.rootId}`);
   const milestone = root?.knownAt ? new Date(root.knownAt + 30 * 86_400_000) : null;
 
@@ -73,12 +78,7 @@ export function SongScreen(props: { songId: string }) {
 
   return (
     <main class="page" data-testid="song">
-      <div class="topbar">
-        <a class="back" href={href('songs')} aria-label="Back to the songs">
-          ←
-        </a>
-        <Title text={song.title} />
-      </div>
+      <PageTop title={song.title} label="Song" tone="rust" back="songs" backTo="Songs" />
       <p class="muted small">
         {song.purpose ? `${song.purpose} ` : ''}
         {song.source}. {song.score.meter.num}/{song.score.meter.den},{' '}
@@ -108,13 +108,31 @@ export function SongScreen(props: { songId: string }) {
               Work on this in my sessions
             </button>
           )}
-          {isSessionSong && (
+          {chosen && (
             <button type="button" class="quiet" onClick={() => void savePrefs({ songId: null })}>
               Let the app choose again
             </button>
           )}
         </div>
       </div>
+
+      <section class="card" data-testid="song-stands">
+        <h2>How it stands</h2>
+        <div class="gauges">
+          <Gauge name="Note by note" says={`${notes} of ${parts} parts`} share={notes / parts} />
+          <Gauge name="In time" says={`${time} of ${parts} parts`} share={time / parts} />
+          <Gauge
+            name="Fresh in memory"
+            says={fresh === null ? 'nothing learned yet' : `${Math.round(fresh * 100)}%`}
+            share={fresh ?? 0}
+          />
+        </div>
+        <p class="small muted">
+          What you have learned of it is fresh just after you have played it, half gone when it is
+          time to bring it back, and empty when it has waited twice as long as it should. Playing it
+          fills it up again, and each time it then empties more slowly.
+        </p>
+      </section>
 
       <section class="card">
         <h2>Practise a part</h2>

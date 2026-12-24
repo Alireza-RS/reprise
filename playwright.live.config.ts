@@ -5,6 +5,10 @@ import { defineConfig, devices } from '@playwright/test';
 const url = process.env.REPRISE_LIVE_URL;
 if (!url) throw new Error('Set REPRISE_LIVE_URL to the address of the published app.');
 
+// One clock for the tests and for the program they drive, wherever they run:
+// one that changes in spring and autumn, which a server's clock never does.
+process.env.TZ = 'Europe/London';
+
 export default defineConfig({
   testDir: './e2e-live',
   timeout: 240_000,

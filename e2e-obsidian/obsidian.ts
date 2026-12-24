@@ -328,11 +328,11 @@ export class Obsidian {
   }
 
   /** Closes Obsidian the way its owner does: the window goes, and it finishes what it was saving. */
-  async quit(): Promise<void> {
+  async quit(close = () => this.page.evaluate(() => window.close())): Promise<void> {
     const child = this.child;
     if (!child) return;
     const ended = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-    await this.page.evaluate(() => window.close()).catch(() => undefined);
+    await close().catch(() => undefined);
     const timer = setTimeout(() => this.signal('SIGKILL'), 10_000);
     await ended;
     clearTimeout(timer);

@@ -244,6 +244,8 @@ export function saveSoon(): void {
 
 /** Leaving: do not sit on a change that is waiting for its pause to end. Resolves when it is in the folder. */
 export async function flushFolder(): Promise<void> {
+  // An answer given a moment ago may still be on its way into this device's own storage.
+  await store.settled();
   if (timer !== undefined) void saveToFolder();
   await queue;
 }
@@ -267,6 +269,7 @@ function listen(): void {
 
 /** Finishes the saving that is under way and ends it for good: the app is being taken away. */
 export async function endVault(): Promise<void> {
+  await store.settled();
   stopListening?.();
   await flushFolder();
   window.clearTimeout(timer);

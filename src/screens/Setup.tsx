@@ -14,7 +14,7 @@ import {
   startMidi,
 } from '../midi/midi';
 import { Keyboard } from '../ui/Keyboard';
-import { Title } from '../ui/Title';
+import { PageTop } from '../ui/PageTop';
 
 const SOURCE_NAME = {
   midi: 'the cable',
@@ -85,12 +85,7 @@ export function SetupScreen() {
 
   return (
     <main class="page" data-testid="setup">
-      <div class="topbar">
-        <a class="back" href={href('')} aria-label="Back to the start">
-          ←
-        </a>
-        <Title text="Set-up check" />
-      </div>
+      <PageTop title="Set-up check" label="The app itself" />
       <p>
         Each panel shows live proof that the app can hear one way of playing. You need only one of
         them to work. The cable is the most dependable, the microphone works with any instrument,

@@ -266,13 +266,13 @@ const looks: Check = {
     await page.emulateMedia({ colorScheme: 'light' });
     await expect.poll(() => look(page)).toBe('paper');
     // From here on it stays dark, whatever is around it.
-    await choose(page, { lookMode: 'dark' });
+    await choose(page, { scheme: 'dark' });
     expect(await look(page)).toBe('ember');
     await expect(page.getByTestId('row-lookLight')).toHaveCount(0);
     await page.reload();
     await expect(page.getByTestId('settings')).toBeVisible();
     expect(await look(page)).toBe('ember');
-    await choose(page, { lookMode: 'light' });
+    await choose(page, { scheme: 'light' });
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForTimeout(100);
     expect(await look(page)).toBe('paper');
@@ -292,7 +292,7 @@ const DOES: Record<OnThePage, Check> = {
   keyLetters: names,
   textSize: sizes,
   notationSize: sizes,
-  lookMode: looks,
+  scheme: looks,
   lookLight: looks,
   lookDark: looks,
 

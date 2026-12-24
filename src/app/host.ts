@@ -46,6 +46,8 @@ interface Setup {
   captureWorklet: () => string;
   /** Called when the app has moved to another screen. */
   onNavigate: ((path: string) => void) | null;
+  /** Does what the host's own back button does. False where that cannot be done. */
+  goBack: () => boolean;
   /** Whether the app is the thing the learner is working in, and so may answer the computer's keys. */
   hasTheKeys: () => boolean;
   /** Whether what surrounds the app is dark. */
@@ -65,6 +67,10 @@ const setup: Setup = {
   place: null,
   captureWorklet: () => new URL('./worklets/capture.js', document.baseURI).href,
   onNavigate: null,
+  goBack: () => {
+    history.back();
+    return true;
+  },
   hasTheKeys: () => true,
   isDark: () => window.matchMedia('(prefers-color-scheme: dark)').matches,
   saveText: null,
@@ -92,21 +98,43 @@ export function viewWindow(): Window {
 
 /** Shows the top of a screen that has just been opened. */
 export function scrollToTop(): void {
-  if (setup.root) setup.root.scrollTop = 0;
-  else window.scrollTo(0, 0);
+  const top = () => (setup.root ?? window).scrollTo(0, 0);
+  top();
+  // A smooth scroll that was still under way on the screen before may have one more step to make.
+  viewWindow().requestAnimationFrame(top);
+}
+
+/** How far the screen would have to move for something on it to begin near the top edge. */
+function fromTheTop(element: HTMLElement): number {
+  const edge = setup.root ? setup.root.getBoundingClientRect().top : 0;
+  return element.getBoundingClientRect().top - edge - 12;
+}
+
+function scrollOnBy(top: number): void {
+  const view = viewWindow();
+  const calm =
+    appRoot().dataset.calm === 'yes' || view.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (setup.root ?? view).scrollBy({ top, behavior: calm ? 'auto' : 'smooth' });
 }
 
 /** Scrolls so that something which has just appeared on a screen begins near its top. */
 export function bringToTop(element: HTMLElement): void {
-  const box = setup.root;
-  const edge = box ? box.getBoundingClientRect().top : 0;
-  const view = viewWindow();
-  const calm =
-    appRoot().dataset.calm === 'yes' || view.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  (box ?? view).scrollBy({
-    top: element.getBoundingClientRect().top - edge - 12,
-    behavior: calm ? 'auto' : 'smooth',
-  });
+  scrollOnBy(fromTheTop(element));
+}
+
+/**
+ * Scrolls something into the room above a dock that is held at the bottom of
+ * the screen, if the dock hides any of it or its beginning is out of sight.
+ * Never so far that the dock itself would move: a finger may be on it.
+ */
+export function showAbove(element: HTMLElement, dock: HTMLElement): void {
+  const held = dock.getBoundingClientRect();
+  dock.style.position = 'static';
+  const room = dock.getBoundingClientRect().bottom - held.bottom;
+  dock.style.position = '';
+  const wanted = fromTheTop(element);
+  const seen = wanted >= -12 && element.getBoundingClientRect().bottom <= held.top;
+  if (!seen && room > 0) scrollOnBy(Math.min(wanted, room));
 }
 
 export function databaseName(): string | undefined {
@@ -128,6 +156,10 @@ export function captureWorkletUrl(): string {
 
 export function navigated(path: string): void {
   setup.onNavigate?.(path);
+}
+
+export function goBack(): boolean {
+  return setup.goBack();
 }
 
 export function opening(): Setup['opening'] {

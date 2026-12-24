@@ -770,7 +770,7 @@ test('through the microphone: notes are timed from their start, the click is ign
   expect((await report(page)).hits).toBe(0);
   await page.getByTestId('next').click();
 
-  // Wait mode with "Hear it first": the app's own notes come back through the microphone and are not taken for the learner's.
+  // Wait mode with "Hear it": the app's own notes come back through the microphone and are not taken for the learner's.
   await page.goto('./#/practise/song.stepping-stones.notes.1-2');
   const wait = page.getByTestId('drill-wait-chunk');
   await expect(wait).toHaveAttribute('data-index', '0');

@@ -448,12 +448,12 @@ export const GROUPS: readonly Group[] = [
     name: 'Look',
     rows: [
       {
-        key: 'lookMode',
+        key: 'scheme',
         name: 'Light or dark',
         text:
           HOST === 'obsidian'
-            ? 'The app can be light when Obsidian is light and dark when it is dark, or always the same.'
-            : 'The app can be light when this device is light and dark when it is dark, or always the same.',
+            ? 'The app can be light when Obsidian is light and dark when it is dark, or always the same. The button in the corner of every page flips it. Kept for this device.'
+            : 'The app can be light when this device is light and dark when it is dark, or always the same. The button in the corner of every page flips it. Kept for this device.',
         control: {
           kind: 'choice',
           options: [
@@ -468,14 +468,14 @@ export const GROUPS: readonly Group[] = [
         name: 'When it is light',
         text: 'Each is shown in its own colours and type.',
         control: { kind: 'look', scheme: 'light' },
-        when: (all) => all.lookMode !== 'dark',
+        when: (all) => all.scheme !== 'dark',
       },
       {
         key: 'lookDark',
         name: 'When it is dark',
         text: 'Each is shown in its own colours and type.',
         control: { kind: 'look', scheme: 'dark' },
-        when: (all) => all.lookMode !== 'light',
+        when: (all) => all.scheme !== 'light',
       },
       {
         key: 'textSize',
@@ -499,8 +499,8 @@ export const GROUPS: readonly Group[] = [
           LOOKS.some(
             (look) =>
               look.family === 'folio' &&
-              ((all.lookMode !== 'dark' && look.id === all.lookLight) ||
-                (all.lookMode !== 'light' && look.id === all.lookDark)),
+              ((all.scheme !== 'dark' && look.id === all.lookLight) ||
+                (all.scheme !== 'light' && look.id === all.lookDark)),
           ),
       },
       {

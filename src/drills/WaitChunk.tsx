@@ -13,6 +13,7 @@ import {
 import type { Song } from '../engine/songs/library';
 import { WaitRun } from '../engine/session/waitrun';
 import { notes } from '../input/hub';
+import { Dock } from '../ui/Dock';
 import { Keyboard } from '../ui/Keyboard';
 import { Notation } from '../ui/Notation';
 import { Outcome } from './common';
@@ -204,29 +205,31 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
           done={chars(done)}
           current={finished ? [] : chars(targets.slice(marker, marker + 1))}
           label={`${def.title}. Note ${Math.min(index + 1, targets.length)} of ${targets.length}.`}
-          follow={cold}
+          follow
         />
       </div>
-      <div class="row">
-        {!cold && (
-          <button type="button" onClick={listen} disabled={!!finished} data-testid="listen">
-            Hear it first
-          </button>
-        )}
-        {slip && !finished && (
-          <span class="pill bad" data-testid="slip" role="status">
-            You played {noteName(slip.got)}. This note is {noteName(slip.expected)}.
-          </span>
-        )}
-      </div>
-      <Keyboard
-        low={range.low}
-        high={range.high}
-        hints={prefs.value.keyLetters}
-        names={prefs.value.keyNames}
-        missed={slip && !finished ? slip.got : null}
-        computerKeys={!finished}
-      />
+      <Dock playing={index > 0 && !finished}>
+        <div class="row">
+          {!cold && (
+            <button type="button" onClick={listen} disabled={!!finished} data-testid="listen">
+              Hear it
+            </button>
+          )}
+          {slip && !finished && (
+            <span class="pill bad" data-testid="slip" role="status">
+              That was {noteName(slip.got)}, not {noteName(slip.expected)}.
+            </span>
+          )}
+        </div>
+        <Keyboard
+          low={range.low}
+          high={range.high}
+          hints={prefs.value.keyLetters}
+          names={prefs.value.keyNames}
+          missed={slip && !finished ? slip.got : null}
+          computerKeys={!finished}
+        />
+      </Dock>
       {finished && (
         <Outcome result={finished} onNext={() => onDone(finished)}>
           {finished.wrong === 0 ? (

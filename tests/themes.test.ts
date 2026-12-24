@@ -16,7 +16,7 @@ import {
 // cannot be added with a name missing.
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const css = read('../src/styles/base.css');
+const css = read('../src/styles/base.css') + read('../src/styles/board.css');
 const fontsCss = read('../src/styles/fonts.css');
 /** What surrounds the app: the page it has to itself, or its box in a tab of Obsidian. */
 const aroundCss = { page: read('../src/styles/page.css'), box: read('../src/styles/box.css') };
@@ -117,21 +117,21 @@ describe('the looks', () => {
     expect(lookOf('paper').id).toBe('paper');
   });
 
-  const choices: LookChoice[] = (['follow', 'light', 'dark'] as const).flatMap((lookMode) =>
+  const choices: LookChoice[] = (['follow', 'light', 'dark'] as const).flatMap((scheme) =>
     ['folio', 'daylight'].flatMap((lookLight) =>
-      ['nocturne', 'ember'].map((lookDark) => ({ lookMode, lookLight, lookDark })),
+      ['nocturne', 'ember'].map((lookDark) => ({ scheme, lookLight, lookDark })),
     ),
   );
 
   it('are worn by the learner’s choice, and by what is around the app only when that was asked for', () => {
     const { lookLight, lookDark } = { lookLight: 'daylight', lookDark: 'ember' };
-    const worn = (lookMode: LookChoice['lookMode']) =>
-      [false, true].map((dark) => lookToWear({ lookMode, lookLight, lookDark }, dark).id);
+    const worn = (scheme: LookChoice['scheme']) =>
+      [false, true].map((dark) => lookToWear({ scheme, lookLight, lookDark }, dark).id);
     expect(worn('follow')).toEqual(['daylight', 'ember']);
     expect(worn('light')).toEqual(['daylight', 'daylight']);
     expect(worn('dark')).toEqual(['ember', 'ember']);
     // A dark look can never be worn as the light one, whatever a changed file says.
-    const mixed = { lookMode: 'follow', lookLight: 'ember', lookDark: 'gone' } as const;
+    const mixed = { scheme: 'follow', lookLight: 'ember', lookDark: 'gone' } as const;
     expect([false, true].map((dark) => lookToWear(mixed, dark).id)).toEqual([
       LOOK_FOR.light,
       LOOK_FOR.dark,
@@ -189,9 +189,12 @@ describe('the looks', () => {
   it('uses no name that the looks do not define', () => {
     const defined = new Set(Object.keys(looks.get(LOOK_FOR.light)!));
     const used = new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]!));
-    // The one measure that a part of the page sets for itself: the margin a lesson's numbers stand in.
-    expect([...used].filter((name) => !defined.has(name))).toEqual(['--gutter']);
-    expect(css).toMatch(/\.lesson \{[^}]*--gutter:/);
+    // What a part of the page sets for itself: the margin a lesson's numbers stand in, the colours of a card.
+    const own = new Set([...css.matchAll(/^\s+(--[a-z0-9-]+):/gm)].map((m) => m[1]!));
+    const rest = [...used].filter((name) => !defined.has(name) && !own.has(name));
+    // And one that Obsidian sets on a phone. Everywhere else the rule falls back on nothing.
+    expect(rest).toEqual(['--view-bottom-spacing']);
+    expect(css.match(/var\(--view-bottom-spacing(?!, 0px\))/g)).toBeNull();
   });
 
   it('tells the browser whether each look is dark or light', () => {
@@ -281,6 +284,52 @@ describe('the looks', () => {
       expect(failed).toEqual([]);
     });
   }
+
+  /** The share of the text's own colour in the quieter text of a coloured card, or in the groove of its bars. */
+  const shareOf = (name: 'soft' | 'groove') =>
+    Number(
+      new RegExp(
+        `--card-${name}: color-mix\\(in srgb, var\\(--card-ink\\) (\\d+)%, var\\(--tone\\)\\);`,
+      ).exec(css)![1],
+    ) / 100;
+
+  for (const look of LOOKS) {
+    it(`keeps the cards of the home page readable in ${look.name}`, () => {
+      const c = (name: string) => colour(look.id, name);
+      const cards: [string, string, string, string][] = [
+        // The card, its colour, the text on it, what fills its bars.
+        ['today', c('main'), c('main-ink'), c('main-gilt')],
+        ['song', c('rust'), c('tone-ink'), c('tone-ink')],
+        ['memory', c('sage'), c('tone-ink'), c('tone-ink')],
+        ['time', c('slate'), c('tone-ink'), c('tone-ink')],
+      ];
+      const failed = cards
+        .flatMap(([card, tone, ink, fill]): [string, string, string, number][] => {
+          const groove = mix(ink, shareOf('groove'), tone);
+          return [
+            [`${card}: text`, ink, tone, 7],
+            [`${card}: quieter text`, mix(ink, shareOf('soft'), tone), tone, 4.5],
+            [`${card}: a bar beside its groove`, fill, groove, 3],
+            [`${card}: a bar beside the card`, fill, tone, 3],
+            [`${card}: the card on the page`, tone, c('paper'), 1.3],
+          ];
+        })
+        .map(([what, a, b, least]) => ({ what, ratio: contrast(a, b), least }))
+        .filter((check) => check.ratio < check.least)
+        .map((check) => `${check.what}: ${check.ratio.toFixed(2)} (needs ${check.least})`);
+      expect(failed).toEqual([]);
+    });
+  }
+
+  it('draws the arrow of the main button in the colour of the word beside it', () => {
+    // In gold it stood out on the dark button of a light look and was lost on the light button of a dark one.
+    expect(css).toMatch(/button\.big::after \{[^}]*background: currentColor;/);
+    const rules = [...css.matchAll(/([^{}]*button\.big::after[^{}]*)\{([^}]*)\}/g)];
+    expect(rules.length).toBe(2);
+    expect(rules.filter((rule) => /(^|\s)(color|opacity)\s*:/.test(rule[2]!))).toEqual([]);
+    // The second one is for a device that sets all colours itself.
+    expect(rules[1]![2]).toContain('ButtonText');
+  });
 
   it('draws the mark on a filled black key in the page colour, which is what was measured', () => {
     const rule = /\.keys \.black\.mark::before,\s*\.keys \.black\.miss::before \{([^}]*)\}/.exec(

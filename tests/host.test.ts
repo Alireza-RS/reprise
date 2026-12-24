@@ -157,9 +157,24 @@ describe('the address inside another program', () => {
     const host = await import('../src/app/host');
     const router = await import('../src/app/router');
     const told: string[] = [];
-    const root = { scrollTop: 0 } as HTMLElement;
-    host.configureHost({ root, onNavigate: (path) => told.push(path) });
-    return { router, told, root };
+    // The box the app is drawn in, in a window that draws its next frame when it is told to.
+    const frames: (() => void)[] = [];
+    const root = {
+      scrollTop: 0,
+      scrollTo: (_across: number, down: number) => void (root.scrollTop = down),
+      ownerDocument: {
+        defaultView: { requestAnimationFrame: (draw: () => void) => frames.push(draw) },
+      },
+    } as unknown as HTMLElement;
+    const nextFrame = () => frames.splice(0).forEach((draw) => draw());
+    // The program's own back button: how often it was asked for, and whether it can go back at all.
+    const back = { asked: 0, works: true };
+    const goBack = () => {
+      back.asked += 1;
+      return back.works;
+    };
+    host.configureHost({ root, onNavigate: (path) => told.push(path), goBack });
+    return { router, told, root, nextFrame, back };
   }
   afterEach(() => {
     vi.doUnmock('../src/app/host');
@@ -176,6 +191,46 @@ describe('the address inside another program', () => {
     router.go('/roadmap');
     router.go('');
     expect(told).toEqual(['song/twinkle', 'roadmap', '']);
+  });
+
+  it('is at the top of a new screen even when the one before was still scrolling', async () => {
+    const { router, root, nextFrame } = await routerInside();
+    router.go('settings');
+    router.go('songs');
+    // One more step of the scrolling that was under way, after the new screen has come.
+    root.scrollTop = 37;
+    nextFrame();
+    expect(root.scrollTop).toBe(0);
+    // From then on the scrolling is the learner's.
+    root.scrollTop = 200;
+    nextFrame();
+    expect(root.scrollTop).toBe(200);
+  });
+
+  it('opens and closes a sheet over the home page without moving that page', async () => {
+    const { router, told, root, nextFrame, back } = await routerInside();
+    root.scrollTop = 400;
+    router.go('week');
+    nextFrame();
+    expect(root.scrollTop).toBe(400);
+    // Opened from the home page it closes by the program's own way back, which then shows the home page.
+    router.closeOverHome();
+    expect([back.asked, told]).toEqual([1, ['week']]);
+    router.show('');
+    nextFrame();
+    expect(root.scrollTop).toBe(400);
+    // Where the program has no way back, closing is a move like any other.
+    back.works = false;
+    router.go('stuck');
+    router.closeOverHome();
+    expect([back.asked, told]).toEqual([2, ['week', 'stuck', '']]);
+    expect(router.pathOf(router.route.value)).toBe('');
+    // Reached from another page: the way back would lead there, and not to the board.
+    router.go('songs');
+    router.go('today');
+    router.closeOverHome();
+    expect(back.asked).toBe(2);
+    expect(told.slice(3)).toEqual(['songs', 'today', '']);
   });
 
   it('is not told of a move it asked for itself, which would send it in circles', async () => {

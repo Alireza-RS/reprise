@@ -36,6 +36,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:zones
       - run: npm run build
       - name: Install the test browser
         run: npx playwright install --with-deps chromium

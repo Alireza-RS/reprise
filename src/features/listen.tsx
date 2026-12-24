@@ -28,8 +28,8 @@ import { songSlug, vinylKey, type PackVinylTrack } from '../engine/songs/library
 import { notes } from '../input/hub';
 import { registerScreen } from '../screens/registry';
 import { Keyboard } from '../ui/Keyboard';
-import { Title } from '../ui/Title';
 import { rem } from '../ui/rem';
+import { PageTop } from '../ui/PageTop';
 
 const SURENESS = ['a coin toss', 'leaning', 'fairly sure', 'sure', 'certain'] as const;
 
@@ -81,12 +81,7 @@ function ListenIndex() {
 
   return (
     <main class="page" data-testid="listen">
-      <div class="topbar">
-        <a class="back" href={href('roadmap')} aria-label="Back">
-          ←
-        </a>
-        <Title text="Listening lab" />
-      </div>
+      <PageTop title="Listening lab" label="Listen" tone="rust" />
       <p>
         Put a record on, or a track on another device, and press Start as the song begins. Fifteen
         seconds in, the app asks for your gut verdict; at the end it asks again. In between you can
@@ -406,12 +401,13 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
 
   return (
     <main class="page" data-testid="listen-track" data-phase={phase}>
-      <div class="topbar">
-        <a class="back" href={href('listen')} aria-label="Back to the Listening lab">
-          ←
-        </a>
-        <Title text={info.title} />
-      </div>
+      <PageTop
+        title={info.title}
+        label="A song to judge"
+        tone="rust"
+        back="listen"
+        backTo="Listening lab"
+      />
       <p class="muted small">
         {info.artist}
         {info.record

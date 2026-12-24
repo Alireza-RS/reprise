@@ -6,6 +6,10 @@ const PORT = 4173;
 const BASE_PATH = '/reprise/';
 const executablePath = process.env.REPRISE_CHROME || undefined;
 
+// One clock for the tests and for the program they drive, wherever they run:
+// one that changes in spring and autumn, which a server's clock never does.
+process.env.TZ = 'Europe/London';
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,

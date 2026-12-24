@@ -8,8 +8,9 @@ import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
 import { heavyDay } from '../engine/session/planner';
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
+import { AREA_LABEL } from '../engine/skills/types';
 import { isBuilt } from './registry';
-import { Title } from '../ui/Title';
+import { PageTop, type Tone } from '../ui/PageTop';
 
 /** One skill, practised on its own from anywhere in the app. */
 export function PractiseScreen(props: { skillId: string }) {
@@ -24,10 +25,12 @@ export function PractiseScreen(props: { skillId: string }) {
       wasNew &&
       heavyDay({ learner: learner(), catalog: catalog.value, now: now(), can: sessionCan }),
   );
-  const back =
-    def?.area === 'song'
-      ? href(`song/${String(def.params.songId)}`)
-      : href(isBuilt('skills') ? 'skills' : 'roadmap');
+  // Back to the page this kind of practice is started from.
+  const [back, backTo, tone] = ((): [string, string, Tone] => {
+    if (def?.area === 'song') return [`song/${String(def.params.songId)}`, 'Song', 'rust'];
+    if (def?.area === 'rhythm') return ['time', 'Time', 'slate'];
+    return isBuilt('skills') ? ['skills', 'What I know', 'sage'] : ['', 'Home', 'gilt'];
+  })();
 
   if (!def || !hasDrill(def.drill)) {
     return (
@@ -49,12 +52,13 @@ export function PractiseScreen(props: { skillId: string }) {
 
   return (
     <main class="page" data-testid="practise">
-      <div class="topbar">
-        <a class="back" href={back} aria-label="Back">
-          ←
-        </a>
-        <Title text="Practise" />
-      </div>
+      <PageTop
+        title="Practise"
+        label={AREA_LABEL[def.area]}
+        tone={tone}
+        back={back}
+        backTo={backTo}
+      />
       {heavy && (
         <p class="note-box" data-testid="heavy-note">
           A lot is due today already. Starting something new adds to it. Carry on if you want to; it
@@ -91,7 +95,7 @@ export function PractiseScreen(props: { skillId: string }) {
             >
               Again
             </button>
-            <a class="button" href={back}>
+            <a class="button" href={href(back)}>
               Back
             </a>
             <a class="button" href={href(`why/${def.why}`)}>

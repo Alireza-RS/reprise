@@ -121,7 +121,7 @@ const WIDEN_ORDER = [
  * so reviewing it separately would be repetition: bars 1 to 2 are inside
  * bars 1 to 4, and playing in time includes playing the right notes.
  */
-function covered(def: SkillDef, learner: Learner, catalog: Catalog): boolean {
+export function covered(def: SkillDef, learner: Learner, catalog: Catalog): boolean {
   if (def.area !== 'song') return false;
   return catalog.dependents(def.id).some((id) => {
     const s = learner.get(id);
@@ -137,9 +137,7 @@ export function currentSong(
 ): string | null {
   const songs = catalog.allSongs();
   const done = (path: SongPath | null) =>
-    !!path &&
-    path.steps.length > 0 &&
-    path.steps.every((s) => learner.known(s.notes) || s.chunk.duplicateOf !== null);
+    !!path && path.steps.length > 0 && path.steps.every((s) => learner.known(s.notes));
   if (preferred && catalog.song(preferred)) return preferred;
   const mine = songs.filter((s) => s.origin === 'mine' && s.instrument !== 'guitar');
   const builtIn = songs.filter(

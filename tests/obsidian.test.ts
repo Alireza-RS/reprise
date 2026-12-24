@@ -187,7 +187,10 @@ describe('the app’s stylesheet, fitted to a tab', () => {
   });
 
   it('leaves no measure of the page behind in the real stylesheet', () => {
-    const css = fitToBox(read('../src/styles/base.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = fitToBox(read('../src/styles/base.css') + read('../src/styles/board.css')).replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
     expect(css).toContain('calc(');
     expect(css.match(/[\d.]+(rem|d?vh|d?vw|vmin|vmax)\b/g)).toBeNull();
     // Rules for the page itself would find nothing to act on inside the box.

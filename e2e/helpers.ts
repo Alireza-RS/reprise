@@ -58,6 +58,38 @@ export async function travelDays(page: Page, days: number): Promise<void> {
 }
 
 /**
+ * Puts a practice log written by hand into the browser's storage, sets the
+ * page's calendar to a moment, and opens the app again. Needs installClock.
+ */
+export async function withLog(
+  page: Page,
+  events: readonly StoredEvent[],
+  now: Date,
+  database = DATABASE,
+): Promise<void> {
+  await page.evaluate(
+    ({ list, name, offset }) =>
+      new Promise<void>((resolve, reject) => {
+        localStorage.setItem('test.clockOffsetMs', String(offset));
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const work = open.result.transaction('events', 'readwrite');
+          for (const event of list) work.objectStore('events').put(event);
+          work.onerror = () => reject(work.error);
+          work.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    { list: [...events], name: database, offset: now.getTime() - Date.now() },
+  );
+  await page.reload();
+  await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+}
+
+/**
  * Runs a preparation in the page: before anything else on its next load, or
  * at once in a page that cannot be loaded again, such as Obsidian's window.
  */
@@ -635,7 +667,7 @@ export async function choose(page: Page, some: Partial<Prefs>): Promise<void> {
 export async function wear(page: Page, look: string): Promise<void> {
   const { scheme } = lookOf(look);
   await choose(page, {
-    lookMode: scheme,
+    scheme: scheme,
     ...(scheme === 'dark' ? { lookDark: look } : { lookLight: look }),
   });
   await expect(page.locator('html')).toHaveAttribute('data-theme', look);

@@ -82,6 +82,8 @@ export class Store {
   private readonly now: () => number;
   private readonly newId: () => string;
   private listeners = new Set<Listener>();
+  /** The changes that are on their way into storage. */
+  private underWay = new Set<Promise<unknown>>();
   private device = '';
 
   constructor(db: RepriseDb, options: StoreOptions = {}) {
@@ -116,10 +118,24 @@ export class Store {
     for (const listener of this.listeners) listener(change);
   }
 
+  /** Makes a change, and keeps it in mind until it is stored and whoever listens has been told. */
+  private change<T>(work: () => Promise<T>): Promise<T> {
+    const change = work();
+    this.underWay.add(change);
+    const over = () => void this.underWay.delete(change);
+    change.then(over, over);
+    return change;
+  }
+
+  /** Resolves when every change made until now is stored, or has failed. */
+  async settled(): Promise<void> {
+    await Promise.allSettled(this.underWay);
+  }
+
   // ---- the event log -------------------------------------------------------
 
   /** Appends one event to the log. */
-  async append(type: string, data: unknown, at?: number): Promise<EventRecord> {
+  append(type: string, data: unknown, at?: number): Promise<EventRecord> {
     const record: EventRecord = {
       id: this.newId(),
       deviceId: this.device,
@@ -127,9 +143,11 @@ export class Store {
       type,
       data,
     };
-    await this.db.events.add(record);
-    this.emit({ events: [record] });
-    return record;
+    return this.change(async () => {
+      await this.db.events.add(record);
+      this.emit({ events: [record] });
+      return record;
+    });
   }
 
   /** The whole log in time order (ties broken by id, so the order is the same everywhere). */
@@ -144,7 +162,7 @@ export class Store {
 
   // ---- docs ----------------------------------------------------------------
 
-  async putDoc<T>(kind: string, id: string, data: T, updatedAt?: number): Promise<DocRecord> {
+  putDoc<T>(kind: string, id: string, data: T, updatedAt?: number): Promise<DocRecord> {
     const record: DocRecord = {
       key: `${kind}:${id}`,
       kind,
@@ -153,9 +171,11 @@ export class Store {
       deviceId: this.device,
       data,
     };
-    await this.db.docs.put(record);
-    this.emit({ docs: true });
-    return record;
+    return this.change(async () => {
+      await this.db.docs.put(record);
+      this.emit({ docs: true });
+      return record;
+    });
   }
 
   async getDoc<T>(kind: string, id: string): Promise<T | undefined> {
@@ -172,23 +192,25 @@ export class Store {
       .map((r) => ({ id: r.id, data: r.data as T, updatedAt: r.updatedAt }));
   }
 
-  async deleteDoc(kind: string, id: string): Promise<void> {
+  deleteDoc(kind: string, id: string): Promise<void> {
     const key = `${kind}:${id}`;
-    const existing = await this.db.docs.get(key);
-    if (!existing) return;
-    await this.db.docs.put({
-      ...existing,
-      deleted: true,
-      data: null,
-      updatedAt: this.now(),
-      deviceId: this.device,
+    return this.change(async () => {
+      const existing = await this.db.docs.get(key);
+      if (!existing) return;
+      await this.db.docs.put({
+        ...existing,
+        deleted: true,
+        data: null,
+        updatedAt: this.now(),
+        deviceId: this.device,
+      });
+      this.emit({ docs: true });
     });
-    this.emit({ docs: true });
   }
 
   // ---- recordings ----------------------------------------------------------
 
-  async putBlob(kind: string, blob: Blob, meta?: unknown, id?: string): Promise<BlobRecord> {
+  putBlob(kind: string, blob: Blob, meta?: unknown, id?: string): Promise<BlobRecord> {
     const record: BlobRecord = {
       id: id ?? this.newId(),
       kind,
@@ -197,9 +219,11 @@ export class Store {
       blob,
       meta,
     };
-    await this.db.blobs.put(record);
-    this.emit({ docs: true });
-    return record;
+    return this.change(async () => {
+      await this.db.blobs.put(record);
+      this.emit({ docs: true });
+      return record;
+    });
   }
 
   async getBlob(id: string): Promise<BlobRecord | undefined> {
@@ -232,18 +256,20 @@ export class Store {
     this.emit({ docs: true });
   }
 
-  async deleteBlob(id: string): Promise<void> {
-    await this.db.blobs.delete(id);
-    // The note stays in the record, so that neither a backup nor another device brings the recording back.
-    await this.db.docs.put({
-      key: `${GONE_KIND}:${id}`,
-      kind: GONE_KIND,
-      id,
-      updatedAt: this.now(),
-      deviceId: this.device,
-      data: { at: this.now() },
+  deleteBlob(id: string): Promise<void> {
+    return this.change(async () => {
+      await this.db.blobs.delete(id);
+      // The note stays in the record, so that neither a backup nor another device brings the recording back.
+      await this.db.docs.put({
+        key: `${GONE_KIND}:${id}`,
+        kind: GONE_KIND,
+        id,
+        updatedAt: this.now(),
+        deviceId: this.device,
+        data: { at: this.now() },
+      });
+      this.emit({ docs: true });
     });
-    this.emit({ docs: true });
   }
 
   // ---- backup --------------------------------------------------------------
