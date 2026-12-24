@@ -35,6 +35,16 @@ describe('the report on the libraries', () => {
     expect(kindOf(bytes('Hello'))).toBe('something else, 1 KB');
   });
 
+  it('says who is asking, because MusicBrainz turns nameless programs away', async () => {
+    let sent = new Headers();
+    await ask({ who: 'Somewhere', url: 'https://example.org' }, 'https://a.example', (_, init) => {
+      sent = new Headers(init?.headers);
+      return Promise.resolve(new Response('MThd'));
+    });
+    expect(sent.get('user-agent')).toMatch(/^Reprise\/\d+\.\d+\.\d+/);
+    expect(sent.get('origin')).toBe('https://a.example');
+  });
+
   it('says whether a web page may read the answer, and goes on when none comes', async () => {
     const question = { who: 'Somewhere', url: 'https://example.org/a.mid' };
     const page = 'https://somebody.github.io';

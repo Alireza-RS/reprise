@@ -1647,7 +1647,7 @@ beside every score; and fifteen seconds are tried against the whole song.
 | Check | Result |
 | --- | --- |
 | Type check | clean |
-| Unit tests | all 1,351 pass, in each of four time zones |
+| Unit tests | all 1,355 pass, in each of four time zones |
 | Browser tests of the web page | all 216 pass |
 | Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 45 pass in each |
 
@@ -1723,6 +1723,13 @@ other as they do on real ones, and somebody whose taste is known.
 - *In a test, not in the app:* the pretend record player started the record late on a busy
   machine, and the app heard the wait as silence at the beginning of the side. The player
   now holds the needle until the record is ready.
+- *On GitHub's slower computer one test ran out of time.* It measures four whole songs in
+  one go, and with four time zones tested at once it needed more than its 20 seconds.
+  Nothing was published until it had been cut into four, and the four runs that share a
+  computer may now take longer over each test.
+- *MusicBrainz turned the check away* that asks every site once with each build, because
+  the script did not say who was asking. It gives the name of the app now. Obsidian and
+  every browser say who they are by themselves; for Obsidian a test makes sure of it.
 
 **The three standing questions**
 

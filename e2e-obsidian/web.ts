@@ -41,6 +41,8 @@ const isObsidians = (url: string) =>
 export class Web {
   /** What is answered, until a test says something else: that there is no such thing. */
   answer: (url: string) => Answer = () => 404;
+  /** How whoever asks the plugin's questions calls itself. */
+  readonly names = new Set<string>();
   private readonly all: string[] = [];
   private server: Server | null = null;
 
@@ -54,6 +56,7 @@ export class Web {
     this.server = createServer(certificate(), (request, response) => {
       const url = decodeURIComponent(`https://${request.headers.host}${request.url}`);
       this.all.push(url);
+      if (!isObsidians(url)) this.names.add(request.headers['user-agent'] ?? '');
       const it = isObsidians(url) ? 404 : this.answer(url);
       if (it === 'silence') return void request.socket.destroy();
       response.statusCode = typeof it === 'number' ? it : 200;

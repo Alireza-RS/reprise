@@ -106,16 +106,17 @@ describe('what makes no difference', () => {
     expect(soft.brightness / plain.brightness).toBeCloseTo(1, 1);
   });
 
-  it('how many samples a second the sound comes with: a hundred slices are a second for all of them', () => {
-    for (const rate of [16_000, 24_000, 44_100, 48_000]) {
+  it.each([16_000, 24_000, 44_100, 48_000])(
+    'how many samples a second the sound comes with: a hundred slices are a second at %i of them, too',
+    (rate) => {
       const told = { bpm: 96, drums: 'beat', meter: 4, through: 'file', sharp: 0 } as const;
       const meter = meterOf(record(madeUp(7, told), 40, rate, 7), 4096, rate);
       // The last slice lies wholly in what was heard, and the crackle is looked for a little ahead, so a tenth of a second is missing at the end.
-      expect(40 - meter.seconds, `${rate}`).toBeGreaterThan(0);
-      expect(40 - meter.seconds, `${rate}`).toBeLessThan(0.12);
-      expect(Math.abs(meter.read()!.tempo!.bpm - 96), `${rate}`).toBeLessThan(0.1);
-    }
-  });
+      expect(40 - meter.seconds).toBeGreaterThan(0);
+      expect(40 - meter.seconds).toBeLessThan(0.12);
+      expect(Math.abs(meter.read()!.tempo!.bpm - 96)).toBeLessThan(0.1);
+    },
+  );
 
   it('the rumble of a turntable, which lies below every note', () => {
     let power = 0;

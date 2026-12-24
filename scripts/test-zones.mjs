@@ -12,13 +12,18 @@ const ZONES = ['Europe/London', 'America/New_York', 'Pacific/Auckland', 'Asia/Te
 
 const vitest = fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url));
 
+/** A test may take three times as long as usual here, in ms: four runs share one computer. */
+const PATIENCE = 60_000;
+
 const runs = ZONES.map(
   (zone) =>
     new Promise((resolve) => {
       let said = '';
-      const run = spawn(process.execPath, [vitest, 'run', '--reporter=dot'], {
-        env: { ...process.env, TZ: zone },
-      });
+      const run = spawn(
+        process.execPath,
+        [vitest, 'run', '--reporter=dot', `--testTimeout=${PATIENCE}`],
+        { env: { ...process.env, TZ: zone } },
+      );
       run.stdout.on('data', (part) => (said += part));
       run.stderr.on('data', (part) => (said += part));
       run.on('close', (code) => {

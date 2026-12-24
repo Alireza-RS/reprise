@@ -32,6 +32,17 @@ export interface Result extends Question {
 
 const PATIENCE = 20_000;
 
+const { version } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as { version: string };
+
+/**
+ * Who is asking. MusicBrainz turns away programs that give no name of their
+ * own, which a script does not do by itself. A browser says what it is, and so
+ * does Obsidian.
+ */
+const NAME = `Reprise/${version}`;
+
 /** What a file is, as far as its first letters tell. Of an answer in JSON: the names of what is in it. */
 export function kindOf(data: Uint8Array): string {
   const text = new TextDecoder().decode(data.subarray(0, 4));
@@ -61,7 +72,7 @@ export async function ask(
   });
   try {
     const answer = await fetchIt(question.url, {
-      headers: { origin },
+      headers: { origin, 'user-agent': NAME },
       signal: AbortSignal.timeout(PATIENCE),
     });
     const allowed = answer.headers.get('access-control-allow-origin');

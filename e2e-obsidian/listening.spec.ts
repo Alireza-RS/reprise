@@ -72,6 +72,8 @@ test('a record is heard and judged in a tab: the numbers lie in the vault, the s
   expect(web.asked).toEqual([
     'https://musicbrainz.org/ws/2/recording?query=recording:"Pretend Harbour" AND artist:"The Lamps"&limit=50&fmt=json',
   ]);
+  // MusicBrainz turns away programs that do not say who they are. Obsidian says it.
+  expect([...web.names]).toEqual([expect.stringMatching(/obsidian\/\d/)]);
   await expect.poll(() => docs('year')).toMatchObject([{ year: 1958 }]);
 
   // All of it is there again after a restart, the sound too.
