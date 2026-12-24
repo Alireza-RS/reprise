@@ -25,6 +25,8 @@ export interface KeyboardProps {
   computerKeys?: boolean;
   /** Make a sound when a key is pressed. Default true, unless the learner wants the keys silent. */
   sound?: boolean;
+  /** Only to show what the keys look like: they sound, but nothing is told that they were played. */
+  forShow?: boolean;
 }
 
 const WHITE_ROW = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'"];
@@ -47,11 +49,6 @@ export function computerKeyMap(low: number, high: number): Map<string, number> {
   return map;
 }
 
-function press(midi: number, source: 'screen' | 'keys', t: number, sound: boolean): void {
-  if (sound) playNote(midi, { dur: 0.5 });
-  notes.emit({ midi, t, source, velocity: 80 });
-}
-
 /** Piano keys on the screen. They also answer to the computer keyboard: A S D F G ... for white keys, W E T Y U for black. */
 export function Keyboard(props: KeyboardProps) {
   let low = props.low;
@@ -59,6 +56,10 @@ export function Keyboard(props: KeyboardProps) {
   while (!isNatural(low)) low -= 1;
   while (!isNatural(high)) high += 1;
   const sound = props.sound !== false && prefs.value.keySound;
+  const press = (midi: number, source: 'screen' | 'keys', t: number) => {
+    if (sound) playNote(midi, { dur: 0.5 });
+    if (!props.forShow) notes.emit({ midi, t, source, velocity: 80 });
+  };
   const named = (midi: number) =>
     props.labels || props.names === 'all' || (props.names === 'c' && pitchClass(midi) === 0);
   const [down, setDown] = useState<number | null>(null);
@@ -74,7 +75,7 @@ export function Keyboard(props: KeyboardProps) {
       event.preventDefault();
       setDown(midi);
       window.setTimeout(() => setDown((d) => (d === midi ? null : d)), 150);
-      press(midi, 'keys', momentOf(event), sound);
+      press(midi, 'keys', momentOf(event));
     });
   }, [low, high, props.computerKeys, sound]);
 
@@ -92,7 +93,7 @@ export function Keyboard(props: KeyboardProps) {
     onPointerDown: (event: PointerEvent) => {
       event.preventDefault();
       setDown(midi);
-      press(midi, 'screen', momentOf(event), sound);
+      press(midi, 'screen', momentOf(event));
     },
     onPointerUp: () => setDown(null),
     onPointerLeave: () => setDown((d) => (d === midi ? null : d)),

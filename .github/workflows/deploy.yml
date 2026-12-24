@@ -80,7 +80,7 @@ jobs:
           mkdir "$RUNNER_TEMP/obsidian"
           tar -xzf "$RUNNER_TEMP/obsidian.tar.gz" -C "$RUNNER_TEMP/obsidian" --strip-components=1
           sudo apt-get update
-          sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libgbm1 libasound2t64
+          sudo apt-get install -y xvfb xdotool libgtk-3-0t64 libnss3 libgbm1 libasound2t64
       - name: End-to-end tests inside Obsidian
         run: npm run e2e:obsidian
         env:

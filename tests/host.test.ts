@@ -158,23 +158,48 @@ describe('the address inside another program', () => {
     const router = await import('../src/app/router');
     const told: string[] = [];
     // The box the app is drawn in, in a window that draws its next frame when it is told to.
-    const frames: (() => void)[] = [];
+    const frames = new Map<number, () => void>();
+    const view = Object.assign(new EventTarget(), {
+      requestAnimationFrame(draw: () => void) {
+        frames.set(frames.size + 1, draw);
+        return frames.size;
+      },
+      cancelAnimationFrame: (id: number) => void frames.set(id, () => {}),
+    });
+    /** How far the screen can be scrolled: its length, less what is seen of it at once. */
+    const page = { room: 5000 };
     const root = {
       scrollTop: 0,
-      scrollTo: (_across: number, down: number) => void (root.scrollTop = down),
-      ownerDocument: {
-        defaultView: { requestAnimationFrame: (draw: () => void) => frames.push(draw) },
-      },
+      scrollTo: (_: number, down: number) => void (root.scrollTop = Math.min(down, page.room)),
+      ownerDocument: { defaultView: view },
     } as unknown as HTMLElement;
-    const nextFrame = () => frames.splice(0).forEach((draw) => draw());
-    // The program's own back button: how often it was asked for, and whether it can go back at all.
-    const back = { asked: 0, works: true };
-    const goBack = () => {
-      back.asked += 1;
-      return back.works;
+    const nextFrame = () => {
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach((draw) => draw());
     };
-    host.configureHost({ root, onNavigate: (path) => told.push(path), goBack });
-    return { router, told, root, nextFrame, back };
+    // The program's own history, as Obsidian keeps one for a tab: each step with the trail it was given to keep.
+    const steps = [{ path: '', trail: [] as readonly string[] }];
+    /** The program's back button, or the app asking for the same. */
+    const programBack = () => {
+      steps.pop();
+      const { path, trail } = steps.at(-1)!;
+      router.show(path, trail);
+    };
+    host.configureHost({
+      root,
+      onNavigate(path, trail) {
+        told.push(path);
+        steps.push({ path, trail });
+      },
+      goBack(path) {
+        if (steps.at(-2)?.path !== path) return false;
+        programBack();
+        return true;
+      },
+    });
+    const here = () => router.pathOf(router.route.value);
+    return { router, told, root, page, view, nextFrame, steps, programBack, here };
   }
   afterEach(() => {
     vi.doUnmock('../src/app/host');
@@ -208,29 +233,152 @@ describe('the address inside another program', () => {
   });
 
   it('opens and closes a sheet over the home page without moving that page', async () => {
-    const { router, told, root, nextFrame, back } = await routerInside();
+    const { router, told, root, nextFrame, steps, here } = await routerInside();
     root.scrollTop = 400;
     router.go('week');
     nextFrame();
     expect(root.scrollTop).toBe(400);
     // Opened from the home page it closes by the program's own way back, which then shows the home page.
-    router.closeOverHome();
-    expect([back.asked, told]).toEqual([1, ['week']]);
-    router.show('');
+    router.goBackTo('');
+    expect([here(), told, steps.length]).toEqual(['', ['week'], 1]);
     nextFrame();
     expect(root.scrollTop).toBe(400);
-    // Where the program has no way back, closing is a move like any other.
-    back.works = false;
-    router.go('stuck');
-    router.closeOverHome();
-    expect([back.asked, told]).toEqual([2, ['week', 'stuck', '']]);
-    expect(router.pathOf(router.route.value)).toBe('');
-    // Reached from another page: the way back would lead there, and not to the board.
+    // Reached from another page: the way back would lead there, and not to the home page.
     router.go('songs');
     router.go('today');
-    router.closeOverHome();
-    expect(back.asked).toBe(2);
-    expect(told.slice(3)).toEqual(['songs', 'today', '']);
+    router.goBackTo('');
+    expect(here()).toBe('');
+    expect(told.slice(1)).toEqual(['songs', 'today', '']);
+  });
+
+  it('knows the pages gone through, and goes back over them one at a time or home in one', async () => {
+    const { router, told, root, nextFrame, steps, here } = await routerInside();
+    root.scrollTop = 250;
+    for (const page of ['songs', 'song/waltz', 'practise/waltz.1', 'why/beat']) router.go(page);
+    expect(router.trail.value).toEqual(['', 'songs', 'song/waltz', 'practise/waltz.1']);
+    router.goBackTo('practise/waltz.1');
+    expect([here(), router.trail.value]).toEqual(['practise/waltz.1', ['', 'songs', 'song/waltz']]);
+    // The step was taken back, not made anew: nothing leads into the lesson again.
+    expect(steps.map((step) => step.path)).toEqual(['', 'songs', 'song/waltz', 'practise/waltz.1']);
+    router.goBackTo('song/waltz');
+    // Two steps in one, to a page further back, are not a step the program can take back, so it is a new one. It still leads back.
+    router.go('practise/waltz.1');
+    router.goBackTo('songs');
+    expect([here(), router.trail.value, told.at(-1)]).toEqual(['songs', [''], 'songs']);
+    // Home from anywhere, and then nothing is left of the way there. The home page is shown from its top.
+    router.go('song/waltz');
+    root.scrollTop = 300;
+    router.goBackTo('');
+    nextFrame();
+    expect([here(), router.trail.value, root.scrollTop]).toEqual(['', [], 0]);
+  });
+
+  it('leads one step back to where the learner came from, also from a page they had been to before', async () => {
+    const { router, root, nextFrame, here } = await routerInside();
+    // From the second lesson a link leads to the first again, to look something up.
+    for (const page of ['why', 'why/octave', 'why/fifth']) router.go(page);
+    root.scrollTop = 700;
+    router.go('why/octave');
+    expect(root.scrollTop).toBe(0);
+    expect(router.trail.value).toEqual(['', 'why', 'why/octave', 'why/fifth']);
+    router.goBackTo('why/fifth');
+    nextFrame();
+    expect([here(), root.scrollTop]).toEqual(['why/fifth', 700]);
+    // And so on, back over every step in turn.
+    const gone = [];
+    while (router.trail.value.length > 0) {
+      router.goBackTo(router.trail.value.at(-1)!);
+      gone.push(here());
+    }
+    expect(gone).toEqual(['why/octave', 'why', '']);
+    // The same where the program has no such steps, as in a tab that it has put back: the last time counts, not the first.
+    router.show('time', ['', 'why/octave', 'why', 'why/octave']);
+    router.goBackTo('why/octave');
+    expect([here(), router.trail.value]).toEqual(['why/octave', ['', 'why/octave', 'why']]);
+  });
+
+  it('finds the trail again when the program itself goes back, and when a tab is opened where it was', async () => {
+    const { router, programBack, here } = await routerInside();
+    for (const page of ['roadmap', 'about', '', 'songs', 'song/waltz']) router.go(page);
+    programBack();
+    programBack();
+    expect([here(), router.trail.value]).toEqual(['', []]);
+    // Beyond the home page lie the pages from before it, with the trail they had.
+    programBack();
+    expect([here(), router.trail.value]).toEqual(['about', ['', 'roadmap']]);
+    expect(router.show('song/waltz', ['', 'stuck'])).toEqual(['', 'stuck']);
+    expect(router.show('song/waltz', ['', 'songs'])).toEqual(['', 'songs']);
+    // What an earlier version kept, or nothing at all: then it is a step like any other.
+    expect(router.show('time', undefined)).toEqual(['', 'songs', 'song/waltz']);
+    expect(router.show('about', [7, null])).toEqual(['', 'songs', 'song/waltz', 'time']);
+  });
+
+  it('leads back to a page that was never gone through without making a step on of it', async () => {
+    const { router, here } = await routerInside();
+    // Opened at a song by its address: nothing is known of how the learner came there.
+    router.show('song/waltz', []);
+    router.goBackTo('songs');
+    expect([here(), router.trail.value]).toEqual(['songs', []]);
+  });
+
+  it('shows a page that is gone back to where it was left, as soon as it is long enough', async () => {
+    const { router, root, page, view, nextFrame } = await routerInside();
+    router.go('songs');
+    root.scrollTop = 900;
+    router.go('song/waltz');
+    expect(root.scrollTop).toBe(0);
+    root.scrollTop = 120;
+    // At first there is only a little of it to be seen.
+    page.room = 300;
+    router.goBackTo('songs');
+    nextFrame();
+    expect(root.scrollTop).toBe(300);
+    page.room = 5000;
+    nextFrame();
+    expect(root.scrollTop).toBe(900);
+    // When it has come to rest, or the learner does something, it is theirs to scroll.
+    for (let i = 0; i < 8; i += 1) nextFrame();
+    root.scrollTop = 40;
+    nextFrame();
+    expect(root.scrollTop).toBe(40);
+    router.go('song/waltz');
+    router.goBackTo('songs');
+    view.dispatchEvent(new Event('wheel'));
+    root.scrollTop = 11;
+    nextFrame();
+    expect(root.scrollTop).toBe(11);
+    // On the way back to one page the learner is off to another: that one is shown from its top.
+    router.go('song/waltz');
+    root.scrollTop = 50;
+    router.goBackTo('songs');
+    router.go('about');
+    for (let i = 0; i < 3; i += 1) nextFrame();
+    expect(root.scrollTop).toBe(0);
+  });
+
+  it('always ends at the page the learner came from, and never at the page itself or a session that is over', async () => {
+    const { trailTo } = await import('../src/app/router');
+    const pages = ['', 'session', 'songs', 'song/a', 'song/b', 'why', 'why/beat', 'stuck', 'time'];
+    let seed = 7;
+    const roll = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    let [here, trail]: [string, readonly string[]] = ['', []];
+    for (let i = 0; i < 4000; i += 1) {
+      const next = pages[roll(pages.length)]!;
+      if (next === here) continue;
+      const before = trail;
+      trail = trailTo(next, here, before);
+      expect(trail).not.toContain('session');
+      expect(trail.at(-1)).not.toBe(next);
+      expect(trail.lastIndexOf('')).toBeLessThanOrEqual(0);
+      if (next === '') expect(trail).toEqual([]);
+      else if (before.length < 49) expect(trail[0]).toBe('');
+      if (next !== '' && here !== 'session') expect(trail.at(-1)).toBe(here);
+      here = next;
+    }
+    // Of a way that never comes home again, the last part is remembered.
+    trail = [];
+    for (let i = 0; i < 200; i += 1) trail = trailTo(`why/${i + 1}`, `why/${i}`, trail);
+    expect([trail.length, trail[0], trail.at(-1)]).toEqual([50, 'why/150', 'why/199']);
   });
 
   it('is not told of a move it asked for itself, which would send it in circles', async () => {

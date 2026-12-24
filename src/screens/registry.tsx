@@ -1,26 +1,48 @@
 import type { ComponentType } from 'preact';
-import { OVER_HOME } from '../app/router';
+import { parse } from '../app/router';
+
+/**
+ * What a button that leads to a page says: a word or two. Where a part of the
+ * app has a page that lists things and a page for each of them, both.
+ */
+type Called = string | readonly [list: string, one: string];
 
 /** Screens added by later parts of the app, by the first word of their address. */
 export const SCREENS: Record<string, ComponentType<{ args: string[] }>> = {};
 
-export function registerScreen(name: string, component: ComponentType<{ args: string[] }>): void {
+/** The screens the app's frame always has, whatever parts have been added, and what each is called. */
+const CALLED: Record<string, Called> = {
+  '': 'Home',
+  today: 'Today',
+  week: 'This week',
+  stuck: 'Memory',
+  session: 'Session',
+  setup: 'Set-up check',
+  songs: 'Songs',
+  song: 'Song',
+  practise: 'Practise',
+  settings: 'Settings',
+  roadmap: 'Roadmap',
+  why: ['Lessons', 'Lesson'],
+};
+
+const CORE_SCREENS = Object.keys(CALLED);
+
+export function registerScreen(
+  name: string,
+  called: Called,
+  component: ComponentType<{ args: string[] }>,
+): void {
   SCREENS[name] = component;
+  CALLED[name] = called;
 }
 
-/** The screens the app's frame always has, whatever parts have been added. */
-const CORE_SCREENS = [
-  '',
-  ...OVER_HOME,
-  'session',
-  'setup',
-  'songs',
-  'song',
-  'practise',
-  'settings',
-  'roadmap',
-  'why',
-];
+/** The name of a page, for a button that leads to it. */
+export function nameOfPage(path: string): string {
+  const { name, args } = parse(path);
+  const called = CALLED[name] ?? 'Back';
+  return typeof called === 'string' ? called : called[args.length > 0 ? 1 : 0];
+}
 
 /**
  * Whether an address leads to a screen that exists in this build. The app is

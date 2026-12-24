@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { startMic } from '../audio/mic';
 import { minutesPhrase, plural, whenPhrase } from '../app/format';
-import { go, href } from '../app/router';
+import { href } from '../app/router';
 import { nextSession, sessionCan } from '../app/plan';
 import {
   askForDurableStorage,
@@ -23,6 +23,7 @@ import { weekOf } from '../engine/skills/learner';
 import type { SkillDef } from '../engine/skills/types';
 import { isBuilt } from './registry';
 import { SchemeButton } from '../ui/SchemeButton';
+import { backTo } from '../ui/PageTop';
 import { Title } from '../ui/Title';
 
 const REASON_LABEL: Record<PlanItem['reason'], string> = {
@@ -360,7 +361,7 @@ function Summary(props: { done: Done[]; read: Read[]; planned: number; startedAt
           You stopped before the first answer, so nothing has changed. The same things will be here
           when you come back.
         </p>
-        <a class="button primary" href={href('')} data-testid="summary-home">
+        <a class="button primary" {...backTo('')} data-testid="summary-home">
           Home
         </a>
       </main>
@@ -377,7 +378,7 @@ function Summary(props: { done: Done[]; read: Read[]; planned: number; startedAt
         </p>
         <p>You can still play anything you like from the song list. Nothing is locked.</p>
         <div class="row">
-          <a class="button primary" href={href('')}>
+          <a class="button primary" {...backTo('')}>
             Home
           </a>
           <a class="button" href={href('songs')}>
@@ -430,9 +431,9 @@ function Summary(props: { done: Done[]; read: Read[]; planned: number; startedAt
         </p>
       </div>
       <div class="row">
-        <button type="button" class="primary" onClick={() => go('')} data-testid="summary-home">
+        <a class="button primary" {...backTo('')} data-testid="summary-home">
           Home
-        </button>
+        </a>
         <a class="button" href={href('songs')}>
           Songs
         </a>

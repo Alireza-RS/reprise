@@ -10,46 +10,20 @@ import {
   lookToWear,
   type LookChoice,
 } from '../src/app/looks';
+import { ADDED_NAMES, faultsIn, pairsOf } from '../src/app/colours';
+import { COLOURS_KEY } from '../src/app/paint';
+import { colourOf, looks, looksCss, paletteOf, readLooks } from './helpers/looks';
 
 // The looks are plain CSS. These tests read that CSS and measure it, so a
 // colour changed by hand cannot quietly make text hard to read, and a look
 // cannot be added with a name missing.
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const css = read('../src/styles/base.css') + read('../src/styles/board.css');
+const css = looksCss;
 const fontsCss = read('../src/styles/fonts.css');
 /** What surrounds the app: the page it has to itself, or its box in a tab of Obsidian. */
 const aroundCss = { page: read('../src/styles/page.css'), box: read('../src/styles/box.css') };
 const indexHtml = read('../index.html');
-
-type Palette = Record<string, string>;
-
-/**
- * Every named value of every look. A look's values are spread over more than
- * one block (its colours in a block of its own, its type and shape in a block
- * shared with its family), so blocks are gathered by the looks they name.
- */
-function readLooks(): Map<string, Palette> {
-  const out = new Map<string, Palette>();
-  const block = /(?:^|\n)((?:\[data-theme='[a-z]+'\],?\s*)+)\{([^{}]*)\}/g;
-  for (const match of css.matchAll(block)) {
-    const ids = [...match[1]!.matchAll(/\[data-theme='([a-z]+)'\]/g)].map((m) => m[1]!);
-    for (const line of match[2]!.split(';')) {
-      const text = line.replace(/\/\*[\s\S]*?\*\//g, '');
-      const colon = text.indexOf(':');
-      if (colon < 0) continue;
-      const name = text.slice(0, colon).trim();
-      const value = text.slice(colon + 1).trim();
-      for (const id of ids) {
-        const palette = out.get(id) ?? {};
-        if (name in palette) throw new Error(`${id} sets ${name} twice`);
-        palette[name] = value;
-        out.set(id, palette);
-      }
-    }
-  }
-  return out;
-}
 
 const channels = (hex: string): number[] => {
   if (!/^#[0-9a-f]{6}$/.test(hex)) throw new Error(`Not a six-figure colour: ${hex}`);
@@ -81,18 +55,6 @@ function mix(a: string, share: number, b: string): string {
         .padStart(2, '0'),
     )
     .join('')}`;
-}
-
-const looks = readLooks();
-
-/** A colour of a look, following "var(--other)" to the colour it stands for. */
-function colour(id: string, name: string, seen: string[] = []): string {
-  const value = looks.get(id)?.[`--${name}`];
-  if (value === undefined) throw new Error(`${id} has no --${name}`);
-  const ref = /^var\(--([a-z-]+)\)$/.exec(value);
-  if (!ref) return value;
-  if (seen.includes(name)) throw new Error(`${id}: --${name} refers to itself`);
-  return colour(id, ref[1]!, [...seen, name]);
 }
 
 describe('the looks', () => {
@@ -151,21 +113,30 @@ describe('the looks', () => {
 
   it('are put on by the first lines of the page just as the app itself would', () => {
     const script = /<script>([\s\S]*?)<\/script>/.exec(indexHtml)![1]!;
+    const colours: Record<string, string> = {};
     /** Runs those lines on a pretend page and says which look it ends up in. */
-    const look = (note: string | null | Error, dark: boolean): string => {
+    const look = (
+      note: string | null | Error,
+      dark: boolean,
+      own: string | null = null,
+    ): string => {
       let worn = '';
+      for (const name of Object.keys(colours)) delete colours[name];
       const localStorage = {
         getItem(key: string) {
-          expect(key).toBe(LOOK_KEY);
+          expect([LOOK_KEY, COLOURS_KEY]).toContain(key);
           if (note instanceof Error) throw note;
-          return note;
+          return key === LOOK_KEY ? note : own;
         },
       };
       const matchMedia = (query: string) => {
         expect(query).toBe('(prefers-color-scheme: dark)');
         return { matches: dark };
       };
-      const root = { setAttribute: (_: string, value: string) => (worn = value) };
+      const root = {
+        setAttribute: (_: string, value: string) => (worn = value),
+        style: { setProperty: (name: string, value: string) => (colours[name] = value) },
+      };
       new Function('localStorage', 'matchMedia', 'document', script)(localStorage, matchMedia, {
         documentElement: root,
       });
@@ -177,6 +148,20 @@ describe('the looks', () => {
       for (const choice of choices)
         expect(look(lookNote(choice), dark)).toBe(lookToWear(choice, dark).id);
     }
+    // With colours of the learner's own on it: those of the look that is worn, and no others.
+    const own = JSON.stringify({
+      folio: { paper: '#ffeedd', 'key-ink': '#010203' },
+      ember: { ink: '#eeeeee' },
+    });
+    expect(look('folio ember', false, own)).toBe('folio');
+    expect(colours).toEqual({ '--paper': '#ffeedd', '--key-ink': '#010203' });
+    expect(look('folio ember', true, own)).toBe('ember');
+    expect(colours).toEqual({ '--ink': '#eeeeee' });
+    expect(look('daylight', false, own)).toBe('daylight');
+    expect(colours).toEqual({});
+    // A note that has been spoiled does no harm.
+    for (const spoiled of ['{', 'null', '7', '{"folio":7}', '""'])
+      expect(look('folio ember', false, spoiled)).toBe('folio');
   });
 
   it('gives every look the same set of named values', () => {
@@ -192,9 +177,22 @@ describe('the looks', () => {
     // What a part of the page sets for itself: the margin a lesson's numbers stand in, the colours of a card.
     const own = new Set([...css.matchAll(/^\s+(--[a-z0-9-]+):/gm)].map((m) => m[1]!));
     const rest = [...used].filter((name) => !defined.has(name) && !own.has(name));
-    // And one that Obsidian sets on a phone. Everywhere else the rule falls back on nothing.
-    expect(rest).toEqual(['--view-bottom-spacing']);
-    expect(css.match(/var\(--view-bottom-spacing(?!, 0px\))/g)).toBeNull();
+    // And some that are set from outside: how far along a slider stands, by the slider; the text of a
+    // card whose colour is the learner's own; and one that Obsidian sets on a phone. Each rule that
+    // uses one has something to fall back on.
+    const added = ADDED_NAMES.map((name) => `--${name}`);
+    expect(rest.sort()).toEqual([...added, '--share', '--view-bottom-spacing'].sort());
+    for (const name of rest)
+      expect(
+        css.match(new RegExp(`var\\(${name}(?!, (0|0px|var\\(--tone-ink\\))\\))`, 'g')),
+      ).toBeNull();
+  });
+
+  it('fills every one of those names from Obsidian where the settings stand among its own', () => {
+    const host = readLooks(read('../src/styles/host.css'));
+    expect([...host.keys()]).toEqual(['host']);
+    const wanted = Object.keys(looks.get(LOOK_FOR.light)!).filter((name) => name.startsWith('--'));
+    expect(Object.keys(host.get('host')!).sort()).toEqual(wanted.sort());
   });
 
   it('tells the browser whether each look is dark or light', () => {
@@ -235,7 +233,7 @@ describe('the looks', () => {
   // for shapes that carry meaning.
   for (const look of LOOKS) {
     it(`keeps text readable in ${look.name}`, () => {
-      const c = (name: string) => colour(look.id, name);
+      const c = (name: string) => colourOf(look.id, name);
       const checks: [string, string, string, number][] = [];
       for (const ground of ['paper', 'card', 'soft']) {
         checks.push([`text on ${ground}`, c('ink'), c(ground), 7]);
@@ -285,6 +283,16 @@ describe('the looks', () => {
     });
   }
 
+  it('has nothing in it that the app itself would call hard to read', () => {
+    // The page on which a learner changes single colours measures them by the same rules (app/colours.ts).
+    for (const look of LOOKS) {
+      const palette = paletteOf(look.id);
+      expect([look.id, faultsIn(palette)]).toEqual([look.id, []]);
+      const tooClose = pairsOf(palette).filter((p) => contrast(p.front, p.ground) < p.least);
+      expect([look.id, tooClose]).toEqual([look.id, []]);
+    }
+  });
+
   /** The share of the text's own colour in the quieter text of a coloured card, or in the groove of its bars. */
   const shareOf = (name: 'soft' | 'groove') =>
     Number(
@@ -295,7 +303,7 @@ describe('the looks', () => {
 
   for (const look of LOOKS) {
     it(`keeps the cards of the home page readable in ${look.name}`, () => {
-      const c = (name: string) => colour(look.id, name);
+      const c = (name: string) => colourOf(look.id, name);
       const cards: [string, string, string, string][] = [
         // The card, its colour, the text on it, what fills its bars.
         ['today', c('main'), c('main-ink'), c('main-gilt')],

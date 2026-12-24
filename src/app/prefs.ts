@@ -8,6 +8,7 @@ import type { Voice } from '../audio/engine';
 import type { SessionShape } from '../engine/session/planner';
 import type { Rules } from '../engine/rules';
 import type { Area } from '../engine/skills/types';
+import type { OwnColours } from './colours';
 import { LOOK_FOR, lookOf } from './looks';
 
 /** How late one input's events arrive on this device, as last measured. */
@@ -101,6 +102,8 @@ export interface Prefs {
   /** The look worn when it is light, and the one when it is dark: ids in app/looks. */
   lookLight: string;
   lookDark: string;
+  /** Colours of the learner's own on top of a look: see app/colours. */
+  colours: OwnColours;
   /** Size of everything written, in per cent. */
   textSize: number;
   /** Size of the notes on the staff, in per cent. */
@@ -181,6 +184,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   scheme: 'follow',
   lookLight: LOOK_FOR.light,
   lookDark: LOOK_FOR.dark,
+  colours: {},
   textSize: 100,
   notationSize: 100,
   grain: true,

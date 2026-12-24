@@ -46,7 +46,6 @@ export function TodayCard(props: { plan: SessionPlan; onStart: () => void }) {
       }
       to="today"
       testId="today-card"
-      hint="for detail"
     >
       <p data-testid="due-line">
         {todayLine(plan)}
@@ -76,14 +75,7 @@ export function SongCard(props: { songId: string | null }) {
   const got = props.songId && songProgress(learner(), catalog.value, props.songId, now());
   if (!got)
     return (
-      <Card
-        tone="rust"
-        label="Your song"
-        title="No song yet"
-        to="songs"
-        testId="song-card"
-        hint="choose"
-      >
+      <Card tone="rust" label="Your song" title="No song yet" to="songs" testId="song-card">
         <p>The sessions work through one song at a time. Choose the one to begin with.</p>
       </Card>
     );
@@ -95,7 +87,6 @@ export function SongCard(props: { songId: string | null }) {
       title={song.title}
       to={`song/${song.id}`}
       testId="song-card"
-      hint="for detail"
     >
       <p>
         {got.next
@@ -135,7 +126,6 @@ export function WeekCard() {
       title={week!.full ? 'A full week' : `${week!.sessions} of ${FULL_WEEK} sessions`}
       to="week"
       testId="week-card"
-      hint="for detail"
     >
       <DayBoxes week={week!} letters />
       {model.skills.size === 0 ? (
@@ -154,14 +144,7 @@ export function WeekCard() {
 export function StuckCard() {
   const rows = areaProgress(learner(), catalog.value);
   return (
-    <Card
-      tone="sage"
-      label="Memory"
-      title="What has stuck"
-      to="stuck"
-      testId="stuck-card"
-      hint="for detail"
-    >
+    <Card tone="sage" label="Memory" title="What has stuck" to="stuck" testId="stuck-card">
       {rows.length === 0 ? (
         <p>Nothing yet. From your first session on, this fills in by itself.</p>
       ) : (
@@ -195,7 +178,6 @@ export function WhyCard() {
       title={next ? next.title : 'Every lesson read'}
       to={next ? `why/${next.id}` : 'why'}
       testId="why-card"
-      hint={begun ? 'read on' : 'open'}
     >
       <p>{next ? next.gist : 'All of them are there to go back to.'}</p>
       <div class="gauges">
@@ -223,7 +205,7 @@ export function TimeCard() {
   const model = learner();
   const known = RHYTHM_SETS.filter((set) => model.known(`rhythm.${set.id}`)).length;
   return (
-    <Card tone="slate" label="Play" title="Time" to="time" testId="time-card" hint="open">
+    <Card tone="slate" label="Play" title="Time" to="time" testId="time-card">
       <p>
         A click to play against, rhythms to tap, and your songs at the speed they are marked at.
       </p>
@@ -242,14 +224,7 @@ export function ListenCard() {
   const verdicts = useDocs<TrackVerdicts>('verdict');
   const sum = summarise((verdicts ?? []).map((doc) => doc.data));
   return (
-    <Card
-      edge="rust"
-      label="Listen"
-      title="Listening lab"
-      to="listen"
-      testId="listen-card"
-      hint="open"
-    >
+    <Card edge="rust" label="Listen" title="Listening lab" to="listen" testId="listen-card">
       <p>
         {sum.judged === 0
           ? 'Judge a song after fifteen seconds and again at its end, and find its tempo and its key by ear.'
@@ -271,7 +246,7 @@ export function ListenCard() {
 export function SongsCard() {
   const mine = songs.value.filter((s) => s.origin === 'mine').length;
   return (
-    <Card size="small" title="Songs" to="songs" testId="songs-card" linkId="link-songs" hint="open">
+    <Card size="small" title="Songs" to="songs" testId="songs-card" linkId="link-songs">
       <p>
         {mine > 0 ? `${mine} of your own, ` : ''}
         {songs.value.length - mine} that come with {APP_NAME}.
@@ -283,14 +258,7 @@ export function SongsCard() {
 export function RoadmapCard() {
   const here = ALL_PLACES.filter((p) => isBuilt(p.path)).length;
   return (
-    <Card
-      size="small"
-      title="Roadmap"
-      to="roadmap"
-      testId="roadmap-card"
-      linkId="link-roadmap"
-      hint="open"
-    >
+    <Card size="small" title="Roadmap" to="roadmap" testId="roadmap-card" linkId="link-roadmap">
       <p>
         {here === ALL_PLACES.length
           ? `All ${here} parts of the app.`

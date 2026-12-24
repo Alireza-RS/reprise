@@ -9,7 +9,7 @@ export function SchemeButton() {
   return (
     <button
       type="button"
-      class="scheme"
+      class="corner scheme"
       aria-label={words}
       title={words}
       onClick={() => void flipScheme()}

@@ -10,7 +10,7 @@ import { heavyDay } from '../engine/session/planner';
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
 import { AREA_LABEL } from '../engine/skills/types';
 import { isBuilt } from './registry';
-import { PageTop, type Tone } from '../ui/PageTop';
+import { backTo, PageTop, stepBack, type Tone } from '../ui/PageTop';
 
 /** One skill, practised on its own from anywhere in the app. */
 export function PractiseScreen(props: { skillId: string }) {
@@ -25,18 +25,18 @@ export function PractiseScreen(props: { skillId: string }) {
       wasNew &&
       heavyDay({ learner: learner(), catalog: catalog.value, now: now(), can: sessionCan }),
   );
-  // Back to the page this kind of practice is started from.
-  const [back, backTo, tone] = ((): [string, string, Tone] => {
-    if (def?.area === 'song') return [`song/${String(def.params.songId)}`, 'Song', 'rust'];
-    if (def?.area === 'rhythm') return ['time', 'Time', 'slate'];
-    return isBuilt('skills') ? ['skills', 'What I know', 'sage'] : ['', 'Home', 'gilt'];
+  // The page this kind of practice belongs to.
+  const [above, tone] = ((): [string, Tone] => {
+    if (def?.area === 'song') return [`song/${String(def.params.songId)}`, 'rust'];
+    if (def?.area === 'rhythm') return ['time', 'slate'];
+    return isBuilt('skills') ? ['skills', 'sage'] : ['', 'gilt'];
   })();
 
   if (!def || !hasDrill(def.drill)) {
     return (
       <main class="page" data-testid="missing-practice">
         <p>This practice does not exist in this build of the app.</p>
-        <a class="button" href={href('')}>
+        <a class="button" {...backTo('')}>
           Home
         </a>
       </main>
@@ -52,13 +52,7 @@ export function PractiseScreen(props: { skillId: string }) {
 
   return (
     <main class="page" data-testid="practise">
-      <PageTop
-        title="Practise"
-        label={AREA_LABEL[def.area]}
-        tone={tone}
-        back={back}
-        backTo={backTo}
-      />
+      <PageTop title="Practise" label={AREA_LABEL[def.area]} tone={tone} above={above} brief />
       {heavy && (
         <p class="note-box" data-testid="heavy-note">
           A lot is due today already. Starting something new adds to it. Carry on if you want to; it
@@ -95,7 +89,7 @@ export function PractiseScreen(props: { skillId: string }) {
             >
               Again
             </button>
-            <a class="button" href={href(back)}>
+            <a class="button" {...backTo(stepBack(above))} data-testid="practise-back">
               Back
             </a>
             <a class="button" href={href(`why/${def.why}`)}>

@@ -1,5 +1,6 @@
-// The app, started inside a tab of Obsidian. Nothing in this file, or in
-// anything it brings in, is run before the learner opens the app.
+// The app, started inside Obsidian: in a tab, and its settings by themselves
+// among Obsidian's own. Nothing in this file, or in anything it brings in, is
+// run before the learner opens one of the two.
 
 import { Platform } from 'obsidian';
 import captureCode from '../../public/worklets/capture.js?raw';
@@ -9,6 +10,7 @@ import baseCss from '../styles/base.css?inline';
 import boardCss from '../styles/board.css?inline';
 import boxCss from '../styles/box.css?inline';
 import fontsCss from '../styles/fonts.css?inline';
+import hostCss from '../styles/host.css?inline';
 import { fitToBox } from './css';
 import { folderInVault } from './folder';
 import type ReprisePlugin from './main';
@@ -17,9 +19,17 @@ import { RepriseView, VIEW_TYPE } from './view';
 
 /** The app while it is open in a view. */
 export interface OpenApp {
-  /** Shows a screen that Obsidian's back or forward button asks for. */
-  show(path: string): void;
+  /** The pages gone through to the screen the app was opened at. */
+  trail: readonly string[];
+  /** Shows a screen that Obsidian's back or forward button asks for, with the trail kept with it. Returns the trail. */
+  show(path: string, trail: unknown): readonly string[];
   close(): void;
+}
+
+/** The steps a tab of Obsidian has gone through, as far as they are looked at here. */
+interface TabHistory {
+  backHistory?: { state?: { type?: string; state?: { path?: string } } }[];
+  back?: () => void;
 }
 
 const FONTS_ID = 'reprise-typefaces';
@@ -101,17 +111,26 @@ function placeIn(plugin: ReprisePlugin, inUse: string): RecordPlace {
   };
 }
 
-let place: RecordPlace | null = null;
-let captureUrl = '';
-/** Tells the host's folder watcher and "quit" about the app, once. */
-let wired = false;
+type Start = typeof import('../app/start');
 
-export async function openApp(
-  plugin: ReprisePlugin,
-  view: RepriseView,
-  into: HTMLElement,
-  path: string,
-): Promise<OpenApp> {
+let captureUrl = '';
+let ready: Promise<Start> | null = null;
+
+/**
+ * Tells the app about this Obsidian and this vault, reads the app's own
+ * modules, and has it told what happens in the vault. Done once, whichever is
+ * opened first: the app itself, or its settings among Obsidian's own.
+ */
+function prepare(plugin: ReprisePlugin): Promise<Start> {
+  ready ??= start(plugin).catch((error) => {
+    // Tried again when it is opened again.
+    ready = null;
+    throw error;
+  });
+  return ready;
+}
+
+async function start(plugin: ReprisePlugin): Promise<Start> {
   if (engineTooOld())
     throw new Error(
       'this copy of Obsidian runs on an engine that is too old. Download the newest installer from obsidian.md and run it over the old one. Your notes and settings stay as they are.',
@@ -119,43 +138,20 @@ export async function openApp(
   const { app } = plugin;
   const { opensIn, folder } = await plugin.remembered();
   let opens = opensIn;
-  const record = (place ??= placeIn(plugin, folder));
-
-  const frame = into.createDiv();
-  frame.style.height = '100%';
-  const shadow = frame.attachShadow({ mode: 'open', ...NO_REGISTRY });
-  const style = document.createElement('style', NO_REGISTRY);
-  style.textContent = fitToBox(`${boxCss}\n${baseCss}\n${boardCss}`);
-  const box = document.createElement('div', NO_REGISTRY);
-  box.className = 'reprise-box';
-  const root = document.createElement('div', NO_REGISTRY);
-  root.className = 'reprise-app';
-  root.dataset.testid = 'reprise-app';
-  box.append(root);
-  shadow.append(style, box);
-  addTypefaces();
-
+  const place = placeIn(plugin, folder);
   captureUrl ||= URL.createObjectURL(new Blob([captureCode], { type: 'text/javascript' }));
   configureHost({
-    root,
     // Every vault on this device shares one storage area, so the database carries the vault's own id.
     database: `reprise-practice-v1-${(app as unknown as { appId?: string }).appId ?? app.vault.getName()}`,
-    place: record,
+    place,
     captureWorklet: () => captureUrl,
-    hasTheKeys: () => app.workspace.getActiveViewOfType(RepriseView) === view,
     isDark: () => document.body.classList.contains('theme-dark'),
-    onNavigate: (to) =>
-      void view.leaf.setViewState({ type: VIEW_TYPE, active: true, state: { path: to } }),
-    goBack() {
-      const { history } = view.leaf as unknown as { history?: { back?: () => void } };
-      if (!history?.back) return false;
-      history.back();
-      return true;
-    },
+    // Until the app has a tab of its own.
+    hasTheKeys: () => false,
     saveText: async (name, text) => {
       const at = `${BACKUPS_DIR}/${name}`;
-      await record.folder.write(at, text);
-      return `${record.folder.name}/${at} in your vault`;
+      await place.folder.write(at, text);
+      return `${place.folder.name}/${at} in your vault`;
     },
     opening: Platform.isDesktop
       ? {
@@ -169,29 +165,79 @@ export async function openApp(
   });
 
   // From here on the app's own modules are read; they find the host already set up.
-  const { mountApp, saveSoon, flushFolder, lastLook, lookAround, show } =
-    await import('../app/start');
+  const code = await import('../app/start');
   await import('./licences');
-  root.dataset.theme = lastLook();
-  show(path);
-  const unmount = mountApp(root);
+  const { saveSoon, flushFolder, lookAround } = code;
+  // A sync program, or the same vault on another device, has written the record: read it in.
+  // A record that has turned up anywhere else may be this one, moved there by hand: that is looked into.
+  const onWritten = (file: { path: string }) => {
+    if (file.path === RECORD_FILE || file.path.endsWith(`/${RECORD_FILE}`)) saveSoon();
+  };
+  plugin.registerEvent(app.vault.on('modify', onWritten));
+  plugin.registerEvent(app.vault.on('create', onWritten));
+  plugin.registerEvent(app.workspace.on('quit', (tasks) => tasks.addPromise(flushFolder())));
+  // Obsidian went from light to dark or back, or took on another theme.
+  plugin.registerEvent(app.workspace.on('css-change', lookAround));
+  return code;
+}
 
+/** A box with styles of its own, into which nothing of Obsidian's reaches and out of which nothing of ours does. */
+function boxIn(
+  into: HTMLElement,
+  css: string,
+  kind = '',
+): { frame: HTMLElement; root: HTMLElement } {
+  const frame = into.createDiv();
+  const shadow = frame.attachShadow({ mode: 'open', ...NO_REGISTRY });
+  const style = document.createElement('style', NO_REGISTRY);
+  style.textContent = fitToBox(css);
+  const box = document.createElement('div', NO_REGISTRY);
+  box.className = `reprise-box ${kind}`.trim();
+  const root = document.createElement('div', NO_REGISTRY);
+  root.className = 'reprise-app';
+  box.append(root);
+  shadow.append(style, box);
+  addTypefaces();
+  return { frame, root };
+}
+
+/** Whether something of Obsidian's lies over the app and has the keyboard to itself: a dialog, or its settings. */
+const isCovered = (root: HTMLElement) =>
+  root.ownerDocument.querySelector('.modal-container') !== null;
+
+export async function openApp(
+  plugin: ReprisePlugin,
+  view: RepriseView,
+  into: HTMLElement,
+  at: { path: string; trail: unknown },
+): Promise<OpenApp> {
+  const { mountApp, show, wearLastLook } = await prepare(plugin);
+  const { workspace } = plugin.app;
+  const { frame, root } = boxIn(into, `${boxCss}\n${baseCss}\n${boardCss}`);
+  frame.style.height = '100%';
+  root.dataset.testid = 'reprise-app';
+  configureHost({
+    root,
+    hasTheKeys: () => workspace.getActiveViewOfType(RepriseView) === view && !isCovered(root),
+    onNavigate: (path, trail) =>
+      void view.leaf.setViewState({ type: VIEW_TYPE, active: true, state: { path, trail } }),
+    goBack(path) {
+      // Obsidian's plugin interface says nothing about a tab's history, so nothing is taken for granted.
+      const { history } = view.leaf as unknown as { history?: TabHistory };
+      const before = history?.backHistory?.at(-1)?.state;
+      if (!history?.back || before?.type !== VIEW_TYPE || (before.state?.path ?? '') !== path)
+        return false;
+      history.back();
+      return true;
+    },
+  });
+  wearLastLook(root);
+  const trail = show(at.path, at.trail);
+  const unmount = mountApp(root);
   // The tab was moved to a window of its own, or back from there.
   view.register(view.containerEl.onWindowMigrated(followKeys));
-  if (!wired) {
-    wired = true;
-    // A sync program, or the same vault on another device, has written the record: read it in.
-    // A record that has turned up anywhere else may be this one, moved there by hand: that is looked into.
-    const onWritten = (file: { path: string }) => {
-      if (file.path === RECORD_FILE || file.path.endsWith(`/${RECORD_FILE}`)) saveSoon();
-    };
-    plugin.registerEvent(app.vault.on('modify', onWritten));
-    plugin.registerEvent(app.vault.on('create', onWritten));
-    plugin.registerEvent(app.workspace.on('quit', (tasks) => tasks.addPromise(flushFolder())));
-    // Obsidian went from light to dark or back, or took on another theme.
-    plugin.registerEvent(app.workspace.on('css-change', lookAround));
-  }
   return {
+    trail,
     show,
     close() {
       unmount();
@@ -200,10 +246,41 @@ export async function openApp(
   };
 }
 
+/** Puts the app's settings into a page of Obsidian's own settings. Returns the function that takes them out again. */
+export async function openSettings(
+  plugin: ReprisePlugin,
+  into: HTMLElement,
+  onLink: (path: string) => void,
+): Promise<() => void> {
+  const { mountSettings } = await prepare(plugin);
+  const css = `${boxCss}\n${baseCss}\n${boardCss}\n${hostCss}`;
+  const { frame, root } = boxIn(into, css, 'among-settings');
+  // To a newer Obsidian all of it is one setting: that is what its Tab key steps to. In an older one
+  // the Tab key is the engine's own, which passes over whatever is in a box that it may not stop at.
+  frame.className = 'setting-item reprise-settings';
+  frame.tabIndex = 0;
+  frame.addEventListener('keydown', (event) => {
+    // It then goes from one setting to the next with letters and arrows, and would take them from
+    // whoever is typing or moving a slider in here. Escape and shortcuts are still its own.
+    const inHere = event.composedPath()[0] !== frame;
+    if (event.ctrlKey || event.metaKey || (inHere ? event.key === 'Escape' : event.key !== 'Tab'))
+      return;
+    event.stopPropagation();
+  });
+  root.dataset.theme = 'host';
+  root.dataset.testid = 'reprise-settings';
+  const unmount = mountSettings(root, onLink);
+  return () => {
+    unmount();
+    frame.remove();
+  };
+}
+
 /** The plugin is being switched off or replaced by a newer one. */
 export async function endApp(): Promise<void> {
+  // At once, and not when the last of the record is written: the newer one may have its own there by then.
+  document.getElementById(FONTS_ID)?.remove();
   const { endApp: end } = await import('../app/start');
   await end();
   URL.revokeObjectURL(captureUrl);
-  document.getElementById(FONTS_ID)?.remove();
 }

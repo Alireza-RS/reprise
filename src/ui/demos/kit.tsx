@@ -4,6 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { audio, click, output } from '../../audio/engine';
+import { RangeInput } from '../RangeInput';
 
 export function Slider(props: {
   label: string;
@@ -16,8 +17,7 @@ export function Slider(props: {
   return (
     <label class="demo-slider">
       <span>{props.label}</span>
-      <input
-        type="range"
+      <RangeInput
         min={props.min}
         max={props.max}
         step={props.step ?? 1}

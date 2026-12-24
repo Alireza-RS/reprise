@@ -2,6 +2,7 @@
 // and closed. It is put into a web page by main.tsx and into a tab of Obsidian
 // by obsidian/app.ts.
 
+import { effect } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { render } from 'preact';
 import { endAudio, restAudio } from '../audio/engine';
@@ -12,24 +13,26 @@ import { PractiseScreen } from '../screens/Practise';
 import { SCREENS } from '../screens/registry';
 import { ALL_PLACES, RoadmapScreen } from '../screens/Roadmap';
 import { SessionScreen } from '../screens/Session';
-import { SettingsScreen } from '../screens/Settings';
+import { SettingsPage, SettingsScreen } from '../screens/Settings';
 import { SetupScreen } from '../screens/Setup';
 import { SongScreen } from '../screens/Song';
 import { SongsScreen } from '../screens/Songs';
 import { WhyListScreen, WhyScreen } from '../screens/WhyScreens';
 import { Logo } from '../ui/Logo';
+import { backTo } from '../ui/PageTop';
 import { Title } from '../ui/Title';
 import { APP_NAME } from './brand';
 import { HOST, recordPlace } from './host';
+import { styledBox } from './paint';
 import { followLinksIn, href, route } from './router';
-import { boot, bootError, booted, store } from './state';
-import { watchLook } from './theme';
+import { boot, bootError, booted, prefs, store } from './state';
+import { isDarkAround, watchLook } from './theme';
 import { endVault, flushFolder, initVault, saveSoon } from './vault';
 import '../features';
 
 // What a host other than a web page needs besides the app itself.
 export { show } from './router';
-export { lastLook, lookAround } from './theme';
+export { lookAround, wearLastLook } from './theme';
 export { flushFolder, saveSoon } from './vault';
 
 function Missing({ name }: { name: string }) {
@@ -44,7 +47,7 @@ function Missing({ name }: { name: string }) {
           : 'This address does not lead to a part of the app.'}
       </p>
       <div class="row">
-        <a class="button primary" href={href('')}>
+        <a class="button primary" {...backTo('')}>
           Home
         </a>
         <a class="button" href={href('roadmap')}>
@@ -87,6 +90,17 @@ function Screen(): ComponentChildren {
   }
 }
 
+/** What to do when the storage on this device does not open. */
+function StorageAdvice() {
+  return (
+    <p class="muted">
+      {HOST === 'obsidian'
+        ? 'Your record is safe in its folder in your vault. Restart Obsidian and open the app again.'
+        : 'Private browsing windows often block storage. Try an ordinary window.'}
+    </p>
+  );
+}
+
 function App({ notices }: { notices?: ComponentChildren }) {
   if (booted.value === 'loading') {
     return (
@@ -102,11 +116,7 @@ function App({ notices }: { notices?: ComponentChildren }) {
       <main class="boot" data-testid="boot-error">
         <h1>{APP_NAME} could not open its storage</h1>
         <p>{bootError.value}</p>
-        <p class="muted">
-          {HOST === 'obsidian'
-            ? 'Your record is safe in its folder in your vault. Restart Obsidian and open the app again.'
-            : 'Private browsing windows often block storage. Try an ordinary window.'}
-        </p>
+        <StorageAdvice />
       </main>
     );
   }
@@ -116,6 +126,21 @@ function App({ notices }: { notices?: ComponentChildren }) {
       {notices}
     </>
   );
+}
+
+/** The settings by themselves, among the host's own. */
+function SettingsAlone() {
+  if (booted.value === 'loading') return <p class="muted">Opening your practice record…</p>;
+  if (booted.value === 'error')
+    return (
+      <div data-testid="boot-error">
+        <p>
+          {APP_NAME} could not open its storage: {bootError.value}
+        </p>
+        <StorageAdvice />
+      </div>
+    );
+  return <SettingsPage alone />;
 }
 
 let opened: Promise<void> | null = null;
@@ -138,29 +163,73 @@ function openRecord(): Promise<void> {
   return opened;
 }
 
+/** Opens the record. When it is open already, what another device has written to its folder since is read in. */
+async function openAgain(): Promise<void> {
+  const again = opened !== null;
+  await openRecord();
+  if (again) saveSoon();
+}
+
+/** How many boxes of ours are on the screen: the app, and the settings when the host shows those by themselves. */
+let boxes = 0;
+
+/** Draws something of ours in a box. Returns the function that takes it out again. */
+function draw(what: ComponentChildren, box: HTMLElement): () => void {
+  boxes += 1;
+  const stopBox = styledBox(box);
+  render(what, box);
+  return () => {
+    boxes -= 1;
+    render(null, box);
+    stopBox();
+    // Nothing goes on sounding behind a closed tab.
+    if (boxes === 0) restAudio();
+    void flushFolder();
+  };
+}
+
 /** Draws the app in a box and wakes what it listens to. Returns the function that puts it away again. */
 export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => void {
   let here = true;
-  const stopLook = watchLook();
   const stopLinks = HOST === 'web' ? null : followLinksIn(box);
-  const again = opened !== null;
-  void openRecord().then(async () => {
-    // Another device may have written to the folder while the app was closed.
-    if (again) saveSoon();
+  void openAgain().then(async () => {
     // If the cable was allowed on an earlier visit, pick it up again without asking.
     if ((await midiPermission()) === 'granted' && here) void startMidi();
   });
-  render(<App notices={notices} />, box);
+  const takeOut = draw(<App notices={notices} />, box);
+  const stopLook = watchLook();
   return () => {
     here = false;
-    render(null, box);
-    stopLook();
-    stopLinks?.();
-    // Nothing goes on listening or sounding behind a closed tab, and the cable is free for other programs.
+    // Nothing goes on listening either, and the cable is free for other programs.
     stopMic();
     stopMidi();
-    restAudio();
-    void flushFolder();
+    stopLook();
+    stopLinks?.();
+    takeOut();
+  };
+}
+
+/**
+ * Draws the settings by themselves, for a host that has a place of its own for
+ * them. They are the same ones that the app shows and not a copy: whatever is
+ * changed in one place shows in the other at once. `onLink` is told where a
+ * link leads that is not to another setting.
+ */
+export function mountSettings(box: HTMLElement, onLink: (path: string) => void): () => void {
+  void openAgain();
+  const stopLinks = followLinksIn(box, onLink);
+  const takeOut = draw(<SettingsAlone />, box);
+  const stopLook = watchLook(false);
+  const stopFollowing = effect(() => {
+    // The browser's own sliders and lists come in light and in dark.
+    box.style.colorScheme = isDarkAround.value ? 'dark' : 'light';
+    box.dataset.calm = prefs.value.calm ? 'yes' : 'no';
+  });
+  return () => {
+    stopFollowing();
+    stopLook();
+    stopLinks();
+    takeOut();
   };
 }
 

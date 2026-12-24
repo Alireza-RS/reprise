@@ -1,0 +1,129 @@
+/*
+ * The app's settings on their own, standing among Obsidian's. They are drawn
+ * in a shadow root like the app (box.css), but here they take after what is
+ * around them: every name a look has is filled from Obsidian's own colours and
+ * sizes, so that they follow its theme and any other that is put on it. The
+ * values after the commas are for versions of Obsidian without that name.
+ */
+[data-theme='host'] {
+  --paper: var(--background-primary);
+  --card: var(--setting-items-background, var(--background-primary-alt));
+  --soft: var(--background-modifier-hover);
+  --line: var(--background-modifier-border);
+  --edge: var(--background-modifier-border-focus);
+  --ink: var(--text-normal);
+  --muted: var(--text-muted);
+  --accent: var(--interactive-accent);
+  --accent-ink: var(--text-on-accent);
+  --link: var(--text-accent);
+  --primary: var(--interactive-accent);
+  --primary-ink: var(--text-on-accent);
+  --primary-lit: var(--interactive-accent-hover);
+  --em: currentColor;
+  --gilt: var(--interactive-accent);
+  --good: var(--text-success);
+  --bad: var(--text-error);
+  --warn: var(--text-warning);
+  --key-white: #ffffff;
+  --key-black: #1c1c20;
+  --key-ink: #222226;
+  --key-black-ink: #dcdce2;
+  --key-edge: #6c6c76;
+  --shine: transparent;
+  --shade: transparent;
+  /* The board's coloured cards are not on this page. */
+  --main: var(--card);
+  --main-ink: var(--ink);
+  --main-gilt: var(--accent);
+  --rust: var(--card);
+  --sage: var(--card);
+  --slate: var(--card);
+  --tone-ink: var(--ink);
+
+  --font-body: var(--font-interface);
+  --font-display: var(--font-interface);
+  --font-title: var(--font-interface);
+  --font-label: var(--font-interface);
+  --font-aside: var(--font-interface);
+  --aside-ink: var(--ink);
+  --font-read: var(--font-interface);
+  --read-size: 1rem;
+  --read-weight: 400;
+  --read-leading: 1.5;
+  --text: var(--font-ui-small);
+  --text-small: var(--font-ui-smaller);
+  --leading: 1.5;
+  --display-size: 1.3rem;
+  --display-weight: 600;
+  --display-track: normal;
+  --bar-title-size: 1.2rem;
+  --hero-size: 1.3rem;
+  --section-size: 1.1rem;
+  --section-weight: 600;
+  --h2-size: var(--font-ui-medium);
+  --h3-size: var(--setting-item-name-size, var(--font-ui-medium));
+  --strong-weight: 600;
+  --em-style: normal;
+  --aside-style: normal;
+  --aside-size: 1em;
+  --label-size: var(--font-ui-smaller);
+  --label-case: none;
+  --label-track: normal;
+  --btn-size: var(--font-ui-small);
+  --btn-case: none;
+  --btn-track: normal;
+  --btn-weight: 400;
+  --btn-bg: var(--interactive-normal);
+  --btn-hover: var(--interactive-hover);
+  --btn-hover-edge: var(--edge);
+  --big-size: 1.2rem;
+  --big-track: normal;
+  --big-after: none;
+  --quiet-line: none;
+  --choice-font: var(--font-interface);
+  --number-font: var(--font-interface);
+  --number-ink: var(--ink);
+  --radius: var(--setting-items-radius, 8px);
+  --radius-ctl: var(--input-radius, 5px);
+  --radius-round: 999px;
+  --radius-key: 6px;
+  --card-pad: var(--setting-items-padding-y, 1rem) var(--setting-items-padding-x, 1.1rem);
+  --note-bar: 3px;
+  --note-bg: var(--background-modifier-hover);
+  --track: var(--background-modifier-border);
+  --progress-h: 6px;
+  --rule: 0px;
+  --grain: none;
+}
+
+/* As tall as what is in it: Obsidian's page does the scrolling, and has the margins. */
+.reprise-box.among-settings {
+  --rem: var(--font-ui-medium, 15px);
+  height: auto;
+  max-width: 700px;
+  margin-inline: auto;
+  overflow: visible;
+  contain: none;
+  container-type: inline-size;
+}
+.among-settings .reprise-app {
+  height: auto;
+  overflow: visible;
+  padding: 0;
+  background: none;
+}
+/* Lying on Obsidian's page, a panel is told by its ground alone, as Obsidian's own are. */
+.settings-alone > .card,
+.settings-alone .card {
+  border-color: transparent;
+}
+.settings-alone h3 {
+  font-weight: var(--setting-item-name-weight, 400);
+}
+.settings-alone button:not(.theme-choice, .white, .black, .swatch) {
+  min-height: var(--input-height, 30px);
+  padding-block: 0.2rem;
+}
+.settings-alone input:is([type='text'], [type='number'], [type='search']) {
+  background: var(--background-modifier-form-field, var(--paper));
+}

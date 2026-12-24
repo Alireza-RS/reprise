@@ -5,13 +5,14 @@
 
 import { AREAS, type Area } from '../engine/skills/types';
 import { tempoLadder } from '../engine/time/tempo';
+import { asOwnColours } from './colours';
 import { plural } from './format';
 import { HOST } from './host';
 import { LOOKS } from './looks';
 import { DEFAULT_PREFS, rulesFrom, type Prefs, type SettingKey } from './prefs';
 
 export type GroupId =
-  'sessions' | 'reviews' | 'time' | 'sound' | 'look' | 'keys' | 'record' | 'app';
+  'sessions' | 'reviews' | 'time' | 'sound' | 'look' | 'colours' | 'keys' | 'record' | 'app';
 
 /** A number on a slider, which can also be typed. */
 export interface Slider {
@@ -53,7 +54,12 @@ export interface Areas {
   kind: 'areas';
 }
 
-export type Control = Slider | Typed | Switch | Choice | LookPick | Areas;
+/** The colours of the looks, one by one. */
+export interface Colours {
+  kind: 'colours';
+}
+
+export type Control = Slider | Typed | Switch | Choice | LookPick | Areas | Colours;
 
 export interface Setting {
   key: SettingKey;
@@ -469,6 +475,7 @@ export const GROUPS: readonly Group[] = [
         text: 'Each is shown in its own colours and type.',
         control: { kind: 'look', scheme: 'light' },
         when: (all) => all.scheme !== 'dark',
+        more: { words: 'Change its colours', at: 'settings/colours' },
       },
       {
         key: 'lookDark',
@@ -476,6 +483,7 @@ export const GROUPS: readonly Group[] = [
         text: 'Each is shown in its own colours and type.',
         control: { kind: 'look', scheme: 'dark' },
         when: (all) => all.scheme !== 'light',
+        more: { words: 'Change its colours', at: 'settings/colours' },
       },
       {
         key: 'textSize',
@@ -508,6 +516,18 @@ export const GROUPS: readonly Group[] = [
         name: 'Less movement',
         text: 'Nothing slides or fades. If your device asks for that already, the app does as it asks.',
         control: { kind: 'switch' },
+      },
+    ],
+  },
+  {
+    id: 'colours',
+    name: 'Colours',
+    rows: [
+      {
+        key: 'colours',
+        name: 'Colours of your own',
+        text: 'Every look can be changed colour by colour. The rest of it stays as it is, and so do the other looks.',
+        control: { kind: 'colours' },
       },
     ],
   },
@@ -617,6 +637,8 @@ function usableValue(setting: Setting, value: unknown): unknown {
       return Array.isArray(value)
         ? AREAS.filter((area) => (value as Area[]).includes(area))
         : start;
+    case 'colours':
+      return asOwnColours(value);
   }
 }
 

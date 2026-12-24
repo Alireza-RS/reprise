@@ -1,10 +1,11 @@
 // The settings while they are being moved: a slider that is being dragged has
 // a value which is shown everywhere on the page, and kept only once it is let go.
+// The app itself wears a colour that is being chosen from the same moment.
 
 import { computed, signal } from '@preact/signals';
-import type { Prefs } from '../../app/prefs';
-import { usable } from '../../app/settings';
-import { prefs, savePrefs } from '../../app/state';
+import type { Prefs } from './prefs';
+import { usable } from './settings';
+import { prefs, savePrefs } from './state';
 
 const draft = signal<Partial<Prefs>>({});
 
@@ -17,6 +18,11 @@ export const pointed = signal<string | null>(null);
 /** Shows a value without keeping it yet. */
 export function preview(patch: Partial<Prefs>): void {
   draft.value = { ...draft.value, ...patch };
+}
+
+/** Forgets what was shown and not kept, when the page it was moved on is left. */
+export function letGo(): void {
+  draft.value = {};
 }
 
 /** Keeps a value. */

@@ -7,6 +7,7 @@ import {
   answerDrill,
   choose,
   chunkNotes,
+  keptSettings,
   openFresh,
   perform,
   skillTimeline,
@@ -27,10 +28,14 @@ const WIDE = '* { letter-spacing: 0.08em; }';
 
 const TUNE = 'song.small-waltz';
 
-async function onPhone(page: Page, [width, height, textSize]: (typeof PHONES)[number]) {
+async function onPhone(
+  page: Page,
+  [width, height, textSize]: readonly [width: number, height: number, textSize: number],
+) {
   await page.setViewportSize({ width, height });
   await openFresh(page);
-  if (textSize !== 100) await choose(page, { textSize });
+  // Settings outlive a fresh start, those of the phone before this one too.
+  if (((await keptSettings(page)).textSize ?? 100) !== textSize) await choose(page, { textSize });
   if (width === PHONES[0][0]) await page.addStyleTag({ content: WIDE });
 }
 
@@ -107,6 +112,45 @@ async function verdictShows(page: Page, where: string) {
   await expect(page.getByTestId('next'), where).toBeInViewport({ ratio: 1 });
   expect((await within(page, 'next')).met, where).toBe(true);
 }
+
+test('the buttons at the top of a page keep to one row and to the size of a finger, whatever the page before is called', async ({
+  page,
+}) => {
+  for (const phone of [[320, 568, 100], [320, 568, 140], ...PHONES] as const) {
+    await onPhone(page, phone);
+    if (phone[0] !== PHONES[0][0]) await page.addStyleTag({ content: WIDE });
+    for (const from of ['setup', 'listen', 'roadmap', 'settings']) {
+      const where = `from ${from} on ${phone.join(' by ')}`;
+      for (const [path, name] of [
+        ['', 'home'],
+        [from, from],
+        ['about', 'about'],
+      ]) {
+        await page.goto(`./#/${path}`);
+        await expect(page.getByTestId(name!), where).toBeVisible();
+      }
+      const buttons = await page
+        .locator('.page-row :is(.back, .corner)')
+        .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+      expect(buttons.length, where).toBe(4);
+      const tops = buttons.map((box) => Math.round(box.top));
+      expect(Math.max(...tops) - Math.min(...tops), where).toBe(0);
+      for (const box of buttons) {
+        expect(Math.min(box.width, box.height), where).toBeGreaterThanOrEqual(44);
+        expect(box.right, where).toBeLessThanOrEqual(phone[0]);
+      }
+      // In order, with room between them, and with the name whole.
+      const sides = buttons.sort((a, b) => a.left - b.left);
+      for (const [i, box] of sides.entries())
+        if (i > 0) expect(box.left - sides[i - 1]!.right, where).toBeGreaterThan(4);
+      const isCut = await page
+        .locator('.back-to')
+        // With the largest letters the name is only there to be read out.
+        .evaluate((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth);
+      expect(isCut, where).toBe(false);
+    }
+  }
+});
 
 test('every drill opens at its beginning, with what is pressed on the screen', async ({ page }) => {
   for (const phone of PHONES) {

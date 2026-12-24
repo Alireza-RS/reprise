@@ -152,18 +152,7 @@ test('an update in place keeps everything: switched off, replaced, switched on',
   });
   await obsidian.openApp();
   await obsidian.practise('keys.treble.60');
-  const switchIt = (to: 'enablePlugin' | 'disablePlugin') =>
-    page.evaluate(
-      (what) =>
-        (
-          window as unknown as {
-            app: { plugins: Record<string, (id: string) => Promise<unknown>> };
-          }
-        ).app.plugins[what]!('reprise').then(() => undefined),
-      to,
-    );
-  await switchIt('disablePlugin');
-  await expect(obsidian.icon).toHaveCount(0);
+  await obsidian.switchPlugin('off');
   await expect(page.getByTestId('practise-result')).toHaveCount(0);
   await expect.poll(() => obsidian.attempts()).toEqual(['keys.treble.60']);
   const left = await page.evaluate(() => ({
@@ -175,8 +164,7 @@ test('an update in place keeps everything: switched off, replaced, switched on',
   expect(new Set(left.sound)).toEqual(new Set(['closed']));
 
   obsidian.installPlugin();
-  await switchIt('enablePlugin');
-  await expect(obsidian.icon).toBeVisible();
+  await obsidian.switchPlugin('on');
   await obsidian.icon.click();
   await expect(page.locator('main[data-testid]')).toBeVisible();
   await obsidian.practise('reading.treble.62');

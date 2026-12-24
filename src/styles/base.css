@@ -14,6 +14,7 @@
  *   --muted       quieter text              --accent marks that carry meaning
  *   --accent-ink  text on the accent        --link   the accent used as small text
  *   --primary     the main button           --primary-ink  text on it
+ *   --primary-lit the main button under the pointer
  *   --em          the stressed word of a title          --gilt   decoration only
  *   --good --bad --warn   right, wrong, take care
  *   --key-*       the on-screen piano keys
@@ -48,6 +49,7 @@
   --link: #745b1b;
   --primary: #1a1208;
   --primary-ink: #f5f0e8;
+  --primary-lit: #393127;
   --em: #a07f25;
   --gilt: #b8922a;
   --good: #3d5c35;
@@ -83,6 +85,7 @@
   --link: #c4a04a;
   --primary: #ede8dc;
   --primary-ink: #1a1208;
+  --primary-lit: #cfcabe;
   --em: #c4a04a;
   --gilt: #b8922a;
   --good: #a8c796;
@@ -114,6 +117,7 @@
   --muted: #b3b3b3;
   --accent: #8253f3;
   --accent-ink: #ffffff;
+  --primary-lit: #7047d1;
   --link: #a88bfa;
   --good: #6cc48a;
   --bad: #f0857a;
@@ -144,6 +148,7 @@
   --muted: #b8ab9c;
   --accent: #e8853a;
   --accent-ink: #1d1a17;
+  --primary-lit: #cc7635;
   --link: #f2a25c;
   --good: #86c68f;
   --bad: #f28b7d;
@@ -174,6 +179,7 @@
   --muted: #a3acc2;
   --accent: #e58a5c;
   --accent-ink: #141a2b;
+  --primary-lit: #c87a55;
   --link: #e58a5c;
   --good: #6fcf97;
   --bad: #f08a80;
@@ -204,6 +210,7 @@
   --muted: #566074;
   --accent: #b4532a;
   --accent-ink: #ffffff;
+  --primary-lit: #9b4724;
   --link: #a34a24;
   --good: #297046;
   --bad: #b3372f;
@@ -234,6 +241,7 @@
   --muted: #5d5d66;
   --accent: #6d3fe8;
   --accent-ink: #ffffff;
+  --primary-lit: #815aeb;
   --link: #6236d6;
   --good: #22794a;
   --bad: #b93229;
@@ -262,6 +270,8 @@
   --font-title: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-label: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
   --font-aside: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* The gold of a title is for large type. A line of ordinary size has the darker one, which can be read. */
+  --aside-ink: var(--link);
   /* Text that is read for minutes and not for a moment: a book's typeface, and room between lines. */
   --font-read: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --read-size: 1.3rem;
@@ -328,6 +338,7 @@
   --font-title: var(--font-body);
   --font-label: var(--font-body);
   --font-aside: var(--font-body);
+  --aside-ink: var(--ink);
   --font-read: var(--font-body);
   --read-size: 1.05rem;
   --read-weight: 400;
@@ -470,6 +481,8 @@ a {
   max-width: 46rem;
   margin: 0 auto;
   padding: 1rem 1rem 5rem;
+  /* A word longer than the line, such as an address, is broken before it runs off the screen. */
+  overflow-wrap: break-word;
 }
 .page.wide {
   max-width: 64rem;
@@ -586,9 +599,10 @@ button.danger {
 }
 /* Only where a pointer can hover: on a touch screen a hover colour sticks after the tap. */
 @media (hover: hover) {
+  /* (What is switched on stays as it is: the text on it is made for that colour.) */
   button:hover:not(:disabled):not(.primary):not(.quiet):not(.right):not(.wrong):not(.danger):not(
       .white
-    ):not(.black):not(.theme-choice),
+    ):not(.black):not(.theme-choice):not(.on),
   .button:hover:not(.primary):not(.quiet),
   .back:hover {
     background: var(--btn-hover);
@@ -596,7 +610,7 @@ button.danger {
   }
   button.primary:hover:not(:disabled),
   .button.primary:hover {
-    background: color-mix(in srgb, var(--primary-ink) 14%, var(--primary));
+    background: var(--primary-lit);
   }
   button.quiet:hover:not(:disabled),
   .button.quiet:hover {
@@ -609,9 +623,10 @@ button.danger {
 button.big {
   font-size: var(--big-size);
   letter-spacing: var(--big-track);
-  padding: 1.1rem 2.6rem;
+  /* As wide as is good to press, but never wider than what it lies in. */
+  padding: 1.1rem min(2.6rem, 10%);
   border-radius: var(--radius-round);
-  min-width: 12rem;
+  min-width: min(12rem, 100%);
 }
 /* Its arrow is drawn and not typed: as strong as the word beside it, in the same colour, whatever the button lies on. */
 button.big::after {
@@ -629,13 +644,16 @@ button.big::after {
     background: ButtonText;
   }
 }
-/* Light or dark, in the corner of every page. */
-button.scheme {
+/* The settings, and light or dark, in the corner of every page: a drawing and no word. */
+.button.corner,
+button.corner {
   flex: none;
   width: 2.75rem;
   padding: 0;
 }
-button.scheme svg {
+.corner svg,
+.back svg,
+.gear {
   width: 1.35rem;
   height: 1.35rem;
   fill: none;
@@ -701,9 +719,60 @@ button.choice.wrong::after {
   outline: 3px solid color-mix(in srgb, var(--link) 80%, transparent);
   outline-offset: 2px;
 }
-/* Sliders, ticks and radio buttons take the look's accent. */
+/* Ticks and radio buttons take the look's accent. */
 input {
   accent-color: var(--accent);
+}
+/* A slider: a groove, filled as far as the knob (ui/Range.tsx says how far that is). */
+input[type='range'] {
+  --knob: 1.1rem;
+  --filled: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--share, 0));
+  appearance: none;
+  height: 2rem;
+  margin: 0;
+  background: none;
+  border-radius: var(--radius-ctl);
+  cursor: pointer;
+}
+input[type='range'].whole-line {
+  width: 100%;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 0.3rem;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--edge) var(--filled));
+  border-radius: var(--radius-round);
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc((0.3rem - var(--knob)) / 2);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-round);
+}
+input[type='range']::-moz-range-track {
+  height: 0.3rem;
+  background: var(--edge);
+  border-radius: var(--radius-round);
+}
+input[type='range']::-moz-range-progress {
+  height: 0.3rem;
+  background: var(--accent);
+  border-radius: var(--radius-round);
+}
+input[type='range']::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-round);
+}
+@media (forced-colors: active) {
+  input[type='range'],
+  input[type='range']::-webkit-slider-thumb {
+    appearance: auto;
+  }
 }
 input[type='text'],
 input[type='number'],
@@ -1947,6 +2016,7 @@ ul.left {
 }
 .metronome {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.9rem;
 }
 .metronome > * {
@@ -2130,6 +2200,7 @@ details > summary {
 }
 .set-control {
   flex: 1 1 17rem;
+  min-width: 0;
   max-width: 22rem;
 }
 /* A switch or a single number stays beside its words, however narrow the page: a word that is too
@@ -2282,8 +2353,10 @@ button.set-usual {
 .strip-words {
   line-height: 1.9;
 }
+/* Kept in one piece, but not at the price of running off a small screen with large letters. */
 .strip-key {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 .strip-key .strip-item {
   display: inline-block;
@@ -2484,6 +2557,269 @@ button.theme-choice[aria-checked='true'] .theme-name::after {
   color: var(--muted);
   font-size: var(--text-small);
   line-height: 1.35;
+}
+
+/*
+ * Settings: the colours of a look one by one. The picture of the app carries
+ * the look itself, with the learner's colours on it, so it shows how they are
+ * together whatever the page around it is in.
+ */
+.colours > * {
+  margin-bottom: 1rem;
+}
+.colours > :last-child {
+  margin-bottom: 0;
+}
+.colour-sample {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.4rem;
+  padding: 1.1rem 1.2rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  font-family: var(--font-body);
+  font-size: var(--text);
+  line-height: var(--leading);
+
+  & p {
+    margin: 0;
+  }
+  & [data-paint] {
+    cursor: pointer;
+  }
+  & [data-paint]:hover:not(:has([data-paint]:hover)) {
+    outline: 2px dashed currentColor;
+    outline-offset: 2px;
+  }
+}
+.sample-page {
+  flex: 2 1 15rem;
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  justify-items: start;
+}
+.sample-page .sample-title {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-track);
+  line-height: 1.1;
+}
+.sample-title em {
+  font-style: var(--em-style);
+  color: var(--em);
+}
+.sample-small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.colour-sample .sample-link {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: var(--gilt);
+  text-underline-offset: 0.2em;
+}
+.sample-panel {
+  justify-self: stretch;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  padding: 0.8rem 0.9rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.sample-buttons,
+.sample-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+}
+.sample-button {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-ctl);
+  background: var(--btn-bg);
+  font-family: var(--font-label);
+  font-size: var(--btn-size);
+  text-transform: var(--btn-case);
+  letter-spacing: var(--btn-track);
+}
+.sample-button.main {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.sample-signs {
+  font-size: var(--text-small);
+}
+.sample-signs [data-paint='good'] {
+  color: var(--good);
+}
+.sample-signs [data-paint='bad'] {
+  color: var(--bad);
+}
+.sample-signs [data-paint='warn'] {
+  color: var(--warn);
+}
+.sample-side {
+  flex: 1 1 13rem;
+  display: grid;
+  gap: 0.8rem;
+  align-content: space-between;
+}
+.sample-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.sample-card {
+  display: grid;
+  gap: 0.6rem;
+  align-content: space-between;
+  min-height: 4.2rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--tone);
+  color: var(--on-tone);
+  border-radius: var(--radius);
+  font-family: var(--font-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.sample-bar {
+  height: 4px;
+  background: color-mix(in srgb, var(--on-tone) 28%, var(--tone));
+}
+.sample-bar span {
+  display: block;
+  width: 60%;
+  height: 100%;
+  background: var(--on-tone);
+}
+.sample-card.tone-main .sample-bar span {
+  background: var(--main-gilt);
+}
+.sample-keys {
+  display: flex;
+  height: 3.4rem;
+}
+.sample-white {
+  position: relative;
+  flex: 1;
+  background: var(--key-white);
+  border: 1px solid var(--key-edge);
+  border-radius: 0 0 var(--radius-key) var(--radius-key);
+}
+.sample-black {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: -30%;
+  width: 60%;
+  height: 60%;
+  background: var(--key-black);
+  border-radius: 0 0 var(--radius-key) var(--radius-key);
+}
+.paints .set-label {
+  margin: 0;
+}
+.paint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1.4rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.paint.lit {
+  outline-offset: 0;
+}
+.paint-words {
+  flex: 1 1 12rem;
+}
+.paint-words h4 {
+  margin: 0;
+  font-size: var(--text);
+  font-weight: var(--strong-weight);
+}
+.paint-words p,
+.paint-fault {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+.paint-words p {
+  color: var(--muted);
+}
+.paint-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+input[type='color'].swatch {
+  appearance: none;
+  width: 3.4rem;
+  height: 2.3rem;
+  padding: 3px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-ctl);
+  cursor: pointer;
+}
+.swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.swatch::-webkit-color-swatch {
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius-ctl) * 0.6);
+}
+input[type='text'].paint-code {
+  width: 6rem;
+  padding: 0.3rem 0.45rem;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9rem;
+}
+button.pipette {
+  width: 2.6rem;
+  min-height: 2.3rem;
+  padding: 0;
+}
+button.pipette.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.pipette svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button.paint-back {
+  min-height: 2rem;
+  padding: 0.2rem 0;
+}
+.paint-fault {
+  flex: 1 1 100%;
+  padding-left: 0.6rem;
+  border-left: var(--note-bar) solid var(--bad);
+}
+.paint-fault button {
+  min-height: 2rem;
+  padding: 0.2rem 0;
+}
+/* What is wrong with the colours is said in the look's own, which can be read whatever has become of the others. */
+.colours .note-box[data-theme] {
+  background: var(--card);
+  color: var(--ink);
 }
 
 /*

@@ -111,7 +111,7 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
 
   return (
     <main class="page" data-testid="why-screen" data-view={view}>
-      <PageTop title="Why it works" label="A lesson" back="why" backTo="Lessons" />
+      <PageTop title="Why it works" label="A lesson" above="why" />
       {view === 'read' && (
         <>
           <Reader

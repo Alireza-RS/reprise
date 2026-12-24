@@ -17,3 +17,10 @@
 .theme-dark .reprise-gold {
   fill: #d0a83a;
 }
+/* The app's settings among Obsidian's: to Obsidian one setting, which is only the frame they are in. */
+.reprise-settings.setting-item {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+}

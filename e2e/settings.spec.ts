@@ -5,12 +5,14 @@
 // is heard is measured on the speakers, what is seen is read from the browser.
 
 import { expect, test, type Page } from '@playwright/test';
+import { PAINTS } from '../src/app/colours';
 import { DEFAULT_PREFS, isDeviceKey, type Prefs } from '../src/app/prefs';
 import { GROUPS, isPreset, SETTINGS } from '../src/app/settings';
 import { patternTimeline } from '../src/engine/time/timeline';
 import type { OnThePage } from '../tests/helpers/settings';
 import { folderList, folderWrite, installFolder } from './folder';
 import {
+  answerNote,
   choose,
   hz,
   installMidi,
@@ -135,6 +137,7 @@ const heard: Check = {
 
     // The silent keys still count.
     await page.goto('./#/practise/keys.treble.60');
+    await expect(page.getByTestId('drill-find-note')).toBeVisible();
     if (await page.getByTestId('try-it').isVisible()) await page.getByTestId('try-it').click();
     await page.getByTestId('key-60').click();
     await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
@@ -279,6 +282,57 @@ const looks: Check = {
   },
 };
 
+/** Where in the app each colour is looked for: a page, something on it, and which of its styles has the colour. */
+const SEEN: Record<string, { at: string; on: string; style: string }> = {
+  paper: { at: 'roadmap', on: 'html', style: 'background-color' },
+  card: { at: 'settings', on: '[data-testid=sessions-head]', style: 'background-color' },
+  ink: { at: 'settings', on: '[data-testid=sessions-head] h2', style: 'color' },
+  muted: { at: 'settings', on: '.set-words p', style: 'color' },
+  link: { at: 'settings/time', on: '.set-example a', style: 'color' },
+  primary: { at: 'settings/sound', on: '[data-testid=hear-it]', style: 'background-color' },
+  edge: { at: 'settings', on: '[data-testid=group-sound]', style: 'border-top-color' },
+  accent: { at: 'settings', on: '[data-testid=group-sessions]', style: 'background-color' },
+  good: { at: 'practise/reading.treble.60', on: '.verdict-mark', style: 'color' },
+  bad: { at: 'practise/reading.treble.62', on: '.verdict-mark', style: 'color' },
+  warn: { at: '', on: '.folder-home .note-box.warn', style: 'border-left-color' },
+  main: { at: '', on: '[data-testid=today-card]', style: 'background-color' },
+  rust: { at: '', on: '[data-testid=song-card]', style: 'background-color' },
+  sage: { at: '', on: '[data-testid=stuck-card]', style: 'background-color' },
+  slate: { at: '', on: '[data-testid=time-card]', style: 'background-color' },
+  'key-white': { at: 'settings/keys', on: '[data-testid=key-60]', style: 'background-color' },
+  'key-black': { at: 'settings/keys', on: '[data-testid=key-61]', style: 'background-color' },
+};
+
+const colours: Check = {
+  title: 'every colour that can be changed is the one its row says it is, in both kinds of look',
+  run: async (page) => {
+    test.setTimeout(90_000);
+    await openFresh(page);
+    for (const look of ['folio', 'charcoal']) {
+      await wear(page, look);
+      const own: Record<string, string> = {};
+      // Colours that are told apart from each other and from everything a look has.
+      const paints = PAINTS.flatMap((group) => group.paints);
+      for (const [i, { id }] of paints.entries())
+        own[id] =
+          `#${(0x20 + i * 11).toString(16)}${(0xf0 - i * 9).toString(16)}${(0x60 + ((i * 37) % 120)).toString(16)}`;
+      await choose(page, { colours: { [look]: own } });
+      const wrong: string[] = [];
+      for (const { id } of paints) {
+        const place = SEEN[id];
+        if (!place) throw new Error(`Say where ${id} is seen`);
+        await page.goto(`./#/${place.at}`);
+        if (place.at.startsWith('practise/reading')) await answerNote(page, 'C');
+        const drawn = await styleOf(page, place.on, place.style);
+        const wanted = `rgb(${[1, 3, 5].map((at) => parseInt(own[id]!.slice(at, at + 2), 16)).join(', ')})`;
+        if (drawn !== wanted) wrong.push(`${look} ${id}: ${drawn} and not ${wanted}`);
+        await page.goto('./#/');
+      }
+      expect(wrong).toEqual([]);
+    }
+  },
+};
+
 /** For every setting that needs a page: that it does what its row says. */
 const DOES: Record<OnThePage, Check> = {
   loudness: heard,
@@ -295,6 +349,7 @@ const DOES: Record<OnThePage, Check> = {
   scheme: looks,
   lookLight: looks,
   lookDark: looks,
+  colours,
 
   grain: {
     title: 'the grain in the paper',

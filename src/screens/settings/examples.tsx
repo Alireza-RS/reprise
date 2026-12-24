@@ -14,7 +14,7 @@ import { createScheduler, waitsAhead } from '../../engine/schedule/scheduler';
 import type { PlanItem } from '../../engine/session/planner';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
-import { pointed, shown } from './draft';
+import { pointed, shown } from '../../app/draft';
 
 /** A part of an example, lit up while a setting that bears on it is under the pointer. */
 const lit = (part: string) => (pointed.value === part ? ' lit' : '');
@@ -218,7 +218,7 @@ function Keys() {
   const { keyNames, keyLetters } = shown.value;
   return (
     <div class={`keys-example${lit('names')}${lit('letters')}`} data-testid="keys-example">
-      <Keyboard low={60} high={72} names={keyNames} hints={keyLetters} />
+      <Keyboard low={60} high={72} names={keyNames} hints={keyLetters} forShow />
     </div>
   );
 }

@@ -22,7 +22,11 @@ import { href } from '../../app/router';
 import { catalog } from '../../app/state';
 import { hasDrill } from '../../drills/registry';
 import { AREA_LABEL, AREAS, type Area } from '../../engine/skills/types';
-import { choose, pointed, preview, shown } from './draft';
+import { RangeInput } from '../../ui/RangeInput';
+import { ColoursControl } from './Colours';
+import { Pick } from './Pick';
+import { choose, pointed, preview, shown } from '../../app/draft';
+import { styleWith } from '../../app/paint';
 
 const patch = (key: keyof Prefs, value: unknown) => ({ [key]: value }) as Partial<Prefs>;
 
@@ -64,7 +68,7 @@ function inWords(setting: Setting, value: unknown): string {
 /** Says what a changed setting is to begin with, and goes back to it. */
 function Usual({ setting }: { setting: Setting }) {
   const { key, control } = setting;
-  if (control.kind === 'look' || control.kind === 'areas') return null;
+  if (['look', 'areas', 'colours'].includes(control.kind)) return null;
   if (sameValue(shown.value[key], DEFAULT_PREFS[key])) return null;
   return (
     <button
@@ -121,8 +125,7 @@ export function SliderControl({ setting, control }: { setting: Setting; control:
   return (
     <>
       <div class="set-line">
-        <input
-          type="range"
+        <RangeInput
           min={control.min}
           max={control.max}
           step={control.step}
@@ -164,21 +167,6 @@ function SwitchControl({ setting }: { setting: Setting }) {
   );
 }
 
-function Pick(props: { on: boolean; label: string; testId: string; onPick: () => void }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      class={`chip${props.on ? ' on' : ''}`}
-      aria-checked={props.on}
-      onClick={props.onPick}
-      data-testid={props.testId}
-    >
-      {props.label}
-    </button>
-  );
-}
-
 function ChoiceControl({ setting, control }: { setting: Setting; control: Choice }) {
   const value = shown.value[setting.key];
   return (
@@ -206,6 +194,7 @@ function LookControl({ setting, control }: { setting: Setting; control: LookPick
           role="radio"
           aria-checked={value === look.id}
           data-theme={look.id}
+          style={styleWith(look, shown.value.colours)}
           data-testid={`look-${look.id}`}
           onClick={() => void choose(patch(setting.key, look.id))}
         >
@@ -292,6 +281,8 @@ function Control({ setting }: { setting: Setting }): ComponentChildren {
       return <LookControl setting={setting} control={control} />;
     case 'areas':
       return <AreasControl setting={setting} control={control} />;
+    case 'colours':
+      return <ColoursControl />;
   }
 }
 
@@ -356,11 +347,12 @@ export function Row({ row }: { row: Setting | Preset }) {
   if (row.when && !row.when(shown.value)) return null;
   const { control, marks } = row;
   const small = control.kind === 'switch' || control.kind === 'typed';
+  const tall = control.kind === 'look' || control.kind === 'colours';
   const point = () => void (pointed.value = marks ?? null);
   const leave = () => void (pointed.value = null);
   return (
     <div
-      class={`set-row${small ? ' short' : ''}${control.kind === 'look' ? ' tall' : ''}`}
+      class={`set-row${small ? ' short' : ''}${tall ? ' tall' : ''}`}
       onPointerEnter={point}
       onPointerLeave={leave}
       onFocusCapture={point}

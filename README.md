@@ -67,13 +67,18 @@ the first click takes about 0.14 seconds to show the app. Obsidian will tell
 you your own figures: Settings, General, the timer button beside the line
 about slow start-ups. `e2e-obsidian/measure.ts` is how ours were taken.
 
-The icon opens the app in a tab. In the app's settings it can be told to use a
-window of its own instead, and there is a command for each, so either can have
-a keyboard shortcut. It is light or dark as Obsidian is, until you press the
-sun or the moon in the corner of any page.
+The icon opens the app in a tab. In its settings it can be told to use a window
+of its own instead, and there is a command for each, so either can have a
+keyboard shortcut. It is light or dark as Obsidian is, until you press the sun
+or the moon in the corner of any page.
+
+**All of its settings are where every plugin's settings are**: in Obsidian's
+settings, on the page called Reprise. The gear beside the sun or the moon opens
+the same settings inside the app. It makes no difference which of the two you
+use, and what is changed in one shows at once in the other.
 
 **Your record is in your vault**, in a folder you choose. It is called
-`Reprise` until you do. In the app's settings, under "Your record", pick
+`Reprise` until you do. In the settings, under "Your record", pick
 another folder or type a new one: the app says what it will do, moves
 everything there, and only then empties the old folder. A folder that holds a
 record already is joined with this one. You can also rename or move the folder
@@ -132,8 +137,8 @@ end-to-end tests drive Chromium through Playwright (`npx playwright install
 chromium` once, or set `REPRISE_CHROME` to an installed Chrome).
 
 The plugin has end-to-end tests of its own, which start the real Obsidian with
-an empty vault and press its buttons. They run on Linux, with Xvfb for a
-screen:
+an empty vault and press its buttons. They run on Linux, with Xvfb for a screen
+and xdotool for a mouse and a keyboard that the whole screen can feel:
 
 ```sh
 npm run build:obsidian                             # the plugin, into dist-obsidian/
@@ -206,9 +211,17 @@ row, so a missed day breaks nothing. The rules are in `src/engine/progress.ts`,
 and nothing of this is stored: it is worked out from the practice log each time
 it is shown.
 
+## Two ways back
+
+A page can be left in two ways, side by side in its top corner. The house goes
+straight to the first page from wherever you are. The arrow goes one step back,
+to the page you came from, at the place on it where you left off, and that
+page's name stands beside it. A session is not such a step: when it is over,
+back leads to the page it was begun from. The rules are in `src/app/router.ts`.
+
 ## The settings
 
-There are forty-two, in groups: what a session is made of, when things come
+There are forty-three, in groups: what a session is made of, when things come
 back, how strictly time is judged, sound, the look, the keys. Each says in a
 sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the
@@ -239,8 +252,17 @@ Screens never name a colour or a typeface, only the job it does, so a new
 look is a new block and a line in `src/app/looks.ts`. `tests/themes.test.ts`
 reads the stylesheet and measures every look: ordinary text reaches 7 to 1
 against each background it lies on, quiet text, links and the right, wrong
-and take-care colours 4.5 to 1, and shapes that carry meaning 3 to 1. A
-colour changed by hand cannot quietly make text hard to read.
+and take-care colours 4.5 to 1, and shapes that carry meaning 3 to 1.
+
+Seventeen of a look's colours can be changed one by one, under "Colours" in the
+settings, each look for itself. They lie on top of the look and leave it as it
+is, so any of them can be given back. A colour is picked from a field, typed as
+a code, or copied with the pipette from anything that can be seen on the screen,
+in another program too. (The pipette is part of Chromium on a computer. Phones,
+Firefox and Safari do not have one, and there it is not shown.) What a chosen
+colour touches is measured in the same way as the looks are: when words or a
+sign become hard to read the page says which, and offers the nearest shade that
+works. It is an offer and not a rule. The measures are in `src/app/colours.ts`.
 
 Colour is never the only sign. A right answer carries a tick and a wrong one
 a cross, a key shown as right carries a dot, the note to play has a pointer

@@ -127,7 +127,7 @@ export default class ReprisePlugin extends Plugin {
   async open(where?: OpensIn, path?: string): Promise<void> {
     const { workspace } = this.app;
     try {
-      const at = path === undefined ? {} : { state: { path } };
+      const at = path === undefined ? {} : { state: { path, now: true } };
       const found = this.showing?.leaf ?? workspace.getLeavesOfType(VIEW_TYPE)[0];
       if (found) {
         if (path !== undefined) await found.setViewState({ type: VIEW_TYPE, active: true, ...at });

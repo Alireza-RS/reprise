@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { playSequence, type Sequence } from '../audio/engine';
-import { go, href } from '../app/router';
+import { goBackTo, href } from '../app/router';
 import { catalog, learner, now, prefs, removeSong, savePrefs } from '../app/state';
 import { hasDrill } from '../drills/registry';
 import { songProgress } from '../engine/progress';
@@ -78,7 +78,7 @@ export function SongScreen(props: { songId: string }) {
 
   return (
     <main class="page" data-testid="song">
-      <PageTop title={song.title} label="Song" tone="rust" back="songs" backTo="Songs" />
+      <PageTop title={song.title} label="Song" tone="rust" above="songs" />
       <p class="muted small">
         {song.purpose ? `${song.purpose} ` : ''}
         {song.source}. {song.score.meter.num}/{song.score.meter.den},{' '}
@@ -235,7 +235,7 @@ export function SongScreen(props: { songId: string }) {
                 data-testid="confirm-remove"
                 onClick={async () => {
                   await removeSong(song.id);
-                  go('songs');
+                  goBackTo('songs');
                 }}
               >
                 Remove it

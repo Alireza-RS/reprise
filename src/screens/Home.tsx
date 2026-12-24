@@ -6,6 +6,7 @@ import { go, href } from '../app/router';
 import { catalog, learner, now, songs } from '../app/state';
 import { resumeFolder, vaultStatus } from '../app/vault';
 import { Logo } from '../ui/Logo';
+import { Gear } from '../ui/Gear';
 import { SchemeButton } from '../ui/SchemeButton';
 import {
   ListenCard,
@@ -113,7 +114,7 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
               Set-up check
             </a>
             <a class="button small-button" href={href('settings')} data-testid="link-settings">
-              Settings
+              <Gear /> Settings
             </a>
             <SchemeButton />
           </nav>

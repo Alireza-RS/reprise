@@ -401,13 +401,7 @@ function ListenTrack(props: { trackKey: string; title?: string; artist?: string 
 
   return (
     <main class="page" data-testid="listen-track" data-phase={phase}>
-      <PageTop
-        title={info.title}
-        label="A song to judge"
-        tone="rust"
-        back="listen"
-        backTo="Listening lab"
-      />
+      <PageTop title={info.title} label="A song to judge" tone="rust" above="listen" />
       <p class="muted small">
         {info.artist}
         {info.record
@@ -879,4 +873,4 @@ function ListenScreen({ args }: { args: string[] }) {
   );
 }
 
-registerScreen('listen', ListenScreen);
+registerScreen('listen', ['Listening lab', 'Song'], ListenScreen);

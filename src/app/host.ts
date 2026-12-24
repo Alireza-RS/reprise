@@ -44,10 +44,10 @@ interface Setup {
   place: RecordPlace | null;
   /** The address the microphone's listening code is loaded from. */
   captureWorklet: () => string;
-  /** Called when the app has moved to another screen. */
-  onNavigate: ((path: string) => void) | null;
-  /** Does what the host's own back button does. False where that cannot be done. */
-  goBack: () => boolean;
+  /** Called when the app has moved to another screen, with the pages gone through on the way there. */
+  onNavigate: ((path: string, trail: readonly string[]) => void) | null;
+  /** Does what the host's own back button does, if that leads to this screen. False where it does not. */
+  goBack: (path: string) => boolean;
   /** Whether the app is the thing the learner is working in, and so may answer the computer's keys. */
   hasTheKeys: () => boolean;
   /** Whether what surrounds the app is dark. */
@@ -67,7 +67,9 @@ const setup: Setup = {
   place: null,
   captureWorklet: () => new URL('./worklets/capture.js', document.baseURI).href,
   onNavigate: null,
-  goBack: () => {
+  goBack: (path) => {
+    // (The router notes with every step which page came before it.)
+    if ((history.state as { from?: unknown } | null)?.from !== path) return false;
     history.back();
     return true;
   },
@@ -96,12 +98,52 @@ export function viewWindow(): Window {
   return setup.root?.ownerDocument.defaultView ?? window;
 }
 
+/** How far down the app is scrolled. */
+export function scrolledTo(): number {
+  return setup.root ? setup.root.scrollTop : window.scrollY;
+}
+
+/** Ends what is still being done to put a screen where it is to be seen from, if anything is. */
+let settled = () => {};
+
+/** What a learner does who does not want to be taken anywhere any more. */
+const TAKES_OVER = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
+/**
+ * Shows a screen again as far down as it was when it was left. What is on it
+ * may take a moment to be drawn, so this goes on until the screen is long
+ * enough, or the learner does something.
+ */
+export function scrollBackTo(top: number): void {
+  settled();
+  const view = viewWindow();
+  const latest = performance.now() + 1000;
+  let frame = 0;
+  let steady = 0;
+  const end = () => {
+    view.cancelAnimationFrame(frame);
+    for (const sign of TAKES_OVER) view.removeEventListener(sign, end);
+  };
+  const step = () => {
+    steady = Math.abs(scrolledTo() - top) < 1 ? steady + 1 : 0;
+    if (steady === 0) (setup.root ?? view).scrollTo(0, top);
+    if (steady > 5 || performance.now() > latest) end();
+    else frame = view.requestAnimationFrame(step);
+  };
+  for (const sign of TAKES_OVER) view.addEventListener(sign, end, { passive: true });
+  frame = view.requestAnimationFrame(step);
+  settled = end;
+}
+
 /** Shows the top of a screen that has just been opened. */
 export function scrollToTop(): void {
-  const top = () => (setup.root ?? window).scrollTo(0, 0);
+  settled();
+  const view = viewWindow();
+  const top = () => (setup.root ?? view).scrollTo(0, 0);
   top();
   // A smooth scroll that was still under way on the screen before may have one more step to make.
-  viewWindow().requestAnimationFrame(top);
+  const frame = view.requestAnimationFrame(top);
+  settled = () => view.cancelAnimationFrame(frame);
 }
 
 /** How far the screen would have to move for something on it to begin near the top edge. */
@@ -111,6 +153,7 @@ function fromTheTop(element: HTMLElement): number {
 }
 
 function scrollOnBy(top: number): void {
+  settled();
   const view = viewWindow();
   const calm =
     appRoot().dataset.calm === 'yes' || view.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -154,12 +197,12 @@ export function captureWorkletUrl(): string {
   return setup.captureWorklet();
 }
 
-export function navigated(path: string): void {
-  setup.onNavigate?.(path);
+export function navigated(path: string, trail: readonly string[]): void {
+  setup.onNavigate?.(path, trail);
 }
 
-export function goBack(): boolean {
-  return setup.goBack();
+export function goBack(path: string): boolean {
+  return setup.goBack(path);
 }
 
 export function opening(): Setup['opening'] {

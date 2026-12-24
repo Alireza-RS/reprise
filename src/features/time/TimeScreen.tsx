@@ -37,6 +37,7 @@ import { TapPad } from '../../ui/TapPad';
 import { BeatLights, KIND_WORDS } from './parts';
 import { rem } from '../../ui/rem';
 import { PageTop } from '../../ui/PageTop';
+import { RangeInput } from '../../ui/RangeInput';
 
 const METRO_KEY = 'reprise.metronome';
 
@@ -142,16 +143,15 @@ function Metronome() {
           +
         </button>
       </div>
-      <input
-        type="range"
+      <RangeInput
         min={TEMPO_MIN}
         max={TEMPO_MAX}
         step={1}
         value={bpm}
         aria-label="Tempo in beats a minute"
         onInput={(e) => setTempo(Number((e.target as HTMLInputElement).value))}
+        class="whole-line"
         data-testid="metro-slider"
-        style={{ width: '100%' }}
       />
       <BeatLights beatsPerBar={perBar} beat={beat} countIn={0} phase={running ? 'play' : 'ready'} />
       <div class="row" style={{ justifyContent: 'center' }}>
@@ -190,8 +190,7 @@ function Metronome() {
       </div>
       <label class="row">
         <span class="small">Loudness of the click:</span>
-        <input
-          type="range"
+        <RangeInput
           min={0}
           max={1}
           step={0.05}

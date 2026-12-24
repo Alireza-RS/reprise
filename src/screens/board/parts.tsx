@@ -7,7 +7,8 @@ import type { Tone } from '../../ui/PageTop';
 
 /**
  * A card on the board. All of it leads to one place: its title is the link,
- * and the link is stretched over the card. Other things to press in it lie on top.
+ * and the link is stretched over the card. Other things to press in it lie on
+ * top. The arrow in its corner says without a word that it can be pressed.
  */
 export function Card(props: {
   /** The card's colour. Without one it is a panel like any other, `edge` giving it a coloured side. */
@@ -20,7 +21,6 @@ export function Card(props: {
   testId: string;
   /** The test's name for the link, where it is not the card's with "-link" after it. */
   linkId?: string;
-  hint: string;
   children?: ComponentChildren;
 }) {
   const kind = [props.tone && `tone-${props.tone}`, props.edge && `edge-${props.edge}`, props.size];
@@ -33,9 +33,9 @@ export function Card(props: {
         </a>
       </h2>
       {props.children}
-      <span class="hint" aria-hidden="true">
-        {props.hint}
-      </span>
+      <svg class="card-arrow" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m9 5 7 7-7 7" />
+      </svg>
     </section>
   );
 }

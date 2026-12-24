@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import type { OwnColours } from '../src/app/colours';
 import { lookOf } from '../src/app/looks';
 import type { Prefs } from '../src/app/prefs';
 import { GROUPS, isPreset, SETTINGS, shownNumber } from '../src/app/settings';
@@ -310,6 +311,14 @@ export async function readLesson(page: Page): Promise<boolean> {
     if (id === 'part-done') return false;
   }
   throw new Error('The lesson has no end.');
+}
+
+/** Answers the question "which note is this?" on the page, past its first showing where there is one. */
+export async function answerNote(page: Page, letter: string): Promise<void> {
+  await expect(page.getByTestId('drill-name-note')).toBeVisible();
+  const tryIt = page.getByTestId('try-it');
+  if (await tryIt.isVisible()) await tryIt.click();
+  await page.getByTestId(`answer-${letter}`).click();
 }
 
 /** Answers one drill of the kinds built so far. Returns false for part of a lesson, where nothing is asked. */
@@ -643,12 +652,34 @@ export function settingsAddress(key: string): string {
   return `./#/settings${group ? `/${group.id}` : ''}`;
 }
 
+/** Gives looks colours of the learner's own, by typing the code of each. The looks have to be worn, one by day or one by night. */
+async function typeColours(page: Page, all: OwnColours): Promise<void> {
+  for (const [look, own] of Object.entries(all)) {
+    const pick = page.getByTestId(`colours-of-${look}`);
+    if (await pick.isVisible()) await pick.click();
+    await expect(page.getByTestId('colours')).toHaveAttribute('data-look', look);
+    for (const [paint, colour] of Object.entries(own)) {
+      await page.getByTestId(`code-${paint}`).fill(colour);
+      await page.getByTestId(`code-${paint}`).press('Enter');
+    }
+    await expect
+      .poll(async () => (await keptSettings(page)).colours?.[look], {
+        message: `colours of ${look}`,
+      })
+      .toEqual(own);
+  }
+}
+
 /** Changes settings on their page the way a learner does, and waits until each is kept. */
 export async function choose(page: Page, some: Partial<Prefs>): Promise<void> {
   for (const [key, value] of Object.entries(some)) {
     const { control } = SETTINGS.find((setting) => setting.key === key)!;
     await page.goto(settingsAddress(key));
     const at = page.getByTestId(key);
+    if (control.kind === 'colours') {
+      await typeColours(page, value as OwnColours);
+      continue;
+    }
     if (control.kind === 'slider') await at.fill(String(shownNumber(control, value as number)));
     else if (control.kind === 'typed') {
       await at.fill(String(value));

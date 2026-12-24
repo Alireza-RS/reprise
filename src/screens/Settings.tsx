@@ -1,13 +1,13 @@
-import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { APP_NAME } from '../app/brand';
 import { bringToTop } from '../app/host';
-import { href } from '../app/router';
+import { parse } from '../app/router';
 import { GROUPS, SESSION_LENGTH, type Group, type GroupId, type Slider } from '../app/settings';
 import { store } from '../app/state';
 import { plural } from '../app/format';
 import { DeviceSettingsOffer, FolderCard } from './RecordFolder';
 import { Backup } from './settings/Backup';
-import { shown } from './settings/draft';
+import { letGo, shown } from '../app/draft';
 import { EXAMPLES, NextSession } from './settings/examples';
 import { DeviceMark, Row, SliderControl } from './settings/rows';
 import { ThisApp } from './settings/ThisApp';
@@ -18,6 +18,7 @@ const GROUP_KEY = 'reprise.settings';
 
 const groupOf = (id: unknown): Group | undefined => GROUPS.find((group) => group.id === id);
 
+/** The group seen last is remembered, so that coming back finds the page as it was left. */
 function groupSeenLast(): GroupId {
   try {
     return groupOf(localStorage.getItem(GROUP_KEY))?.id ?? 'sessions';
@@ -26,15 +27,11 @@ function groupSeenLast(): GroupId {
   }
 }
 
-/** The group on show. It is remembered, so that coming back finds the page as it was left. */
-const open = signal<GroupId | null>(null);
-
-function show(id: GroupId): void {
-  open.value = id;
+function rememberGroup(id: GroupId): void {
   try {
     localStorage.setItem(GROUP_KEY, id);
   } catch {
-    // It is remembered until the app is closed.
+    // Then it opens at the first one.
   }
 }
 
@@ -93,19 +90,53 @@ function OneGroup({ id }: { id: GroupId }) {
   return <Rows group={groupOf(id)!} />;
 }
 
-/** Every setting, a group at a time. `at` is the group to open at, from the address. */
-export function SettingsScreen({ at }: { at: string | undefined }) {
+/**
+ * Every setting, a group at a time. `at` is the group to open at. `alone` says
+ * that the page is not one of the app's own screens but stands among the
+ * settings of the program the app runs in.
+ */
+export function SettingsPage({ at, alone = false }: { at?: string | undefined; alone?: boolean }) {
   const asked = groupOf(at)?.id;
-  const [first] = useState(() => (open.value = asked ?? open.peek() ?? groupSeenLast()));
-  const id = open.value ?? first;
+  const [id, setId] = useState<GroupId>(() => asked ?? groupSeenLast());
   const groups = useRef<HTMLDivElement>(null);
-  // Sent here for one group in particular: it is what should be seen.
+  const show = (next: GroupId) => {
+    setId(next);
+    rememberGroup(next);
+  };
+  const bringGroups = () => {
+    if (!groups.current) return;
+    if (alone) groups.current.scrollIntoView();
+    else bringToTop(groups.current);
+  };
   useEffect(() => {
-    if (asked && groups.current) bringToTop(groups.current);
+    // Sent here for one group in particular: it is what should be seen.
+    if (asked) bringGroups();
+    return letGo;
   }, []);
+  /** A link from one group to another is answered here: the address may say that other one already. */
+  const onClick = (event: MouseEvent) => {
+    const link = (event.target as Element).closest('a')?.getAttribute('href');
+    const to = link?.startsWith('#/settings/') && groupOf(parse(link).args[0]);
+    if (!to || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    show(to.id);
+    bringGroups();
+  };
   return (
-    <main class="page" data-testid="settings" data-group={id}>
-      <PageTop title="Your settings" label="The app itself" />
+    <main
+      class={alone ? 'settings-alone' : 'page'}
+      onClick={onClick}
+      data-testid="settings"
+      data-group={id}
+    >
+      {alone ? (
+        <p class="small muted">
+          These are the same settings as behind the gear inside {APP_NAME}. What you change here is
+          changed there.
+        </p>
+      ) : (
+        <PageTop title="Your settings" label="The app itself" isSettings />
+      )}
       <Head />
       <div class="set-groups" role="group" aria-label="Groups of settings" ref={groups}>
         {GROUPS.map((group) => (
@@ -131,3 +162,6 @@ export function SettingsScreen({ at }: { at: string | undefined }) {
     </main>
   );
 }
+
+/** The settings as one of the app's own screens. */
+export const SettingsScreen = ({ at }: { at: string | undefined }) => <SettingsPage at={at} />;

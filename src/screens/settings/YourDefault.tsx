@@ -4,7 +4,7 @@ import { saveDefault, savedDefault } from '../../app/defaults';
 import { DEFAULT_PREFS, type Prefs } from '../../app/prefs';
 import { differing, settingsOf, usable, type Setting } from '../../app/settings';
 import { docsVersion, prefs } from '../../app/state';
-import { choose } from './draft';
+import { choose } from '../../app/draft';
 
 /** How many settings are named before the rest are only counted. */
 const NAMED = 4;

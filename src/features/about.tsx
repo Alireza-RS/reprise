@@ -267,4 +267,4 @@ function AboutScreen() {
   );
 }
 
-registerScreen('about', AboutScreen);
+registerScreen('about', 'About', AboutScreen);

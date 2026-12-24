@@ -17,16 +17,22 @@
     <title>Reprise</title>
     <script>
       // The page starts in one of two looks: the first where the device is light,
-      // the second where it is dark. What was chosen last time (one look, or two)
-      // goes on here, before anything is drawn, so that the page does not flash in
-      // other colours while the practice record loads.
+      // the second where it is dark. What was chosen last time (one look, or two,
+      // and colours of one's own on top) goes on here, before anything is drawn, so
+      // that the page does not flash in other colours while the practice record loads.
       var looks = 'folio nocturne';
       try {
         looks = localStorage.getItem('reprise.look') || looks;
       } catch (e) {}
       looks = looks.split(' ');
       var dark = looks[1] && matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.setAttribute('data-theme', looks[dark ? 1 : 0]);
+      var look = looks[dark ? 1 : 0];
+      var page = document.documentElement;
+      page.setAttribute('data-theme', look);
+      try {
+        var own = JSON.parse(localStorage.getItem('reprise.colours') || '{}')[look];
+        for (var name in own) page.style.setProperty('--' + name, own[name]);
+      } catch (e) {}
     </script>
   </head>
   <body>

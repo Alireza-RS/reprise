@@ -111,7 +111,8 @@ test('a whole first session works, with a miss that comes back, and Obsidian’s
   await expect(page.getByTestId('roadmap')).toBeVisible();
 
   // What opens over the board closes with the back button, or by itself. Closed, it is not met again on the way back.
-  await page.getByTestId('page-back').click();
+  await page.getByTestId('place-songs').click();
+  await page.getByTestId('page-home').click();
   await page.getByTestId('week-card-link').click();
   const sheet = page.getByTestId('sheet-week');
   await expect(sheet).toBeVisible();
@@ -127,7 +128,7 @@ test('a whole first session works, with a miss that comes back, and Obsidian’s
     await expect(page.getByTestId('week-card-link'), close).toBeFocused();
   }
   await obsidian.command('app:go-back');
-  await expect(page.getByTestId('roadmap')).toBeVisible();
+  await expect(page.getByTestId('songs')).toBeVisible();
 });
 
 test('the computer’s keys answer a drill, and words typed in a note beside it stay in the note', async ({

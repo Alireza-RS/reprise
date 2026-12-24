@@ -17,11 +17,11 @@ const TEXTS: Record<string, { title: string; text: string }> = {
   'dm-mono-OFL': { title: 'DM Mono', text: dmMono },
 };
 
-registerScreen('licences', ({ args }) => {
+registerScreen('licences', 'Licence', ({ args }) => {
   const found = TEXTS[args[0] ?? ''] ?? TEXTS['third-party']!;
   return (
     <main class="page wide" data-testid="licence">
-      <PageTop title={found.title} label="The app itself" back="about" backTo="About" />
+      <PageTop title={found.title} label="The app itself" above="about" />
       <pre class="licence">{found.text}</pre>
     </main>
   );

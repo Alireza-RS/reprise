@@ -10,4 +10,4 @@ import { TimeScreen } from './TimeScreen';
 registerDrill('tap-rhythm', TapRhythm);
 registerDrill('play-time', PlayTime);
 registerDrill('chords-chunk', ChordsChunk);
-registerScreen('time', TimeScreen);
+registerScreen('time', 'Time', TimeScreen);

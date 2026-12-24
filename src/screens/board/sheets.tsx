@@ -4,7 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { minutesPhrase, plural } from '../../app/format';
-import { closeOverHome, href } from '../../app/router';
+import { goBackTo, href } from '../../app/router';
 import { catalog, learner, today } from '../../app/state';
 import { areaProgress, FULL_WEEK, ladder, RUNGS, weeksBack } from '../../engine/progress';
 import type { SessionPlan } from '../../engine/session/planner';
@@ -19,6 +19,9 @@ import { partsOf, shortTime, todayLine } from './today';
 /** How many weeks the page of weeks goes back. */
 const WEEKS = 12;
 
+/** The way out of a sheet. The back button then leads away from the home page, and not into the sheet again. */
+const close = () => goBackTo('');
+
 function Sheet(props: {
   id: string;
   tone: Tone;
@@ -32,12 +35,12 @@ function Sheet(props: {
     <div
       class="sheet-over"
       onClick={(event) => {
-        if (event.target === event.currentTarget) closeOverHome();
+        if (event.target === event.currentTarget) close();
       }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
-        closeOverHome();
+        close();
       }}
     >
       <div
@@ -54,12 +57,7 @@ function Sheet(props: {
             <p class="label">{props.label}</p>
             <Title text={props.title} />
           </div>
-          <button
-            type="button"
-            class="sheet-close"
-            onClick={closeOverHome}
-            data-testid="sheet-close"
-          >
+          <button type="button" class="sheet-close" onClick={close} data-testid="sheet-close">
             Close
           </button>
         </header>

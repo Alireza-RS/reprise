@@ -7,33 +7,36 @@
 /*
  * The colour of a part of the app. A card on the board is filled with it, and
  * the pages behind that card carry it as a line under their title. A rule that
- * uses --tone also says what stands on it: the text, the quieter text, the
- * groove of a bar and what fills it.
+ * uses --tone also says what stands on it: the text (--on-tone), the quieter
+ * text, the groove of a bar and what fills it. The three tones of a look share
+ * one colour of text. A learner's own tone may need another (app/colours.ts),
+ * which then has the tone's own name.
  */
 .tone-gilt {
   --tone: var(--gilt);
+  --on-tone: var(--ink);
 }
 .tone-main {
   --tone: var(--main);
+  --on-tone: var(--main-ink);
 }
 .tone-rust {
   --tone: var(--rust);
+  --on-tone: var(--rust-ink, var(--tone-ink));
 }
 .tone-sage {
   --tone: var(--sage);
+  --on-tone: var(--sage-ink, var(--tone-ink));
 }
 .tone-slate {
   --tone: var(--slate);
+  --on-tone: var(--slate-ink, var(--tone-ink));
 }
 
 /* ---- The top of a page ---- */
 .page-top {
   container-type: inline-size;
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: end;
-  column-gap: 1.1rem;
   margin-bottom: 1.3rem;
   padding-bottom: 0.9rem;
   border-bottom: 1px solid var(--line);
@@ -46,6 +49,26 @@
   height: 3px;
   background: var(--tone);
 }
+/* In a drill the room is for the drill. */
+.page-top.brief {
+  margin-bottom: 0.4rem;
+  padding-bottom: 0.7rem;
+}
+.page-row {
+  display: grid;
+  grid-template: 'ways name corner' auto / auto minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 1.1rem;
+}
+.ways-out {
+  grid-area: ways;
+}
+.page-corner {
+  grid-area: corner;
+}
+.page-name {
+  grid-area: name;
+}
 .page-name .label {
   margin: 0 0 0.15rem;
 }
@@ -54,11 +77,18 @@
   font-size: var(--bar-title-size);
   overflow-wrap: break-word;
 }
+.ways-out,
+.page-corner {
+  display: flex;
+  gap: 0.5rem;
+}
 .back {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.45em;
-  min-height: 2.5rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   max-width: 14rem;
   padding: 0.3rem 0.8rem;
   font-family: var(--font-label);
@@ -77,8 +107,69 @@
     0 1px 2px var(--shade);
 }
 
-/* With large letters on a narrow phone the title needs the room: the way back is its arrow alone. */
-@container (max-width: 17em) {
+.back-to {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * On a phone the title stands between the buttons where it fits there in one
+ * line, and below them, with the whole width to itself, where it does not.
+ */
+@container (max-width: 34em) {
+  .page-row {
+    display: flow-root;
+  }
+  .ways-out {
+    float: left;
+    /* What the two buttons in the corner leave of the row. */
+    max-width: calc(100% - 7.2rem);
+    margin: 0 0.6rem 0.6rem 0;
+  }
+  .page-corner {
+    float: right;
+    margin: 0 0 0.6rem 0.6rem;
+  }
+  .page-name {
+    display: flow-root;
+    width: max-content;
+    max-width: 100%;
+  }
+  .brief :is(.ways-out, .page-corner) {
+    margin-bottom: 0;
+  }
+  .brief .page-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/*
+ * On the narrowest phones, and with large letters on others, the buttons need
+ * the room: the way back is its arrow alone, and all of them keep to one row,
+ * each still as large as a finger needs it.
+ */
+@container (max-width: 20em) {
+  .ways-out,
+  .page-corner {
+    gap: 0.35rem;
+  }
+  .ways-out {
+    max-width: none;
+    margin-right: 0.35rem;
+  }
+  .page-corner {
+    margin-left: 0;
+  }
+  .page-row :is(.back, .corner) {
+    width: max(44px, 2.4rem);
+    min-width: 0;
+    min-height: max(44px, 2.4rem);
+    padding: 0;
+  }
   .back-to {
     position: absolute;
     width: 1px;
@@ -119,12 +210,14 @@
   grid-area: line;
   align-self: start;
   margin: 0.2rem 0 0;
-  color: var(--em);
+  color: var(--aside-ink);
 }
 .board-head nav {
   grid-area: nav;
   justify-self: end;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.6rem;
   margin-top: 0.7rem;
 }
@@ -150,6 +243,10 @@
 }
 .board-head button.scheme {
   min-height: 2.3rem;
+}
+.small-button .gear {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 /* As many cards side by side as there is room for. */
@@ -202,7 +299,7 @@
   border-radius: var(--radius);
 }
 .board-card:is(.tone-main, .tone-rust, .tone-sage, .tone-slate) {
-  --card-ink: var(--tone-ink);
+  --card-ink: var(--on-tone);
   --card-soft: color-mix(in srgb, var(--card-ink) 74%, var(--tone));
   --card-groove: color-mix(in srgb, var(--card-ink) 28%, var(--tone));
   --card-fill: var(--card-ink);
@@ -210,7 +307,6 @@
   border-color: var(--tone);
 }
 .board-card.tone-main {
-  --card-ink: var(--main-ink);
   --card-fill: var(--main-gilt);
 }
 .board-card.edge-gilt {
@@ -225,8 +321,7 @@
 .board-card > * {
   margin: 0;
 }
-.board-card .label,
-.board-card .hint {
+.board-card .label {
   color: var(--card-soft);
 }
 .board-card h2 {
@@ -271,13 +366,18 @@
 .board-card .stop-line {
   color: var(--card-soft);
 }
-.board-card .hint {
-  margin-top: auto;
-  align-self: flex-end;
-  font-family: var(--font-label);
-  font-size: var(--label-size);
-  text-transform: var(--label-case);
-  letter-spacing: var(--label-track);
+/* The same on every card: this can be pressed. */
+.card-arrow {
+  position: absolute;
+  top: 1.05rem;
+  right: 1rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: var(--card-soft);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 /* What can be pressed besides the card itself lies above the stretched link. */
 .board-card :is(button, .card-aside) {
@@ -305,8 +405,12 @@
     transform: translateY(-2px);
     box-shadow: 0 6px 24px color-mix(in srgb, #000 14%, transparent);
   }
-  .board-card:hover .hint {
-    color: var(--card-ink);
+  .card-arrow {
+    transition: transform 0.2s ease;
+  }
+  .board-card:hover .card-arrow {
+    stroke: var(--card-ink);
+    transform: translateX(0.2rem);
   }
   .board-card button.big.primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--card-ink) 86%, var(--tone));

@@ -443,18 +443,20 @@ test('the typefaces come with the app: no other site is asked, and they are ther
 test('on a narrow phone nothing runs off the side of any kind of page, however wide the letters', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 360, height: 720 });
+  test.setTimeout(150_000);
   const cut: string[] = [];
-  for (const [look, textSize] of [
-    ['folio', 100],
-    ['folio', 140],
-    ['charcoal', 140],
+  for (const [look, textSize, width] of [
+    ['folio', 100, 360],
+    ['folio', 140, 360],
+    // The smallest phone with the largest letters.
+    ['folio', 140, 320],
+    ['charcoal', 140, 320],
   ] as const) {
+    await page.setViewportSize({ width, height: 720 });
     await wear(page, look);
     await choose(page, { textSize });
-    // The plain family is set in the device's own letters, which can be much wider than the ones here.
-    if (look === 'charcoal') await page.addStyleTag({ content: '* { letter-spacing: 0.08em }' });
+    // Letters that are not the app's own can be much wider on another device than the ones here.
+    if (width === 320) await page.addStyleTag({ content: '* { letter-spacing: 0.08em }' });
     // One page of every kind, and every kind of drill.
     for (const path of [
       '',
@@ -472,6 +474,9 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'why',
       'why/octave',
       'why/chord',
+      'settings/sessions',
+      'settings/colours',
+      'settings/record',
       'practise/reading.treble.60',
       'practise/keys.treble.60',
       'practise/rhythm.pulse',
@@ -500,7 +505,8 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
         }
         return out;
       });
-      if (wide.length > 0) cut.push(`${look} ${textSize}, "${path}": ${wide.slice(0, 4).join()}`);
+      if (wide.length > 0)
+        cut.push(`${look} ${textSize}, ${width} px, "${path}": ${wide.slice(0, 4).join()}`);
     }
   }
   expect(cut).toEqual([]);

@@ -1072,3 +1072,105 @@ and all are caught.
 
 - A real phone: its size, touch and bars are imitated, and so is the way
   Obsidian looks on one.
+
+## Settings where Obsidian keeps them, colours of one's own, and two ways back (24 December 2026)
+
+The app's page in Obsidian's settings now holds all of the settings and not a
+button that leads to them, and inside the app a gear stands in the corner of
+every page. Seventeen of a look's colours can be changed one at a time, on top
+of the look. Every page has a house that leads straight to the first page and an
+arrow that goes one step back. The cards on the first page say nothing any more
+about how they open: pressing them is enough.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 569 pass, in each of four time zones |
+| Browser tests of the web page | all 123 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 35 pass in each |
+
+**What the new tests do**
+
+1. *All of the settings, in Obsidian's own* (`e2e-obsidian/settings.spec.ts`).
+   The list of settings the code goes by is compared with what stands on that
+   page, group by group, and the links on it are counted. There are four: one to
+   another group of the same page, and three to pages of the app that are not
+   settings. A setting changed there changes the open app at once and the other
+   way round, while Obsidian keeps its own colours. The same is done before the
+   app was ever opened, with the folder of the record chosen there first. Every
+   field is reached with the keyboard alone, letters typed into a field do not
+   play notes, and Escape leaves. A sound started there ends when the page is
+   left. The window is closed with its cross, and the plugin switched off and on
+   while it is open.
+2. *Colours* (`tests/colours.test.ts`, `e2e/colours.spec.ts`). The colours are
+   worked out by rules, and the rules are held against the seven looks as they
+   stand in the stylesheet: with nothing changed, nothing may differ. A colour is
+   picked, typed as a code and copied with the pipette. Then colours nobody
+   planned for are put on, and the words on the pages themselves are measured in
+   the browser: whatever the app calls readable has to be so. Where it is not,
+   the page says what is hard to read and where, and the shade it offers has to
+   be the nearest one that works. The colours belong to one look, by day or by
+   night, are there before the app itself has started, and travel with the
+   record.
+3. *The pipette* is used with a mouse the whole screen can feel. It is a small
+   window of the browser's own and does not listen to the clicks other tests are
+   made of. In all three versions of Obsidian the colour that was clicked is the
+   colour that arrives, and Escape puts the pipette away without closing the
+   settings.
+4. *Ways back* (`tests/host.test.ts`, `e2e/ways.spec.ts`,
+   `e2e-obsidian/ways.spec.ts`). A long walk through the app is walked back one
+   step at a time, over pages that were visited twice too, and each page is where
+   it was left. Home is one press from everywhere. In Obsidian the arrows of the
+   tab and the arrow of the app are used in turn and stay in step, and a tab that
+   Obsidian puts back after a restart still knows the way.
+5. *On small phones* (`e2e/phone.spec.ts`, `e2e/look.spec.ts`). The buttons at the
+   top of a page keep to one row, each large enough for a finger, whatever the
+   page before is called. No page runs off the side of a screen 320 pixels wide
+   with the largest letters.
+
+**Faults found on the way**
+
+- *One step back could skip a page.* A page visited a second time was looked up
+  at its first place on the way, and everything after that was forgotten.
+- *"Try it in Time" in Obsidian's settings opened the first page* when the app
+  had been open before: it was ready before Obsidian had said which page was
+  asked for.
+- *The Tab key did not reach the settings* in older versions of Obsidian.
+- *After a restart a tab could come back at an older page.* A new page in the
+  same tab is no change of tabs for Obsidian, and it was written down only when
+  something else happened soon after. Only one of several runs showed it. The
+  test now waits until nothing else can help.
+- On a phone of 360 pixels with the largest letters the buttons at the top took
+  two rows and pushed the keys off the screen. On one of 320 pixels three pages
+  were wider than the screen.
+- Switched off and on again quickly, the plugin could have taken away the
+  typefaces of its new self along with those of the old one.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* Colours are one
+   more setting, in the record like the others. Only what differs from the look
+   is kept, under the look's name. Names a newer version may have added are left
+   alone. The way back is not part of the record: it belongs to the tab, and goes
+   when the tab is closed.
+2. *How does the learner's own material get in, and get corrected?* Nothing new
+   can be brought in yet.
+3. *Does every colour come from the list, and does every state have a sign other
+   than colour?* Every colour that can be changed is a named value of the list
+   and is measured again with each change. A colour that has been changed is
+   marked by a button that gives it back, and one that is hard to read by a
+   sentence.
+
+**Checked that the tests can fail**
+
+Fifty-two faults were put in one at a time, in copies of the code. The tests for
+those that went unnoticed at first were sharpened. Two made no difference: one of
+those lines is gone, and the other, which leaves the Escape key to Obsidian while
+something is typed in its settings, stays as a precaution. All others are caught.
+
+**Not proven here**
+
+- The pipette on Windows, or across two screens. Here it was used on Linux with
+  one.

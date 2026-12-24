@@ -379,24 +379,3 @@ test('two devices with one vault agree on the folder, and practice from the one 
     ]);
   await expect.poll(() => obsidian.list('')).not.toContain('Reprise');
 });
-
-test('Obsidian’s own settings have a page for the app, which leads to the folder and to everything else', async ({
-  obsidian,
-}) => {
-  const { page } = obsidian;
-  await obsidian.openApp();
-  await obsidian.practise('reading.treble.60');
-  const settings = await obsidian.settingsAfter(() => obsidian.command('app:open-settings'));
-  await settings.page
-    .locator('.vertical-tab-nav-item:visible', { hasText: /^\s*Reprise$/ })
-    .click();
-  await expect(
-    settings.page.getByText('Kept in this vault, in the folder “Reprise”.'),
-  ).toBeVisible();
-  await settings.page.getByRole('button', { name: 'Choose another folder' }).click();
-  await expect(page.getByTestId('folder-card')).toBeVisible();
-  await expect(page.getByTestId('rows-record')).toBeVisible();
-  // The settings are out of the way.
-  await expect.poll(() => page.context().pages().length).toBe(1);
-  await expect(page.locator('.modal.mod-settings')).toHaveCount(0);
-});

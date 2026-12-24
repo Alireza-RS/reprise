@@ -9,7 +9,7 @@
 // REPRISE_OBSIDIAN names the folder that Obsidian's Linux download was
 // unpacked into (see README.md). The screen is a pretend one (Xvfb).
 
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -23,8 +23,16 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, expect, test as base, type Browser, type Page } from '@playwright/test';
+import {
+  chromium,
+  expect,
+  test as base,
+  type Browser,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { answerDrill } from '../e2e/helpers';
+import type { Prefs } from '../src/app/prefs';
 
 /** Obsidian gives every vault an id of its own on each computer. */
 const VAULT_ID = 'a1b2c3d4e5f60718';
@@ -42,6 +50,7 @@ export interface VaultRecord {
     type: string;
     data: Record<string, unknown>;
   }[];
+  docs: { id: string; kind: string; data: Record<string, unknown> }[];
 }
 
 const PLUGIN = 'dist-obsidian';
@@ -50,6 +59,18 @@ function program(): string {
   const folder = process.env.REPRISE_OBSIDIAN;
   if (!folder) throw new Error('Set REPRISE_OBSIDIAN to the folder Obsidian was unpacked into.');
   return join(folder, 'obsidian');
+}
+
+/** Obsidian's settings, opened at the app's page. */
+export interface SettingsPage {
+  /** The window they are in. */
+  page: Page;
+  /** What the app has put there. */
+  box: Locator;
+  /** Closes them with the keyboard or from outside. */
+  close(): Promise<void>;
+  /** Closes them with the cross in their corner. */
+  closeByCross(): Promise<void>;
 }
 
 export class Obsidian {
@@ -65,6 +86,8 @@ export class Obsidian {
 
   /** The number of the pretend screen it is shown on. */
   private readonly screen: number;
+  /** The key that lets other programs draw and click on that screen. */
+  private readonly screenKey = join(this.base, 'screen-key');
 
   constructor(screen: number) {
     this.screen = screen;
@@ -130,6 +153,14 @@ export class Obsidian {
     return text === null ? null : (JSON.parse(text) as VaultRecord);
   }
 
+  /** The settings as the record in a folder has them. */
+  kept(folder = 'Reprise'): Partial<Prefs> {
+    const docs = (this.record(folder)?.docs ?? []).filter(
+      ({ kind, id }) => kind === 'device' || (kind === 'settings' && id === 'prefs'),
+    );
+    return Object.assign({}, ...docs.map((doc) => doc.data)) as Partial<Prefs>;
+  }
+
   /** The skills that were practised, in the order in which the record in a folder has them. */
   attempts(folder = 'Reprise'): unknown[] {
     return (this.record(folder)?.events ?? [])
@@ -153,6 +184,7 @@ export class Obsidian {
       'xvfb-run',
       [
         `--server-num=${this.screen}`,
+        `--auth-file=${this.screenKey}`,
         '--server-args=-screen 0 1400x900x24',
         program(),
         '--no-sandbox',
@@ -239,6 +271,71 @@ export class Obsidian {
     }
   }
 
+  /** Opens Obsidian's settings at the app's page, as a click on its name in the list there does. */
+  async openSettings(): Promise<SettingsPage> {
+    const settings = await this.settingsAfter(() => this.command('app:open-settings'));
+    await settings.page
+      .locator('.vertical-tab-nav-item:visible', { hasText: /^\s*Reprise$/ })
+      .click();
+    const { page } = settings;
+    const box = page.getByTestId('reprise-settings');
+    await expect(box.getByTestId('settings')).toBeVisible();
+    return {
+      ...settings,
+      box,
+      closeByCross: async () => {
+        if (page === this.page) {
+          await page.locator('.modal-close-button:visible').click();
+          await expect(page.locator('.modal.mod-settings')).toHaveCount(0);
+        } else {
+          const closed = page.waitForEvent('close');
+          // (What the cross of a window does.)
+          await page.evaluate(() => window.close()).catch(() => undefined);
+          await closed;
+        }
+      },
+    };
+  }
+
+  /**
+   * A click of the mouse itself, at the middle of something in a window. Unlike
+   * a test's other clicks it is not given to the page but made on the screen,
+   * for whatever lies there. Needs xdotool.
+   */
+  async clickOnScreen(target: Locator): Promise<void> {
+    const at = await target.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const view = el.ownerDocument.defaultView!;
+      return {
+        x: Math.round(view.screenX + box.left + box.width / 2),
+        y: Math.round(
+          view.screenY + view.outerHeight - view.innerHeight + box.top + box.height / 2,
+        ),
+      };
+    });
+    this.byHand('mousemove', String(at.x), String(at.y));
+    // What follows the mouse is given a moment to follow it.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    this.byHand('click', '1');
+  }
+
+  /** A key pressed on the keyboard itself, for whatever has the keyboard on the screen. */
+  pressOnScreen(key: string): void {
+    this.byHand('key', key);
+  }
+
+  /** How many windows there are on the screen, also those that no page knows of. */
+  windowsOnScreen(): number {
+    return this.byHand('search', '--onlyvisible', '--name', '').split('\n').length;
+  }
+
+  private byHand(...what: string[]): string {
+    const env = { ...process.env, DISPLAY: `:${this.screen}`, XAUTHORITY: this.screenKey };
+    return execFileSync('xdotool', what, { env, stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  }
+
   /** The app's icon in the strip on the left. */
   get icon() {
     return this.page.locator('.side-dock-ribbon-action[aria-label="Open Reprise"]');
@@ -253,6 +350,20 @@ export class Obsidian {
   async openApp(): Promise<void> {
     await this.icon.click();
     await expect(this.page.getByTestId('home')).toBeVisible();
+  }
+
+  /** Switches the plugin on or off, as the switch in Obsidian's list of plugins does. */
+  async switchPlugin(to: 'on' | 'off'): Promise<void> {
+    await this.page.evaluate(
+      (what) =>
+        (
+          window as unknown as {
+            app: { plugins: Record<string, (id: string) => Promise<unknown>> };
+          }
+        ).app.plugins[what]!('reprise').then(() => undefined),
+      to === 'on' ? 'enablePlugin' : 'disablePlugin',
+    );
+    await expect(this.icon).toHaveCount(to === 'on' ? 1 : 0);
   }
 
   /** Closes every tab that holds the app. */
