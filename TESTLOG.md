@@ -1037,6 +1037,11 @@ stays at the bottom of a small screen and the notes come up above it.
   now.
 - A page could open a little way down when the page before it had still been
   scrolling.
+- On the machine that builds the app the beat lights moved sideways by a hair
+  when "Count-in" became "Play": its letters are wider, and the room kept for the
+  word was a guess. The word now stands in a box as wide as the longest of its
+  words, whatever the letters. One of the three phones in the tests has wide
+  letters since then.
 - A failed save was reported at the foot of the first page. It is now said before
   anything else. (The first way of doing this lost the sentence that says why a
   record was refused; the test for that noticed.)

@@ -802,6 +802,20 @@ td {
   font-family: var(--font-label);
   font-size: 0.85em;
 }
+/* As wide as the longest of the words it may hold: the spare ones have width and no height. */
+.pill.steady {
+  display: inline-grid;
+  justify-items: center;
+}
+.steady > i {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-style: normal;
+}
+.steady > i::after {
+  content: attr(data-word);
+}
 .pill.good {
   background: color-mix(in srgb, var(--good) 22%, var(--card));
 }
@@ -1173,10 +1187,6 @@ td {
 .dock .row {
   gap: 0.5rem;
   min-height: 2.6rem;
-}
-/* What it says changes as the beat goes on, and nothing beside it may shift. */
-.dock [data-testid='run-status'] {
-  min-width: 6.4em;
 }
 .dock button.big {
   min-width: 0;

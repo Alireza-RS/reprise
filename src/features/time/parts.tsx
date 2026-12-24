@@ -45,6 +45,23 @@ export function BeatLights(props: {
   );
 }
 
+/**
+ * What a run is doing, in a word. The pill is as wide as the longest of its words, whatever
+ * letters this machine has: the others stand in it unseen. So nothing beside it shifts when
+ * the word changes.
+ */
+export function RunStatus(props: { demo: boolean; phase: RunPhase; doing: 'Play' | 'Tap' }) {
+  const { demo, phase, doing } = props;
+  return (
+    <span class="pill steady" role="status" data-testid="run-status">
+      {demo ? 'Listen' : phase === 'count' ? 'Count-in' : doing}
+      {['Listen', 'Count-in', doing].map((word) => (
+        <i aria-hidden="true" data-word={word} />
+      ))}
+    </span>
+  );
+}
+
 function beatsWord(beats: number): string {
   if (Math.abs(beats - Math.round(beats)) < 0.01) return plural(Math.round(beats), 'beat');
   return `${beats} beats`;

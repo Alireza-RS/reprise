@@ -22,12 +22,16 @@ const PHONES = [
   [360, 640, 140],
 ] as const;
 
+/** Not every phone has the same letters: on the first of these they are wider. */
+const WIDE = '* { letter-spacing: 0.08em; }';
+
 const TUNE = 'song.small-waltz';
 
 async function onPhone(page: Page, [width, height, textSize]: (typeof PHONES)[number]) {
   await page.setViewportSize({ width, height });
   await openFresh(page);
   if (textSize !== 100) await choose(page, { textSize });
+  if (width === PHONES[0][0]) await page.addStyleTag({ content: WIDE });
 }
 
 /**
@@ -178,7 +182,7 @@ test('while the beat runs, the notes stand above the keys and the keys stay unde
     expect(seen.marked, where).toBeGreaterThan(60);
     expect(seen.moved, where).toBeLessThanOrEqual(1);
     // From counting in to playing, the word beside the lights changes and the lights stay.
-    expect(seen.swayed, where).toBeLessThanOrEqual(1);
+    expect(seen.swayed, where).toBeLessThan(0.1);
     expect(seen.blind, where).toBeLessThan(700);
     await perform(page, 'drill-play-time', actions.slice(-1));
     await verdictShows(page, where);
@@ -236,7 +240,7 @@ test('the pad for tapping a rhythm appears under the thumb and stays there', asy
     await page.waitForTimeout(1200);
     const seen = await watched(page);
     expect(seen.moved, where).toBeLessThanOrEqual(1);
-    expect(seen.swayed, where).toBeLessThanOrEqual(1);
+    expect(seen.swayed, where).toBeLessThan(0.1);
     expect(seen.blind, where).toBeLessThan(700);
   }
 });

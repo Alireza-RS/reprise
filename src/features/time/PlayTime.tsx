@@ -18,7 +18,7 @@ import { midiChannel } from '../../midi/midi';
 import { Dock } from '../../ui/Dock';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
-import { BeatLights, countInWords, RunReport } from './parts';
+import { BeatLights, countInWords, RunReport, RunStatus } from './parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from './run';
 
 /** A few bars of a song played in time with the metronome. */
@@ -380,9 +380,7 @@ function TimedPassage({
                 countIn={timeline.countInBeats}
                 phase={run.phase}
               />
-              <span class="pill" role="status" data-testid="run-status">
-                {run.demo ? 'Listen' : run.phase === 'count' ? 'Count-in' : 'Play'}
-              </span>
+              <RunStatus demo={run.demo} phase={run.phase} doing="Play" />
               <button
                 type="button"
                 class="quiet"
