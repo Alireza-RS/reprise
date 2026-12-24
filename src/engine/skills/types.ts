@@ -55,6 +55,10 @@ export interface SkillDef {
   needs: InputNeed;
 }
 
+/** Whether a skill is practised by singing, which not everybody can do wherever they are. */
+export const isSung = (def: SkillDef): boolean =>
+  def.area === 'voice' || def.drill === 'sing-chunk';
+
 /** What is stored for each try at a skill. */
 export interface AttemptData {
   skill: string;

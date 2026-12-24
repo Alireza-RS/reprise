@@ -28,6 +28,8 @@ export interface Rules {
   dayStartsAt: number;
   /** The A above middle C, in hertz: what the app sounds and listens for. */
   a4: number;
+  /** How far from a note the voice may be and still count as on it, in cents. */
+  onNoteWithin: number;
 }
 
 export const STANDARD_RULES: Readonly<Rules> = {
@@ -41,6 +43,7 @@ export const STANDARD_RULES: Readonly<Rules> = {
   easeOff: true,
   dayStartsAt: 4,
   a4: 440,
+  onNoteWithin: 50,
 };
 
 let inForce: Readonly<Rules> = STANDARD_RULES;

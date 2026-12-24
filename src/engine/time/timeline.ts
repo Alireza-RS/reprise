@@ -8,7 +8,7 @@
 import { rhythmAbc } from '../../content/rhythms';
 import type { Chord } from '../music/chords';
 import { rules } from '../rules';
-import { chordAt, parseScore, type Score } from '../score/score';
+import { chordAt, parseScore, type Score, type ScoreBar } from '../score/score';
 
 export interface Onset {
   /** When the note starts, in milliseconds from the passage's first bar line. */
@@ -54,6 +54,24 @@ export function beatMs(bpm: number): number {
   return 60_000 / bpm;
 }
 
+const barsBetween = (score: Score, fromBar: number, toBar: number) =>
+  score.bars.filter((b) => b.number >= fromBar && b.number <= toBar);
+
+/**
+ * The tick a passage is counted from. A short opening bar is a pickup: its
+ * notes lead into bar 1, and stand at the end of a bar that is a full one.
+ */
+const originOf = (first: ScoreBar) =>
+  first.startTick - Math.max(0, first.nominalTicks - first.lengthTicks);
+
+/** The moments at which the bars of a passage begin, in milliseconds from its first bar line. */
+export function barStarts(score: Score, fromBar: number, toBar: number, bpm: number): number[] {
+  const bars = barsBetween(score, fromBar, toBar);
+  return bars.map((bar, i) =>
+    i === 0 ? 0 : ((bar.startTick - originOf(bars[0]!)) / score.beatTicks) * beatMs(bpm),
+  );
+}
+
 /**
  * The written bars `fromBar` to `toBar` of a tune, laid out at a tempo.
  * A pickup bar is padded at the front so that its notes fall at the end of
@@ -67,7 +85,7 @@ export function passageTimeline(
   options: { pitched?: boolean } = {},
 ): Timeline {
   const pitched = options.pitched !== false;
-  const bars = score.bars.filter((b) => b.number >= fromBar && b.number <= toBar);
+  const bars = barsBetween(score, fromBar, toBar);
   const first = bars[0];
   const last = bars[bars.length - 1];
   const per = beatMs(bpm);
@@ -84,9 +102,7 @@ export function passageTimeline(
       chords: [],
     };
   }
-  // A short opening bar is a pickup: its notes lead into bar 1.
-  const pad = first.lengthTicks < first.nominalTicks ? first.nominalTicks - first.lengthTicks : 0;
-  const origin = first.startTick - pad;
+  const origin = originOf(first);
   const endTick = last.startTick + last.lengthTicks;
   const toBeats = (tick: number) => (tick - origin) / score.beatTicks;
 

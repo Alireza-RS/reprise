@@ -40,6 +40,7 @@ import {
   Tie,
   Values,
 } from './rhythm';
+import { BreathPush, EarLoop, VowelBeat } from './singing';
 import { Brightness, ClickTrain, Formants, Partials, PitchSlider, Recipes, Wave } from './tone';
 
 const DEMOS: Record<string, ComponentType> = {
@@ -47,6 +48,7 @@ const DEMOS: Record<string, ComponentType> = {
   'add-or-multiply': AddOrMultiply,
   'beat-gap': BeatGap,
   beating: Beating,
+  'breath-push': BreathPush,
   brightness: Brightness,
   cents: Cents,
   chain: Chain,
@@ -54,6 +56,7 @@ const DEMOS: Record<string, ComponentType> = {
   'click-train': ClickTrain,
   delay: Delay,
   divide: Divide,
+  'ear-loop': EarLoop,
   fifths: Fifths,
   flux: Flux,
   forgetting: Forgetting,
@@ -86,6 +89,7 @@ const DEMOS: Record<string, ComponentType> = {
   triads: Triads,
   'two-homes': TwoHomes,
   values: Values,
+  'vowel-beat': VowelBeat,
   wave: Wave,
 };
 

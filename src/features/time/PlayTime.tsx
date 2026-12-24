@@ -18,7 +18,7 @@ import { midiChannel } from '../../midi/midi';
 import { Dock } from '../../ui/Dock';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
-import { BeatLights, countInWords, RunReport, RunStatus } from './parts';
+import { BeatLights, countInWords, RunReport, RunStatus, TempoRow } from './parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from './run';
 
 /** A few bars of a song played in time with the metronome. */
@@ -313,49 +313,14 @@ function TimedPassage({
         />
       </div>
       {!finished && (
-        <div class="tempo-row" role="group" aria-label="Tempo, in beats a minute">
-          {ladder.map((step) => (
-            <button
-              type="button"
-              class={`chip${step === bpm ? ' on' : ''}`}
-              aria-pressed={step === bpm}
-              disabled={active}
-              onClick={() => setBpm(step)}
-              data-testid={`tempo-${step}`}
-            >
-              {step}
-            </button>
-          ))}
-          <button
-            type="button"
-            class="chip"
-            disabled={active}
-            aria-label="Four beats a minute slower"
-            onClick={() => setBpm(clampTempo(bpm - 4))}
-            data-testid="tempo-down"
-          >
-            −
-          </button>
-          <strong data-testid="tempo-now" aria-live="polite">
-            {bpm}
-          </strong>
-          <button
-            type="button"
-            class="chip"
-            disabled={active}
-            aria-label="Four beats a minute faster"
-            onClick={() => setBpm(clampTempo(bpm + 4))}
-            data-testid="tempo-up"
-          >
-            +
-          </button>
-        </div>
-      )}
-      {!finished && (
-        <p class="small muted" data-testid="tempo-line">
-          Beats a minute. The tune is marked at {target}
-          {best > 0 ? `; your best so far is ${best}` : ''}.
-        </p>
+        <TempoRow
+          ladder={ladder}
+          bpm={bpm}
+          target={target}
+          best={best}
+          disabled={active}
+          onPick={setBpm}
+        />
       )}
       {!finished && (
         <Dock playing={active}>

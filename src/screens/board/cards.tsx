@@ -6,13 +6,15 @@ import { APP_NAME } from '../../app/brand';
 import { dayPhrase, minutesPhrase, plural } from '../../app/format';
 import { useDocs } from '../../app/hooks';
 import { href } from '../../app/router';
-import { catalog, learner, now, songs, today } from '../../app/state';
+import { catalog, learner, now, prefs, songs, today } from '../../app/state';
 import { micState } from '../../audio/mic';
 import { LESSONS } from '../../content/lessons';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { summarise, type TrackVerdicts } from '../../engine/listen/verdicts';
+import { noteName } from '../../engine/music/notes';
 import { areaProgress, FULL_WEEK, songProgress, weeksBack } from '../../engine/progress';
 import type { SessionPlan } from '../../engine/session/planner';
+import { VOICE_SKILLS } from '../../engine/skills/catalog';
 import { AREA_LABEL } from '../../engine/skills/types';
 import { midiInputs } from '../../midi/midi';
 import { isBuilt } from '../registry';
@@ -215,6 +217,39 @@ export function TimeCard() {
           says={`${known} of ${RHYTHM_SETS.length}`}
           share={known / RHYTHM_SETS.length}
         />
+      </div>
+    </Card>
+  );
+}
+
+export function VoiceCard(props: { songId: string | null }) {
+  const model = learner();
+  const { voice } = prefs.value;
+  const known = VOICE_SKILLS.filter((skill) => model.known(skill.id)).length;
+  const song = props.songId ? catalog.value.song(props.songId) : null;
+  // What is written for a guitar is not there to be sung.
+  const parts = song && song.instrument !== 'guitar' ? catalog.value.path(song.id)!.steps : [];
+  const sung = parts.filter((step) => model.known(step.sing)).length;
+  return (
+    <Card edge="sage" label="Sing" title="Voice" to="voice" testId="voice-card">
+      <p>
+        {voice
+          ? `Easy for you from ${noteName(voice.low)} to ${noteName(voice.high)}. Every tune is moved to lie there.`
+          : 'Find your range, match a note, and sing a tune in a key that fits, with your pitch drawn over the notes.'}
+      </p>
+      <div class="gauges">
+        <Gauge
+          name="Exercises"
+          says={`${known} of ${VOICE_SKILLS.length}`}
+          share={known / VOICE_SKILLS.length}
+        />
+        {parts.length > 0 && (
+          <Gauge
+            name="Your song, sung"
+            says={`${sung} of ${parts.length}`}
+            share={sung / parts.length}
+          />
+        )}
       </div>
     </Card>
   );

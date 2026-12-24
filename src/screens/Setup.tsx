@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import { micError, micMeter, micReading, micState, startMic, stopMic } from '../audio/mic';
 import { HOST } from '../app/host';
 import { href } from '../app/router';
+import { MIC_TEXT } from '../app/micwords';
 import { prefs, record, savePrefs } from '../app/state';
 import { noteName } from '../engine/music/notes';
 import { notes } from '../input/hub';
@@ -24,21 +25,6 @@ const SOURCE_NAME = {
 } as const;
 
 const IN_OBSIDIAN = HOST === 'obsidian';
-
-const MIC_TEXT: Record<string, string> = {
-  off: 'Not switched on yet.',
-  asking: IN_OBSIDIAN
-    ? 'Waiting for the microphone. If the device asks, allow it for Obsidian.'
-    : 'Waiting for you to allow the microphone in the browser prompt.',
-  on: 'Listening.',
-  denied: IN_OBSIDIAN
-    ? 'This device does not let Obsidian use the microphone, or it has none. On Windows, look in Settings, Privacy & security, Microphone, and allow it for desktop apps. On a phone, look at the permissions of the Obsidian app. Then press the button again.'
-    : 'The browser was told not to allow the microphone. Allow it for this site in the address bar, then press the button again.',
-  unavailable: IN_OBSIDIAN
-    ? 'This device offers Obsidian no microphone. Check that one is plugged in and switched on.'
-    : 'This browser or device offers no microphone to web pages.',
-  error: 'The microphone could not be started.',
-};
 
 const MIDI_TEXT: Record<string, string> = {
   off: 'Not switched on yet.',

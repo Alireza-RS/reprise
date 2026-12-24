@@ -446,7 +446,7 @@ test('the typefaces come with the app: no other site is asked, and they are ther
   await context.setOffline(false);
 });
 
-/** What runs off the side of the page, or stands out of it on the left. */
+/** What runs off the side of the page, or stands out of it on the left, and the buttons that are too small for their words. */
 const offTheSide = (page: Page) =>
   page.evaluate(() => {
     const edge = document.documentElement.clientWidth;
@@ -462,6 +462,16 @@ const offTheSide = (page: Page) =>
       if (box.width === 0 || el.closest('svg')) continue;
       if ((box.right > edge + 1 || box.left < -1) && !scrolls(el))
         out.push(`${el.tagName.toLowerCase()}.${el.className}`);
+      if (el.matches('button, .button')) {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        const inside = words.getBoundingClientRect();
+        // The arrow on a large button is drawn beside the words, and is no word: it shows in the width of what scrolls.
+        const isOver =
+          el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible';
+        if (inside.width > 0 && (inside.right > box.right || inside.left < box.left || isOver))
+          out.push(`the words of “${el.textContent}”`);
+      }
     }
     return out;
   });
@@ -502,10 +512,12 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'about',
       'time',
       'listen',
+      'voice',
       'why',
       'why/octave',
       'why/chord',
       'settings/sessions',
+      'settings/voice',
       'settings/colours',
       'settings/record',
       'practise/reading.treble.60',
@@ -514,6 +526,8 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'practise/song.small-waltz.notes.0-4',
       'practise/song.small-waltz.chords.0-4',
       'practise/song.small-waltz.time.0-4',
+      'practise/song.small-waltz.sing.0-4',
+      'practise/voice.match',
     ]) {
       await page.goto(`./#/${path}`);
       await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();

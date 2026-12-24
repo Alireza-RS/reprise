@@ -254,7 +254,7 @@ export class Obsidian {
     page.on('console', (message) => {
       if (message.type() !== 'error') return;
       // Shown again in a hurry, Obsidian can meet a file of its own settings half written, and says so.
-      if (/^failed to read JSON \.obsidian\/\w+\.json /.test(message.text())) return;
+      if (/^failed to read JSON \.obsidian\/[\w-]+\.json /.test(message.text())) return;
       this.errors.push(message.text());
     });
   }

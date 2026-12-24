@@ -11,6 +11,8 @@ import { catalog, learnerVersion, prefs } from '../../app/state';
 import { audioReady, feedbackSound, playSequence, type Sequence } from '../../audio/engine';
 import { startTransport, type Transport } from '../../audio/transport';
 import { createScheduler, waitsAhead } from '../../engine/schedule/scheduler';
+import { VoiceGraph, type Mark } from '../../features/voice/Graph';
+import { offWords } from '../../features/voice/words';
 import type { PlanItem } from '../../engine/session/planner';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
@@ -59,14 +61,15 @@ export function NextSession() {
         About {minutesPhrase(plan.seconds)}:{' '}
         {there.map(({ reason, words }, i) => (
           <>
-            {i > 0 && ', '}
+            {i > 0 && ' '}
+            {/* The comma is inside, or at a line's end it would begin the next one. */}
             <span class={`strip-key${lit(reason)}`} data-testid={`next-${reason}`}>
               <span class={`strip-item is-${reason}`} aria-hidden="true" />
               {words(count(reason))}
+              {i < there.length - 1 ? ',' : '.'}
             </span>
           </>
         ))}
-        .
         {falls && (
           <span data-testid="next-short">
             {' '}
@@ -158,6 +161,59 @@ function Window() {
   );
 }
 
+/** Four notes, and how far a voice is off each of them, in cents. */
+const SUNG = [
+  { midi: 57, off: -14 },
+  { midi: 59, off: 38 },
+  { midi: 61, off: -64 },
+  { midi: 62, off: 92 },
+] as const;
+const SUNG_MS = 1000;
+const SUNG_BARS = SUNG.map(({ midi }, i) => ({ ms: i * SUNG_MS, lengthMs: SUNG_MS, midi }));
+/** The voice as it would be drawn: it glides from note to note and wavers a little, as voices do. */
+const SUNG_LINE = SUNG.flatMap(({ midi, off }, i) =>
+  Array.from({ length: 45 }, (_, k) => {
+    const ms = k * 20;
+    const from = i > 0 ? SUNG[i - 1]!.midi - midi : -0.6;
+    const glide = from * Math.exp(-ms / 45);
+    return {
+      ms: i * SUNG_MS + ms,
+      midi: midi + off / 100 + glide + 0.05 * Math.sin(ms / 32),
+      level: 1,
+    };
+  }),
+);
+
+/** Notes sung more and less exactly, and which of them count. */
+function Sung() {
+  const { singWithin } = shown.value;
+  const marks = SUNG.map(({ off }): Mark => ({
+    outcome: Math.abs(off) <= singWithin ? 'right' : off < 0 ? 'low' : 'high',
+    title: offWords(off),
+  }));
+  const right = marks.filter((m) => m.outcome === 'right').length;
+  return (
+    <div class={`sung-example${lit('within')}`} data-testid="sung-example" data-right={right}>
+      <p class="set-label">Four notes, and a voice that is less and less on them</p>
+      <VoiceGraph
+        label={`${right} of the four notes count as sung right.`}
+        bars={SUNG_BARS}
+        marks={marks}
+        low={57}
+        high={62}
+        within={singWithin}
+        points={() => SUNG_LINE}
+        now={() => null}
+        isRunning={false}
+      />
+      <p class="small">
+        It is {SUNG.map(({ off }) => Math.abs(off)).join(', ')} cents off, and {right} of the 4
+        count: inside a bar is on the note. <a href={href('voice')}>Try it in Voice</a>
+      </p>
+    </div>
+  );
+}
+
 /** A bar of clicks with notes on them, and the sound of a right answer. */
 function Listen() {
   const running = useRef<{ clicks: Transport; notes: Sequence } | null>(null);
@@ -227,6 +283,7 @@ function Keys() {
 export const EXAMPLES: Partial<Record<GroupId, () => ComponentChildren>> = {
   reviews: Waits,
   time: Window,
+  voice: Sung,
   sound: Listen,
   look: Page,
   keys: Keys,

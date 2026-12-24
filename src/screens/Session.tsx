@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { startMic } from '../audio/mic';
 import { minutesPhrase, plural, whenPhrase } from '../app/format';
 import { href } from '../app/router';
-import { nextSession, sessionCan } from '../app/plan';
+import { leaveSingingOut, nextSession, sessionCan } from '../app/plan';
 import {
   askForDurableStorage,
   catalog,
@@ -20,7 +20,7 @@ import type { DrillResult } from '../drills/types';
 import { MAX_MINUTES, easyWin, type PlanItem } from '../engine/session/planner';
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
 import { weekOf } from '../engine/skills/learner';
-import type { SkillDef } from '../engine/skills/types';
+import { isSung, type SkillDef } from '../engine/skills/types';
 import { isBuilt } from './registry';
 import { SchemeButton } from '../ui/SchemeButton';
 import { backTo } from '../ui/PageTop';
@@ -68,6 +68,10 @@ export function SessionScreen() {
   const [plan] = useState(() => nextSession());
   const queue = useRef<PlanItem[]>([...plan.items]);
   const [position, setPosition] = useState(0);
+  /** Goes up when something else takes the place of the drill that is shown. */
+  const [turn, setTurn] = useState(0);
+  /** The place in the queue whose result is on the screen already. */
+  const [shownAt, setShownAt] = useState(-1);
   const [phase, setPhase] = useState<'run' | 'note' | 'pause' | 'summary'>(
     plan.items.length > 0 ? 'run' : 'summary',
   );
@@ -146,8 +150,24 @@ export function SessionScreen() {
     setPhase('run');
   };
 
+  /** Goes on without anything sung. What was asked just now is not counted: it was not tried. */
+  const skipSinging = async () => {
+    void leaveSingingOut();
+    const isLeft = (i: PlanItem) => {
+      const def = catalog.value.get(i.skill);
+      return !!def && !isSung(def);
+    };
+    const ahead = queue.current.slice(position).filter(isLeft);
+    // There was nothing else in it: then a session of other things, if there are any.
+    if (ahead.length === 0 && done.current.length === 0) ahead.push(...nextSession().items);
+    queue.current = [...queue.current.slice(0, position), ...ahead];
+    if (ahead.length === 0) await finish();
+    else setTurn(turn + 1);
+  };
+
   /** A try counts from the moment its result is shown, also for a learner who stops right there. */
   const onShown = (item: PlanItem, def: SkillDef, result: DrillResult) => {
+    setShownAt(position);
     const first = !learner().introduced(def.id);
     kept.current = keepResult(def, result, {
       session: sessionId.current,
@@ -278,6 +298,17 @@ export function SessionScreen() {
         <div class="progress" aria-label="Progress through this session">
           <span style={{ width: `${(position / Math.max(1, queue.current.length)) * 100}%` }} />
         </div>
+        {phase === 'run' && isSung(def) && shownAt !== position && (
+          <button
+            type="button"
+            class="quiet small"
+            title="Leaves singing out of sessions for the next two hours"
+            onClick={() => void skipSinging()}
+            data-testid="skip-singing"
+          >
+            Skip singing
+          </button>
+        )}
         <button
           type="button"
           class="quiet small"

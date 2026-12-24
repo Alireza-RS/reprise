@@ -9,6 +9,7 @@ import './styles/page.css';
 import './styles/base.css';
 import './styles/board.css';
 import './styles/songs.css';
+import './styles/voice.css';
 
 document.title = APP_NAME;
 initPwa();

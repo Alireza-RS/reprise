@@ -13,7 +13,7 @@ import type { Tone } from '../../ui/PageTop';
 export function Card(props: {
   /** The card's colour. Without one it is a panel like any other, `edge` giving it a coloured side. */
   tone?: Exclude<Tone, 'gilt'>;
-  edge?: 'gilt' | 'rust';
+  edge?: 'gilt' | 'rust' | 'sage';
   size?: 'main' | 'small';
   label?: string;
   title: string;

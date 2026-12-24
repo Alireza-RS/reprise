@@ -4,3 +4,4 @@ import './about';
 import './listen';
 import './songs';
 import './time';
+import './voice';

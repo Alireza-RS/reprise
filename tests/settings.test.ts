@@ -37,7 +37,9 @@ import { judgeRun, windowFor } from '../src/engine/time/match';
 import { nextTempo, tempoLadder } from '../src/engine/time/tempo';
 import { passageTimeline, patternTimeline } from '../src/engine/time/timeline';
 import { RHYTHM_SETS } from '../src/content/rhythms';
+import { judgeSung } from '../src/engine/voice/sung';
 import type { WithoutPage } from './helpers/settings';
+import { lineSungAs, passage } from './helpers/voice';
 
 const rows = GROUPS.flatMap((group) => group.rows);
 const presets = rows.filter(isPreset);
@@ -48,7 +50,7 @@ const withThese = (some: Partial<Prefs>): Prefs => ({ ...DEFAULT_PREFS, ...some 
 
 describe('the list of settings', () => {
   it('has a row for everything that can be chosen, and only one', () => {
-    const beside = ['micOk', 'songId', 'voice', 'timing', 'keepClips'];
+    const beside = ['micOk', 'songId', 'voice', 'timing', 'quietUntil', 'keepClips'];
     const onPage = SETTINGS.map((s) => s.key);
     expect(new Set(onPage).size).toBe(onPage.length);
     expect([...onPage, ...beside].sort()).toEqual(Object.keys(DEFAULT_PREFS).sort());
@@ -199,7 +201,16 @@ describe('settings as they are stored', () => {
     expect({ ...mine, ...here }).toEqual(all);
     expect(Object.keys(mine).filter((key) => key in here)).toEqual([]);
     // What the learner has decided travels with the record; what this device can do does not.
-    for (const key of ['minutes', 'recall', 'hitWindow', 'lookLight', 'keyNames', 'brandNew'])
+    for (const key of [
+      'minutes',
+      'recall',
+      'hitWindow',
+      'lookLight',
+      'keyNames',
+      'voice',
+      'singWithin',
+      'brandNew',
+    ])
       expect([key, isDeviceKey(key)]).toEqual([key, false]);
     for (const key of [
       'midiChannel',
@@ -209,6 +220,8 @@ describe('settings as they are stored', () => {
       'textSize',
       'areasOff',
       'micOk',
+      'quietUntil',
+      'singWith',
     ])
       expect([key, isDeviceKey(key)]).toEqual([key, true]);
   });
@@ -500,6 +513,21 @@ const DOES: Record<WithoutPage, () => void | Promise<void>> = {
     expect(nextTempo(first!, 100, 2)).toBe(first);
     rulesBy({ easeOff: false });
     expect(nextTempo(first!, 100, 2)).toBe(second);
+  },
+  singWithin: () => {
+    // Four notes: right on it, 40 cents low, 70 cents high, a semitone and a half high.
+    const targets = passage(
+      [57, 59, 61, 62].map((midi) => [midi, 1]),
+      80,
+    );
+    const offs = [0, -40, 70, 150];
+    const line = lineSungAs(targets, { off: (i) => offs[i]! });
+    const outcomes = () => judgeSung(line, targets).notes.map((n) => n.outcome);
+    expect(outcomes()).toEqual(['right', 'right', 'high', 'high']);
+    rulesBy({ singWithin: 20 });
+    expect(outcomes()).toEqual(['right', 'low', 'high', 'high']);
+    rulesBy({ singWithin: 100 });
+    expect(outcomes()).toEqual(['right', 'right', 'right', 'high']);
   },
   a4: () => {
     expect(midiToHz(69)).toBe(440);

@@ -3,6 +3,7 @@
 
 import { hzToMidi, midiToHz } from '../engine/music/pitch';
 import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
+import { vowelLevels } from '../engine/voice/vowels';
 
 let context: AudioContext | null = null;
 /** Everything the app sounds passes through here: it is turned down for a moment when a tune is stopped. */
@@ -34,15 +35,25 @@ const level = () => FULL * Math.min(1, Math.max(0, chosen.loudness));
  * the app's own voice from the learner's playing. Each entry is a note name
  * (0 for C to 11 for B) and the stretch of audio-clock time it sounds for.
  */
-const ownSounds: { pc: number; from: number; until: number }[] = [];
+const ownSounds: { pc: number; from: number; until: number; into: AudioNode | undefined }[] = [];
 /** How long after one of its own notes ends the app still expects to hear it ring in the room and come back through the microphone, in seconds. */
 const OWN_SOUND_TAIL = 0.5;
 
-function noteOwnSound(hz: number, from: number, until: number): void {
+function noteOwnSound(hz: number, from: number, until: number, into?: AudioNode): void {
   const now = context?.currentTime ?? 0;
   while (ownSounds.length > 0 && ownSounds[0]!.until + OWN_SOUND_TAIL < now - 1) ownSounds.shift();
   const pc = ((Math.round(hzToMidi(hz)) % 12) + 12) % 12;
-  ownSounds.push({ pc, from, until });
+  ownSounds.push({ pc, from, until, into });
+}
+
+/** Sounds that were on their way through here have been cut off: from now on they are not the app's any more. */
+function endOwnSounds(into: AudioNode, at: number): void {
+  for (const sound of ownSounds) {
+    if (sound.into !== into) continue;
+    sound.until = Math.min(sound.until, at);
+    // What had not begun yet will never be heard.
+    if (sound.from > at) sound.from = Infinity;
+  }
 }
 
 /**
@@ -50,12 +61,12 @@ function noteOwnSound(hz: number, from: number, until: number): void {
  * audio clock (or was, within the last half second). With no note name:
  * whether it is sounding anything at all.
  */
-export function soundingOwn(audioSeconds: number, pc?: number): boolean {
+export function soundingOwn(audioSeconds: number, pc?: number, tail = OWN_SOUND_TAIL): boolean {
   return ownSounds.some(
     (s) =>
       (pc === undefined || s.pc === pc) &&
       audioSeconds >= s.from - 0.02 &&
-      audioSeconds <= s.until + OWN_SOUND_TAIL,
+      audioSeconds <= s.until + tail,
   );
 }
 
@@ -217,7 +228,7 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
     osc.start(when);
     osc.stop(when + dur + tail + 0.05);
   }
-  noteOwnSound(hz, when, when + dur + tail);
+  noteOwnSound(hz, when, when + dur + tail, options.target);
   return when + dur;
 }
 
@@ -230,7 +241,10 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
 export function playHarmonics(
   hz: number,
   levels: readonly number[],
-  options: PlayOptions & { vibrato?: boolean } = {},
+  options: PlayOptions & {
+    /** How far the pitch wavers to each side, as a share of it. */
+    waver?: number;
+  } = {},
 ): number {
   const ctx = audio();
   const when = Math.max(ctx.currentTime, options.when ?? ctx.currentTime);
@@ -253,18 +267,27 @@ export function playHarmonics(
   osc.connect(env).connect(options.target ?? output());
   osc.start(when);
   osc.stop(when + dur + 0.02);
-  if (options.vibrato) {
+  if (options.waver) {
     // The small, slow waver of a sung note: without it a vowel sounds like a buzzer.
     const waver = ctx.createOscillator();
     const depth = ctx.createGain();
     waver.frequency.value = 5.2;
-    depth.gain.value = hz * 0.008;
+    depth.gain.value = hz * options.waver;
     waver.connect(depth).connect(osc.frequency);
     waver.start(when);
     waver.stop(when + dur + 0.02);
   }
   noteOwnSound(hz, when, when + dur);
   return when + dur;
+}
+
+/**
+ * Sounds a note as a voice would, on an "ah", for somebody who is to sing it.
+ * It wavers by five cents, too little to be in doubt about where it is.
+ */
+export function playSung(midi: number, options: PlayOptions = {}): number {
+  const hz = midiToHz(midi);
+  return playHarmonics(hz, vowelLevels(hz), { waver: 0.003, ...options });
 }
 
 /** Plays samples made by the app itself. Returns the time they end. */
@@ -284,6 +307,38 @@ export function playSamples(
   source.connect(level).connect(options.target ?? output());
   source.start(when);
   return when + samples.length / sampleRate;
+}
+
+export interface Playing {
+  /** How far into the recording the sound is, in ms, as heard. */
+  position(): number;
+  stop(): void;
+}
+
+/** The loudest a quiet recording is raised, as a factor. */
+const MOST_GAIN = 20;
+
+/** Plays a recording, a quiet one raised to an ordinary loudness. `onEnd` is called when it has run out, not when it is stopped. */
+export async function playRecording(recording: Blob, onEnd: () => void): Promise<Playing> {
+  const ctx = await audioReady();
+  const buffer = await ctx.decodeAudioData(await recording.arrayBuffer());
+  let peak = 0;
+  for (const sample of buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(sample));
+  const source = ctx.createBufferSource();
+  const level = ctx.createGain();
+  source.buffer = buffer;
+  level.gain.value = Math.min(MOST_GAIN, 0.7 / Math.max(peak, 1e-4));
+  source.connect(level).connect(output());
+  const from = ctx.currentTime + 0.05;
+  source.onended = onEnd;
+  source.start(from);
+  return {
+    position: () => (audioTimeOf(performance.now()) - from) * 1000,
+    stop() {
+      source.onended = null;
+      source.stop();
+    },
+  };
 }
 
 /** Plays a note by its MIDI number. */
@@ -361,12 +416,17 @@ export function playSequence(
   const ctx = audio();
   const start = options.startAt ?? ctx.currentTime + (options.startIn ?? 0.08);
   const timers: number[] = [];
+  // Notes given to the audio clock cannot be called back one by one. So they all go through one
+  // tap, which is closed when the tune is stopped, and nothing else that sounds is touched by it.
+  const tap = ctx.createGain();
+  tap.connect(options.target ?? output());
   let end = start;
   events.forEach((e, index) => {
     const when = start + e.at;
     const midis = typeof e.midi === 'number' ? [e.midi] : e.midi;
-    if (midis.length > 1) playChord(midis, { ...options, when, dur: e.dur });
-    else if (midis.length === 1) playNote(midis[0]!, { ...options, when, dur: e.dur });
+    const how = { ...options, when, dur: e.dur, target: tap };
+    if (midis.length > 1) playChord(midis, how);
+    else if (midis.length === 1) playNote(midis[0]!, how);
     end = Math.max(end, when + e.dur);
     if (options.onNote) {
       timers.push(
@@ -386,16 +446,11 @@ export function playSequence(
       if (stopped) return;
       stopped = true;
       timers.forEach((id) => window.clearTimeout(id));
-      // Notes already handed to the audio clock cannot be recalled one by one; duck the output instead.
-      const m = master;
-      if (m) {
-        const t = ctx.currentTime;
-        m.gain.cancelScheduledValues(t);
-        m.gain.setValueAtTime(m.gain.value, t);
-        m.gain.linearRampToValueAtTime(0.0001, t + 0.03);
-        m.gain.setValueAtTime(0.0001, Math.max(end, t) + 0.35);
-        m.gain.linearRampToValueAtTime(1, Math.max(end, t) + 0.4);
-      }
+      const t = ctx.currentTime;
+      tap.gain.setValueAtTime(1, t);
+      tap.gain.linearRampToValueAtTime(0, t + 0.03);
+      endOwnSounds(tap, t + 0.03);
+      window.setTimeout(() => tap.disconnect(), 100);
     },
   };
 }

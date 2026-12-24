@@ -257,6 +257,44 @@ how it is written down, and how it is changed), `src/engine/songs/` (the list,
 what is hard about a song, and what a change does to its history) and
 `src/features/songs/` (the pages).
 
+## Singing
+
+"Voice" on the first page opens everything that has to do with singing. The app
+listens through the microphone and draws how high you are, as a line, while you
+sing. Nothing you sing is sent anywhere.
+
+- **Where your voice is at home.** Hum a note, slide down, slide up: after half a
+  minute the app knows which notes are easy for you. From then on every tune is
+  moved to lie there, by whole octaves where that is enough, and you can move it
+  further yourself.
+- **A few bars of a song.** The first note is given. Each note is drawn as a bar,
+  as high as the note is and as long as it lasts, and your voice is the line across
+  them. Afterwards every note is marked as on it, too low, too high or not heard,
+  and the app names the one thing that explains most of what went wrong. The tune
+  was right but in another key, say, or the jumps came out too short, or the long
+  notes sank because the air ran out.
+- **Six exercises:** match a note, hold one on one breath, slide up and land, join
+  three notes, jump, and come in on the beat.
+- **Then and now.** The first recording of every part you sing is kept, and the
+  latest one beside it. Both can be heard, with the mark running along the line.
+  They stay with your record. Each can be deleted, and the settings can switch
+  them off altogether.
+
+Sessions ask for singing once the app has heard you sing, and bring in one new
+thing at a time. Where you cannot sing, "Skip singing" leaves it out for two hours.
+
+The tune can be played along while you sing, if you wear headphones. Without them
+the microphone hears the app as well. It checks for that first, and says so.
+
+**It measures height and time, and nothing else.** It cannot tell which words you
+sing, whether it is beautiful, or whether your throat is tight. If something hurts,
+stop. The app was tested with made-up voices in a pretend room and has not been
+tested with recordings of people.
+
+The code is in `src/engine/voice/` (hearing a voice, judging a passage, choosing a
+key) and `src/features/voice/` (the pages). `tests/helpers/voice.ts` makes the
+voices for the tests.
+
 ## The first page
 
 One card for each part of the app that has something to say today. The large
@@ -291,8 +329,8 @@ back leads to the page it was begun from. The rules are in `src/app/router.ts`.
 
 ## The settings
 
-There are forty-three, in groups: what a session is made of, when things come
-back, how strictly time is judged, sound, the look, the keys. Each says in a
+There are forty-seven, in groups: what a session is made of, when things come
+back, how strictly time and pitch are judged, sound, the look, the keys. Each says in a
 sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the
 session you would get now, the days between reviews, the room a note has

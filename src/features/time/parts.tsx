@@ -6,6 +6,7 @@ import { plural } from '../../app/format';
 import { prefs } from '../../app/state';
 import { calKind, type CalKind } from '../../engine/time/calibrate';
 import type { RunJudgement, TimingNote } from '../../engine/time/match';
+import { clampTempo } from '../../engine/time/tempo';
 import type { Timeline } from '../../engine/time/timeline';
 import { TimingStrip, signedMs } from '../../ui/TimingStrip';
 import type { RunPhase } from './run';
@@ -50,7 +51,11 @@ export function BeatLights(props: {
  * letters this machine has: the others stand in it unseen. So nothing beside it shifts when
  * the word changes.
  */
-export function RunStatus(props: { demo: boolean; phase: RunPhase; doing: 'Play' | 'Tap' }) {
+export function RunStatus(props: {
+  demo: boolean;
+  phase: RunPhase;
+  doing: 'Play' | 'Tap' | 'Sing';
+}) {
   const { demo, phase, doing } = props;
   return (
     <span class="pill steady" role="status" data-testid="run-status">
@@ -59,6 +64,61 @@ export function RunStatus(props: { demo: boolean; phase: RunPhase; doing: 'Play'
         <i aria-hidden="true" data-word={word} />
       ))}
     </span>
+  );
+}
+
+/** The speed of a passage: the steps up to the marked one, and a little slower or faster than any of them. */
+export function TempoRow(props: {
+  ladder: readonly number[];
+  bpm: number;
+  target: number;
+  /** The fastest it has been got through so far, or 0. */
+  best: number;
+  disabled: boolean;
+  onPick: (bpm: number) => void;
+}) {
+  const { ladder, bpm, target, best, disabled, onPick } = props;
+  const by = (step: number, words: string, id: string) => (
+    <button
+      type="button"
+      class="chip"
+      disabled={disabled}
+      aria-label={words}
+      onClick={() => onPick(clampTempo(bpm + step))}
+      data-testid={id}
+    >
+      {step < 0 ? '−' : '+'}
+    </button>
+  );
+  return (
+    <>
+      <div class="tempo-row" role="group" aria-label="Tempo, in beats a minute">
+        {ladder.map((step) => (
+          <button
+            type="button"
+            class={`chip${step === bpm ? ' on' : ''}`}
+            aria-pressed={step === bpm}
+            disabled={disabled}
+            onClick={() => onPick(step)}
+            data-testid={`tempo-${step}`}
+          >
+            {step}
+          </button>
+        ))}
+        {/* One piece: where the row is too narrow, all three go to the next line. */}
+        <span class="tempo-row">
+          {by(-4, 'Four beats a minute slower', 'tempo-down')}
+          <strong data-testid="tempo-now" aria-live="polite">
+            {bpm}
+          </strong>
+          {by(4, 'Four beats a minute faster', 'tempo-up')}
+        </span>
+      </div>
+      <p class="small muted" data-testid="tempo-line">
+        Beats a minute. The tune is marked at {target}
+        {best > 0 ? `; your best so far is ${best}` : ''}.
+      </p>
+    </>
   );
 }
 

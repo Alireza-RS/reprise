@@ -16,6 +16,7 @@ import {
   StuckCard,
   TimeCard,
   TodayCard,
+  VoiceCard,
   WeekCard,
   WhyCard,
 } from './board/cards';
@@ -134,6 +135,7 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
           <StuckCard />
           <WhyCard />
           <TimeCard />
+          <VoiceCard songId={plan.songId} />
           <ListenCard />
           <div class="board-pair">
             <SongsCard />

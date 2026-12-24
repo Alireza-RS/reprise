@@ -26,6 +26,7 @@ export type WithoutPage =
   | 'firstTempo'
   | 'tempoSteps'
   | 'easeOff'
+  | 'singWithin'
   | 'a4';
 
 /** Checked in e2e/settings.spec.ts. */

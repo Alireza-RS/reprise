@@ -12,7 +12,16 @@ import { LOOKS } from './looks';
 import { DEFAULT_PREFS, rulesFrom, type Prefs, type SettingKey } from './prefs';
 
 export type GroupId =
-  'sessions' | 'reviews' | 'time' | 'sound' | 'look' | 'colours' | 'keys' | 'record' | 'app';
+  | 'sessions'
+  | 'reviews'
+  | 'time'
+  | 'voice'
+  | 'sound'
+  | 'look'
+  | 'colours'
+  | 'keys'
+  | 'record'
+  | 'app';
 
 /** A number on a slider, which can also be typed. */
 export interface Slider {
@@ -146,7 +155,7 @@ export const GROUPS: readonly Group[] = [
       {
         key: 'newOthers',
         name: 'New tasks of other kinds',
-        text: 'The most in one session: rhythms and playing in time.',
+        text: 'The most in one session: rhythms, playing in time, and singing.',
         control: { kind: 'slider', min: 0, max: 6, step: 1 },
         marks: 'new',
       },
@@ -220,7 +229,7 @@ export const GROUPS: readonly Group[] = [
       {
         key: 'areasOff',
         name: 'What sessions use on this device',
-        text: 'Switch off what cannot be done here, such as finding keys on a phone. It is not lost: it waits for a device where it can.',
+        text: 'Switch off what cannot be done here, such as finding keys on a phone, or singing where others would hear it. It is not lost: it waits for a device where it can.',
         control: { kind: 'areas' },
       },
     ],
@@ -379,6 +388,57 @@ export const GROUPS: readonly Group[] = [
         name: 'A higher click on the first beat',
         text: 'It says where each bar begins.',
         control: { kind: 'switch' },
+      },
+    ],
+  },
+  {
+    id: 'voice',
+    name: 'Singing',
+    rows: [
+      {
+        key: 'singWithin',
+        name: 'On the note',
+        text: 'Your voice may be this far above or below a note and still count as on it. From one key of a piano to the next it is 100 cents, so at 50 everything counts that is nearer to this key than to any other.',
+        control: {
+          kind: 'slider',
+          min: 20,
+          max: 100,
+          step: 5,
+          unit: 'cents',
+          phrase: (n) =>
+            n <= 25
+              ? 'what a good choir aims at'
+              : n > 75
+                ? 'enough to know which note is meant'
+                : '',
+        },
+        marks: 'within',
+      },
+      {
+        key: 'holdSeconds',
+        name: 'Hold a matched note for',
+        text: 'When the app sounds a note and you hum it back, it counts once your voice has stayed on it this long.',
+        control: { kind: 'slider', min: 1, max: 6, step: 0.5, unit: 'seconds' },
+      },
+      {
+        key: 'singWith',
+        name: 'While you sing a part of a song',
+        text: 'You get the first note and a count-in either way. The tune along with you is the easiest, and it takes headphones: without them the microphone would hear it and take it for you.',
+        control: {
+          kind: 'choice',
+          options: [
+            { value: 'tune', label: 'The tune' },
+            { value: 'click', label: 'The click' },
+            { value: 'nothing', label: 'Nothing' },
+          ],
+        },
+      },
+      {
+        key: 'keepTakes',
+        name: 'Keep recordings of your singing',
+        text: 'Of every part of a song the first one and the latest, so that you can hear what a month has done. They stay in your record and go nowhere else. Off, no new ones are kept.',
+        control: { kind: 'switch' },
+        more: { words: 'Listen to them, or measure your range, on the Voice page', at: 'voice' },
       },
     ],
   },

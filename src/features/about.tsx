@@ -91,6 +91,33 @@ function AboutScreen() {
         </p>
       </section>
 
+      <section class="card" data-testid="about-voice">
+        <h2>How it hears you sing</h2>
+        <p>
+          A key is struck, and there is the note, at one moment and at one height. A voice arrives:
+          it slides into a note, wavers around it and passes over into the next. So the app draws
+          how high you are as a line, about ninety places a second, cuts the line where one note
+          goes over into the next, and marks each note by where it had settled, not by its way
+          there. Within {prefs.value.singWithin} cents of the note counts as on it. A hundred cents
+          are a semitone.
+        </p>
+        <p>
+          A deep voice and a high one sing the same tune an octave or two apart, and both are right.
+          An octave is therefore never marked as a mistake.
+        </p>
+        <p>
+          <strong>It measures height and time, and nothing else.</strong> It cannot tell which words
+          you sing, whether the sound is beautiful, how you breathe, or whether your throat is
+          tight. If something hurts, only you know it: stop then. A teacher in the room hears and
+          sees what the app cannot.
+        </p>
+        <p>
+          This ear was tested on made-up voices, with breath, vibrato and vowels, in a pretend room
+          that also gave back the app’s own sound. It has not yet heard a person.{' '}
+          <a href={href('voice')}>“Just look” on the Voice page</a> shows what it makes of you.
+        </p>
+      </section>
+
       <section class="card">
         <h2>What it cannot see</h2>
         <p>

@@ -12,6 +12,7 @@ import boxCss from '../styles/box.css?inline';
 import fontsCss from '../styles/fonts.css?inline';
 import hostCss from '../styles/host.css?inline';
 import songsCss from '../styles/songs.css?inline';
+import voiceCss from '../styles/voice.css?inline';
 import { fitToBox } from './css';
 import { folderInVault } from './folder';
 import type ReprisePlugin from './main';
@@ -225,7 +226,10 @@ export async function openApp(
 ): Promise<OpenApp> {
   const { mountApp, show, wearLastLook } = await prepare(plugin);
   const { workspace } = plugin.app;
-  const { frame, root } = boxIn(into, `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}`);
+  const { frame, root } = boxIn(
+    into,
+    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}`,
+  );
   frame.style.height = '100%';
   root.dataset.testid = 'reprise-app';
   configureHost({

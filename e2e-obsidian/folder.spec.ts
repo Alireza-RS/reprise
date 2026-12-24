@@ -240,6 +240,51 @@ test('a move that cannot be finished leaves the record where it was, and says so
   expect(obsidian.errors.splice(0).join()).toContain('failed to read JSON');
 });
 
+test('while a slow disk is still saving, another folder can be chosen, and the move waits for its turn', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await obsidian.openApp();
+  await obsidian.practise('reading.treble.60');
+  await expect.poll(() => obsidian.attempts().length).toBe(1);
+  await obsidian.show('settings/record');
+  const status = page.getByTestId('folder-status');
+  await expect(status).not.toContainText('Saving…');
+  // From now on every file takes as long to write as the test says.
+  await page.evaluate(() => {
+    const { app } = window as unknown as {
+      app: { vault: { adapter: { write(...args: unknown[]): Promise<void> } } };
+    };
+    const { adapter } = app.vault;
+    const write = adapter.write.bind(adapter);
+    const held: (() => void)[] = [];
+    adapter.write = async (...args) => {
+      await new Promise<void>((goOn) => held.push(goOn));
+      return write(...args);
+    };
+    Object.assign(window, {
+      goOnWriting: () => {
+        adapter.write = write;
+        for (const goOn of held.splice(0)) goOn();
+      },
+    });
+  });
+  await page.getByTestId('historyDays').fill('20');
+  await page.getByTestId('historyDays').blur();
+  await expect(status).toContainText('Saving…');
+  await page.getByTestId('folder-choose-other').click();
+  await typeFolder(obsidian, 'Music', 'new');
+  await expect(status).toContainText('Saving…');
+  await page.getByTestId('folder-move').click();
+  await page.waitForTimeout(500);
+  expect(obsidian.list('')).not.toContain('Music');
+  await page.evaluate(() => (window as unknown as { goOnWriting(): void }).goOnWriting());
+  await expect(page.getByTestId('folder-name')).toHaveText('Music');
+  await expect.poll(() => obsidian.attempts('Music')).toEqual(['reading.treble.60']);
+  expect(obsidian.kept('Music').historyDays).toBe(20);
+  await expect.poll(() => obsidian.list('')).not.toContain('Reprise');
+});
+
 test('a folder renamed or moved in Obsidian’s list of files is followed, with the app open and before it is opened', async ({
   obsidian,
 }) => {

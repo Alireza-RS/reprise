@@ -42,6 +42,8 @@ export interface RunOutcome {
   played: PlayedEvent[];
   /** Every key that came down the cable during the run, on every channel. */
   keys: RunKey[];
+  /** Audio-clock time of the passage's first bar line, in seconds. */
+  origin: number;
 }
 
 interface LiveRun {
@@ -55,8 +57,11 @@ interface LiveRun {
 }
 
 export interface TimedRunOptions {
-  /** taps: any marked moment counts, whatever it came from. notes: played notes, with their pitch. */
-  accept: 'taps' | 'notes';
+  /**
+   * taps: any marked moment counts, whatever it came from. notes: played notes, with their pitch.
+   * voice: nothing but what the drill itself reports with `heard`.
+   */
+  accept: 'taps' | 'notes' | 'voice';
   /** Cable notes below this key are the left hand and are left out of the melody. */
   ignoreBelow?: number;
   onDone: (outcome: RunOutcome) => void;
@@ -67,6 +72,8 @@ export interface StartOptions {
   demo?: boolean;
   /** Called once the run is laid out, with the audio-clock time of the passage's first bar line: the moment to line sounds up with. */
   sound?: (origin: number) => void;
+  /** Whether the click goes on after the count-in, where the drill has a rule of its own for that. */
+  clickThrough?: boolean;
 }
 
 /** A passage with nothing in it, for a drill whose song or rhythm has gone missing. */
@@ -172,6 +179,7 @@ export function useTimedRun(options: TimedRunOptions) {
       judgement,
       played: run.played.map(({ raw: _raw, ...event }) => event),
       keys: run.keys,
+      origin: run.origin,
     });
   };
 
@@ -193,7 +201,7 @@ export function useTimedRun(options: TimedRunOptions) {
       startIn: START_IN,
       volume: prefs.value.clickVolume,
       accent: prefs.value.clickAccent,
-      ...(prefs.value.clickThrough ? {} : { clickUntil: countIn }),
+      ...((startOptions.clickThrough ?? prefs.value.clickThrough) ? {} : { clickUntil: countIn }),
       tailMs: TAIL_MS,
       onBeat: (b) => {
         if (!mounted.current) return;
@@ -248,7 +256,14 @@ export function useTimedRun(options: TimedRunOptions) {
     return run ? (audioTimeOf(performance.now()) - run.origin) * 1000 : null;
   };
 
-  return { phase, demo, beat, origin, start, stop, reset, position };
+  /** Reports a voice that has come in, at a moment on the page's clock. */
+  const heard = (t: number) => {
+    const run = live.current;
+    if (!run || run.demo || latest.current.accept !== 'voice') return;
+    run.played.push({ ms: (audioTimeOf(t) - run.origin) * 1000, source: 'mic' });
+  };
+
+  return { phase, demo, beat, origin, start, stop, reset, position, heard };
 }
 
 export type TimedRun = ReturnType<typeof useTimedRun>;

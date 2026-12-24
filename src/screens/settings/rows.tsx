@@ -19,7 +19,7 @@ import {
   type Typed,
 } from '../../app/settings';
 import { href } from '../../app/router';
-import { catalog } from '../../app/state';
+import { catalog, learner } from '../../app/state';
 import { hasDrill } from '../../drills/registry';
 import { AREA_LABEL, AREAS, type Area } from '../../engine/skills/types';
 import { RangeInput } from '../../ui/RangeInput';
@@ -224,10 +224,15 @@ function areasThereAre(): Area[] {
   );
 }
 
+/** Whether sessions could be made of one kind of practice alone. Singing is part of them only once it has been begun. */
+const canStandAlone = (area: Area): boolean =>
+  area !== 'voice' || learner().introduced('voice.match');
+
 function AreasControl({ setting }: { setting: Setting; control: Areas }) {
   const off = shown.value[setting.key] as readonly Area[];
   const areas = areasThereAre();
   const on = areas.filter((area) => !off.includes(area));
+  const holding = on.filter(canStandAlone);
   return (
     <>
       <div class="set-picks" role="group" aria-label={setting.name} data-testid={setting.key}>
@@ -239,7 +244,7 @@ function AreasControl({ setting }: { setting: Setting; control: Areas }) {
               class={`chip${isOn ? ' on' : ''}`}
               aria-pressed={isOn}
               // A session has to be made of something.
-              disabled={isOn && on.length === 1}
+              disabled={holding.length === 1 && holding[0] === area}
               onClick={() =>
                 void choose(
                   patch(setting.key, isOn ? [...off, area] : off.filter((a) => a !== area)),
@@ -252,8 +257,8 @@ function AreasControl({ setting }: { setting: Setting; control: Areas }) {
           );
         })}
       </div>
-      {on.length === 1 && (
-        <p class="set-phrase">{AREA_LABEL[on[0]!]} stays on: a session needs something.</p>
+      {holding.length === 1 && (
+        <p class="set-phrase">{AREA_LABEL[holding[0]!]} stays on: a session needs something.</p>
       )}
     </>
   );

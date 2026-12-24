@@ -260,12 +260,8 @@
   .board-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .board-grid > .main,
-  .board-pair {
+  .board-grid > .main {
     grid-column: 1 / -1;
-  }
-  .board-pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @container (min-width: 60em) {
@@ -277,7 +273,8 @@
     grid-row: span 2;
   }
   .board-pair {
-    grid-column: auto;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -314,6 +311,9 @@
 }
 .board-card.edge-rust {
   border-left: 3px solid var(--rust);
+}
+.board-card.edge-sage {
+  border-left: 3px solid var(--sage);
 }
 .board-card.small {
   min-height: 0;
@@ -530,6 +530,7 @@
   }
   .board-head nav {
     justify-self: stretch;
+    justify-content: flex-start;
     margin-top: 0.6rem;
   }
   .board-head .scheme {

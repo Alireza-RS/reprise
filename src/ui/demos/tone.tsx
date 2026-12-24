@@ -6,6 +6,7 @@ import { audio, playHarmonics, playSamples } from '../../audio/engine';
 import { balancePoint } from '../../engine/dsp/spectrum';
 import { noteName } from '../../engine/music/notes';
 import { hzToMidi, nearestNote } from '../../engine/music/pitch';
+import { VOWELS, vowelGain, vowelLevels, type Vowel } from '../../engine/voice/vowels';
 import {
   Choice,
   FIGURE_WIDTH,
@@ -282,38 +283,16 @@ export function Brightness() {
   );
 }
 
-/**
- * Where the throat and mouth ring for four vowels: averages for men from
- * Peterson and Barney (1952).
- */
-const VOWELS: { id: string; label: string; rings: [number, number, number] }[] = [
-  { id: 'ee', label: 'ee', rings: [270, 2290, 3010] },
-  { id: 'eh', label: 'eh', rings: [530, 1840, 2480] },
-  { id: 'ah', label: 'ah', rings: [730, 1090, 2440] },
-  { id: 'oo', label: 'oo', rings: [300, 870, 2240] },
-];
-const RING_WIDTHS = [70, 100, 140];
-
-/** How much of each frequency a throat and mouth with these ringing places let through. */
-export function vowelGain(rings: readonly number[], hz: number): number {
-  return rings.reduce((gain, f, i) => {
-    const width = RING_WIDTHS[i]!;
-    return (gain * f * f) / Math.hypot(f * f - hz * hz, hz * width);
-  }, 1);
-}
+const VOWEL_NAMES = Object.keys(VOWELS) as Vowel[];
 
 export function Formants() {
-  const [vowel, setVowel] = useState('ah');
+  const [vowel, setVowel] = useState<Vowel>('ah');
   const stage = useStage();
   const [position, setPosition] = useState(4);
   const midi = 45 + position;
   const hz = 440 * 2 ** ((midi - 69) / 12);
-  const rings = VOWELS.find((v) => v.id === vowel)!.rings;
-  const count = Math.floor(3600 / hz);
-  const levels = useMemo(
-    () => Array.from({ length: count }, (_, i) => vowelGain(rings, hz * (i + 1)) / (i + 1)),
-    [vowel, midi],
-  );
+  const rings = VOWELS[vowel];
+  const levels = useMemo(() => vowelLevels(hz, vowel), [vowel, midi]);
   const x = (f: number) => 6 + (f / 3700) * 348;
   const height = (gain: number) => Math.max(0, Math.min(78, 34 + 20 * Math.log10(gain) * 1.35));
   const mouth = Array.from({ length: 120 }, (_, i): [number, number] => {
@@ -324,7 +303,7 @@ export function Formants() {
     <>
       <Choice
         label="Vowel"
-        options={VOWELS.map((v) => ({ value: v.id, label: v.label }))}
+        options={VOWEL_NAMES.map((v) => ({ value: v, label: v }))}
         value={vowel}
         onPick={setVowel}
       />
@@ -351,7 +330,7 @@ export function Formants() {
         {rings[1]} and {rings[2]} Hz.
       </Readout>
       <Play
-        onClick={() => playHarmonics(hz, levels, { dur: 1.4, vibrato: true, target: stage.open() })}
+        onClick={() => playHarmonics(hz, levels, { dur: 1.4, waver: 0.008, target: stage.open() })}
       >
         Sing it
       </Play>

@@ -180,15 +180,24 @@ export function clicksAt(
   return start;
 }
 
-/** A tone that sounds while switched on and follows a frequency and a loudness. */
-export function useHeldTone(hz: number, on: boolean, level = 1): void {
+/** A tone that sounds while switched on and follows a frequency and a loudness. `harmonics` give it a colour of its own. */
+export function useHeldTone(
+  hz: number,
+  on: boolean,
+  level = 1,
+  harmonics?: readonly number[],
+): void {
   const parts = useRef<{ osc: OscillatorNode; gain: GainNode } | null>(null);
   useEffect(() => {
     if (!on) return;
     const ctx = audio();
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = 'triangle';
+    if (harmonics)
+      osc.setPeriodicWave(
+        ctx.createPeriodicWave(new Float32Array(harmonics.length + 1), [0, ...harmonics]),
+      );
+    else osc.type = 'triangle';
     osc.frequency.value = hz;
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(0.2 * level, ctx.currentTime, 0.02);

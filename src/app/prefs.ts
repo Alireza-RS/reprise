@@ -84,6 +84,16 @@ export interface Prefs {
   /** Click higher on the first beat of a bar. */
   clickAccent: boolean;
 
+  // Singing
+  /** How far from a note the voice may be and still count as on it, in cents. */
+  singWithin: number;
+  /** How long a matched note is held, in seconds. */
+  holdSeconds: number;
+  /** What the app sounds while a passage is sung. */
+  singWith: 'nothing' | 'click' | 'tune';
+  /** Keep the first and the latest recording of every passage sung. */
+  keepTakes: boolean;
+
   // Sound
   /** Loudness of everything the app sounds, 0 to 1. */
   loudness: number;
@@ -143,6 +153,8 @@ export interface Prefs {
   voice: { low: number; high: number; measuredAt: number } | null;
   /** Usual lateness of each kind of input on this device (see engine/time/calibrate for the kinds). */
   timing: Record<string, TimingCal>;
+  /** Until when sessions on this device ask for no singing, because somebody could not sing where they were (the app's clock, in ms). */
+  quietUntil: number;
   /** Keep the sound clip when measuring a record (off by default; measurements are always kept). */
   keepClips: boolean;
 }
@@ -175,6 +187,11 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   clickThrough: true,
   clickAccent: true,
 
+  singWithin: 50,
+  holdSeconds: 2,
+  singWith: 'click',
+  keepTakes: true,
+
   loudness: 1,
   clickVolume: 0.5,
   chime: true,
@@ -202,11 +219,12 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   songId: null,
   voice: null,
   timing: {},
+  quietUntil: 0,
   keepClips: false,
 };
 
 /** What is remembered beside the settings: found out by the app, or chosen on another screen. */
-type Beside = 'micOk' | 'songId' | 'voice' | 'timing' | 'keepClips';
+type Beside = 'micOk' | 'songId' | 'voice' | 'timing' | 'quietUntil' | 'keepClips';
 
 /** Everything that is on the settings page. */
 export type SettingKey = Exclude<keyof Prefs, Beside>;
@@ -223,6 +241,7 @@ const DEVICE_KEYS = [
   'midiChannel',
   'micOk',
   'timing',
+  'quietUntil',
   'clickVolume',
   'micTaps',
   'areasOff',
@@ -233,6 +252,7 @@ const DEVICE_KEYS = [
   'notationSize',
   'calm',
   'keySound',
+  'singWith',
 ] as const satisfies readonly (keyof Prefs)[];
 
 export const isDeviceKey = (key: string): boolean =>
@@ -290,6 +310,7 @@ export function rulesFrom(p: Prefs): Rules {
     easeOff: p.easeOff,
     dayStartsAt: p.dayStarts,
     a4: p.a4,
+    onNoteWithin: p.singWithin,
   };
 }
 

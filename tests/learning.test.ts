@@ -566,6 +566,54 @@ describe('session planner', () => {
     );
   });
 
+  it('brings in what singing is made of, one thing at a time, once a note can be matched', () => {
+    const l = newLearner();
+    let t = T0;
+    const met = (id: string, right = true) => l.apply(attempt(id, right, (t += 1000)));
+    const next = (can: typeof canNoMic = canAll) =>
+      nextNew({ learner: l, catalog, songId: 'stepping-stones', can }).filter((id) =>
+        id.startsWith('voice.'),
+      );
+    expect(next()).toEqual([]);
+    met('voice.match', false);
+    expect(next()).toEqual([]);
+    for (let i = 0; i < 3; i += 1) met('voice.match');
+    expect(next()).toEqual(['voice.steady']);
+    expect(next(canNoMic)).toEqual([]);
+    met('voice.steady');
+    expect(next()).toEqual(['voice.slide']);
+    met('voice.slide');
+    expect(next()).toEqual(['voice.legato']);
+    met('voice.legato');
+    // A jump waits until it can be told from a step by ear, and coming in on the beat until there is a beat.
+    expect(next()).toEqual([]);
+    met('rhythm.pulse');
+    expect(next()).toEqual(['voice.onset']);
+    met('voice.onset');
+    // One right answer out of two may be luck.
+    met('ear.step-jump');
+    expect(next()).toEqual([]);
+    for (let i = 0; i < 3; i += 1) met('ear.step-jump');
+    expect(next()).toEqual(['voice.interval']);
+  });
+
+  it('is not held up by something that cannot be practised here', () => {
+    const l = newLearner();
+    ['voice.match', 'voice.steady', 'voice.slide', 'voice.legato'].forEach((id, i) =>
+      l.apply(attempt(id, true, T0 + i)),
+    );
+    const next = (missing: string) =>
+      nextNew({
+        learner: l,
+        catalog,
+        songId: 'stepping-stones',
+        can: (def) => !def.id.startsWith(missing),
+      });
+    expect(next('nothing')).not.toContain('voice.interval');
+    expect(next('ear.')).toContain('voice.interval');
+    expect(next('voice.interval')).not.toContain('voice.interval');
+  });
+
   it('widens to other areas only after the song is learned', () => {
     const l = newLearner();
     expect(

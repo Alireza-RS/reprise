@@ -287,7 +287,8 @@ function VaultCard({ hasRecord }: { hasRecord: boolean }) {
         <div class="row">
           <button
             type="button"
-            disabled={busy || status.kind === 'starting'}
+            // Also while something is being saved: a move waits for its turn.
+            disabled={status.kind === 'starting'}
             onClick={() => {
               setMessage(null);
               setChoosing(true);

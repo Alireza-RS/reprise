@@ -26,6 +26,7 @@ import {
   wear,
 } from './helpers';
 import {
+  audioNow,
   installRoom,
   recordedClicks,
   recordedSound,
@@ -33,6 +34,7 @@ import {
   roomPlay,
   type RoomTone,
 } from './room';
+import { openSinging, partOnPage, singNow, singPart, startOf, withRange, yourTurn } from './voice';
 
 const look = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
 
@@ -467,12 +469,16 @@ const DOES: Record<OnThePage, Check> = {
       expect(shown.filter((s) => s.drill === 'find-note')).toEqual([]);
       await page.goto('./#/practise/keys.treble.60');
       await expect(page.getByTestId('drill-find-note')).toBeVisible();
-      // The last kind that is left cannot be switched off as well.
+      // The last kind that is left cannot be switched off as well. Singing does not count as long
+      // as nothing has been sung: a session could not be made of it.
       await page.goto('./#/settings/sessions');
       for (const area of ['reading', 'rhythm', 'theory'])
         await page.getByTestId(`area-${area}`).click();
+      await expect(page.getByTestId('area-voice')).toBeEnabled();
       await expect(page.getByTestId('area-song')).toBeDisabled();
-      await expect(page.getByTestId('row-areasOff')).toContainText('a session needs something');
+      await expect(page.getByTestId('row-areasOff')).toContainText('Songs stays on');
+      await page.getByTestId('area-voice').click();
+      await expect(page.getByTestId('area-song')).toBeDisabled();
     },
   },
 
@@ -524,6 +530,88 @@ const DOES: Record<OnThePage, Check> = {
       expect(await suggested(11)).toBe(true);
       await choose(page, { stopAfter: 0 });
       expect(await suggested(55)).toBe(false);
+    },
+  },
+
+  holdSeconds: {
+    title: 'a note that is hummed back counts after as long as was set',
+    run: async (page) => {
+      await installRoom(page, { gain: 0.4 });
+      await openFresh(page);
+      await withRange(page);
+      const counted = async (seconds: number) => {
+        await choose(page, { holdSeconds: seconds });
+        await openSinging(page, 'voice.match');
+        const [note] = (await yourTurn(page)) as [number];
+        await expect(page.getByTestId('voice-hold')).toContainText(`hold ${seconds} s`);
+        await singNow(page, [{ at: 0, dur: 2.2, midi: note }]);
+        // If anything is to come of it, it has by the time that the voice is silent again.
+        await page.waitForTimeout(2900);
+        return page.getByTestId('outcome').isVisible();
+      };
+      expect(await counted(1.5)).toBe(true);
+      expect(await counted(3)).toBe(false);
+    },
+  },
+
+  singWith: {
+    title:
+      'a part of a song is sung with the click, with nothing but the count-in, or with the tune',
+    run: async (page) => {
+      await installRoom(page, { gain: 0 });
+      await openFresh(page);
+      await withRange(page);
+      const along = async (singWith: Prefs['singWith']) => {
+        await choose(page, { singWith });
+        await openSinging(page, 'song.morning-round.sing.1-2');
+        const [first, second] = await partOnPage(page);
+        const until = async (at: number) =>
+          page.waitForTimeout(Math.max(0, (at - (await audioNow(page))) * 1000));
+        // Sung notes are deep, and clicks are high.
+        const clicks = async () => (await recordedClicks(page)).filter((c) => c.hz > 700).length;
+        await recordStart(page);
+        const origin = await startOf(page);
+        await until(origin - 0.1);
+        // The count-in and the first note are there either way.
+        expect(await clicks(), singWith).toBeGreaterThanOrEqual(3);
+        const { levels } = await recordedSound(page, [hz(first!.midi), hz(first!.midi + 0.7)]);
+        expect(levels[0], singWith).toBeGreaterThan(4 * levels[1]!);
+        await until(origin + second!.ms / 1000 - 0.05);
+        await recordStart(page);
+        await until(origin + (second!.ms + second!.lengthMs) / 1000 + 0.05);
+        const tune = (await recordedSound(page, [hz(second!.midi)])).levels[0]!;
+        const heard = { clicks: (await clicks()) > 0, tune: tune > 0.002 };
+        await page.getByTestId('stop-run').click();
+        return heard;
+      };
+      expect(await along('click')).toEqual({ clicks: true, tune: false });
+      expect(await along('nothing')).toEqual({ clicks: false, tune: false });
+      expect(await along('tune')).toEqual({ clicks: false, tune: true });
+    },
+  },
+
+  keepTakes: {
+    title: 'what is sung is kept to compare with later, or can be heard once and is gone',
+    run: async (page) => {
+      await installRoom(page, { gain: 0 });
+      await openFresh(page);
+      await withRange(page);
+      const kept = async (keepTakes: boolean) => {
+        await choose(page, { keepTakes });
+        await openSinging(page, 'song.morning-round.sing.1-2');
+        await singPart(page);
+        await expect(page.getByTestId('hear-self')).toBeEnabled();
+        await page.goto('./#/voice');
+        await expect(page.locator('[data-testid=take], [data-testid=no-takes]')).toBeVisible();
+        return page.getByTestId('take').count();
+      };
+      expect(await kept(false)).toBe(0);
+      await expect(page.getByTestId('no-takes')).toContainText('not to keep recordings');
+      expect(await kept(true)).toBe(1);
+      // What has been kept is not thrown away when it is switched off again.
+      await choose(page, { keepTakes: false });
+      await page.goto('./#/voice');
+      await expect(page.getByTestId('take')).toBeVisible();
     },
   },
 

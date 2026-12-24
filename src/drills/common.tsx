@@ -29,6 +29,8 @@ export function Outcome(props: {
   onNext: () => void;
   auto?: boolean;
   label?: string;
+  /** The drill brings it into view itself, together with something else that is to be seen with it. */
+  isPlaced?: boolean;
 }) {
   const right = props.result.correct;
   const button = useRef<HTMLButtonElement>(null);
@@ -38,7 +40,7 @@ export function Outcome(props: {
     shown?.(props.result);
   }, []);
   useEffect(() => {
-    button.current?.focus();
+    button.current?.focus({ preventScroll: props.isPlaced ?? false });
     if (!(props.auto ?? right)) return;
     const id = window.setTimeout(props.onNext, 900);
     return () => window.clearTimeout(id);

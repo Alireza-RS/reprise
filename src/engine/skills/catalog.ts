@@ -28,7 +28,8 @@ interface FixedSkill {
   needs: InputNeed;
 }
 
-const VOICE_SKILLS: FixedSkill[] = [
+/** The exercises for the voice, beside the singing of songs. */
+export const VOICE_SKILLS: readonly FixedSkill[] = [
   {
     id: 'voice.match',
     title: 'Match a note and hold it',
@@ -44,7 +45,7 @@ const VOICE_SKILLS: FixedSkill[] = [
     short: 'Breath',
     drill: 'voice-steady',
     prereqs: ['voice.match'],
-    why: 'voice',
+    why: 'steady',
     seconds: 20,
     needs: 'mic',
   },
@@ -64,7 +65,7 @@ const VOICE_SKILLS: FixedSkill[] = [
     short: 'Legato',
     drill: 'voice-legato',
     prereqs: ['voice.match'],
-    why: 'interval',
+    why: 'steady',
     seconds: 20,
     needs: 'mic',
   },
@@ -74,7 +75,7 @@ const VOICE_SKILLS: FixedSkill[] = [
     short: 'Timing',
     drill: 'voice-onset',
     prereqs: ['voice.match', 'rhythm.pulse'],
-    why: 'latency',
+    why: 'sung-start',
     seconds: 25,
     needs: 'mic',
   },
@@ -285,7 +286,7 @@ function guitarSkills(): FixedSkill[] {
 
 function fixedSkills(): SkillDef[] {
   const out: SkillDef[] = [];
-  const add = (area: Area, list: FixedSkill[]) => {
+  const add = (area: Area, list: readonly FixedSkill[]) => {
     for (const s of list) {
       out.push({
         id: s.id,

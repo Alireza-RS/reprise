@@ -1,0 +1,210 @@
+/* Singing: the picture of notes and voice, the range, and what was recorded. */
+
+.voice-graph {
+  position: relative;
+  width: 100%;
+  min-height: 12rem;
+  overflow: hidden;
+  font-size: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.voice-scroll {
+  overflow: auto hidden;
+}
+.voice-graph svg {
+  display: block;
+}
+.voice-graph text {
+  font-family: var(--font-label);
+  font-size: 0.8rem;
+  fill: var(--ink);
+}
+.vg-black {
+  fill: var(--soft);
+  opacity: 0.55;
+}
+.vg-c,
+.vg-stroke {
+  stroke: var(--line);
+}
+.vg-stroke {
+  stroke-width: 2;
+}
+/* A note to be sung. */
+.vg-bar rect,
+.vg-band rect {
+  fill: color-mix(in srgb, var(--accent) 26%, var(--card));
+  stroke: var(--accent);
+}
+.vg-bar.now rect {
+  fill: color-mix(in srgb, var(--accent) 60%, var(--card));
+}
+.vg-bar.right rect {
+  fill: color-mix(in srgb, var(--good) 26%, var(--card));
+  stroke: var(--good);
+}
+.vg-bar.low rect,
+.vg-bar.high rect {
+  fill: color-mix(in srgb, var(--bad) 24%, var(--card));
+  stroke: var(--bad);
+}
+/* A note that was not heard is an empty box. */
+.vg-bar.missing rect {
+  fill: none;
+  stroke: var(--bad);
+  stroke-dasharray: 4 3;
+}
+.vg-name,
+.vg-sign {
+  text-anchor: middle;
+}
+.voice-graph .vg-name {
+  fill: var(--muted);
+}
+.voice-graph .vg-sign {
+  font-size: 0.85rem;
+}
+/* The voice. It is the darkest thing in the picture, in every look. */
+.vg-voice {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vg-now {
+  stroke: var(--link);
+  stroke-width: 1.5;
+}
+.voice-beyond {
+  position: absolute;
+  right: 0.6rem;
+  top: 0.4rem;
+  padding: 0 0.4rem;
+  font-family: var(--font-label);
+  font-size: 0.85rem;
+  background: var(--card);
+}
+.voice-beyond[data-way='down'] {
+  top: auto;
+  bottom: 0.4rem;
+}
+.voice-beyond:empty {
+  display: none;
+}
+/* What to do right now, in a word. Two lines are kept free for it, so that nothing jumps. */
+.voice-say {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 3.2rem;
+  margin: 0;
+  font-size: 1.15rem;
+}
+.voice-say .small {
+  font-size: 0.9rem;
+}
+.voice-hold {
+  width: min(100%, 22rem);
+}
+.voice-hold .progress > span {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+.range-strip {
+  display: block;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto 0.6rem;
+}
+.range-strip .white {
+  fill: var(--key-white);
+  stroke: var(--key-edge);
+}
+.range-strip .black {
+  fill: var(--key-black);
+}
+.range-strip .white.in {
+  fill: color-mix(in srgb, var(--accent) 55%, var(--key-white));
+}
+.range-strip .black.in {
+  fill: color-mix(in srgb, var(--accent) 60%, var(--key-black));
+}
+.range-strip text {
+  font-family: var(--font-label);
+  font-size: 7px;
+  text-anchor: middle;
+  fill: var(--muted);
+}
+.range-strip .tune {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+/* Songs to sing, one to a line. */
+.sing-songs {
+  display: grid;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.sing-songs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+.sing-songs li:first-child {
+  border-top: 0;
+}
+.sing-songs li > div {
+  flex: 1 1 14rem;
+}
+.sing-songs .small {
+  display: block;
+}
+
+/* What a sung passage showed. */
+.findings {
+  justify-self: stretch;
+  max-width: 34rem;
+  text-align: left;
+}
+.findings ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.findings li {
+  padding-left: 0.8rem;
+  border-left: 3px solid var(--accent);
+}
+
+/* The first and the latest recording of a passage. */
+.take {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.take:first-of-type {
+  border-top: 0;
+}
+.take > * {
+  margin: 0;
+}
+.voice-parts {
+  margin-bottom: 1.4rem;
+}
+.row + .unhurt {
+  margin-top: 0.9rem;
+}

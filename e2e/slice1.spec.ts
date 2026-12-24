@@ -707,5 +707,6 @@ test('the page of limits opens and says how the app was tested', async ({ page }
   await page.goto('./#/about');
   await expect(page.getByTestId('about')).toContainText('What it cannot see');
   await expect(page.getByTestId('about')).toContainText('simulated input');
+  await expect(page.getByTestId('about-voice')).toContainText('It has not yet heard a person.');
   await expect(page.getByTestId('version')).toContainText('version');
 });

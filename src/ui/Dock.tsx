@@ -6,12 +6,14 @@ import { showAbove } from '../app/host';
  * What is pressed in a drill: the buttons that start it, the keys, the pad.
  * Where the drill is longer than the screen it stays at the bottom of the
  * screen, and the rest goes by behind it (.dock in base.css). Once the learner
- * is `playing`, the notes are brought into the room above it.
+ * is `playing`, the notes are brought into the room above it, or the picture of
+ * the voice where they sing.
  */
 export function Dock(props: { playing: boolean; children: ComponentChildren }) {
   const dock = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const notes = dock.current?.parentElement?.querySelector<HTMLElement>('.notation');
+    const notes =
+      dock.current?.parentElement?.querySelector<HTMLElement>('.voice-graph, .notation');
     if (props.playing && notes) showAbove(notes, dock.current!);
   }, [props.playing]);
   return (

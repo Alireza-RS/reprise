@@ -1337,3 +1337,130 @@ anything was caught. Three of the slips above came to light this way.
   sources with a later version of the same program.
 - Files from MuseScore 4 itself. Those of the library are from versions 2 and 3, and
   what version 4 does differently was written in by hand.
+
+## Version 1, slice 4: singing (24 December 2026)
+
+The app hears a voice through the microphone and draws how high it is while it
+sounds. It finds the notes that are easy for a voice and moves every tune to lie
+there. A few bars of a song are sung over the picture of their notes, each note is
+marked, and one sentence says what lies behind the slips. Six exercises train what
+singing is made of. The first recording of every part is kept beside the latest.
+
+The plan's test for this slice: sing the first four bars and read your pitch line.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 1,017 pass, in each of four time zones |
+| Browser tests of the web page | all 182 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 42 pass in each |
+
+**Measured on a made-up singer**
+
+The singer is a buzz with the strong and weak places of "ah", "ee" or "oo" in it,
+breath noise, a pitch that wanders by itself, and slides from note to note. No
+recording of anybody was used. So these numbers say how well the app does on a voice
+of this kind, and not how well it does on yours. The tunes were made by chance, 8 to
+15 notes each, at 70 to 120 beats a minute, and what every note was sung at is known.
+
+| What was looked at | Result |
+| --- | --- |
+| 15,134 notes sung within a quarter of a semitone of the right height | 99.3 % are marked right |
+| 2,412 notes sung nine tenths of a semitone to three semitones off | all are marked, not one passes for right |
+| 645 notes left out | all are marked as not heard |
+| How far the height the app names is from the true one | 4 cents in the middle case, under 16 for 95 of 100 notes (a semitone has 100) |
+| 508 tunes sung in another key, two to five semitones away | recognised as the same tune in another key in 499, and never where it was not so, in 1,078 others |
+| When a note began, after a breath | 5 ms too early in the middle case, 98 of 100 within 21 ms |
+| When a note began that hangs on the one before, with a slide of 90 ms | 4 ms after the middle of the slide in the middle case, 98 of 100 within 40 ms |
+
+Where a note of the same height follows without a breath, nothing in the sound shows
+where it begins. The app then says nothing about its time.
+
+**What the new tests do**
+
+1. *Hearing* (`tests/voice.test.ts`). The voice is heard through breath, on three
+   vowels, at two sampling rates, and over the hum of a fridge that begins before it
+   or later. Hiss, rumble and silence are not taken for a voice. A creak at the end
+   of a note does not make it an octave lower.
+2. *Judging a passage* (`tests/sung.test.ts`, `tests/findings.test.ts`). Notes are
+   sung too low, too high, too late, with slides, sinking, shaking, cut off or not at
+   all, and all of a tune in another key. The marks and the sentence have to name
+   what was done, the thing that explains most first, and never more than three.
+3. *The exercises* (`tests/exercise.test.ts`, `tests/singing.test.ts`). For each of
+   the six: what a good try is, each way it can go wrong and what is said about it,
+   and when it is over.
+4. *Where a tune lies* (`tests/fit.test.ts`, `tests/transpose.test.ts`). For every
+   voice wide enough a place is found inside it. Whole octaves come first, since the
+   notes keep their names. A moved page is the same music to the last sign.
+5. *In the browser* (`e2e/voice.spec.ts`). The made-up singer stands in a pretend
+   room: what the app plays reaches the microphone, softly or loudly, at once or
+   late. The whole way is walked: allow the microphone, find the range, sing four
+   bars, read the line, sing again. Then all that goes wrong: the microphone is
+   refused or runs late, nobody sings, a tune sounds from the speakers while the app
+   listens, a run is stopped in the middle. On a small phone the notes, the line and
+   the button are in view together.
+6. *Inside Obsidian* (`e2e-obsidian/voice.spec.ts`). The same way once more, and the
+   recording is a file in the vault, which is still there when Obsidian's own storage
+   has been emptied.
+
+**Faults found on the way**
+
+- *Stopping a tune silenced the app* until the moment the tune would have ended, and
+  the microphone heard nothing for as long. Every version so far had this.
+- *A note after a breath was given to the one before it* when the voice slid into it,
+  and one that began more than half a beat late took the end of the one before with
+  it.
+- *Three notes with gaps between them got no answer at all,* a note found and let go
+  too soon was explained wrongly, and a jump sung down instead of up was called too
+  short.
+- *Going past a note and coming back to it* was hardly counted in the exercise that
+  practises just that.
+- *Clearing one's throat before three joined notes* spoiled the try.
+- *"All of it lay low" was said* when only the high notes did.
+- *A deleted recording stayed on the page,* and after one had been deleted the
+  question "for good?" stood open for the other.
+- *"Skip singing" was forgotten* when the app was closed. It holds for two hours now,
+  as it says.
+- *With every other kind of practice switched off* singing could be left as the only
+  one before anything had been sung, and sessions would have been empty.
+- *"Choose another folder" did nothing* when it was clicked in the moment the record
+  was being saved. This is older than the singing. It showed itself in 6 of 52 runs
+  on a busy machine, and in none of 52 since it was mended.
+- *On small phones with large letters* the picture was out of view while singing, a
+  long word stuck out of its button, and "Skip singing" pushed another button off the
+  screen.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* The range, the key a
+   tune was moved to and every try are part of the record. The recordings are kept
+   beside it, as files, wherever the record is kept in a folder, and come back with
+   it. Nothing sung leaves the device.
+2. *How does the learner's own material get in, and get corrected?* Every song in the
+   app can be sung, those added by the learner included, with its words where it has
+   some. The key can be moved by semitones, the range can be measured again, and
+   recordings can be deleted or switched off.
+3. *Does every colour come from the list, and does every state have a sign other than
+   colour?* All colours do. A note on it has a tick, one too low or too high an arrow
+   on that side, one not heard a ring and a broken frame.
+
+**Checked that the tests can fail**
+
+670 small faults were put at random places of the part that hears and judges. What
+slipped through and had a meaning got tests of its own, 44 of them, and showed two of
+the faults above. 87 more were thought up for the exercises and the pages, and each
+was tried in a real browser. 48 were noticed at once. For the other 39 the exercises
+were taken apart so that they can be tested without a browser, 55 tests were written,
+and 16 in the browser are new or sharper. Put in once more, all are noticed but two:
+one takes away a fade of a few hundredths of a second, the other changes nothing.
+
+**Not proven here**
+
+- A real voice. Real voices are rougher than the made-up one, and some will be read
+  worse than these numbers say.
+- A real microphone in a real room, and headphones. The pretend room has a delay and
+  an echo of the app's own sound, and nothing else.
+- Whether the exercises make anybody sing better. They follow what the lessons give
+  the sources for, and only months of singing can show it.

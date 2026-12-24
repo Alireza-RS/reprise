@@ -16,6 +16,14 @@ import { chanceOf } from '../src/engine/taste/logistic';
 import { ALL_PLACES } from '../src/screens/Roadmap';
 import { DEMO_NAMES } from '../src/ui/demos';
 import { coinTossTrial, forecast, makeSound } from '../src/ui/demos/machine';
+import {
+  BEFORE_VOWEL,
+  EAR_DELAY,
+  HZ_PER_CM,
+  heldByEar,
+  syllable,
+  underPush,
+} from '../src/ui/demos/singing';
 import { pickStarts, spectralFlux } from '../src/engine/dsp/flux';
 
 const allText = (l: Lesson): string[] => [
@@ -50,9 +58,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are twenty-eight, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(28);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(28);
+  it('there are thirty, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(30);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(30);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {
@@ -470,6 +478,53 @@ describe('the numbers the lessons quote', () => {
     says('tuning', 'about 82 Hz');
     expect(answerTo('tuning', 'Which pair of neighbouring')).toBe('G and B');
     expect(answerTo('tuning', 'Two strings are meant')).toBe('3 Hz');
+  });
+
+  it('breath, ear, and the beginning of a sung note', () => {
+    // One centimetre of water more, at the C below middle C.
+    expect(Math.round(hz(48))).toBe(131);
+    expect(HZ_PER_CM).toBe(4);
+    expect(Math.round(cents((hz(48) + HZ_PER_CM) / hz(48)))).toBe(52);
+    says(
+      'steady',
+      '2 to 6 vibrations a second for every centimetre of water. Take 4.',
+      'about 131 vibrations a second, that is 52 cents',
+    );
+    expect(underPush(9).cents).toBeCloseTo(52, 0);
+    expect(underPush(8)).toMatchObject({ cents: 0, loudness: 1 });
+    expect(20 * Math.log10(underPush(8).loudness / underPush(4).loudness)).toBeCloseTo(10, 6);
+
+    // The ear: what the text says of it holds in general, and not only for the run that is shown.
+    expect(EAR_DELAY).toBeGreaterThan(0.104);
+    expect(EAR_DELAY).toBeLessThan(0.223);
+    says('steady', '104 to 223 thousandths of a second', 'a fifth of a second late');
+    const away = (held: number[]) => held.reduce((sum, c) => sum + Math.abs(c), 0) / held.length;
+    const usual = (pull: 'none' | 'gentle' | 'hard') =>
+      median(Array.from({ length: 60 }, (_, i) => away(heldByEar(pull, i + 1))))!;
+    expect(usual('none')).toBeGreaterThan(2.5 * usual('gentle'));
+    expect(usual('hard')).toBeGreaterThan(1.4 * usual('gentle'));
+    // In the run that is shown the gentle ear never leaves the key it is on, and nothing brings back the one without.
+    expect(Math.max(...heldByEar('gentle').map(Math.abs))).toBeLessThan(50);
+    expect(Math.abs(heldByEar('none').at(-1)!)).toBeGreaterThan(150);
+    const swings = (held: number[]) => held.filter((c, i) => i > 0 && c * held[i - 1]! < 0).length;
+    expect(swings(heldByEar('hard'))).toBeGreaterThan(2 * swings(heldByEar('gentle')));
+
+    // "star": how long it takes until there is a pitch.
+    expect(Math.round(BEFORE_VOWEL.star * 1000)).toBe(200);
+    expect(BEFORE_VOWEL.star / (60 / 120)).toBeCloseTo(0.4, 9);
+    says('sung-start', 'takes 200 thousandths of a second', 'that is 40 percent of a beat');
+    const rate = 16_000;
+    expect(syllable('star', rate).length - syllable('ah', rate).length).toBe(0.2 * rate);
+    const loud = (kind: 'key' | 'ah' | 'star', from: number, to: number) => {
+      const part = syllable(kind, rate).subarray(from * rate, to * rate);
+      return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
+    };
+    expect(loud('star', 0.13, 0.16)).toBe(0); // the mouth is shut
+    // The vowel is what carries: much louder than the hiss before it, which can be heard all the same.
+    expect(loud('star', 0.24, 0.3)).toBeGreaterThan(2.5 * loud('star', 0.03, 0.1));
+    expect(loud('star', 0.03, 0.1)).toBeGreaterThan(0.05);
+    expect(loud('key', 0, 0.02)).toBeGreaterThan(2 * loud('key', 0.12, 0.14));
+    expect(answerTo('sung-start', 'Four words')).toBe('“street”');
   });
 
   it('how the app decides: chances, coin tosses and starts of notes', () => {

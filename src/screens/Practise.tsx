@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
-import { sessionCan } from '../app/plan';
+import { leaveSingingOut, sessionCan } from '../app/plan';
 import { href } from '../app/router';
 import { canRun, catalog, learner, now, sittingIsLong, sittingMinutes } from '../app/state';
 import { DrillHost } from '../drills/DrillHost';
@@ -8,7 +8,7 @@ import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
 import { heavyDay } from '../engine/session/planner';
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
-import { AREA_LABEL } from '../engine/skills/types';
+import { AREA_LABEL, isSung } from '../engine/skills/types';
 import { isBuilt } from './registry';
 import { backTo, PageTop, stepBack, type Tone } from '../ui/PageTop';
 
@@ -29,6 +29,7 @@ export function PractiseScreen(props: { skillId: string }) {
   const [above, tone] = ((): [string, Tone] => {
     if (def?.area === 'song') return [`song/${String(def.params.songId)}`, 'rust'];
     if (def?.area === 'rhythm') return ['time', 'slate'];
+    if (def?.area === 'voice') return ['voice', 'sage'];
     return isBuilt('skills') ? ['skills', 'sage'] : ['', 'gilt'];
   })();
 
@@ -42,9 +43,12 @@ export function PractiseScreen(props: { skillId: string }) {
       </main>
     );
   }
-  const blocked = !canRun(def);
+  // What is sung asks for the microphone itself, at the moment it wants it.
+  const blocked = !isSung(def) && !canRun(def);
 
   const onDone = async (result: DrillResult) => {
+    // Somebody who sings of their own accord can sing where they are.
+    if (isSung(def)) void leaveSingingOut(false);
     // The note on a miss is written with the miss itself in view.
     await kept.current;
     setLast({ result, note: result.correct ? null : diagnose(def.id, learner(), catalog.value) });

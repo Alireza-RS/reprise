@@ -116,6 +116,9 @@ const WIDEN_ORDER = [
   'ear.interval.3',
 ];
 
+/** What singing is made of, in the order in which sessions bring it in once a note can be matched. */
+const SINGING = ['voice.steady', 'voice.slide', 'voice.legato', 'voice.interval', 'voice.onset'];
+
 /**
  * Whether a song skill is covered by a larger one the learner already knows,
  * so reviewing it separately would be repetition: bars 1 to 2 are inside
@@ -174,6 +177,12 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
     if (def && can(def)) out.push(id);
   };
   const ready = (id: string) => learner.introduced(id) && learner.pKnow(id) >= READY;
+  /** Whether nothing stands before a skill. What cannot be practised here, for whatever reason, does not. */
+  const isOpen = (id: string) =>
+    (catalog.get(id)?.prereqs ?? []).every((p) => {
+      const def = catalog.get(p);
+      return !def || !can(def) || ready(p);
+    });
   const path = songId ? catalog.path(songId) : null;
 
   if (path) {
@@ -220,13 +229,18 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
     }
   }
 
+  // Beside the singing of songs, what singing is made of: one thing at a time.
+  if (ready('voice.match')) {
+    const next = SINGING.find((id) => {
+      const def = catalog.get(id);
+      return !!def && can(def) && !learner.introduced(id) && isOpen(id);
+    });
+    push(next ?? null);
+  }
+
   // Once the song is learned, widen: one skill at a time from other areas.
   if (!songId || songLearned(learner, catalog, songId)) {
-    for (const id of WIDEN_ORDER) {
-      const def = catalog.get(id);
-      if (!def || learner.introduced(id)) continue;
-      if (def.prereqs.every((p) => !catalog.get(p) || ready(p))) push(id);
-    }
+    for (const id of WIDEN_ORDER) if (!learner.introduced(id) && isOpen(id)) push(id);
   }
   return out;
 }

@@ -8,6 +8,7 @@
 // what the app plays), and the microphone (to feed that sound back in).
 
 import type { Page } from '@playwright/test';
+import { RATE, sing, type Singer, type SungTone } from '../tests/helpers/voice';
 
 export interface RoomOptions {
   /** How long sound takes from the speakers to the microphone, in milliseconds. */
@@ -35,192 +36,210 @@ export interface RecordedClick {
   hz: number;
 }
 
-/** Builds the room. Call before the page loads. */
-export async function installRoom(page: Page, options: RoomOptions = {}): Promise<void> {
-  await page.addInitScript(
-    ({ delaySeconds, roomGain }) => {
-      const RealContext = window.AudioContext;
-      const contexts: AudioContext[] = [];
-      const speakerTaps = new WeakMap<BaseAudioContext, GainNode>();
-      const realConnect = AudioNode.prototype.connect as (
-        this: AudioNode,
-        ...args: unknown[]
-      ) => unknown;
-      /** Everything a context sends to its speakers, as one node that can be listened to. */
-      const speakersOf = (ctx: BaseAudioContext): GainNode => {
-        let tap = speakerTaps.get(ctx);
-        if (!tap) {
-          tap = new GainNode(ctx);
-          speakerTaps.set(ctx, tap);
-        }
-        return tap;
-      };
-      window.AudioContext = class extends RealContext {
-        constructor(...args: ConstructorParameters<typeof AudioContext>) {
-          super(...args);
-          contexts.push(this);
-        }
-      };
-      (AudioNode.prototype as unknown as { connect: unknown }).connect = function (
-        this: AudioNode,
-        ...args: unknown[]
-      ) {
-        const result = realConnect.apply(this, args);
-        const target = args[0];
-        if (target instanceof AudioDestinationNode)
-          realConnect.call(this, speakersOf(target.context));
-        return result;
-      };
+/**
+ * Builds the room before the page loads, or at once in a page that cannot be
+ * loaded again, such as Obsidian's window, where the app has not made a sound yet.
+ */
+export async function installRoom(
+  page: Page,
+  options: RoomOptions = {},
+  when: 'next load' | 'now' = 'next load',
+): Promise<void> {
+  const arrive = { delaySeconds: (options.delayMs ?? 60) / 1000, roomGain: options.gain ?? 0.5 };
+  if (when === 'now') await page.evaluate(buildRoom, arrive);
+  else await page.addInitScript(buildRoom, arrive);
+}
 
-      interface Room {
-        input: GainNode;
-        fromSpeakers: GainNode;
-        delay: DelayNode;
-        stream: MediaStream;
+/** Runs in the page. */
+function buildRoom({ delaySeconds, roomGain }: { delaySeconds: number; roomGain: number }): void {
+  const RealContext = window.AudioContext;
+  const contexts: AudioContext[] = [];
+  const speakerTaps = new WeakMap<BaseAudioContext, GainNode>();
+  const realConnect = AudioNode.prototype.connect as (
+    this: AudioNode,
+    ...args: unknown[]
+  ) => unknown;
+  /** Everything a context sends to its speakers, as one node that can be listened to. */
+  const speakersOf = (ctx: BaseAudioContext): GainNode => {
+    let tap = speakerTaps.get(ctx);
+    if (!tap) {
+      tap = new GainNode(ctx);
+      speakerTaps.set(ctx, tap);
+    }
+    return tap;
+  };
+  window.AudioContext = class extends RealContext {
+    constructor(...args: ConstructorParameters<typeof AudioContext>) {
+      super(...args);
+      contexts.push(this);
+    }
+  };
+  (AudioNode.prototype as unknown as { connect: unknown }).connect = function (
+    this: AudioNode,
+    ...args: unknown[]
+  ) {
+    const result = realConnect.apply(this, args);
+    const target = args[0];
+    if (target instanceof AudioDestinationNode) realConnect.call(this, speakersOf(target.context));
+    return result;
+  };
+
+  interface Room {
+    input: GainNode;
+    fromSpeakers: GainNode;
+    delay: DelayNode;
+    stream: MediaStream;
+  }
+  let room: Room | null = null;
+  const theRoom = (): Room => {
+    const ctx = contexts[0];
+    if (!ctx) throw new Error('The app has not made its sound context yet.');
+    if (!room) {
+      const input = ctx.createGain();
+      const fromSpeakers = ctx.createGain();
+      fromSpeakers.gain.value = roomGain;
+      const delay = ctx.createDelay(1);
+      delay.delayTime.value = delaySeconds;
+      const mic = ctx.createMediaStreamDestination();
+      realConnect.call(speakersOf(ctx), fromSpeakers);
+      realConnect.call(fromSpeakers, input);
+      realConnect.call(input, delay);
+      realConnect.call(delay, mic);
+      room = { input, fromSpeakers, delay, stream: mic.stream };
+    }
+    return room;
+  };
+  navigator.mediaDevices.getUserMedia = async () => theRoom().stream;
+
+  const w = window as unknown as Record<string, unknown>;
+  w.__roomSet = (change: { delaySeconds?: number; gain?: number }) => {
+    const r = theRoom();
+    if (change.delaySeconds !== undefined) r.delay.delayTime.value = change.delaySeconds;
+    if (change.gain !== undefined) r.fromSpeakers.gain.value = change.gain;
+  };
+  /** A player in the room: tones that reach the microphone by the same path as the speakers' sound. */
+  w.__roomPlay = (
+    tones: {
+      at: number;
+      hz: number;
+      dur: number;
+      gain?: number;
+      type?: OscillatorType;
+      decay?: boolean;
+    }[],
+  ) => {
+    const ctx = contexts[0]!;
+    const r = theRoom();
+    for (const tone of tones) {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      const peak = tone.gain ?? 0.4;
+      osc.type = tone.type ?? 'triangle';
+      osc.frequency.value = tone.hz;
+      env.gain.setValueAtTime(0.0001, tone.at);
+      env.gain.exponentialRampToValueAtTime(peak, tone.at + 0.006);
+      if (tone.decay !== false) env.gain.exponentialRampToValueAtTime(0.0005, tone.at + tone.dur);
+      else {
+        env.gain.setValueAtTime(peak, tone.at + Math.max(0.02, tone.dur - 0.03));
+        env.gain.linearRampToValueAtTime(0.0001, tone.at + tone.dur);
       }
-      let room: Room | null = null;
-      const theRoom = (): Room => {
-        const ctx = contexts[0];
-        if (!ctx) throw new Error('The app has not made its sound context yet.');
-        if (!room) {
-          const input = ctx.createGain();
-          const fromSpeakers = ctx.createGain();
-          fromSpeakers.gain.value = roomGain;
-          const delay = ctx.createDelay(1);
-          delay.delayTime.value = delaySeconds;
-          const mic = ctx.createMediaStreamDestination();
-          realConnect.call(speakersOf(ctx), fromSpeakers);
-          realConnect.call(fromSpeakers, input);
-          realConnect.call(input, delay);
-          realConnect.call(delay, mic);
-          room = { input, fromSpeakers, delay, stream: mic.stream };
-        }
-        return room;
-      };
-      navigator.mediaDevices.getUserMedia = async () => theRoom().stream;
+      realConnect.call(osc, env);
+      realConnect.call(env, r.input);
+      osc.start(tone.at);
+      osc.stop(tone.at + tone.dur + 0.05);
+    }
+  };
+  w.__audioNow = () => contexts[0]?.currentTime ?? null;
+  /** Any sound at all, as samples of sixteen bits written as text. */
+  w.__roomSound = (text: string, rate: number, at: number) => {
+    const ctx = contexts[0]!;
+    const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    const samples = new Int16Array(bytes.buffer);
+    const buffer = ctx.createBuffer(1, samples.length, rate);
+    const channel = buffer.getChannelData(0);
+    samples.forEach((sample, i) => (channel[i] = sample / 32768));
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    realConnect.call(source, theRoom().input);
+    source.start(at);
+  };
 
-      const w = window as unknown as Record<string, unknown>;
-      w.__roomSet = (change: { delaySeconds?: number; gain?: number }) => {
-        const r = theRoom();
-        if (change.delaySeconds !== undefined) r.delay.delayTime.value = change.delaySeconds;
-        if (change.gain !== undefined) r.fromSpeakers.gain.value = change.gain;
-      };
-      /** A player in the room: tones that reach the microphone by the same path as the speakers' sound. */
-      w.__roomPlay = (
-        tones: {
-          at: number;
-          hz: number;
-          dur: number;
-          gain?: number;
-          type?: OscillatorType;
-          decay?: boolean;
-        }[],
-      ) => {
-        const ctx = contexts[0]!;
-        const r = theRoom();
-        for (const tone of tones) {
-          const osc = ctx.createOscillator();
-          const env = ctx.createGain();
-          const peak = tone.gain ?? 0.4;
-          osc.type = tone.type ?? 'triangle';
-          osc.frequency.value = tone.hz;
-          env.gain.setValueAtTime(0.0001, tone.at);
-          env.gain.exponentialRampToValueAtTime(peak, tone.at + 0.006);
-          if (tone.decay !== false)
-            env.gain.exponentialRampToValueAtTime(0.0005, tone.at + tone.dur);
-          else {
-            env.gain.setValueAtTime(peak, tone.at + Math.max(0.02, tone.dur - 0.03));
-            env.gain.linearRampToValueAtTime(0.0001, tone.at + tone.dur);
-          }
-          realConnect.call(osc, env);
-          realConnect.call(env, r.input);
-          osc.start(tone.at);
-          osc.stop(tone.at + tone.dur + 0.05);
-        }
-      };
-      w.__audioNow = () => contexts[0]?.currentTime ?? null;
-
-      // A recorder on the speakers, exact to the sample, for checking what the app really played.
-      let blocks: { frame: number; samples: Float32Array }[] = [];
-      let recording = false;
-      w.__recordStart = async () => {
-        const ctx = contexts[0];
-        if (!ctx) throw new Error('The app has not made its sound context yet.');
-        if (!recording) {
-          const code = `registerProcessor('test-recorder', class extends AudioWorkletProcessor {
+  // A recorder on the speakers, exact to the sample, for checking what the app really played.
+  let blocks: { frame: number; samples: Float32Array }[] = [];
+  let recording = false;
+  w.__recordStart = async () => {
+    const ctx = contexts[0];
+    if (!ctx) throw new Error('The app has not made its sound context yet.');
+    if (!recording) {
+      const code = `registerProcessor('test-recorder', class extends AudioWorkletProcessor {
             process(inputs) {
               const channel = inputs[0] && inputs[0][0];
               if (channel) this.port.postMessage({ frame: currentFrame, samples: channel.slice() });
               return true;
             }
           });`;
-          await ctx.audioWorklet.addModule(
-            URL.createObjectURL(new Blob([code], { type: 'application/javascript' })),
-          );
-          const node = new AudioWorkletNode(ctx, 'test-recorder', {
-            numberOfInputs: 1,
-            numberOfOutputs: 0,
-          });
-          node.port.onmessage = (
-            message: MessageEvent<{ frame: number; samples: Float32Array }>,
-          ) => {
-            blocks.push(message.data);
-          };
-          realConnect.call(speakersOf(ctx), node);
-          recording = true;
-        }
-        blocks = [];
+      await ctx.audioWorklet.addModule(
+        URL.createObjectURL(new Blob([code], { type: 'application/javascript' })),
+      );
+      const node = new AudioWorkletNode(ctx, 'test-recorder', {
+        numberOfInputs: 1,
+        numberOfOutputs: 0,
+      });
+      node.port.onmessage = (message: MessageEvent<{ frame: number; samples: Float32Array }>) => {
+        blocks.push(message.data);
       };
-      /** What was recorded, in one piece. */
-      const recorded = () => {
-        const rate = contexts[0]!.sampleRate;
-        if (blocks.length === 0) return { rate, first: 0, all: new Float32Array(0) };
-        const first = blocks[0]!.frame;
-        const last = blocks[blocks.length - 1]!;
-        const all = new Float32Array(last.frame + last.samples.length - first);
-        for (const block of blocks) all.set(block.samples, block.frame - first);
-        return { rate, first, all };
-      };
-      /** How loud the recording gets, and how strong it is at each of the pitches asked for. */
-      w.__recordedSound = (pitches: number[]) => {
-        const { rate, all } = recorded();
-        let peak = 0;
-        for (const x of all) peak = Math.max(peak, Math.abs(x));
-        const levels = pitches.map((hz) => {
-          let [re, im] = [0, 0];
-          for (let i = 0; i < all.length; i += 1) {
-            // Faded in and out, so that what is cut off at the ends does not smear over other pitches.
-            const x = all[i]! * (1 - Math.cos((2 * Math.PI * i) / all.length));
-            re += x * Math.cos((2 * Math.PI * hz * i) / rate);
-            im += x * Math.sin((2 * Math.PI * hz * i) / rate);
-          }
-          return (2 * Math.hypot(re, im)) / Math.max(1, all.length);
-        });
-        return { peak, levels };
-      };
-      /** The starts of the short bursts in what was recorded, with the pitch of each. */
-      w.__recordedClicks = () => {
-        const { rate, first, all } = recorded();
-        const starts: number[] = [];
-        let lastLoud = -Infinity;
-        for (let i = 0; i < all.length; i += 1) {
-          if (Math.abs(all[i]!) > 0.02) {
-            if (i - lastLoud > 0.06 * rate) starts.push(i);
-            lastLoud = i;
-          }
-        }
-        return starts.map((start) => {
-          // Pitch from the wave: count how often it crosses zero in the next fifty-fifth of a second.
-          const span = Math.round(0.018 * rate);
-          let crossings = 0;
-          for (let i = start + 1; i < Math.min(all.length, start + span); i += 1)
-            if (all[i - 1]! <= 0 !== all[i]! <= 0) crossings += 1;
-          return { at: (first + start) / rate, hz: crossings / 2 / (span / rate) };
-        });
-      };
-    },
-    { delaySeconds: (options.delayMs ?? 60) / 1000, roomGain: options.gain ?? 0.5 },
-  );
+      realConnect.call(speakersOf(ctx), node);
+      recording = true;
+    }
+    blocks = [];
+  };
+  /** What was recorded, in one piece. */
+  const recorded = () => {
+    const rate = contexts[0]!.sampleRate;
+    if (blocks.length === 0) return { rate, first: 0, all: new Float32Array(0) };
+    const first = blocks[0]!.frame;
+    const last = blocks[blocks.length - 1]!;
+    const all = new Float32Array(last.frame + last.samples.length - first);
+    for (const block of blocks) all.set(block.samples, block.frame - first);
+    return { rate, first, all };
+  };
+  /** How loud the recording gets, and how strong it is at each of the pitches asked for. */
+  w.__recordedSound = (pitches: number[]) => {
+    const { rate, all } = recorded();
+    let peak = 0;
+    for (const x of all) peak = Math.max(peak, Math.abs(x));
+    const levels = pitches.map((hz) => {
+      let [re, im] = [0, 0];
+      for (let i = 0; i < all.length; i += 1) {
+        // Faded in and out, so that what is cut off at the ends does not smear over other pitches.
+        const x = all[i]! * (1 - Math.cos((2 * Math.PI * i) / all.length));
+        re += x * Math.cos((2 * Math.PI * hz * i) / rate);
+        im += x * Math.sin((2 * Math.PI * hz * i) / rate);
+      }
+      return (2 * Math.hypot(re, im)) / Math.max(1, all.length);
+    });
+    return { peak, levels };
+  };
+  /** The starts of the short bursts in what was recorded, with the pitch of each. */
+  w.__recordedClicks = () => {
+    const { rate, first, all } = recorded();
+    const starts: number[] = [];
+    let lastLoud = -Infinity;
+    for (let i = 0; i < all.length; i += 1) {
+      if (Math.abs(all[i]!) > 0.02) {
+        if (i - lastLoud > 0.06 * rate) starts.push(i);
+        lastLoud = i;
+      }
+    }
+    return starts.map((start) => {
+      // Pitch from the wave: count how often it crosses zero in the next fifty-fifth of a second.
+      const span = Math.round(0.018 * rate);
+      let crossings = 0;
+      for (let i = start + 1; i < Math.min(all.length, start + span); i += 1)
+        if (all[i - 1]! <= 0 !== all[i]! <= 0) crossings += 1;
+      return { at: (first + start) / rate, hz: crossings / 2 / (span / rate) };
+    });
+  };
 }
 
 export function roomSet(page: Page, change: { delayMs?: number; gain?: number }): Promise<void> {
@@ -238,6 +257,36 @@ export function roomPlay(page: Page, tones: RoomTone[]): Promise<void> {
   return page.evaluate(
     (t) => (window as unknown as { __roomPlay: (t: unknown) => void }).__roomPlay(t),
     tones,
+  );
+}
+
+/** The app's audio clock, in seconds. The app must have made its sound context first. */
+export function audioNow(page: Page): Promise<number> {
+  return page.evaluate(
+    () => (window as unknown as { __audioNow: () => number | null }).__audioNow() ?? 0,
+  );
+}
+
+/**
+ * Somebody sings in the room: a made-up voice, breath and all, that reaches
+ * the microphone by the same path as the speakers' sound. The tones count
+ * from `at`, in seconds on the app's audio clock.
+ */
+export function roomSing(
+  page: Page,
+  at: number,
+  tones: readonly SungTone[],
+  singer: Singer = {},
+): Promise<void> {
+  const seconds = Math.max(...tones.map((t) => t.at + t.dur)) + 0.1;
+  const samples = Int16Array.from(sing(tones, seconds, singer), (x) => 32767 * x);
+  const text = Buffer.from(samples.buffer).toString('base64');
+  return page.evaluate(
+    ([sound, rate, from]) =>
+      (
+        window as unknown as { __roomSound: (text: string, rate: number, at: number) => void }
+      ).__roomSound(sound, rate, from),
+    [text, RATE, at] as const,
   );
 }
 

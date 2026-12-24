@@ -487,18 +487,27 @@ a {
 .page.wide {
   max-width: 64rem;
 }
+/* The top of a session: how far it has come, and the ways out of it. */
 .topbar {
+  container-type: inline-size;
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  justify-content: flex-end;
+  gap: min(0.75rem, 2cqi);
   margin-bottom: 1rem;
   padding-bottom: calc(var(--rule) * 14);
   border-bottom: var(--rule) solid var(--line);
 }
-.topbar h1 {
-  margin: 0;
-  flex: 1;
-  font-size: var(--bar-title-size);
+.topbar .quiet {
+  padding-inline: min(0.4rem, 1cqi);
+}
+/* On a phone the row belongs to the buttons, and the line beneath it shows how far the session has come. */
+@container (max-width: 26em) {
+  .topbar .progress {
+    position: absolute;
+    inset: auto 0 calc(-1 * var(--rule));
+  }
 }
 .card {
   background: var(--card);
@@ -621,20 +630,25 @@ button.danger {
   }
 }
 button.big {
-  font-size: var(--big-size);
+  /* With large letters on a small phone, no larger than that a long word still has room. */
+  font-size: min(var(--big-size), 8cqi);
   letter-spacing: var(--big-track);
   /* As wide as is good to press, but never wider than what it lies in. */
-  padding: 1.1rem min(2.6rem, 10%);
+  padding: 1.1rem min(2.6rem, 8cqi);
   border-radius: var(--radius-round);
   min-width: min(12rem, 100%);
+  /* The words come first, and the arrow has what room they leave. */
+  display: inline-grid;
+  grid-template-columns: auto;
+  grid-auto-columns: minmax(0, 2.65em);
+  grid-auto-flow: column;
+  gap: 0;
 }
 /* Its arrow is drawn and not typed: as strong as the word beside it, in the same colour, whatever the button lies on. */
 button.big::after {
   content: var(--big-after);
-  flex: none;
-  width: 1.9em;
   height: 1.1em;
-  margin-left: 0.35em;
+  margin-left: 0.75em;
   background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 22' fill='none' stroke='%23000' stroke-width='3.4'%3E%3Cpath d='M1 11h33M24.5 1.7 34 11 24.5 20.3'/%3E%3C/svg%3E")
     center / contain no-repeat;
@@ -921,6 +935,12 @@ td {
 }
 .verdict-mark {
   font-weight: var(--strong-weight);
+}
+.verdict p:first-child {
+  margin-top: 0;
+}
+.verdict p:last-child {
+  margin-bottom: 0;
 }
 .note-box.good .verdict-mark {
   color: var(--good);
@@ -1254,6 +1274,10 @@ td {
   mask-image: linear-gradient(transparent, #000);
   pointer-events: none;
 }
+/* In a panel it has the panel's colour. */
+.card .dock {
+  background: var(--card);
+}
 .dock .keys {
   height: clamp(7.5rem, 21vh, 9.5rem);
 }
@@ -1263,7 +1287,7 @@ td {
 }
 .dock button.big {
   min-width: 0;
-  padding: 0.9rem 1.7rem;
+  padding: 0.9rem min(1.7rem, 8cqi);
 }
 /* On a screen lying on its side there would be no room left for the notes. */
 @media (max-height: 430px) {
@@ -2431,8 +2455,10 @@ button.set-usual {
   white-space: nowrap;
 }
 .keys-example,
-.page-example {
+.page-example,
+.sung-example .voice-graph {
   max-width: 34rem;
+  margin-bottom: 0.6rem;
 }
 .keys-example .keys {
   margin-inline: 0;
