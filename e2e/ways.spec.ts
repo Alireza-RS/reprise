@@ -97,6 +97,7 @@ test('a page opened by its address, or loaded again, still has a sensible step b
 
   await page.goto('./#/');
   await page.getByTestId('why-card-link').click();
+  await expect(page.getByTestId('why-screen')).toBeVisible();
   await page.goto('./#/roadmap');
   await expect(page.getByTestId('roadmap')).toBeVisible();
   await page.goto('./#/about');

@@ -1142,6 +1142,10 @@ about how they open: pressing them is enough.
   same tab is no change of tabs for Obsidian, and it was written down only when
   something else happened soon after. Only one of several runs showed it. The
   test now waits until nothing else can help.
+- *One test was hastier than any hand.* It followed a link and typed an address
+  into the address bar before the page behind the link had been heard of, so the
+  way back did not know that page. GitHub's machine showed it, twice in a row.
+  The test now looks at the page first, as a person would.
 - On a phone of 360 pixels with the largest letters the buttons at the top took
   two rows and pushed the keys off the screen. On one of 320 pixels three pages
   were wider than the screen.
