@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { APP_NAME } from '../app/brand';
-import { plural } from '../app/format';
+import { dayPhrase, plural } from '../app/format';
 import { HOST } from '../app/host';
 import { href } from '../app/router';
 import {
@@ -22,9 +22,11 @@ import {
   docsVersion,
   now,
   adoptDeviceSettings,
+  prefs,
   type DeviceSettingsOffer,
 } from '../app/state';
 import { rem } from '../ui/rem';
+import { ChooseFolder } from './settings/ChooseFolder';
 
 /** A backup file older than this is worth a reminder, where a folder cannot be used. */
 const BACKUP_STALE_MS = 7 * 86_400_000;
@@ -32,10 +34,6 @@ const BACKUP_STALE_MS = 7 * 86_400_000;
 interface Message {
   ok: boolean;
   text: string;
-}
-
-function dayPhrase(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 }
 
 function timePhrase(ms: number): string {
@@ -110,7 +108,15 @@ export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
 
   let body = null;
   if (status.kind === 'on') {
-    body = <p class="small muted">Your record is kept in the folder “{status.name}”.</p>;
+    body = (
+      <p class="small muted">
+        Your record is kept in the folder{' '}
+        <a href={href('settings/record')} data-testid="folder-home-link">
+          “{status.name}”
+        </a>
+        .
+      </p>
+    );
   } else if (status.kind === 'paused') {
     body = (
       <div class="note-box warn">
@@ -150,7 +156,9 @@ export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
           >
             Try again
           </button>
-          <a href={href('settings')}>Settings and backup</a>
+          <a href={href('settings/record')}>
+            {HOST === 'obsidian' ? 'Choose another folder' : 'Your record'}
+          </a>
         </div>
       </div>
     );
@@ -170,7 +178,7 @@ export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
           >
             Keep a copy in a folder
           </button>
-          <a href={href('settings')} data-testid="folder-how">
+          <a href={href('settings/record')} data-testid="folder-how">
             How this works
           </a>
         </div>
@@ -200,7 +208,7 @@ export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
       body = (
         <p class="small muted">
           This browser cannot save to a folder by itself, so your practice record lives only inside
-          it. <a href={href('settings')}>Save a backup file</a> now and then.{' '}
+          it. <a href={href('settings/record')}>Save a backup file</a> now and then.{' '}
           {last === null
             ? 'None has been saved yet.'
             : `The last one was saved on ${dayPhrase(last)}.`}
@@ -209,7 +217,7 @@ export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
   } else {
     body = (
       <p class="small muted">
-        Used {APP_NAME} before? <a href={href('settings')}>Bring in a backup file</a>.
+        Used {APP_NAME} before? <a href={href('settings/record')}>Bring in a backup file</a>.
       </p>
     );
   }
@@ -223,21 +231,24 @@ export function FolderOnHome({ hasRecord }: { hasRecord: boolean }) {
   );
 }
 
-/** The same card inside Obsidian, where the folder is in the learner's own vault and there is nothing to choose. */
+/** The same card inside Obsidian, where the folder is one of the learner's own vault. */
 function VaultCard({ hasRecord }: { hasRecord: boolean }) {
   const status = vaultStatus.value;
   const busy = vaultBusy.value;
   const result = lastSync.value;
-  const { message, saveNow } = useFolderActions(hasRecord);
+  const { message, setMessage, saveNow } = useFolderActions(hasRecord);
+  const [choosing, setChoosing] = useState(false);
+  const { historyDays } = prefs.value;
   return (
     <section class="card" data-testid="folder-card" data-state={status.kind}>
       <h2>Where your practice record is kept</h2>
       <p>
-        In your vault, as ordinary files. A moment after every piece of practice the whole record is
-        written to <strong>{'name' in status ? status.name : APP_NAME}/reprise-record.json</strong>.
-        One copy a day is kept beside it for two weeks, in the folder “history”, and your recordings
-        are in “recordings”. Obsidian’s list of files hides the record itself, because it is not a
-        note; your computer’s own file window shows it.
+        In your vault, as ordinary files, in the folder{' '}
+        <strong data-testid="folder-name">{'name' in status ? status.name : APP_NAME}</strong>. A
+        moment after every piece of practice the whole record is written to the file
+        “reprise-record.json” there. Beside it, “history” keeps a copy for each of the last{' '}
+        {historyDays} days you practised, and “recordings” your recordings. Obsidian’s list of files
+        hides the record itself, because it is not a note; your computer’s own file window shows it.
       </p>
       <p>
         The app also keeps a working copy in Obsidian’s own storage, so that it opens at once. If
@@ -257,17 +268,41 @@ function VaultCard({ hasRecord }: { hasRecord: boolean }) {
           {status.reason} Your practice is still kept in Obsidian itself.
         </p>
       )}
-      <div class="row">
-        <button
-          type="button"
-          disabled={busy || status.kind === 'starting'}
-          onClick={() => void saveNow()}
-          data-testid="folder-save-now"
-        >
-          {status.kind === 'trouble' ? 'Try again' : 'Save now'}
-        </button>
-      </div>
       <MessageBox message={message} testId="folder-message" />
+      {choosing ? (
+        <ChooseFolder
+          onDone={(done) => {
+            setMessage(done);
+            setChoosing(!done.ok);
+          }}
+          onCancel={() => setChoosing(false)}
+        />
+      ) : (
+        <div class="row">
+          <button
+            type="button"
+            disabled={busy || status.kind === 'starting'}
+            onClick={() => {
+              setMessage(null);
+              setChoosing(true);
+            }}
+            data-testid="folder-choose-other"
+          >
+            Choose another folder
+          </button>
+          <button
+            type="button"
+            disabled={busy || status.kind === 'starting'}
+            onClick={() => void saveNow()}
+            data-testid="folder-save-now"
+          >
+            {status.kind === 'trouble' ? 'Try again' : 'Save now'}
+          </button>
+        </div>
+      )}
+      <p class="small muted" style={{ marginTop: rem(0.6) }}>
+        You can also rename or move the folder in Obsidian’s list of files. The app follows it.
+      </p>
     </section>
   );
 }
@@ -305,10 +340,11 @@ function ChosenFolderCard({ hasRecord }: { hasRecord: boolean }) {
       </p>
       <p>
         A folder on your disk is out of the browser’s reach. Choose one, and a moment after every
-        piece of practice the app writes the whole record there as an ordinary file, keeps one copy
-        a day for two weeks, and puts your recordings beside it. If the app ever opens empty, choose
-        the same folder again and everything is back: whatever the folder holds is read in before
-        anything is written to it, so an empty app cannot replace a full record.
+        piece of practice the app writes the whole record there as an ordinary file, keeps a copy
+        for each of the last {prefs.value.historyDays} days you practised, and puts your recordings
+        beside it. If the app ever opens empty, choose the same folder again and everything is back:
+        whatever the folder holds is read in before anything is written to it, so an empty app
+        cannot replace a full record.
       </p>
 
       {status.kind === 'unsupported' && (

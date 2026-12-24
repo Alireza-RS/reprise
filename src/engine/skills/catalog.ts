@@ -661,9 +661,9 @@ export class Catalog {
   }
 
   /** What to read next of a lesson of which `read` steps are done, or null for a lesson that does not exist. */
-  lessonPart(lessonId: string, read: number): LessonPart | null {
+  lessonPart(lessonId: string, read: number, room?: number): LessonPart | null {
     const lesson = lessonById(lessonId);
-    return lesson ? nextPart(lesson, read) : null;
+    return lesson ? nextPart(lesson, read, room) : null;
   }
 
   /** Whether there is still something to read in a lesson of which `read` steps are done. */

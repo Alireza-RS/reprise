@@ -1,9 +1,9 @@
 import { useRef, useState } from 'preact/hooks';
 import { feedbackSound } from '../audio/engine';
-import { learner } from '../app/state';
+import { learner, prefs } from '../app/state';
 import { lessonById, type Lesson } from '../content/lessons';
 import { nextQuestion } from '../content/lessons/ask';
-import { nextPart } from '../content/lessons/parts';
+import { PART_SECONDS, nextPart } from '../content/lessons/parts';
 import { gradeAnswer } from '../engine/session/grade';
 import { Explanation, Question } from '../ui/lesson/Question';
 import { Reader } from '../ui/lesson/Reader';
@@ -79,7 +79,13 @@ export function Why({ def, fresh, inShort, inParts, onDone }: DrillProps) {
   const lesson = lessonById(def.params.lesson as string);
   const [start] = useState(() => {
     const from = lesson ? Math.min(learner().stepsRead(lesson.id), lesson.steps.length) : 0;
-    return { from, part: lesson && inParts ? nextPart(lesson, from) : null, at: performance.now() };
+    // The same length as the session was planned with.
+    const room = prefs.value.lessonSeconds || PART_SECONDS;
+    return {
+      from,
+      part: lesson && inParts ? nextPart(lesson, from, room) : null,
+      at: performance.now(),
+    };
   });
   const [reading, setReading] = useState(fresh || !!inShort);
   if (!lesson) return <p>This lesson does not exist.</p>;

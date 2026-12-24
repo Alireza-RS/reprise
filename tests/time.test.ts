@@ -1,3 +1,4 @@
+import { STANDARD_RULES } from '../src/engine/rules';
 import { describe, expect, it } from 'vitest';
 import { RHYTHM_SETS } from '../src/content/rhythms';
 import { builtInSongs } from '../src/engine/songs/library';
@@ -9,7 +10,6 @@ import {
   tapAlong,
 } from '../src/engine/time/calibrate';
 import {
-  MAX_WINDOW_MS,
   MIN_WINDOW_MS,
   chooseOffset,
   estimateShift,
@@ -303,12 +303,12 @@ describe('judging taps against the beat', () => {
   const at = (beats: number[], shift = 0) => beats.map((b) => b * plain.beatMs + shift);
 
   it('has a window that narrows for quick notes so a tap belongs to one note only', () => {
-    expect(windowFor(plain.onsets)).toBe(MAX_WINDOW_MS);
+    expect(windowFor(plain.onsets)).toBe(STANDARD_RULES.hitWindowMs);
     const eighths = patternTimeline('4/4', 'B/2B/2 B/2B/2 B B | B B B2 |', 120);
     expect(windowFor(eighths.onsets)).toBe(100); // 0.4 of a 250 ms gap
     const sixteenths = patternTimeline('4/4', 'B/4B/4B/4B/4 B B/2B/2 B | B B B2 |', 160);
     expect(windowFor(sixteenths.onsets)).toBe(MIN_WINDOW_MS);
-    expect(windowFor([{ ms: 0 }])).toBe(MAX_WINDOW_MS);
+    expect(windowFor([{ ms: 0 }])).toBe(STANDARD_RULES.hitWindowMs);
   });
 
   it('finds the middle and the scatter of a set of numbers', () => {

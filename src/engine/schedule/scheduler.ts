@@ -9,6 +9,7 @@
 //     attempts that day are practice and do not move the schedule.
 
 import { DefaultScheduler, Rating } from 'ts-fsrs';
+import { rules } from '../rules';
 
 /** 1 = Again (missed), 2 = Hard (right but slow or shaky), 3 = Good. "Easy" is not used. */
 export type Grade = 1 | 2 | 3;
@@ -48,9 +49,17 @@ type LibraryScheduler = {
   chrono: { difference(from: unknown, to: unknown): unknown };
 };
 
-/** Builds the scheduler. Asynchronous because the library loads its model lazily. */
-export async function createScheduler(options: { retention?: number } = {}): Promise<Scheduler> {
+const DAY_MS = 86_400_000;
+
+/**
+ * Builds the scheduler. Asynchronous because the library loads its model lazily.
+ * `longestWait` is the most days between two reviews, however well something is known.
+ */
+export async function createScheduler(
+  options: { retention?: number; longestWait?: number } = {},
+): Promise<Scheduler> {
   const retention = options.retention ?? DESIRED_RETENTION;
+  const longestWait = options.longestWait ?? Infinity;
   const library = (await DefaultScheduler({
     version: FSRS_VERSION,
     desiredRetention: retention,
@@ -65,7 +74,10 @@ export async function createScheduler(options: { retention?: number } = {}): Pro
       return { ...library.newCard({ now }), cardId: 'card' };
     },
     review(card, grade, now) {
-      return library.review({ card, grade: RATING[grade], now }).card;
+      const next = library.review({ card, grade: RATING[grade], now }).card;
+      const latest = now.getTime() + longestWait * DAY_MS;
+      if (new Date(next.dueAt).getTime() <= latest) return next;
+      return { ...next, dueAt: new Date(latest), scheduledDays: longestWait };
     },
     recall(card, now) {
       if (!card.lastReviewAt) return 0;
@@ -79,15 +91,12 @@ export async function createScheduler(options: { retention?: number } = {}): Pro
   };
 }
 
-/** The hour at which a new practice day starts, so a session after midnight still counts as "today". */
-export const DAY_ROLLOVER_HOUR = 4;
-
 /**
  * The learner's day as "YYYY-MM-DD" in local time, with the day starting at
- * four in the morning. Stored with each review so that a record made in one
- * time zone replays the same way in another.
+ * four in the morning unless the learner has set another hour. Stored with each
+ * review so that a record made in one time zone replays the same way in another.
  */
-export function learnerDay(date: Date, rolloverHour = DAY_ROLLOVER_HOUR): string {
+export function learnerDay(date: Date, rolloverHour = rules().dayStartsAt): string {
   const shifted = new Date(date.getTime() - rolloverHour * 3600_000);
   const y = shifted.getFullYear();
   const m = String(shifted.getMonth() + 1).padStart(2, '0');
@@ -102,4 +111,22 @@ export function daysBetween(fromDay: string, toDay: string): number {
     return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1);
   };
   return Math.round((parse(toDay) - parse(fromDay)) / 86_400_000);
+}
+
+/**
+ * The days from each review to the next, for something that is right every
+ * time and a learner who practises once a day.
+ */
+export function waitsAhead(scheduler: Scheduler, count: number): number[] {
+  const at = (day: number) => new Date(2026, 0, 1 + day, 10);
+  let card = scheduler.newCard(at(0));
+  let day = 0;
+  return Array.from({ length: count }, () => {
+    card = scheduler.review(card, 3, at(day));
+    let next = day + 1;
+    while (!scheduler.isDue(card, at(next))) next += 1;
+    const wait = next - day;
+    day = next;
+    return wait;
+  });
 }

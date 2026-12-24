@@ -1,0 +1,801 @@
+// The settings page, and what each setting does.
+//
+// Twenty of the settings are checked without a page (tests/settings.test.ts).
+// Here are all the others, each in the part of the app that works by it: what
+// is heard is measured on the speakers, what is seen is read from the browser.
+
+import { expect, test, type Page } from '@playwright/test';
+import { DEFAULT_PREFS, isDeviceKey, type Prefs } from '../src/app/prefs';
+import { GROUPS, isPreset, SETTINGS } from '../src/app/settings';
+import { patternTimeline } from '../src/engine/time/timeline';
+import type { OnThePage } from '../tests/helpers/settings';
+import { folderList, folderWrite, installFolder } from './folder';
+import {
+  choose,
+  hz,
+  installMidi,
+  keptSettings,
+  midiSend,
+  openFresh,
+  perform,
+  playSession,
+  settingsAddress,
+  storedDocs,
+  wear,
+} from './helpers';
+import {
+  installRoom,
+  recordedClicks,
+  recordedSound,
+  recordStart,
+  roomPlay,
+  type RoomTone,
+} from './room';
+
+const look = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
+
+/** A style of the first element that fits, as the browser has worked it out. */
+const styleOf = (page: Page, selector: string, name: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), name);
+
+/** One press of an on-screen key, as it leaves the speakers: how loud, and how strong at its own pitch and at twice that. */
+async function pressed(page: Page, midi = 69, a4 = 440) {
+  await page.goto('./#/settings/keys');
+  const key = page.getByTestId(`key-${midi}`);
+  await expect(key).toBeVisible();
+  await recordStart(page);
+  await key.click();
+  await page.waitForTimeout(400);
+  const own = (hz(midi) * a4) / 440;
+  const { peak, levels } = await recordedSound(page, [own, 2 * own]);
+  // The note dies away before the next one is listened to.
+  await page.waitForTimeout(600);
+  return { peak, own: levels[0]!, double: levels[1]! };
+}
+
+/** The start of a run of a rhythm drill, as many beats as are asked for, and the clicks that were heard in it. */
+async function clicksIn(page: Page, beats: number) {
+  await page.goto('./#/practise/rhythm.pulse');
+  const drill = page.getByTestId('drill-tap-rhythm');
+  const beat = 60_000 / Number(await drill.getAttribute('data-bpm'));
+  await recordStart(page);
+  await page.getByTestId('start-run').click();
+  await expect(drill).toHaveAttribute('data-phase', 'count');
+  await page.waitForTimeout(250 + beat * (beats - 0.4));
+  const heard = await recordedClicks(page);
+  const { peak } = await recordedSound(page);
+  const shown = await page.getByTestId('beat-lights').getAttribute('data-beat');
+  await page.goto('./#/'); // which ends the run
+  await page.waitForTimeout(600);
+  return { heard, peak, shown };
+}
+
+interface Check {
+  title: string;
+  run: (page: Page) => Promise<void>;
+}
+
+const heard: Check = {
+  title:
+    'loudness, the silent keys, the sound of a note and of an answer, measured on the speakers',
+  run: async (page) => {
+    await installRoom(page);
+    await page.goto('./#/settings/keys');
+    await page.getByTestId('key-69').click(); // wakes the sound card
+    await page.waitForTimeout(700);
+    const usual = await pressed(page);
+    expect(usual.peak).toBeGreaterThan(0.1);
+    expect(usual.double / usual.own).toBeGreaterThan(0.2);
+
+    await choose(page, { loudness: 0.5 });
+    const half = await pressed(page);
+    // (On a busy computer a note can lose the first moment of its start, which is its loudest.)
+    expect(half.peak / usual.peak).toBeGreaterThan(0.42);
+    expect(half.peak / usual.peak).toBeLessThan(0.6);
+    await choose(page, { loudness: 0 });
+    expect((await pressed(page)).peak).toBeLessThan(0.001);
+
+    // A pure tone has nothing at twice its own pitch.
+    await choose(page, { loudness: 1, noteVoice: 'sine' });
+    const pure = await pressed(page);
+    expect(pure.own).toBeGreaterThan(0.05);
+    expect(pure.double / pure.own).toBeLessThan(0.02);
+    // The same key, for an instrument tuned to another A.
+    await choose(page, { a4: 415 });
+    const low = await pressed(page, 69, 415);
+    expect(low.own).toBeGreaterThan(0.05);
+    await choose(page, { a4: 440 });
+
+    await choose(page, { keySound: false });
+    expect((await pressed(page)).peak).toBeLessThan(0.001);
+
+    // The two notes for a right answer: there, and gone when they are not wanted.
+    const answer = async () => {
+      await page.goto('./#/practise/reading.treble.60');
+      const tryIt = page.getByTestId('try-it');
+      await expect(page.getByTestId('drill-name-note')).toBeVisible();
+      if (await tryIt.isVisible()) await tryIt.click();
+      await recordStart(page);
+      await page.getByTestId('answer-C').click();
+      await page.waitForTimeout(400);
+      const sound = await recordedSound(page, [880, 1318.5]);
+      await page.getByTestId('next').click();
+      return sound;
+    };
+    const chime = await answer();
+    await choose(page, { chime: false });
+    // (The note that was asked for is still played: it belongs to the answer.)
+    const without = await answer();
+    expect(Math.max(...without.levels)).toBeLessThan(0.0005);
+    expect(Math.min(...chime.levels)).toBeGreaterThan(5 * Math.max(...without.levels));
+    expect(Math.min(...chime.levels)).toBeGreaterThan(0.002);
+
+    // The silent keys still count.
+    await page.goto('./#/practise/keys.treble.60');
+    if (await page.getByTestId('try-it').isVisible()) await page.getByTestId('try-it').click();
+    await page.getByTestId('key-60').click();
+    await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
+  },
+};
+
+const clicks: Check = {
+  title:
+    'the click: how loud, how high on the first beat, and whether it goes on after the count-in',
+  run: async (page) => {
+    await installRoom(page);
+    await page.goto('./#/settings/keys');
+    await page.getByTestId('key-60').click();
+    await page.waitForTimeout(800);
+    const usual = await clicksIn(page, 6);
+    expect(usual.heard.map((c) => c.hz > 4950)).toEqual([true, false, false, false, true, false]);
+
+    await choose(page, { clickVolume: 0.25, clickAccent: false });
+    const plain = await clicksIn(page, 6);
+    expect(plain.heard.map((c) => c.hz > 4950)).toEqual(Array(6).fill(false));
+    expect(plain.peak / usual.peak).toBeGreaterThan(0.45);
+    expect(plain.peak / usual.peak).toBeLessThan(0.55);
+    // The metronome goes by the same two.
+    await page.goto('./#/time');
+    await page.getByTestId('metro-slider').fill('120');
+    await recordStart(page);
+    await page.getByTestId('metro-toggle').click();
+    await page.waitForTimeout(2300);
+    const metronome = await recordedClicks(page);
+    expect(metronome.length).toBeGreaterThanOrEqual(4);
+    expect(metronome.filter((c) => c.hz > 4950)).toEqual([]);
+    const ratio = (await recordedSound(page)).peak / usual.peak;
+    expect(ratio).toBeGreaterThan(0.45);
+    expect(ratio).toBeLessThan(0.55);
+    await page.getByTestId('metro-toggle').click();
+
+    // Four clicks to count in, and then only the lights.
+    await choose(page, { clickThrough: false });
+    const led = await clicksIn(page, 6);
+    expect(led.heard).toHaveLength(4);
+    expect(led.shown).toBe('5');
+  },
+};
+
+const names: Check = {
+  title: 'names and letters on the on-screen keys, and never where finding the key is the task',
+  run: async (page) => {
+    const onKeys = async (address: string) => {
+      await page.goto(address);
+      await expect(page.getByTestId('drill')).toHaveAttribute(
+        'data-skill',
+        address.split('/').at(-1)!,
+      );
+      const keys = page.getByTestId('keys');
+      await expect(keys).toBeVisible();
+      // While a new key is being shown its name is shown too: that is the lesson, not the task.
+      const tryIt = page.getByTestId('try-it');
+      if (await tryIt.isVisible()) await tryIt.click();
+      const hints = await keys.locator('.hint').allInnerTexts();
+      const labels = await keys.locator('.white > span:not(.hint)').allInnerTexts();
+      return { labels, hints };
+    };
+    const PLAY = './#/practise/song.stepping-stones.notes.1-2';
+    const FIND = './#/practise/keys.treble.62';
+    expect(await onKeys(PLAY)).toEqual({ labels: [], hints: [] });
+    await choose(page, { keyNames: 'c' });
+    const some = await onKeys(PLAY);
+    expect(some.labels.length).toBeGreaterThan(0);
+    expect(new Set(some.labels)).toEqual(new Set(['C']));
+    await choose(page, { keyNames: 'all', keyLetters: true });
+    const all = await onKeys(PLAY);
+    expect(new Set(all.labels)).toEqual(new Set('CDEFGAB'.split('')));
+    expect(all.hints).toContain('S');
+    expect(all.hints).toContain('W');
+    expect(await onKeys(FIND)).toEqual({ labels: [], hints: [] });
+  },
+};
+
+const sizes: Check = {
+  title: 'the size of the text and of the notes, on a phone too',
+  run: async (page) => {
+    const PLAY = './#/practise/song.stepping-stones.notes.1-2';
+    const measured = async () => {
+      await page.goto('./#/');
+      await page.goto(PLAY);
+      const staff = page.locator('.notation svg .abcjs-staff').first();
+      await expect(staff).toBeVisible();
+      await page.waitForTimeout(200);
+      return {
+        button: (await page.getByTestId('listen').boundingBox())!.height,
+        text: parseFloat(await styleOf(page, '.prompt', 'font-size')),
+        staff: (await staff.boundingBox())!.height,
+        beyond: await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      };
+    };
+    const usual = await measured();
+    await choose(page, { textSize: 140 });
+    const large = await measured();
+    expect(large.text / usual.text).toBeCloseTo(1.4, 2);
+    expect(large.button / usual.button).toBeCloseTo(1.4, 1);
+    // The notes have more room on the larger page, so they may grow a little with it. They never shrink.
+    expect(large.staff).toBeGreaterThanOrEqual(usual.staff - 0.5);
+    await choose(page, { textSize: 100, notationSize: 150 });
+    const notes = await measured();
+    expect(notes.staff / usual.staff).toBeCloseTo(1.5, 1);
+    expect(notes.text).toBe(usual.text);
+    await choose(page, { notationSize: 70 });
+    expect((await measured()).staff / usual.staff).toBeCloseTo(0.7, 1);
+    // Both as large as they go, on a narrow phone: nothing runs off the side.
+    await page.setViewportSize({ width: 360, height: 700 });
+    await choose(page, { textSize: 140, notationSize: 180 });
+    const phone = await measured();
+    expect(Math.abs(phone.staff / usual.staff - 1.8)).toBeLessThan(0.15);
+    expect(phone.beyond).toBeLessThanOrEqual(0);
+  },
+};
+
+const looks: Check = {
+  title: 'light and dark as the device is, or always the one, each in the look chosen for it',
+  run: async (page) => {
+    await openFresh(page);
+    expect(await look(page)).toBe('folio');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(() => look(page)).toBe('nocturne');
+    await choose(page, { lookLight: 'paper', lookDark: 'ember' });
+    expect(await look(page)).toBe('ember');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect.poll(() => look(page)).toBe('paper');
+    // From here on it stays dark, whatever is around it.
+    await choose(page, { lookMode: 'dark' });
+    expect(await look(page)).toBe('ember');
+    await expect(page.getByTestId('row-lookLight')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('settings')).toBeVisible();
+    expect(await look(page)).toBe('ember');
+    await choose(page, { lookMode: 'light' });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForTimeout(100);
+    expect(await look(page)).toBe('paper');
+  },
+};
+
+/** For every setting that needs a page: that it does what its row says. */
+const DOES: Record<OnThePage, Check> = {
+  loudness: heard,
+  noteVoice: heard,
+  keySound: heard,
+  chime: heard,
+  clickVolume: clicks,
+  clickAccent: clicks,
+  clickThrough: clicks,
+  keyNames: names,
+  keyLetters: names,
+  textSize: sizes,
+  notationSize: sizes,
+  lookMode: looks,
+  lookLight: looks,
+  lookDark: looks,
+
+  grain: {
+    title: 'the grain in the paper',
+    run: async (page) => {
+      const drawn = () =>
+        page.evaluate(() =>
+          [document.documentElement, document.body, ...document.querySelectorAll('body *')].some(
+            (el) =>
+              [null, '::before', '::after'].some((part) =>
+                getComputedStyle(el, part).backgroundImage.includes('feTurbulence'),
+              ),
+          ),
+        );
+      await openFresh(page);
+      expect(await drawn()).toBe(true);
+      await choose(page, { grain: false });
+      expect(await drawn()).toBe(false);
+    },
+  },
+
+  calm: {
+    title: 'less movement: nothing slides or fades',
+    run: async (page) => {
+      const moving = async () => {
+        await page.goto('./#/roadmap');
+        await expect(page.getByTestId('roadmap')).toBeVisible();
+        return page.evaluate(
+          () =>
+            [...document.querySelectorAll('main *')].filter((el) => {
+              const style = getComputedStyle(el);
+              return style.transitionDuration.split(', ').some((s) => parseFloat(s) > 0);
+            }).length,
+        );
+      };
+      await openFresh(page);
+      expect(await moving()).toBeGreaterThan(0);
+      await choose(page, { calm: true });
+      expect(await moving()).toBe(0);
+    },
+  },
+
+  midiChannel: {
+    title: 'the channel the keyboard plays on',
+    run: async (page) => {
+      await installMidi(page);
+      await page.goto('./#/setup');
+      await page.getByTestId('midi-start').click();
+      await choose(page, { midiChannel: 2 });
+      await page.goto('./#/practise/keys.treble.60');
+      if (await page.getByTestId('try-it').isVisible()) await page.getByTestId('try-it').click();
+      await midiSend(page, [0x90, 60, 90]); // channel 1: not the keys any more
+      await page.waitForTimeout(150);
+      await expect(page.getByTestId('outcome')).toHaveCount(0);
+      await midiSend(page, [0x91, 60, 90]);
+      await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
+    },
+  },
+
+  micTaps: {
+    title: 'claps count in a rhythm drill, once that is asked for',
+    run: async (page) => {
+      test.setTimeout(90_000);
+      await installRoom(page, { gain: 0.4 });
+      await page.goto('./#/settings/keys');
+      await page.getByTestId('key-60').click();
+      const clapped = async () => {
+        await page.goto('./#/');
+        await page.goto('./#/practise/rhythm.pulse');
+        const drill = page.getByTestId('drill-tap-rhythm');
+        const timeline = patternTimeline(
+          (await drill.getAttribute('data-meter'))!,
+          (await drill.getAttribute('data-pattern'))!,
+          Number(await drill.getAttribute('data-bpm')),
+        );
+        await page.waitForTimeout(500);
+        await page.getByTestId('start-run').click();
+        await expect(drill).not.toHaveAttribute('data-origin-audio', '');
+        const origin = Number(await drill.getAttribute('data-origin-audio'));
+        // A clap: a handful of pitches that have nothing to do with one another, gone in a moment.
+        const claps: RoomTone[] = timeline.onsets.flatMap((o) =>
+          [613, 1187, 1571, 2203].map((pitch) => ({
+            at: origin + o.ms / 1000,
+            hz: pitch,
+            dur: 0.04,
+            gain: 0.25,
+            type: 'square' as const,
+          })),
+        );
+        await roomPlay(page, claps);
+        await expect(page.getByTestId('outcome')).toBeVisible({ timeout: 25_000 });
+        const strip = page.getByTestId('timing-strip');
+        const counted = {
+          hits: Number(await strip.getAttribute('data-hits')),
+          right: await page.getByTestId('outcome').getAttribute('data-right'),
+        };
+        await page.getByTestId('next').click();
+        return counted;
+      };
+      expect(await clapped()).toEqual({ hits: 0, right: 'no' });
+      await choose(page, { micTaps: true });
+      expect(await clapped()).toEqual({ hits: 8, right: 'yes' });
+    },
+  },
+
+  areasOff: {
+    title:
+      'a kind of practice switched off is left out of sessions, and can still be opened by itself',
+    run: async (page) => {
+      await choose(page, { areasOff: ['keys'] });
+      await choose(page, { minutes: 2, lessonSeconds: 0, secondLooks: 0 });
+      await page.goto('./#/');
+      await page.getByTestId('start-session').click();
+      const shown = await playSession(page);
+      expect(shown.length).toBeGreaterThan(1);
+      expect(shown.filter((s) => s.drill === 'find-note')).toEqual([]);
+      await page.goto('./#/practise/keys.treble.60');
+      await expect(page.getByTestId('drill-find-note')).toBeVisible();
+      // The last kind that is left cannot be switched off as well.
+      await page.goto('./#/settings/sessions');
+      for (const area of ['reading', 'rhythm', 'theory'])
+        await page.getByTestId(`area-${area}`).click();
+      await expect(page.getByTestId('area-song')).toBeDisabled();
+      await expect(page.getByTestId('row-areasOff')).toContainText('a session needs something');
+    },
+  },
+
+  endOnWin: {
+    title:
+      'a session that ended on a mistake gets one easy thing more, unless that is switched off',
+    run: async (page) => {
+      const few = { newNotes: 1, newPassages: 0, newOthers: 0, lessonSeconds: 0, secondLooks: 0 };
+      const ending = async (endOnWin: boolean) => {
+        await choose(page, { endOnWin });
+        await page.goto('./#/');
+        await page.getByTestId('start-session').click();
+        const shown = await playSession(page, { miss: (skill) => skill.startsWith('keys.') });
+        // No lesson comes in, however often a key is missed: they were switched off.
+        expect(shown.filter((s) => s.drill === 'why')).toEqual([]);
+        return shown.slice(-2).map(({ drill, wrong }) => ({ drill, wrong }));
+      };
+      await choose(page, { ...few, newRounds: 6 });
+      expect((await ending(false)).at(-1)).toEqual({ drill: 'find-note', wrong: true });
+      expect(await ending(true)).toEqual([
+        { drill: 'find-note', wrong: true },
+        { drill: 'name-note', wrong: false },
+      ]);
+    },
+  },
+
+  stopAfter: {
+    title: 'the suggestion to stop comes after the time that was set, or never',
+    run: async (page) => {
+      const suggested = async (minutes: number) => {
+        await openFresh(page);
+        await page.evaluate((ms) => {
+          const t = Date.now();
+          sessionStorage.setItem(
+            'reprise.run',
+            JSON.stringify({ start: t - ms, last: t - 30_000 }),
+          );
+        }, minutes * 60_000);
+        await page.reload();
+        await page.getByTestId('start-session').click();
+        await playSession(page, { maxDrills: 1, stopAfter: true });
+        await expect(
+          page.locator('[data-testid=stop-suggestion], [data-testid=drill]').first(),
+        ).toBeVisible();
+        return page.getByTestId('stop-suggestion').isVisible();
+      };
+      await choose(page, { stopAfter: 10 });
+      expect(await suggested(8)).toBe(false);
+      expect(await suggested(11)).toBe(true);
+      await choose(page, { stopAfter: 0 });
+      expect(await suggested(55)).toBe(false);
+    },
+  },
+
+  historyDays: {
+    title: 'as many daily copies as were asked for are kept in the folder',
+    run: async (page) => {
+      await installFolder(page);
+      await openFresh(page);
+      // Copies of twelve earlier days, as the app leaves them.
+      for (let day = 1; day <= 12; day += 1)
+        await folderWrite(
+          page,
+          `history/reprise-record-2026-10-${String(day).padStart(2, '0')}.json`,
+          JSON.stringify({ format: 'reprise-backup', version: 1, events: [], docs: [] }),
+        );
+      const practise = async (note: string, letter: string) => {
+        await page.goto(`./#/practise/reading.treble.${note}`);
+        if (await page.getByTestId('try-it').isVisible()) await page.getByTestId('try-it').click();
+        await page.getByTestId(`answer-${letter}`).click();
+        await expect(page.getByTestId('outcome')).toBeVisible();
+      };
+      await practise('60', 'C');
+      await page.goto('./#/settings/record');
+      await page.getByTestId('folder-choose').click();
+      await expect(page.getByTestId('folder-card')).toHaveAttribute('data-state', 'on');
+      await choose(page, { historyDays: 5 });
+      await practise('62', 'D');
+      await expect
+        .poll(async () => (await folderList(page, 'history')).length, { timeout: 10_000 })
+        .toBe(5);
+      const kept = await folderList(page, 'history');
+      expect(kept.slice(0, 4)).toEqual(
+        ['09', '10', '11', '12'].map((day) => `reprise-record-2026-10-${day}.json`),
+      );
+    },
+  },
+};
+
+test.describe('what each setting does', () => {
+  for (const check of new Set(Object.values(DOES)))
+    test(check.title, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(String(e)));
+      await check.run(page);
+      expect(errors).toEqual([]);
+    });
+
+  test('what decides sessions, reviews and marking is in force at once, and after the app is opened again', async ({
+    page,
+  }) => {
+    await openFresh(page);
+    await expect(page.getByTestId('due-line')).toContainText('3 notes');
+    await choose(page, { newNotes: 1, recall: 85, firstTempo: 50 });
+    const inForce = async () => {
+      // What a session is made of.
+      await page.goto('./#/');
+      await expect(page.getByTestId('due-line')).toContainText('1 note');
+      // How a passage is taken: the marked speed of this tune is 88, and half of it 44.
+      await page.goto('./#/practise/song.stepping-stones.time.1-2');
+      await expect(page.getByTestId('drill-play-time')).toHaveAttribute('data-bpm', '44');
+    };
+    await inForce();
+    await page.reload();
+    await inForce();
+    // When things come back: something right the first time waits longer than a day.
+    await page.goto('./#/practise/reading.treble.60');
+    if (await page.getByTestId('try-it').isVisible()) await page.getByTestId('try-it').click();
+    await page.getByTestId('answer-C').click();
+    await page.getByTestId('next').click();
+    await expect(page.getByTestId('practise-result')).toBeVisible();
+    await choose(page, { newNotes: 0, newPassages: 0, newOthers: 0 });
+    await page.goto('./#/');
+    await expect(page.getByTestId('due-line')).toContainText('The next review falls on');
+    // The same practice under the usual setting: the review is tomorrow, worked out afresh.
+    await choose(page, { recall: 97 });
+    await page.goto('./#/');
+    await expect(page.getByTestId('due-line')).toContainText('The next review falls tomorrow');
+  });
+});
+
+test.describe('the settings page', () => {
+  test('a slider shows what it would do while it is moved, and keeps it when it is let go', async ({
+    page,
+  }) => {
+    await openFresh(page);
+    await page.goto('./#/settings/sessions');
+    const slider = page.getByTestId('newNotes');
+    await slider.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = (await slider.boundingBox())!;
+    await expect(page.getByTestId('next-new')).toHaveText(/7 new/);
+    await page.mouse.move(box.x + (box.width * 3) / 8, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 2, box.y + box.height / 2, { steps: 5 });
+    await expect(page.getByTestId('newNotes-number')).toHaveValue('0');
+    await expect(page.getByTestId('next-session')).not.toContainText('7 new');
+    expect((await keptSettings(page)).newNotes).toBeUndefined();
+    await page.mouse.up();
+    await expect.poll(async () => (await keptSettings(page)).newNotes).toBe(0);
+    // One press puts it back to what it usually is, and then that button has done its work.
+    await page.getByTestId('newNotes-usual').click();
+    await expect(slider).toHaveValue('3');
+    await expect(page.getByTestId('newNotes-usual')).toHaveCount(0);
+    await expect(page.getByTestId('next-new')).toHaveText(/7 new/);
+    // The arrow keys move it too.
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await keptSettings(page)).newNotes).toBe(4);
+  });
+
+  test('a number can be typed: it is brought into range, and an empty field changes nothing', async ({
+    page,
+  }) => {
+    await page.goto('./#/settings/reviews');
+    const field = page.getByTestId('longestWait-number');
+    await field.fill('90');
+    await field.press('Enter');
+    await expect(page.getByTestId('longestWait-phrase')).toHaveText('about 3 months');
+    await expect.poll(async () => (await keptSettings(page)).longestWait).toBe(90);
+    await field.fill('9999');
+    await field.blur();
+    await expect(field).toHaveValue('730');
+    await expect(page.getByTestId('longestWait')).toHaveValue('730');
+    await field.fill('');
+    await field.blur();
+    await expect(field).toHaveValue('730');
+    await expect(page.getByTestId('longestWait-phrase')).toHaveText('2 years');
+  });
+
+  test('buttons for several settings at once: they set their rows, and say so when the rows are the learner’s own', async ({
+    page,
+  }) => {
+    await page.goto('./#/settings/time');
+    await expect(page.getByTestId('strictness-standard')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('strictness-strict').click();
+    await expect(page.getByTestId('hitWindow')).toHaveValue('70');
+    await expect(page.getByTestId('evenWithin')).toHaveValue('30');
+    await expect(page.getByTestId('window')).toContainText('70 ms early');
+    await expect(page.getByTestId('strictness-own')).toHaveCount(0);
+    await page.getByTestId('hitWindow').fill('90');
+    await expect(page.getByTestId('strictness-own')).toHaveText('your own');
+    for (const which of ['kind', 'standard', 'strict'])
+      await expect(page.getByTestId(`strictness-${which}`)).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
+  });
+
+  test('the examples follow the settings, and light up the part a setting bears on', async ({
+    page,
+  }) => {
+    await page.goto('./#/settings/reviews');
+    const waits = page.getByTestId('waits');
+    await expect(waits).toHaveAttribute('data-days', '1 2 4 7 13 22');
+    await page.getByTestId('recall').fill('90');
+    await expect(waits).not.toHaveAttribute('data-days', '1 2 4 7 13 22');
+    await page.getByTestId('longestWait').fill('14');
+    await expect
+      .poll(async () =>
+        Math.max(...(await waits.getAttribute('data-days'))!.split(' ').map(Number)),
+      )
+      .toBe(14);
+    await page.goto('./#/settings/time');
+    await expect(page.locator('.window-hit.lit')).toHaveCount(0);
+    await page.getByTestId('row-hitWindow').hover();
+    await expect(page.locator('.window-hit.lit')).toHaveCount(1);
+    await page.getByTestId('row-tempoSteps').hover();
+    await expect(page.locator('.window-hit.lit')).toHaveCount(0);
+    await expect(page.locator('[data-testid=speeds].lit')).toHaveText('72, 80, 92, 100');
+  });
+
+  test('a default of the learner’s own: saved, gone back to, undone, and the original settings behind it', async ({
+    page,
+  }) => {
+    await page.goto('./#/settings/sessions');
+    const state = page.getByTestId('default-state');
+    await expect(state).toContainText('None is saved yet');
+    await expect(page.getByTestId('default-restore')).toHaveCount(0);
+    await expect(page.getByTestId('default-original')).toBeDisabled();
+    await choose(page, { minutes: 8, warmUps: 4, loudness: 0.6 });
+    await page.getByTestId('default-save').click();
+    await expect(state).toHaveText('Everything is as you saved it.');
+    await expect(page.getByTestId('default-save')).toBeDisabled();
+
+    await choose(page, { minutes: 12, loudness: 0.2 });
+    await expect(state).toHaveText(
+      '2 settings differ from what you saved: Length of a session, Loudness.',
+    );
+    await page.getByTestId('default-restore').click();
+    await expect(state).toHaveText('Everything is as you saved it.');
+    await expect.poll(() => keptSettings(page)).toMatchObject({ minutes: 8, loudness: 0.6 });
+    await page.getByTestId('default-undo').click();
+    await expect.poll(() => keptSettings(page)).toMatchObject({ minutes: 12, loudness: 0.2 });
+    await expect(page.getByTestId('default-undo')).toHaveCount(0);
+
+    await page.getByTestId('default-original').click();
+    await expect(page.getByTestId('minutes-value')).toHaveText('5 minutes');
+    await expect.poll(() => keptSettings(page)).toMatchObject({ minutes: 5, warmUps: 2 });
+    await expect(page.getByTestId('default-original')).toBeDisabled();
+    // What was saved is still there after the app is opened again, its two halves in their own places.
+    await page.reload();
+    await expect(state).toContainText('3 settings differ from what you saved');
+    const mine = (await storedDocs(page, 'settings')).find((d) => d.id === 'default')!.data;
+    const here = (await storedDocs(page, 'device-default'))[0]!.data;
+    expect(mine).toMatchObject({ minutes: 8, warmUps: 4 });
+    expect(here).toMatchObject({ loudness: 0.6 });
+    expect(mine).not.toHaveProperty('loudness');
+    await page.getByTestId('default-restore').click();
+    await expect(page.getByTestId('minutes-value')).toHaveText('8 minutes');
+  });
+
+  test('opens at the group it was left at, or the one an address names', async ({ page }) => {
+    await page.goto('./#/settings');
+    await expect(page.getByTestId('settings')).toHaveAttribute('data-group', 'sessions');
+    await page.getByTestId('group-sound').click();
+    await expect(page.getByTestId('rows-sound')).toBeVisible();
+    await expect(page.getByTestId('rows-sessions')).toHaveCount(0);
+    await page.goto('./#/');
+    await page.reload();
+    await page.goto('./#/settings');
+    await expect(page.getByTestId('settings')).toHaveAttribute('data-group', 'sound');
+    await page.goto('./#/settings/record');
+    await expect(page.getByTestId('folder-card')).toBeInViewport();
+    await page.goto('./#/settings/no-such-group');
+    await expect(page.getByTestId('settings')).toBeVisible();
+  });
+
+  test('marks what is kept for this device only, and says when a session falls short', async ({
+    page,
+  }) => {
+    for (const group of GROUPS.filter((g) => g.rows.length > 0)) {
+      await page.goto(`./#/settings/${group.id}`);
+      for (const row of group.rows) {
+        if (isPreset(row)) continue;
+        const marks = page.getByTestId(`row-${row.key}`).getByTestId('device-mark');
+        await expect(marks, row.key).toHaveCount(isDeviceKey(row.key) ? 1 : 0);
+      }
+    }
+    // A first session of five minutes is about full; fifteen cannot be filled yet, and that is said.
+    await page.goto('./#/settings');
+    await expect(page.getByTestId('next-session')).toBeVisible();
+    await expect(page.getByTestId('next-short')).toHaveCount(0);
+    await page.getByTestId('minutes').fill('15');
+    await expect(page.getByTestId('next-short')).toContainText('shorter than you asked for');
+  });
+
+  test('every control has a name and room for a finger, and nothing runs off a narrow screen, in both families', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 360, height: 720 });
+    const wrong: string[] = [];
+    for (const [id, textSize] of [
+      ['folio', 100],
+      ['charcoal', 140],
+    ] as const) {
+      await wear(page, id);
+      await choose(page, { textSize });
+      for (const group of GROUPS) {
+        await page.goto(`./#/settings/${group.id}`);
+        await expect(page.getByTestId('settings')).toHaveAttribute('data-group', group.id);
+        await page.waitForTimeout(120);
+        const found = await page.evaluate(() => {
+          const out: string[] = [];
+          const edge = document.documentElement.clientWidth;
+          const main = document.querySelector('main')!;
+          for (const el of main.querySelectorAll<HTMLElement>('*')) {
+            const box = el.getBoundingClientRect();
+            if (box.width === 0 || el.closest('svg')) continue;
+            if (box.right > edge + 1 || box.left < -1)
+              out.push(`${el.tagName}.${el.className} runs off the side`);
+          }
+          for (const el of main.querySelectorAll<HTMLElement>('input, button, a, select')) {
+            const named =
+              el.getAttribute('aria-label') ||
+              el.textContent?.trim() ||
+              el.closest('label')?.textContent?.trim() ||
+              (el as HTMLInputElement).labels?.[0]?.textContent?.trim();
+            if (!named && !el.hidden) out.push(`${el.dataset.testid ?? el.tagName} has no name`);
+            // The clickable part of a switch, a box or a dot is its whole label.
+            const box = (el.closest('label') ?? el).getBoundingClientRect();
+            if (box.height > 0 && box.height < 24 && el.tagName !== 'A' && !el.hidden)
+              out.push(`${el.dataset.testid ?? el.tagName} is ${box.height.toFixed(0)} high`);
+          }
+          return [...new Set(out)];
+        });
+        wrong.push(...found.map((what) => `${id} ${group.id}: ${what}`));
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  test('settings that make no sense are put right when the app opens, and the rest is kept', async ({
+    page,
+  }) => {
+    await choose(page, { minutes: 9, keyNames: 'c' });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('reprise-practice-v1');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('docs', 'readwrite');
+            const docs = tx.objectStore('docs');
+            const all = docs.getAll();
+            all.onsuccess = () => {
+              for (const row of all.result as { kind: string; id: string; data: object }[])
+                if (row.kind === 'settings' && row.id === 'prefs') {
+                  Object.assign(row.data, { newNotes: 'lots', recall: 4000, fromLater: { a: 1 } });
+                  docs.put(row);
+                }
+            };
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+          };
+        }),
+    );
+    await page.reload();
+    await page.goto('./#/settings/reviews');
+    await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
+    await expect(page.getByTestId('recall')).toHaveValue('99');
+    await page.goto('./#/settings/sessions');
+    await expect(page.getByTestId('newNotes')).toHaveValue('3');
+    // What a newer version may have put there goes on being kept.
+    await choose(page, { minutes: 10 });
+    expect(await keptSettings(page)).toMatchObject({ keyNames: 'c', fromLater: { a: 1 } });
+  });
+});

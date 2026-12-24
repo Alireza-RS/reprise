@@ -1,7 +1,10 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { listenToKeys, momentOf } from '../app/host';
+import type { Prefs } from '../app/prefs';
+import { prefs } from '../app/state';
 import { playNote } from '../audio/engine';
 import { isNatural, noteName } from '../engine/music/notes';
+import { pitchClass } from '../engine/music/pitch';
 import { notes } from '../input/hub';
 import { rem } from './rem';
 
@@ -9,8 +12,10 @@ export interface KeyboardProps {
   /** Lowest and highest MIDI notes to show. Widened to whole white keys. */
   low: number;
   high: number;
-  /** Print each key's note name. Off in drills, where the name is the answer. */
+  /** Print every key's note name, because this is a place where the names are taught. */
   labels?: boolean;
+  /** The learner's own choice of names, where names do not give an answer away. */
+  names?: Prefs['keyNames'];
   /** Show which computer key plays each key. */
   hints?: boolean;
   /** Keys to show as right, and one to show as wrong. */
@@ -18,7 +23,7 @@ export interface KeyboardProps {
   missed?: number | null;
   /** Let the computer keyboard play these keys. Default true. */
   computerKeys?: boolean;
-  /** Make a sound when a key is pressed. Default true. */
+  /** Make a sound when a key is pressed. Default true, unless the learner wants the keys silent. */
   sound?: boolean;
 }
 
@@ -53,7 +58,9 @@ export function Keyboard(props: KeyboardProps) {
   let high = props.high;
   while (!isNatural(low)) low -= 1;
   while (!isNatural(high)) high += 1;
-  const sound = props.sound !== false;
+  const sound = props.sound !== false && prefs.value.keySound;
+  const named = (midi: number) =>
+    props.labels || props.names === 'all' || (props.names === 'c' && pitchClass(midi) === 0);
   const [down, setDown] = useState<number | null>(null);
   const keyMap = computerKeyMap(low, high);
   const hintFor = new Map([...keyMap].map(([key, midi]) => [midi, key.toUpperCase()]));
@@ -105,7 +112,7 @@ export function Keyboard(props: KeyboardProps) {
           aria-label={`Key ${noteName(midi)}`}
           {...handlers(midi)}
         >
-          {props.labels && <span>{noteName(midi, { octave: false })}</span>}
+          {named(midi) && <span>{noteName(midi, { octave: false })}</span>}
           {props.hints && hintFor.has(midi) && <span class="hint">{hintFor.get(midi)}</span>}
         </button>
       ))}

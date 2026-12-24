@@ -223,6 +223,7 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
         low={range.low}
         high={range.high}
         hints={prefs.value.keyLetters}
+        names={prefs.value.keyNames}
         missed={slip && !finished ? slip.got : null}
         computerKeys={!finished}
       />

@@ -38,7 +38,7 @@
   --card: #ede8dc;
   --soft: #e3ddcd;
   --line: rgba(26, 18, 8, 0.12);
-  --edge: rgba(26, 18, 8, 0.3);
+  --edge: rgba(26, 18, 8, 0.42);
   --ink: #1a1208;
   --muted: #675c4e;
   --accent: #a07f25;
@@ -66,7 +66,7 @@
   --card: #271f15;
   --soft: #322a21;
   --line: rgba(245, 240, 232, 0.13);
-  --edge: rgba(245, 240, 232, 0.3);
+  --edge: rgba(245, 240, 232, 0.4);
   --ink: #ede8dc;
   --muted: #a9a498;
   --accent: #b8922a;
@@ -876,11 +876,6 @@ td {
   max-height: 46vh;
   overflow-y: auto;
   scroll-behavior: smooth;
-}
-@media (prefers-reduced-motion: reduce) {
-  .notation.follow {
-    scroll-behavior: auto;
-  }
 }
 .notation svg path,
 .notation svg text,
@@ -1887,6 +1882,331 @@ details > summary {
 }
 
 /*
+ * Settings: a row for each. The words are on the left and the control on the
+ * right where there is room, and under the words where there is not.
+ */
+.set-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+.set-big {
+  font-family: var(--number-font);
+  font-size: 1.7rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--number-ink);
+}
+.set-label {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-track);
+  color: var(--muted);
+}
+.set-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+.set-example {
+  padding-bottom: 1.1rem;
+}
+.set-example p:last-child {
+  margin-bottom: 0;
+}
+.set-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.55rem 1.8rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.set-rows > .set-row:first-child:last-child,
+.card > .set-rows:first-child > .set-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.set-rows > .set-row:last-child {
+  padding-bottom: 0;
+}
+.set-words {
+  flex: 1 1 15rem;
+}
+.set-words h3 {
+  margin: 0 0 0.25rem;
+}
+.set-words p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+.set-control {
+  flex: 1 1 17rem;
+  max-width: 22rem;
+}
+/* A switch or a single number stays beside its words, however narrow the page. */
+.set-row.short {
+  flex-wrap: nowrap;
+}
+.set-row.short .set-control {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: end;
+}
+.set-row.tall .set-control {
+  flex-basis: 100%;
+  max-width: none;
+}
+.set-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 0.8rem;
+}
+.set-line input[type='range'] {
+  flex: 1 1 6rem;
+  min-width: 5rem;
+  min-height: 2rem;
+}
+.set-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+input[type='number'].set-number {
+  width: 4.7rem;
+  padding: 0.3rem 0.45rem;
+  text-align: right;
+}
+.set-unit {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.set-phrase {
+  margin: 0.15rem 0 0;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+button.set-usual {
+  min-height: 2rem;
+  padding: 0.2rem 0;
+}
+.set-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.set-legend .device-mark {
+  margin-left: 0;
+}
+.device-mark {
+  width: 1.15rem;
+  height: 0.8rem;
+  margin-left: 0.5rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+.device-mark .phone {
+  fill: var(--card);
+}
+/* On and off are told by where the knob is and by the word beside it, not by the colour. */
+.set-switch {
+  gap: 0.55rem;
+  min-height: 2rem;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.set-switch span {
+  min-width: 1.6rem;
+}
+.set-switch input {
+  appearance: none;
+  position: relative;
+  width: 2.7rem;
+  height: 1.45rem;
+  margin: 0;
+  background: var(--track);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+.set-switch input::before {
+  content: '';
+  position: absolute;
+  inset: 0.16rem auto 0.16rem 0.16rem;
+  aspect-ratio: 1;
+  background: var(--muted);
+  border-radius: var(--radius-round);
+  transition: transform 0.15s ease;
+}
+.set-switch input:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.set-switch input:checked::before {
+  background: var(--primary-ink);
+  transform: translateX(1.22rem);
+}
+
+/* What the settings come to. `lit` is the part that the setting under the pointer bears on. */
+.lit {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.strip {
+  display: flex;
+  gap: 2px;
+  height: 1.9rem;
+  margin-bottom: 0.6rem;
+}
+.strip-item {
+  flex: 1 1 0;
+  min-width: 2px;
+  border: 1px solid var(--ink);
+  background: var(--card);
+}
+/* Told apart by their pattern as well as by their colour. */
+.strip-item.is-warmup {
+  background: repeating-linear-gradient(0deg, var(--ink) 0 1px, transparent 1px 5px);
+}
+.strip-item.is-review {
+  background: var(--ink);
+}
+.strip-item.is-new {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.strip-item.is-why {
+  background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 6px);
+}
+.strip-item.is-retry {
+  border-style: dashed;
+}
+.strip-words {
+  line-height: 1.9;
+}
+.strip-key {
+  white-space: nowrap;
+}
+.strip-key .strip-item {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-right: 0.4rem;
+  vertical-align: -0.12em;
+}
+.waits {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.25rem 0.5rem;
+  max-width: 28rem;
+  margin-bottom: 0.7rem;
+}
+.wait {
+  display: flex;
+  align-items: flex-end;
+  height: 5rem;
+  border-bottom: 1px solid var(--edge);
+}
+.wait-bar {
+  width: 100%;
+  background: var(--ink);
+}
+.wait-days {
+  text-align: center;
+  font-family: var(--number-font);
+  font-size: 1.1rem;
+}
+.window {
+  position: relative;
+  height: 3rem;
+  max-width: 30rem;
+  border-bottom: 1px solid var(--edge);
+}
+.window > span {
+  position: absolute;
+  bottom: 0;
+}
+.window-hit {
+  height: 1.7rem;
+  background: var(--track);
+  border: solid var(--ink);
+  border-width: 0 2px;
+}
+.window-even {
+  height: 1.7rem;
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+.window-click {
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 3rem;
+  background: var(--accent);
+}
+.window-words {
+  position: relative;
+  height: 1.5rem;
+  max-width: 30rem;
+  margin: 0.3rem 0 0.7rem;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.window-words span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.keys-example,
+.page-example {
+  max-width: 34rem;
+}
+.keys-example .keys {
+  margin-inline: 0;
+}
+.folder-chooser {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 0 0.4rem;
+  border-top: 1px solid var(--line);
+}
+.folder-chooser p {
+  margin: 0;
+}
+.folder-chooser .stack {
+  gap: 0.35rem;
+}
+.folder-offers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.folder-offers .chip {
+  min-height: 2.3rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.folder-look {
+  min-height: 3em;
+  overflow-wrap: anywhere;
+}
+.folder-look.problem {
+  color: var(--bad);
+}
+
+/*
  * Settings: choosing a look. Each sample carries its own look, so it shows
  * that look's true colours, typefaces and corners whatever the page is in.
  */
@@ -1990,7 +2310,7 @@ button.theme-choice[aria-checked='true'] .theme-name::after {
   }
   .home .links a {
     padding: 0.5rem 0.85rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--edge);
     font-family: var(--font-label);
     font-size: var(--label-size);
     text-transform: uppercase;
@@ -2043,7 +2363,7 @@ button.theme-choice[aria-checked='true'] .theme-name::after {
       box-shadow: 0 6px 24px color-mix(in srgb, #000 9%, transparent);
     }
   }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) {
     .tile:not(.unbuilt) {
       transition:
         box-shadow 0.2s ease,
@@ -2062,4 +2382,22 @@ button.theme-choice[aria-checked='true'] .theme-name::after {
   font-size: var(--text-small);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* The learner's own wishes, put on the app's outermost element: no grain in the paper, and nothing that moves by itself. */
+[data-grain='no'] {
+  --grain: none;
+}
+[data-calm='yes'] *,
+[data-calm='yes'] *::before {
+  scroll-behavior: auto !important;
+  transition: none !important;
+}
+/* The same for a learner who has asked the device for it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
 }

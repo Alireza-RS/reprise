@@ -11,13 +11,13 @@ import { excerpt } from '../../engine/score/excerpt';
 import { melodyRange } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { gradeWithChords, judgeChords, type ChordSpotResult } from '../../engine/time/chordplay';
-import { LOOSE_MS, windowFor } from '../../engine/time/match';
+import { isLoose, windowFor } from '../../engine/time/match';
 import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { passageTimeline, type ChordSpot } from '../../engine/time/timeline';
 import { midiChannel } from '../../midi/midi';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
-import { BeatLights, RunReport } from './parts';
+import { BeatLights, countInWords, RunReport } from './parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from './run';
 
 /** A few bars of a song played in time with the metronome. */
@@ -68,7 +68,7 @@ function ChordReport(props: { spots: readonly ChordSpot[]; results: readonly Cho
               : r.outcome === 'wrong'
                 ? `the app read ${r.got ? prettyChord(r.got) : 'something else'}`
                 : 'left out'}
-            {r.outcome !== 'missed' && r.error !== undefined && Math.abs(r.error) > LOOSE_MS
+            {r.outcome !== 'missed' && r.error !== undefined && isLoose(Math.abs(r.error))
               ? `, ${Math.round(Math.abs(r.error))} ms ${r.error < 0 ? 'early' : 'late'}`
               : ''}
           </li>
@@ -126,7 +126,7 @@ function TimedPassage({
         },
       );
       const both = gradeWithChords({ wrong: match.wrong, total: match.total }, chordResults);
-      const loose = match.spread !== null && match.spread > LOOSE_MS;
+      const loose = isLoose(match.spread);
       correct = both.correct && match.total > 0;
       grade = !correct ? 1 : both.grade === 3 && loose ? 2 : both.grade;
       wrong = both.wrong;
@@ -260,7 +260,9 @@ function TimedPassage({
         {fresh ? 'New: ' : ''}
         {chords
           ? 'Play the tune in time and add each chord with the left hand, on the beat where it changes.'
-          : 'Play it in time with the click. One bar of clicks counts you in.'}
+          : prefs.value.clickThrough
+            ? `Play it in time with the click. First, ${countInWords()} of clicks to count you in.`
+            : `Play it in time. You hear ${countInWords()} of clicks, and then you keep the beat yourself.`}
       </p>
       {fresh && !finished && !chords && (
         <p class="small left" data-testid="time-how">
@@ -404,6 +406,7 @@ function TimedPassage({
           low={range.low}
           high={range.high}
           hints={prefs.value.keyLetters}
+          names={prefs.value.keyNames}
           marked={demoKeys}
           computerKeys={!run.demo}
         />

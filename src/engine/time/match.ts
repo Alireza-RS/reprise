@@ -6,27 +6,35 @@
 // players scatter by a few hundredths of a second around it. So each written
 // note gets a window of time around the moment it should start. A tap inside
 // the window is a hit, and its distance from the centre is the timing error.
-// The window is 110 ms either side for slow notes and narrows for quick ones,
-// so that a tap can never belong to two notes at once.
+// The window is 110 ms either side for slow notes, unless the learner has set
+// another (engine/rules), and narrows for quick ones, so that a tap can never
+// belong to two notes at once.
 
+import { rules } from '../rules';
 import type { Grade } from '../schedule/scheduler';
 import { gradeRun } from '../session/grade';
 import { shortestGap, type Onset, type Timeline } from './timeline';
 
-/** Widest window, either side of a note's start, in milliseconds. */
-export const MAX_WINDOW_MS = 110;
+/** The window does not narrow below this for quick notes, unless a narrower one was asked for. In milliseconds. */
 export const MIN_WINDOW_MS = 45;
 /** Share of the gap between the two closest notes that the window may take up, either side. */
 const WINDOW_SHARE = 0.4;
-/** A run whose taps scatter more than this around their own middle passes as "hard", not "good". */
-export const LOOSE_MS = 50;
 /** A stored calibration is doubted when a steady run sits this far from it. */
 export const STALE_MS = 80;
 /** Extra notes from the cable this soon after a right one belong to the same key press (a harmony effect). */
 const COMPANION_MS = 50;
 
 export function windowFor(onsets: readonly Pick<Onset, 'ms'>[]): number {
-  return Math.max(MIN_WINDOW_MS, Math.min(MAX_WINDOW_MS, shortestGap(onsets) * WINDOW_SHARE));
+  const widest = rules().hitWindowMs;
+  return Math.max(
+    Math.min(MIN_WINDOW_MS, widest),
+    Math.min(widest, shortestGap(onsets) * WINDOW_SHARE),
+  );
+}
+
+/** Whether notes that scatter this much around their own middle are too uneven to pass as "good". */
+export function isLoose(spread: number | null): boolean {
+  return spread !== null && spread > rules().evenWithinMs;
 }
 
 export interface PlayedEvent {
@@ -337,7 +345,7 @@ export function timingNotes(
     if (match.medianError <= -45) notes.push({ kind: 'ahead', ms: -match.medianError });
     else if (match.medianError >= 45) notes.push({ kind: 'behind', ms: match.medianError });
   }
-  if (match.spread !== null && match.spread > LOOSE_MS)
+  if (match.spread !== null && isLoose(match.spread))
     notes.push({ kind: 'uneven', spread: match.spread });
   return notes;
 }
@@ -369,7 +377,7 @@ export function judgeRun(
   );
   const base = gradeRun(match.wrong, match.total);
   let grade = base.grade;
-  if (base.correct && grade === 3 && match.spread !== null && match.spread > LOOSE_MS) grade = 2;
+  if (base.correct && grade === 3 && isLoose(match.spread)) grade = 2;
   let source = 'pad';
   let most = 0;
   for (const [s, n] of counts) {

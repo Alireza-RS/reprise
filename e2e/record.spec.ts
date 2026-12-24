@@ -18,7 +18,7 @@ import {
   installFolder,
   removeFolderSupport,
 } from './folder';
-import { answerDrill, openFresh, storedEvents } from './helpers';
+import { answerDrill, choose, openFresh, storedEvents } from './helpers';
 
 /** One try at a skill on its own practice page, answered right. */
 async function practise(page: Page, skill: string): Promise<void> {
@@ -95,7 +95,7 @@ test("practice is saved to a folder, and comes back after the browser's storage 
   ).toHaveLength(inBrowser.length);
 
   // A setting is part of the record too.
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await page.getByTestId('minutes').fill('9');
   await expect
     .poll(
@@ -124,7 +124,7 @@ test("practice is saved to a folder, and comes back after the browser's storage 
   await expect(page.getByTestId('due-line')).not.toContainText('Your first session');
   await expect(page.getByTestId('week-line')).toBeVisible();
   expect(eventIds(await storedEvents(page))).toEqual(eventIds(before));
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
   await expect(page.getByTestId('folder-status')).toContainText('Kept in the folder “Reprise”');
   await expect(page.getByTestId('folder-status')).toContainText(
@@ -203,7 +203,7 @@ test('erasing this device leaves the folder alone and stops saving to it', async
   await practiseAndConnect(page);
   const file = await folderText(page, 'reprise-record.json');
 
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await expect(page.getByTestId('folder-card')).toHaveAttribute('data-state', 'on');
   await page.getByTestId('wipe').click();
   await page.getByTestId('confirm-wipe').click();
@@ -226,7 +226,7 @@ test('stopping and choosing a different folder work from Settings', async ({ pag
   await installFolder(page);
   await practiseAndConnect(page);
   const saved = (await folderRecord(page))!.events.length;
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await page.getByTestId('folder-save-now').click();
   await expect(page.getByTestId('folder-message')).toContainText(
     'The folder “Reprise” is up to date',
@@ -243,7 +243,7 @@ test('stopping and choosing a different folder work from Settings', async ({ pag
   expect((await folderRecord(page))!.events.length).toBe(saved);
 
   // Connecting again catches the folder up.
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await page.getByTestId('folder-choose').click();
   await expect(page.getByTestId('folder-card')).toHaveAttribute('data-state', 'on');
   expect((await folderRecord(page))!.events.length).toBe(saved + 1);
@@ -316,7 +316,7 @@ test('when the folder disappears the app says so, keeps the practice, and saves 
   );
   expect((await storedEvents(page)).length).toBe(saved + 1);
 
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await expect(page.getByTestId('folder-card')).toHaveAttribute('data-state', 'trouble');
   await page.getByTestId('folder-change').click();
   await expect(page.getByTestId('folder-card')).toHaveAttribute('data-state', 'on');
@@ -337,7 +337,7 @@ test('where the browser cannot write to a folder, the app says so and reminds ab
   );
   await expect(page.getByTestId('folder-home')).toContainText('None has been saved yet');
 
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await expect(page.getByTestId('folder-unsupported')).toContainText('Chrome and Edge can');
   await expect(page.getByTestId('folder-choose')).toHaveCount(0);
   const download = page.waitForEvent('download');
@@ -359,9 +359,8 @@ test('after a record is brought back, the settings that belong to the computer a
   await openFresh(page);
   await practise(page, 'reading.treble.60');
   // A setting of the computer and not of the learner: the channel its cable uses.
-  await page.goto('./#/settings');
-  await page.getByTestId('midi-channel').fill('3');
-  await page.getByTestId('midi-channel').blur();
+  await choose(page, { midiChannel: 3 });
+  await page.goto('./#/settings/record');
   await page.getByTestId('folder-choose').click();
   await expect(page.getByTestId('folder-card')).toHaveAttribute('data-state', 'on');
   await expect
@@ -378,8 +377,8 @@ test('after a record is brought back, the settings that belong to the computer a
   await expect(page.getByTestId('device-offer')).toContainText('one computer’s own settings');
   await page.getByTestId('device-offer-use').click();
   await expect(page.getByTestId('device-offer')).toHaveCount(0);
-  await page.goto('./#/settings');
-  await expect(page.getByTestId('midi-channel')).toHaveValue('3');
+  await page.goto('./#/settings/keys');
+  await expect(page.getByTestId('midiChannel')).toHaveValue('3');
   await expect
     .poll(async () => (await folderRecord(page))!.docs.filter((d) => d.kind === 'device').length)
     .toBe(2);
@@ -396,6 +395,6 @@ test('after a record is brought back, the settings that belong to the computer a
   await home(page);
   await expect(page.getByTestId('folder-home')).toHaveAttribute('data-state', 'on');
   await expect(page.getByTestId('device-offer')).toHaveCount(0);
-  await page.goto('./#/settings');
-  await expect(page.getByTestId('midi-channel')).toHaveValue('1');
+  await page.goto('./#/settings/keys');
+  await expect(page.getByTestId('midiChannel')).toHaveValue('1');
 });

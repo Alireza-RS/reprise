@@ -20,7 +20,7 @@ import { WhyListScreen, WhyScreen } from '../screens/WhyScreens';
 import { Logo } from '../ui/Logo';
 import { Title } from '../ui/Title';
 import { APP_NAME } from './brand';
-import { HOST, hostFolder } from './host';
+import { HOST, recordPlace } from './host';
 import { followLinksIn, href, route } from './router';
 import { boot, bootError, booted, store } from './state';
 import { watchLook } from './theme';
@@ -29,7 +29,7 @@ import '../features';
 
 // What a host other than a web page needs besides the app itself.
 export { show } from './router';
-export { lastLook } from './theme';
+export { lastLook, lookAround } from './theme';
 export { flushFolder, saveSoon } from './vault';
 
 function Missing({ name }: { name: string }) {
@@ -71,7 +71,7 @@ function Screen(): ComponentChildren {
     case 'practise':
       return <PractiseScreen key={args[0]} skillId={args[0] ?? ''} />;
     case 'settings':
-      return <SettingsScreen />;
+      return <SettingsScreen key={args[0]} at={args[0]} />;
     case 'roadmap':
       return <RoadmapScreen />;
     case 'why':
@@ -119,12 +119,12 @@ let opened: Promise<void> | null = null;
 /** Opens the practice record: once, however often the app's tab is closed and opened again. */
 function openRecord(): Promise<void> {
   opened ??= (async () => {
-    const folder = hostFolder();
+    const place = recordPlace();
     // On a device that holds nothing yet, what the folder holds is read in before the first screen
     // is drawn. Where there is a record already, that screen does not have to wait for the folder.
     let folderRead = false;
     await boot(async () => {
-      if (!folder || (await store.eventCount()) > 0) return;
+      if (!place || (await store.eventCount()) > 0) return;
       await initVault();
       folderRead = true;
     });

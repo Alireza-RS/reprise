@@ -1,0 +1,291 @@
+// What the learner can choose, and what the app starts with.
+//
+// This file knows the names, the starting values and which of them belong to
+// this device. How each one is shown on the settings page is in settings.ts;
+// what each one does is in the part of the app that works by it.
+
+import type { Voice } from '../audio/engine';
+import type { SessionShape } from '../engine/session/planner';
+import type { Rules } from '../engine/rules';
+import type { Area } from '../engine/skills/types';
+import { LOOK_FOR, lookOf } from './looks';
+
+/** How late one input's events arrive on this device, as last measured. */
+export interface TimingCal {
+  /** Milliseconds taken off this input's times before judging. Negative when it runs early. */
+  offset: number;
+  /** How widely the measurements scattered, in milliseconds. */
+  spread: number;
+  /** How many taps or clicks it was measured from. */
+  n: number;
+  /** When it was measured (the app's clock, in ms). */
+  at: number;
+  /**
+   * tap-along and drill come from a person tapping to the click, so they hold
+   * the person's own habit as well as the device's delay. loopback is the
+   * device alone: the click out of the speakers and back in through the microphone.
+   */
+  how: 'tap-along' | 'drill' | 'loopback';
+}
+
+export interface Prefs {
+  // Sessions
+  /** Session length in minutes. */
+  minutes: number;
+  /** New notes in one session. */
+  newNotes: number;
+  /** New passages in one session. */
+  newPassages: number;
+  /** New tasks of other kinds in one session. */
+  newOthers: number;
+  /** How many sessions a day may bring something new. */
+  newRounds: number;
+  /** How many of the surest reviews come first. */
+  warmUps: number;
+  /** How many times something new comes round again in its first session. */
+  secondLooks: number;
+  /** Longest part of a lesson in a session, in seconds. 0: none. */
+  lessonSeconds: number;
+  /** Minutes of practice in one sitting after which stopping is suggested. 0: never. */
+  stopAfter: number;
+  /** Add one easy thing when the last answer of a session was wrong. */
+  endOnWin: boolean;
+  /** Kinds of practice that sessions on this device leave out. */
+  areasOff: readonly Area[];
+
+  // Reviews
+  /** The share of reviews that should be remembered, in per cent. */
+  recall: number;
+  /** The most days between two reviews of the same thing. */
+  longestWait: number;
+  /** The hour at which a new practice day starts. */
+  dayStarts: number;
+  /** An answer at least this quick is never called slow, in seconds. */
+  quickSeconds: number;
+  /** Share of wrong notes a passage may hold and still pass, in per cent. */
+  slips: number;
+
+  // Playing in time
+  /** Widest distance from the click that counts as on it, in milliseconds. */
+  hitWindow: number;
+  /** Widest scatter that counts as even, in milliseconds. */
+  evenWithin: number;
+  /** Bars of clicks before a passage. */
+  countInBars: number;
+  /** The first speed of a passage, in per cent of the marked one. */
+  firstTempo: number;
+  /** How many speeds there are from the first to the marked one, both included. */
+  tempoSteps: number;
+  /** Offer a slower speed after two misses in a row. */
+  easeOff: boolean;
+  /** Go on clicking after the count-in. */
+  clickThrough: boolean;
+  /** Click higher on the first beat of a bar. */
+  clickAccent: boolean;
+
+  // Sound
+  /** Loudness of everything the app sounds, 0 to 1. */
+  loudness: number;
+  /** Loudness of the metronome's click, 0 to 1. */
+  clickVolume: number;
+  /** A sound after each answer. */
+  chime: boolean;
+  /** What the notes sound like, where a lesson does not ask for something of its own. */
+  noteVoice: Voice;
+  /** Tuning reference: the frequency of the A above middle C. */
+  a4: number;
+
+  // Look
+  /** Light or dark: as the host is, or always the one. */
+  lookMode: 'follow' | 'light' | 'dark';
+  /** The look worn when it is light, and the one when it is dark: ids in app/looks. */
+  lookLight: string;
+  lookDark: string;
+  /** Size of everything written, in per cent. */
+  textSize: number;
+  /** Size of the notes on the staff, in per cent. */
+  notationSize: number;
+  /** The faint grain of the paper. */
+  grain: boolean;
+  /** Leave out what slides and fades. */
+  calm: boolean;
+
+  // Keys and inputs
+  /** Which on-screen keys carry the names of their notes. */
+  keyNames: 'none' | 'c' | 'all';
+  /**
+   * Print the letter of the computer key on each on-screen key. Off unless
+   * asked for: the computer's A sits on the note C, and two sets of letters
+   * are the last thing needed by somebody learning one. (Records from before
+   * hold "keyHints", which was on for everyone. It is left alone and not read.)
+   */
+  keyLetters: boolean;
+  /** On-screen keys sound when they are pressed. */
+  keySound: boolean;
+  /** MIDI channel the played keys arrive on. */
+  midiChannel: number;
+  /** Let claps and taps heard by the microphone count in rhythm tapping. */
+  micTaps: boolean;
+
+  // The record
+  /** How many daily copies of the record are kept. */
+  historyDays: number;
+
+  // Not on the settings page: found out or chosen elsewhere
+  /** True once the microphone has worked on this device, so sessions may use it. */
+  micOk: boolean;
+  /** The song the one-tap session works on, or null to let the app choose. */
+  songId: string | null;
+  /** Comfortable singing range as MIDI numbers, once measured. */
+  voice: { low: number; high: number; measuredAt: number } | null;
+  /** Usual lateness of each kind of input on this device (see engine/time/calibrate for the kinds). */
+  timing: Record<string, TimingCal>;
+  /** Keep the sound clip when measuring a record (off by default; measurements are always kept). */
+  keepClips: boolean;
+}
+
+export const DEFAULT_PREFS: Readonly<Prefs> = {
+  minutes: 5,
+  newNotes: 3,
+  newPassages: 1,
+  newOthers: 2,
+  newRounds: 2,
+  warmUps: 2,
+  secondLooks: 2,
+  lessonSeconds: 110,
+  stopAfter: 25,
+  endOnWin: true,
+  areasOff: [],
+
+  recall: 97,
+  longestWait: 365,
+  dayStarts: 4,
+  quickSeconds: 2.5,
+  slips: 15,
+
+  hitWindow: 110,
+  evenWithin: 50,
+  countInBars: 1,
+  firstTempo: 70,
+  tempoSteps: 4,
+  easeOff: true,
+  clickThrough: true,
+  clickAccent: true,
+
+  loudness: 1,
+  clickVolume: 0.5,
+  chime: true,
+  noteVoice: 'keys',
+  a4: 440,
+
+  lookMode: 'follow',
+  lookLight: LOOK_FOR.light,
+  lookDark: LOOK_FOR.dark,
+  textSize: 100,
+  notationSize: 100,
+  grain: true,
+  calm: false,
+
+  keyNames: 'none',
+  keyLetters: false,
+  keySound: true,
+  midiChannel: 1,
+  micTaps: false,
+
+  historyDays: 14,
+
+  micOk: false,
+  songId: null,
+  voice: null,
+  timing: {},
+  keepClips: false,
+};
+
+/** What is remembered beside the settings: found out by the app, or chosen on another screen. */
+type Beside = 'micOk' | 'songId' | 'voice' | 'timing' | 'keepClips';
+
+/** Everything that is on the settings page. */
+export type SettingKey = Exclude<keyof Prefs, Beside>;
+
+/**
+ * Settings that describe this device and not the learner: which channel its
+ * cable uses, whether its microphone works, how late its inputs run, how loud
+ * it is, how large its screen shows things, what can be practised on it. They
+ * are kept in a document of their own, named after the device, so that a
+ * record opened on a second device brings the learner's choices with it and
+ * leaves the first device's behind.
+ */
+const DEVICE_KEYS = [
+  'midiChannel',
+  'micOk',
+  'timing',
+  'clickVolume',
+  'micTaps',
+  'areasOff',
+  'loudness',
+  'chime',
+  'textSize',
+  'notationSize',
+  'calm',
+  'keySound',
+] as const satisfies readonly (keyof Prefs)[];
+
+export const isDeviceKey = (key: string): boolean =>
+  (DEVICE_KEYS as readonly string[]).includes(key);
+
+/**
+ * The part of the settings that belongs to this device, or the part that
+ * belongs to the learner. Names this version does not know are kept with the
+ * learner's: a newer version on another device may have put them there.
+ */
+export function partOf(all: Partial<Prefs>, device: boolean): Partial<Prefs> {
+  return Object.fromEntries(
+    Object.entries(all).filter(([key]) => isDeviceKey(key) === device),
+  ) as Partial<Prefs>;
+}
+
+/**
+ * Settings stored by an earlier version, in today's form. Until light and dark
+ * could be told apart there was one look for always. Whoever had picked one
+ * other than the starting one keeps exactly that; nobody can say of the
+ * starting one whether it was picked, so it follows light and dark from now on.
+ */
+export function broughtUpToDate(stored: Partial<Prefs> & { look?: unknown }): Partial<Prefs> {
+  if (stored.lookMode !== undefined || typeof stored.look !== 'string') return stored;
+  const look = lookOf(stored.look);
+  if (look.id !== stored.look || look.id === LOOK_FOR.light) return stored;
+  return {
+    ...stored,
+    lookMode: look.scheme,
+    ...(look.scheme === 'dark' ? { lookDark: look.id } : { lookLight: look.id }),
+  };
+}
+
+/** The numbers by which tries are marked and passages taken, as the settings have them. */
+export function rulesFrom(p: Prefs): Rules {
+  return {
+    quickMs: p.quickSeconds * 1000,
+    slips: p.slips / 100,
+    hitWindowMs: p.hitWindow,
+    evenWithinMs: p.evenWithin,
+    countInBars: p.countInBars,
+    firstTempo: p.firstTempo / 100,
+    tempoSteps: p.tempoSteps,
+    easeOff: p.easeOff,
+    dayStartsAt: p.dayStarts,
+    a4: p.a4,
+  };
+}
+
+/** What a session is made of, as the settings have it. */
+export function shapeFrom(p: Prefs): SessionShape {
+  return {
+    newNotes: p.newNotes,
+    newPassages: p.newPassages,
+    newOthers: p.newOthers,
+    newRounds: p.newRounds,
+    warmUps: p.warmUps,
+    secondLooks: p.secondLooks,
+    lessonSeconds: p.lessonSeconds,
+  };
+}

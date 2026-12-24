@@ -1,4 +1,7 @@
 import { expect, type Page } from '@playwright/test';
+import { lookOf } from '../src/app/looks';
+import type { Prefs } from '../src/app/prefs';
+import { GROUPS, isPreset, SETTINGS, shownNumber } from '../src/app/settings';
 import { chordVoicing } from '../src/engine/music/chords';
 import { melodyRange } from '../src/engine/score/score';
 import { builtInSongs, type Song } from '../src/engine/songs/library';
@@ -593,4 +596,47 @@ export function storedDocs(page: Page, kind: string, database = DATABASE): Promi
       }),
     { wanted: kind, name: database },
   );
+}
+
+/** Every setting as it is kept in the browser's storage: the learner's half and this device's. */
+export async function keptSettings(page: Page): Promise<Partial<Prefs>> {
+  const mine = (await storedDocs(page, 'settings')).filter((doc) => doc.id === 'prefs');
+  const here = await storedDocs(page, 'device');
+  return Object.assign({}, ...[...mine, ...here].map((doc) => doc.data)) as Partial<Prefs>;
+}
+
+/** Where a setting is found on the settings page. The length of a session stands above all groups. */
+export function settingsAddress(key: string): string {
+  const group = GROUPS.find(({ rows }) => rows.some((row) => !isPreset(row) && row.key === key));
+  return `./#/settings${group ? `/${group.id}` : ''}`;
+}
+
+/** Changes settings on their page the way a learner does, and waits until each is kept. */
+export async function choose(page: Page, some: Partial<Prefs>): Promise<void> {
+  for (const [key, value] of Object.entries(some)) {
+    const { control } = SETTINGS.find((setting) => setting.key === key)!;
+    await page.goto(settingsAddress(key));
+    const at = page.getByTestId(key);
+    if (control.kind === 'slider') await at.fill(String(shownNumber(control, value as number)));
+    else if (control.kind === 'typed') {
+      await at.fill(String(value));
+      await at.blur();
+    } else if (control.kind === 'switch') await at.setChecked(value as boolean);
+    else if (control.kind === 'choice') await page.getByTestId(`${key}-${value as string}`).click();
+    else if (control.kind === 'look') await page.getByTestId(`look-${value as string}`).click();
+    else for (const area of value as string[]) await page.getByTestId(`area-${area}`).click();
+    await expect
+      .poll(async () => (await keptSettings(page))[key as keyof Prefs], { message: key })
+      .toEqual(value);
+  }
+}
+
+/** Puts one look on for good, whether the device is light or dark. */
+export async function wear(page: Page, look: string): Promise<void> {
+  const { scheme } = lookOf(look);
+  await choose(page, {
+    lookMode: scheme,
+    ...(scheme === 'dark' ? { lookDark: look } : { lookLight: look }),
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', look);
 }

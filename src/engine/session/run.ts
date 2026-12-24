@@ -13,7 +13,7 @@ export interface RunState {
 
 /** A pause longer than this starts a new sitting. */
 export const RUN_GAP_MS = 10 * 60_000;
-/** After this much practice the app suggests stopping on a success. */
+/** After this much practice the app suggests stopping on a success, unless the learner has set another length. */
 export const RUN_ENOUGH_MS = 25 * 60_000;
 
 /** Notes one more try at time `t`. */
@@ -28,6 +28,6 @@ export function runLength(state: RunState | null, t: number): number {
   return Math.max(0, state.last - state.start);
 }
 
-export function runIsLong(state: RunState | null, t: number): boolean {
-  return runLength(state, t) >= RUN_ENOUGH_MS;
+export function runIsLong(state: RunState | null, t: number, enoughMs = RUN_ENOUGH_MS): boolean {
+  return runLength(state, t) >= enoughMs;
 }

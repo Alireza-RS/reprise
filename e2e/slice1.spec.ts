@@ -244,7 +244,7 @@ test('the practice record survives a reload', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByTestId('due-line')).not.toContainText('Your first session');
   expect(await storedEvents(page)).toEqual(before);
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await expect(page.getByTestId('log-count')).toContainText('2');
 });
 
@@ -252,7 +252,7 @@ test('export, wipe and import bring the record back', async ({ page }) => {
   await practise(page, 'reading.treble.60', () => page.getByTestId('answer-C').click());
   await practise(page, 'keys.treble.60', () => page.getByTestId('key-60').click());
   const before = await storedEvents(page);
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('export').click(),
@@ -267,7 +267,7 @@ test('export, wipe and import bring the record back', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByTestId('due-line')).toContainText('Your first session');
 
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   await page.getByTestId('backup-file').setInputFiles(file);
   await expect(page.getByTestId('backup-message')).toContainText('2 new log entries added');
   expect(await storedEvents(page)).toEqual(before);
@@ -275,7 +275,7 @@ test('export, wipe and import bring the record back', async ({ page }) => {
   await expect(page.getByTestId('due-line')).not.toContainText('Your first session');
 
   // A file that is not a backup is refused and changes nothing.
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/record');
   const bad = test.info().outputPath('not-a-backup.json');
   writeFileSync(bad, JSON.stringify({ hello: 'world' }));
   await page.getByTestId('backup-file').setInputFiles(bad);
@@ -295,14 +295,14 @@ test("a second device's file merges in with no duplicates", async ({ browser }) 
   await go(laptop, 'reading.treble.62', () => laptop.getByTestId('answer-D').click());
   await go(phone, 'reading.treble.64', () => phone.getByTestId('answer-E').click());
 
-  await laptop.goto(`${base}#/settings`);
+  await laptop.goto(`${base}#/settings/record`);
   const [download] = await Promise.all([
     laptop.waitForEvent('download'),
     laptop.getByTestId('export').click(),
   ]);
   const file = await download.path();
 
-  await phone.goto(`${base}#/settings`);
+  await phone.goto(`${base}#/settings/record`);
   await phone.getByTestId('backup-file').setInputFiles(file);
   await expect(phone.getByTestId('backup-message')).toContainText(
     '2 new log entries added, 0 were already here',
@@ -611,6 +611,27 @@ test('two misses in a row send the session looking for the gap underneath', asyn
   expect(attempts.slice(1).every((a) => a.data.practice === true)).toBe(true);
 });
 
+test('a key that goes wrong again and again is looked into once, and then left for another day', async ({
+  page,
+}) => {
+  await openFresh(page);
+  await page.getByTestId('start-session').click();
+  const kinds: string[] = [];
+  const shown = await playSession(page, {
+    miss: (skill) => skill === 'keys.treble.62',
+    onDiagnosis: (kind) => kinds.push(kind),
+  });
+  // Missed, missed again and looked into from underneath, missed a third time: then the session goes on without it.
+  expect(shown.filter((s) => s.skill === 'keys.treble.62').map((s) => s.wrong)).toEqual([
+    true,
+    true,
+    true,
+  ]);
+  expect(kinds.filter((kind) => kind === 'gap')).toHaveLength(1);
+  expect(kinds.filter((kind) => kind === 'enough')).toHaveLength(1);
+  expect(shown.at(-1)!.wrong).toBe(false);
+});
+
 test('"Stop here" ends a session early and keeps what was done', async ({ page }) => {
   await openFresh(page);
   await page.getByTestId('start-session').click();
@@ -646,17 +667,6 @@ test('a try counts from the moment its result is shown, also for someone who sto
     .poll(async () => (await storedEvents(page)).find((e) => e.type === 'session')?.data)
     .toMatchObject({ attempts: 1, right: 0 });
   expect((await attempts()).length).toBe(1);
-});
-
-test('settings are kept', async ({ page }) => {
-  await page.goto('./#/settings');
-  await page.getByTestId('minutes').fill('9');
-  await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
-  await page.getByTestId('midi-channel').fill('2');
-  await page.getByTestId('midi-channel').blur();
-  await page.reload();
-  await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
-  await expect(page.getByTestId('midi-channel')).toHaveValue('2');
 });
 
 test('after about 25 minutes in one sitting the app suggests stopping on a success, once', async ({

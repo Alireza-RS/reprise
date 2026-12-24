@@ -1,5 +1,7 @@
 import abcjs from 'abcjs';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { prefs } from '../app/state';
+import { rem } from './rem';
 
 export interface NotationProps {
   abc: string;
@@ -14,6 +16,8 @@ export interface NotationProps {
   single?: boolean;
   label?: string;
   scale?: number;
+  /** Size of the drawing against its usual one. Default: what the learner has chosen. */
+  size?: number;
   /** For a long piece: a box of limited height that scrolls to keep the current note in view. */
   follow?: boolean;
 }
@@ -89,15 +93,17 @@ function drawCues(host: HTMLElement, current: Element[][], wrong: Element[][]): 
   }
 }
 
-/** Width of staff, in the library's own units, that reads comfortably at a given scale. */
-function staffWidthFor(boxWidth: number, scale: number): number {
-  return Math.max(240, Math.min(760, Math.round(boxWidth / scale) - 30));
+/** Width of staff, in the library's own units, that fills a box and reads comfortably at a given scale and size. */
+function staffWidthFor(boxWidth: number, scale: number, size: number): number {
+  const fits = Math.round(boxWidth / (scale * size)) - 30;
+  return Math.round(Math.max(240 / Math.max(1, size), Math.min(760 / Math.min(1, size), fits)));
 }
 
 /** Draws ABC text as standard notation, and can mark single notes. */
 export function Notation(props: NotationProps) {
   const host = useRef<HTMLDivElement>(null);
   const tune = useRef<TuneObject | null>(null);
+  const size = props.size ?? prefs.value.notationSize / 100;
   // The width of the space available, in steps, so that a phone gets fewer bars per line instead of smaller notes.
   const [width, setWidth] = useState(0);
 
@@ -120,7 +126,7 @@ export function Notation(props: NotationProps) {
       const rendered = abcjs.renderAbc(el, props.abc, {
         add_classes: true,
         responsive: 'resize',
-        staffwidth: props.single ? 130 : staffWidthFor(width, scale),
+        staffwidth: props.single ? 130 : staffWidthFor(width, scale, size),
         scale,
         paddingtop: 6,
         // Room under the lowest note for the pointer that marks the note to play.
@@ -139,7 +145,7 @@ export function Notation(props: NotationProps) {
       tune.current = null;
       el.textContent = 'This notation could not be drawn.';
     }
-  }, [props.abc, props.transpose, props.single, props.scale, width]);
+  }, [props.abc, props.transpose, props.single, props.scale, size, width]);
 
   useEffect(() => {
     const el = host.current;
@@ -179,6 +185,8 @@ export function Notation(props: NotationProps) {
       class={`notation${props.single ? ' single' : ''}${props.follow ? ' follow' : ''}`}
       role="img"
       aria-label={props.label ?? 'Music notation'}
+      // One note is drawn to the width of its box, so there the box takes the size.
+      {...(props.single && size !== 1 ? { style: { width: rem(15 * size) } } : {})}
     >
       <div ref={host} />
     </div>

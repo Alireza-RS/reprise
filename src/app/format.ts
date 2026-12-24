@@ -10,6 +10,11 @@ export function whenPhrase(target: Date, now: Date): string {
   return `on ${target.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`;
 }
 
+/** A day by its date: "3 January". */
+export function dayPhrase(ms: number): string {
+  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+}
+
 export function minutesPhrase(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60));
   return `${minutes} minute${minutes === 1 ? '' : 's'}`;

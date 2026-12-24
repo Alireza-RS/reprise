@@ -1,10 +1,25 @@
-import { effect } from '@preact/signals';
-import { appRoot, HOST } from './host';
-import { LOOK_KEY, lookOf } from './looks';
+// How the app is dressed: its look, light or dark, the size of its type, the
+// grain of its paper, and whether anything on it moves. The choices are in the
+// settings; this puts them on the page and keeps them there.
+
+import { effect, signal } from '@preact/signals';
+import { appRoot, darkAround, HOST } from './host';
+import { LOOK_KEY, lookFromNote, lookNote, lookToWear, type Look } from './looks';
+import type { Prefs } from './prefs';
 import { booted, prefs } from './state';
 
 /** The key an earlier version used. Its looks were a different set, so the value is not carried over. */
 const OLD_LOOK_KEY = 'reprise.theme';
+/** The type size everything else is measured by, as page.css and box.css have it, in pixels. */
+const TYPE_SIZE = 17;
+
+/** Whether what surrounds the app is dark: Obsidian, or the device itself. */
+const dark = signal(false);
+
+/** Looks again whether it is light or dark around the app. */
+export function lookAround(): void {
+  dark.value = darkAround();
+}
 
 function setMeta(name: string, content: string): void {
   let meta = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
@@ -16,40 +31,59 @@ function setMeta(name: string, content: string): void {
   meta.content = content;
 }
 
-/** Puts a look on the app: its colours and type, the browser's own bars and controls, and the quick copy. */
-export function applyLook(id: unknown): void {
-  const look = lookOf(id);
+/** Puts a look on the app: its colours and type, and the browser's own bars and controls. */
+function wear(look: Look): void {
   const root = appRoot();
   if (root.dataset.theme !== look.id) root.dataset.theme = look.id;
   if (HOST === 'obsidian') {
     // The window belongs to Obsidian: only the scroll bars and menus inside the app's box follow the look.
     root.style.colorScheme = look.scheme;
-  } else {
-    setMeta('color-scheme', look.scheme);
-    // The colour of the browser's bar, or of the window's title bar once installed: the page's own.
-    const paper = getComputedStyle(root).getPropertyValue('--paper').trim();
-    if (paper) setMeta('theme-color', paper);
+    return;
   }
+  setMeta('color-scheme', look.scheme);
+  // The colour of the browser's bar, or of the window's title bar once installed: the page's own.
+  const paper = getComputedStyle(root).getPropertyValue('--paper').trim();
+  if (paper) setMeta('theme-color', paper);
+}
+
+function dress(p: Prefs): void {
+  const root = appRoot();
+  root.dataset.grain = p.grain ? 'yes' : 'no';
+  root.dataset.calm = p.calm ? 'yes' : 'no';
+  const size = p.textSize === 100 ? '' : `${(TYPE_SIZE * p.textSize) / 100}px`;
+  if (HOST === 'obsidian') root.style.setProperty('--rem', size);
+  else root.style.fontSize = size;
+  wear(lookToWear(p, dark.value));
   try {
-    if (localStorage.getItem(LOOK_KEY) !== look.id) localStorage.setItem(LOOK_KEY, look.id);
+    const note = lookNote(p);
+    if (localStorage.getItem(LOOK_KEY) !== note) localStorage.setItem(LOOK_KEY, note);
     localStorage.removeItem(OLD_LOOK_KEY);
   } catch {
-    // No local storage: the look is still applied once the record has loaded.
+    // No local storage: the look is still put on once the record has loaded.
   }
 }
 
-/** The look worn last time, for the moment before the practice record is open. */
+/** The look for the moment before the practice record is open: by the choice made last time. */
 export function lastLook(): string {
+  let note: string | null = null;
   try {
-    return lookOf(localStorage.getItem(LOOK_KEY)).id;
+    note = localStorage.getItem(LOOK_KEY);
   } catch {
-    return lookOf(null).id;
+    // The starting looks will do.
   }
+  return lookFromNote(note, darkAround()).id;
 }
 
-/** Keeps the app in the look the record names, from the moment the record is open. Returns the function that stops it. */
+/** Keeps the app dressed as the record says, from the moment the record is open. Returns the function that stops it. */
 export function watchLook(): () => void {
-  return effect(() => {
-    if (booted.value === 'ready') applyLook(prefs.value.look);
+  lookAround();
+  const query = HOST === 'web' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  query?.addEventListener('change', lookAround);
+  const stop = effect(() => {
+    if (booted.value === 'ready') dress(prefs.value);
   });
+  return () => {
+    query?.removeEventListener('change', lookAround);
+    stop();
+  };
 }

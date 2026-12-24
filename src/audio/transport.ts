@@ -20,6 +20,10 @@ export interface TransportOptions {
   startIn?: number;
   /** Loudness of the click, 0 to 1. Zero is a silent metronome: the beat is still kept and shown. */
   volume?: number;
+  /** Click only on the beats before this one. Later beats are kept and shown in silence. */
+  clickUntil?: number;
+  /** Click higher on the first beat of each bar. Default true. */
+  accent?: boolean;
   /** Called at about the moment each beat sounds, for drawing. `perfMs` is the exact moment on the page's clock. */
   onBeat?: (beat: Beat, perfMs: number) => void;
   /** With `beats`: called once the time of the last beat has fully passed, plus `tailMs`. */
@@ -55,6 +59,7 @@ export function startTransport(options: TransportOptions): Transport {
   gain.connect(output());
   const timers = new Set<number>();
   const history: { index: number; perf: number; audio: number }[] = [];
+  const { accent = true, clickUntil = Infinity } = options;
   let volume = options.volume ?? 0.5;
   let running = true;
   let lastTime = start;
@@ -83,7 +88,8 @@ export function startTransport(options: TransportOptions): Transport {
     const now = ctx.currentTime;
     for (const beat of clock.due(now, document.hidden ? LOOK_AHEAD_HIDDEN : LOOK_AHEAD)) {
       // A beat asked for too late (the page froze) sounds at once instead of being dropped.
-      const when = click(Math.max(beat.time, now), beat.inBar === 0, volume, gain);
+      const loud = beat.index < clickUntil ? volume : 0;
+      const when = click(Math.max(beat.time, now), accent && beat.inBar === 0, loud, gain);
       const perf = perfTimeOf(when);
       lastTime = when;
       history.push({ index: beat.index, perf, audio: when });

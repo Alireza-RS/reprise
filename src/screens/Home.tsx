@@ -2,14 +2,13 @@ import { useEffect, useState } from 'preact/hooks';
 import { APP_NAME, APP_TAGLINE, SOURCE_URL } from '../app/brand';
 import { minutesPhrase, plural, whenPhrase } from '../app/format';
 import { HOST } from '../app/host';
+import { nextSession } from '../app/plan';
 import { go, href } from '../app/router';
 import { catalog, learner, now, prefs, songs, today } from '../app/state';
 import { resumeFolder, vaultStatus } from '../app/vault';
 import { micState } from '../audio/mic';
-import { currentSong, planSession } from '../engine/session/planner';
 import { weekOf } from '../engine/skills/learner';
 import { midiInputs } from '../midi/midi';
-import { sessionCan } from './Session';
 import { ALL_PLACES } from './Roadmap';
 import { DeviceSettingsOffer, FolderOnHome } from './RecordFolder';
 import { isBuilt } from './registry';
@@ -34,16 +33,9 @@ export function milestonesDue(): { songId: string; title: string }[] {
 
 export function HomeScreen() {
   const model = learner();
-  const songId = currentSong(model, catalog.value, prefs.value.songId);
+  const plan = nextSession();
+  const { songId } = plan;
   const song = songId ? catalog.value.song(songId) : null;
-  const plan = planSession({
-    learner: model,
-    catalog: catalog.value,
-    now: now(),
-    minutes: prefs.value.minutes,
-    songId,
-    can: sessionCan,
-  });
   const first = model.skills.size === 0;
   const next = model.nextReviewAt(now());
   const thisWeek = model.sessionsInWeek(weekOf(today()));

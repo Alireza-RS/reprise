@@ -2,11 +2,12 @@
 //
 // Written music gives lengths in beats. A tempo turns beats into seconds
 // (one beat lasts 60 / tempo seconds), so every note gets an exact moment,
-// counted from the bar line where the passage begins. A count-in of one full
-// bar comes before that bar line.
+// counted from the bar line where the passage begins. A count-in of a full bar
+// (or of more, if the learner wants more) comes before that bar line.
 
 import { rhythmAbc } from '../../content/rhythms';
 import type { Chord } from '../music/chords';
+import { rules } from '../rules';
 import { chordAt, parseScore, type Score } from '../score/score';
 
 export interface Onset {
@@ -38,7 +39,7 @@ export interface Timeline {
   beatsPerBar: number;
   /** Length of one beat in milliseconds. */
   beatMs: number;
-  /** Beats of count-in before the passage: one full bar. */
+  /** Beats of count-in before the passage: whole bars. */
   countInBeats: number;
   /** Length of the passage in beats, from its first bar line to its last. */
   beats: number;
@@ -76,7 +77,7 @@ export function passageTimeline(
       bpm,
       beatsPerBar,
       beatMs: per,
-      countInBeats: beatsPerBar,
+      countInBeats: beatsPerBar * rules().countInBars,
       beats: 0,
       lengthMs: 0,
       onsets: [],
@@ -129,7 +130,7 @@ export function passageTimeline(
     bpm,
     beatsPerBar,
     beatMs: per,
-    countInBeats: beatsPerBar,
+    countInBeats: beatsPerBar * rules().countInBars,
     beats,
     lengthMs: beats * per,
     onsets,

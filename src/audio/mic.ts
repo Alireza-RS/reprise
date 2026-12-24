@@ -74,7 +74,15 @@ export function micSampleRate(): number {
 }
 
 /** Asks for the microphone and starts listening. Call from a tap or key press. */
-export async function startMic(): Promise<boolean> {
+export function startMic(): Promise<boolean> {
+  // Two parts of the app may ask at the same moment: they share one answer, and one microphone.
+  starting ??= openMic().finally(() => (starting = null));
+  return starting;
+}
+
+let starting: Promise<boolean> | null = null;
+
+async function openMic(): Promise<boolean> {
   if (micState.value === 'on') return true;
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined') {
     micState.value = 'unavailable';

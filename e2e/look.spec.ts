@@ -4,7 +4,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { emptyBrowserStorage, folderRecord, installFolder } from './folder';
-import { openFresh, storedDocs } from './helpers';
+import { choose, keptSettings, openFresh, wear } from './helpers';
 
 /** The colours the page is really drawn in, read from the browser. */
 function drawn(
@@ -54,10 +54,12 @@ test('a new learner gets the Folio look, and can choose another that stays chose
   await openFresh(page);
   expect(await drawn(page)).toMatchObject({ ...FOLIO, bar: '#f5f0e8', scheme: 'light' });
 
-  await page.goto('./#/settings');
-  const choices = page.getByTestId('look-card').getByRole('radio');
+  await page.goto('./#/settings/look');
+  const choices = page.locator('.theme-choice');
   await expect(choices).toHaveCount(7);
+  await expect(page.getByTestId('lookMode-follow')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('look-folio')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('look-nocturne')).toHaveAttribute('aria-checked', 'true');
   // Every sample is drawn in its own look, so what is tapped is what is shown.
   const samples = await choices.evaluateAll((list) =>
     list.map((el) => [el.getAttribute('data-theme'), getComputedStyle(el).backgroundColor]),
@@ -90,26 +92,29 @@ test('a new learner gets the Folio look, and can choose another that stays chose
   // Folio: a printed page. Text in a typewriter face, titles in a book face, square corners.
   expect(await shapeOf(page, 'body')).toMatchObject({ face: 'DM Mono' });
   expect(await shapeOf(page, 'h1')).toMatchObject({ face: 'Cormorant Garamond' });
-  expect(await shapeOf(page, '[data-testid="look-card"]')).toMatchObject({ corner: '0px' });
-  // The last word of a title ("Settings and backup") is the one that is stressed.
-  await expect(page.locator('h1')).toHaveText('Settings and backup');
-  await expect(page.locator('h1 em')).toHaveText('backup');
+  expect(await shapeOf(page, '[data-testid="rows-look"]')).toMatchObject({ corner: '0px' });
+  // The last word of a title is the one that is stressed.
+  await expect(page.locator('h1')).toHaveText('Your settings');
+  await expect(page.locator('h1 em')).toHaveText('settings');
 
+  // While it is light, picking the look for the dark changes nothing yet.
   await page.getByTestId('look-charcoal').click();
   await expect(page.getByTestId('look-charcoal')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('look-folio')).toHaveAttribute('aria-checked', 'false');
-  expect(await drawn(page)).toMatchObject({ ...CHARCOAL, bar: '#1c1c1c', scheme: 'dark' });
+  await expect(page.getByTestId('look-nocturne')).toHaveAttribute('aria-checked', 'false');
+  expect(await drawn(page)).toMatchObject(FOLIO);
+  await page.getByTestId('lookMode-dark').click();
+  await expect
+    .poll(() => drawn(page))
+    .toMatchObject({ ...CHARCOAL, bar: '#1c1c1c', scheme: 'dark' });
   // The plain looks keep the device's own typeface and rounded corners.
   expect(await shapeOf(page, 'body')).toMatchObject({ face: 'system-ui' });
   expect(await shapeOf(page, 'h1')).toMatchObject({ face: 'system-ui' });
-  expect(await shapeOf(page, '[data-testid="look-card"]')).toMatchObject({ corner: '12px' });
+  expect(await shapeOf(page, '[data-testid="rows-look"]')).toMatchObject({ corner: '12px' });
 
   // The choice is in the practice record, not only in the page.
   await expect
-    .poll(async () =>
-      (await storedDocs(page, 'settings')).map((d) => (d.data as { look?: string }).look),
-    )
-    .toEqual(['charcoal']);
+    .poll(() => keptSettings(page))
+    .toMatchObject({ lookMode: 'dark', lookDark: 'charcoal' });
 
   // It holds on every screen and after the page is opened again.
   await page.goto('./#/songs');
@@ -120,37 +125,51 @@ test('a new learner gets the Folio look, and can choose another that stays chose
   expect(await drawn(page)).toMatchObject(CHARCOAL);
 
   // The dark sibling of the starting look keeps its type and shape and changes only the colours.
-  await page.goto('./#/settings');
+  await page.goto('./#/settings/look');
   await page.getByTestId('look-nocturne').click();
-  expect(await drawn(page)).toMatchObject({ ...NOCTURNE, bar: '#1a1208', scheme: 'dark' });
+  await expect
+    .poll(() => drawn(page))
+    .toMatchObject({ ...NOCTURNE, bar: '#1a1208', scheme: 'dark' });
   expect(await shapeOf(page, 'body')).toMatchObject({ face: 'DM Mono' });
-  expect(await shapeOf(page, '[data-testid="look-card"]')).toMatchObject({ corner: '0px' });
+  expect(await shapeOf(page, '[data-testid="rows-look"]')).toMatchObject({ corner: '0px' });
   expect(errors).toEqual([]);
 });
 
-test('the chosen look is on the page before the app itself has started', async ({ page }) => {
+test('the look is on the page before the app itself has started, whichever way it was chosen', async ({
+  page,
+}) => {
   await openFresh(page);
-  await page.goto('./#/settings');
-  await page.getByTestId('look-charcoal').click();
-  await expect(page.getByTestId('look-charcoal')).toHaveAttribute('aria-checked', 'true');
-
   // Open the page again with the app's own program held back: only the page's
   // first few lines can have put the look on. No flash of other colours, then.
   const client = await page.context().newCDPSession(page);
   await client.send('ServiceWorker.enable');
-  await client.send('ServiceWorker.stopAllWorkers');
   await client.send('Network.enable');
-  await client.send('Network.setBypassServiceWorker', { bypass: true });
   let held = 0;
-  await page.route(/\/assets\/.*\.js$/, (route) => {
-    held += 1;
-    return route.abort();
-  });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect.poll(() => held).toBeGreaterThan(0);
-  await expect(page.getByTestId('home')).toHaveCount(0);
-  await expect(page.getByTestId('settings')).toHaveCount(0);
-  expect(await drawn(page)).toMatchObject({ look: 'charcoal', page: CHARCOAL.page });
+  const HELD = /\/assets\/.*\.js$/;
+  const atFirst = async () => {
+    await client.send('ServiceWorker.stopAllWorkers');
+    await client.send('Network.setBypassServiceWorker', { bypass: true });
+    await page.route(HELD, (route) => {
+      held += 1;
+      return route.abort();
+    });
+    held = 0;
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect.poll(() => held).toBeGreaterThan(0);
+    await expect(page.locator('main')).toHaveCount(0);
+    const found = await drawn(page);
+    await page.unroute(HELD);
+    await page.reload();
+    await expect(page.locator('main')).toHaveCount(1);
+    return found;
+  };
+  // Nothing chosen: as the device is.
+  expect(await atFirst()).toMatchObject({ look: 'folio', page: FOLIO.page });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await atFirst()).toMatchObject({ look: 'nocturne', page: NOCTURNE.page });
+  // One look for always.
+  await wear(page, 'paper');
+  expect(await atFirst()).toMatchObject({ look: 'paper', page: PAPER.page });
 });
 
 test('the look comes back with the record after the browser’s storage is emptied', async ({
@@ -158,18 +177,18 @@ test('the look comes back with the record after the browser’s storage is empti
 }) => {
   await installFolder(page);
   await openFresh(page);
-  await page.goto('./#/settings');
-  await page.getByTestId('look-ember').click();
+  await wear(page, 'ember');
   expect(await drawn(page)).toMatchObject(EMBER);
+  await page.goto('./#/settings/record');
   await page.getByTestId('folder-choose').click();
   await expect(page.getByTestId('folder-status')).toContainText('Kept in the folder “Reprise”');
   await expect
-    .poll(async () =>
-      (await folderRecord(page))?.docs
-        .filter((d) => d.kind === 'settings')
-        .map((d) => (d.data as { look?: string }).look),
+    .poll(
+      async () =>
+        (await folderRecord(page))?.docs.find((d) => d.kind === 'settings' && d.id === 'prefs')
+          ?.data,
     )
-    .toEqual(['ember']);
+    .toMatchObject({ lookMode: 'dark', lookDark: 'ember' });
 
   await emptyBrowserStorage(page);
   await page.goto('./#/');
@@ -184,64 +203,75 @@ test('the look comes back with the record after the browser’s storage is empti
   expect(await drawn(page)).toMatchObject(EMBER);
 });
 
-test('a record made before the Folio look opens in Folio once, loses nothing else, and keeps the next choice', async ({
+test('a record from an earlier version keeps a look that was picked, follows light and dark otherwise, and loses nothing else', async ({
   page,
 }) => {
-  await openFresh(page);
-  await page.goto('./#/settings');
-  await page.getByTestId('minutes').fill('9');
-  await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
-  await expect.poll(async () => (await storedDocs(page, 'settings')).length).toBe(1);
-  // Put the record back to how an earlier version left it: the look under its old name, in the
-  // record and in the page's quick copy, and nothing under the new one.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('reprise-practice-v1');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const db = open.result;
-          const tx = db.transaction('docs', 'readwrite');
-          const docs = tx.objectStore('docs');
-          const all = docs.getAll();
-          all.onsuccess = () => {
-            for (const row of all.result as { kind: string; data: Record<string, unknown> }[]) {
-              if (row.kind !== 'settings') continue;
-              delete row.data.look;
-              row.data.theme = 'ember';
-              docs.put(row);
-            }
+  /** Puts the record back to how an earlier version left it: one look, or an even older name for it, or none. */
+  const asBefore = (stored: Record<string, unknown>, note: [string, string] | null) =>
+    page.evaluate(
+      ({ stored, note }) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('reprise-practice-v1');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('docs', 'readwrite');
+            const docs = tx.objectStore('docs');
+            const all = docs.getAll();
+            all.onsuccess = () => {
+              const rows = all.result as { kind: string; id: string; data: object }[];
+              for (const row of rows)
+                if (row.kind === 'settings' && row.id === 'prefs')
+                  docs.put({ ...row, data: { minutes: 9, ...stored } });
+            };
+            tx.oncomplete = () => {
+              db.close();
+              localStorage.removeItem('reprise.look');
+              if (note) localStorage.setItem(...note);
+              resolve();
+            };
+            tx.onerror = () => reject(tx.error);
           };
-          tx.oncomplete = () => {
-            db.close();
-            localStorage.removeItem('reprise.look');
-            localStorage.setItem('reprise.theme', 'ember');
-            resolve();
-          };
-          tx.onerror = () => reject(tx.error);
-        };
-      }),
-  );
-  await page.reload();
-  await expect(page.getByTestId('settings')).toBeVisible();
-  // The old choice named a look from a different set, so the app starts in its new look.
-  expect(await drawn(page)).toMatchObject(FOLIO);
-  await expect(page.getByTestId('look-folio')).toHaveAttribute('aria-checked', 'true');
-  expect(
-    await page.evaluate(() => [
+        }),
+      { stored, note },
+    );
+  const noted = () =>
+    page.evaluate(() => [
       localStorage.getItem('reprise.look'),
       localStorage.getItem('reprise.theme'),
-    ]),
-  ).toEqual(['folio', null]);
-  // The rest of the record is as it was.
-  await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
+    ]);
+  const opened = async () => {
+    await page.reload();
+    await expect(page.getByTestId('settings')).toBeVisible();
+    // The rest of the record is as it was.
+    await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
+    return drawn(page);
+  };
+  await openFresh(page);
+  await choose(page, { minutes: 9 });
+  await page.goto('./#/settings/look');
 
-  // From here on the choice is the learner's and it stays.
-  await page.getByTestId('look-ember').click();
-  await page.reload();
-  await expect(page.getByTestId('settings')).toBeVisible();
-  expect(await drawn(page)).toMatchObject(EMBER);
-  await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
+  // The look under its oldest name, from a set of looks that is gone.
+  await asBefore({ theme: 'ember' }, ['reprise.theme', 'ember']);
+  expect(await opened()).toMatchObject(FOLIO);
+  expect(await noted()).toEqual(['folio nocturne', null]);
+  // The starting look, which nobody can say was picked: it follows from now on.
+  await asBefore({ look: 'folio' }, ['reprise.look', 'folio']);
+  expect(await opened()).toMatchObject(FOLIO);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => drawn(page)).toMatchObject(NOCTURNE);
+  // One that was picked: it stays, in a light surrounding and in a dark one.
+  await asBefore({ look: 'paper' }, ['reprise.look', 'paper']);
+  expect(await opened()).toMatchObject(PAPER);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await asBefore({ look: 'ember' }, ['reprise.look', 'ember']);
+  expect(await opened()).toMatchObject(EMBER);
+  await expect(page.getByTestId('lookMode-dark')).toHaveAttribute('aria-checked', 'true');
+  // And the next choice counts from here on, also after the app is opened again.
+  await page.getByTestId('lookMode-light').click();
+  await expect.poll(() => drawn(page)).toMatchObject(FOLIO);
+  await expect.poll(() => keptSettings(page)).toMatchObject({ lookMode: 'light' });
+  expect(await opened()).toMatchObject(FOLIO);
 });
 
 test('the typefaces come with the app: no other site is asked, and they are there with no connection', async ({
@@ -279,8 +309,8 @@ test('the typefaces come with the app: no other site is asked, and they are ther
   };
 
   await openFresh(page);
-  await page.goto('./#/settings');
-  await expect(page.getByTestId('look-card')).toBeVisible();
+  await page.goto('./#/settings/look');
+  await expect(page.getByTestId('rows-look')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   expect(await loaded()).toEqual(allLoaded);
   // Every file came from the app's own address, the typefaces among them.
@@ -305,7 +335,7 @@ test('the typefaces come with the app: no other site is asked, and they are ther
   await page.reload();
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByTestId('look-card')).toBeVisible();
+  await expect(page.getByTestId('rows-look')).toBeVisible();
   expect(await loaded()).toEqual(allLoaded);
   expect(await shapeOf(page, 'h1')).toMatchObject({ face: 'Cormorant Garamond' });
   // The licences the typefaces are shared under are kept too, and open with no connection.

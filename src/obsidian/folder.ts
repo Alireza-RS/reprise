@@ -1,17 +1,15 @@
 // The practice record's folder, inside the learner's vault.
 
 import type { DataAdapter } from 'obsidian';
+import type { RoomyFolder } from '../store/move';
 import {
+  BACKUPS_DIR,
   HISTORY_DAYS,
   HISTORY_DIR,
   RECORD_FILE,
   RECORDINGS_DIR,
   SET_ASIDE_DIR,
-  type VaultFolder,
 } from '../store/vault';
-
-/** The folder in the vault that holds the record, the daily copies, the recordings and the backups. */
-export const RECORD_FOLDER = 'Reprise';
 
 /** Left beside the record once, for whoever finds these files later. */
 const NOTE = `The Reprise plugin for Obsidian keeps your practice record in this folder.
@@ -22,7 +20,7 @@ ${RECORD_FILE}
 
 ${HISTORY_DIR}
     One copy a day of the record as it stood before that day's first save.
-    The last ${HISTORY_DAYS} are kept.
+    The last ${HISTORY_DAYS} are kept, or as many as you chose in Settings.
 
 ${RECORDINGS_DIR}
     Your recordings, one file each, and a list (index.json) that says what each one is.
@@ -31,8 +29,12 @@ ${SET_ASIDE_DIR}
     Records that were put out of the way and not deleted: one that could not be
     read, or one you erased or replaced yourself. Delete them if you like.
 
-backups
+${BACKUPS_DIR}
     Backup files you saved from Settings.
+
+To keep all this in another folder, choose one in the app: Settings, Your
+record. The files move there. You can also rename or move this folder in
+Obsidian's list of files, and the app follows.
 
 To get the record back on another device, or after Obsidian's own storage was
 cleared, open this vault and click the Reprise icon. Whatever is here is read
@@ -46,12 +48,16 @@ files by hand.
 /** The parts of Obsidian's file access that are used here. */
 export type Files = Pick<
   DataAdapter,
-  'exists' | 'read' | 'readBinary' | 'write' | 'writeBinary' | 'list' | 'mkdir' | 'remove'
+  'exists' | 'read' | 'readBinary' | 'write' | 'writeBinary' | 'list' | 'mkdir' | 'remove' | 'rmdir'
 >;
 
-/** Wraps a folder of the vault. Paths are relative to it; folders are made when something is first written into them. */
-export function folderInVault(files: Files, base: string): VaultFolder {
-  const full = (path: string) => (path ? `${base}/${path}` : base);
+/**
+ * Wraps a folder of the vault. Paths are relative to it; folders are made when
+ * something is first written into them. `where` is asked every time, because
+ * the learner can rename the folder while the app is using it.
+ */
+export function folderInVault(files: Files, where: () => string): RoomyFolder {
+  const full = (path: string) => (path ? `${where()}/${path}` : where());
   const makeRoomFor = async (path: string) => {
     const parts = full(path).split('/').slice(0, -1);
     for (let i = 1; i <= parts.length; i += 1) {
@@ -65,8 +71,18 @@ export function folderInVault(files: Files, base: string): VaultFolder {
       }
     }
   };
+  /** What is directly in a folder, hidden files included. */
+  const inside = async (dir: string) => {
+    const at = full(dir);
+    if (!(await files.exists(at))) return { files: [], folders: [] };
+    const found = await files.list(at);
+    const names = (paths: string[]) => paths.map((path) => path.split('/').pop()!).sort();
+    return { files: names(found.files), folders: names(found.folders) };
+  };
   return {
-    name: base,
+    get name() {
+      return where();
+    },
     note: NOTE,
     async readText(path) {
       return (await files.exists(full(path))) ? files.read(full(path)) : null;
@@ -82,12 +98,23 @@ export function folderInVault(files: Files, base: string): VaultFolder {
       else await files.writeBinary(full(path), await data.arrayBuffer());
     },
     async list(dir) {
-      if (!(await files.exists(full(dir)))) return [];
-      const found = await files.list(full(dir));
-      return found.files.map((path) => path.split('/').pop()!).sort();
+      return (await inside(dir)).files;
     },
     async remove(path) {
       if (await files.exists(full(path))) await files.remove(full(path));
+    },
+    has: (path) => files.exists(full(path)),
+    async folders(dir) {
+      return (await inside(dir)).folders;
+    },
+    async removeIfEmpty(dir) {
+      const at = full(dir);
+      if (!(await files.exists(at))) return true;
+      const found = await files.list(at);
+      if (found.files.length + found.folders.length > 0) return false;
+      // Obsidian removes a folder only when told to take what is in it along, and it has just been seen to be empty.
+      await files.rmdir(at, true);
+      return true;
     },
   };
 }

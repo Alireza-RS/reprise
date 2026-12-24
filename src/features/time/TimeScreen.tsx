@@ -81,6 +81,7 @@ function Metronome() {
       bpm: tempo,
       beatsPerBar: beats,
       volume,
+      accent: prefs.value.clickAccent,
       onBeat: (b) => setBeat(b.index),
     });
     setRunning(true);
@@ -208,7 +209,8 @@ function Metronome() {
         </span>
       </label>
       <p class="small muted">
-        The first beat of each bar clicks higher. The same loudness is used in every timed drill.
+        {prefs.value.clickAccent ? 'The first beat of each bar clicks higher. ' : ''}The same
+        loudness is used in every timed drill.
       </p>
       <details>
         <summary>How the app keeps the beat exact</summary>

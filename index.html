@@ -16,13 +16,17 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>Reprise</title>
     <script>
-      // The page starts in the look named on the first line of this file. If
-      // another was chosen last time it goes on here, before anything is drawn,
-      // so the page does not flash in other colours while the practice record loads.
+      // The page starts in one of two looks: the first where the device is light,
+      // the second where it is dark. What was chosen last time (one look, or two)
+      // goes on here, before anything is drawn, so that the page does not flash in
+      // other colours while the practice record loads.
+      var looks = 'folio nocturne';
       try {
-        var look = localStorage.getItem('reprise.look');
-        if (look) document.documentElement.setAttribute('data-theme', look);
+        looks = localStorage.getItem('reprise.look') || looks;
       } catch (e) {}
+      looks = looks.split(' ');
+      var dark = looks[1] && matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', looks[dark ? 1 : 0]);
     </script>
   </head>
   <body>

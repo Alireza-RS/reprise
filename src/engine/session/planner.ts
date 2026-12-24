@@ -4,15 +4,16 @@
 //  - Reviews come first: two easy ones to warm up, then whatever is closest
 //    to being forgotten, with the kinds of drill mixed.
 //  - New material comes in only as the review load allows, and there is a
-//    cap on new skills per session and per day.
+//    cap on new skills per session and per day. The learner can move the caps.
 //  - The session is capped by time (five minutes by default, fifteen at
 //    most). A backlog is never counted out loud: after a gap the session
 //    simply holds the most urgent few.
 //  - The session stays on one song and what it rests on until that song is
 //    learned, then widens. Nothing outside the session is locked by this.
 
+import { PART_SECONDS } from '../../content/lessons/parts';
 import { learnerDay } from '../schedule/scheduler';
-import type { Catalog, SongPath } from '../skills/catalog';
+import type { Catalog, SongPath, SongStep } from '../skills/catalog';
 import type { Learner } from '../skills/learner';
 import type { SkillDef } from '../skills/types';
 
@@ -25,6 +26,8 @@ export interface PlanItem {
   fresh: boolean;
   /** For a lesson brought in because something went wrong: its argument in short, not the whole of it. */
   inShort?: boolean;
+  /** How long it is expected to take, where the plan has worked that out. */
+  seconds?: number;
 }
 
 export interface SessionPlan {
@@ -48,14 +51,40 @@ export interface PlanInput {
   songId: string | null;
   /** Whether a drill can run with the inputs at hand. */
   can: (def: SkillDef) => boolean;
+  /** What a session is made of, where the learner wants it otherwise than usual. */
+  shape?: Partial<SessionShape>;
 }
+
+/** How much of each thing goes into a session. */
+export interface SessionShape {
+  /** New notes, each one read and then found on the keys. */
+  newNotes: number;
+  /** New passages of a song. */
+  newPassages: number;
+  /** New tasks of other kinds: rhythm, listening, singing. */
+  newOthers: number;
+  /** How many sessions' worth of new things one day may hold. */
+  newRounds: number;
+  /** How many of the surest reviews come first, to warm up. */
+  warmUps: number;
+  /** How many times something new may come round again in the same session. */
+  secondLooks: number;
+  /** Longest part of a lesson, in seconds. 0 leaves lessons out. */
+  lessonSeconds: number;
+}
+
+export const USUAL_SHAPE: Readonly<SessionShape> = {
+  newNotes: 3,
+  newPassages: 1,
+  newOthers: 2,
+  newRounds: 2,
+  warmUps: 2,
+  secondLooks: 2,
+  lessonSeconds: PART_SECONDS,
+};
 
 export const DEFAULT_MINUTES = 5;
 export const MAX_MINUTES = 15;
-
-/** New skills allowed in one session and in one day, by kind. */
-export const NEW_PER_SESSION = { note: 3, chunk: 1, extra: 2 } as const;
-export const NEW_PER_DAY = { note: 6, chunk: 2, extra: 4 } as const;
 
 /** Belief at which the next thing in a path may start. */
 const READY = 0.6;
@@ -133,6 +162,10 @@ export function songLearned(learner: Learner, catalog: Catalog, songId: string):
  * The next new skills along a song's path, in teaching order, with no caps
  * applied: notes first met in a chunk, then the chunk, and beside it the
  * same chunk in time, sung, and with chords once the notes are known.
+ *
+ * A chunk that is new, or not yet taken in, closes the way to the ones after
+ * it. A learner who wants several new passages in one session is let past it,
+ * to the next that does not rest on it.
  */
 export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
   const { learner, catalog, songId, can } = input;
@@ -146,18 +179,21 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
   const path = songId ? catalog.path(songId) : null;
 
   if (path) {
-    let notesOpen = true;
+    const allowed = Math.max(1, input.shape?.newPassages ?? USUAL_SHAPE.newPassages);
+    let open = allowed;
+    const restsOn = (step: SongStep) =>
+      (catalog.get(step.notes)?.prereqs ?? []).filter((p) => p.startsWith('song.'));
     for (const step of path.steps) {
-      if (notesOpen) {
+      if (open === allowed || (open > 0 && restsOn(step).every(ready))) {
         for (const n of step.newNotes) {
           push(n.read);
           push(n.find);
         }
         if (!learner.introduced(step.notes)) {
           push(step.notes);
-          notesOpen = false; // later chunks wait until this one has been met
+          open -= 1; // later chunks wait until this one has been met
         } else if (!ready(step.notes)) {
-          notesOpen = false;
+          open -= 1;
         }
       }
       if (ready(step.notes)) {
@@ -203,14 +239,21 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
  * one in between. Otherwise it is the "why" of something practised in this
  * session that has not been read yet.
  */
-function pickLesson(items: readonly PlanItem[], learner: Learner, catalog: Catalog): string | null {
+function pickLesson(
+  items: readonly PlanItem[],
+  { learner, catalog, can }: Pick<PlanInput, 'learner' | 'catalog' | 'can'>,
+): string | null {
+  const wanted = (lesson: string) => {
+    const def = catalog.get(`theory.${lesson}`);
+    return !!def && can(def);
+  };
   // A lesson is finished when it has been read to the end and its question has been asked.
   const unfinished = (lesson: string) =>
     catalog.lessonOpen(lesson, learner.stepsRead(lesson)) ||
     !learner.introduced(`theory.${lesson}`);
   let begun: { lesson: string; at: number } | null = null;
   for (const [lesson, { steps, at }] of learner.lessons) {
-    if (steps > 0 && unfinished(lesson) && catalog.get(`theory.${lesson}`))
+    if (steps > 0 && unfinished(lesson) && wanted(lesson))
       if (!begun || at > begun.at) begun = { lesson, at };
   }
   if (begun) return `theory.${begun.lesson}`;
@@ -220,15 +263,17 @@ function pickLesson(items: readonly PlanItem[], learner: Learner, catalog: Catal
   ];
   for (const item of ordered) {
     const def = catalog.get(item.skill);
-    if (def && def.area !== 'theory' && unfinished(def.why) && catalog.get(`theory.${def.why}`))
+    if (def && def.area !== 'theory' && unfinished(def.why) && wanted(def.why))
       return `theory.${def.why}`;
   }
   // Everything practised has been explained: go one layer deeper into what those lessons build on.
   for (const item of ordered) {
     const def = catalog.get(item.skill);
     const why = def && catalog.get(`theory.${def.why}`);
-    const deeper = why?.prereqs.find((p) => unfinished(p.replace(/^theory\./, '')));
-    if (deeper) return deeper;
+    const deeper = why?.prereqs
+      .map((p) => p.replace(/^theory\./, ''))
+      .find((lesson) => unfinished(lesson) && wanted(lesson));
+    if (deeper) return `theory.${deeper}`;
   }
   return null;
 }
@@ -246,12 +291,18 @@ function interleave(defs: SkillDef[]): SkillDef[] {
 
 export function planSession(input: PlanInput): SessionPlan {
   const { learner, catalog, now, can } = input;
+  const shape: SessionShape = { ...USUAL_SHAPE, ...input.shape };
+  const perSession = {
+    note: shape.newNotes,
+    chunk: shape.newPassages,
+    extra: shape.newOthers,
+  } as const;
   const budget = Math.min(MAX_MINUTES, Math.max(1, input.minutes)) * 60;
   const today = learnerDay(now);
   const items: PlanItem[] = [];
   let seconds = 0;
   const add = (def: SkillDef, reason: PlanItem['reason'], practice: boolean, fresh: boolean) => {
-    items.push({ skill: def.id, reason, practice, fresh });
+    items.push({ skill: def.id, reason, practice, fresh, seconds: def.seconds });
     seconds += def.seconds;
   };
 
@@ -261,7 +312,11 @@ export function planSession(input: PlanInput): SessionPlan {
     .map((s) => catalog.get(s.id))
     .filter((d): d is SkillDef => !!d && can(d) && !covered(d, learner, catalog))
     .sort((a, b) => learner.recall(a.id, now) - learner.recall(b.id, now));
-  const warmups = due.length >= 4 ? due.splice(due.length - 2, 2).reverse() : [];
+  // Warming up needs something left to warm up for.
+  const warmups =
+    shape.warmUps > 0 && due.length >= shape.warmUps + 2
+      ? due.splice(due.length - shape.warmUps).reverse()
+      : [];
   let overflow = false;
   for (const def of warmups) add(def, 'warmup', false, false);
   for (const def of interleave(due)) {
@@ -306,10 +361,11 @@ export function planSession(input: PlanInput): SessionPlan {
       const partner = isFind(id) ? readFor.get(id) : undefined;
       if (partner) {
         // The second half of a pair comes only with, or after, its first half.
+        if (perSession.note === 0) continue;
         if (!learner.introduced(partner) && !newSkills.includes(partner)) continue;
       } else {
-        if (used[kind] >= NEW_PER_SESSION[kind]) continue;
-        if (usedToday[kind] + used[kind] >= NEW_PER_DAY[kind]) continue;
+        if (used[kind] >= perSession[kind]) continue;
+        if (usedToday[kind] + used[kind] >= perSession[kind] * shape.newRounds) continue;
       }
       // A chunk is only worth starting when its notes have been met.
       if (kind === 'chunk') {
@@ -327,9 +383,12 @@ export function planSession(input: PlanInput): SessionPlan {
 
   // One "why" per session, or as much of one as fits: a lesson is longer than a session has room
   // for, and is read in parts. Its time is set aside here, before the extra tries fill what is left.
-  const lessonSkill = items.length > 0 && !overflow ? pickLesson(items, learner, catalog) : null;
+  const lessonSkill =
+    items.length > 0 && !overflow && shape.lessonSeconds > 0 ? pickLesson(items, input) : null;
   const lesson = lessonSkill?.replace(/^theory\./, '') ?? '';
-  const part = lessonSkill ? catalog.lessonPart(lesson, learner.stepsRead(lesson)) : null;
+  const part = lessonSkill
+    ? catalog.lessonPart(lesson, learner.stepsRead(lesson), shape.lessonSeconds)
+    : null;
   let lessonAt = -1;
   if (part && seconds + part.seconds <= budget + 60) {
     seconds += part.seconds;
@@ -342,19 +401,28 @@ export function planSession(input: PlanInput): SessionPlan {
   // A second and third look at what is new, mixed up, while there is time.
   // These are practice: only the first try of the day moves the schedule.
   const again = newSkills.map((id) => catalog.get(id)!).filter((d) => d.seconds <= 30);
-  for (let round = 0; round < 2 && again.length > 0; round += 1) {
+  for (let round = 0; round < shape.secondLooks && again.length > 0; round += 1) {
     const order = round === 0 ? [...again].reverse() : interleave([...again]);
+    // Never the same thing twice running: what has just been asked goes to the end of its round.
+    if (order.length > 1 && order[0]!.id === items[items.length - 1]?.skill)
+      order.push(order.shift()!);
     for (const def of order) {
       if (seconds + def.seconds > budget) break;
-      if (round === 1 && kindOfNew(def.id) !== 'note') continue;
+      if (round >= 1 && kindOfNew(def.id) !== 'note') continue;
       if (items[items.length - 1]?.skill === def.id) continue;
       add(def, 'retry', true, false);
     }
   }
 
-  if (lessonSkill && lessonAt >= 0) {
-    items.splice(lessonAt, 0, { skill: lessonSkill, reason: 'why', practice: false, fresh: true });
-    if (part!.ends && !learner.introduced(lessonSkill)) newSkills.push(lessonSkill);
+  if (lessonSkill && part && lessonAt >= 0) {
+    items.splice(lessonAt, 0, {
+      skill: lessonSkill,
+      reason: 'why',
+      practice: false,
+      fresh: true,
+      seconds: part.seconds,
+    });
+    if (part.ends && !learner.introduced(lessonSkill)) newSkills.push(lessonSkill);
   }
 
   return { items, seconds, songId: input.songId, newSkills, reviews };

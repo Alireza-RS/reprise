@@ -3,6 +3,7 @@
 
 import { href } from '../../app/router';
 import { plural } from '../../app/format';
+import { prefs } from '../../app/state';
 import { calKind, type CalKind } from '../../engine/time/calibrate';
 import type { RunJudgement, TimingNote } from '../../engine/time/match';
 import type { Timeline } from '../../engine/time/timeline';
@@ -15,6 +16,12 @@ export const KIND_WORDS: Record<CalKind, string> = {
   midi: 'the keyboard cable',
   mic: 'the microphone',
 };
+
+/** How long the count-in is, in words: "one bar", "2 bars". */
+export function countInWords(): string {
+  const { countInBars } = prefs.value;
+  return countInBars === 1 ? 'one bar' : plural(countInBars, 'bar');
+}
 
 /** The beat as lights, one per beat of the bar, with the count spoken in figures during the count-in. */
 export function BeatLights(props: {

@@ -3,14 +3,15 @@
 
 import { Platform } from 'obsidian';
 import captureCode from '../../public/worklets/capture.js?raw';
-import { configureHost, followKeys, hostFolder } from '../app/host';
-import { RECORD_FILE } from '../store/vault';
+import { configureHost, followKeys, type RecordPlace } from '../app/host';
+import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
 import boxCss from '../styles/box.css?inline';
 import fontsCss from '../styles/fonts.css?inline';
 import { fitToBox } from './css';
-import { folderInVault, RECORD_FOLDER } from './folder';
+import { folderInVault } from './folder';
 import type ReprisePlugin from './main';
+import { asSpelled, foldersWithRecord, tidyPath, whyNot } from './paths';
 import { RepriseView, VIEW_TYPE } from './view';
 
 /** The app while it is open in a view. */
@@ -53,6 +54,53 @@ function engineTooOld(): boolean {
   );
 }
 
+/** The record's place in this vault: which folder it is in, and which others there are. */
+function placeIn(plugin: ReprisePlugin, inUse: string): RecordPlace {
+  const { vault } = plugin.app;
+  let current = inUse;
+  plugin.onFolder = (folder) => {
+    current = folder;
+    // Says so on the screen, and reads in what the folder holds if it is another one.
+    void import('../app/start').then(({ saveSoon }) => saveSoon());
+  };
+  const at = (path: string) => folderInVault(vault.adapter, () => path);
+  const all = () =>
+    vault
+      .getAllFolders()
+      .map((folder) => folder.path)
+      .sort((a, b) => a.localeCompare(b));
+  return {
+    folder: folderInVault(vault.adapter, () => current),
+    all,
+    at,
+    check(typed) {
+      const folders = all();
+      const path = asSpelled(tidyPath(typed), folders);
+      const isThere = folders.includes(path);
+      const problem = whyNot(path, { present: current, hidden: vault.configDir, isThere });
+      return {
+        path,
+        problem:
+          problem ??
+          (!isThere && vault.getAbstractFileByPath(path) ? 'That is a file, not a folder.' : null),
+      };
+    },
+    async use(path) {
+      await plugin.setFolder(path);
+      current = path;
+    },
+    former: async () => (await plugin.remembered()).formerly.map(at),
+    withRecord: () =>
+      foldersWithRecord(
+        vault
+          .getFiles()
+          .filter((file) => file.name === RECORD_FILE)
+          .map((file) => ({ path: file.path, written: file.stat.mtime })),
+      ).map(at),
+  };
+}
+
+let place: RecordPlace | null = null;
 let captureUrl = '';
 /** Tells the host's folder watcher and "quit" about the app, once. */
 let wired = false;
@@ -68,12 +116,13 @@ export async function openApp(
       'this copy of Obsidian runs on an engine that is too old. Download the newest installer from obsidian.md and run it over the old one. Your notes and settings stay as they are.',
     );
   const { app } = plugin;
-  const { opensIn } = await plugin.remembered();
+  const { opensIn, folder } = await plugin.remembered();
   let opens = opensIn;
+  const record = (place ??= placeIn(plugin, folder));
 
-  const place = into.createDiv();
-  place.style.height = '100%';
-  const shadow = place.attachShadow({ mode: 'open', ...NO_REGISTRY });
+  const frame = into.createDiv();
+  frame.style.height = '100%';
+  const shadow = frame.attachShadow({ mode: 'open', ...NO_REGISTRY });
   const style = document.createElement('style', NO_REGISTRY);
   style.textContent = fitToBox(`${boxCss}\n${baseCss}`);
   const box = document.createElement('div', NO_REGISTRY);
@@ -90,15 +139,16 @@ export async function openApp(
     root,
     // Every vault on this device shares one storage area, so the database carries the vault's own id.
     database: `reprise-practice-v1-${(app as unknown as { appId?: string }).appId ?? app.vault.getName()}`,
-    folder: hostFolder() ?? folderInVault(app.vault.adapter, RECORD_FOLDER),
+    place: record,
     captureWorklet: () => captureUrl,
     hasTheKeys: () => app.workspace.getActiveViewOfType(RepriseView) === view,
+    isDark: () => document.body.classList.contains('theme-dark'),
     onNavigate: (to) =>
       void view.leaf.setViewState({ type: VIEW_TYPE, active: true, state: { path: to } }),
     saveText: async (name, text) => {
-      const at = `backups/${name}`;
-      await folderInVault(app.vault.adapter, RECORD_FOLDER).write(at, text);
-      return `${RECORD_FOLDER}/${at} in your vault`;
+      const at = `${BACKUPS_DIR}/${name}`;
+      await record.folder.write(at, text);
+      return `${record.folder.name}/${at} in your vault`;
     },
     opening: Platform.isDesktop
       ? {
@@ -112,7 +162,8 @@ export async function openApp(
   });
 
   // From here on the app's own modules are read; they find the host already set up.
-  const { mountApp, saveSoon, flushFolder, lastLook, show } = await import('../app/start');
+  const { mountApp, saveSoon, flushFolder, lastLook, lookAround, show } =
+    await import('../app/start');
   await import('./licences');
   root.dataset.theme = lastLook();
   show(path);
@@ -123,18 +174,21 @@ export async function openApp(
   if (!wired) {
     wired = true;
     // A sync program, or the same vault on another device, has written the record: read it in.
+    // A record that has turned up anywhere else may be this one, moved there by hand: that is looked into.
     const onWritten = (file: { path: string }) => {
-      if (file.path === `${RECORD_FOLDER}/${RECORD_FILE}`) saveSoon();
+      if (file.path === RECORD_FILE || file.path.endsWith(`/${RECORD_FILE}`)) saveSoon();
     };
     plugin.registerEvent(app.vault.on('modify', onWritten));
     plugin.registerEvent(app.vault.on('create', onWritten));
     plugin.registerEvent(app.workspace.on('quit', (tasks) => tasks.addPromise(flushFolder())));
+    // Obsidian went from light to dark or back, or took on another theme.
+    plugin.registerEvent(app.workspace.on('css-change', lookAround));
   }
   return {
     show,
     close() {
       unmount();
-      place.remove();
+      frame.remove();
     },
   };
 }

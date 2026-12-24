@@ -17,18 +17,32 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test as base, type Browser, type Page } from '@playwright/test';
+import { answerDrill } from '../e2e/helpers';
 
 /** Obsidian gives every vault an id of its own on each computer. */
 const VAULT_ID = 'a1b2c3d4e5f60718';
 /** The database the plugin keeps its working copy of the record in, for this vault. */
 export const VAULT_DATABASE = `reprise-practice-v1-${VAULT_ID}`;
+/** The record's file, in the folder it is kept in until its owner chooses another. */
 export const RECORD = 'Reprise/reprise-record.json';
+
+/** What the tests read of the record's file. */
+export interface VaultRecord {
+  events: {
+    id: string;
+    deviceId: string;
+    t: number;
+    type: string;
+    data: Record<string, unknown>;
+  }[];
+}
 
 const PLUGIN = 'dist-obsidian';
 
@@ -80,7 +94,8 @@ export class Obsidian {
 
   /** A picture of the window, for a test that failed. Null when there is no window. */
   async picture(): Promise<Buffer | null> {
-    return (await this.window?.screenshot().catch(() => null)) ?? null;
+    // An Obsidian that stands still cannot be drawn. That must not keep it from being ended.
+    return (await this.window?.screenshot({ timeout: 5000 }).catch(() => null)) ?? null;
   }
 
   /** Puts the freshly built plugin into the vault, as a download or an update would. */
@@ -103,10 +118,34 @@ export class Obsidian {
     return existsSync(full) ? readdirSync(full).sort() : [];
   }
 
-  /** The practice record as it stands in the vault. */
-  record(): { events: { type: string; data: Record<string, unknown> }[] } | null {
-    const text = this.read(RECORD);
-    return text === null ? null : (JSON.parse(text) as ReturnType<Obsidian['record']>);
+  /** Moves a file or a folder of the vault the way another program would, Obsidian running or not. */
+  moveOutside(from: string, to: string): void {
+    mkdirSync(join(this.vault, to, '..'), { recursive: true });
+    renameSync(join(this.vault, from), join(this.vault, to));
+  }
+
+  /** The practice record as it stands in a folder of the vault. */
+  record(folder = 'Reprise'): VaultRecord | null {
+    const text = this.read(`${folder}/reprise-record.json`);
+    return text === null ? null : (JSON.parse(text) as VaultRecord);
+  }
+
+  /** The skills that were practised, in the order in which the record in a folder has them. */
+  attempts(folder = 'Reprise'): unknown[] {
+    return (this.record(folder)?.events ?? [])
+      .filter((event) => event.type === 'attempt')
+      .map((event) => event.data.skill);
+  }
+
+  /** Answers one drill of a skill and leaves it. */
+  async practise(skill: string, wrong = false): Promise<void> {
+    const { page } = this;
+    await this.show(`practise/${skill}`);
+    const drill = page.getByTestId('drill');
+    await expect(drill).toHaveAttribute('data-skill', skill);
+    await answerDrill(page, skill, (await drill.getAttribute('data-drill'))!, wrong);
+    await page.getByTestId('next').click();
+    await expect(page.getByTestId('practise-result')).toBeVisible();
   }
 
   async start(): Promise<Page> {
@@ -264,6 +303,16 @@ export class Obsidian {
       { name: path, beside: where === 'beside' },
     );
     await expect(this.page.locator('.cm-content').first()).toBeVisible();
+  }
+
+  /** Makes Obsidian itself light or dark, as its settings do. */
+  async turn(scheme: 'light' | 'dark'): Promise<void> {
+    await this.page.evaluate(
+      (name) =>
+        (window as unknown as { app: { changeTheme(name: string): void } }).app.changeTheme(name),
+      scheme === 'dark' ? 'obsidian' : 'moonstone',
+    );
+    await expect(this.page.locator(`body.theme-${scheme}`)).toHaveCount(1);
   }
 
   /** Runs one of Obsidian's commands, as the command palette would. */

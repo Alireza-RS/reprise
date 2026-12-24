@@ -857,3 +857,101 @@ the app would suggest stopping after something that was never answered.
 - The reading times are an estimate (180 words a minute, and time for guesses
   and demonstrations), not measured on a reader.
 
+## Settings, the record's folder, and light and dark (24 December 2026)
+
+The settings page is new: forty-two settings in groups, each with a sentence
+that says what it does, sliders that also take a typed number, an example that
+moves with the setting, and a default of the learner's own. In Obsidian the
+learner chooses the folder their record is kept in. The app is light or dark as
+Obsidian, or the device, is, with a look of the learner's choice for each. The
+outline of buttons is a step stronger while nothing points at them.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 457 pass |
+| Browser tests of the web page | all 90 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 27 pass in each |
+
+**What the new tests do**
+
+1. *Every setting does what it says.* Two lists, one of checks without a page
+   (`tests/settings.test.ts`, 20 settings) and one of checks in the browser
+   (`e2e/settings.spec.ts`, 22), have to name every setting between them, or the
+   code does not compile. Each check compares the app with the setting at two
+   values, at the place where it matters: loudness, the click, the voice of the
+   notes and the tuning are measured at the speakers, sizes on the page, the
+   rest in what a session is made of, when things come back and how a run is
+   judged.
+2. *The page itself.* A slider shows what it would do while it is moved and
+   keeps it when it is let go; typed numbers are brought into range; a group's
+   ready-made choices; the default of the learner's own, saved, gone back to and
+   undone; every control has a name and room for a finger, and nothing runs off
+   a screen of 360 pixels in either family of looks; settings that make no sense
+   are put right when the app opens.
+3. *Moving the record* (`tests/move.test.ts`, and in Obsidian
+   `e2e-obsidian/folder.spec.ts`). Everything arrives and nothing stays behind;
+   the learner's own files in both folders are left alone; two records become
+   one; when the new folder cannot be written to, or Obsidian cannot note the
+   change, the record stays where it was and the page says so; a file that is
+   not whole in the new folder is not taken out of the old one.
+4. *Following the folder.* Renamed and moved in Obsidian's list of files, with
+   the app open and before it is opened; moved by another program, with Obsidian
+   running and closed; moved on another device and brought over by a sync
+   program; a device that had not heard of the change and went on saving in the
+   old folder. An older copy lying about is not taken for the record.
+5. *Light and dark.* In Obsidian the first picture drawn already has the right
+   look, and the app changes with Obsidian in a tab and in a window of its own,
+   until one of the two is chosen for always.
+
+**Faults found on the way**
+
+- Opening the app's page in Obsidian's own settings would have made Obsidian
+  stand still for good. An entry in those settings has a method called `then`,
+  so the promise it was handed back through took it for another promise and
+  waited for it for ever.
+- Obsidian says nothing when a plugin's settings file cannot be written. The
+  app reads the file again, and stops the move if the new folder is not in it.
+  A settings file seen half written no longer counts as an empty one.
+- A key that was missed again and again came round for the whole session: each
+  miss asked for the same look underneath. It now happens once, and after that
+  the key is left for another day.
+- Two new passages in one session never came about, whatever the number said.
+  With "no new notes", the second half of a pair that had been begun still came
+  in; with lessons switched off, a lesson still did after two misses.
+- Stopping a tune half way set the loudness back to full.
+- "A clap counts as a tap" opened the microphone on the Time page and not in a
+  drill, and two parts of the app asking for it at the same moment could have
+  opened it twice.
+- At the largest size of text, numbers ran off a narrow screen.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* Settings are
+   two entries in the record: the learner's, which travels with it, and one for
+   each device. A record from an earlier version keeps every choice made in it.
+   Which folder of the vault holds the record is in the plugin's own settings
+   file, with the folders it was in before; if that file is lost, the app finds
+   the record by looking for it.
+2. *How does the learner's own material get in, and get corrected?* Numbers are
+   typed or dragged. Every row can be put back to where it was, and the whole
+   page to the learner's own default or to the original.
+3. *Does every colour come from the list, and does every state have a sign
+   other than colour?* Yes. The choice that is on has a filled mark, a setting
+   kept for this device only has a small picture of one, and a folder that
+   cannot be used is described in words.
+
+**Checked that the tests can fail**
+
+Twenty-seven faults were put in one at a time, in copies of the code. Six were
+not noticed at first: files compared by length only, a file of the learner's own
+beside the backups, an old copy of the record with a newer date, a half-written
+settings file, and two settings with a second place that uses them. The tests
+for these were sharpened, and all twenty-seven are caught.
+
+**Not proven here**
+
+- Moving a folder on Windows or on a phone, or with a sync program at work:
+  the files were changed by the test in the way such a program would.

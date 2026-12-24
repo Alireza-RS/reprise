@@ -1,4 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
+import { sessionCan } from '../app/plan';
 import { href } from '../app/router';
 import { canRun, catalog, learner, now, sittingIsLong, sittingMinutes } from '../app/state';
 import { DrillHost } from '../drills/DrillHost';
@@ -7,7 +8,6 @@ import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
 import { heavyDay } from '../engine/session/planner';
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
-import { sessionCan } from './Session';
 import { isBuilt } from './registry';
 import { Title } from '../ui/Title';
 

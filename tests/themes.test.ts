@@ -1,6 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOOK, LOOK_KEY, LOOKS, lookOf } from '../src/app/looks';
+import {
+  LOOK_FOR,
+  LOOK_KEY,
+  lookFromNote,
+  lookNote,
+  LOOKS,
+  lookOf,
+  lookToWear,
+  type LookChoice,
+} from '../src/app/looks';
 
 // The looks are plain CSS. These tests read that CSS and measure it, so a
 // colour changed by hand cannot quietly make text hard to read, and a look
@@ -89,36 +98,96 @@ function colour(id: string, name: string, seen: string[] = []): string {
 describe('the looks', () => {
   it('lists exactly the looks that the stylesheet defines', () => {
     expect([...looks.keys()].sort()).toEqual(LOOKS.map((look) => look.id).sort());
-    expect(looks.has(DEFAULT_LOOK)).toBe(true);
+    for (const scheme of ['light', 'dark'] as const)
+      expect(LOOKS.find((look) => look.id === LOOK_FOR[scheme])?.scheme).toBe(scheme);
   });
 
-  it('starts the page in the default look, before any program has run', () => {
-    // The page names the look itself, so a first visit is drawn in it at once.
-    expect(indexHtml).toContain(`<html lang="en" data-theme="${DEFAULT_LOOK}">`);
-    // The few lines at the top of the page read the same key the app writes.
-    expect(indexHtml).toContain(`localStorage.getItem('${LOOK_KEY}')`);
-    const starting = looks.get(DEFAULT_LOOK)!;
+  it('starts the page in the light look where no script runs', () => {
+    expect(indexHtml).toContain(`<html lang="en" data-theme="${LOOK_FOR.light}">`);
+    const starting = looks.get(LOOK_FOR.light)!;
     expect(indexHtml).toContain(`<meta name="theme-color" content="${starting['--paper']}" />`);
     expect(indexHtml).toContain(
       `<meta name="color-scheme" content="${starting['color-scheme']}" />`,
     );
   });
 
-  it('falls back to the default look for an id it does not know', () => {
-    expect(lookOf('no-such-look').id).toBe(DEFAULT_LOOK);
-    expect(lookOf(undefined).id).toBe(DEFAULT_LOOK);
+  it('falls back to the starting look for an id it does not know', () => {
+    expect(lookOf('no-such-look').id).toBe(LOOK_FOR.light);
+    expect(lookOf(undefined).id).toBe(LOOK_FOR.light);
     expect(lookOf('paper').id).toBe('paper');
   });
 
+  const choices: LookChoice[] = (['follow', 'light', 'dark'] as const).flatMap((lookMode) =>
+    ['folio', 'daylight'].flatMap((lookLight) =>
+      ['nocturne', 'ember'].map((lookDark) => ({ lookMode, lookLight, lookDark })),
+    ),
+  );
+
+  it('are worn by the learner’s choice, and by what is around the app only when that was asked for', () => {
+    const { lookLight, lookDark } = { lookLight: 'daylight', lookDark: 'ember' };
+    const worn = (lookMode: LookChoice['lookMode']) =>
+      [false, true].map((dark) => lookToWear({ lookMode, lookLight, lookDark }, dark).id);
+    expect(worn('follow')).toEqual(['daylight', 'ember']);
+    expect(worn('light')).toEqual(['daylight', 'daylight']);
+    expect(worn('dark')).toEqual(['ember', 'ember']);
+    // A dark look can never be worn as the light one, whatever a changed file says.
+    const mixed = { lookMode: 'follow', lookLight: 'ember', lookDark: 'gone' } as const;
+    expect([false, true].map((dark) => lookToWear(mixed, dark).id)).toEqual([
+      LOOK_FOR.light,
+      LOOK_FOR.dark,
+    ]);
+  });
+
+  it('are noted for the next start, and read back the same', () => {
+    for (const choice of choices)
+      for (const dark of [false, true])
+        expect(lookFromNote(lookNote(choice), dark).id).toBe(lookToWear(choice, dark).id);
+    expect(lookNote(choices[0]!)).toBe('folio nocturne');
+    // Nothing noted yet, a note from before there were two, and one that makes no sense.
+    expect(lookFromNote(null, true).id).toBe(LOOK_FOR.dark);
+    expect(lookFromNote('charcoal', false).id).toBe('charcoal');
+    expect(lookFromNote('? !', true).id).toBe(LOOK_FOR.dark);
+  });
+
+  it('are put on by the first lines of the page just as the app itself would', () => {
+    const script = /<script>([\s\S]*?)<\/script>/.exec(indexHtml)![1]!;
+    /** Runs those lines on a pretend page and says which look it ends up in. */
+    const look = (note: string | null | Error, dark: boolean): string => {
+      let worn = '';
+      const localStorage = {
+        getItem(key: string) {
+          expect(key).toBe(LOOK_KEY);
+          if (note instanceof Error) throw note;
+          return note;
+        },
+      };
+      const matchMedia = (query: string) => {
+        expect(query).toBe('(prefers-color-scheme: dark)');
+        return { matches: dark };
+      };
+      const root = { setAttribute: (_: string, value: string) => (worn = value) };
+      new Function('localStorage', 'matchMedia', 'document', script)(localStorage, matchMedia, {
+        documentElement: root,
+      });
+      return worn;
+    };
+    for (const dark of [false, true]) {
+      expect(look(null, dark)).toBe(dark ? LOOK_FOR.dark : LOOK_FOR.light);
+      expect(look(new Error('no storage here'), dark)).toBe(dark ? LOOK_FOR.dark : LOOK_FOR.light);
+      for (const choice of choices)
+        expect(look(lookNote(choice), dark)).toBe(lookToWear(choice, dark).id);
+    }
+  });
+
   it('gives every look the same set of named values', () => {
-    const wanted = Object.keys(looks.get(DEFAULT_LOOK)!).sort();
+    const wanted = Object.keys(looks.get(LOOK_FOR.light)!).sort();
     expect(wanted.length).toBeGreaterThan(60);
     for (const [id, palette] of looks)
       expect([id, Object.keys(palette).sort()]).toEqual([id, wanted]);
   });
 
   it('uses no name that the looks do not define', () => {
-    const defined = new Set(Object.keys(looks.get(DEFAULT_LOOK)!));
+    const defined = new Set(Object.keys(looks.get(LOOK_FOR.light)!));
     const used = new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]!));
     // The one measure that a part of the page sets for itself: the margin a lesson's numbers stand in.
     expect([...used].filter((name) => !defined.has(name))).toEqual(['--gutter']);

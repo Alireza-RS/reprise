@@ -3,18 +3,20 @@
 // or for a yes/no check. That keeps notes that sit between the piano keys
 // (Persian koron and sori, a singer sliding into a note) measurable.
 
-/** Concert pitch: the A above middle C. */
-export const A4_HZ = 440;
+import { rules, STANDARD_RULES } from '../rules';
+
+/** Concert pitch: the A above middle C. The learner can set another one, for an instrument tuned to it. */
+export const A4_HZ = STANDARD_RULES.a4;
 /** MIDI number of that A. Middle C is 60. */
 export const A4_MIDI = 69;
 
 /** Frequency of a MIDI note number. Fractions are allowed: 60.5 is a quarter tone above middle C. */
-export function midiToHz(midi: number, a4 = A4_HZ): number {
+export function midiToHz(midi: number, a4 = rules().a4): number {
   return a4 * 2 ** ((midi - A4_MIDI) / 12);
 }
 
 /** Fractional MIDI number of a frequency. 261.63 Hz gives about 60. */
-export function hzToMidi(hz: number, a4 = A4_HZ): number {
+export function hzToMidi(hz: number, a4 = rules().a4): number {
   return A4_MIDI + 12 * Math.log2(hz / a4);
 }
 
@@ -31,14 +33,14 @@ export interface NearestNote {
 }
 
 /** The nearest piano key to a frequency, and how far off it is. */
-export function nearestNote(hz: number, a4 = A4_HZ): NearestNote {
+export function nearestNote(hz: number, a4 = rules().a4): NearestNote {
   const exact = hzToMidi(hz, a4);
   const midi = Math.round(exact);
   return { midi, cents: (exact - midi) * 100 };
 }
 
 /** Signed distance in cents from `hz` to a target MIDI note (which may be fractional). */
-export function centsFromMidi(hz: number, targetMidi: number, a4 = A4_HZ): number {
+export function centsFromMidi(hz: number, targetMidi: number, a4 = rules().a4): number {
   return (hzToMidi(hz, a4) - targetMidi) * 100;
 }
 

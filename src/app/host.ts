@@ -6,7 +6,7 @@
 // scrolling, every key that is pressed. A tab inside another program owns
 // only the box it was given, and shares the keyboard with everything around it.
 
-import type { VaultFolder } from '../store/vault';
+import type { RoomyFolder } from '../store/move';
 
 declare const __HOST__: string | undefined;
 
@@ -17,19 +17,39 @@ export const HOST: 'web' | 'obsidian' =
 /** A choice of where the app opens, for a host that has more than one place for it. */
 export type OpensIn = 'tab' | 'window';
 
+/** Where the practice record is kept, for a host that has folders of its own to keep it in. */
+export interface RecordPlace {
+  /** The folder in use. Its name changes when the learner renames or moves it. */
+  readonly folder: RoomyFolder;
+  /** The folders there are, by their paths. */
+  all(): string[];
+  /** A folder by its path, whether it is there yet or not. */
+  at(path: string): RoomyFolder;
+  /** What a typed path comes to, and why it cannot be used, if it cannot. */
+  check(typed: string): { path: string; problem: string | null };
+  /** Names the folder that is in use from now on. */
+  use(path: string): Promise<void>;
+  /** Folders the record was in before. A device that has not heard of the change may still write there. */
+  former(): Promise<RoomyFolder[]>;
+  /** Every folder that holds a record, the one written last first. */
+  withRecord(): RoomyFolder[];
+}
+
 interface Setup {
   /** The element the app is drawn in. It carries the look. Null on a web page: the page itself. */
   root: HTMLElement | null;
   /** The name of the practice record's database on this device, where it is not the usual one. */
   database: string | undefined;
-  /** A folder the host keeps the record in without being asked. Null where the learner chooses one. */
-  folder: VaultFolder | null;
+  /** Where the host keeps the record without being asked. Null on a web page, where the learner has to give it a folder first. */
+  place: RecordPlace | null;
   /** The address the microphone's listening code is loaded from. */
   captureWorklet: () => string;
   /** Called when the app has moved to another screen. */
   onNavigate: ((path: string) => void) | null;
   /** Whether the app is the thing the learner is working in, and so may answer the computer's keys. */
   hasTheKeys: () => boolean;
+  /** Whether what surrounds the app is dark. */
+  isDark: () => boolean;
   /**
    * Puts a text file where the learner can find it. Resolves to the place, in
    * words. Null on a web page, where the browser saves it as a download.
@@ -42,10 +62,11 @@ interface Setup {
 const setup: Setup = {
   root: null,
   database: undefined,
-  folder: null,
+  place: null,
   captureWorklet: () => new URL('./worklets/capture.js', document.baseURI).href,
   onNavigate: null,
   hasTheKeys: () => true,
+  isDark: () => window.matchMedia('(prefers-color-scheme: dark)').matches,
   saveText: null,
   opening: null,
 };
@@ -80,7 +101,8 @@ export function bringToTop(element: HTMLElement): void {
   const box = setup.root;
   const edge = box ? box.getBoundingClientRect().top : 0;
   const view = viewWindow();
-  const calm = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm =
+    appRoot().dataset.calm === 'yes' || view.matchMedia('(prefers-reduced-motion: reduce)').matches;
   (box ?? view).scrollBy({
     top: element.getBoundingClientRect().top - edge - 12,
     behavior: calm ? 'auto' : 'smooth',
@@ -91,8 +113,13 @@ export function databaseName(): string | undefined {
   return setup.database;
 }
 
-export function hostFolder(): VaultFolder | null {
-  return setup.folder;
+export function recordPlace(): RecordPlace | null {
+  return setup.place;
+}
+
+/** Whether what surrounds the app is dark: the program it runs in, or the device. */
+export function darkAround(): boolean {
+  return setup.isDark();
 }
 
 export function captureWorkletUrl(): string {

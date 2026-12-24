@@ -5,7 +5,29 @@ import { hzToMidi, midiToHz } from '../engine/music/pitch';
 import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
 
 let context: AudioContext | null = null;
+/** Everything the app sounds passes through here: it is turned down for a moment when a tune is stopped. */
 let master: GainNode | null = null;
+/** After it, the loudness the learner has chosen. */
+let loudness: GainNode | null = null;
+
+/** The app's own full loudness: a little under the most the sound card takes, so that several notes at once do not crackle. */
+const FULL = 0.9;
+
+/** What the learner has chosen about sound. */
+const chosen = { loudness: 1, voice: 'keys' as Voice, chime: true };
+
+/** Tells the sound engine what the learner has chosen: at once, also for what is sounding now. */
+export function setSound(next: { loudness: number; voice: Voice; chime: boolean }): void {
+  Object.assign(chosen, next);
+  if (!loudness || !context) return;
+  // Over a few hundredths of a second: a sudden step would be heard as a crack.
+  const t = context.currentTime;
+  loudness.gain.cancelScheduledValues(t);
+  loudness.gain.setValueAtTime(loudness.gain.value, t);
+  loudness.gain.linearRampToValueAtTime(level(), t + 0.04);
+}
+
+const level = () => FULL * Math.min(1, Math.max(0, chosen.loudness));
 
 /**
  * The notes the app itself is sounding, so that the microphone code can tell
@@ -45,8 +67,9 @@ export function audio(): AudioContext {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     context = new Ctor({ latencyHint: 'interactive' });
     master = context.createGain();
-    master.gain.value = 0.9;
-    master.connect(context.destination);
+    loudness = context.createGain();
+    loudness.gain.value = level();
+    master.connect(loudness).connect(context.destination);
   }
   if (context.state === 'suspended') void context.resume();
   return context;
@@ -62,6 +85,7 @@ export function endAudio(): void {
   void context?.close();
   context = null;
   master = null;
+  loudness = null;
   ownSounds.length = 0;
 }
 
@@ -131,6 +155,7 @@ export interface PlayOptions {
   /** Length in seconds. Default 0.6. */
   dur?: number;
   gain?: number;
+  /** Default: the one the learner has chosen. */
   voice?: Voice;
   /** Low-pass cutoff in hertz, for the "bright" voice. */
   cutoff?: number;
@@ -144,7 +169,7 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   const when = Math.max(ctx.currentTime, options.when ?? ctx.currentTime);
   const dur = options.dur ?? 0.6;
   const peak = options.gain ?? 0.28;
-  const voice = options.voice ?? 'keys';
+  const voice = options.voice ?? chosen.voice;
   const env = ctx.createGain();
   env.gain.setValueAtTime(0.0001, when);
   env.gain.exponentialRampToValueAtTime(peak, when + 0.008);
@@ -300,8 +325,9 @@ export function click(
   return t;
 }
 
-/** A soft two-note chime for a right answer, a low thud for a wrong one. Kept short and quiet. */
+/** A soft two-note chime for a right answer, a low thud for a wrong one. Kept short and quiet, and left out for a learner who wants none. */
 export function feedbackSound(right: boolean): void {
+  if (!chosen.chime) return;
   const ctx = audio();
   if (right) {
     playHz(880, { dur: 0.08, gain: 0.08, voice: 'sine' });
@@ -368,7 +394,7 @@ export function playSequence(
         m.gain.setValueAtTime(m.gain.value, t);
         m.gain.linearRampToValueAtTime(0.0001, t + 0.03);
         m.gain.setValueAtTime(0.0001, Math.max(end, t) + 0.35);
-        m.gain.linearRampToValueAtTime(0.9, Math.max(end, t) + 0.4);
+        m.gain.linearRampToValueAtTime(1, Math.max(end, t) + 0.4);
       }
     },
   };

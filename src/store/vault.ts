@@ -25,6 +25,7 @@
 // tests, and so will the desktop program's own files.
 
 import type { BlobRecord } from './db';
+import { HISTORY_DIR, NOTE_FILE, RECORDINGS_DIR, RECORD_FILE, SET_ASIDE_DIR } from './names';
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
@@ -34,12 +35,8 @@ import {
   type Store,
 } from './store';
 
-export const RECORD_FILE = 'reprise-record.json';
-export const HISTORY_DIR = 'history';
-export const RECORDINGS_DIR = 'recordings';
-export const SET_ASIDE_DIR = 'set-aside';
-export const NOTE_FILE = 'READ ME.txt';
-/** How many daily copies are kept. */
+export * from './names';
+/** How many daily copies are kept, unless the learner has chosen another number. */
 export const HISTORY_DAYS = 14;
 
 /** Left in the folder once, so that whoever finds these files later knows what they are. */
@@ -51,7 +48,7 @@ ${RECORD_FILE}
 
 ${HISTORY_DIR}
     One copy a day of the record as it stood before that day's first save.
-    The last ${HISTORY_DAYS} are kept.
+    The last ${HISTORY_DAYS} are kept, or as many as you chose in Settings.
 
 ${RECORDINGS_DIR}
     Your recordings, one file each, and a list (index.json) that says what each one is.
@@ -69,6 +66,13 @@ emptied cannot replace a full record with an empty one.
 You can copy this whole folder somewhere else as a spare. Please do not edit
 the files by hand.
 `;
+
+/** Whether a note found beside a record is one the app left, whichever version and shell of it that was. */
+export function isOurNote(text: string | null): boolean {
+  return /^(?:The Reprise plugin for Obsidian|Reprise) keeps your practice record in this folder\./.test(
+    text ?? '',
+  );
+}
 
 /** The record in the folder was written by a newer version of the app than this one. Nothing is touched. */
 export class VaultNewerError extends Error {
@@ -115,7 +119,7 @@ export interface SyncResult {
   savedAt: number;
 }
 
-interface RecordingEntry {
+export interface RecordingEntry {
   id: string;
   kind: string;
   createdAt: number;
@@ -156,6 +160,8 @@ function timeStamp(ms: number): string {
 }
 
 const DAILY_NAME = /^reprise-record-\d{4}-\d\d-\d\d\.json$/;
+/** The same, or with a number in brackets: added where two folders that became one each had a copy for that day. */
+const DAILY_NAME_NUMBERED = /^reprise-record-\d{4}-\d\d-\d\d(?: \(\d+\))?\.json$/;
 
 /** Reads a record file's text. A file from a newer version of the app is told apart from a damaged one. */
 function parseRecord(text: string): BackupFile | 'newer' | 'damaged' {
@@ -190,16 +196,56 @@ function newerIn(a: BackupFile, b: BackupFile): { events: number; docs: number }
   };
 }
 
+/** True when a record file holds everything that another one does. Two files that cannot both be read are never taken for equal. */
+export function coveredBy(text: string | null, other: string | null): boolean {
+  if (text === null || other === null) return false;
+  const [a, b] = [parseRecord(text), parseRecord(other)];
+  if (typeof a === 'string' || typeof b === 'string') return false;
+  const more = newerIn(a, b);
+  return more.events + more.docs === 0;
+}
+
+/** What the list beside the recordings says is there. Null when there is no list, or none that can be read. */
+export function listedRecordings(text: string | null): RecordingEntry[] | null {
+  if (!text) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.filter(
+      (e): e is RecordingEntry =>
+        typeof e === 'object' &&
+        e !== null &&
+        typeof (e as RecordingEntry).id === 'string' &&
+        typeof (e as RecordingEntry).file === 'string',
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** The daily copies in a folder. The learner may have a folder "history" of their own there: anything else in it is not ours. */
+export async function dailyCopies(folder: VaultFolder): Promise<string[]> {
+  return (await folder.list(HISTORY_DIR))
+    .filter((name) => DAILY_NAME_NUMBERED.test(name))
+    .map((name) => `${HISTORY_DIR}/${name}`);
+}
+
 export class Vault {
   /** The record file as this vault last read or wrote it, so that an unchanged file is not parsed again. */
   private last: { text: string; record: BackupFile } | null = null;
   private noteLeft = false;
+  private readonly now: () => number;
+  /** How many daily copies to keep. Asked each time, because the learner can change it. */
+  private readonly historyDays: () => number;
 
   constructor(
     private readonly store: Store,
     readonly folder: VaultFolder,
-    private readonly now: () => number = () => Date.now(),
-  ) {}
+    options: { now?: () => number; historyDays?: () => number } = {},
+  ) {
+    this.now = options.now ?? (() => Date.now());
+    this.historyDays = options.historyDays ?? (() => HISTORY_DAYS);
+  }
 
   /**
    * Brings in whatever the folder holds that this device lacks, then writes
@@ -282,6 +328,15 @@ export class Vault {
     return result;
   }
 
+  /** Whether another folder's record holds everything this device does. */
+  async isWholeIn(folder: VaultFolder): Promise<boolean> {
+    const text = await folder.readText(RECORD_FILE);
+    const theirs = text === null ? 'damaged' : parseRecord(text);
+    if (typeof theirs === 'string') return false;
+    const ahead = newerIn(await this.store.exportBackup(), theirs);
+    return ahead.events + ahead.docs === 0;
+  }
+
   /**
    * Moves the whole record (its file, the daily copies, the recordings) into
    * one folder under "set-aside". For a record that is being erased or
@@ -291,9 +346,14 @@ export class Vault {
    */
   async putAside(): Promise<string | null> {
     const dir = `${SET_ASIDE_DIR}/${timeStamp(this.now())}`;
-    const paths = [RECORD_FILE];
-    for (const sub of [HISTORY_DIR, RECORDINGS_DIR])
-      for (const name of await this.folder.list(sub)) paths.push(`${sub}/${name}`);
+    const index = `${RECORDINGS_DIR}/index.json`;
+    const listed = listedRecordings(await this.folder.readText(index));
+    const paths = [
+      RECORD_FILE,
+      ...(await dailyCopies(this.folder)),
+      ...(listed ?? []).map((entry) => `${RECORDINGS_DIR}/${entry.file}`),
+      ...(listed ? [index] : []),
+    ];
     const held: string[] = [];
     // Every copy is made before the first original goes, so that stopping half way loses nothing.
     for (const path of paths) {
@@ -316,7 +376,7 @@ export class Vault {
       names.push(today);
     }
     const dated = names.filter((n) => DAILY_NAME.test(n)).sort();
-    for (const old of dated.slice(0, Math.max(0, dated.length - HISTORY_DAYS)))
+    for (const old of dated.slice(0, Math.max(0, dated.length - Math.max(1, this.historyDays()))))
       await this.folder.remove(`${HISTORY_DIR}/${old}`);
   }
 
@@ -342,23 +402,7 @@ export class Vault {
   /** Recordings travel as files of their own, with a list beside them that says what each one is. */
   private async syncRecordings(): Promise<{ broughtIn: number; written: number }> {
     const indexPath = `${RECORDINGS_DIR}/index.json`;
-    let listed: RecordingEntry[] = [];
-    const raw = await this.folder.readText(indexPath);
-    if (raw) {
-      try {
-        const parsed: unknown = JSON.parse(raw);
-        if (Array.isArray(parsed))
-          listed = parsed.filter(
-            (e): e is RecordingEntry =>
-              typeof e === 'object' &&
-              e !== null &&
-              typeof (e as RecordingEntry).id === 'string' &&
-              typeof (e as RecordingEntry).file === 'string',
-          );
-      } catch {
-        listed = [];
-      }
-    }
+    const listed = listedRecordings(await this.folder.readText(indexPath)) ?? [];
     const gone = new Set((await this.store.listDocs(GONE_KIND)).map((d) => d.id));
     const local: BlobRecord[] = [];
     for (const record of await this.store.allBlobs()) {
@@ -567,5 +611,25 @@ export class MemoryFolder implements VaultFolder {
 
   async remove(path: string): Promise<void> {
     this.files.delete(path);
+  }
+
+  async has(path: string): Promise<boolean> {
+    if (path === '') return this.files.size > 0;
+    return [...this.files.keys()].some((name) => name === path || name.startsWith(`${path}/`));
+  }
+
+  async folders(dir: string): Promise<string[]> {
+    const prefix = dir ? `${dir.replace(/\/+$/, '')}/` : '';
+    const names = new Set<string>();
+    for (const path of this.files.keys()) {
+      const rest = path.startsWith(prefix) ? path.slice(prefix.length) : '';
+      if (rest.includes('/')) names.add(rest.split('/')[0]!);
+    }
+    return [...names].sort();
+  }
+
+  /** A folder that lives in memory is there as long as something is in it. */
+  async removeIfEmpty(dir: string): Promise<boolean> {
+    return (await this.list(dir)).length + (await this.folders(dir)).length === 0;
   }
 }

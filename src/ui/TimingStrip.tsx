@@ -1,5 +1,5 @@
 import { noteName } from '../engine/music/notes';
-import { LOOSE_MS, type MatchResult } from '../engine/time/match';
+import { isLoose, type MatchResult } from '../engine/time/match';
 import type { Timeline } from '../engine/time/timeline';
 
 /** "1", "2", "+" for the half beat, "e" and "a" for the quarters of a beat: how a musician counts. */
@@ -61,7 +61,7 @@ export function TimingStrip(props: { timeline: Timeline; match: MatchResult }) {
         const firstOfBar = i === 0 || timeline.onsets[i - 1]!.bar !== onset.bar;
         const inBar =
           ((onset.beat % timeline.beatsPerBar) + timeline.beatsPerBar) % timeline.beatsPerBar;
-        const state = h ? (Math.abs(h.error) > LOOSE_MS ? 'far' : 'hit') : w ? 'wrong' : 'missed';
+        const state = h ? (isLoose(Math.abs(h.error)) ? 'far' : 'hit') : w ? 'wrong' : 'missed';
         const title = h
           ? signedMs(h.error)
           : w

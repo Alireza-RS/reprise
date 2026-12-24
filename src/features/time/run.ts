@@ -1,6 +1,7 @@
-// One timed run: a bar of count-in, then the passage, with the metronome
-// keeping the beat throughout and every tap or note written down against
-// the metronome's own clock.
+// One timed run: a count-in, then the passage, with the metronome keeping the
+// beat throughout (heard all the way, or only in the count-in if the learner
+// wants it so) and every tap or note written down against the metronome's own
+// clock.
 //
 // What "against the metronome's own clock" means: each click is given to the
 // sound card with an exact time on the audio clock. A tap arrives with a
@@ -19,7 +20,7 @@ import { judgeRun, type PlayedEvent, type RunJudgement } from '../../engine/time
 import type { Timeline } from '../../engine/time/timeline';
 import { midiKeys, notes, taps } from '../../input/hub';
 
-/** ready: waiting to start. count: the bar of count-in. play: the passage. done: judged. */
+/** ready: waiting to start. count: the count-in. play: the passage. done: judged. */
 export type RunPhase = 'ready' | 'count' | 'play' | 'done';
 
 /** How long after the last beat has passed the run stays open, so that a note heard late by the microphone still counts. */
@@ -191,6 +192,8 @@ export function useTimedRun(options: TimedRunOptions) {
       beats: countIn + Math.max(1, Math.ceil(timeline.beats - 1e-6)),
       startIn: START_IN,
       volume: prefs.value.clickVolume,
+      accent: prefs.value.clickAccent,
+      ...(prefs.value.clickThrough ? {} : { clickUntil: countIn }),
       tailMs: TAIL_MS,
       onBeat: (b) => {
         if (!mounted.current) return;

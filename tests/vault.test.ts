@@ -49,7 +49,7 @@ describe('the record kept in a folder', () => {
     clock.t = at(19);
     store = await install('a', clock);
     folder = new MemoryFolder('Reprise');
-    vault = new Vault(store, folder, () => clock.t);
+    vault = new Vault(store, folder, { now: () => clock.t });
   });
 
   it('writes the whole record on the first save, with a note that says what the files are', async () => {
@@ -73,7 +73,7 @@ describe('the record kept in a folder', () => {
     expect(again.wrote).toBe(false);
     expect(folder.writes.get(RECORD_FILE)).toBe(1);
     // A second vault on the same folder (the app opened again) finds it up to date as well.
-    const reopened = await new Vault(store, folder, () => clock.t).sync();
+    const reopened = await new Vault(store, folder, { now: () => clock.t }).sync();
     expect(reopened.wrote).toBe(false);
     expect(folder.writes.get(RECORD_FILE)).toBe(1);
   });
@@ -116,6 +116,22 @@ describe('the record kept in a folder', () => {
     // Day 1 had no earlier record to copy, so copies exist for days 2 to 20: the newest fourteen are 7 to 20.
     expect(kept[0]).toBe(`reprise-record-${dayStamp(at(7))}.json`);
     expect(kept.at(-1)).toBe(`reprise-record-${dayStamp(at(20))}.json`);
+    // A learner who wants more or fewer of them gets that from the next copy on.
+    let wanted = 16;
+    const more = new Vault(store, folder, { now: () => clock.t, historyDays: () => wanted });
+    for (let day = 21; day <= 23; day++) {
+      clock.t = at(day);
+      await store.append('attempt', { day });
+      await more.sync();
+    }
+    expect(await folder.list(HISTORY_DIR)).toHaveLength(16);
+    wanted = 5;
+    clock.t = at(24);
+    await store.append('attempt', { day: 24 });
+    await more.sync();
+    expect(await folder.list(HISTORY_DIR)).toEqual(
+      [20, 21, 22, 23, 24].map((day) => `reprise-record-${dayStamp(at(day))}.json`),
+    );
     // A file of the learner's own in that folder is left alone.
     folder.files.set(`${HISTORY_DIR}/my notes.txt`, 'mine');
     clock.t = at(21);
@@ -138,7 +154,7 @@ describe('the record kept in a folder', () => {
     clock.t = at(22);
     const emptied = await install('emptied', clock);
     expect(await emptied.eventCount()).toBe(0);
-    const result = await new Vault(emptied, folder, () => clock.t).sync();
+    const result = await new Vault(emptied, folder, { now: () => clock.t }).sync();
 
     expect(result).toMatchObject({
       eventsBroughtIn: 30,
@@ -166,7 +182,7 @@ describe('the record kept in a folder', () => {
     clock.t = at(22);
     const emptied = await install('emptied', clock);
     await emptied.append('attempt', { n: 'new-1' }, at(22, 9));
-    const result = await new Vault(emptied, folder, () => clock.t).sync();
+    const result = await new Vault(emptied, folder, { now: () => clock.t }).sync();
     expect(result).toMatchObject({ eventsBroughtIn: 2, events: 3, wrote: true });
     expect((await recordIn(folder)).events.map((e) => (e.data as { n: string }).n)).toEqual([
       'old-1',
@@ -181,7 +197,7 @@ describe('the record kept in a folder', () => {
   it('lets two devices share one folder: each ends up with everything the other did', async () => {
     const clockB = { t: at(19) };
     const other = await install('b', clockB);
-    const vaultB = new Vault(other, folder, () => clockB.t);
+    const vaultB = new Vault(other, folder, { now: () => clockB.t });
 
     await store.append('attempt', { from: 'a1' }, at(19, 10));
     await store.putDoc('song', 's', { title: 'From A' }, at(19, 10));
@@ -216,7 +232,7 @@ describe('the record kept in a folder', () => {
       const shared = new MemoryFolder();
       const clocks = [{ t: at(1) }, { t: at(1) }, { t: at(1) }];
       const stores = await Promise.all(clocks.map((c, i) => install(`r${round}d${i}`, c)));
-      const vaults = stores.map((s, i) => new Vault(s, shared, () => clocks[i]!.t));
+      const vaults = stores.map((s, i) => new Vault(s, shared, { now: () => clocks[i]!.t }));
       const made: string[] = [];
       for (let step = 0; step < 40; step++) {
         const i = Math.floor(random() * 3);
@@ -254,7 +270,7 @@ describe('the record kept in a folder', () => {
 
     clock.t = at(21, 8, 30);
     const emptied = await install('emptied', clock);
-    const result = await new Vault(emptied, folder, () => clock.t).sync();
+    const result = await new Vault(emptied, folder, { now: () => clock.t }).sync();
 
     expect(result.setAside).toMatch(/^reprise-record-\d{4}-\d\d-\d\d-\d{6}\.json$/);
     expect(await folder.readText(`${SET_ASIDE_DIR}/${result.setAside}`)).toBe(damaged);
@@ -277,7 +293,7 @@ describe('the record kept in a folder', () => {
 
     clock.t = at(14);
     const emptied = await install('emptied', clock);
-    const result = await new Vault(emptied, folder, () => clock.t).sync();
+    const result = await new Vault(emptied, folder, { now: () => clock.t }).sync();
     expect(result.fromHistory).toBe(copies.at(-2));
     expect(result.setAside).toBeNull();
     expect((await emptied.events()).map((e) => (e.data as { day: number }).day)).toEqual([10, 11]);
@@ -359,7 +375,7 @@ describe('the record kept in a folder', () => {
     it('stay deleted: the file leaves the folder and a second device drops its copy', async () => {
       const clockB = { t: at(19) };
       const other = await install('b', clockB);
-      const vaultB = new Vault(other, folder, () => clockB.t);
+      const vaultB = new Vault(other, folder, { now: () => clockB.t });
       const keep = await store.putBlob('voice', new Blob(['keep'], { type: 'audio/webm' }));
       const drop = await store.putBlob('voice', new Blob(['drop'], { type: 'audio/webm' }));
       await vault.sync();
@@ -391,7 +407,7 @@ describe('the record kept in a folder', () => {
       await vault.sync();
       folder.files.delete(`${RECORDINGS_DIR}/${recordingFileName(take.id, 'audio/webm')}`);
       const emptied = await install('emptied', clock);
-      const result = await new Vault(emptied, folder, () => clock.t).sync();
+      const result = await new Vault(emptied, folder, { now: () => clock.t }).sync();
       expect(result.recordingsBroughtIn).toBe(0);
       expect(JSON.parse((await folder.readText(`${RECORDINGS_DIR}/index.json`))!)).toEqual([]);
     });
@@ -410,19 +426,23 @@ describe('the record kept in a folder', () => {
 
   it('puts the whole record aside when asked, deletes nothing, and starts the folder afresh', async () => {
     await store.append('attempt', { n: 1 });
+    await store.putBlob('voice', new Blob(['la la'], { type: 'audio/webm' }));
     await vault.sync();
     clock.t = at(20);
     await store.append('attempt', { n: 2 });
     await vault.sync();
-    folder.files.set(`${RECORDINGS_DIR}/hum.webm`, new Blob(['la la']));
+    // Not the app's: a sound of the learner's own in the same folder, and a backup.
+    folder.files.set(`${RECORDINGS_DIR}/concert.mp3`, new Blob(['bravo']));
     folder.files.set('backups/mine.json', 'a backup');
     const before = new Map(folder.files);
+    expect(before.size).toBe(7);
 
     clock.t = at(20, 15, 30);
     const dir = (await vault.putAside())!;
     expect(dir.startsWith(`${SET_ASIDE_DIR}/`)).toBe(true);
     for (const [path, content] of before) {
-      const moved = path === RECORD_FILE || /^(history|recordings)\//.test(path);
+      const moved =
+        path === RECORD_FILE || (/^(history|recordings)\//.test(path) && !path.endsWith('.mp3'));
       const now = folder.files.get(moved ? `${dir}/${path}` : path);
       const text = async (value: unknown) => (value instanceof Blob ? value.text() : value);
       expect([path, await text(now)]).toEqual([path, await text(content)]);
@@ -431,7 +451,7 @@ describe('the record kept in a folder', () => {
 
     // An emptied app then finds nothing to bring back, and its next save is a record of its own.
     const fresh = await install('fresh', clock);
-    const next = new Vault(fresh, folder, () => clock.t);
+    const next = new Vault(fresh, folder, { now: () => clock.t });
     expect((await next.sync()).eventsBroughtIn).toBe(0);
     await fresh.append('attempt', { n: 3 });
     await next.sync();
@@ -466,7 +486,7 @@ describe('the record kept in a folder', () => {
     const other = new MemoryFolder('Reprise');
     Object.assign(other, { note: 'Kept by the plugin.' });
     await store.append('attempt', { n: 1 });
-    await new Vault(store, other, () => clock.t).sync();
+    await new Vault(store, other, { now: () => clock.t }).sync();
     expect(await other.readText(NOTE_FILE)).toBe('Kept by the plugin.');
   });
 
@@ -579,12 +599,12 @@ describe('a folder handed over by the browser', () => {
     const root = new FakeDir('Picked');
     await store.append('attempt', { n: 1 });
     await store.putBlob('voice', new Blob(['sound'], { type: 'audio/webm' }));
-    await new Vault(store, folderFromHandle(root), () => clock.t).sync();
+    await new Vault(store, folderFromHandle(root), { now: () => clock.t }).sync();
     expect([...root.fileMap.keys()].sort()).toEqual([NOTE_FILE, RECORD_FILE].sort());
     expect([...root.dirs.keys()]).toEqual([RECORDINGS_DIR]);
 
     const emptied = await install('h2', clock);
-    const result = await new Vault(emptied, folderFromHandle(root), () => clock.t).sync();
+    const result = await new Vault(emptied, folderFromHandle(root), { now: () => clock.t }).sync();
     expect(result).toMatchObject({ eventsBroughtIn: 1, recordingsBroughtIn: 1, wrote: false });
   });
 

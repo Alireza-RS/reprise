@@ -1,8 +1,10 @@
 // The running app's state: the store, the song library, the learner model
 // and the settings, kept in signals so screens redraw when they change.
 
-import { computed, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
+import { setSound } from '../audio/engine';
 import { micState } from '../audio/mic';
+import { setRules } from '../engine/rules';
 import { createScheduler, learnerDay, type Scheduler } from '../engine/schedule/scheduler';
 import { runIsLong, runLength, touchRun, type RunState } from '../engine/session/run';
 import { Catalog } from '../engine/skills/catalog';
@@ -19,104 +21,27 @@ import { midiInputs, setMidiChannel } from '../midi/midi';
 import { RepriseDb } from '../store/db';
 import { Store } from '../store/store';
 import { databaseName } from './host';
-import { DEFAULT_LOOK } from './looks';
+import {
+  broughtUpToDate,
+  DEFAULT_PREFS,
+  isDeviceKey,
+  partOf,
+  rulesFrom,
+  type Prefs,
+  type TimingCal,
+} from './prefs';
+import { usable } from './settings';
 
-/** How late one input's events arrive on this device, as last measured. */
-export interface TimingCal {
-  /** Milliseconds taken off this input's times before judging. Negative when it runs early. */
-  offset: number;
-  /** How widely the measurements scattered, in milliseconds. */
-  spread: number;
-  /** How many taps or clicks it was measured from. */
-  n: number;
-  /** When it was measured (the app's clock, in ms). */
-  at: number;
-  /**
-   * tap-along and drill come from a person tapping to the click, so they hold
-   * the person's own habit as well as the device's delay. loopback is the
-   * device alone: the click out of the speakers and back in through the microphone.
-   */
-  how: 'tap-along' | 'drill' | 'loopback';
-}
-
-export interface Prefs {
-  /** Session length in minutes. */
-  minutes: number;
-  /** MIDI channel the played keys arrive on. */
-  midiChannel: number;
-  /** True once the microphone has worked on this device, so sessions may use it. */
-  micOk: boolean;
-  /** The song the one-tap session works on, or null to let the app choose. */
-  songId: string | null;
-  /**
-   * Print the letter of the computer key on each on-screen key. Off unless
-   * asked for: the computer's A sits on the note C, and two sets of letters
-   * are the last thing needed by somebody learning one. (Records from before
-   * hold "keyHints", which was on for everyone. It is left alone and not read.)
-   */
-  keyLetters: boolean;
-  /** Tuning reference: the frequency of the A above middle C. */
-  a4: number;
-  /** Comfortable singing range as MIDI numbers, once measured. */
-  voice: { low: number; high: number; measuredAt: number } | null;
-  /** Usual lateness of each kind of input on this device (see engine/time/calibrate for the kinds). */
-  timing: Record<string, TimingCal>;
-  /** Loudness of the metronome's click, 0 to 1. */
-  clickVolume: number;
-  /** Let claps and taps heard by the microphone count in rhythm tapping. */
-  micTaps: boolean;
-  /** Keep the sound clip when measuring a record (off by default; measurements are always kept). */
-  keepClips: boolean;
-  /**
-   * The look of the app: one of the ids in app/looks. (Records made before the
-   * Folio look hold an older choice under "theme". It is left where it is and
-   * not read: nothing could tell a look that was chosen from the one the app
-   * merely started in, so everyone begins in the new starting look once.)
-   */
-  look: string;
-}
-
-export const DEFAULT_PREFS: Prefs = {
-  minutes: 5,
-  midiChannel: 1,
-  micOk: false,
-  songId: null,
-  keyLetters: false,
-  a4: 440,
-  voice: null,
-  timing: {},
-  clickVolume: 0.5,
-  micTaps: false,
-  keepClips: false,
-  look: DEFAULT_LOOK,
-};
-
-/**
- * Settings that describe this device and not the learner: which channel its
- * cable uses, whether its microphone works, how late its inputs run, how
- * loud its click is. They are kept in a document of their own, named after
- * the device, so that a backup opened on a second device brings the
- * learner's choices with it and leaves the first device's measurements behind.
- */
-const DEVICE_KEYS = ['midiChannel', 'micOk', 'timing', 'clickVolume', 'micTaps'] as const;
-type DeviceKey = (typeof DEVICE_KEYS)[number];
-const isDeviceKey = (key: string): key is DeviceKey =>
-  (DEVICE_KEYS as readonly string[]).includes(key);
-
-function pickPrefs(all: Prefs, device: boolean): Partial<Prefs> {
-  return Object.fromEntries(
-    Object.entries(all).filter(([key]) => isDeviceKey(key) === device),
-  ) as Partial<Prefs>;
-}
+export { DEFAULT_PREFS, type Prefs, type TimingCal } from './prefs';
 
 async function loadPrefs(): Promise<Prefs> {
   const shared = (await store.getDoc<Partial<Prefs>>('settings', 'prefs')) ?? {};
   const device = (await store.getDoc<Partial<Prefs>>('device', store.deviceId)) ?? {};
-  return {
+  return usable({
     ...DEFAULT_PREFS,
-    ...pickPrefs({ ...DEFAULT_PREFS, ...shared }, false),
-    ...pickPrefs({ ...DEFAULT_PREFS, ...device }, true),
-  };
+    ...partOf(broughtUpToDate(shared), false),
+    ...partOf(device, true),
+  });
 }
 
 export const store = new Store(new RepriseDb(databaseName()));
@@ -133,7 +58,17 @@ export const learnerVersion = signal(0);
 export const docsVersion = signal(0);
 
 let scheduler: Scheduler | null = null;
+/** The settings the scheduler was made with. */
+let schedulerFor = '';
 let learnerModel: Learner | null = null;
+
+// The parts of the app that work by the settings are told of them here, at once and in one place.
+effect(() => {
+  const p = prefs.value;
+  setMidiChannel(p.midiChannel);
+  setRules(rulesFrom(p));
+  setSound({ loudness: p.loudness, voice: p.noteVoice, chime: p.chime });
+});
 
 /** The app's clock. Everything that asks the time asks here. */
 export function now(): Date {
@@ -170,10 +105,23 @@ async function loadLibrary(): Promise<void> {
   brokenSongs.value = bad;
 }
 
+let rebuild = 0;
+
+/** Draws the conclusions from the whole record again, by the settings as they are now. */
 async function rebuildLearner(): Promise<void> {
-  scheduler ??= await createScheduler();
+  const turn = (rebuild += 1);
+  const { recall, longestWait } = prefs.peek();
+  const wanted = `${recall}/${longestWait}`;
+  if (!scheduler || schedulerFor !== wanted) {
+    const made = await createScheduler({ retention: recall / 100, longestWait });
+    if (turn !== rebuild) return; // the settings have changed again meanwhile
+    scheduler = made;
+    schedulerFor = wanted;
+  }
   const model = new Learner(scheduler, (id) => catalog.peek().bkt(id));
-  model.replay(await store.events());
+  const events = await store.events();
+  if (turn !== rebuild) return;
+  model.replay(events);
   learnerModel = model;
   learnerVersion.value += 1;
 }
@@ -188,7 +136,6 @@ export async function boot(first?: () => Promise<void>): Promise<void> {
     await store.init();
     await first?.();
     prefs.value = await loadPrefs();
-    setMidiChannel(prefs.value.midiChannel);
     await loadLibrary();
     await rebuildLearner();
     booted.value = 'ready';
@@ -201,7 +148,6 @@ export async function boot(first?: () => Promise<void>): Promise<void> {
 /** Reloads everything from storage: after a backup is imported or the data is wiped. */
 export async function reloadAll(): Promise<void> {
   prefs.value = await loadPrefs();
-  setMidiChannel(prefs.value.midiChannel);
   await loadLibrary();
   await rebuildLearner();
   docsVersion.value += 1;
@@ -223,9 +169,10 @@ export function sittingMinutes(): number {
   return runLength(readRun(), now().getTime()) / 60_000;
 }
 
-/** True once this sitting has lasted about 25 minutes: time to suggest stopping on a success. */
+/** True once this sitting has lasted about 25 minutes, or as long as the learner has set: time to suggest stopping on a success. */
 export function sittingIsLong(): boolean {
-  return runIsLong(readRun(), now().getTime());
+  const { stopAfter } = prefs.value;
+  return stopAfter > 0 && runIsLong(readRun(), now().getTime(), stopAfter * 60_000);
 }
 
 /** Writes one event to the practice log and updates the learner model. */
@@ -248,14 +195,17 @@ export function recordAttempt(data: Omit<AttemptData, 'day'>): Promise<void> {
 }
 
 export async function savePrefs(patch: Partial<Prefs>): Promise<void> {
-  prefs.value = { ...prefs.value, ...patch };
-  if (patch.midiChannel !== undefined) setMidiChannel(prefs.value.midiChannel);
+  const before = prefs.value;
+  prefs.value = usable({ ...before, ...patch });
   const keys = Object.keys(patch);
   const at = now().getTime();
   if (keys.some((key) => !isDeviceKey(key)))
-    await store.putDoc('settings', 'prefs', pickPrefs(prefs.value, false), at);
+    await store.putDoc('settings', 'prefs', partOf(prefs.value, false), at);
   if (keys.some(isDeviceKey))
-    await store.putDoc('device', store.deviceId, pickPrefs(prefs.value, true), at);
+    await store.putDoc('device', store.deviceId, partOf(prefs.value, true), at);
+  // When a review falls due is worked out from the record by these two, so it is worked out again.
+  if (prefs.value.recall !== before.recall || prefs.value.longestWait !== before.longestWait)
+    await rebuildLearner();
 }
 
 /** Keeps a new measurement of how late one kind of input runs on this device. */
@@ -362,12 +312,11 @@ export async function adoptDeviceSettings(from: string): Promise<void> {
     await store.putDoc(
       'device',
       store.deviceId,
-      pickPrefs({ ...DEFAULT_PREFS, ...theirs }, true),
+      partOf({ ...DEFAULT_PREFS, ...theirs }, true),
       now().getTime(),
     );
   await store.db.meta.put({ key: DEVICE_OFFER_KEY, value: 'used' });
   prefs.value = await loadPrefs();
-  setMidiChannel(prefs.value.midiChannel);
   docsVersion.value += 1;
 }
 

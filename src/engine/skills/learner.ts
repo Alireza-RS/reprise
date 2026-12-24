@@ -7,12 +7,8 @@
 // logs can be merged and replayed with no special cases.
 
 import type { EventRecord } from '../../store/db';
-import {
-  DAY_ROLLOVER_HOUR,
-  learnerDay,
-  type CardState,
-  type Scheduler,
-} from '../schedule/scheduler';
+import { rules } from '../rules';
+import { learnerDay, type CardState, type Scheduler } from '../schedule/scheduler';
 import { BKT_DEFAULT, BKT_PRIOR, KNOWN_THRESHOLD, bktUpdate, type BktParams } from './bkt';
 import type { AttemptData, ExplainData, LessonData, SessionData } from './types';
 
@@ -220,9 +216,9 @@ export class Learner {
    */
   nextReviewAt(now: Date): Date | null {
     const today = learnerDay(now);
-    // Four in the morning after `now`: the start of the next learner day.
+    // Four in the morning after `now`, or the hour the learner has set: the start of the next learner day.
     const nextDay = new Date(now.getTime());
-    nextDay.setHours(DAY_ROLLOVER_HOUR, 0, 0, 0);
+    nextDay.setHours(rules().dayStartsAt, 0, 0, 0);
     while (nextDay.getTime() <= now.getTime()) nextDay.setDate(nextDay.getDate() + 1);
     let best: number | null = null;
     for (const s of this.skills.values()) {

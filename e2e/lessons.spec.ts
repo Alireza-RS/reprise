@@ -12,6 +12,7 @@ import {
   readLesson,
   storedEvents,
   travelDays,
+  wear,
 } from './helpers';
 
 /** Puts an ear at the speakers. Call before the page loads. */
@@ -397,8 +398,7 @@ test('no lesson is wider than the screen, on a phone and on a computer, in both 
     ['folio', 1280],
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('./');
-    await page.evaluate((id) => localStorage.setItem('reprise.look', id), look);
+    await wear(page, look);
     for (const lesson of LESSONS) {
       await page.goto(`./#/why/${lesson.id}`);
       await page.getByTestId('show-whole').click();

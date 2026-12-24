@@ -69,13 +69,19 @@ about slow start-ups. `e2e-obsidian/measure.ts` is how ours were taken.
 
 The icon opens the app in a tab. In the app's settings it can be told to use a
 window of its own instead, and there is a command for each, so either can have
-a keyboard shortcut.
+a keyboard shortcut. It is light or dark as Obsidian is, until you choose one
+of the two for always.
 
-**Your record is in your vault**, in a folder called `Reprise`: the whole
-record in `reprise-record.json`, a copy a day in `history/`, and your
-recordings. Removing the plugin leaves the folder where it is. To bring over
-what you practised on the web page, save a backup file there and bring it in
-with "merge" in the plugin's settings.
+**Your record is in your vault**, in a folder you choose. It is called
+`Reprise` until you do. In the app's settings, under "Your record", pick
+another folder or type a new one: the app says what it will do, moves
+everything there, and only then empties the old folder. A folder that holds a
+record already is joined with this one. You can also rename or move the folder
+in Obsidian's list of files, or with another program, and the app follows. In
+it are the whole record in `reprise-record.json`, a copy a day in `history/`,
+and your recordings. Removing the plugin leaves the folder where it is. To
+bring over what you practised on the web page, save a backup file there and
+bring it in with "merge" in the plugin's settings.
 
 ## Your own web copy
 
@@ -145,7 +151,7 @@ Edge, in a folder the learner chooses once:
 - `reprise-record.json`, the whole record, rewritten a moment after every
   piece of practice;
 - `history/`, one copy a day of the record as it stood before that day's
-  first save, fourteen kept;
+  first save, the last fourteen, or as many as the settings say;
 - `recordings/`, one file per recording and a list of them.
 
 What the folder holds is always read and merged in before anything is
@@ -155,18 +161,19 @@ app choosing the same folder again brings everything back. A record file that
 cannot be read is copied aside before a new one is written, and the newest
 readable daily copy is used in its place. Firefox and Safari cannot write to a
 folder; there the record leaves the browser only as a backup file saved by
-hand. The code is in `src/store/vault.ts` (the rules), `src/app/vault.ts`
-(when to save, and the browser's folder) and `src/obsidian/folder.ts` (the
-vault's).
+hand. The code is in `src/store/vault.ts` (the rules), `src/store/move.ts`
+(changing the folder), `src/app/vault.ts` (when to save, and the browser's
+folder) and `src/obsidian/folder.ts` (the vault's).
 
 ## How it is published
 
 Every push to `main` is type-checked, unit-tested, built, and tested in a
 browser against that build. The plugin is built and tested inside the real
-Obsidian. Only if all of that passes are the web files published. A last check then opens the published address in a real browser,
-makes sure it serves the commit that was just tested, and reopens the app
-with the network switched off. The address is whatever GitHub gives the
-repository the workflow runs in, so a fork publishes and checks its own.
+Obsidian. Only if all of that passes are the web files published. A last
+check then opens the published address in a real browser, makes sure it serves
+the commit that was just tested, and reopens the app with the network switched
+off. The address is whatever GitHub gives the repository the workflow runs in,
+so a fork publishes and checks its own.
 
 The list under Deployments is tidied after each publish by
 `scripts/tidy-deployments.ts`. Until Version 1 is released the list holds one
@@ -175,13 +182,30 @@ released version, plus the build in progress when there is one. The version in
 `package.json` decides which case applies: 1.0.0 or later with nothing after
 the three numbers is a released version, so nothing has to be switched over.
 
+## The settings
+
+There are forty-two, in groups: what a session is made of, when things come
+back, how strictly time is judged, sound, the look, the keys. Each says in a
+sentence what it does. A slider also takes a typed number, and an example
+above the group shows what the change would come to before it is made: the
+session you would get now, the days between reviews, the room a note has
+around the click. Every row can be put back, and a set of your own can be kept
+as your default. What belongs to a computer and not to you, such as the
+loudness and the size of the text, stays on the device it was set on.
+
+`src/app/settings.ts` lists them and `src/app/prefs.ts` holds what they start
+from. A new one is an entry in each and the line of code that works by it, and
+a check of what it does: without that the tests do not compile.
+
 ## The look
 
 Seven looks come with the app, chosen in Settings. They form two families.
 Folio, the one the app starts with, and Nocturne, its dark sibling, are set
 like a printed page: cream paper, ink and gold, square corners, and three
 typefaces. Charcoal, Ember, Midnight, Paper and Daylight use the device's own
-typeface and rounded shapes.
+typeface and rounded shapes. The app wears one look when Obsidian, or the
+device, is light and another when it is dark; which two, and whether it follows
+at all, is the learner's choice.
 
 A look is a block of named values in `src/styles/base.css`: its colours in a
 block of its own, its typefaces and shapes in a block shared with its family.

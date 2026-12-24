@@ -6,20 +6,25 @@
 // that, saving a moment after each change, and saying plainly what state the
 // saving is in.
 //
-// Inside Obsidian there is nothing to ask: the program hands the app a folder
-// in the learner's own vault (hostFolder), and saving to it is always on.
+// Inside Obsidian there is nothing to ask: the program hands the app a place
+// in the learner's own vault (recordPlace), and saving to it is always on. Which
+// folder that is can be changed at any time, and what is saved goes with it.
 
 import { signal } from '@preact/signals';
+import { moveRecord, otherThings, type MoveReport } from '../store/move';
 import {
+  RECORD_FILE,
   Vault,
   VaultNewerError,
   folderFromHandle,
+  peekRecord,
   type DirectoryHandleLike,
   type SyncResult,
 } from '../store/vault';
+import { APP_NAME } from './brand';
 import { plural } from './format';
-import { hostFolder } from './host';
-import { now, reloadAll, store } from './state';
+import { recordPlace } from './host';
+import { now, prefs, reloadAll, store } from './state';
 
 type Permission = 'granted' | 'denied' | 'prompt';
 
@@ -136,9 +141,48 @@ function acrossTabs<T>(work: () => Promise<T>): Promise<T> {
   return locks ? locks.request(LOCK_NAME, work) : work();
 }
 
+/** What every vault here is told: the app's own clock, and how many daily copies the learner wants. */
+const vaultOptions = {
+  now: () => now().getTime(),
+  historyDays: () => prefs.peek().historyDays,
+};
+
 function use(folder: PickedFolder): void {
   handle = folder;
-  vault = new Vault(store, folderFromHandle(folder), () => now().getTime());
+  vault = new Vault(store, folderFromHandle(folder), vaultOptions);
+}
+
+/** Does something with the folder, and reads the screens afresh if that brought anything into this device. */
+async function andReload<T>(work: () => Promise<T>, brought: (done: T) => boolean): Promise<T> {
+  let broughtIn = false;
+  const stopWatching = store.subscribe((change) => {
+    if (change.reset) broughtIn = true;
+  });
+  try {
+    const done = await work();
+    if (brought(done)) broughtIn = true;
+    return done;
+  } finally {
+    stopWatching();
+    // Also when it failed later on: what came in is here.
+    if (broughtIn) await reloadAll();
+  }
+}
+
+/**
+ * The learner may move the record's folder with another program than the one
+ * the app runs in. The record is then not where it was, and is found where it
+ * is now: in a folder that holds everything this device does. A spare copy from
+ * some time ago does not, and is left alone.
+ */
+async function followByHand(current: Vault): Promise<void> {
+  const place = recordPlace();
+  if (!place || (await place.folder.has(RECORD_FILE))) return;
+  for (const other of place.withRecord()) {
+    if (!(await current.isWholeIn(other))) continue;
+    await place.use(other.name);
+    return;
+  }
 }
 
 /**
@@ -156,28 +200,23 @@ export function saveToFolder(): Promise<SyncResult | null> {
     waiting = null;
     const current = vault;
     if (!current) return null;
-    const name = current.folder.name;
     vaultBusy.value = true;
-    // Whether the save brought anything into this device, even if it failed later on:
-    // the screens then have to read the record afresh.
-    let broughtIn = false;
-    const stopWatching = store.subscribe((change) => {
-      if (change.reset) broughtIn = true;
-    });
     try {
-      const result = await acrossTabs(() => current.sync());
-      stopWatching();
-      if (broughtIn || result.recordingsBroughtIn > 0) await reloadAll();
+      const result = await acrossTabs(async () => {
+        await followByHand(current);
+        return andReload(
+          () => current.sync(),
+          (done) => done.recordingsBroughtIn > 0,
+        );
+      });
       if (vault !== current) return null; // disconnected meanwhile
       failures = 0;
       lastSync.value = result;
-      vaultStatus.value = { kind: 'on', name, checkedAt: result.savedAt };
+      vaultStatus.value = { kind: 'on', name: current.folder.name, checkedAt: result.savedAt };
       return result;
     } catch (error) {
-      stopWatching();
-      if (broughtIn) await reloadAll().catch(() => undefined);
       if (vault !== current) return null;
-      const state = await explain(error, name);
+      const state = await explain(error, current.folder.name);
       vaultStatus.value = state;
       if (state.kind === 'paused') vault = null;
       const wait = RETRY_AFTER_MS[failures];
@@ -244,10 +283,10 @@ export async function initVault(): Promise<void> {
   } catch {
     lastBackupAt.value = null;
   }
-  const given = hostFolder();
-  if (given) {
-    vault = new Vault(store, given, () => now().getTime());
-    await saveToFolder();
+  const place = recordPlace();
+  if (place) {
+    vault = new Vault(store, place.folder, vaultOptions);
+    if (await saveToFolder()) await joinFormer();
     return;
   }
   if (!folderSavingSupported()) {
@@ -280,6 +319,136 @@ export async function initVault(): Promise<void> {
   // The state turns to "on" when this first save has succeeded, not before.
   use(kept);
   await saveToFolder();
+}
+
+/**
+ * A folder the record was in before may hold one again: another device, which
+ * had not heard of the change, went on saving there. What it holds is brought
+ * over, and the folder is emptied of it as in any move.
+ */
+async function joinFormer(): Promise<void> {
+  const place = recordPlace();
+  if (!place) return;
+  for (const old of await place.former()) {
+    if (old.name === place.folder.name || !(await old.has(RECORD_FILE))) continue;
+    await inTurn(
+      () =>
+        acrossTabs(() =>
+          andReload(
+            () => moveRecord(store, old, place.folder, async () => undefined, vaultOptions),
+            () => true,
+          ),
+        ),
+      // It stays where it is, and is looked at again the next time the app opens.
+    ).catch(() => undefined);
+  }
+}
+
+/** What a folder holds that the learner thinks of keeping the record in. */
+export type FolderLook =
+  /** It cannot be used, and why. */
+  | { kind: 'problem'; text: string }
+  /** The record is in it now. */
+  | { kind: 'here' }
+  /** It is not there yet and will be made. */
+  | { kind: 'new' }
+  | { kind: 'empty' }
+  /** It holds things of the learner's own. `apart` is a folder inside it that would keep the record to itself. */
+  | { kind: 'mixed'; count: number; apart: string }
+  /** It holds a practice record already. */
+  | { kind: 'record'; events: number; lastAt: number | null }
+  | { kind: 'unreadable' };
+
+/** Looks at a folder the learner has typed or picked, and changes nothing. Resolves to its path as well, in its proper form. */
+export async function lookAt(typed: string): Promise<{ path: string; look: FolderLook }> {
+  const place = recordPlace();
+  if (!place) throw new Error('There are no folders to choose from here.');
+  const { path, problem } = place.check(typed);
+  if (problem) return { path, look: { kind: 'problem', text: problem } };
+  if (path === place.folder.name) return { path, look: { kind: 'here' } };
+  const folder = place.at(path);
+  if (!(await folder.has(''))) return { path, look: { kind: 'new' } };
+  const held = await peekRecord(folder);
+  if (held === 'newer')
+    return { path, look: { kind: 'problem', text: new VaultNewerError().message } };
+  if (held === 'unreadable') return { path, look: { kind: 'unreadable' } };
+  if (held) return { path, look: { kind: 'record', ...held } };
+  const others = (await otherThings(folder)).length;
+  return {
+    path,
+    look:
+      others > 0
+        ? { kind: 'mixed', count: others, apart: `${path}/${APP_NAME}` }
+        : { kind: 'empty' },
+  };
+}
+
+export type MoveOutcome =
+  | { ok: true; from: string; to: string; report: MoveReport }
+  /** Nothing was changed: the record is where it was. */
+  | { ok: false; message: string };
+
+/** Moves the record, and everything that belongs to it, to another folder of the vault. */
+export async function moveTo(path: string): Promise<MoveOutcome> {
+  const place = recordPlace();
+  if (!place || !vault) return { ok: false, message: 'The app has not finished starting.' };
+  return inTurn(async (): Promise<MoveOutcome> => {
+    window.clearTimeout(timer);
+    timer = undefined;
+    failures = 0;
+    vaultBusy.value = true;
+    const from = place.folder.name;
+    try {
+      const report = await acrossTabs(() =>
+        andReload(
+          () =>
+            moveRecord(store, place.at(from), place.at(path), () => place.use(path), vaultOptions),
+          (done) => done.sync.recordingsBroughtIn > 0,
+        ),
+      );
+      lastSync.value = report.sync;
+      vaultStatus.value = { kind: 'on', name: path, checkedAt: report.sync.savedAt };
+      return { ok: true, from, to: path, report };
+    } catch (error) {
+      const state = await explain(error, path);
+      return {
+        ok: false,
+        message:
+          `Nothing was moved, and your record is still in “${from}”. ${'reason' in state ? state.reason : ''}`.trim(),
+      };
+    } finally {
+      vaultBusy.value = false;
+      // A change made while the files were moving is saved in the new folder.
+      saveSoon();
+    }
+  });
+}
+
+/** In words, what a move did. */
+export function describeMove({ from, to, report }: MoveOutcome & { ok: true }): string {
+  const { sync } = report;
+  const joined = [
+    ...(sync.eventsBroughtIn > 0 ? [plural(sync.eventsBroughtIn, 'log entry', 'log entries')] : []),
+    ...(sync.docsBroughtIn > 0 ? [plural(sync.docsBroughtIn, 'stored item')] : []),
+    ...(sync.recordingsBroughtIn > 0 ? [plural(sync.recordingsBroughtIn, 'recording')] : []),
+  ];
+  const parts = [`Your record is now kept in “${to}”.`];
+  if (joined.length > 0)
+    parts.push(`The record that was there already is part of it: ${joined.join(', ')}.`);
+  if (sync.setAside)
+    parts.push(
+      `The record file that was there could not be read. It was kept, untouched, in “${to}/set-aside”.`,
+    );
+  if (report.gone) parts.push(`“${from}” was empty after that and has been removed.`);
+  else if (report.kept.length > 0)
+    parts.push(
+      `${plural(report.kept.length, 'file')} could not be taken out of “${from}”, because another program is using ${report.kept.length === 1 ? 'it' : 'them'}. The new folder holds everything, and the app tries again the next time it opens.`,
+    );
+  else if (report.others.length > 0)
+    parts.push(
+      `“${from}” still holds ${plural(report.others.length, 'other thing')}, which ${report.others.length === 1 ? 'was' : 'were'} left alone.`,
+    );
+  return parts.join(' ');
 }
 
 export type ConnectOutcome =

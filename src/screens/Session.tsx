@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { startMic } from '../audio/mic';
 import { minutesPhrase, plural, whenPhrase } from '../app/format';
 import { go, href } from '../app/router';
+import { nextSession, sessionCan } from '../app/plan';
 import {
   askForDurableStorage,
-  canRun,
   catalog,
   learner,
   now,
@@ -16,15 +16,8 @@ import {
 } from '../app/state';
 import { DrillHost } from '../drills/DrillHost';
 import { keepResult } from '../drills/keep';
-import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
-import {
-  MAX_MINUTES,
-  currentSong,
-  easyWin,
-  planSession,
-  type PlanItem,
-} from '../engine/session/planner';
+import { MAX_MINUTES, easyWin, type PlanItem } from '../engine/session/planner';
 import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
 import { weekOf } from '../engine/skills/learner';
 import type { SkillDef } from '../engine/skills/types';
@@ -48,6 +41,19 @@ interface Done {
   first: boolean;
 }
 
+/** What is said between two drills after a miss. */
+interface Note {
+  kind: Diagnosis['kind'] | 'enough';
+  message: string;
+}
+
+const NOTE_TITLE: Record<Note['kind'], string> = {
+  gap: 'Looking for the gap',
+  slip: 'A slip, most likely',
+  hint: 'A closer look',
+  enough: 'Enough of this one for today',
+};
+
 /** How far a lesson was read, in steps. */
 interface Read {
   lesson: string;
@@ -55,28 +61,15 @@ interface Read {
   of: number;
 }
 
-export const sessionCan = (def: SkillDef) => hasDrill(def.drill) && canRun(def);
-
 /** One practice session: a queue of small drills, a note when something goes wrong, and a short summary. */
 export function SessionScreen() {
-  const [plan] = useState(() => {
-    const model = learner();
-    const songId = currentSong(model, catalog.value, prefs.value.songId);
-    return planSession({
-      learner: model,
-      catalog: catalog.value,
-      now: now(),
-      minutes: prefs.value.minutes,
-      songId,
-      can: sessionCan,
-    });
-  });
+  const [plan] = useState(() => nextSession());
   const queue = useRef<PlanItem[]>([...plan.items]);
   const [position, setPosition] = useState(0);
   const [phase, setPhase] = useState<'run' | 'note' | 'pause' | 'summary'>(
     plan.items.length > 0 ? 'run' : 'summary',
   );
-  const [note, setNote] = useState<Diagnosis | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const done = useRef<Done[]>([]);
   const read = useRef<Read[]>([]);
   /** The try being written into the log. */
@@ -88,6 +81,8 @@ export function SessionScreen() {
   const saved = useRef(false);
   const endedOnWin = useRef(false);
   const lessonsShown = useRef(new Set<string>());
+  /** Skills that went wrong twice running and were looked into from underneath. */
+  const lookedInto = useRef(new Set<string>());
   const stopOffered = useRef(false);
 
   useEffect(() => {
@@ -128,7 +123,7 @@ export function SessionScreen() {
     }
     if (next >= queue.current.length) {
       const last = done.current[done.current.length - 1];
-      if (last && !last.correct && !endedOnWin.current) {
+      if (last && !last.correct && !endedOnWin.current && prefs.value.endOnWin) {
         // End on a success: one thing the learner knows well.
         endedOnWin.current = true;
         const win = easyWin(
@@ -177,15 +172,31 @@ export function SessionScreen() {
     }
     if (!result.correct) {
       const model = learner();
+      const lessonsWanted = prefs.value.lessonSeconds > 0;
       const diagnosis = diagnose(def.id, model, catalog.value);
       const ahead = queue.current.slice(position + 1);
       const retry: PlanItem = { skill: def.id, reason: 'retry', practice: true, fresh: false };
+      if (diagnosis?.kind === 'gap' && lookedInto.current.has(def.id)) {
+        // What it rests on has been gone over, and it went wrong again: enough of it for this session.
+        queue.current = queue.current.filter((i, n) => n <= position || i.skill !== def.id);
+        setNote({
+          kind: 'enough',
+          message:
+            'You have been over what it rests on, and it is not there yet. That is fine. It comes round again another day, and the sleep in between does part of the work.',
+        });
+        setPhase('note');
+        return;
+      }
       if (diagnosis?.kind === 'gap') {
         // Look underneath: the weakest things this rests on, then its lesson, then the skill again.
+        lookedInto.current.add(def.id);
         const inserts: PlanItem[] = [];
         for (const id of diagnosis.probes) {
           const probe = catalog.value.get(id);
           if (!probe || !sessionCan(probe)) continue;
+          // A lesson nobody has read yet cannot be asked about cold.
+          const inShort = !model.introduced(id) && id.startsWith('theory.');
+          if (inShort && !lessonsWanted) continue;
           // A probe that was coming later anyway is brought forward instead of being asked twice.
           const coming = queue.current.findIndex((i, n) => n > position && i.skill === id);
           if (coming >= 0) inserts.push(queue.current.splice(coming, 1)[0]!);
@@ -195,13 +206,15 @@ export function SessionScreen() {
               reason: 'retry',
               practice: false,
               fresh: false,
-              // A lesson nobody has read yet cannot be asked about cold.
-              inShort: !model.introduced(id) && id.startsWith('theory.'),
+              inShort,
             });
         }
         const lesson = `theory.${diagnosis.reteach}`;
+        const lessonDef = catalog.value.get(lesson);
         if (
-          catalog.value.get(lesson) &&
+          lessonsWanted &&
+          lessonDef &&
+          sessionCan(lessonDef) &&
           !lessonsShown.current.has(lesson) &&
           !inserts.some((i) => i.skill === lesson)
         ) {
@@ -225,7 +238,8 @@ export function SessionScreen() {
         return;
       }
     }
-    // After about 25 minutes in one sitting, a right answer is the moment to suggest stopping. Offered once.
+    // After about 25 minutes in one sitting (or what the learner has set), a right answer is the moment
+    // to suggest stopping. Offered once.
     if (
       result.correct &&
       !stopOffered.current &&
@@ -295,13 +309,7 @@ export function SessionScreen() {
         </div>
       ) : phase === 'note' && note ? (
         <div class="card" data-testid="diagnosis" data-kind={note.kind}>
-          <h2>
-            {note.kind === 'gap'
-              ? 'Looking for the gap'
-              : note.kind === 'slip'
-                ? 'A slip, most likely'
-                : 'A closer look'}
-          </h2>
+          <h2>{NOTE_TITLE[note.kind]}</h2>
           <p>{note.message}</p>
           <button
             type="button"

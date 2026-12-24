@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { APP_NAME, APP_VERSION, BUILD_COMMIT, BUILD_TIME, SOURCE_URL } from '../app/brand';
 import { HOST } from '../app/host';
+import { prefs } from '../app/state';
 import { href } from '../app/router';
 import { ALL_PLACES } from '../screens/Roadmap';
 import { isBuilt, registerScreen } from '../screens/registry';
@@ -120,8 +121,8 @@ function AboutScreen() {
           </li>
           <li>
             <strong>When will you forget it?</strong> A forgetting curve for each skill sets its
-            next review, timed for when your chance of recalling it has fallen to about 97 in 100.{' '}
-            <a href={href('why/spacing')}>Why reviews are spaced</a>.
+            next review, timed for when your chance of recalling it has fallen to about{' '}
+            {prefs.value.recall} in 100. <a href={href('why/spacing')}>Why reviews are spaced</a>.
           </li>
         </ul>
         <p>
@@ -162,8 +163,8 @@ function AboutScreen() {
               <>
                 Your practice record, your songs and your recordings are files in your own vault,
                 with a working copy in Obsidian’s storage on this device.{' '}
-                <a href={href('settings')}>Settings</a> says where they are and when they were last
-                written. If your vault is copied to another device, they go with it.
+                <a href={href('settings/record')}>Settings</a> says where they are and when they
+                were last written. If your vault is copied to another device, they go with it.
               </>
             ) : (
               <>
@@ -171,8 +172,8 @@ function AboutScreen() {
                 device, and a browser can empty that storage. So in Chrome and Edge the app can also
                 write the record to a folder you choose on your own disk, and read it back from
                 there; other browsers can only save it as a backup file. Both are in{' '}
-                <a href={href('settings')}>Settings</a>. A second device keeps its own record, and
-                the backup file carries one across.
+                <a href={href('settings/record')}>Settings</a>. A second device keeps its own
+                record, and the backup file carries one across.
               </>
             )}{' '}
             Where a feature asks an outside service a question, such as a search for a song, the

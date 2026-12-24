@@ -16,7 +16,11 @@ import {
 } from '../e2e/helpers';
 import { lessonById } from '../src/content/lessons';
 import { patternTimeline } from '../src/engine/time/timeline';
+import { GROUPS } from '../src/app/settings';
 import { expect, test, VAULT_DATABASE } from './obsidian';
+
+/** The settings page, once for each of its groups. */
+const SETTINGS = GROUPS.map(({ id }) => `settings/${id}`);
 
 /** What the browser works out for an element from every style that reaches it. */
 function stylesOf(page: Page, selectors: string[]): Promise<Record<string, string>> {
@@ -272,12 +276,66 @@ test('the looks work inside a tab, typefaces included, and the choice is still t
   });
   for (const family of ['Cormorant Garamond', 'DM Mono']) expect(faces.join()).toContain(family);
 
-  await obsidian.show('settings');
-  await page.getByTestId('look-midnight').click();
-  await expect(box).toHaveAttribute('data-theme', 'midnight');
+  await obsidian.show('settings/look');
+  await page.getByTestId('look-paper').click();
+  await expect(box).toHaveAttribute('data-theme', 'paper');
   await obsidian.closeTabs();
   await obsidian.openApp();
-  await expect(box).toHaveAttribute('data-theme', 'midnight');
+  await expect(box).toHaveAttribute('data-theme', 'paper');
+});
+
+test('the app goes light and dark with Obsidian, at once and wherever it is shown, until its owner says otherwise', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  const app = page.getByTestId('reprise-app');
+  await obsidian.turn('dark');
+  // The very first picture of the app has the right look: nothing has to be loaded for that.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    (window as unknown as { seen: Set<string> }).seen = seen;
+    const look = () => {
+      const root = document
+        .querySelector('.reprise-view > div')
+        ?.shadowRoot?.querySelector<HTMLElement>('.reprise-app');
+      if (root) seen.add(root.dataset.theme ?? 'none');
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await obsidian.openApp();
+  await expect(app).toHaveCSS('background-color', 'rgb(26, 18, 8)');
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(
+    ['nocturne'],
+  );
+
+  await obsidian.turn('light');
+  await expect(app).toHaveAttribute('data-theme', 'folio');
+  await expect(app).toHaveCSS('background-color', 'rgb(245, 240, 232)');
+
+  // Another look for the dark: it is worn when Obsidian is dark, and only then.
+  await obsidian.show('settings/look');
+  await page.getByTestId('look-ember').click();
+  await expect(app).toHaveAttribute('data-theme', 'folio');
+  await obsidian.turn('dark');
+  await expect(app).toHaveAttribute('data-theme', 'ember');
+  // Always light, whatever Obsidian does.
+  await page.getByTestId('lookMode-light').click();
+  await expect(app).toHaveAttribute('data-theme', 'folio');
+  await obsidian.turn('light');
+  await obsidian.turn('dark');
+  await page.waitForTimeout(300);
+  await expect(app).toHaveAttribute('data-theme', 'folio');
+  await page.getByTestId('lookMode-follow').click();
+  await expect(app).toHaveAttribute('data-theme', 'ember');
+
+  // In a window of its own as well.
+  const opened = page.context().waitForEvent('page');
+  await obsidian.command('workspace:move-to-new-window');
+  const own = (await opened).getByTestId('reprise-app');
+  await expect(own).toHaveAttribute('data-theme', 'ember');
+  await obsidian.turn('light');
+  await expect(own).toHaveAttribute('data-theme', 'folio');
 });
 
 test('in a window of its own the app draws, answers keys, and times taps by the right clock', async ({
@@ -286,7 +344,7 @@ test('in a window of its own the app draws, answers keys, and times taps by the 
   test.setTimeout(120_000);
   const { page } = obsidian;
   await obsidian.openApp();
-  await obsidian.show('settings');
+  await obsidian.show('settings/app');
   await page.getByTestId('opens-in-window').check();
   await expect.poll(() => obsidian.read('.obsidian/plugins/reprise/data.json')).toContain('window');
   await obsidian.closeTabs();
@@ -445,7 +503,7 @@ test('every screen opens in a tab, every link leads somewhere, and nothing is wi
   await obsidian.openApp();
   const seen = new Set<string>();
   const wide: string[] = [];
-  let frontier = ['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'settings', 'setup'];
+  let frontier = ['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'setup', ...SETTINGS];
   for (let depth = 0; depth < 3; depth += 1) {
     const next: string[] = [];
     for (const path of frontier) {
@@ -489,14 +547,14 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
   await obsidian.command('reprise:open');
   await expect(page.getByTestId('home')).toBeVisible();
   // There is one place for it on a phone, so there is nothing to choose.
-  await obsidian.show('settings');
+  await obsidian.show('settings/app');
   await expect(page.getByTestId('settings')).toBeVisible();
   await expect(page.getByTestId('opening-card')).toHaveCount(0);
 
   for (const path of [
     '',
     'roadmap',
-    'settings',
+    ...SETTINGS,
     'practise/keys.treble.60',
     'about',
     'why',

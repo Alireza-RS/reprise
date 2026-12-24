@@ -171,15 +171,36 @@ export async function installRoom(page: Page, options: RoomOptions = {}): Promis
         }
         blocks = [];
       };
-      /** The starts of the short bursts in what was recorded, with the pitch of each. */
-      w.__recordedClicks = () => {
-        const ctx = contexts[0]!;
-        const rate = ctx.sampleRate;
-        if (blocks.length === 0) return [];
+      /** What was recorded, in one piece. */
+      const recorded = () => {
+        const rate = contexts[0]!.sampleRate;
+        if (blocks.length === 0) return { rate, first: 0, all: new Float32Array(0) };
         const first = blocks[0]!.frame;
         const last = blocks[blocks.length - 1]!;
         const all = new Float32Array(last.frame + last.samples.length - first);
         for (const block of blocks) all.set(block.samples, block.frame - first);
+        return { rate, first, all };
+      };
+      /** How loud the recording gets, and how strong it is at each of the pitches asked for. */
+      w.__recordedSound = (pitches: number[]) => {
+        const { rate, all } = recorded();
+        let peak = 0;
+        for (const x of all) peak = Math.max(peak, Math.abs(x));
+        const levels = pitches.map((hz) => {
+          let [re, im] = [0, 0];
+          for (let i = 0; i < all.length; i += 1) {
+            // Faded in and out, so that what is cut off at the ends does not smear over other pitches.
+            const x = all[i]! * (1 - Math.cos((2 * Math.PI * i) / all.length));
+            re += x * Math.cos((2 * Math.PI * hz * i) / rate);
+            im += x * Math.sin((2 * Math.PI * hz * i) / rate);
+          }
+          return (2 * Math.hypot(re, im)) / Math.max(1, all.length);
+        });
+        return { peak, levels };
+      };
+      /** The starts of the short bursts in what was recorded, with the pitch of each. */
+      w.__recordedClicks = () => {
+        const { rate, first, all } = recorded();
         const starts: number[] = [];
         let lastLoud = -Infinity;
         for (let i = 0; i < all.length; i += 1) {
@@ -230,5 +251,21 @@ export function recordStart(page: Page): Promise<void> {
 export function recordedClicks(page: Page): Promise<RecordedClick[]> {
   return page.evaluate(() =>
     (window as unknown as { __recordedClicks: () => RecordedClick[] }).__recordedClicks(),
+  );
+}
+
+/** How loud the recording gets, from 0 to 1, and how strong it is at each of the given pitches in hertz. */
+export function recordedSound(
+  page: Page,
+  pitches: readonly number[] = [],
+): Promise<{ peak: number; levels: number[] }> {
+  return page.evaluate(
+    (p) =>
+      (
+        window as unknown as {
+          __recordedSound: (p: readonly number[]) => { peak: number; levels: number[] };
+        }
+      ).__recordedSound(p),
+    pitches,
   );
 }

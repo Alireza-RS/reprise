@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { prefs, saveTiming } from '../../app/state';
 import { feedbackSound, playSequence, type Sequence } from '../../audio/engine';
-import { micState } from '../../audio/mic';
+import { micState, startMic } from '../../audio/mic';
 import { RHYTHM_SETS, rhythmAbc } from '../../content/rhythms';
 import { Outcome } from '../../drills/common';
 import type { DrillProps, DrillResult } from '../../drills/types';
@@ -9,7 +9,7 @@ import { calKind, tapAlong, type CalKind } from '../../engine/time/calibrate';
 import { patternTimeline } from '../../engine/time/timeline';
 import { Notation } from '../../ui/Notation';
 import { TapPad } from '../../ui/TapPad';
-import { BeatLights, KIND_WORDS, RunReport } from './parts';
+import { BeatLights, countInWords, KIND_WORDS, RunReport } from './parts';
 import { EMPTY_TIMELINE, useCurrentOnset, useTimedRun, type RunOutcome } from './run';
 
 /** The pattern each set showed last, so that the same one does not come twice running. */
@@ -85,6 +85,8 @@ export function TapRhythm({ def, fresh, onDone }: DrillProps) {
   const current = useCurrentOnset(run, timeline ?? EMPTY_TIMELINE);
   useEffect(() => {
     startButton.current?.focus();
+    // Claps can only count when somebody listens for them.
+    if (prefs.value.micTaps) void startMic();
     return () => player.current?.stop();
   }, []);
 
@@ -131,10 +133,10 @@ export function TapRhythm({ def, fresh, onDone }: DrillProps) {
       </p>
       {fresh && !finished && (
         <p class="small left" data-testid="tap-how">
-          How it goes: first you hear one bar of clicks. That is the count-in, and it gives you the
-          speed. The clicks then carry on and you tap the rhythm written here. Every note is tapped
-          once, at its start. A longer note is still one tap, followed by waiting while the count
-          goes on.
+          How it goes: first you hear {countInWords()} of clicks. That is the count-in, and it gives
+          you the speed. {prefs.value.clickThrough ? 'The clicks then carry on' : 'Then they stop'}{' '}
+          and you tap the rhythm written here. Every note is tapped once, at its start. A longer
+          note is still one tap, followed by waiting while the count goes on.
         </p>
       )}
       <div style={{ width: '100%' }}>

@@ -59,12 +59,20 @@ class PretendVault implements Files {
   async remove(path: string): Promise<void> {
     if (!this.files.delete(path)) throw new Error(`ENOENT: no such file '${path}'`);
   }
+  /** Like the real one, it refuses any folder unless it may take along what is in it. */
+  async rmdir(path: string, recursive: boolean): Promise<void> {
+    if (!this.folders.has(path)) throw new Error(`ENOENT: no such folder '${path}'`);
+    if (!recursive) throw new Error(`EPERM: '${path}'`);
+    const under = (name: string) => name === path || name.startsWith(`${path}/`);
+    for (const name of [...this.files.keys()].filter(under)) this.files.delete(name);
+    for (const name of [...this.folders].filter(under)) this.folders.delete(name);
+  }
 }
 
 describe('a folder of the vault', () => {
   it('makes its folders when something is first written, and not before', async () => {
     const vault = new PretendVault();
-    const folder = folderInVault(vault, 'Reprise');
+    const folder = folderInVault(vault, () => 'Reprise');
     expect(await folder.readText(RECORD_FILE)).toBeNull();
     expect(await folder.readBlob('recordings/a.webm')).toBeNull();
     expect(await folder.list('history')).toEqual([]);
@@ -83,7 +91,7 @@ describe('a folder of the vault', () => {
 
   it('keeps text and recordings exactly, and lists names without their folder', async () => {
     const vault = new PretendVault();
-    const folder = folderInVault(vault, 'Reprise');
+    const folder = folderInVault(vault, () => 'Reprise');
     await folder.write('b.json', 'mélodie ♪');
     await folder.write('recordings/two.webm', new Blob([new Uint8Array([0, 255, 128, 10])]));
     await folder.write('recordings/one.webm', new Blob([new Uint8Array([7])]));
@@ -99,7 +107,7 @@ describe('a folder of the vault', () => {
 
   it('is content when another program makes the same folder first, and says so when it cannot be made', async () => {
     const vault = new PretendVault();
-    const folder = folderInVault(vault, 'Reprise');
+    const folder = folderInVault(vault, () => 'Reprise');
     vault.beforeMkdir = (path) => void vault.folders.add(path);
     await folder.write('a.json', '1');
     expect(vault.files.get('Reprise/a.json')).toBe('1');
@@ -108,11 +116,54 @@ describe('a folder of the vault', () => {
     full.beforeMkdir = () => {
       throw new Error('ENOSPC: no space left');
     };
-    await expect(folderInVault(full, 'Reprise').write('a.json', '1')).rejects.toThrow('ENOSPC');
+    await expect(folderInVault(full, () => 'Reprise').write('a.json', '1')).rejects.toThrow(
+      'ENOSPC',
+    );
+  });
+
+  it('goes on under its new name when the folder is renamed while the app is using it', async () => {
+    const vault = new PretendVault();
+    let name = 'Reprise';
+    const folder = folderInVault(vault, () => name);
+    await folder.write('a.json', '1');
+    name = 'Music/Practice';
+    expect(folder.name).toBe('Music/Practice');
+    expect(await folder.readText('a.json')).toBeNull();
+    await folder.write('a.json', '2');
+    expect(Object.fromEntries(vault.files)).toEqual({
+      'Reprise/a.json': '1',
+      'Music/Practice/a.json': '2',
+    });
+  });
+
+  it('can be looked through, and is removed only when it is empty', async () => {
+    const vault = new PretendVault();
+    const folder = folderInVault(vault, () => 'Reprise');
+    expect(await folder.has('')).toBe(false);
+    expect(await folder.folders('')).toEqual([]);
+    // What is not there does not have to be removed.
+    expect(await folder.removeIfEmpty('')).toBe(true);
+    await folder.write('set-aside/2026/a.json', '1');
+    expect(await folder.has('')).toBe(true);
+    expect(await folder.has('set-aside/2026/a.json')).toBe(true);
+    expect(await folder.has('set-aside/2026/b.json')).toBe(false);
+    expect(await folder.folders('')).toEqual(['set-aside']);
+    expect(await folder.folders('set-aside')).toEqual(['2026']);
+
+    // A file anywhere inside keeps every folder above it.
+    expect(await folder.removeIfEmpty('set-aside/2026')).toBe(false);
+    expect(await folder.removeIfEmpty('set-aside')).toBe(false);
+    expect(vault.files.size).toBe(1);
+    await folder.remove('set-aside/2026/a.json');
+    expect(await folder.removeIfEmpty('')).toBe(false);
+    expect(await folder.removeIfEmpty('set-aside/2026')).toBe(true);
+    expect(await folder.removeIfEmpty('set-aside')).toBe(true);
+    expect(await folder.removeIfEmpty('')).toBe(true);
+    expect([...vault.folders]).toEqual([]);
   });
 
   it('has a note for whoever finds it that names every kind of file in it', () => {
-    const { note } = folderInVault(new PretendVault(), 'Reprise');
+    const { note } = folderInVault(new PretendVault(), () => 'Reprise');
     for (const name of [RECORD_FILE, 'history', 'recordings', 'set-aside', 'backups'])
       expect(note).toContain(`\n${name}\n`);
     // It is written beside the record under its own name, so it does not list itself.
