@@ -1626,3 +1626,132 @@ changes what the app asks, says or keeps.
 - The fitted waits on a real memory. It takes a hundred answers on later days before
   they begin to move, which is some weeks of practice.
 - Guitar notes have no rules of their own yet.
+
+## The taste lab: what a record sounds like, and what the liked ones share (24 December 2026)
+
+The Listening lab can now listen along while a record plays. It takes out the crackle
+and counts how fast the beat goes, how many notes begin in a second, how bright the
+sound is, how far it goes from soft to loud, whether the notes between two beats are
+swung, and which key it is most likely in: once for the first fifteen seconds and once
+for the whole song. It can do that for a whole side by itself, or from a sound file. The
+taste lab sets the liked songs beside the others in each of these things, holds every
+difference against luck, and tries whether a small model can foretell a verdict on a
+record it has not seen. The year in which a song came out can be asked of MusicBrainz.
+
+What the plan asks for here: the likes follow the record far more than the singer, so a
+finding must not be one odd record in disguise; the lazy guess "always liked" stands
+beside every score; and fifteen seconds are tried against the whole song.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 1,351 pass, in each of four time zones |
+| Browser tests of the web page | all 216 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 45 pass in each |
+
+**Measured on made-up records**
+
+480 records were thrown together from dice: tempo, key, drums, chords, a voice or none,
+the hiss and the crackle of an old pressing, half of them through a room and a small
+microphone. Everything about each of them is known. The app heard fifteen seconds.
+
+| What was looked at | Result |
+| --- | --- |
+| Tempo | right in 376 of 480; counted at half or double the speed in 90; wrong in 14 |
+| How exact the tempo is, where it is right | off by 0.01 beats in a hundred in the middle case, by 0.2 at worst |
+| Key | right in 371 of 480; one step beside it in 104; wrong in 5 |
+| Key, where the app says that it is sure (335 records) | right in 303 |
+| Key, where it says "perhaps" (145 records) | right in 68 |
+| Beginnings a second, set against the truth | goes with it closely (correlation 0.83), 4 in 100 too few in the middle case |
+| Swung or straight | named in 246, right in 227 of them; where the tempo was right as well, in 168 of 171 |
+| Crackle | counted 3.97 beginnings a second with it, 3.20 with it taken out, where 2.93 were true |
+| Time it takes | about one second for a minute of sound |
+
+**Measured on made-up listeners**
+
+Shelves of 42 to 96 songs on 3 to 40 records, where songs of one record resemble each
+other as they do on real ones, and somebody whose taste is known.
+
+| What was looked at | Result |
+| --- | --- |
+| Somebody who throws a coin: how often one thing taken alone is called unusual at the level of 5 in 100 | 0 to 8 times in 100, also where whole records are liked or not |
+| The same with a test that takes every song for a witness of its own | up to 65 times in 100. This is why the app does not do it so |
+| Somebody with a real taste for one thing | found in 65 to 100 of 100, depending on the shelf |
+| 450 coin-throwers: how often the model claims to beat the lazy guess | never. "It leans the right way" in 7 to 9 of 100 |
+| Somebody who judges by the record alone, with single songs hidden from the model | the model puts 65 of 100 pairs in the right order, and has only recognised the record |
+| The same, with whole records hidden | 47 of 100, which is what a coin does |
+
+**What the new tests do**
+
+1. *The ear* (`tests/sound.test.ts`). Records of which all is known; the same record
+   louder, softer, in other pieces, at other rates, with crackle, with the rumble of a
+   turntable; a metronome from 45 to 160; two tones whose balance point is known; noise
+   and silence, of which nothing may be claimed.
+2. *One song after another on a side* (`tests/side.test.ts`, `tests/tape.test.ts`). Six
+   songs through hiss, crackle, slow endings, a pause in the middle of a song, a
+   microphone that gives nothing when it is quiet, and the wrong number of songs.
+3. *Luck, the comparison and the model* (`tests/taste.test.ts`). Against numbers that
+   can be worked out by hand (the lady who tasted tea, coins, six cards), and against
+   the made-up listeners.
+4. *In the browser* (`e2e/listening.spec.ts`, `e2e/taste.spec.ts`). A side of three songs
+   is heard, cut and measured. One song is judged with the app listening along, and none
+   of its numbers can be seen before the verdict. A song is heard in real time through
+   the air of a pretend room. A sound file is measured. Findings wait until the unheard
+   songs of a list are judged. The years are asked for one at a time, never more than one
+   question a second, with the title and the singer and nothing else.
+5. *Inside Obsidian* (`e2e-obsidian/listening.spec.ts`). The verdict and the numbers lie
+   in the vault. The sound does not, not even when its owner has asked for it to be kept.
+6. *The lessons* (`tests/lessons.test.ts`). "What fifteen seconds can tell" and "How luck
+   makes a pattern": every number in their words is worked out again.
+
+**Faults found on the way**
+
+- *With some microphones the app's clock ran slow,* by three seconds in twenty minutes.
+  A second was cut into a hundred slices of a whole number of samples, and 44,100 cannot
+  be. On a long side the songs would have been cut in the wrong places. It came to light
+  when a made-up piece for a lesson at 96 beats a minute was counted as 96.2.
+- *A slow metronome was counted twice as fast.* Where every other return of the beat is
+  missing altogether, what was found is half of a beat, and is now passed over.
+- *The rumble of a turntable counted as loudness,* so a record would have seemed more
+  even than it is. Loudness is now added up from what lies above the rumble.
+- *Songs of one record were taken for independent witnesses* in the first version of the
+  comparison. With whole records liked or not it called two thirds of all findings
+  unusual where there was nothing to find.
+- *The song's page stood too close together:* questions touched the buttons above them.
+- *In a test, not in the app:* the pretend record player started the record late on a busy
+  machine, and the app heard the wait as silence at the beginning of the side. The player
+  now holds the needle until the record is ready.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* The measurements are part
+   of each listening, and the years are entries of their own, so both are in the record
+   and come back with it. The sound of an opening is kept only for somebody who asks for
+   it, on that device alone: in no backup, in no folder, and gone with one press. What the
+   taste lab finds is not stored. It is worked out each time from the verdicts.
+2. *How does the learner's own material get in, and get corrected?* Songs come from a
+   list or are typed in, with the name of their record. A song can be heard again, and
+   the later measurement counts. The first verdict stands.
+3. *Does every colour come from the list, and does every state have a sign other than
+   colour?* All colours do. A liked song is a dot and one not liked a cross. What a
+   finding is worth stands beside it as a word. Every picture can be read as a list.
+
+**Checked that the tests can fail**
+
+About 350 small faults were put at random places of the new code, one at a time. Most
+were noticed at once. The others were looked at one by one: many change nothing, such as
+a limit moved by one. For the rest about 20 tests are new or sharper, and the faults put
+in once more are noticed now. Writing them brought two of the faults above to light.
+
+**Not proven here**
+
+- A real record. Everything above was heard from made-up ones, which are simpler than
+  music: nobody drags the beat, and the chords come from one key.
+- A real microphone in a real room, and how far a laptop's own noise reduction gets in
+  the way.
+- What MusicBrainz answers. The questions follow its documentation, and no test may ask
+  the real site. Whether it lets a web page read its answer is asked with every build.
+- Whether anybody's taste lies in these six things at all. The page says so when it finds
+  nothing.

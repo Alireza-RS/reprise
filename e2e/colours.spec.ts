@@ -493,6 +493,7 @@ test('the gear leads to the settings from every page, and a link there works a s
       'about',
       'time',
       'listen',
+      'taste',
       'why',
       'why/octave',
       'practise/keys.treble.60',

@@ -108,6 +108,12 @@ export interface Prefs {
   /** Tuning reference: the frequency of the A above middle C. */
   a4: number;
 
+  // Listening to records
+  /** The microphone listens along while a record is being judged, and measures it. */
+  listenAlong: boolean;
+  /** Keep the opening of each record it has listened to, on this device alone. What was measured is always kept. */
+  keepClips: boolean;
+
   // Look
   /** Light or dark: as the host is, or always the one. The button in the corner of every page changes it too. */
   scheme: 'follow' | 'light' | 'dark';
@@ -157,8 +163,8 @@ export interface Prefs {
   timing: Record<string, TimingCal>;
   /** Until when sessions on this device ask for no singing, because somebody could not sing where they were (the app's clock, in ms). */
   quietUntil: number;
-  /** Keep the sound clip when measuring a record (off by default; measurements are always kept). */
-  keepClips: boolean;
+  /** Show the taste lab's findings although songs are still waiting for a verdict. */
+  seeTaste: boolean;
 }
 
 export const DEFAULT_PREFS: Readonly<Prefs> = {
@@ -201,6 +207,9 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   noteVoice: 'keys',
   a4: 440,
 
+  listenAlong: false,
+  keepClips: false,
+
   scheme: 'follow',
   lookLight: LOOK_FOR.light,
   lookDark: LOOK_FOR.dark,
@@ -223,11 +232,11 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   voice: null,
   timing: {},
   quietUntil: 0,
-  keepClips: false,
+  seeTaste: false,
 };
 
 /** What is remembered beside the settings: found out by the app, or chosen on another screen. */
-type Beside = 'micOk' | 'songId' | 'voice' | 'timing' | 'quietUntil' | 'keepClips';
+type Beside = 'micOk' | 'songId' | 'voice' | 'timing' | 'quietUntil' | 'seeTaste';
 
 /** Everything that is on the settings page. */
 export type SettingKey = Exclude<keyof Prefs, Beside>;
@@ -256,6 +265,8 @@ const DEVICE_KEYS = [
   'calm',
   'keySound',
   'singWith',
+  'listenAlong',
+  'keepClips',
 ] as const satisfies readonly (keyof Prefs)[];
 
 export const isDeviceKey = (key: string): boolean =>

@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { prefs, savePrefs } from '../../app/state';
 import { soundingOwn } from '../../audio/engine';
-import { micSampleRate, onMicFrame, setNoteEvents } from '../../audio/mic';
+import { holdNotes, micSampleRate, onMicFrame } from '../../audio/mic';
 import { VoiceEar, type Moment } from '../../engine/voice/ear';
 import { LiveLine, wholeLine, type VoicePoint } from '../../engine/voice/line';
 import { inOctaveOf, Octave } from '../../engine/voice/octave';
@@ -42,9 +42,6 @@ export class Hearing {
   }
 }
 
-/** How many parts of the page are listening for a voice. While one is, a sung note counts as no key pressed. */
-let listening = 0;
-
 /** How long after one of the app's own notes the room may still ring with it, in seconds. */
 const ECHO = 0.35;
 /** So many points of a line are a voice, and no accident. */
@@ -66,7 +63,8 @@ export function useHearing(
   const latest = useRef({ onHeard, options });
   latest.current = { onHeard, options };
   useLayoutEffect(() => {
-    if (++listening === 1) setNoteEvents(false);
+    // A sung note is no key pressed.
+    const release = holdNotes();
     const stop = onMicFrame(({ samples, t, audioTime }) => {
       const { options: now, onHeard: tell } = latest.current;
       hearing.hear(samples, t, !now.besideApp && soundingOwn(audioTime, undefined, ECHO));
@@ -76,7 +74,7 @@ export function useHearing(
     });
     return () => {
       stop();
-      if (--listening === 0) setNoteEvents(true);
+      release();
     };
   }, []);
   return hearing;

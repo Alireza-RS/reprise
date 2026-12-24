@@ -128,6 +128,41 @@ export async function withLog(
   await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
 }
 
+/** Puts documents into the record as if they had been kept earlier, and opens the app again. */
+export async function withDocs(
+  page: Page,
+  docs: readonly { kind: string; id: string; data: unknown }[],
+  database = DATABASE,
+): Promise<void> {
+  await page.evaluate(
+    ({ list, name }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const work = open.result.transaction('docs', 'readwrite');
+          for (const { kind, id, data } of list)
+            work.objectStore('docs').put({
+              key: `${kind}:${id}`,
+              kind,
+              id,
+              data,
+              updatedAt: Date.now(),
+              deviceId: 'test',
+            });
+          work.onerror = () => reject(work.error);
+          work.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    { list: [...docs], name: database },
+  );
+  await page.reload();
+  await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+}
+
 /**
  * Runs a preparation in the page: before anything else on its next load, or
  * at once in a page that cannot be loaded again, such as Obsidian's window.

@@ -10,8 +10,11 @@
 
 import type { Mode } from '../music/scales';
 
-/** How well each note fits a key, counted in semitones up from its home note. */
-export const KEY_SKYLINES: Readonly<Record<Mode, readonly number[]>> = {
+/** Twelve bars each for major and minor, counted in semitones up from the home note. */
+export type Skylines = Readonly<Record<Mode, readonly number[]>>;
+
+/** How well each note fits a key. */
+export const KEY_SKYLINES: Skylines = {
   major: [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88],
   minor: [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17],
 };
@@ -50,11 +53,11 @@ function correlation(a: readonly number[], b: readonly number[]): number {
 }
 
 /** All 24 keys, the best match first. */
-export function rankKeys(weights: readonly number[]): KeyGuess[] {
+export function rankKeys(weights: readonly number[], skylines = KEY_SKYLINES): KeyGuess[] {
   const out: KeyGuess[] = [];
   for (const mode of ['major', 'minor'] as const) {
     for (let pc = 0; pc < 12; pc += 1) {
-      const skyline = weights.map((_, note) => KEY_SKYLINES[mode][(note - pc + 12) % 12]!);
+      const skyline = weights.map((_, note) => skylines[mode][(note - pc + 12) % 12]!);
       out.push({ pc, mode, fit: correlation(weights, skyline) });
     }
   }

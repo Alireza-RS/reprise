@@ -1,7 +1,7 @@
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RepriseDb } from '../src/store/db';
-import { BackupError, Store, validateBackup } from '../src/store/store';
+import { BackupError, GONE_KIND, OPENING, Store, validateBackup } from '../src/store/store';
 
 let counter = 0;
 function makeStore(name: string, clock: { t: number }) {
@@ -133,6 +133,28 @@ describe('Store', () => {
   it('leaves recordings out of a backup unless asked', async () => {
     await store.putBlob('voice', new Blob(['hello']));
     expect((await store.exportBackup()).blobs).toEqual([]);
+  });
+
+  it('keeps the openings of records on this device: in no backup, and not touched by one', async () => {
+    const opening = await store.putBlob(OPENING, new Blob(['la']), { key: '1A1' });
+    await store.putBlob('voice', new Blob(['hello']));
+    const backup = await store.exportBackup({ includeRecordings: true });
+    expect(backup.blobs.map((b) => b.kind)).toEqual(['voice']);
+    expect((await store.allBlobs()).map((b) => b.kind)).toEqual(['voice']);
+
+    // The record is replaced as a whole, but no file could bring the opening back.
+    const result = await store.importBackup(JSON.parse(JSON.stringify(backup)), 'replace');
+    expect(result.blobsAdded).toBe(1);
+    expect((await store.listBlobs(OPENING)).map((b) => b.id)).toEqual([opening.id]);
+
+    // Nobody else ever knew of it, so nobody has to be told that it is gone.
+    await store.deleteBlob(opening.id);
+    expect(await store.listBlobs(OPENING)).toEqual([]);
+    expect(await store.listDocs(GONE_KIND)).toEqual([]);
+
+    await store.putBlob(OPENING, new Blob(['la']));
+    await store.wipe();
+    expect(await store.listBlobs(OPENING)).toEqual([]);
   });
 
   it('merges a second device without duplicates, and twice is the same as once', async () => {

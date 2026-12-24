@@ -52,12 +52,29 @@ export function onMicFrame(listener: (frame: MicFrame) => void): () => void {
 }
 
 /** Turns note recognition on or off. Singing drills read the raw pitch line instead. */
-export function setNoteEvents(on: boolean): void {
+function setNoteEvents(on: boolean): void {
   emitNotes = on;
   if (ear) {
     ear.tracking = on;
     ear.resetNotes();
   }
+}
+
+let holds = 0;
+
+/**
+ * Whoever listens to a voice or to a record asks for this: until the function
+ * it returns is called, nothing the microphone hears counts as a note played.
+ * Several parts of a page may ask at the same time.
+ */
+export function holdNotes(): () => void {
+  if (++holds === 1) setNoteEvents(false);
+  let isHeld = true;
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    if (--holds === 0) setNoteEvents(true);
+  };
 }
 
 /**

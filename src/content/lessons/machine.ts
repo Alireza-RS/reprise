@@ -58,9 +58,17 @@ export const MACHINE_LESSONS: Lesson[] = [
         ],
       },
       {
+        title: 'A speck of dust is the sharpest start of all',
+        text: [
+          'On an old record every speck of dust makes a click. For a moment every frequency jumps at once, which is just what the app is looking for. What gives the click away is how short it is. It is over within a thousandth of a second, and before and after it the music goes on as if nothing had been. No drum and no string can do that.',
+          'So the app looks for such breaks first, cuts them out, and draws the wave across the gap as it was going.',
+        ],
+      },
+      {
         title: 'What starts are good for',
         text: [
-          'Count them, and you know how busy a piece is. Measure the gaps between them, and the most common gap points to the beat. Put them next to the written rhythm, and you know whether you came early or late.',
+          'Count them, and you know how busy a piece is. Put them next to the written rhythm, and you know whether you came early or late.',
+          'And they show the beat. Take the whole row of starts, lay a copy over it, and push the copy along. After some distance the two fit again, and that distance is a beat. They fit after two beats as well, and nearly as well after half of one. That is why a program now and then counts exactly twice or half as fast as you do.',
         ],
       },
     ],
@@ -70,6 +78,7 @@ export const MACHINE_LESSONS: Lesson[] = [
       'Split by frequency, the new energy shows up where it was quiet before.',
       'Add up the growth from slice to slice, and ignore what fades.',
       'A peak that stands out from its surroundings is the start of a note.',
+      'The distance after which the row of starts fits onto itself again is the beat.',
       'Soft starts have no sharp peak, because they have no sharp moment.',
     ],
     say: {
@@ -184,7 +193,8 @@ export const MACHINE_LESSONS: Lesson[] = [
           answer: 1,
         },
         text: [
-          'There are only two typical skylines, one for major and one for minor, taken from how well listeners say each note fits. Every other key is one of them, slid round to a new home. Twelve homes times two make 24 patterns. The app lays each of them over your twelve bars and picks the one that matches best.',
+          'There are only two typical skylines, one for major and one for minor. Every other key is one of them, slid round to a new home. Twelve homes times two make 24 patterns. The app lays each of them over your twelve bars and picks the one that matches best.',
+          'For written notes it takes the two skylines from how well listeners say each note fits. A record needs more care. A string that plays a C sounds its harmonics as well, and the third of them is a G. So for the app a G counts as a G, and a little as the C that it may belong to. And it listens to the bass once more by itself, because the bass comes home more often than anybody else.',
         ],
       },
       {
@@ -197,7 +207,8 @@ export const MACHINE_LESSONS: Lesson[] = [
       {
         title: 'How sure is it?',
         text: [
-          'It looks at how far the best match is ahead of the second best. Far ahead: it says so. Neck and neck: it shows you both and calls it unsure. Then your ear has the last word. Hum the note that feels like home and find it on the keyboard.',
+          'It looks at how far the best match is ahead of the second best. Far ahead, and it names the key. Neck and neck, and it says “perhaps”. On records made up for testing, of which everything was known, it was right nine times in ten where it was sure, and only half the time where it said “perhaps”.',
+          'Then your ear has the last word. Hum the note that feels like home and find it on the keyboard.',
         ],
       },
     ],
@@ -278,6 +289,371 @@ export const MACHINE_LESSONS: Lesson[] = [
     builds: ['key', 'mode'],
   },
   {
+    id: 'opening',
+    title: 'What fifteen seconds can tell',
+    short: 'Openings',
+    gist: 'Enough for whatever stays the same all through a song, and nothing of what comes later.',
+    opening:
+      'The needle drops, and after a few bars you know whether you want to go on. The song has three minutes, and you have heard a twelfth of it. Is that a verdict or a prejudice?',
+    steps: [
+      {
+        title: 'Colour is there at once',
+        guess: {
+          prompt:
+            'People hear a snippet of a record and say which of ten kinds of music it is. How short can the snippet be, if they are to do better than guessing?',
+          options: ['A quarter of a second', 'About two seconds', 'About ten seconds'],
+          answer: 0,
+          inOrder: true,
+        },
+        text: [
+          'A quarter of a second was enough, and that surprised even those who ran the experiment. It is less than one beat of most songs. There is no tune in it, no rhythm and hardly a word.',
+          'What there is, is colour: which instruments, how hard they are played, how the room sounds around them. Colour is in every slice of the sound, so a single slice already has it. In another experiment people heard four tenths of a second of a well-known song, and in more than a quarter of the trials they could name both the singer and the title.',
+        ],
+      },
+      {
+        title: 'A beat has to come round before it is a beat',
+        text: [
+          'Tempo is different. It is not in any one moment. A beat is something that comes back, so you have to wait until it has. One knock says nothing. Two knocks give a gap, and only the third shows that the gap is the same again.',
+          'And the longer you count, the more exactly you know it. Say you count the beats of a stretch and are wrong by half a beat at its end. In 15 seconds that makes 2 beats a minute, because a minute holds four such stretches. In 5 seconds it makes 6.',
+        ],
+      },
+      {
+        title: 'A key needs enough notes',
+        text: [
+          'A first chord of C, E and G can be home in C major. It can just as well be a step on the way in G major or in F major, which both have those three notes. Every new note rules something out: one F sharp, and of the three only G major is left.',
+          'At three notes a second, fifteen seconds hold 45 notes. That is several turns for each of the seven notes of a scale, and plenty for a skyline.',
+        ],
+      },
+      {
+        title: 'What comes later is not in it',
+        guess: {
+          prompt:
+            'After fifteen seconds of a quiet piece the trumpets come in, and the drums get busy. Which numbers will have to change?',
+          options: [
+            'How fast the beat goes, and the key',
+            'How many notes begin in a second, and how bright it sounds',
+            'All of them',
+          ],
+          answer: 1,
+        },
+        text: [
+          'The players change, and the piece does not. Its beat and its key belong to the whole of it, and the opening has given them away. How busy and how bright it is belongs to whoever is playing just now, and the opening knows nothing of players who have not come in yet.',
+        ],
+        demo: 'so-far',
+        hint: 'Forty seconds of music made up for this page. Let the app listen. Then move the slider and see what it would have said if it had stopped there.',
+        after: [
+          'The tempo is there after a few seconds. The first guess of the key is wrong, because the piece does not begin on its home chord, and it comes right once more chords have been heard. After ten seconds all four lines lie flat, and you would think you knew the piece. Then the trumpets come in, and two of the lines begin to climb.',
+        ],
+      },
+      {
+        title: 'Longer is surer, but ever more slowly',
+        guess: {
+          prompt:
+            'Chance makes every count wobble a little. How much longer do you have to listen to halve the wobble?',
+          options: ['Twice as long', 'Four times as long', 'Ten times as long'],
+          answer: 1,
+          inOrder: true,
+        },
+        text: [
+          'Toss a coin 100 times and you get 50 heads, give or take 5. Toss it 400 times and you get 200, give or take 10. The give or take has only doubled while the tosses were four times as many, because lucky and unlucky ones cancel out. As a share of all tosses it has halved, from 5 in 100 to 2.5.',
+          'It is the same with anything you count in music. Going from 15 seconds to a whole minute costs four times the patience and halves the wobble. The first seconds teach you most.',
+        ],
+      },
+      {
+        title: 'So is it enough? That can be counted',
+        text: [
+          'Liking is quick. When people rated snippets of classical and jazz pieces, three quarters of a second was enough for a rating close to the one they gave after ten seconds. But if a song wins you with its chorus, with its words or with the way it builds up, its opening cannot know that.',
+          'So the app does not take it for granted. In the Listening lab it asks you after fifteen seconds and again at the end, and counts how often the two agree. The taste lab does the same with itself: it tries to foretell your verdicts from the openings alone, then from the whole songs, and shows which came closer.',
+          'There is nothing magic about fifteen. At 120 beats a minute it is seven and a half bars of four, and the openings of seven songs, a whole side of a record, take less than two minutes.',
+        ],
+      },
+    ],
+    chain: [
+      'The colour of a sound is in every slice of it, so a moment is enough to hear it.',
+      'A beat is something that comes back, so it takes a few beats to find and many to count exactly.',
+      'A key shows only when enough different notes have been heard.',
+      'A longer stretch makes a count surer, but it takes four times as much to halve the wobble.',
+      'What only comes later is not in the opening, however well one listens.',
+    ],
+    say: {
+      prompt: 'What can you know of a song after fifteen seconds, what can you not, and why?',
+      points: [
+        'The colour of the sound is there at once, because it is in every slice',
+        'The beat and the key take longer, because they only show in many notes together',
+        'What stays the same all through the song can be had from a piece of it',
+        'What comes later, such as a chorus or another instrument, cannot',
+      ],
+    },
+    questions: [
+      {
+        prompt: 'You hear half a second of a record. What can you most likely tell?',
+        options: [
+          'Its tempo',
+          'Its key',
+          'Whether it is a string quartet or a rock band',
+          'Whether it ends loudly',
+        ],
+        answer: 2,
+        explain:
+          'That is colour, and colour is in every slice. Everything else here needs more notes or a later moment.',
+        because: [
+          'For a tempo something has to come round, and in half a second hardly one beat has gone by.',
+          'One chord fits several keys.',
+          '',
+          'The ending has not been heard yet.',
+        ],
+      },
+      {
+        prompt:
+          'You count beats for ten seconds and are wrong by half a beat at the end. How far out is your tempo?',
+        options: [
+          'Half a beat a minute',
+          'Three beats a minute',
+          'Five beats a minute',
+          'Thirty beats a minute',
+        ],
+        answer: 1,
+        inOrder: true,
+        explain:
+          'A minute holds six stretches of ten seconds, so the slip counts six times: 3 beats a minute.',
+        because: [
+          'That would be so if you had counted for the whole minute.',
+          '',
+          'Half a beat counts six times here, and not ten.',
+          'That would be a slip of half a beat in every second.',
+        ],
+      },
+      {
+        prompt:
+          'You have counted over 15 seconds, and want to halve the wobble of chance in your count. How long do you have to listen in all?',
+        options: ['30 seconds', '60 seconds', '150 seconds'],
+        answer: 1,
+        explain:
+          'Four times the sound for half the wobble. That is why the first seconds teach you most.',
+        because: [
+          'That takes away less than a third of the wobble.',
+          '',
+          'That would bring it down to less than a third.',
+        ],
+      },
+      {
+        prompt:
+          'The app foretells your verdicts from the openings as well as from the whole songs. What follows?',
+        options: [
+          'What it can use of your taste was in the openings already',
+          'The rest of a song does not matter to you',
+          'Its ear is broken',
+          'Fifteen seconds are enough for any question about a song',
+        ],
+        answer: 0,
+        explain:
+          'It says something about the numbers the app has. A chorus, a voice or the words may matter to you all the same, and those it cannot count.',
+        because: [
+          '',
+          'It may matter a great deal, in ways the app does not measure.',
+          'Then it would foretell nothing from either.',
+          'Only for this one, and only as well as the app can answer it.',
+        ],
+      },
+    ],
+    limits:
+      'In the experiments people heard kinds of music that they had met before. How much a snippet says about music you have never come across is another question.',
+    sources: [
+      {
+        text: 'Gjerdingen and Perrott (2008), Scanning the dial: The rapid recognition of music genres',
+        doi: '10.1080/09298210802479268',
+      },
+      {
+        text: 'Krumhansl (2010), Plink: “Thin slices” of music',
+        doi: '10.1525/mp.2010.27.5.337',
+      },
+      {
+        text: 'Belfi and others (2018), Rapid timing of musical aesthetic judgments',
+        doi: '10.1037/xge0000474',
+      },
+    ],
+    builds: ['beat', 'key', 'brightness', 'key-estimate'],
+  },
+  {
+    id: 'luck',
+    title: 'How luck makes a pattern',
+    short: 'Luck',
+    gist: 'Deal the verdicts out again at random, and see how often luck does as well.',
+    opening:
+      'In 2011 three psychologists played music to students. Those who had heard “When I’m Sixty-Four” by the Beatles turned out to be nearly a year and a half younger than those who had heard another tune. Every number was real, and the difference passed the usual test for luck. A song cannot make anybody younger. So what had happened?',
+    steps: [
+      {
+        title: 'Two heaps are never quite alike',
+        text: [
+          'Toss a coin for each of sixteen songs, and sort them into two heaps, heads and tails. Now compare the heaps. One will be a little faster, a little brighter, a little older. It could hardly be otherwise: two heaps that came out exactly alike would be the strange thing.',
+          'So “the songs you like are slower” says nothing yet. The question is whether they are slower by more than a coin would have made them.',
+        ],
+      },
+      {
+        title: 'Let luck show what it can do',
+        guess: {
+          prompt:
+            'How could you find out how wide a gap luck alone makes, with the songs you have and without any formula?',
+          options: [
+            'Measure the tempo more exactly',
+            'Shuffle your verdicts, lay them on the songs again, and look at the gap',
+            'Ask other people for their verdicts',
+            'Leave out the songs you are not sure of',
+          ],
+          answer: 1,
+        },
+        text: [
+          'Suppose your verdicts had nothing to do with tempo. Then it was luck which song got which verdict, and they might as well have fallen in any other order. So let them. Shuffle your eight likes and eight dislikes like cards, lay them on the songs again, and compare the heaps. That gap is the work of luck and of nothing else. Then shuffle again, and again.',
+        ],
+        demo: 'deal-again',
+        hint: 'Sixteen made-up songs by tempo: a dot for each liked one, a cross for each other. Deal once or twice and watch the middles jump. Then deal a few hundred times. The dashed lines mark how far apart the real heaps are.',
+        after: [
+          'The bars show what luck can do with these songs. The wide gap comes up about 5 times in 1,000, so luck is a poor explanation for it. The small gap comes up in more than half of all deals, and there is nothing to explain.',
+          'That share is the number the app gives you with every finding. It deals your verdicts out 2,000 times.',
+        ],
+      },
+      {
+        title: 'Look often enough, and something stands out',
+        guess: {
+          prompt:
+            'Twenty things are measured about your songs, and none of them has anything to do with your taste. How likely is it that at least one looks so striking that luck does it only once in twenty times?',
+          options: ['1 in 20', 'About 1 in 3', 'About 2 in 3'],
+          answer: 2,
+          inOrder: true,
+        },
+        text: [
+          'Each of them has 19 chances in 20 of looking dull. For all twenty to look dull, that has to come true twenty times in a row, and nineteen twentieths multiplied by itself twenty times is 0.36. In the other 64 cases of 100 something stands out, and of course it is what stands out that you notice.',
+        ],
+        demo: 'twenty-looks',
+        hint: 'Twenty things about twenty-eight songs, everything thrown with dice. The height says how often a liked song has more of it than another one. Inside the band lies what luck does 19 times in 20. Deal again until you see a diamond.',
+        after: [
+          'Somebody who was shown only the diamond would believe it. So the app always works out how many findings as striking as this one luck makes among all the things it looked at. If that is less than 0.05, it calls the finding *clear*. Up to one half it is *a lead*. Above that the app says *no more than luck*.',
+        ],
+      },
+      {
+        title: 'Ten songs of one record are one witness',
+        text: [
+          'Say you dislike a whole record of ten songs, and all ten are slow. That looks like ten witnesses against slow songs. But one singer sang them, in one week, in one room. Perhaps it was the voice you disliked, or the strings. All you really have is one record that you dislike, and that happens to be slow.',
+          'So the app lets every record speak once. Inside a record it deals the verdicts out among that record’s own songs. And each record as a whole gets a coin, which decides whether it speaks for the difference or against it. Six records, each liked or disliked as a whole, give the coins 64 ways to fall, and in 2 of them all six agree. So the most that six such records can ever say is 1 in 32, however many songs are on them.',
+        ],
+      },
+      {
+        title: 'A pattern has to prove itself on new songs',
+        text: [
+          'A pattern that was picked out of a list because it stood out cannot be proved by the same list. Write it down, and then judge songs that you have not judged yet. New songs know nothing of what you found. If it holds for them too, it was no luck.',
+          'And the students who got younger? The psychologists had done it on purpose, to show how easy it is. They had played three pieces and told of two. They had asked a whole row of questions and told of two. They had looked at the result after every ten students or so, and had not settled beforehand when to stop. Each of these was one more look, and they told only of the one that stood out.',
+        ],
+      },
+    ],
+    chain: [
+      'Two heaps sorted by luck are never quite alike, so a difference alone says nothing.',
+      'Dealing the verdicts out again at random shows how wide a gap luck makes.',
+      'The share of deals with a gap as wide as the real one says how easily luck explains it.',
+      'Whoever looks at many things finds something striking, so the number of looks counts.',
+      'Songs of one record share their reasons, so a record is one witness.',
+      'A pattern picked out of a list has to prove itself on songs that were not in it.',
+    ],
+    say: {
+      prompt:
+        'A friend says: “I went through my list, and the songs I like are slower.” What do you ask before you believe it?',
+      points: [
+        'How often luck alone makes a gap that wide when the verdicts are dealt out at random',
+        'How many other things were looked at before this one stood out',
+        'Whether the songs come from many records or from a few',
+        'Whether it also holds for songs that were not in the list',
+      ],
+    },
+    questions: [
+      {
+        prompt:
+          'You deal the verdicts out 1,000 times, and in 300 of them the gap is at least as wide as the real one. What do you make of it?',
+        options: [
+          'Luck makes such a gap easily, so there is nothing to explain yet',
+          'Your taste is 30 percent of the reason',
+          'The gap is real, because it came up 300 times',
+          'You need to deal more often',
+        ],
+        answer: 0,
+        explain:
+          'A gap that luck makes in 3 of 10 deals needs no other explanation. That does not prove that there is none. It only cannot be seen in this list.',
+        because: [
+          '',
+          'The number says how often luck does it, and not how much of the gap is taste.',
+          'Those 300 were made by luck. The more of them there are, the less the real one means.',
+          'That would make the 300 more exact, and no smaller.',
+        ],
+      },
+      {
+        prompt:
+          'A program compares 20 things and shows you the one that luck would make once in 20 times. What is it worth?',
+        options: [
+          'It is 95 percent certain',
+          'Little, because among 20 things luck makes about one like it',
+          'A great deal, because the program found it by itself',
+        ],
+        answer: 1,
+        explain: 'Twenty times one in twenty is one. So one such find is just what luck brings.',
+        because: [
+          'If it had been the only thing looked at, it would count for more. Even then the number says how easily luck does it, and not how certain it is.',
+          '',
+          'Programs find patterns in dice as well. You have just seen it.',
+        ],
+      },
+      {
+        prompt:
+          'All the songs you dislike are from one record, and all of them are slow. What do you know?',
+        options: [
+          'That you dislike slow songs',
+          'That you dislike one record, and that it is slow',
+          'That you dislike its singer',
+        ],
+        answer: 1,
+        explain:
+          'Tempo, singer, orchestra and room all changed together. One record cannot tell them apart, and songs from other records can.',
+        because: [
+          'Perhaps. But the same songs say just as much against the singer or the strings.',
+          '',
+          'Perhaps. But the same songs say just as much against the tempo.',
+        ],
+      },
+      {
+        prompt: 'What is the best test of a pattern that you have found in your list?',
+        options: [
+          'Go through the same list with a better program',
+          'Judge new songs, and see whether it holds for them',
+          'Take out the songs that do not fit',
+          'Look for a second thing that fits as well',
+        ],
+        answer: 1,
+        explain:
+          'The new songs were not there when the pattern was picked, so it cannot have been picked to fit them.',
+        because: [
+          'The luck is in the list, and a better program finds it again.',
+          '',
+          'Then any pattern fits.',
+          'Among many things there is always a second one.',
+        ],
+      },
+    ],
+    limits:
+      'Dealing again answers one question only: how easily luck makes a gap like this one. It does not say whether the gap is large enough to matter, and in a short list a real one can stay hidden.',
+    sources: [
+      {
+        text: 'Simmons, Nelson and Simonsohn (2011), False-positive psychology',
+        doi: '10.1177/0956797611417632',
+      },
+      {
+        text: 'Ernst (2004), Permutation methods: A basis for exact inference',
+        doi: '10.1214/088342304000000396',
+      },
+      {
+        text: 'Hurlbert (1984), Pseudoreplication and the design of ecological field experiments',
+        doi: '10.2307/1942661',
+      },
+    ],
+    builds: ['beat', 'brightness'],
+  },
+  {
     id: 'model',
     title: 'How the taste model works, and when to believe it',
     short: 'Taste',
@@ -289,7 +665,7 @@ export const MACHINE_LESSONS: Lesson[] = [
         title: 'The rule is a weighted sum',
         describes: 'taste',
         text: [
-          'Each measured song is a handful of numbers: how fast, how busy, how bright, how loud, how much it swings, major or minor. The model gives each of them a weight, a plus if more of it goes with your liking and a minus if it goes against, and adds everything up.',
+          'Each measured song is a handful of numbers: how fast, how busy, how bright, how old, and whether it is in major or minor. The model gives each of them a weight, a plus if more of it goes with your liking and a minus if it goes against, and adds everything up.',
           'A sum can be any number, and a chance has to lie between 0 and 1. So the sum is squeezed: 0 becomes 50 percent, 2 becomes 88, minus 2 becomes 12, and however far you go you never quite reach 0 or 100.',
         ],
         demo: 'squeeze',
@@ -317,6 +693,7 @@ export const MACHINE_LESSONS: Lesson[] = [
         hint: 'The verdicts here are coin tosses. Give the model more and more numbers to work with, and watch both bars.',
         after: [
           'The score on the songs it has seen climbs to the top. The score on hidden songs stays at one half, because a coin cannot be predicted. Only the second bar tells you anything.',
+          'So the app never gives its model more than one number for every five songs of your rarer verdict, however much it has measured. With twenty dislikes that makes four.',
         ],
       },
       {
@@ -324,13 +701,15 @@ export const MACHINE_LESSONS: Lesson[] = [
         text: [
           'The app puts some songs aside, fits on the rest, and then predicts the ones it has never seen. It does this again and again until every song has been hidden once.',
           'It hides a whole record at a time, not single songs. Likes run along records: if you love one song on an album, you probably like the next one too. Hide only one, and the model could simply recognise the album.',
+          'You can see it happen. The taste lab does it both ways and shows them side by side. If the model is much better when only single songs are hidden, it has learned your records and not your taste.',
         ],
       },
       {
         title: 'And it has to beat the lazy guess',
         text: [
           'Suppose you like two songs out of three. Then “you will like it”, said every time without looking, is right 67 times in 100. A model with 67 percent has found nothing at all. Only what lies above that is worth something.',
-          'So the answer to the question at the top is: it depends. Right on songs it had already seen? Not impressed. Right on hidden ones, and better than the lazy guess? Then yes.',
+          'And a small lead can be luck. So the app looks only at the songs where the two disagree, and asks whether a coin would have been right as often as the model.',
+          'So the answer to the question at the top is: it depends. Right on songs it had already seen? Not impressed. Right on hidden ones, and better than the lazy guess by more than luck? Then yes.',
         ],
       },
     ],
@@ -409,7 +788,7 @@ export const MACHINE_LESSONS: Lesson[] = [
         doi: '10.1007/978-0-387-84858-7',
       },
     ],
-    builds: ['brightness'],
+    builds: ['brightness', 'luck'],
   },
   {
     id: 'gap',

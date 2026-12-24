@@ -12,9 +12,10 @@ and recordings stay with whoever made them.
 
 **Status:** version 1 is complete. It takes you through a song from the first
 note to the whole of it: reading, playing, keeping time, singing, and finding out
-what is missing when something keeps going wrong. The next parts are being built,
-and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records
-what has been tested, and how.
+what is missing when something keeps going wrong. Since version 1.1 it also
+listens to your records with you, and shows what the ones you like have in
+common. The next parts are being built, and are marked "Not built yet" on the
+app's Roadmap page. `TESTLOG.md` records what has been tested, and how.
 
 The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
 shows the latest build that passed every test, and it may move or be switched
@@ -346,6 +347,55 @@ The code is in `src/engine/skills/` (what is known, the patterns, the search),
 `src/screens/skills/` (the map). The words for each pattern are in
 `src/content/gaps/`.
 
+## Listening, and what you like
+
+"Listening lab" on the first page is for records, or for music from anything else
+that plays in the room.
+
+- **Judge a song twice,** after fifteen seconds and again at its end, and say how
+  sure you are. Tap its beat, hum the note it comes to rest on, tick the
+  instruments you hear.
+- **The app can listen along.** It measures the song through the microphone and
+  shows its numbers after your verdict, not before, so that they do not lean on
+  your ear. Or let it hear a whole side of a record: it finds the gaps between the
+  songs by itself, once it knows how many there are. A sound file can be measured
+  as well.
+- **What it counts:** how fast the beat goes, whether it swings, how many notes
+  begin in a second, where the balance point of the sound lies, how far it is from
+  soft to loud, and the likeliest key. The crackle of an old record is taken out
+  first.
+
+"Taste lab" then asks what the songs you like have in common.
+
+- **By record, by singer, by songwriter:** where are the likes?
+- **One thing at a time:** every song is a mark on a scale of tempo, brightness and
+  so on, the liked ones in one row and the others in the row beneath.
+- **Can a verdict be foretold?** The app learns from all your records but one and
+  guesses the one it has not seen, and so on through all of them. Beside that
+  stands the lazy guess, always the more common verdict.
+- **Are fifteen seconds enough?** The same guess from the openings alone and from
+  the whole songs.
+
+**Every finding is held against luck.** The verdicts are dealt out again at random
+two thousand times, and the page says how often that parts the songs as far. Songs
+of one record share their reasons, so a whole record counts as one witness. Where
+luck would do as well, it says so. And it says nothing about a song that you have
+not judged yet.
+
+When a song first came out can be looked up with a button. The app then asks
+[MusicBrainz](https://musicbrainz.org) for each song, one a second, and sends the
+title and the singer and nothing else.
+
+The sound itself is not kept, only the numbers. A setting keeps the first twenty
+seconds of each song for ear games to come. Those stay on the one device: they are
+in no backup and in no folder.
+
+All of this was measured on records made up by the tests, of which everything is
+known (`tests/helpers/records.ts`). It has not heard a real one yet. `TESTLOG.md`
+has the figures. The code is in `src/engine/listen/` (`sound.ts` measures, `side.ts`
+finds the gaps), `src/engine/taste/`, `src/features/listening/` and
+`src/features/taste/`.
+
 ## The first page
 
 One card for each part of the app that has something to say today. The large
@@ -380,9 +430,9 @@ back leads to the page it was begun from. The rules are in `src/app/router.ts`.
 
 ## The settings
 
-There are forty-eight, in groups: what a session is made of, when things come
-back, how strictly time and pitch are judged, sound, the look, the keys. Each says in a
-sentence what it does. A slider also takes a typed number, and an example
+There are fifty, in groups: what a session is made of, when things come back, how
+strictly time and pitch are judged, listening to records, sound, the look, the keys.
+Each says in a sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the
 session you would get now, the days between reviews, the room a note has
 around the click. Every row can be put back, and a set of your own can be kept

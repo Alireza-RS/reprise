@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import type { RefObject } from 'preact';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { docsVersion, store } from './state';
 
 export interface StoredDoc<T> {
@@ -32,4 +33,51 @@ export function useElapsed(startMs: number | null, running: boolean, everyMs = 2
     return () => window.clearInterval(id);
   }, [running, startMs, everyMs]);
   return startMs === null ? 0 : Math.max(0, (performance.now() - startMs) / 1000);
+}
+
+/** Keeps the screen from going dark while something runs that nobody touches. Where a device cannot, nothing happens. */
+export function useAwake(isRunning: boolean): void {
+  useEffect(() => {
+    if (!isRunning || !navigator.wakeLock) return;
+    let lock: WakeLockSentinel | null = null;
+    let live = true;
+    // The device takes the lock back whenever the page is out of sight.
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock
+        .request('screen')
+        .then((given) => {
+          if (live) lock = given;
+          else void given.release();
+        })
+        .catch(() => undefined);
+    };
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', ask);
+      void lock?.release();
+    };
+  }, [isRunning]);
+}
+
+/** How wide a box is and how large its letters are, in pixels, so that a drawing in it can keep its text readable at every width. */
+export function useBoxSize(box: RefObject<HTMLElement | null>): { width: number; unit: number } {
+  const [size, setSize] = useState({ width: 0, unit: 17 });
+  useLayoutEffect(() => {
+    const host = box.current!;
+    const measure = () => {
+      const now = {
+        width: host.clientWidth,
+        unit: parseFloat(getComputedStyle(host).fontSize) || 17,
+      };
+      setSize((old) => (old.width === now.width && old.unit === now.unit ? old : now));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(host);
+    return () => watch.disconnect();
+  }, []);
+  return size;
 }

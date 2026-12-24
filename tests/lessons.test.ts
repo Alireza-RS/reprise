@@ -8,7 +8,7 @@ import { CHAPTERS, LESSONS, lessonById, type Lesson } from '../src/content/lesso
 import { inNaturalOrder, nextQuestion, optionOrder } from '../src/content/lessons/ask';
 import { PART_SECONDS, lessonMinutes, nextPart, pieceSeconds } from '../src/content/lessons/parts';
 import { median } from '../src/engine/listen/tempo';
-import { SCALE_STEPS } from '../src/engine/music/scales';
+import { SCALE_STEPS, scalePitchClasses } from '../src/engine/music/scales';
 import { noteAtStaffStep, parseNoteName, staffStep } from '../src/engine/music/notes';
 import { shuffled } from '../src/engine/random';
 import { createScheduler } from '../src/engine/schedule/scheduler';
@@ -30,6 +30,11 @@ import {
   underPush,
 } from '../src/ui/demos/singing';
 import { pickStarts, spectralFlux } from '../src/engine/dsp/flux';
+import { SoundMeter } from '../src/engine/listen/sound';
+import { DEALS, gapBetween } from '../src/engine/taste/chance';
+import { weightOf } from '../src/features/taste/words';
+import { makePiece, PIECE } from '../src/ui/demos/piece';
+import { bandOf, dealt, LISTS, lookAtAll, THINGS } from '../src/ui/demos/taste';
 
 const allText = (l: Lesson): string[] => [
   l.title,
@@ -63,9 +68,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are thirty-one, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(31);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(31);
+  it('there are thirty-three, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(33);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(33);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {
@@ -539,6 +544,8 @@ describe('the numbers the lessons quote', () => {
     says('model', '0 becomes 50 percent, 2 becomes 88, minus 2 becomes 12');
     expect(Math.round((2 / 3) * 100)).toBe(67);
     says('model', 'is right 67 times in 100');
+    expect(20 / 5).toBe(4);
+    says('model', 'one number for every five songs', 'With twenty dislikes that makes four');
     // The coin-toss claim, tried on forty different sets of tosses.
     const trials = Array.from({ length: 40 }, (_, i) => coinTossTrial(15, i + 1));
     const mean = (of: 'seen' | 'hidden') => trials.reduce((a, t) => a + t[of], 0) / trials.length;
@@ -556,6 +563,115 @@ describe('the numbers the lessons quote', () => {
     expect(starts('second')).toHaveLength(2);
     expect(starts('second')[1]).toBeCloseTo(0.95, 1);
     expect(starts('hum')).toEqual([]);
+  });
+
+  it('what an opening tells: a slip of half a beat, 45 notes, and the wobble of a count', () => {
+    expect(180 / 15).toBe(12);
+    says('opening', 'three minutes, and you have heard a twelfth of it');
+    const slip = (seconds: number) => (0.5 * 60) / seconds;
+    expect([15, 10, 5].map(slip)).toEqual([2, 3, 6]);
+    says('opening', 'In 15 seconds that makes 2 beats a minute', 'In 5 seconds it makes 6');
+    expect(answerTo('opening', 'You count beats for ten seconds')).toBe('Three beats a minute');
+    expect(15 * 3).toBe(45);
+    says('opening', 'fifteen seconds hold 45 notes');
+    // The chord of C, E and G lies in three major keys, and F sharp in one of them.
+    const keysWith = (notes: number[]) =>
+      Array.from({ length: 12 }, (_, home) => home).filter((home) =>
+        notes.every((n) => scalePitchClasses(home, 'major').includes(n)),
+      );
+    expect(keysWith([0, 4, 7])).toEqual([0, 5, 7]);
+    expect(keysWith([0, 4, 7, 6])).toEqual([7]);
+    // Heads out of so many tosses: the usual distance from the middle.
+    const giveOrTake = (tosses: number) => Math.sqrt(tosses) / 2;
+    expect([giveOrTake(100), giveOrTake(400)]).toEqual([5, 10]);
+    expect(giveOrTake(400) / 400).toBe(giveOrTake(100) / 100 / 2);
+    says('opening', '50 heads, give or take 5', '200, give or take 10', 'from 5 in 100 to 2.5');
+    expect(answerTo('opening', 'You have counted over 15 seconds')).toBe(`${15 * 4} seconds`);
+    expect(Math.sqrt(1 / 2)).toBeGreaterThan(2 / 3);
+    expect(Math.sqrt(1 / 10)).toBeLessThan(1 / 3);
+    expect((15 * 120) / 60 / 4).toBe(7.5);
+    expect(7 * 15).toBeLessThan(2 * 60);
+    says('opening', 'seven and a half bars of four', 'take less than two minutes');
+  });
+
+  it('the piece made up for it: tempo and key stand after ten seconds, and the trumpets move the rest', () => {
+    const { rate, seconds, trumpets, bpm, pc, mode } = PIECE;
+    const meter = new SoundMeter(rate);
+    const piece = makePiece();
+    expect(piece.length).toBe(seconds * rate);
+    expect(piece.reduce((top, x) => Math.max(top, Math.abs(x)), 0)).toBeLessThan(1);
+    meter.push(piece);
+    // The demonstration reads as it goes along, and that comes to the same.
+    const after = (t: number) => meter.read(0, t)!;
+    for (const t of [4, 10, trumpets, 25, seconds])
+      expect(Math.abs(after(t).tempo!.bpm - bpm), `${t} seconds`).toBeLessThan(0.5);
+    const isHome = (t: number) => after(t).key!.pc === pc && after(t).key!.mode === mode;
+    expect(isHome(4)).toBe(false);
+    for (let t = 7; t <= seconds; t += 1) expect(isHome(t), `${t} seconds`).toBe(true);
+    const moved = (of: 'starts' | 'brightness', from: number, to: number) =>
+      after(to)[of] / after(from)[of];
+    for (const of of ['starts', 'brightness'] as const) {
+      expect(moved(of, 10, trumpets), of).toBeCloseTo(1, 1);
+      expect(moved(of, trumpets, seconds), of).toBeGreaterThan(1.4);
+    }
+  });
+
+  it('luck: how wide a gap it makes, and how often it turns something up among twenty things', () => {
+    /** Of all ways to deal eight likes over the sixteen songs, how many part them as far. */
+    const share = (list: 'wide' | 'small') => {
+      const songs = LISTS[list].flat();
+      const all = songs.reduce((a, b) => a + b, 0);
+      const real = Math.abs(dealt(list, 0).gap);
+      let [asFar, ways] = [0, 0];
+      const go = (i: number, chosen: number, sum: number) => {
+        if (chosen === 8) {
+          ways += 1;
+          if (Math.abs(sum / 8 - (all - sum) / 8) >= real - 1e-9) asFar += 1;
+        } else if (i < 16) {
+          go(i + 1, chosen + 1, sum + songs[i]!);
+          go(i + 1, chosen, sum);
+        }
+      };
+      go(0, 0, 0);
+      expect(ways).toBe(12870);
+      return asFar / ways;
+    };
+    expect(Math.round(share('wide') * 1000)).toBe(5);
+    expect(share('small')).toBeGreaterThan(0.5);
+    says('luck', 'about 5 times in 1,000', 'in more than half of all deals');
+    // What the demonstration deals comes out like all ways there are.
+    for (const list of ['wide', 'small'] as const) {
+      const real = Math.abs(dealt(list, 0).gap);
+      let asFar = 0;
+      for (let n = 1; n <= 2000; n += 1)
+        if (Math.abs(dealt(list, n).gap) >= real - 1e-9) asFar += 1;
+      expect(Math.abs(asFar / 2000 - share(list)), list).toBeLessThan(0.03);
+      expect(real % 1, 'a gap that is easy to say').toBe(0);
+    }
+    expect(DEALS).toBe(2000);
+    says('luck', 'It deals your verdicts out 2,000 times');
+
+    expect((0.95 ** 20).toFixed(2)).toBe('0.36');
+    says('luck', 'multiplied by itself twenty times is 0.36', 'In the other 64 cases of 100');
+    const { reach, outside } = bandOf(14);
+    expect(outside).toBeGreaterThan(0.049);
+    expect(outside).toBeLessThanOrEqual(0.05);
+    const rounds = Array.from({ length: 1000 }, (_, i) => lookAtAll(i + 1));
+    const isOut = (x: number) => Math.abs(x - 0.5) > reach + 1e-9;
+    expect(rounds.flat().filter(isOut).length / (1000 * THINGS)).toBeCloseTo(outside, 2);
+    expect(Math.abs(rounds.filter((r) => r.some(isOut)).length / 1000 - 0.64)).toBeLessThan(0.04);
+    // What the app calls clear, a lead, or nothing.
+    expect([0.049, 0.051, 0.49, 0.51].map(weightOf)).toEqual(['clear', 'lead', 'lead', 'nothing']);
+    says('luck', 'less than 0.05, it calls the finding *clear*', 'Up to one half it is *a lead*');
+
+    // Six records that agree as well as they can, with ten songs on each: luck does it once in 32 times.
+    const six = Array.from({ length: 6 }, (_, r) => {
+      const songs = Array.from({ length: 10 }, (_, i) => 100 * r + i);
+      return r < 3 ? { first: songs, second: [] } : { first: [], second: songs };
+    });
+    expect(2 ** 6 / 2).toBe(32);
+    expect(gapBetween(six, 1, 40_000)!.chance).toBeCloseTo(1 / 32, 2);
+    says('luck', '64 ways to fall, and in 2 of them all six agree', '1 in 32');
   });
 
   it('a slip or a gap: a hundred people, one miss and two', () => {

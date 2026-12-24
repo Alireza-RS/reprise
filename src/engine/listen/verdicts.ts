@@ -3,7 +3,8 @@
 // collects these and hands them back; it makes no prediction of its own here.
 
 import type { Mode } from '../music/scales';
-import { homeName } from './tonic';
+import type { Sound } from './sound';
+import { homeName, keyLabel } from './tonic';
 
 export type Gut = 'like' | 'not';
 export type Final = 'liked' | 'not_liked';
@@ -41,6 +42,17 @@ export interface Listening {
   /** What a streaming service shows for the track, typed in for comparison. */
   service: { bpm: number | null; key: string } | null;
   note: string;
+  /** What the app itself heard, where it was allowed to listen along. */
+  heard?: Heard;
+}
+
+export interface Heard {
+  /** Through the microphone, or straight out of a sound file. A room changes a sound, so the two are never compared. */
+  by: 'mic' | 'file';
+  /** The first fifteen seconds. */
+  opening: Sound | null;
+  /** All of it, from beginning to end. */
+  whole: Sound | null;
 }
 
 export interface TrackVerdicts {
@@ -52,6 +64,8 @@ export interface TrackVerdicts {
   record?: number;
   side?: string;
   track?: number;
+  /** The record a song that was typed in is on, where its name was typed in as well. */
+  album?: string;
   listenings: Listening[];
 }
 
@@ -141,11 +155,28 @@ export const CSV_COLUMNS = [
   'service_bpm',
   'service_key',
   'note',
+  'app_heard_by',
+  'app_seconds',
+  'app_bpm',
+  'app_beat_plainness',
+  'app_starts_per_second',
+  'app_between_beats',
+  'app_brightness_hz',
+  'app_loudness_swing_db',
+  'app_key',
+  'app_key_ahead',
+  'app_opening_bpm',
+  'app_opening_starts_per_second',
+  'app_opening_brightness_hz',
+  'app_opening_loudness_swing_db',
+  'app_opening_key',
 ] as const;
 
 /** Every listening as one line of a spreadsheet file, first listenings first. */
 export function verdictsCsv(tracks: readonly TrackVerdicts[]): string {
   const lines = [CSV_COLUMNS.join(',')];
+  const keyOf = (sound: Sound | null | undefined) =>
+    sound?.key ? keyLabel(sound.key.pc, sound.key.mode) : '';
   const round = (x: number | null | undefined, places = 1) =>
     x === null || x === undefined ? '' : Number(x.toFixed(places));
   for (const t of [...tracks].sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }))) {
@@ -176,6 +207,21 @@ export function verdictsCsv(tracks: readonly TrackVerdicts[]): string {
           l.service?.bpm ?? '',
           l.service?.key ?? '',
           l.note,
+          l.heard?.by ?? '',
+          round(l.heard?.whole?.seconds, 0),
+          round(l.heard?.whole?.tempo?.bpm),
+          round(l.heard?.whole?.tempo?.plain, 2),
+          round(l.heard?.whole?.starts, 2),
+          round(l.heard?.whole?.between, 2),
+          round(l.heard?.whole?.brightness, 0),
+          round(l.heard?.whole?.range),
+          keyOf(l.heard?.whole),
+          round(l.heard?.whole?.key?.ahead, 2),
+          round(l.heard?.opening?.tempo?.bpm),
+          round(l.heard?.opening?.starts, 2),
+          round(l.heard?.opening?.brightness, 0),
+          round(l.heard?.opening?.range),
+          keyOf(l.heard?.opening),
         ]
           .map(cell)
           .join(','),

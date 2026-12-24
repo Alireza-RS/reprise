@@ -8,6 +8,13 @@ export const BACKUP_VERSION = 1;
  * device, or the folder copy, would bring a deleted recording back.
  */
 export const GONE_KIND = 'recording-gone';
+/**
+ * The openings of records that somebody has asked the app to keep. They are
+ * recordings of other people's music, so they stay on the device they were
+ * made on: they go into no backup and into no folder.
+ */
+export const OPENING = 'opening';
+const staysHere = ({ kind }: { kind: string }) => kind === OPENING;
 
 export interface BackupBlob {
   id: string;
@@ -242,11 +249,11 @@ export class Store {
       .map(({ blob: _blob, ...rest }) => rest);
   }
 
-  /** Every recording with its sound, oldest first. */
+  /** Every recording that travels with the record, with its sound, oldest first. */
   async allBlobs(): Promise<BlobRecord[]> {
-    return (await this.db.blobs.toArray()).sort(
-      (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
-    );
+    return (await this.db.blobs.toArray())
+      .filter((record) => !staysHere(record))
+      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   }
 
   /** Puts back a recording exactly as it was stored elsewhere: same id, same date. */
@@ -263,7 +270,12 @@ export class Store {
 
   deleteBlob(id: string): Promise<void> {
     return this.change(async () => {
+      const record = await this.db.blobs.get(id);
       await this.db.blobs.delete(id);
+      if (record && staysHere(record)) {
+        this.emit({ docs: true });
+        return;
+      }
       // The note stays in the record, so that neither a backup nor another device brings the recording back.
       await this.db.docs.put({
         key: `${GONE_KIND}:${id}`,
@@ -285,7 +297,7 @@ export class Store {
     const docs = (await this.db.docs.toArray()).sort((a, b) => a.key.localeCompare(b.key));
     const blobs: BackupBlob[] = [];
     if (options.includeRecordings) {
-      for (const record of await this.db.blobs.toArray()) {
+      for (const record of await this.allBlobs()) {
         blobs.push({
           id: record.id,
           kind: record.kind,
@@ -324,7 +336,12 @@ export class Store {
     };
     await this.db.transaction('rw', this.db.events, this.db.docs, this.db.blobs, async () => {
       if (mode === 'replace') {
-        await Promise.all([this.db.events.clear(), this.db.docs.clear(), this.db.blobs.clear()]);
+        await Promise.all([
+          this.db.events.clear(),
+          this.db.docs.clear(),
+          // What stays on this device is in no backup, so no backup can bring it back.
+          this.db.blobs.filter((record) => !staysHere(record)).delete(),
+        ]);
       }
       const present = new Set(await this.db.events.toCollection().primaryKeys());
       const fresh = backup.events.filter((e) => !present.has(e.id));

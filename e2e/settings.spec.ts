@@ -28,6 +28,7 @@ import {
   wear,
   withLog,
 } from './helpers';
+import { clips, installPlayer, play, pressed as pressedRecord } from './records';
 import {
   audioNow,
   installRoom,
@@ -308,6 +309,52 @@ const SEEN: Record<string, { at: string; on: string; style: string }> = {
   'key-black': { at: 'settings/keys', on: '[data-testid=key-61]', style: 'background-color' },
 };
 
+/** Judges one song, with a pretend record playing where the app is to listen along. */
+async function judgeOne(page: Page, name: string, isAlong: boolean): Promise<void> {
+  await page.goto('./#/listen');
+  await expect(page.getByTestId('listen')).toBeVisible();
+  await page.goto(`./#/listen/x-${name}/${name}/Nobody`);
+  await expect(page.getByTestId('listen-track')).toHaveAttribute('data-phase', 'ready');
+  const sound = pressedRecord(7, 50, { drums: 'beat', bpm: 96 });
+  // Where the microphone has been on before, it comes on by itself.
+  const isReady = page.getByTestId('along-mic').or(page.getByTestId('along-level'));
+  if (isAlong) {
+    await expect(isReady).toBeVisible();
+    if (await page.getByTestId('along-mic').isVisible())
+      await page.getByTestId('along-mic').click();
+    await expect(page.getByTestId('along-level')).toBeVisible();
+  } else await expect(isReady).toHaveCount(0);
+  await page.getByTestId('listen-start').click();
+  if (isAlong) await play(page, sound);
+  await page.getByTestId('song-ended').click();
+  await page.getByTestId('final-liked').click();
+  await expect(page.getByTestId('listen-saved')).toBeVisible();
+}
+
+const alongside: Check = {
+  title: 'the app listens along with a record, and keeps its opening, only where it is asked to',
+  run: async (page) => {
+    await installPlayer(page);
+    await openFresh(page);
+    await judgeOne(page, 'one', false);
+    await expect(page.getByTestId('heard-card')).toHaveCount(0);
+    await choose(page, { listenAlong: true });
+    await judgeOne(page, 'two', true);
+    await expect(page.getByTestId('heard-card')).toBeVisible();
+    expect(await clips(page)).toEqual([]);
+    await choose(page, { keepClips: true });
+    await judgeOne(page, 'three', true);
+    await judgeOne(page, 'three', true);
+    // Twenty seconds of it, and only the latest of each song.
+    const [clip, ...more] = await clips(page);
+    expect(more).toEqual([]);
+    expect(clip!.key).toBe('x-three');
+    const seconds = (clip!.bytes - 44) / 2 / 24_000;
+    expect(seconds).toBeGreaterThan(18);
+    expect(seconds).toBeLessThan(21);
+  },
+};
+
 const colours: Check = {
   title: 'every colour that can be changed is the one its row says it is, in both kinds of look',
   run: async (page) => {
@@ -355,6 +402,8 @@ const DOES: Record<OnThePage, Check> = {
   lookLight: looks,
   lookDark: looks,
   colours,
+  listenAlong: alongside,
+  keepClips: alongside,
 
   grain: {
     title: 'the grain in the paper',

@@ -62,7 +62,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'listen',
         title: 'Listening lab',
-        text: 'Tap a tempo, find the resting note, and record your verdict on a song.',
+        text: 'Play a record and judge it after fifteen seconds and at its end. The app can listen along and measure it.',
       },
       {
         path: 'ear',
@@ -72,7 +72,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'taste',
         title: 'Taste lab',
-        text: 'Measure the songs you judged and see what, if anything, predicts your likes.',
+        text: 'What the songs you like have in common, if anything, and how easily luck would do the same.',
       },
       {
         path: 'recommend',

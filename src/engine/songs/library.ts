@@ -89,7 +89,10 @@ export interface PackVinylTrack {
   title: string;
   writers: string;
   artist: string;
-  /** "liked", "not_liked" or "unheard", as marked when the pack was made. */
+  /**
+   * "liked", "not_liked" or "unheard", as marked when the pack was made. "aside"
+   * is for a record nobody means to judge: it is listed and counts for nothing.
+   */
   label: string;
   dagger: boolean;
   recordTitle?: string;

@@ -18,6 +18,7 @@ import {
   verdictsCsv,
   type TrackVerdicts,
 } from '../src/engine/listen/verdicts';
+import { sound } from './helpers/listener';
 
 const every = (gap: number, n: number, from = 1000) =>
   Array.from({ length: n }, (_, i) => from + i * gap);
@@ -260,7 +261,55 @@ describe('verdicts', () => {
       'like,4,16.4,liked,181.1,96.4,14,C♯,-12,hum,minor,strings; piano,10,192,C#m,"slow, ""big"" ending"',
     );
     // Every line has the same number of columns once quoted cells are taken into account.
-    const columns = (line: string) => line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)!.length - 1;
+    const columns = (line: string) => line.replace(/"([^"]|"")*"/g, '').split(',').length;
     expect(columns(lines[2]!)).toBe(CSV_COLUMNS.length);
+  });
+
+  it('writes what the app itself heard into columns of their own', () => {
+    const heard = {
+      by: 'mic',
+      opening: sound({ bpm: 81.04, starts: 2.345, brightness: 744.6, range: 6.04 }),
+      whole: sound({
+        seconds: 183.4,
+        bpm: 80.52,
+        plain: 0.4321,
+        starts: 2.518,
+        between: 0.6649,
+        brightness: 801.2,
+        range: 9.96,
+        key: { pc: 3, mode: 'minor', ahead: 0.1234, cents: 4 },
+      }),
+    } as const;
+    const [head, one, two] = verdictsCsv([
+      track('1A1', [{ heard }, { heard: { by: 'file', opening: null, whole: null } }]),
+    ])
+      .trimEnd()
+      .split('\r\n')
+      .map((line) => line.split(','));
+    const cells = (line: string[]) =>
+      Object.fromEntries(
+        head!.map((name, i) => [name, line[i]]).filter(([name]) => name!.startsWith('app_')),
+      ) as unknown;
+    expect(cells(one!)).toEqual({
+      app_heard_by: 'mic',
+      app_seconds: '183',
+      app_bpm: '80.5',
+      app_beat_plainness: '0.43',
+      app_starts_per_second: '2.52',
+      app_between_beats: '0.66',
+      app_brightness_hz: '801',
+      app_loudness_swing_db: '10',
+      app_key: 'E♭ minor',
+      app_key_ahead: '0.12',
+      app_opening_bpm: '81',
+      app_opening_starts_per_second: '2.35',
+      app_opening_brightness_hz: '745',
+      app_opening_loudness_swing_db: '6',
+      app_opening_key: 'C major',
+    });
+    // Nothing heard is an empty cell, not a nought.
+    const { app_heard_by: by, ...rest } = cells(two!) as Record<string, string>;
+    expect(by).toBe('file');
+    expect(new Set(Object.values(rest))).toEqual(new Set(['']));
   });
 });

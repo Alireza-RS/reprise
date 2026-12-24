@@ -586,6 +586,7 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
         describes: 'taste',
         text: [
           'It cuts a song into short slices, finds the balance point of each, and reports the middle one. It is a number about colour, not about quality. A dark record can be warm or dull, and a bright one brilliant or shrill, and the number does not know which.',
+          'Everything between the needle and the app adds a colour of its own. A room swallows some of the heights, and a small loudspeaker leaves out the depths. So the number means little by itself. It is good for setting records side by side that were heard in the same way, and the app never compares a song from a file with one that came through the room.',
         ],
       },
     ],

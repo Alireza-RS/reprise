@@ -7,7 +7,8 @@
 // along them. A single note, held for as long as one likes, is a band across
 // the whole picture, and the voice runs under a mark that stands still.
 
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useBoxSize } from '../../app/hooks';
 import { viewWindow } from '../../app/host';
 import { prefs } from '../../app/state';
 import { noteName } from '../../engine/music/notes';
@@ -126,22 +127,7 @@ export function VoiceGraph(props: VoiceGraphProps) {
   const beyond = useRef<HTMLSpanElement>(null);
   const latest = useRef(props);
   latest.current = props;
-  const [{ width, unit }, setSize] = useState({ width: 0, unit: 17 });
-
-  useLayoutEffect(() => {
-    const host = box.current!;
-    const measure = () => {
-      const size = {
-        width: host.clientWidth,
-        unit: parseFloat(getComputedStyle(host).fontSize) || 17,
-      };
-      setSize((old) => (old.width === size.width && old.unit === size.unit ? old : size));
-    };
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(host);
-    return () => watch.disconnect();
-  }, []);
+  const { width, unit } = useBoxSize(box);
 
   const isFree = bars.length === 0;
   // At least an octave, so that a step looks like a step in every picture.

@@ -42,6 +42,7 @@ import {
   Values,
 } from './rhythm';
 import { BreathPush, EarLoop, VowelBeat } from './singing';
+import { DealAgain, SoFar, TwentyLooks } from './taste';
 import { Brightness, ClickTrain, Formants, Partials, PitchSlider, Recipes, Wave } from './tone';
 
 const DEMOS: Record<string, ComponentType> = {
@@ -56,6 +57,7 @@ const DEMOS: Record<string, ComponentType> = {
   chain: Chain,
   chords: Chords,
   'click-train': ClickTrain,
+  'deal-again': DealAgain,
   delay: Delay,
   divide: Divide,
   'ear-loop': EarLoop,
@@ -81,6 +83,7 @@ const DEMOS: Record<string, ComponentType> = {
   recipes: Recipes,
   resolve: Resolve,
   scale: Scale,
+  'so-far': SoFar,
   squeeze: Squeeze,
   staff: Staff,
   string: StringDemo,
@@ -89,6 +92,7 @@ const DEMOS: Record<string, ComponentType> = {
   tie: Tie,
   transpose: Transpose,
   triads: Triads,
+  'twenty-looks': TwentyLooks,
   'two-homes': TwoHomes,
   values: Values,
   'vowel-beat': VowelBeat,

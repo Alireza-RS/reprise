@@ -1,5 +1,5 @@
-// Asks each place that Reprise gets music from for one thing or two, and says
-// whether it answered, and whether a web page may read the answer:
+// Asks each place that Reprise gets music or facts from for one thing or two, and
+// says whether it answered, and whether a web page may read the answer:
 //
 //   npm run check:libraries
 //
@@ -71,7 +71,9 @@ export async function ask(
       isForPages: allowed === '*' || allowed === origin,
     });
   } catch (error) {
-    const why = error instanceof Error ? error.name : 'unknown';
+    // "TypeError" alone says little. The reason beneath it, such as a refused connection, has a name of its own.
+    const { name = 'unknown', cause } = error as { name?: string; cause?: { code?: string } };
+    const why = cause?.code ? `${name}, ${cause.code}` : name;
     return told({ status: null, what: `nothing (${why})`, isForPages: false });
   }
 }
@@ -98,6 +100,10 @@ export function questions(catalogue: string, day: number): Question[] {
     {
       who: 'IMSLP, a search',
       url: 'https://imslp.org/api.php?action=query&list=search&srsearch=waltz&srlimit=8&format=json&origin=*',
+    },
+    {
+      who: 'MusicBrainz, a year',
+      url: 'https://musicbrainz.org/ws/2/recording?query=recording%3A%22greensleeves%22&limit=1&fmt=json',
     },
   ];
 }

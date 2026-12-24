@@ -18,6 +18,7 @@ export type GroupId =
   | 'time'
   | 'voice'
   | 'sound'
+  | 'listening'
   | 'look'
   | 'colours'
   | 'keys'
@@ -514,6 +515,25 @@ export const GROUPS: readonly Group[] = [
           unit: 'Hz',
           phrase: tuningPhrase,
         },
+      },
+    ],
+  },
+  {
+    id: 'listening',
+    name: 'Listening to records',
+    rows: [
+      {
+        key: 'listenAlong',
+        name: 'Let the app listen along',
+        text: 'While you judge a record, the microphone hears it too, and the app measures it: tempo, busyness, brightness, loudness and key. You see its numbers after your verdict and not before.',
+        control: { kind: 'switch' },
+        more: { words: 'Judge a record in the Listening lab', at: 'listen' },
+      },
+      {
+        key: 'keepClips',
+        name: 'Keep the openings',
+        text: 'The first twenty seconds of every record the app listens to, for ear games with your own records. They stay on this device alone: no backup and no folder holds them. Off, only the numbers are kept.',
+        control: { kind: 'switch' },
       },
     ],
   },

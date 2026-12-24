@@ -1,0 +1,228 @@
+/* The taste lab: marks, bars and tallies. */
+
+.taste-part {
+  container-type: inline-size;
+}
+.row + .finding {
+  margin-top: 1.2rem;
+}
+.finding + .finding {
+  margin-top: 1.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+}
+.finding h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.7rem;
+  margin: 0 0 0.3rem;
+}
+.taste-part > details + p {
+  margin-top: 0.9rem;
+}
+
+/* What a finding is worth: the word says it, the edge only repeats it. */
+.pill[class*='stamp-'] {
+  border: 1px solid var(--edge);
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: normal;
+}
+.pill.stamp-clear {
+  border: 2px solid var(--good);
+}
+.pill.stamp-lead {
+  border-style: dashed;
+}
+.pill.stamp-nothing {
+  border-color: transparent;
+  color: var(--muted);
+  padding-inline: 0;
+}
+
+/* Every song a mark, on two rows. The drawing is as wide as its box, so its letters keep their size. */
+.marks {
+  max-width: 38rem;
+  margin: 0.5rem 0 0;
+}
+.marks svg {
+  display: block;
+  overflow: visible;
+  touch-action: pan-y;
+}
+.marks .grid {
+  stroke: var(--line);
+}
+.marks .scale,
+.marks .row-name {
+  fill: var(--muted);
+  font-family: var(--font-label);
+  font-size: 0.7rem;
+  text-anchor: middle;
+}
+.marks .row-name {
+  text-anchor: end;
+}
+/* The middles lie over the marks, with a rim of paper so that they stand out from them. */
+.marks .rim {
+  stroke: var(--card);
+  stroke-width: 5px;
+}
+.marks .middle {
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.marks .song circle {
+  fill: var(--good);
+  stroke: var(--card);
+  stroke-width: 1px;
+}
+.marks .song path {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 2.2px;
+  stroke-linecap: round;
+}
+.marks .song.picked circle {
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.marks .song.picked path {
+  stroke: var(--ink);
+}
+/* Two lines are kept free for what a mark says, so that nothing below it moves. */
+.marks figcaption {
+  min-height: 2.9em;
+  margin-top: 0.4rem;
+}
+
+/* A dot or a cross in a line of text. */
+.sign {
+  display: inline-block;
+  width: 1em;
+  font-style: normal;
+  text-align: center;
+}
+.sign.liked {
+  color: var(--good);
+}
+.sign.not {
+  color: var(--bad);
+}
+.every-song {
+  margin-top: 0.5rem;
+}
+.every-song summary {
+  font-size: 0.85rem;
+}
+.every-song ul {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.every-song li {
+  display: grid;
+  grid-template-columns: 1.2em minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
+
+/* A bar with its name before it and its count behind it. */
+.shares,
+.weights {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 38rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.share,
+.weights li {
+  display: grid;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+}
+.share {
+  grid-template-columns: 5.2rem minmax(3rem, 1fr) minmax(9rem, auto);
+}
+.share.wide {
+  grid-template-columns: 15.5rem minmax(3rem, 1fr) 4.8rem;
+  max-width: 40rem;
+  margin-bottom: 0.35rem;
+}
+.weights li {
+  grid-template-columns: 11.5rem minmax(3rem, 1fr) 14rem;
+}
+.share .bar,
+.weights .bar {
+  display: block;
+  height: 0.75rem;
+  background: var(--track);
+}
+.bar i {
+  display: block;
+  height: 100%;
+}
+.bar i.liked {
+  background: var(--good);
+}
+.bar i.not {
+  background: var(--bad);
+}
+.bar i.plain {
+  background: var(--muted);
+}
+@container (max-width: 36em) {
+  .shares .share,
+  .share.wide,
+  .weights li {
+    grid-template-columns: 1fr auto;
+  }
+  .share .bar,
+  .weights .bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+/* One sign for each song of a record, a singer or a songwriter. */
+.tallies {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tallies li {
+  display: grid;
+  grid-template-columns: minmax(6rem, 14rem) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.2rem 0.8rem;
+}
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.3rem;
+  line-height: 1.1;
+}
+@container (max-width: 30em) {
+  .taste-part .tallies li {
+    grid-template-columns: 1fr auto;
+  }
+  .taste-part .tally {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+/* The listening pages. In a card, whatever follows buttons, keys, boxes or a table stands clear of them. */
+.airy .card > :not(h2, :has(h2)) + * {
+  margin-top: 0.9rem;
+}
+.airy > section + :is(.card, details) {
+  margin-top: 1rem;
+}

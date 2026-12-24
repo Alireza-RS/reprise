@@ -119,6 +119,29 @@ function AboutScreen() {
         </p>
       </section>
 
+      <section class="card" data-testid="about-records">
+        <h2>What it hears of a record</h2>
+        <p>
+          In the <a href={href('listen')}>Listening lab</a> the app can listen along through the
+          microphone while you judge a record, or measure a sound file. It counts how fast the beat
+          goes, how many notes begin in a second, how bright the sound is, how far it goes from soft
+          to loud, and which notes there are most of. It does not know the words, it cannot name the
+          instruments, and it cannot tell a voice you love from one you do not. Programs that name
+          instruments and styles do exist. Their licences do not allow them in an app like this.
+        </p>
+        <p>
+          On records made up for testing, of which everything was known, it had the tempo right in
+          eight of ten, and otherwise it was nearly always out by exactly double or half. It had the
+          key right in eight of ten too, and nearly always missed by one step. It has not heard a
+          real record yet.
+        </p>
+        <p>
+          What the <a href={href('taste')}>Taste lab</a> finds is always held against luck, because
+          in a short list almost anything looks like a pattern somewhere.{' '}
+          <a href={href('why/luck')}>How luck makes a pattern</a>.
+        </p>
+      </section>
+
       <section class="card">
         <h2>What it cannot see</h2>
         <p>

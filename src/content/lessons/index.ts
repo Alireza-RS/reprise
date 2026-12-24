@@ -77,6 +77,8 @@ export const CHAPTERS: readonly Chapter[] = [
   chapter('app', 'How this app works', 'What it hears, what it guesses, and when it asks again.', [
     'onset',
     'key-estimate',
+    'opening',
+    'luck',
     'model',
     'gap',
     'spacing',

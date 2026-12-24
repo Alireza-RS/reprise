@@ -3,9 +3,10 @@ import { parse } from '../app/router';
 
 /**
  * What a button that leads to a page says: a word or two. Where a part of the
- * app has a page that lists things and a page for each of them, both.
+ * app has a page that lists things and a page for each of them, both. Where
+ * there are more kinds of pages, the rest of the address decides.
  */
-type Called = string | readonly [list: string, one: string];
+type Called = string | readonly [list: string, one: string] | ((args: string[]) => string);
 
 /** Screens added by later parts of the app, by the first word of their address. */
 export const SCREENS: Record<string, ComponentType<{ args: string[] }>> = {};
@@ -43,6 +44,7 @@ export function registerScreen(
 export function nameOfPage(path: string): string {
   const { name, args } = parse(path);
   const called = CALLED[name] ?? 'Back';
+  if (typeof called === 'function') return called(args);
   return typeof called === 'string' ? called : called[args.length > 0 ? 1 : 0];
 }
 

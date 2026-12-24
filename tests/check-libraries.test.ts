@@ -1,16 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ask, kindOf, line, questions } from '../scripts/check-libraries';
+import { yearQuestions } from '../src/engine/taste/years';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 describe('the report on the libraries', () => {
-  it('asks every library, each at all of its sites, and the two that are searched', () => {
+  it('asks every library, each at all of its sites, and the three that are searched', () => {
     const catalogue = readFileSync('src/content/catalogue.txt', 'utf8');
     const all = questions(catalogue, 5);
     const hosts = [...new Set(all.map(({ url }) => new URL(url).host))].sort();
     expect(hosts).toEqual([
       'imslp.org',
+      'musicbrainz.org',
       'raw.githubusercontent.com',
       'sca.uwaterloo.ca',
       'thesession.org',
@@ -18,6 +20,9 @@ describe('the report on the libraries', () => {
       'www.mutopiaproject.org',
     ]);
     expect(all.filter(({ who }) => who.startsWith('Mutopia'))).toHaveLength(6);
+    // MusicBrainz is asked at the address that the app itself asks.
+    const [own] = yearQuestions('Greensleeves', 'Nobody').map((url) => new URL(url).pathname);
+    expect(all.some(({ url }) => new URL(url).pathname === own)).toBe(true);
     // Another day, another piece.
     expect(questions(catalogue, 6).map(({ url }) => url)).not.toEqual(all.map(({ url }) => url));
   });
@@ -51,5 +56,8 @@ describe('the report on the libraries', () => {
     expect(line(await from('*', 404))).toContain('404');
     const silent = await ask(question, page, () => Promise.reject(new TypeError('no')));
     expect(line(silent)).toContain('Somewhere: no answer, nothing (TypeError)');
+    const refused = Object.assign(new TypeError('no'), { cause: { code: 'ECONNREFUSED' } });
+    const why = await ask(question, page, () => Promise.reject(refused));
+    expect(line(why)).toContain('nothing (TypeError, ECONNREFUSED)');
   });
 });
