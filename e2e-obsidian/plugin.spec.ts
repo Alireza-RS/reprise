@@ -17,6 +17,7 @@ import {
 import { lessonById } from '../src/content/lessons';
 import { patternTimeline } from '../src/engine/time/timeline';
 import { GROUPS } from '../src/app/settings';
+import { plenty } from '../e2e/web';
 import { expect, test, VAULT_DATABASE } from './obsidian';
 
 /** The settings page, once for each of its groups. */
@@ -538,7 +539,11 @@ test('every screen opens in a tab, every link leads somewhere, and nothing is wi
   await obsidian.openApp();
   const seen = new Set<string>();
   const wide: string[] = [];
-  let frontier = ['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'setup', ...SETTINGS];
+  obsidian.web.answer = plenty;
+  let frontier = [
+    ...['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'setup', ...SETTINGS],
+    ...['add', 'write', 'edit/stepping-stones'],
+  ];
   for (let depth = 0; depth < 3; depth += 1) {
     const next: string[] = [];
     for (const path of frontier) {
@@ -595,6 +600,10 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
     'roadmap',
     'songs',
     'song/small-waltz',
+    'add',
+    'add/clair de lune',
+    'write',
+    'edit/small-waltz',
     'time',
     'listen',
     ...SETTINGS,
@@ -659,6 +668,24 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
       }),
     )
     .toBe(true);
+
+  // A page of music is written with the keys above that bar as well, and with the staff in sight.
+  await obsidian.show('write');
+  await page.getByTestId('head-close').click();
+  await expect.poll(async () => (await above('key-60')).clear).toBeGreaterThanOrEqual(0);
+  await page.getByTestId('key-60').click();
+  await expect(page.getByTestId('caret')).toBeVisible();
+  for (const part of ['key-60', 'key-83', 'shape-1', 'finish', 'tab-bars'])
+    expect((await above(part)).met, part).toBe(true);
+  const staff = await app.evaluate((el) => {
+    const sheet = el.querySelector('.sheet-view')!.getBoundingClientRect();
+    const caret = el.querySelector('[data-testid=caret]')!.getBoundingClientRect();
+    return Math.min(
+      caret.top - Math.max(sheet.top, el.getBoundingClientRect().top),
+      sheet.bottom - caret.bottom,
+    );
+  });
+  expect(staff).toBeGreaterThanOrEqual(0);
   await obsidian.show('');
 });
 

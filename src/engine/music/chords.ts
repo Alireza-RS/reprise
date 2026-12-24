@@ -18,47 +18,90 @@ export interface Chord {
   bass: number;
 }
 
-const QUALITIES: Record<string, number[]> = {
-  '': [0, 4, 7],
-  maj: [0, 4, 7],
-  M: [0, 4, 7],
-  m: [0, 3, 7],
-  min: [0, 3, 7],
-  '-': [0, 3, 7],
-  dim: [0, 3, 6],
-  o: [0, 3, 6],
-  aug: [0, 4, 8],
-  '+': [0, 4, 8],
-  sus4: [0, 5, 7],
-  sus: [0, 5, 7],
-  sus2: [0, 2, 7],
-  '5': [0, 7],
-  '6': [0, 4, 7, 9],
-  m6: [0, 3, 7, 9],
-  '7': [0, 4, 7, 10],
-  maj7: [0, 4, 7, 11],
-  M7: [0, 4, 7, 11],
-  m7: [0, 3, 7, 10],
-  min7: [0, 3, 7, 10],
-  '-7': [0, 3, 7, 10],
-  dim7: [0, 3, 6, 9],
-  o7: [0, 3, 6, 9],
-  m7b5: [0, 3, 6, 10],
-  ø: [0, 3, 6, 10],
-  '7sus4': [0, 5, 7, 10],
-  '9': [0, 4, 7, 10, 14],
-  m9: [0, 3, 7, 10, 14],
-  maj9: [0, 4, 7, 11, 14],
-  add9: [0, 4, 7, 14],
-  '7b9': [0, 4, 7, 10, 13],
-  '7#9': [0, 4, 7, 10, 15],
-  '11': [0, 4, 7, 10, 14, 17],
-  '13': [0, 4, 7, 10, 14, 21],
-  mmaj7: [0, 3, 7, 11],
-  aug7: [0, 4, 8, 10],
-  '7#5': [0, 4, 8, 10],
-  '7b5': [0, 4, 6, 10],
-};
+/** Every way of writing a kind of chord, at the place where it may stand. The first that fits is taken. */
+const WORDS: readonly [RegExp, (tones: Tones, found: string[]) => void][] = [
+  // At the beginning only: what the third and the fifth are.
+  [/^(?:major|maj|ma|M)(?=$|[^a-z])/, (t) => (t.isMajor = true)],
+  [/^(?:minor|min|mi|m|-(?!5))/, (t) => t.set(3, 3)],
+  [/^(?:dim|o(?!mit))/, (t) => ((t.isDim = true), t.set(3, 3), t.set(5, 6))],
+  [/^(?:aug|\+)/, (t) => t.set(5, 8)],
+];
+const EXTRAS: readonly [RegExp, (tones: Tones, found: string[]) => void][] = [
+  [/^sus2/, (t) => t.set(3, 2)],
+  [/^sus4?/, (t) => t.set(3, 5)],
+  [/^alt/, (t) => (t.set(5, 8), t.set(7, 10), t.set(9, 13), t.set(10, 15))],
+  [/^(?:no|omit)([35])/, (t, [, degree]) => t.drop(Number(degree))],
+  [/^(?:maj|ma|M)(7|9|11|13)/, (t, [, top]) => ((t.isMajor = true), t.upTo(Number(top)))],
+  [/^add([b#]?)(2|4|6|9|11|13)/, (t, [, sign, degree]) => t.add(Number(degree), sign!)],
+  [/^([b#+-])(5|6|9|11|13)/, (t, [, sign, degree]) => t.add(Number(degree), sign!)],
+  [/^69/, (t) => (t.add(6, ''), t.add(9, ''))],
+  [/^(6|7|9|11|13)/, (t, [, top]) => t.upTo(Number(top))],
+  [/^\+/, (t) => t.set(5, 8)],
+];
+
+/** How many semitones each step of the scale lies above the root, where nothing is raised or lowered. */
+const STEPS: Readonly<Record<number, number>> = { 2: 14, 4: 17, 5: 7, 6: 9, 9: 14, 11: 17, 13: 21 };
+
+/** The notes of a chord while its name is being read: which step of the scale, and how far above the root. */
+class Tones {
+  isMajor = false;
+  isDim = false;
+  private readonly at = new Map<number, number>([
+    [1, 0],
+    [3, 4],
+    [5, 7],
+  ]);
+
+  set(degree: number, semitones: number) {
+    this.at.set(degree, semitones);
+  }
+  drop(degree: number) {
+    this.at.delete(degree);
+  }
+  add(degree: number, sign: string) {
+    const by = sign === 'b' || sign === '-' ? -1 : sign ? 1 : 0;
+    // A chord may have the ninth lowered and raised at once.
+    const place = degree === 9 && this.at.get(9) === 13 && by > 0 ? 10 : degree;
+    this.at.set(place, STEPS[degree]! + by);
+  }
+  /** "9" stands for the seventh and the ninth, "13" for the thirteenth with both. */
+  upTo(top: number) {
+    if (top === 6) return this.add(6, '');
+    this.at.set(7, this.isMajor ? 11 : this.isDim ? 9 : 10);
+    for (const degree of [9, 11, 13])
+      if (degree === top || (degree === 9 && top > 9)) this.at.set(degree, STEPS[degree]!);
+  }
+  intervals(): number[] {
+    return [...this.at.values()].sort((a, b) => a - b);
+  }
+}
+
+/** What stands after the root of a chord, as semitones above it. Null when it is not the name of a chord. */
+function intervalsOf(quality: string): number[] | null {
+  let rest = quality
+    .replace(/[(),]/g, '')
+    .replace(/[△Δ]7?/g, 'maj7')
+    .replace(/°/g, 'o')
+    .replace(/ø7?/g, 'm7b5')
+    .replace(/−/g, '-');
+  if (rest === '5') return [0, 7];
+  if (rest === '4') rest = 'sus4';
+  if (rest === '2') rest = 'add9';
+  const tones = new Tones();
+  const read = (words: typeof WORDS): boolean => {
+    for (const [pattern, change] of words) {
+      const found = pattern.exec(rest);
+      if (!found) continue;
+      change(tones, found);
+      rest = rest.slice(found[0].length);
+      return true;
+    }
+    return false;
+  };
+  read(WORDS);
+  while (rest) if (!read(EXTRAS)) return null;
+  return tones.intervals();
+}
 
 function normalise(symbol: string): string {
   return symbol.replace(/♯/g, '#').replace(/♭/g, 'b').replace(/\s+/g, '');
@@ -78,7 +121,8 @@ function parseRoot(text: string): { pc: number; name: string; rest: string } | n
 
 /** Parses a chord symbol. Returns null for text that is not a chord (for example "N.C."). */
 export function parseChord(symbol: string): Chord | null {
-  const text = normalise(symbol);
+  // In "C6/9" the stroke belongs to the number and names no bass.
+  const text = normalise(symbol).replace('6/9', '69');
   const root = parseRoot(text);
   if (!root) return null;
   let rest = root.rest;
@@ -89,14 +133,14 @@ export function parseChord(symbol: string): Chord | null {
     if (bassRoot && bassRoot.rest === '') bass = bassRoot.pc;
     rest = rest.slice(0, slash);
   }
-  const intervals = QUALITIES[rest];
+  const intervals = intervalsOf(rest);
   if (!intervals) return null;
   return {
     symbol: text,
     root: root.pc,
     rootName: root.name,
     quality: rest,
-    intervals: [...intervals],
+    intervals,
     pitchClasses: intervals.map((i) => (root.pc + i) % 12),
     bass,
   };

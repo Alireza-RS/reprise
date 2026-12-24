@@ -1,0 +1,663 @@
+/*
+ * Adding songs: the editor's page and what is pressed under it, the look at a
+ * file before it is added, and the search. Written, like everything in
+ * base.css, with the names a look gives its colours and nothing else.
+ */
+
+/* ---- The page the notes are on ---- */
+.page.editor {
+  max-width: 58rem;
+  padding-bottom: 3rem;
+}
+/*
+ * The notes and what is pressed share one screen: the keys lie at its foot,
+ * and the notes have the room that is left. On a very tall screen the keys do
+ * not lie so far down that the eyes have a long way between the two. Where
+ * there is not enough room for everything, on a screen lying on its side or
+ * with large letters, the notes stay and the rest goes by under them.
+ */
+.desk {
+  --keys-tall: clamp(7.5rem, 21vh, 9.5rem);
+  display: flex;
+  flex-direction: column;
+  min-height: min(calc(100vh - 6.2rem), 56rem);
+  container-type: inline-size;
+}
+.sheet-view {
+  position: relative;
+  cursor: pointer;
+}
+.desk > .sheet-view {
+  flex: 1 0 10.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--paper) var(--grain) 0 0 / 200px;
+}
+.desk > .sheet-view::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 0.55rem;
+  background: inherit;
+  mask-image: linear-gradient(#000, transparent);
+  pointer-events: none;
+}
+.desk > .dock {
+  position: static;
+  margin-top: 0.55rem;
+}
+.desk > .dock::before {
+  content: none;
+}
+.desk .notation.follow {
+  position: absolute;
+  inset: 0;
+  max-height: none;
+}
+/* Room beside the last note for the mark of the next one, and under the last line for a note's
+   handle. (Above, it is a margin: the marks are placed from the corner that the drawing begins at.) */
+.sheet-view .drawn {
+  margin-top: 0.4rem;
+  padding: 0 0.6rem 3rem 0;
+}
+/* Where the next note goes: a stroke through the staff, with a foot to find it by. */
+.pen-caret {
+  position: absolute;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--link);
+  pointer-events: none;
+}
+.pen-caret::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 0.42rem solid transparent;
+  border-top: none;
+  border-bottom: 0.55rem solid var(--link);
+}
+/* What has to be seen of the page while the pen is there. It is only measured. */
+.pen-sight {
+  position: absolute;
+  width: 1rem;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* The note that is being changed. */
+.pen-frame {
+  position: absolute;
+  border: 2px solid var(--link);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+  pointer-events: none;
+}
+/* One note of a chord. */
+.pen-head {
+  position: absolute;
+  width: 1.15rem;
+  height: 0.85rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--link);
+  border-radius: 50%;
+  pointer-events: none;
+}
+button.pen-handle {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 2.6rem;
+  height: 2.6rem;
+  min-height: 0;
+  padding: 0;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+  border-radius: 50%;
+  cursor: ns-resize;
+  /* A finger on it moves the note and does not scroll the page. */
+  touch-action: none;
+}
+.pen-handle svg,
+.icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Which bars these are, and how the page begins, in one line. */
+.desk-top {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem 1.2rem;
+}
+.desk-top .bar-window {
+  flex: none;
+  gap: 0.5rem;
+}
+.desk-top .head-line {
+  flex: 1 1 0;
+}
+
+/* ---- What is pressed under it ---- */
+.editor .dock {
+  gap: 0.55rem;
+}
+.pen-says {
+  margin: 0;
+  /* Two lines have their room from the start, so that nothing under them jumps. */
+  min-height: 2.7em;
+  max-width: 40rem;
+  display: grid;
+  align-content: end;
+  text-align: center;
+  line-height: 1.35;
+}
+.pen-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem 1.6rem;
+  width: 100%;
+}
+.pen-tools,
+.pen-shapes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+.pen-tools {
+  flex-wrap: wrap;
+}
+.beats-had {
+  display: grid;
+  gap: 0.25rem;
+  flex: 0 1 auto;
+  min-width: 6.6rem;
+  padding-inline: 0.3rem;
+}
+/* Which bar, and behind it how much is in it, where both fit in one line. (The boxes show it anyway.) */
+.beats-had .small {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  height: 1.5em;
+  line-height: 1.5;
+  overflow: hidden;
+  white-space: pre;
+}
+.beat-boxes {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.beat-boxes i {
+  flex: 0 1 1.4rem;
+  height: 0.5rem;
+  border: 1px solid var(--edge);
+}
+.beat-boxes b {
+  display: block;
+  height: 100%;
+  background: var(--link);
+}
+/* More than the bar has room for: another colour, and stripes. */
+.beat-boxes .over {
+  border-color: var(--bad);
+}
+.beat-boxes .over b {
+  background: repeating-linear-gradient(-45deg, var(--bad) 0 3px, transparent 3px 5px);
+}
+
+/* The shapes: pictures as they look in print. */
+button.shape-button {
+  flex: 0 1 3rem;
+  min-width: 0;
+  width: 3rem;
+  height: 3.2rem;
+  padding: 0.2rem;
+  letter-spacing: normal;
+}
+.shape {
+  height: 2.5rem;
+  max-width: 100%;
+  fill: currentColor;
+}
+/* What is chosen has the accent, and a bar along its foot. */
+.pen-shapes .on,
+.pen-row .on,
+.sign-button.on,
+.chips .on,
+.finish .on,
+.preview .on,
+.clef-button.on {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--accent-ink) 75%, transparent);
+}
+
+.pen-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+.pen-tabs button {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 2.6rem;
+  padding: 0.35rem 0.85rem;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.pen-tabs button.on {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--gilt);
+}
+.pen-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  /* As tall as the keys, so that the page above does not jump from tab to tab. */
+  min-height: calc(var(--keys-tall) + 3.2rem);
+}
+.pen-panel p {
+  margin: 0;
+  text-align: center;
+}
+.pen-panel .keys {
+  width: 100%;
+  height: var(--keys-tall);
+}
+.pen-row {
+  justify-content: center;
+  width: 100%;
+}
+.editor .pen-row {
+  gap: 0.35rem;
+}
+.pen-row button:not(.corner) {
+  padding-inline: 0.6rem;
+}
+.pen-range {
+  min-width: 2rem;
+  text-align: center;
+}
+/* Where there is room for more than a word. */
+.narrow {
+  display: none;
+}
+@container (max-width: 34em) {
+  .roomy {
+    display: none;
+  }
+  .narrow {
+    display: inline;
+  }
+  /* A phone: every row a little closer to the next, for all of them to be on the screen at once. */
+  .desk > .sheet-view {
+    flex-basis: 8.2rem;
+  }
+  .desk > .dock {
+    --keys-tall: clamp(7rem, 18vh, 9.5rem);
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+  .pen-bar {
+    row-gap: 0.4rem;
+  }
+  .beats-had {
+    flex: 1 1 4rem;
+    min-width: 4rem;
+    max-width: 8rem;
+    padding-inline: 0;
+  }
+  .pen-tabs {
+    flex-wrap: wrap;
+  }
+  .pen-tabs button {
+    padding-inline: 0.4rem;
+  }
+  .editor .pen-row {
+    gap: 0.25rem;
+  }
+  .pen-row button:not(.corner) {
+    padding-inline: 0.5rem;
+  }
+  .pen-row .corner {
+    width: max(44px, 2.6rem);
+  }
+  .pen-range {
+    min-width: 1.6rem;
+  }
+  /* (The page itself says the same with its signs.) */
+  .desk-top .bar-window ~ .head-line .muted {
+    display: none;
+  }
+  .desk-top .bar-window ~ .head-line {
+    justify-content: flex-end;
+  }
+}
+input[type='text'].pen-chord {
+  width: 8rem;
+  text-align: center;
+}
+input[type='text'].pen-word {
+  width: min(14rem, 50%);
+  text-align: center;
+}
+.signs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.9rem, 1fr));
+  gap: 0.4rem;
+  width: 100%;
+}
+button.sign-button {
+  min-height: 3.6rem;
+  padding: 0.3rem 0.4rem;
+  display: grid;
+  grid-template-rows: 1.5rem auto;
+  align-content: center;
+  justify-items: center;
+  gap: 0.15rem;
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1.2;
+}
+.sign-picture {
+  display: grid;
+  place-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.sign-picture .shape {
+  height: 1.6rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+  width: 100%;
+}
+.chips button {
+  flex: 1 1 2.7rem;
+  min-width: 0;
+  max-width: 4.4rem;
+  padding: 0.3rem 0.6rem;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--text);
+}
+
+/* ---- How the page begins ---- */
+.head-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  line-height: 1.3;
+}
+.head-line button {
+  flex: none;
+}
+.head-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.3rem;
+  margin-top: 0.8rem;
+}
+.head-name {
+  margin: 0 0 0.4rem;
+  font-weight: var(--strong-weight);
+}
+.head-field .small {
+  margin: 0.45rem 0 0;
+  max-width: 38rem;
+}
+input[type='text'].head-title {
+  width: min(26rem, 100%);
+}
+.clefs {
+  display: flex;
+  gap: 0.5rem;
+}
+button.clef-button {
+  flex: 0 1 7rem;
+  min-width: 0;
+  display: grid;
+  grid-template: 1fr auto / minmax(0, 1fr);
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.35rem 0.1rem 0.7rem;
+}
+.clef-button .notation {
+  pointer-events: none;
+}
+
+/* ---- Parts that open under the page ---- */
+.fold {
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+.fold > summary {
+  padding: 0.75rem 0;
+  cursor: pointer;
+  color: var(--link);
+}
+.stacked {
+  display: grid;
+  justify-items: start;
+  gap: 0;
+}
+.stacked input {
+  width: min(26rem, 100%);
+}
+
+/* ---- The last step ---- */
+.finish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem;
+}
+.finish p {
+  margin-bottom: 0.5rem;
+}
+.uneven {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.uneven button {
+  min-height: 2.2rem;
+  padding-block: 0.2rem;
+}
+
+/* ---- Which song? ---- */
+.page.add {
+  max-width: 52rem;
+}
+/* A file that is held over the page. */
+.add.is-over {
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
+}
+.ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.6rem;
+}
+.ask .ask-label {
+  margin-bottom: 0.4rem;
+  font-family: var(--font-title);
+  font-size: var(--h2-size);
+  font-weight: 700;
+}
+.ask input {
+  width: 100%;
+  min-height: 3rem;
+  font-size: 1.15rem;
+}
+.ask button {
+  min-height: 3rem;
+}
+.ask + p {
+  margin: 0.8rem 0 0;
+}
+.results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.8rem;
+}
+.finds,
+.printed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.printed li {
+  padding: 0.35rem 0;
+}
+.find {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.find h3 {
+  margin: 0 0 0.15rem;
+}
+.find p,
+.find .note-box {
+  margin-bottom: 0;
+}
+/* The name of a find is what is pressed to look at it more closely. */
+button.find-title {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 0.2em;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+.find-name .pill {
+  margin-left: 0.3rem;
+}
+.find-notes .notation {
+  max-width: 40rem;
+}
+.results .button + p {
+  margin-top: 1.4rem;
+}
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: 0.8rem;
+}
+button.tile {
+  display: block;
+  width: 100%;
+  height: auto;
+  font: inherit;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+/* ---- What was understood of a file, before it is added ---- */
+.offer {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.offer p,
+.offer h3,
+.offer .note-box {
+  margin-bottom: 0;
+}
+.offer-page .notation.follow {
+  max-height: 24rem;
+}
+.offer select {
+  width: 100%;
+}
+.offer-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.8rem;
+}
+.offer-names input {
+  width: 100%;
+}
+.offer-parts,
+.offer-lines {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.offer-parts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.offer-parts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+  padding: 0.35rem 0.6rem;
+  border-left: 4px solid transparent;
+}
+.offer-parts li.is-tune {
+  background: var(--soft);
+  border-left-color: var(--accent);
+}
+.offer-parts .pill {
+  justify-self: start;
+}
+.offer-parts label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.6rem;
+  cursor: pointer;
+}
+@container (max-width: 34em) {
+  .offer-parts li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .offer-parts .part-name {
+    grid-column: 1 / -1;
+  }
+}

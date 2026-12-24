@@ -102,6 +102,18 @@ export interface ExplainData {
   of: number;
 }
 
+/**
+ * Written when the notes of a song have been changed. Parts are named without
+ * the song ("notes.1-2"), each with a sign made from its notes.
+ */
+export interface SongChange {
+  song: string;
+  /** The parts that are gone or have other notes now, with the sign of the notes they had. */
+  was: Record<string, string>;
+  /** The parts that are new or have other notes than before, with the sign of those. */
+  is: Record<string, string>;
+}
+
 export interface SessionData {
   id: string;
   day: string;

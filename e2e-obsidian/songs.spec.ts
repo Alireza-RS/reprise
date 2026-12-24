@@ -1,0 +1,221 @@
+// Adding and changing songs inside Obsidian: the search through a door that no
+// web page has, links that belong in the browser, files, and the editor in a
+// tab beside notes that have keys of their own.
+
+import type { Locator, Page } from '@playwright/test';
+import { storedDocs } from '../e2e/helpers';
+import { EASY, isFolk, isPrinted, mxl, plenty } from '../e2e/web';
+import { readAbc } from '../src/engine/score/abc';
+import { sounding } from '../src/engine/score/sheet';
+import type { SongRecord } from '../src/engine/songs/library';
+import { midiOf } from '../tests/helpers/midi';
+import { expect, test, VAULT_DATABASE, type Obsidian } from './obsidian';
+
+const pitches = (abc: string) => sounding(readAbc(abc)).map((note) => note.midi);
+/** The songs in the record that lies in the vault. */
+const songsIn = (obsidian: Obsidian) =>
+  (obsidian.record()?.docs ?? [])
+    .filter((doc) => doc.kind === 'song')
+    .map((doc) => doc.data as unknown as SongRecord);
+const drafts = async (page: Page) =>
+  (await storedDocs(page, 'draft', VAULT_DATABASE)).map((row) => row.data as { abc: string });
+
+test('a song is looked up, seen and added from inside Obsidian, which reads what a web page may not, and nobody is asked before that', async ({
+  obsidian,
+}) => {
+  const { page, web } = obsidian;
+  web.answer = plenty;
+  await obsidian.openApp();
+  await page.getByTestId('link-songs').click();
+  await page.getByTestId('add-song').click();
+  const where = page.getByTestId('which-song');
+  await expect(where).toBeVisible();
+  // So far the app has asked no other site for anything.
+  await page.waitForTimeout(500);
+  expect(web.asked).toEqual([]);
+
+  await where.fill('clair de lune');
+  const first = page.getByTestId('free-pieces').locator('.find').first();
+  await expect(first).toContainText('C. Debussy');
+  await expect(first.locator('.abcjs-note').first()).toBeVisible();
+  await expect(first.getByTestId('find-about')).toContainText('G major, 3/4, 8 bars');
+  expect(web.asked.length).toBeGreaterThan(0);
+  expect(web.asked.filter((url) => isFolk(url) || isPrinted(url))).toEqual([]);
+  expect(web.asked).toContainEqual(
+    expect.stringMatching(/^https:\/\/www\.mutopiaproject\.org\/ftp\/\S+\.mid$/),
+  );
+  await first.getByTestId('find-add').click();
+  await expect(first.getByTestId('added')).toBeVisible();
+  await expect.poll(() => songsIn(obsidian).map((song) => song.title)).toHaveLength(1);
+  const [kept] = songsIn(obsidian);
+  expect(kept!.terms!.library).toBe('Mutopia');
+  expect(pitches(kept!.abc)).toEqual(pitches(EASY));
+
+  // Search asks the other two as well.
+  await where.fill('pretend reel qqq');
+  await where.press('Enter');
+  await expect(page.getByTestId('find-tune-77')).toContainText('The Pretend Reel');
+  await expect(page.getByTestId('elsewhere')).toContainText('Pretend Pieces');
+  expect(web.asked.filter(isFolk)).toHaveLength(1);
+  expect(web.asked.filter(isPrinted)).toHaveLength(1);
+
+  // A site that does not answer is told apart from one that has lost the file, and either may be asked again.
+  const trouble = first.getByTestId('find-trouble');
+  web.answer = () => 'silence';
+  await where.fill('aloha oe');
+  await expect(trouble).toContainText('did not give the file to the app');
+  web.answer = () => 404;
+  await where.fill('after the ball');
+  await expect(trouble).toContainText('this file is not there any more');
+  web.answer = plenty;
+  await first.getByRole('button', { name: 'Show its notes' }).click();
+  await expect(first.getByTestId('find-about')).toContainText('8 bars');
+});
+
+test('what belongs to another site opens in the browser, and the tab stays where it is', async ({
+  obsidian,
+}) => {
+  const { page, web } = obsidian;
+  web.answer = plenty;
+  await obsidian.openApp();
+  await obsidian.show('add');
+  await page.getByTestId('which-song').fill('clair de lune');
+  await page.getByTestId('which-song').press('Enter');
+  const expected: string[] = [];
+  const follow = async (link: Locator) => {
+    const address = (await link.getAttribute('href'))!;
+    expect(address).toMatch(/^https:\/\//);
+    expected.push(address);
+    await link.click();
+    await expect.poll(() => obsidian.opened()).toEqual(expected);
+  };
+  await follow(page.getByTestId('at-musescore'));
+  expect(expected[0]).toBe('https://musescore.com/sheetmusic?text=clair%20de%20lune');
+  await follow(page.getByTestId('elsewhere').getByRole('link', { name: 'Pretend Pieces' }));
+  // And the page of the library a piece is from.
+  await page.getByTestId('free-pieces').getByTestId('look').first().click();
+  await follow(page.getByTestId('sheet-offer').getByTestId('terms').getByRole('link'));
+  await expect(page.getByTestId('sheet-offer')).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
+});
+
+test('a file dropped on the page is read as a song and leaves the vault alone, and so is one that is chosen', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await obsidian.openApp();
+  await obsidian.show('add');
+  await expect(page.getByTestId('add')).toBeVisible();
+  const before = obsidian.list('.');
+  // Dropped the way a hand does it: Obsidian, which takes files as well, hears of it too.
+  const dropped = await page.evaluateHandle((abc) => {
+    const data = new DataTransfer();
+    data.items.add(new File([abc], 'dropped.abc'));
+    return data;
+  }, EASY);
+  const where = page.getByTestId('which-song');
+  const { x, y } = (await where.boundingBox())!;
+  for (const kind of ['dragenter', 'dragover', 'drop'])
+    await where.evaluate(
+      (el, [type, data, clientX, clientY]) =>
+        el.dispatchEvent(
+          new DragEvent(type as string, {
+            dataTransfer: data as DataTransfer,
+            ...{ clientX: clientX as number, clientY: clientY as number },
+            ...{ bubbles: true, cancelable: true, composed: true },
+          }),
+        ),
+      [kind, dropped, x + 5, y + 5] as const,
+    );
+  await expect(page.getByTestId('offer-about')).toContainText('G major, 3/4, 8 bars');
+  await page.waitForTimeout(500);
+  expect(obsidian.list('.')).toEqual(before);
+  await expect(page.locator('.modal, .notice')).toHaveCount(0);
+  await expect(obsidian.tabs).toHaveCount(1);
+  await page.getByTestId('sheet-close').click();
+
+  const sheet = readAbc(EASY);
+  for (const [name, buffer] of [
+    ['one.mxl', mxl(EASY)],
+    ['two.mid', midiOf(sheet)],
+  ] as const) {
+    await page
+      .getByTestId('song-file')
+      .setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(buffer) });
+    await expect(page.getByTestId('offer-about'), name).toContainText('3/4, 8 bars');
+    await page.getByTestId('sheet-close').click();
+    await expect(page.getByTestId('sheet-offer')).toHaveCount(0);
+  }
+});
+
+test('notes are changed in the tab with the mouse and the computer’s keys, a note beside it keeps its own, and nothing is lost when Obsidian closes at once', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  await obsidian.openApp();
+  await obsidian.show('edit/small-waltz');
+  await expect(page.getByTestId('editor')).toBeVisible();
+  const text = async () => {
+    await page.getByTestId('fold-text').evaluate((el) => ((el as HTMLDetailsElement).open = true));
+    return pitches(await page.getByTestId('abc-text').inputValue());
+  };
+  const plain = await text();
+
+  // Picked with the mouse, moved by its handle, and by the arrow keys.
+  const handle = page.getByTestId('handle');
+  await expect(handle).toBeVisible();
+  const step = await page
+    .getByTestId('page')
+    .locator('.abcjs-staff')
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().height / 8);
+  const from = (await handle.boundingBox())!;
+  const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 2 * step, { steps: 5 });
+  await page.mouse.up();
+  // (Two steps up from D in G major is F sharp.)
+  expect(await text()).toEqual([66, ...plain.slice(1)]);
+  await page.keyboard.press('ArrowUp');
+  expect(await text()).toEqual([67, ...plain.slice(1)]);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect(await text()).toEqual(plain);
+  await page.keyboard.press('Control+Shift+z');
+  expect(await text()).toEqual([66, ...plain.slice(1)]);
+
+  // A note of the vault beside it: what is typed there, steps back included, is the note's alone.
+  await obsidian.openNote('A note.md', 'beside');
+  await expect(page.getByTestId('editor')).toBeVisible();
+  const note = page.locator('.cm-content:visible').last();
+  await note.click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('4 bars. 8 more');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('ArrowUp');
+  expect(await text()).toEqual([66, ...plain.slice(1)]);
+  await expect(note).not.toContainText('8 more');
+
+  // A last key, and Obsidian is closed in the same moment, before anything had time to be put away.
+  await page.getByTestId('page').click();
+  await page.getByTestId('tab-keys').click();
+  const before = await text();
+  await page.getByTestId('key-71').click();
+  const changed = await text();
+  const place = changed.findIndex((midi, i) => midi !== before[i]);
+  expect(changed[place]).toBe(71);
+  await obsidian.quit(() =>
+    page.getByTestId('key-72').evaluate((key) => {
+      key.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      window.close();
+    }),
+  );
+  changed[place] = 72;
+  const again = await obsidian.start();
+  // Obsidian puts its tabs back, and the page is as it was left.
+  await expect(again.getByTestId('unfinished')).toBeVisible();
+  await expect(again.getByTestId('editor')).toBeVisible();
+  const [draft] = await drafts(again);
+  expect(pitches(draft!.abc)).toEqual(changed);
+});

@@ -97,7 +97,10 @@ function TimedPassage({
     () => passageTimeline(song.score, fromBar, toBar, bpm),
     [song, fromBar, toBar, bpm],
   );
-  const cut = useMemo(() => excerpt(song.score, fromBar, toBar), [song, fromBar, toBar]);
+  const cut = useMemo(
+    () => excerpt(song.score, fromBar, toBar, { alone: true }),
+    [song, fromBar, toBar],
+  );
   /** Everything below the tune's lowest note is taken to be the left hand. */
   const split = Math.round(melodyRange(song.score).low);
   const [finished, setFinished] = useState<Finished | null>(null);

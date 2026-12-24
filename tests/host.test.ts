@@ -381,6 +381,26 @@ describe('the address inside another program', () => {
     expect([trail.length, trail[0], trail.at(-1)]).toEqual([50, 'why/150', 'why/199']);
   });
 
+  it('takes one search after another for one page, and forgets how a song was added once it is there', async () => {
+    const { router, here } = await routerInside();
+    for (const page of ['songs', 'add', 'add/entert', 'add/entertainer']) router.go(page);
+    expect(router.trail.value).toEqual(['', 'songs']);
+    // From a search one can go to the notes that were begun and back to what was found.
+    router.go('draft/new-1');
+    expect(router.trail.value).toEqual(['', 'songs', 'add/entertainer']);
+    router.go('song/the-entertainer');
+    expect(router.trail.value).toEqual(['', 'songs']);
+    // The same after its notes have been changed: the page before is the one the song was opened from.
+    router.go('edit/the-entertainer');
+    expect(router.trail.value).toEqual(['', 'songs', 'song/the-entertainer']);
+    router.go('song/the-entertainer');
+    expect([here(), router.trail.value]).toEqual(['song/the-entertainer', ['', 'songs']]);
+    // Whoever only looks and goes somewhere else can come back to it.
+    router.go('edit/the-entertainer');
+    router.go('settings');
+    expect(router.trail.value.at(-1)).toBe('edit/the-entertainer');
+  });
+
   it('is not told of a move it asked for itself, which would send it in circles', async () => {
     const { router, told } = await routerInside();
     router.go('songs');

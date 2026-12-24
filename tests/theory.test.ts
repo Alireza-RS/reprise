@@ -215,6 +215,67 @@ describe('chords', () => {
     expect(prettyChord('Bb')).toBe('B♭');
   });
 
+  it('understands every usual way of writing a chord', () => {
+    const same: Record<string, string[]> = {
+      '0 4 7': ['', 'maj', 'M', 'ma', 'major'],
+      '0 3 7': ['m', 'min', '-', 'mi', 'minor'],
+      '0 3 6': ['dim', 'o', '°', 'mb5', 'm(b5)'],
+      '0 4 8': ['aug', '+', '(#5)'],
+      '0 5 7': ['sus4', 'sus', '4'],
+      '0 2 7': ['sus2'],
+      '0 7': ['5', 'no3', '(no3)', 'omit3'],
+      '0 4 7 9': ['6', 'add6', 'M6'],
+      '0 3 7 9': ['m6', 'min6', '-6'],
+      '0 4 7 10': ['7'],
+      '0 4 7 11': ['maj7', 'M7', 'ma7', 'Δ', 'Δ7', '△7', '(maj7)'],
+      '0 3 7 10': ['m7', 'min7', '-7', 'mi7'],
+      '0 3 6 9': ['dim7', 'o7', '°7'],
+      '0 3 6 10': ['m7b5', 'ø', 'ø7', 'm7(b5)', '-7b5', 'm7-5'],
+      '0 5 7 10': ['7sus4', '7sus'],
+      '0 4 7 10 14': ['9'],
+      '0 3 7 10 14': ['m9', '-9'],
+      '0 4 7 11 14': ['maj9', 'M9'],
+      '0 4 7 14': ['add9', '2', 'add2', '(add9)'],
+      '0 3 7 14': ['madd9', 'm(add9)'],
+      '0 4 7 10 13': ['7b9', '7-9', '7(b9)'],
+      '0 4 7 10 15': ['7#9', '7+9'],
+      '0 4 7 10 13 15': ['7b9#9', '7(b9,#9)'],
+      '0 4 7 10 14 17': ['11'],
+      '0 3 7 10 14 17': ['m11'],
+      '0 4 7 10 14 21': ['13'],
+      '0 4 7 10 13 21': ['13b9'],
+      '0 3 7 11': ['mmaj7', 'm(maj7)', 'mM7', 'm(M7)'],
+      '0 4 8 10': ['aug7', '7#5', '+7', '7+', '7+5'],
+      '0 4 8 11': ['maj7#5', 'maj7(#5)'],
+      '0 4 6 10': ['7b5', '7-5'],
+      '0 4 7 10 18': ['7#11'],
+      '0 4 7 11 14 18': ['maj9#11'],
+      '0 4 7 9 14': ['69', '6/9', '6add9'],
+      '0 5 7 10 14': ['9sus4'],
+      '0 4 8 10 13 15': ['7alt', 'alt'],
+    };
+    for (const [tones, names] of Object.entries(same))
+      for (const name of names)
+        expect(parseChord(`D${name}`)?.intervals.join(' '), `D${name}`).toBe(tones);
+    // With a bass of its own, and a six-nine chord is not a six over a nine.
+    expect(parseChord('Dm7/C')).toMatchObject({ root: 2, bass: 0, quality: 'm7' });
+    expect(parseChord('C6/9')).toMatchObject({ root: 0, bass: 0 });
+    expect(parseChord('C6/9/E')).toMatchObject({ root: 0, bass: 4 });
+    // Words that begin with a letter of the scale are no chords.
+    for (const word of [
+      'Fine',
+      'Coda',
+      'D.C.',
+      'Dal segno',
+      'Allegro',
+      'Bass',
+      'Andante',
+      'Cmaj7x',
+      'C77x',
+    ])
+      expect(parseChord(word), word).toBeNull();
+  });
+
   it('voices a chord near a centre and scores what is sounding', () => {
     const c = parseChord('C')!;
     const g = parseChord('G')!;

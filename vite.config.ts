@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 import { brand, builtAt, commit, facts, version } from './build/facts.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
+import { packedText } from './build/packed.ts';
 
 // The build is fully relative (base './') so the same files work from a
 // GitHub Pages sub-path, from http://localhost and inside a desktop shell.
@@ -67,6 +68,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
   },
   plugins: [
+    packedText(),
     buildInfo(),
     thirdPartyNotices(),
     VitePWA({

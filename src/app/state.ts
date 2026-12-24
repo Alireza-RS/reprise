@@ -6,10 +6,12 @@ import { setSound } from '../audio/engine';
 import { micState } from '../audio/mic';
 import { setRules } from '../engine/rules';
 import { createScheduler, learnerDay, type Scheduler } from '../engine/schedule/scheduler';
+import { readAbc, writeSheet } from '../engine/score/abc';
 import { runIsLong, runLength, touchRun, type RunState } from '../engine/session/run';
 import { Catalog } from '../engine/skills/catalog';
 import { Learner } from '../engine/skills/learner';
 import type { AttemptData, SkillDef } from '../engine/skills/types';
+import { changeOf } from '../engine/songs/changed';
 import {
   builtInSongs,
   loadSong,
@@ -86,13 +88,20 @@ export function learner(): Learner {
   return learnerModel;
 }
 
+/** A song from its record. One that is loaded already, with the same notes in the same pieces, is not read again. */
+function songFrom(record: SongRecord): Song {
+  const have = songs.peek().find((song) => song.id === record.id);
+  const isSame = have?.abc === record.abc && `${have.cuts ?? ''}` === `${record.cuts ?? ''}`;
+  return isSame ? { ...record, score: have.score, plan: have.plan } : loadSong(record);
+}
+
 async function loadLibrary(): Promise<void> {
   const mine = await store.listDocs<SongRecord>('song');
   const good: Song[] = [];
   const bad: { record: SongRecord; reason: string }[] = [];
   for (const doc of mine.sort((a, b) => (a.data.addedAt ?? 0) - (b.data.addedAt ?? 0))) {
     try {
-      good.push(loadSong({ ...doc.data, origin: 'mine' }));
+      good.push(songFrom({ ...doc.data, origin: 'mine' }));
     } catch (error) {
       bad.push({
         record: doc.data,
@@ -221,46 +230,156 @@ export function forgetTiming(kind: string): Promise<void> {
   return savePrefs({ timing: rest });
 }
 
-/** Adds or replaces songs in the learner's own library. Returns how many were stored. */
-export async function addSongs(
-  records: {
-    id?: string;
-    title: string;
-    abc: string;
-    source: string;
-    instrument?: SongRecord['instrument'];
-  }[],
-): Promise<number> {
-  let count = 0;
-  for (const r of records) {
-    const id = songSlug(r.id ?? r.title);
-    const existing = await store.getDoc<SongRecord>('song', id);
-    await store.putDoc<SongRecord>(
-      'song',
-      id,
-      {
-        id,
-        title: r.title,
-        abc: r.abc,
-        source: r.source,
-        origin: 'mine',
-        addedAt: existing?.addedAt ?? now().getTime(),
-        ...(r.instrument ? { instrument: r.instrument } : {}),
-      },
-      now().getTime(),
-    );
-    count += 1;
-  }
-  await loadLibrary();
-  docsVersion.value += 1;
-  return count;
+/** Docs of songs that were taken out of the library, so that they can be put back. */
+const REMOVED = 'song-removed';
+
+type NewSong = Pick<SongRecord, 'title' | 'abc' | 'source'> &
+  Partial<Pick<SongRecord, 'instrument' | 'terms' | 'waits'>>;
+
+/** What a song came to when it was given to the library: a new one, or one that was there already. */
+export interface Kept {
+  id: string;
+  isNew: boolean;
 }
 
+/** A record as the library would load it, or null when it cannot be read. */
+function asSong(record: SongRecord | undefined): Song | null {
+  try {
+    return record ? loadSong(record) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Takes a new song into the library. Another song of the same name does not
+ * give way: the new one gets an id of its own. Exactly the same notes under
+ * the same name are the same song, also when it had been removed.
+ */
+export async function keepSong(given: NewSong): Promise<Kept> {
+  const at = now().getTime();
+  const name = songSlug(given.title);
+  for (let n = 1; ; n += 1) {
+    const id = n === 1 ? name : `${name}-${n}`;
+    const record: SongRecord = { ...given, id, origin: 'mine', addedAt: at };
+    const mine = loadSong(record);
+    const there = catalog.peek().song(id);
+    if (there) {
+      if (changeOf(there, mine)) continue;
+      return { id, isNew: false };
+    }
+    const removed = asSong(await store.getDoc<SongRecord>(REMOVED, id));
+    if (removed && changeOf(removed, mine)) continue;
+    await store.putDoc<SongRecord>('song', id, record, at);
+    if (removed) await store.deleteDoc(REMOVED, id);
+    await loadLibrary();
+    docsVersion.value += 1;
+    return { id, isNew: true };
+  }
+}
+
+/** The notes of a text, written one way, so that two texts of the same page are equal. */
+const notesOf = (abc: string) => writeSheet(readAbc(abc), { bare: true }).abc;
+
+/** What an edit of a song may change. */
+export type SongEdit = Partial<
+  Pick<SongRecord, 'title' | 'abc' | 'cuts' | 'source' | 'instrument' | 'waits' | 'terms'>
+>;
+
+/**
+ * Changes a song. What was learned of it goes with its notes: parts whose
+ * notes are still there keep their history, the others start fresh. A tune
+ * that comes with the app is not changed itself: the learner gets a copy.
+ */
+export async function changeSong(id: string, edit: SongEdit): Promise<void> {
+  const before = catalog.peek().song(id);
+  if (!before) return;
+  const at = now().getTime();
+  const own = await store.getDoc<SongRecord>('song', id);
+  const { score: _score, plan: _plan, cuts: _cuts, ...plain } = before;
+  const old: SongRecord = own ?? { ...plain, origin: 'mine', addedAt: at };
+  const first = old.original ?? old.abc;
+  const { original: _original, editedAt: _editedAt, ...rest } = { ...old, ...edit };
+  const record: SongRecord = rest.abc === first ? rest : { ...rest, original: first, editedAt: at };
+  if (record.cuts === undefined) delete record.cuts;
+  await store.putDoc<SongRecord>('song', id, record, at);
+  await loadLibrary();
+  await noteChange(before, catalog.peek().song(id));
+  docsVersion.value += 1;
+}
+
+/** Adds songs that say themselves which song they are, as those of a pack do. One that is there already is changed. */
+export async function addSongs(records: (NewSong & { id?: string })[]): Promise<number> {
+  for (const { id: name, ...given } of records) {
+    const id = songSlug(name ?? given.title);
+    if ((await store.getDoc('song', id)) !== undefined && catalog.peek().song(id)) {
+      await changeSong(id, given);
+      continue;
+    }
+    const at = now().getTime();
+    await store.putDoc<SongRecord>('song', id, { ...given, id, origin: 'mine', addedAt: at }, at);
+    await loadLibrary();
+  }
+  docsVersion.value += 1;
+  return records.length;
+}
+
+/** The song that sessions work on from now on. A goal for later that is chosen waits no longer. */
+export async function chooseSong(id: string): Promise<void> {
+  await setWaiting(id, false);
+  await savePrefs({ songId: id });
+}
+
+/** Keeps a song as a goal for later: sessions leave it alone until it is chosen. */
+export async function keepForLater(id: string): Promise<void> {
+  await setWaiting(id, true);
+  if (prefs.value.songId === id) await savePrefs({ songId: null });
+}
+
+async function setWaiting(id: string, waits: boolean): Promise<void> {
+  const own = await store.getDoc<SongRecord>('song', id);
+  if (!own || (own.waits ?? false) === waits) return;
+  const { waits: _waits, ...rest } = own;
+  await store.putDoc<SongRecord>('song', id, waits ? { ...rest, waits } : rest, now().getTime());
+  await loadLibrary();
+  docsVersion.value += 1;
+}
+
+/** The song that was removed last, for as long as this page is open: what "put it back" is about. */
+export const lastRemoved = signal<{ id: string; title: string } | null>(null);
+
+/** Takes a song out of the library. Its record stays, and so does a copy of it that can be put back. */
 export async function removeSong(id: string): Promise<void> {
+  const record = await store.getDoc<SongRecord>('song', id);
+  const before = catalog.peek().song(id);
+  if (record) await store.putDoc<SongRecord>(REMOVED, id, record, now().getTime());
   await store.deleteDoc('song', id);
   if (prefs.value.songId === id) await savePrefs({ songId: null });
   await loadLibrary();
+  // Where the learner's copy of one of the app's own tunes goes, the tune itself is there again.
+  await noteChange(before, catalog.peek().song(id));
+  if (record) lastRemoved.value = { id, title: record.title };
   docsVersion.value += 1;
+}
+
+/** Puts a song back that was removed, as it was. */
+export async function putSongBack(id: string): Promise<void> {
+  const record = await store.getDoc<SongRecord>(REMOVED, id);
+  const before = catalog.peek().song(id);
+  if (record) {
+    await store.putDoc<SongRecord>('song', id, record, now().getTime());
+    await store.deleteDoc(REMOVED, id);
+    await loadLibrary();
+    await noteChange(before, catalog.peek().song(id));
+  }
+  lastRemoved.value = null;
+  docsVersion.value += 1;
+}
+
+/** Writes into the record that a song now has other notes than before, if it has. */
+async function noteChange(before: Song | null, after: Song | null): Promise<void> {
+  const change = before && after && changeOf(before, after);
+  if (change) await record('song-changed', change);
 }
 
 /** Stores or replaces a document and tells the screens. */

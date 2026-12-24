@@ -35,6 +35,8 @@ export default defineConfig({
             '--autoplay-policy=no-user-gesture-required',
             '--use-fake-ui-for-media-stream',
             '--use-fake-device-for-media-stream',
+            // No test reaches a site outside, whatever the app asks for: see e2e/web.ts.
+            '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost',
           ],
         },
       },

@@ -1,7 +1,7 @@
 // The tunes that ship with the app. Every one was written for this app, so
 // there is nothing here from a book, a recording or memory of another tune.
 // They are small on purpose: each exists to exercise one part of the app.
-// Your own songs come in through "Add my songs" and stay on your device.
+// Your own songs come in through "Add a song" and stay on your device.
 
 export interface BuiltInTune {
   id: string;

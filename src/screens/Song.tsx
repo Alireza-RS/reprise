@@ -1,18 +1,31 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { playSequence, type Sequence } from '../audio/engine';
 import { goBackTo, href } from '../app/router';
-import { catalog, learner, now, prefs, removeSong, savePrefs } from '../app/state';
+import {
+  catalog,
+  chooseSong,
+  keepForLater,
+  learner,
+  now,
+  prefs,
+  removeSong,
+  savePrefs,
+} from '../app/state';
 import { hasDrill } from '../drills/registry';
 import { songProgress } from '../engine/progress';
 import { chunkLabel } from '../engine/score/chunks';
-import { wholeTune } from '../engine/score/excerpt';
-import { performVoice, ticksToSeconds } from '../engine/score/score';
+import { excerpt, wholeTune } from '../engine/score/excerpt';
+import { performAllNotes, ticksToSeconds } from '../engine/score/score';
 import { currentSong } from '../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { Notation } from '../ui/Notation';
 import { Gauge } from './board/parts';
-import { isBuilt } from './registry';
 import { PageTop } from '../ui/PageTop';
+import { Terms } from '../ui/Terms';
+
+/** A longer piece shows as many bars at first, and as many parts beyond those that have been begun. */
+const SOME_BARS = 16;
+const SOME_PARTS = 8;
 
 function Status(props: { skill: string }) {
   const model = learner();
@@ -28,6 +41,8 @@ export function SongScreen(props: { songId: string }) {
   const path = catalog.value.path(props.songId);
   const [playing, setPlaying] = useState<number | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [showsAll, setShowsAll] = useState(false);
+  const [showsParts, setShowsParts] = useState(false);
   const player = useRef<Sequence | null>(null);
   useEffect(() => () => player.current?.stop(), []);
 
@@ -42,11 +57,26 @@ export function SongScreen(props: { songId: string }) {
     );
   }
   const model = learner();
-  const performed = performVoice(song.score, 0);
-  const cut = wholeTune(song.score);
+  const { bars } = song.score;
+  const isLong = bars.length > 2 * SOME_BARS;
+  const isCut = isLong && !showsAll;
+  const cut = useMemo(
+    () =>
+      isCut
+        ? excerpt(song.score, bars[0]!.number, bars[SOME_BARS - 1]!.number)
+        : wholeTune(song.score),
+    [song.score, isCut],
+  );
   const chosen = prefs.value.songId === song.id;
   const isSessionSong = currentSong(model, catalog.value, prefs.value.songId) === song.id;
   const { parts, notes, time, fresh } = songProgress(model, catalog.value, song.id, now())!;
+  const begun = path.steps.findLastIndex((step) =>
+    [step.notes, step.time, step.sing, step.chords, step.hands].some((id) => id && model.get(id)),
+  );
+  const some = begun + 1 + SOME_PARTS;
+  // (A button for two or three more would be longer than they are.)
+  const listed =
+    showsParts || path.steps.length <= some + 3 ? path.steps : path.steps.slice(0, some);
   const root = model.get(`song.${song.id}.notes.${song.plan.rootId}`);
   const milestone = root?.knownAt ? new Date(root.knownAt + 30 * 86_400_000) : null;
 
@@ -56,14 +86,21 @@ export function SongScreen(props: { songId: string }) {
       setPlaying(null);
       return;
     }
+    // Everything on the page sounds. The tune is what is followed.
+    const performed = song.score.voices
+      .flatMap((_, voice) => performAllNotes(song.score, voice).map((p) => ({ ...p, voice })))
+      .sort((a, b) => a.startTick - b.startTick);
     const events = performed.map((p) => ({
       at: ticksToSeconds(song.score, p.startTick),
       dur: Math.max(0.12, ticksToSeconds(song.score, p.note.durTicks) * 0.92),
       midi: Math.round(p.note.midi),
     }));
+    if (isLong) setShowsAll(true);
     player.current = playSequence(events, {
       voice: song.instrument === 'guitar' ? 'pluck' : 'keys',
-      onNote: (i) => setPlaying(performed[i]!.note.startChar),
+      onNote: (i) => {
+        if (performed[i]!.voice === 0) setPlaying(performed[i]!.note.startChar);
+      },
       onEnd: () => setPlaying(null),
     });
   };
@@ -81,16 +118,29 @@ export function SongScreen(props: { songId: string }) {
       <PageTop title={song.title} label="Song" tone="rust" above="songs" />
       <p class="muted small">
         {song.purpose ? `${song.purpose} ` : ''}
-        {song.source}. {song.score.meter.num}/{song.score.meter.den},{' '}
-        {Math.round(song.score.tempoBpm)} beats a minute
+        {song.terms ? '' : `${song.source}. `}
+        {song.score.meter.num}/{song.score.meter.den}, {Math.round(song.score.tempoBpm)} beats a
+        minute
         {song.score.tempoGiven ? '' : ' (no tempo was written, so this is a default)'}.
       </p>
+      {song.terms && <Terms terms={song.terms} />}
       <div class="card">
         <Notation
           abc={cut.abc}
           current={playing !== null && cut.charAt(playing) !== null ? [cut.charAt(playing)!] : []}
           label={`The notation of ${song.title}`}
+          follow={isLong && showsAll}
         />
+        {isCut && (
+          <button
+            type="button"
+            class="quiet"
+            onClick={() => setShowsAll(true)}
+            data-testid="show-all"
+          >
+            Show all {song.score.barCount} bars
+          </button>
+        )}
         <div class="row">
           <button type="button" onClick={play} data-testid="play-song">
             {playing !== null ? 'Stop' : 'Play it'}
@@ -102,17 +152,26 @@ export function SongScreen(props: { songId: string }) {
           ) : (
             <button
               type="button"
-              onClick={() => void savePrefs({ songId: song.id })}
+              class={song.waits ? 'primary' : ''}
+              onClick={() => void chooseSong(song.id)}
               data-testid="make-session-song"
             >
-              Work on this in my sessions
+              {song.waits ? 'Start on it now' : 'Work on this in my sessions'}
             </button>
+          )}
+          {song.waits && (
+            <span class="pill" data-testid="waits">
+              a goal for later
+            </span>
           )}
           {chosen && (
             <button type="button" class="quiet" onClick={() => void savePrefs({ songId: null })}>
               Let the app choose again
             </button>
           )}
+          <a class="button" href={href(`edit/${song.id}`)} data-testid="change-notes">
+            Change the notes
+          </a>
         </div>
       </div>
 
@@ -152,7 +211,7 @@ export function SongScreen(props: { songId: string }) {
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {path.steps.map((step) => (
+              {listed.map((step) => (
                 <tr role="row">
                   <td role="cell">{chunkLabel(step.chunk)}</td>
                   {kinds.map((k) => {
@@ -181,6 +240,16 @@ export function SongScreen(props: { songId: string }) {
             </tbody>
           </table>
         </div>
+        {listed.length < path.steps.length && (
+          <button
+            type="button"
+            class="quiet"
+            onClick={() => setShowsParts(true)}
+            data-testid="all-parts"
+          >
+            Show all {path.steps.length} parts
+          </button>
+        )}
         <p class="small muted">
           A number beside a timed part is the fastest tempo you have played it through at, in beats
           a minute. This song is marked at {Math.round(song.score.tempoBpm)}.
@@ -227,7 +296,7 @@ export function SongScreen(props: { songId: string }) {
           {confirmRemove ? (
             <div class="row">
               <span>
-                Remove “{song.title}” from this device? Your practice record of it is kept.
+                Remove “{song.title}”? Your practice record of it is kept, and you can put it back.
               </span>
               <button
                 type="button"
@@ -246,10 +315,14 @@ export function SongScreen(props: { songId: string }) {
             </div>
           ) : (
             <div class="row">
-              {isBuilt('editor') && (
-                <a class="button" href={href(`editor/${song.id}`)}>
-                  Edit the notation
-                </a>
+              {!song.waits && (
+                <button
+                  type="button"
+                  onClick={() => void keepForLater(song.id)}
+                  data-testid="keep-for-later"
+                >
+                  Keep it as a goal for later
+                </button>
               )}
               <button
                 type="button"

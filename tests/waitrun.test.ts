@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { excerpt } from '../src/engine/score/excerpt';
+import { excerpt, wholeTune } from '../src/engine/score/excerpt';
 import { parseScore } from '../src/engine/score/score';
 import { WaitRun } from '../src/engine/session/waitrun';
 import { builtInSongs } from '../src/engine/songs/library';
@@ -80,34 +80,72 @@ describe('wait mode', () => {
 });
 
 describe('excerpts', () => {
-  it('keeps the header and only the lines that hold the bars', () => {
+  const noteAt = (abc: string, char: number) => /^[_^=]*[A-Ga-g][,']*/.exec(abc.slice(char))?.[0];
+
+  it('keep the header and only the lines that hold the bars', () => {
     const song = songs.find((s) => s.id === 'five-finger-walk')!;
     const cut = excerpt(song.score, 9, 10);
     expect(cut.abc).toContain('K:C');
-    expect(cut.abc).toContain('"G"G2 F2');
-    expect(cut.abc).not.toContain('"C"C4 |]');
+    expect(cut.abc).not.toMatch(/^[TC]:/m);
     const again = parseScore(cut.abc);
     expect(again.barCount).toBe(4); // the whole third line
+    expect(again.melody.map((n) => [n.midi, n.durTicks])).toEqual(
+      song.score.melody.filter((n) => n.bar >= 9 && n.bar <= 12).map((n) => [n.midi, n.durTicks]),
+    );
     expect(cut.notes.map((n) => n.midi)).toEqual([67, 65, 64, 62]);
     // Each chosen note is found at its mapped place in the shorter text.
     for (const n of cut.notes) {
-      const at = cut.charAt(n.startChar)!;
-      expect(cut.abc.slice(at, at + (n.endChar - n.startChar))).toBe(
-        song.score.abc.slice(n.startChar, n.endChar),
-      );
+      const written = noteAt(cut.abc, cut.charAt(n.startChar)!);
+      expect(written).toBe(n.spelled.letter);
     }
     const outside = song.score.melody.find((n) => n.bar === 1)!;
     expect(cut.charAt(outside.startChar)).toBeNull();
   });
 
-  it('keeps the words with their line, and both staves of a two-hand tune', () => {
+  it('keep the words with their line, and both staves of a two-hand tune, or only the tune', () => {
     const round = songs.find((s) => s.id === 'morning-round')!;
-    expect(excerpt(round.score, 1, 2).abc).toContain('w: Morn-ing');
+    expect(excerpt(round.score, 1, 2).abc).toContain('w: Morn-');
     const hands = songs.find((s) => s.id === 'two-hands')!;
     const cut = excerpt(hands.score, 1, 2);
-    expect(cut.abc).toContain('[V:1]');
-    expect(cut.abc).toContain('[V:2]');
     expect(new Set(cut.notes.map((n) => n.voice)).size).toBe(2);
     expect(parseScore(cut.abc).voices.length).toBe(2);
+    const alone = excerpt(hands.score, 1, 2, { alone: true });
+    expect(parseScore(alone.abc).voices.length).toBe(1);
+    expect(alone.notes.every((n) => n.voice === 0)).toBe(true);
+    const low = hands.score.voices[1]!.notes[0]!;
+    expect(cut.charAt(low.startChar)).not.toBeNull();
+    expect(alone.charAt(low.startChar)).toBeNull();
+  });
+
+  it('say the key, the time signature and the clef that hold where they begin', () => {
+    const abc =
+      'X:1\nM:4/4\nL:1/4\nK:C\nc d e f | g4 | f e d c | B4 | [M:3/4][K:D] f e d | ' +
+      'c3 | [K:D clef=bass] D, E, F, | G,3 | A, B, C | D3 |]\n';
+    const score = parseScore(abc);
+    const cut = excerpt(score, 9, 10);
+    expect(cut.abc).toMatch(/^M:3\/4$/m);
+    expect(cut.abc).toMatch(/^K:D clef=bass$/m);
+    // What is read there sounds as it does in the whole tune.
+    const again = parseScore(cut.abc);
+    expect(again.melody.map((n) => n.midi)).toEqual([57, 59, 61, 62]);
+    expect(cut.notes.map((n) => n.midi)).toEqual([57, 59, 61, 62]);
+    expect(noteAt(cut.abc, cut.charAt(cut.notes[2]!.startChar)!)).toBe('C');
+  });
+
+  it('cover a passage that runs over the end of a line', () => {
+    const song = songs.find((s) => s.id === 'five-finger-walk')!;
+    const cut = excerpt(song.score, 4, 5);
+    expect(parseScore(cut.abc).barCount).toBe(8);
+    expect(cut.notes.every((n) => cut.charAt(n.startChar) !== null)).toBe(true);
+  });
+
+  it('of the whole tune leave out its title, and find every note', () => {
+    const song = songs.find((s) => s.id === 'morning-round')!;
+    const whole = wholeTune(song.score);
+    expect(whole.abc).not.toMatch(/^[TC]:/m);
+    for (const n of song.score.notes)
+      expect(noteAt(whole.abc, whole.charAt(n.startChar)!)).toBe(
+        noteAt(song.score.abc, n.startChar),
+      );
   });
 });

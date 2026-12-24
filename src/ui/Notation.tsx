@@ -1,6 +1,7 @@
-import abcjs from 'abcjs';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { prefs } from '../app/state';
+import { draw, type Drawing } from './drawing';
 import { rem } from './rem';
 
 export interface NotationProps {
@@ -20,11 +21,9 @@ export interface NotationProps {
   size?: number;
   /** For a long piece: a box of limited height that scrolls to keep the current note in view. */
   follow?: boolean;
+  /** What lies over the drawing, such as a mark on the note that is being changed. It is asked for whenever the drawing has changed. */
+  over?: (drawing: Drawing) => ComponentChildren;
 }
-
-type TuneObject = {
-  getElementFromChar?: (char: number) => { abselem?: { elemset?: Element[] } } | null;
-};
 
 const MARKS = ['n-current', 'n-done', 'n-dim', 'n-wrong'] as const;
 const SVG = 'http://www.w3.org/2000/svg';
@@ -99,53 +98,53 @@ function staffWidthFor(boxWidth: number, scale: number, size: number): number {
   return Math.round(Math.max(240 / Math.max(1, size), Math.min(760 / Math.min(1, size), fits)));
 }
 
+/** How many times smaller than usual a crowded bar may be drawn. */
+const SMALLEST = 1.3;
+
 /** Draws ABC text as standard notation, and can mark single notes. */
 export function Notation(props: NotationProps) {
   const host = useRef<HTMLDivElement>(null);
-  const tune = useRef<TuneObject | null>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const drawing = useRef<Drawing | null>(null);
   const size = props.size ?? prefs.value.notationSize / 100;
   // The width of the space available, in steps, so that a phone gets fewer bars per line instead of smaller notes.
   const [width, setWidth] = useState(0);
+  /** Counts the drawings, so that what lies over one is laid anew with it. */
+  const [, setDrawn] = useState(0);
+  const isCovered = props.over !== undefined;
 
   useEffect(() => {
-    const box = host.current?.parentElement;
+    const box = frame.current;
     if (!box) return;
-    const measure = () => setWidth(Math.round(box.clientWidth / 40) * 40);
+    const measure = () => {
+      setWidth(Math.round(box.clientWidth / 40) * 40);
+      // The drawing grows and shrinks with its box, and what lies over it has to follow.
+      if (isCovered) setDrawn((n) => n + 1);
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
-  }, []);
+  }, [isCovered]);
 
   useEffect(() => {
     const el = host.current;
     if (!el || width === 0) return;
     const scale = props.scale ?? (props.single ? 1.5 : 1.15);
-    try {
-      const rendered = abcjs.renderAbc(el, props.abc, {
-        add_classes: true,
-        responsive: 'resize',
-        staffwidth: props.single ? 130 : staffWidthFor(width, scale, size),
-        scale,
-        paddingtop: 6,
-        // Room under the lowest note for the pointer that marks the note to play.
-        paddingbottom: props.single ? 6 : 20,
-        paddingleft: 4,
-        paddingright: 4,
-        selectTypes: false,
-        // Lines are refilled to the width at hand; the line breaks in the text are only a suggestion.
-        ...(props.single
-          ? {}
-          : { wrap: { minSpacing: 1.5, maxSpacing: 2.6, preferredMeasuresPerLine: 4 } }),
-        ...(props.transpose ? { visualTranspose: props.transpose } : {}),
-      } as never);
-      tune.current = (rendered[0] as unknown as TuneObject) ?? null;
-    } catch {
-      tune.current = null;
-      el.textContent = 'This notation could not be drawn.';
-    }
-  }, [props.abc, props.transpose, props.single, props.scale, size, width]);
+    drawing.current = draw(el, props.abc, {
+      staffWidth: props.single ? 130 : staffWidthFor(width, scale, size),
+      scale,
+      ...(props.single ? { single: true } : {}),
+      ...(props.transpose ? { transpose: props.transpose } : {}),
+      ...(isCovered ? { isWritten: true } : {}),
+    });
+    // A bar with very many notes is drawn smaller to fit, but not too small to read: then the page is moved sideways.
+    const { excess } = drawing.current;
+    sheet.current!.style.minWidth = excess > SMALLEST ? `${(100 * excess) / SMALLEST}%` : '';
+    if (isCovered) setDrawn((n) => n + 1);
+  }, [props.abc, props.transpose, props.single, props.scale, size, width, isCovered]);
 
   useEffect(() => {
     const el = host.current;
@@ -155,8 +154,7 @@ export function Notation(props: NotationProps) {
     const apply = (chars: readonly number[] | undefined, mark: string): Element[][] => {
       const marked: Element[][] = [];
       for (const char of chars ?? []) {
-        const found = tune.current?.getElementFromChar?.(char);
-        const nodes = found?.abselem?.elemset ?? [];
+        const nodes = drawing.current?.at(char) ?? [];
         for (const node of nodes) node.classList.add(mark);
         if (nodes.length > 0) marked.push(nodes);
       }
@@ -167,14 +165,14 @@ export function Notation(props: NotationProps) {
     const current = apply(props.current, 'n-current');
     const wrong = apply(props.wrong, 'n-wrong');
     drawCues(el, current, wrong);
-    const box = el.parentElement;
+    const box = frame.current;
     const mark = props.follow && box ? el.querySelector('.n-current') : null;
     if (box && mark) {
-      const frame = box.getBoundingClientRect();
+      const seen = box.getBoundingClientRect();
       const at = mark.getBoundingClientRect();
-      const margin = Math.min(48, frame.height / 4);
-      if (at.top < frame.top + margin || at.bottom > frame.bottom - margin) {
-        box.scrollTop += at.top + at.height / 2 - (frame.top + frame.height / 2);
+      const margin = Math.min(48, seen.height / 4);
+      if (at.top < seen.top + margin || at.bottom > seen.bottom - margin) {
+        box.scrollTop += at.top + at.height / 2 - (seen.top + seen.height / 2);
       }
     }
   });
@@ -182,13 +180,16 @@ export function Notation(props: NotationProps) {
   // The drawing library restyles the element it draws into, so it gets a plain inner element of its own.
   return (
     <div
+      ref={frame}
       class={`notation${props.single ? ' single' : ''}${props.follow ? ' follow' : ''}`}
-      role="img"
-      aria-label={props.label ?? 'Music notation'}
+      {...(isCovered ? {} : { role: 'img', 'aria-label': props.label ?? 'Music notation' })}
       // One note is drawn to the width of its box, so there the box takes the size.
       {...(props.single && size !== 1 ? { style: { width: rem(15 * size) } } : {})}
     >
-      <div ref={host} />
+      <div ref={sheet} class="drawn">
+        <div ref={host} />
+        {isCovered && drawing.current && props.over!(drawing.current)}
+      </div>
     </div>
   );
 }

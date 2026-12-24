@@ -469,11 +469,12 @@ test("Chrome's own pretend microphone reaches the app through the real permissio
     .toBeGreaterThan(0.2);
 });
 
-test('"Add my songs" brings in a private pack, and it becomes the session song', async ({
+test('a private pack is brought in like any file, and its song becomes the session song', async ({
   page,
 }) => {
   await page.goto('./#/songs');
   await expect(page.getByTestId('no-songs')).toBeVisible();
+  await page.getByTestId('add-song').click();
   const pack = test.info().outputPath('pack.private.json');
   writeFileSync(
     pack,
@@ -516,6 +517,7 @@ test('"Add my songs" brings in a private pack, and it becomes the session song',
   await page.getByTestId('song-file').setInputFiles(pack);
   await expect(page.getByTestId('import-message')).toContainText('Added 1 song and 2 tracks');
   await expect(page.getByTestId('import-message')).toContainText('skipped');
+  await page.goto('./#/songs');
   await expect(page.getByTestId('song-test-tune')).toContainText('session song');
 
   await page.goto('./');
@@ -535,6 +537,7 @@ test('"Add my songs" brings in a private pack, and it becomes the session song',
   await expect(page.getByTestId('no-songs')).toBeVisible();
 
   // Files that are not packs are refused with a reason; a plain ABC tune is accepted.
+  await page.goto('./#/add');
   const wrong = test.info().outputPath('other.json');
   writeFileSync(wrong, JSON.stringify({ format: 'something-else' }));
   await page.getByTestId('song-file').setInputFiles(wrong);
@@ -542,8 +545,10 @@ test('"Add my songs" brings in a private pack, and it becomes the session song',
   const abc = test.info().outputPath('plain.abc');
   writeFileSync(abc, 'X:1\nT:Plain Tune\nM:3/4\nL:1/4\nK:G\nG A B | d2 B | A3 |]\n');
   await page.getByTestId('song-file').setInputFiles(abc);
-  await expect(page.getByTestId('import-message')).toContainText('Added 1 song');
-  await expect(page.getByTestId('song-plain-tune')).toBeVisible();
+  await page.getByTestId('add-practise').click();
+  await expect(page.getByTestId('song')).toContainText('Plain Tune');
+  await page.goto('./#/songs');
+  await expect(page.getByTestId('song-plain-tune')).toContainText('session song');
 });
 
 test('a song can be chosen for the sessions, and nothing is locked', async ({ page }) => {

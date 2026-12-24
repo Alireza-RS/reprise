@@ -488,11 +488,12 @@ test("the plan's test: the full page at 80, then at 116", async ({ page }) => {
   await page.goto('./#/setup');
   await page.getByTestId('midi-start').click();
   await expect(page.getByTestId('midi-inputs')).toContainText('Test Keyboard');
-  await page.goto('./#/songs');
+  await page.goto('./#/add');
   const file = test.info().outputPath('test-page.abc');
   writeFileSync(file, TEST_PAGE);
   await page.getByTestId('song-file').setInputFiles(file);
-  await expect(page.getByTestId('import-message')).toContainText('Added 1 song');
+  await page.getByTestId('add-practise').click();
+  await expect(page.getByTestId('song')).toBeVisible();
 
   await page.goto(`./#/practise/${skill}`);
   const drill = page.getByTestId('drill-play-time');

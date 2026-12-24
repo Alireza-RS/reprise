@@ -43,6 +43,9 @@ const atHome = (r: Route) => r.name === '' || OVER_HOME.includes(r.name);
 /** Screens that are over once they have been left. Going back does not lead into them. */
 const LEFT_BEHIND: readonly string[] = ['session'];
 
+/** Where a song is added or changed. Once that is done and leads to the song, going back does not lead into them. */
+const UNTIL_DONE: readonly string[] = ['add', 'write', 'draft', 'edit'];
+
 /**
  * The pages gone through on the way to the one that is shown, from the home
  * page (whose path is empty) on. The last of them is one step back. There are
@@ -63,7 +66,12 @@ const LONGEST_TRAIL = 50;
  */
 export function trailTo(next: string, here: string, before: readonly string[]): readonly string[] {
   if (next === '') return [];
-  const way = LEFT_BEHIND.includes(parse(here).name) ? before : [...before, here];
+  const { name } = parse(here);
+  // One search after another is one page, whatever was looked for.
+  if (name === 'add' && parse(next).name === 'add') return before;
+  let way = LEFT_BEHIND.includes(name) ? before : [...before, here];
+  if (UNTIL_DONE.includes(name) && parse(next).name === 'song')
+    way = way.slice(0, way.findLastIndex((page) => !UNTIL_DONE.includes(parse(page).name)) + 1);
   // After a session, at the page it was begun from: one step back is what lay before that page.
   return (way.at(-1) === next ? way.slice(0, -1) : way).slice(-LONGEST_TRAIL);
 }

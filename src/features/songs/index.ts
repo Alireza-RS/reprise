@@ -1,0 +1,11 @@
+// Songs of the learner's own: writing them in from paper, taking them from a
+// file or a library, and putting their notes right.
+
+import { registerScreen } from '../../screens/registry';
+import { AddScreen } from './Add';
+import { DraftScreen, EditScreen, WriteScreen } from './screens';
+
+registerScreen('add', 'Add a song', AddScreen);
+registerScreen('write', 'Write a tune', WriteScreen);
+registerScreen('draft', 'Write a tune', DraftScreen);
+registerScreen('edit', 'Change the notes', EditScreen);

@@ -127,6 +127,11 @@ export class Store {
     return change;
   }
 
+  /** Whether a change is still on its way into this device's storage. */
+  get isBusy(): boolean {
+    return this.underWay.size > 0;
+  }
+
   /** Resolves when every change made until now is stored, or has failed. */
   async settled(): Promise<void> {
     await Promise.allSettled(this.underWay);

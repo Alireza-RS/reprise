@@ -3,8 +3,11 @@
 // are told by a shape as well as by a colour.
 
 import { expect, test, type Page } from '@playwright/test';
+import { readAbc } from '../src/engine/score/abc';
+import { midiOf } from '../tests/helpers/midi';
 import { emptyBrowserStorage, folderRecord, installFolder } from './folder';
 import { choose, keptSettings, openFresh, wear } from './helpers';
+import { installWeb } from './web';
 
 /** The colours the page is really drawn in, read from the browser. */
 function drawn(
@@ -152,6 +155,9 @@ test('one button in the corner of every page changes between light and dark, and
       '',
       'songs',
       'song/small-waltz',
+      'add',
+      'write',
+      'edit/small-waltz',
       'setup',
       'settings',
       'settings/look',
@@ -440,10 +446,31 @@ test('the typefaces come with the app: no other site is asked, and they are ther
   await context.setOffline(false);
 });
 
+/** What runs off the side of the page, or stands out of it on the left. */
+const offTheSide = (page: Page) =>
+  page.evaluate(() => {
+    const edge = document.documentElement.clientWidth;
+    const out = document.documentElement.scrollWidth > edge ? ['the page'] : [];
+    // What stands in a box that scrolls sideways by itself is not cut off.
+    const scrolls = (el: Element) => {
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
+        if (getComputedStyle(up).overflowX !== 'visible') return true;
+      return false;
+    };
+    for (const el of document.querySelectorAll('main *, .sheet, .sheet *')) {
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 || el.closest('svg')) continue;
+      if ((box.right > edge + 1 || box.left < -1) && !scrolls(el))
+        out.push(`${el.tagName.toLowerCase()}.${el.className}`);
+    }
+    return out;
+  });
+
 test('on a narrow phone nothing runs off the side of any kind of page, however wide the letters', async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
+  await installWeb(page);
   const cut: string[] = [];
   for (const [look, textSize, width] of [
     ['folio', 100, 360],
@@ -466,6 +493,10 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'songs',
       'song/small-waltz',
       'song/two-hands',
+      'add',
+      'add/clair%20de%20lune',
+      'write',
+      'edit/two-hands',
       'setup',
       'roadmap',
       'about',
@@ -488,26 +519,95 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
       expect(await page.locator('main[data-testid^="missing"]').count(), path).toBe(0);
       await page.evaluate(() => document.fonts.ready);
-      const wide = await page.evaluate(() => {
-        const edge = document.documentElement.clientWidth;
-        const out = document.documentElement.scrollWidth > edge ? ['the page'] : [];
-        // What stands in a box that scrolls sideways by itself is not cut off.
-        const scrolls = (el: Element) => {
-          for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
-            if (getComputedStyle(up).overflowX !== 'visible') return true;
-          return false;
-        };
-        for (const el of document.querySelectorAll('main *, .sheet, .sheet *')) {
-          const box = el.getBoundingClientRect();
-          if (box.width === 0 || el.closest('svg')) continue;
-          if ((box.right > edge + 1 || box.left < -1) && !scrolls(el))
-            out.push(`${el.tagName.toLowerCase()}.${el.className}`);
-        }
-        return out;
-      });
+      const wide = await offTheSide(page);
       if (wide.length > 0)
         cut.push(`${look} ${textSize}, ${width} px, "${path}": ${wide.slice(0, 4).join()}`);
     }
+  }
+  expect(cut).toEqual([]);
+});
+
+test('on the narrowest phone a song can be looked at closely, chosen from, written and saved, with nothing cut off', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  // Three players with long names, five flats and seven sharps in turn, chords, words, and a bar that is too long.
+  const many = readAbc(`X:1
+T:A Title that is Rather Long for the Narrowest of all Phones
+C:Somebody with a Long Name and Another One
+M:12/8
+L:1/8
+Q:3/8=100
+K:Db
+V:1
+V:2
+V:3 clef=bass
+[V:1] "Dbmaj7"DEF GAB cBA GFE | "Ab7sus4"D12 | D3 E3 F3 G3 |]
+[V:2] d12 | c12 | d12 |]
+[V:3] D,12 | A,,12 | D,12 |]
+`);
+  const names = [
+    'Second Violoncello and Double Bass',
+    'Contralto Recorder',
+    'Electric Grand Piano',
+  ];
+  const cut: string[] = [];
+  for (const [look, textSize, width] of [
+    ['folio', 100, 360],
+    ['folio', 140, 320],
+    ['charcoal', 140, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height: 640 });
+    await wear(page, look);
+    await choose(page, { textSize });
+    const check = async (where: string) => {
+      await page.evaluate(() => document.fonts.ready);
+      const wide = await offTheSide(page);
+      if (wide.length > 0)
+        cut.push(`${look} ${textSize}, ${width} px, ${where}: ${wide.slice(0, 4).join()}`);
+    };
+    await page.goto('./#/add');
+    if (width === 320) await page.addStyleTag({ content: '* { letter-spacing: 0.08em }' });
+    await page.getByTestId('song-file').setInputFiles({
+      name: 'a_file_name_that_goes_on_and_on_without_any_space_in_it.mid',
+      mimeType: 'audio/midi',
+      buffer: Buffer.from(midiOf(many, { names })),
+    });
+    await expect(page.getByTestId('offer-parts')).toBeVisible();
+    await page.getByTestId('comes-2').check();
+    await expect(page.locator('.offer-page svg')).toBeVisible();
+    await check('the preview');
+    await page.getByTestId('add-practise').click();
+    await expect(page.getByTestId('song')).toBeVisible();
+    const song = new URL(page.url()).hash;
+    await check('its page');
+    await page.getByTestId('change-notes').click();
+    await expect(page.getByTestId('editor')).toBeVisible();
+    await check('the keys');
+    for (const tab of ['signs', 'chords', 'words', 'bars', 'keys']) {
+      await page.getByTestId(`tab-${tab}`).click();
+      await expect(page.getByTestId(`panel-${tab}`)).toBeVisible();
+      await check(tab);
+    }
+    // One bar with too much in it, so that there is something to say at the end.
+    await page.getByTestId('shape-1').click();
+    await expect(page.getByTestId('uneven')).toBeVisible();
+    for (const fold of ['fold-original', 'fold-text'])
+      await page.getByTestId(fold).locator('summary').click();
+    await check('what is folded away');
+    await page.getByTestId('finish').click();
+    await expect(page.getByTestId('finish-uneven')).toBeVisible();
+    await check('the last step');
+    await page.getByTestId('sheet-close').click();
+    await page.getByTestId('head-open').click();
+    await expect(page.getByTestId('head-name')).toBeVisible();
+    await check('how it begins');
+    // Away with it, for the next look to begin with the same.
+    await page.goto(`./${song}`);
+    await page.getByTestId('remove-song').click();
+    await page.getByTestId('confirm-remove').click();
+    await expect(page.getByTestId('removed')).toBeVisible();
+    await check('taken out');
   }
   expect(cut).toEqual([]);
 });

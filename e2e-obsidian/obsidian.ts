@@ -33,6 +33,7 @@ import {
 } from '@playwright/test';
 import { answerDrill } from '../e2e/helpers';
 import type { Prefs } from '../src/app/prefs';
+import { Web } from './web';
 
 /** Obsidian gives every vault an id of its own on each computer. */
 const VAULT_ID = 'a1b2c3d4e5f60718';
@@ -80,6 +81,8 @@ export class Obsidian {
   readonly vault = join(this.base, 'My vault');
   /** Errors the window reported, from any code in it. */
   readonly errors: string[] = [];
+  /** Every other site, as this Obsidian has them. */
+  readonly web = new Web();
   private child: ChildProcess | null = null;
   private browser: Browser | null = null;
   private window: Page | null = null;
@@ -88,11 +91,20 @@ export class Obsidian {
   private readonly screen: number;
   /** The key that lets other programs draw and click on that screen. */
   private readonly screenKey = join(this.base, 'screen-key');
+  /** Stands in for the program that opens an address in the browser. It writes the address down. */
+  private readonly programs = join(this.base, 'programs');
+  private readonly openedList = join(this.base, 'opened');
 
   constructor(screen: number) {
     this.screen = screen;
     mkdirSync(this.settings, { recursive: true });
     mkdirSync(join(this.vault, '.obsidian', 'plugins'), { recursive: true });
+    mkdirSync(this.programs);
+    writeFileSync(
+      join(this.programs, 'xdg-open'),
+      `#!/bin/sh\nprintf '%s\\n' "$1" >> '${this.openedList}'\n`,
+      { mode: 0o755 },
+    );
     writeFileSync(
       join(this.settings, 'obsidian.json'),
       JSON.stringify({
@@ -119,6 +131,12 @@ export class Obsidian {
   async picture(): Promise<Buffer | null> {
     // An Obsidian that stands still cannot be drawn. That must not keep it from being ended.
     return (await this.window?.screenshot({ timeout: 5000 }).catch(() => null)) ?? null;
+  }
+
+  /** The addresses that were handed to the browser. */
+  opened(): string[] {
+    if (!existsSync(this.openedList)) return [];
+    return readFileSync(this.openedList, 'utf8').trim().split('\n');
   }
 
   /** Puts the freshly built plugin into the vault, as a download or an update would. */
@@ -180,6 +198,7 @@ export class Obsidian {
   }
 
   async start(): Promise<Page> {
+    await this.web.open();
     const child = spawn(
       'xvfb-run',
       [
@@ -190,9 +209,15 @@ export class Obsidian {
         '--no-sandbox',
         '--disable-gpu',
         '--remote-debugging-port=0',
+        ...this.web.arguments,
       ],
       {
-        env: { ...process.env, HOME: this.home, XDG_CONFIG_HOME: join(this.home, '.config') },
+        env: {
+          ...process.env,
+          HOME: this.home,
+          XDG_CONFIG_HOME: join(this.home, '.config'),
+          PATH: `${this.programs}:${process.env.PATH}`,
+        },
         detached: true, // a group of its own, so that all of it can be ended together
         stdio: ['ignore', 'pipe', 'pipe'],
       },
@@ -216,6 +241,8 @@ export class Obsidian {
     this.window =
       context.pages().find(isObsidian) ??
       (await context.waitForEvent('page', { predicate: isObsidian }));
+    // (Shorter than a test may take, so that it says what it was waiting for.)
+    this.window.setDefaultTimeout(20_000);
     this.watch(this.window);
     context.on('page', (page) => this.watch(page));
     await this.ready();
@@ -225,7 +252,10 @@ export class Obsidian {
   private watch(page: Page): void {
     page.on('pageerror', (error) => this.errors.push(String(error)));
     page.on('console', (message) => {
-      if (message.type() === 'error') this.errors.push(message.text());
+      if (message.type() !== 'error') return;
+      // Shown again in a hurry, Obsidian can meet a file of its own settings half written, and says so.
+      if (/^failed to read JSON \.obsidian\/\w+\.json /.test(message.text())) return;
+      this.errors.push(message.text());
     });
   }
 
@@ -475,6 +505,7 @@ export class Obsidian {
     await this.gone();
     this.signal('SIGKILL');
     await this.browser?.close().catch(() => undefined);
+    this.web.close();
     rmSync(this.base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }

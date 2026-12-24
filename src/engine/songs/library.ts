@@ -16,6 +16,24 @@ export interface SongRecord {
   instrument?: 'keys' | 'guitar' | 'voice';
   purpose?: string;
   addedAt?: number;
+  /** The library it was found in, the terms it is given away under, and who typed the notes in. */
+  terms?: SongTerms;
+  /** The notes as they first arrived, once they have been changed here. */
+  original?: string;
+  editedAt?: number;
+  /** Bars where the smallest pieces begin, where a change has moved them from the usual places. */
+  cuts?: number[];
+  /** A goal for later: sessions leave it alone until it is chosen. */
+  waits?: boolean;
+}
+
+export interface SongTerms {
+  library: string;
+  licence: string;
+  /** Its page there. */
+  url?: string;
+  /** Whom to thank, as the library asks for it. */
+  credit?: string;
 }
 
 export interface Song extends SongRecord {
@@ -39,7 +57,12 @@ export function songSlug(text: string): string {
 export function loadSong(record: SongRecord): Song {
   const score = parseScore(record.abc);
   if (score.melody.length === 0) throw new ScoreError('This tune has no notes.');
-  return { ...record, id: songSlug(record.id), score, plan: planChunks(score) };
+  return {
+    ...record,
+    id: songSlug(record.id),
+    score,
+    plan: planChunks(score, record.cuts ? { cuts: record.cuts } : {}),
+  };
 }
 
 export function builtInSongs(): Song[] {

@@ -113,6 +113,98 @@ async function verdictShows(page: Page, where: string) {
   expect((await within(page, 'next')).met, where).toBe(true);
 }
 
+test('writing a page of music: the staff is in sight whatever is pressed, with the shapes and the keys, and none of it moves', async ({
+  page,
+}) => {
+  for (const phone of PHONES) {
+    const on = phone.join(' by ');
+    await onPhone(page, phone);
+    // With large letters not everything has room at once: there the staff stays, and the rest is scrolled to.
+    const isRoomy = phone[2] === 100;
+    const parts = isRoomy
+      ? [
+          'undo',
+          'finish',
+          'shape-1',
+          'shape-dot',
+          'tab-keys',
+          'tab-bars',
+          'pen-rest',
+          'key-60',
+          'key-83',
+        ]
+      : ['key-60', 'key-83'];
+    // Wherever on the screen the button is when it is pressed, the page goes to the notes and the
+    // keys by itself: nobody has to look for them.
+    for (const edge of ['end', 'start'] as const) {
+      await page.goto('./#/write');
+      // The page goes on for long below them, so that it does not end there anyway.
+      await page.getByTestId('fold-text').locator('summary').click();
+      await expect(page.getByTestId('abc-text')).toBeVisible();
+      const close = page.getByTestId('head-close');
+      await close.evaluate((el, block) => el.scrollIntoView({ block, behavior: 'instant' }), edge);
+      await close.evaluate((el: HTMLElement) => el.click());
+      await page.waitForTimeout(400);
+      if (isRoomy)
+        for (const id of parts)
+          expect(
+            (await within(page, id)).share,
+            `${id} at once on ${on}, from the ${edge}`,
+          ).toBeGreaterThan(0.99);
+      if (edge === 'end') await page.goto('./');
+    }
+    await page.getByTestId('key-83').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    const places = () =>
+      page.evaluate(
+        (ids) =>
+          ids.map(
+            (id) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top,
+          ),
+        parts,
+      );
+    const first = await places();
+    // Four lines of notes, more than there is room for.
+    for (let i = 0; i < 28; i += 1) {
+      await page.getByTestId(`key-${[60, 64, 67, 72][i % 4]}`).tap();
+      if (i % 7) continue;
+      const where = `after ${i + 1} notes on ${on}`;
+      await page.waitForTimeout(300);
+      for (const id of parts) {
+        const { share, met } = await within(page, id);
+        expect(share, `${id} ${where}`).toBeGreaterThan(0.99);
+        expect(met, `${id} ${where}`).toBe(true);
+      }
+      for (const [k, top] of (await places()).entries())
+        expect(Math.abs(top - first[k]!), `${parts[k]} ${where}`).toBeLessThanOrEqual(1);
+      // The staff that is written on: all of it, from its mark for the next note to the one below.
+      const caret = await page.evaluate(() => {
+        const sheet = document.querySelector('.sheet-view')!.getBoundingClientRect();
+        const mark = document.querySelector('[data-testid=caret]')!.getBoundingClientRect();
+        const middle = document.elementFromPoint(mark.left - 12, (mark.top + mark.bottom) / 2);
+        return {
+          above: mark.top - Math.max(0, sheet.top),
+          below: Math.min(innerHeight, sheet.bottom) - mark.bottom,
+          isMet: !!middle?.closest('.sheet-view'),
+        };
+      });
+      expect(caret.above, where).toBeGreaterThanOrEqual(0);
+      expect(caret.below, where).toBeGreaterThanOrEqual(0);
+      expect(caret.isMet, where).toBe(true);
+    }
+    // A note is picked: the handle under it is in sight as well, and nothing has moved.
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(400);
+    for (const [k, top] of (await places()).entries())
+      expect(Math.abs(top - first[k]!), `${parts[k]} on ${on}`).toBeLessThanOrEqual(1);
+    const handle = await within(page, 'handle');
+    expect(handle.share, on).toBeGreaterThan(0.99);
+    expect(handle.met, on).toBe(true);
+    await page.goto('./');
+    await expect(page.getByTestId('home')).toBeVisible();
+  }
+});
+
 test('the buttons at the top of a page keep to one row and to the size of a finger, whatever the page before is called', async ({
   page,
 }) => {

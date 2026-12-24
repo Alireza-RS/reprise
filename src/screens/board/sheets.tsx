@@ -2,7 +2,6 @@
 // today's session step by step, the weeks so far, and what has stuck.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
 import { minutesPhrase, plural } from '../../app/format';
 import { goBackTo, href } from '../../app/router';
 import { catalog, learner, today } from '../../app/state';
@@ -10,8 +9,7 @@ import { areaProgress, FULL_WEEK, ladder, RUNGS, weeksBack } from '../../engine/
 import type { SessionPlan } from '../../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../../engine/skills/bkt';
 import { AREA_LABEL } from '../../engine/skills/types';
-import type { Tone } from '../../ui/PageTop';
-import { Title } from '../../ui/Title';
+import { Sheet } from '../../ui/Sheet';
 import { hearingThrough } from './cards';
 import { dateOf, DayBoxes, Gauge, weekdayOf } from './parts';
 import { partsOf, shortTime, todayLine } from './today';
@@ -21,51 +19,6 @@ const WEEKS = 12;
 
 /** The way out of a sheet. The back button then leads away from the home page, and not into the sheet again. */
 const close = () => goBackTo('');
-
-function Sheet(props: {
-  id: string;
-  tone: Tone;
-  label: string;
-  title: string;
-  children: ComponentChildren;
-}) {
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => panel.current?.focus({ preventScroll: true }), []);
-  return (
-    <div
-      class="sheet-over"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        close();
-      }}
-    >
-      <div
-        class={`sheet tone-${props.tone}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={props.title}
-        tabIndex={-1}
-        ref={panel}
-        data-testid={`sheet-${props.id}`}
-      >
-        <header>
-          <div class="page-name">
-            <p class="label">{props.label}</p>
-            <Title text={props.title} />
-          </div>
-          <button type="button" class="sheet-close" onClick={close} data-testid="sheet-close">
-            Close
-          </button>
-        </header>
-        {props.children}
-      </div>
-    </div>
-  );
-}
 
 function Part(props: { title: string; children: ComponentChildren }) {
   return (
@@ -81,7 +34,7 @@ function TodaySheet(props: { plan: SessionPlan; onStart: () => void }) {
   const parts = partsOf(plan);
   const name = (id: string) => catalog.value.get(id)?.title ?? id;
   return (
-    <Sheet id="today" tone="main" label="Today" title="Today’s session">
+    <Sheet id="today" tone="main" label="Today" title="Today’s session" onClose={close}>
       <p>{todayLine(plan)}</p>
       <div class="row">
         <button type="button" class="primary" onClick={props.onStart} data-testid="sheet-start">
@@ -137,7 +90,7 @@ function WeekSheet() {
   const weeks = weeksBack(model, today(), WEEKS);
   const days = weeks[0]!.days.filter((d) => d.practised || d.sessions > 0);
   return (
-    <Sheet id="week" tone="gilt" label="This week" title="Weeks, not streaks">
+    <Sheet id="week" tone="gilt" label="This week" title="Weeks, not streaks" onClose={close}>
       <p>
         {plural(weeks[0]!.sessions, 'session')} this week, and{' '}
         {plural(model.weeksWithThreeSessions(), 'full week')} so far. {FULL_WEEK} sessions make a
@@ -203,7 +156,7 @@ function StuckSheet() {
   const week = weeksBack(model, today(), 1)[0]!;
   const heldNow = week.days.reduce((sum, d) => sum + (model.days.get(d.day)?.held ?? 0), 0);
   return (
-    <Sheet id="stuck" tone="sage" label="Memory" title="What has stuck">
+    <Sheet id="stuck" tone="sage" label="Memory" title="What has stuck" onClose={close}>
       {areas.length === 0 ? (
         <p>Nothing yet. From your first session on, this fills in by itself.</p>
       ) : (

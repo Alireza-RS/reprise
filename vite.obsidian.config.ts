@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { facts, version } from './build/facts.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
+import { packedText } from './build/packed.ts';
 import { pluginDirFrom, refusal } from './build/vaultdir.ts';
 import manifest from './manifest.json' with { type: 'json' };
 
@@ -82,5 +83,5 @@ export default defineConfig(({ mode }) => ({
       output: { exports: 'named', codeSplitting: false },
     },
   },
-  plugins: [pluginFiles()],
+  plugins: [packedText(), pluginFiles()],
 }));

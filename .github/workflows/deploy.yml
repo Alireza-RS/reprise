@@ -7,10 +7,11 @@ on:
 
 # Every push is type-checked, tested and built, as a web page and as a plugin
 # for Obsidian. Only a build that passed every test is published, and the files
-# that are published are the very files the browser tests ran against. So the public link always shows the latest tested
-# version. After each publish the list under Deployments is tidied: until
-# Version 1 is released it holds the current entry only, and from then on one
-# entry for each released version (the rule is in scripts/tidy-deployments.ts).
+# that are published are the very files the browser tests ran against. So the
+# public link always shows the latest tested version. After each publish the
+# list under Deployments is tidied: until Version 1 is released it holds the
+# current entry only, and from then on one entry for each released version (the
+# rule is in scripts/tidy-deployments.ts).
 
 # Least privilege by default; each job below asks for what it needs.
 permissions:
@@ -26,7 +27,7 @@ jobs:
   build:
     name: Type-check, test and build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -38,24 +39,54 @@ jobs:
       - run: npm test
       - run: npm run test:zones
       - run: npm run build
-      - name: Install the test browser
-        run: npx playwright install --with-deps chromium
-      - name: End-to-end tests on the production build
-        run: npm run e2e
-      - name: Keep the test report when a test fails
-        if: failure()
-        uses: actions/upload-artifact@v4
+      # One build for everybody: the browser tests run against these files, and
+      # once all of them have passed, these files are published.
+      - uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
-          path: |
-            playwright-report/
-            test-results/
+          name: web-page
+          path: dist
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 7
-      # What is handed on to be published is the build the tests above ran against.
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
+
+  browser:
+    name: Test the web page (${{ matrix.part }} of 4)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # When one part fails the others still say what they found.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-page
+          path: dist
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests on the production build
+        run: npm run e2e -- --shard=${{ matrix.part }}/4
+      - name: Keep the test report when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.part }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
 
   obsidian:
     name: Test the plugin inside Obsidian
@@ -97,7 +128,7 @@ jobs:
 
   deploy:
     name: Publish to GitHub Pages
-    needs: [build, obsidian]
+    needs: [build, browser, obsidian]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -159,3 +190,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/tidy-deployments.ts
+
+  # The libraries that songs come from belong to others. Whether they answer
+  # today, and let a web page read what they send, is good to know when a
+  # search finds nothing. It does not hold up a version of the app.
+  libraries:
+    name: Report which music libraries answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm run check:libraries

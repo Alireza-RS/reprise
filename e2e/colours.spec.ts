@@ -14,6 +14,7 @@ import {
   travelDays,
   wear,
 } from './helpers';
+import { installWeb } from './web';
 
 const PAINT_IDS = PAINTS.flatMap((group) => group.paints.map((paint) => paint.id));
 
@@ -332,6 +333,7 @@ test('what the app calls readable is readable on its pages, with colours nobody 
   test.setTimeout(120_000);
   await installClock(page);
   await openFresh(page);
+  await installWeb(page);
   // A little practice, so that the pages have something to say: one right answer and one wrong.
   await page.goto('./#/practise/reading.treble.60');
   await answerNote(page, 'C');
@@ -366,6 +368,9 @@ test('what the app calls readable is readable on its pages, with colours nobody 
       'today',
       'stuck',
       'songs',
+      'add/clair%20de%20lune',
+      'write',
+      'edit/small-waltz',
       'settings/sessions',
       'settings/time',
       'settings/keys',
@@ -480,6 +485,9 @@ test('the gear leads to the settings from every page, and a link there works a s
     for (const path of [
       'songs',
       'song/small-waltz',
+      'add',
+      'write',
+      'edit/small-waltz',
       'setup',
       'roadmap',
       'about',

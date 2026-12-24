@@ -1,0 +1,614 @@
+// Reads the files of MuseScore, the free notation program, as it saves them
+// itself. They are its own page in XML: staff by staff, bar by bar, and in a
+// bar one voice after the other. Files of version 2 mix the voices of a bar
+// and say with every note which one it belongs to.
+
+import type { SpelledNote } from '../music/notes';
+import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE, beatTicksFor } from '../score/score';
+import {
+  eventTicks,
+  keyWith,
+  meterTicks,
+  nameAtFifth,
+  type Meter,
+  type Shape,
+  type SheetClef,
+  type SheetEvent,
+  type SheetPitch,
+  type Tuplet,
+} from '../score/sheet';
+import { spellOne } from '../score/spell';
+import { FileTrouble, type FileSong, type Placed } from './filesong';
+import {
+  barAt,
+  known,
+  newFrame,
+  newPart,
+  NO_SHIFT,
+  place,
+  placesOf,
+  plainShapes,
+  putTogether,
+  setClef,
+  setKey,
+  setMeter,
+  SHAPES,
+  syllable,
+  soundingFifths,
+  type Frame,
+  type PartReading,
+  type Shift,
+} from './reading';
+import { child, childrenOf, numberAt, textAt, type Xml } from './xml';
+
+export const isMuseScore = (root: Xml) => root.name === 'museScore';
+
+/** C is number 14 when MuseScore counts note names in fifths. */
+const C_NAME = 14;
+
+/** Signs beside a note. Version 3 wraps the names in "artic...Above", version 2 has other ones for some. */
+const SIGNS: readonly [RegExp, string][] = [
+  [/^staccatissimo/i, '!wedge!'],
+  [/^staccato$|staccato$|^portato$/i, '.'],
+  [/^tenuto|tenuto$|^portato$/i, '!tenuto!'],
+  [/^accent|^sforzato/i, '!accent!'],
+  [/^marcato/i, '!marcato!'],
+  [/^fermata/i, '!fermata!'],
+  [/^trill$/i, '!trill!'],
+  [/^mordent$/i, '!lowermordent!'],
+  [/^(prall|shorttrill)$/i, '!uppermordent!'],
+  [/^turn$/i, '!turn!'],
+  [/^(reverseturn|turninverted)$/i, '!invertedturn!'],
+  [/^upbow$/i, '!upbow!'],
+  [/^downbow$/i, '!downbow!'],
+];
+
+/** One staff of the page and what it belongs to. */
+interface Staff {
+  part: PartReading;
+  /** Which staff of its part, counted from 1. */
+  number: number;
+  shift: Shift;
+}
+
+/** A place on a staff: a bar, and the ticks from its beginning. */
+type Place = readonly [bar: number, at: number];
+const isBefore = (a: Place, b: Place) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1] - HAIR);
+
+/** What goes on from one bar of a staff to the next. */
+interface Going {
+  /** How many of its own notes this staff has in the time of what all staves count. */
+  stretch: Tuplet;
+  /** A bracket over the bars that are played the first time only: how many bars it has left. */
+  bracket: number;
+  /** Lines above or below the staff under which everything sounds one or two octaves away. */
+  octaves: { from: Place; to?: Place; by: number; id: string }[];
+  /** Small notes that wait for the note they lead to, voice by voice. */
+  small: Map<number, SpelledNote[]>;
+}
+
+export function readMuseScore(root: Xml): FileSong {
+  const score = child(root, 'Score');
+  if (!score || !(Number(root.attrs.version) >= 2))
+    throw new FileTrouble(
+      'This file was saved by a very old MuseScore. Open it in a newer one, save it there, and try again.',
+    );
+  const frame = newFrame();
+  const parts: PartReading[] = [];
+  const staves: (Staff | null)[] = [];
+  childrenOf(score, 'Part').forEach((el, i) => {
+    const instrument = child(el, 'Instrument');
+    const name =
+      textAt(el, 'trackName') || wordsIn(child(instrument, 'longName')) || `Part ${i + 1}`;
+    const part = newPart(name.replace(/\s+/g, ' ').trim());
+    parts.push(part);
+    const shift = {
+      steps: numberAt(instrument, 'transposeDiatonic') ?? 0,
+      semitones: numberAt(instrument, 'transposeChromatic') ?? 0,
+    };
+    childrenOf(el, 'Staff').forEach((staff, k) => {
+      const group = child(staff, 'StaffType')?.attrs.group;
+      const isDrums = group === 'percussion' || textAt(instrument, 'useDrumset') === '1';
+      if (isDrums) part.drums = true;
+      // A linked staff has the same notes once more, mostly as numbers on strings.
+      const isCopy = child(staff, 'linkedTo') !== undefined && k > 0;
+      staves.push(isDrums || isCopy ? null : { part, number: k + 1, shift });
+      if (group === 'tablature') part.tablature.add(k + 1);
+      const clef = textAt(staff, 'defaultClef') || textAt(staff, 'defaultConcertClef');
+      setClef(part, k + 1, 0, clefOf(clef));
+    });
+  });
+
+  const music = childrenOf(score, 'Staff').map((staff) =>
+    childrenOf(staff, 'Measure').filter((m) => !child(m, 'multiMeasureRest')),
+  );
+  const counts = readFrame(music, frame);
+  // Staves may have keys of their own. The first one that has a key says it for all.
+  const keyed = music.findIndex(
+    (measures, s) =>
+      staves[s] && measures.some((m) => insideOf(m).some((el) => el.name === 'KeySig')),
+  );
+  music.forEach((measures, s) => {
+    const staff = staves[s];
+    if (!staff) return;
+    const going: Going = {
+      stretch: { n: 1, of: 1 },
+      bracket: 0,
+      octaves: [],
+      small: new Map(),
+    };
+    measures.forEach((measure, b) => {
+      const sign = signOf(measure);
+      if (sign) going.stretch = stretchIn(sign);
+      const ratio = quotient(going.stretch, counts[b]!.stretch);
+      const voices = childrenOf(measure, 'voice').map((voice) => voice.children);
+      const lines = voices.length ? voices : [measure.children];
+      lines.forEach((line, v) =>
+        readLine(line, {
+          own: voices.length ? v : null,
+          b,
+          staff,
+          going,
+          ratio,
+          count: counts[b]!,
+          frame,
+          isFirst: s === 0,
+          saysKey: s === keyed,
+        }),
+      );
+      if (s === 0) closeBracket(b, going, frame);
+    });
+    moveOctaves(staff, going);
+  });
+  return putTogether(parts, frame, namesIn(score));
+}
+
+function namesIn(score: Xml): { title: string; composer: string } {
+  const about = (name: string) =>
+    childrenOf(score, 'metaTag')
+      .find((t) => t.attrs.name === name)
+      ?.text.trim() ?? '';
+  const boxes = childrenOf(score, 'Staff').flatMap((staff) => childrenOf(staff, 'VBox'));
+  const printed = (style: RegExp) =>
+    wordsIn(
+      child(
+        boxes.flatMap((box) => childrenOf(box, 'Text')).find((t) => style.test(textAt(t, 'style'))),
+        'text',
+      ),
+    );
+  return {
+    title: about('movementTitle') || printed(/^title$/i) || about('workTitle'),
+    composer: about('composer') || printed(/^composer$/i),
+  };
+}
+
+/** All words inside an element, those of its children at their places. */
+function wordsIn(node: Xml | undefined): string {
+  if (!node) return '';
+  let out = '';
+  let from = 0;
+  for (const inner of node.children) {
+    out += node.text.slice(from, inner.at);
+    // A sign by its name. Only the bow that joins two syllables means something in words.
+    out += inner.name === 'sym' ? (/elision/i.test(inner.text) ? '\u203f' : '') : wordsIn(inner);
+    from = inner.at;
+  }
+  return (out + node.text.slice(from)).trim();
+}
+
+// ---- what holds for all staves ---------------------------------------------------
+
+/** "3/4" as ticks. */
+function ticksOf(fraction: string): number | undefined {
+  const [over, under] = fraction.trim().split('/');
+  const ticks = (Number(over) / Number(under ?? 1)) * TICKS_PER_WHOLE;
+  return Number.isFinite(ticks) ? Math.round(ticks) : undefined;
+}
+
+/** The length an element holds. Version 2 has it as `z="3" n="4"`. */
+const lengthIn = (el: Xml | undefined): number | undefined =>
+  el && ticksOf(el.attrs.z && el.attrs.n ? `${el.attrs.z}/${el.attrs.n}` : el.text);
+
+/** The elements of a bar, whatever voice they are in. */
+const insideOf = (measure: Xml): Xml[] =>
+  measure.children.flatMap((el) => (el.name === 'voice' ? el.children : [el]));
+
+/** The time signature a bar begins with. One further on only announces that of the next bar. */
+function signOf(measure: Xml): Xml | undefined {
+  const all = insideOf(measure);
+  const end = all.findIndex((el) => /^(Chord|Rest|location)$/.test(el.name));
+  return all.slice(0, end < 0 ? undefined : end).find((el) => el.name === 'TimeSig');
+}
+
+const isBracket = (el: Xml) =>
+  el.name === 'Volta' || (el.name === 'Spanner' && el.attrs.type === 'Volta');
+
+/** A staff that counts for itself, such as 12/8 beside 4/4, says how: three of its notes in the time of two. */
+const stretchIn = (sign: Xml): Tuplet => ({
+  n: numberAt(sign, 'stretchN') ?? 1,
+  of: numberAt(sign, 'stretchD') ?? 1,
+});
+
+const quotient = (a: Tuplet, b: Tuplet): Tuplet => ({ n: a.n * b.of, of: a.of * b.n });
+const times = (ticks: number, by: Tuplet) => Math.round((ticks * by.n) / by.of);
+
+/** How the first staff counts in a bar, and where the bar begins in the ticks that all staves share. */
+interface Count {
+  stretch: Tuplet;
+  start: number;
+}
+
+/**
+ * Time signatures, lengths of bars, repeats and jumps. All of it goes by the
+ * first staff, which has the tune in most songs.
+ */
+function readFrame(music: readonly (readonly Xml[])[], frame: Frame): Count[] {
+  const count = Math.max(0, ...music.map((measures) => measures.length));
+  const counts: Count[] = [];
+  let start = 0;
+  let meter: Meter = { num: 4, den: 4 };
+  let stretch: Tuplet = { n: 1, of: 1 };
+  for (let b = 0; b < count; b += 1) {
+    const bar = barAt(frame, b);
+    const first = music[0]![b];
+    const sign = first && signOf(first);
+    const num = numberAt(sign, 'sigN') ?? 0;
+    const den = numberAt(sign, 'sigD') ?? 0;
+    if (sign && num > 0 && den > 0) {
+      meter = { num, den };
+      stretch = stretchIn(sign);
+      setMeter(frame, b, meter);
+    }
+    counts.push({ stretch, start });
+    const given = first?.attrs.len && ticksOf(first.attrs.len);
+    frame.lengths[b] = given ? times(given, stretch) : meterTicks(meter);
+    start += given || (meterTicks(meter) * stretch.of) / stretch.n;
+    if (child(first, 'startRepeat')) bar.opens = true;
+    if (child(first, 'endRepeat')) bar.closes = true;
+    for (const jump of childrenOf(first, 'Jump')) {
+      frame.jumps = true;
+      const signs = textAt(jump, 'jumpTo') === 'start' ? '!D.C.!' : '!D.S.!';
+      frame.marks.push({ bar: b, at: frame.lengths[b]!, signs });
+    }
+    for (const marker of childrenOf(first, 'Marker')) {
+      const label = textAt(marker, 'label');
+      if (/segno/i.test(label)) frame.marks.push({ bar: b, at: 0, signs: '!segno!' });
+      else if (label === 'fine')
+        frame.marks.push({ bar: b, at: frame.lengths[b]!, signs: '!fine!' });
+      else if (/coda/i.test(label)) frame.marks.push({ bar: b, at: 0, signs: '!coda!' });
+    }
+  }
+  return counts;
+}
+
+function clefOf(name: string): SheetClef {
+  if (/^F|^C[45]/.test(name)) return 'bass';
+  return /^G8vb/.test(name) ? 'treble-8' : 'treble';
+}
+
+// ---- one bar of one staff ----------------------------------------------------------
+
+/** Where a line of elements stands. */
+interface Where {
+  /** Its voice, or null where the voices of a bar are mixed and every element names its own. */
+  own: number | null;
+  b: number;
+  staff: Staff;
+  going: Going;
+  /** How many of its notes there are in the time of the first staff's. */
+  ratio: Tuplet;
+  count: Count;
+  frame: Frame;
+  isFirst: boolean;
+  /** This staff gives the key for the whole song. */
+  saysKey: boolean;
+}
+
+function readLine(elements: readonly Xml[], where: Where): void {
+  const { own, b, staff, going, ratio, count, frame, isFirst, saysKey } = where;
+  const { part, shift } = staff;
+  let at = 0;
+  /** Groups of three in the time of two and the like, one inside the other. */
+  const open: Tuplet[] = [];
+  const named = new Map<string, Tuplet>();
+  const { small } = going;
+  /** Small notes that are played after their note. In the file they stand before it, the last one first. */
+  let after: SpelledNote[] = [];
+  const before = new Map<number, Placed>();
+  let above = '';
+
+  const together = (ratios: readonly Tuplet[]): Tuplet | undefined => {
+    const n = ratios.reduce((all, r) => all * r.n, ratio.n);
+    const of = ratios.reduce((all, r) => all * r.of, ratio.of);
+    return n === of ? undefined : { n, of };
+  };
+  const tupletOf = (el: Xml): Tuplet | undefined => {
+    if (own !== null) return together(open);
+    const group = named.get(textAt(el, 'Tuplet'));
+    return together(group ? [group] : []);
+  };
+
+  const put = (el: Xml, isRest: boolean) => {
+    const voice = own ?? (numberAt(el, 'track') ?? 0) % 4;
+    const number = staff.number + (numberAt(el, 'staffMove') ?? numberAt(el, 'move') ?? 0);
+    const base = SHAPES[textAt(el, 'durationType')];
+    const dots = Math.min(2, numberAt(el, 'dots') ?? 0) as 0 | 1 | 2;
+    const shape: Shape | undefined = base && { base, dots };
+    const pitches = isRest ? [] : pitchesOf(el, part);
+    const little = el.children.find((c) => GRACE.test(c.name))?.name;
+    if (little) {
+      const notes = pitches.map(withoutTie);
+      if (little.endsWith('after')) after.unshift(...notes);
+      else small.set(voice, [...(small.get(voice) ?? []), ...notes]);
+      return;
+    }
+    const tuplet = tupletOf(el);
+    const length = lengthIn(child(el, 'duration'));
+    const given = length && Math.round((length * ratio.of) / ratio.n);
+    // Two notes that alternate quickly are both printed as long as they last together.
+    const read = shape && { shape, ...(tuplet ? { tuplet } : {}) };
+    const ticks = given ?? (read ? eventTicks(read) : 0);
+    const isAsPrinted = read && Math.abs(eventTicks(read) - ticks) <= HAIR;
+    const shapes = isAsPrinted ? [read] : plainShapes(ticks);
+    const start = at;
+    at += ticks;
+    const isHidden = textAt(el, 'visible') === '0';
+    const isCue = textAt(el, 'small') === '1' && !pitches.length;
+    if (ticks <= HAIR || isCue || (!isRest && !pitches.length)) return;
+    const signs = `${above}${isRest ? '' : signsOf(el)}`;
+    above = '';
+    const grace = small.get(voice);
+    small.delete(voice);
+    if (after.length) small.set(voice, after);
+    after = [];
+    const whole: SheetEvent = {
+      pitches,
+      shape: { base: 4, dots: 0 },
+      ...(isRest && isHidden ? { unseen: true } : {}),
+      ...(grace && !isRest ? { grace } : {}),
+      ...(isRest ? {} : wordOf(el)),
+      ...(signs ? { signs } : {}),
+    };
+    // A voice may wander to the staff below, where others have the same number.
+    const list = placesOf(part, Math.max(1, number), `${staff.number}.${voice + 1}`, b);
+    place(part, list, start, whole, shapes);
+    before.set(voice, list.at(-1)!);
+  };
+
+  for (const el of elements) {
+    switch (el.name) {
+      case 'Chord':
+      case 'Rest':
+        put(el, el.name === 'Rest');
+        break;
+      case 'Tuplet': {
+        const group = { n: numberAt(el, 'actualNotes') ?? 1, of: numberAt(el, 'normalNotes') ?? 1 };
+        if (own !== null) open.push(group);
+        else {
+          const outer = named.get(textAt(el, 'Tuplet'));
+          named.set(
+            el.attrs.id ?? '',
+            outer ? { n: outer.n * group.n, of: outer.of * group.of } : group,
+          );
+        }
+        break;
+      }
+      case 'endTuplet':
+        open.pop();
+        break;
+      case 'location':
+        at += times(lengthIn(child(el, 'fractions')) ?? 0, count.stretch);
+        break;
+      case 'tick': {
+        // Counted from the very beginning, 480 to a quarter.
+        const place = Math.round((Number(el.text) / 480) * TICKS_PER_QUARTER);
+        at = times(place - count.start, count.stretch);
+        break;
+      }
+      case 'Clef':
+        if (!own)
+          setClef(part, staff.number, at > HAIR ? b + 1 : b, clefOf(textAt(el, 'concertClefType')));
+        break;
+      case 'KeySig': {
+        const concert = numberAt(el, 'concertKey');
+        const written = concert ?? numberAt(el, 'accidental');
+        if (written === undefined || !saysKey) break;
+        const mode = textAt(el, 'mode') === 'minor' ? 'minor' : 'major';
+        const fifths = soundingFifths(written, concert === undefined ? shift : NO_SHIFT);
+        setKey(frame, at > HAIR ? b + 1 : b, keyWith(fifths, mode));
+        break;
+      }
+      case 'Tempo': {
+        const perSecond = numberAt(el, 'tempo');
+        if (perSecond && frame.tempo === undefined && b === 0) {
+          const beat = beatTicksFor(frame.meter ?? { num: 4, den: 4 });
+          frame.tempo = (perSecond * 60 * TICKS_PER_QUARTER) / beat;
+        }
+        break;
+      }
+      case 'Fermata':
+        above += '!fermata!';
+        break;
+      case 'Breath': {
+        const last = before.get(own ?? 0);
+        const kind = `${textAt(el, 'subtype')}${textAt(el, 'symbol')}`;
+        if (last && textAt(el, 'visible') !== '0' && !/caesura|[23]/i.test(kind))
+          last.event = { ...last.event, signs: `${last.event.signs ?? ''}!breath!` };
+        break;
+      }
+      case 'Harmony': {
+        const chord = chordIn(el, shift);
+        if (chord) frame.marks.push({ bar: b, at: Math.max(0, at), chord });
+        break;
+      }
+      case 'BarLine':
+        if (isFirst && textAt(el, 'subtype') === 'double') frame.bars[b]!.double = true;
+        break;
+      case 'Trill':
+        if (/^(trill)?$/.test(textAt(el, 'subtype'))) above += '!trill!';
+        break;
+      case 'Spanner':
+        if (el.attrs.type === 'Trill' && child(el, 'next')) {
+          if (/^(trill)?$/.test(textAt(el, 'Trill', 'subtype'))) above += '!trill!';
+        } else if (el.attrs.type === 'Ottava' && child(el, 'next')) {
+          const far = child(child(el, 'next'), 'location');
+          const bars = numberAt(far, 'measures') ?? 0;
+          const ticks = lengthIn(child(far, 'fractions')) ?? 0;
+          octaves(child(el, 'Ottava'), '', [b, at], [b + bars, at + ticks], going);
+        } else if (isBracket(el) && isFirst) bracket(el, b, going, frame);
+        break;
+      case 'Volta':
+        if (isFirst) bracket(el, b, going, frame);
+        break;
+      case 'Ottava':
+        octaves(el, el.attrs.id ?? '', [b, at], undefined, going);
+        break;
+      case 'endSpanner': {
+        const line = going.octaves.find((o) => o.id === el.attrs.id && !o.to);
+        if (line) line.to = [b, at];
+        break;
+      }
+    }
+  }
+}
+
+const GRACE = /^(acciaccatura|appoggiatura|grace(4|8|16|32)(after)?)$/;
+
+const withoutTie = ({ letter, alter, octave }: SheetPitch): SpelledNote => ({
+  letter,
+  alter,
+  octave,
+});
+
+const OCTAVES: Readonly<Record<string, number>> = {
+  '8va': 1,
+  '8vb': -1,
+  '15ma': 2,
+  '15mb': -2,
+  '22ma': 3,
+  '22mb': -3,
+};
+
+function octaves(
+  el: Xml | undefined,
+  id: string,
+  from: Place,
+  to: Place | undefined,
+  going: Going,
+): void {
+  const by = OCTAVES[textAt(el, 'subtype')];
+  if (by) going.octaves.push({ from, by, id, ...(to ? { to } : {}) });
+}
+
+/** The file has the notes as the page has them. Under a line with "8va" they sound an octave higher. */
+function moveOctaves({ part, number }: Staff, going: Going): void {
+  if (!going.octaves.length) return;
+  for (const [id, voice] of part.voices) {
+    if (!id.split('/')[1]!.startsWith(`${number}.`)) continue;
+    for (const [b, places] of voice.bars)
+      for (const placed of places) {
+        const here: Place = [b, placed.at];
+        for (const { from, to, by } of going.octaves) {
+          if (isBefore(here, from) || (to && !isBefore(here, to))) continue;
+          const moved = <T extends SpelledNote>(note: T): T =>
+            known(part, note, { ...note, octave: note.octave + by });
+          const { event } = placed;
+          placed.event = {
+            ...event,
+            pitches: event.pitches.map(moved),
+            ...(event.grace ? { grace: event.grace.map(moved) } : {}),
+          };
+        }
+      }
+  }
+}
+
+function closeBracket(b: number, going: Going, frame: Frame): void {
+  if (going.bracket === 0) return;
+  going.bracket -= 1;
+  if (going.bracket === 0 && !frame.bars[b]!.closes) frame.bars[b]!.double = true;
+}
+
+/** A bracket over the bars of one time through. */
+function bracket(el: Xml, b: number, going: Going, frame: Frame): void {
+  const about = el.name === 'Volta' ? el : child(el, 'Volta');
+  if (el.name === 'Spanner' && !child(el, 'next')) return;
+  const numbers = textAt(about, 'endings').replace(/\s+/g, '');
+  if (!/^\d+([,-]\d+)*$/.test(numbers)) return;
+  frame.bars[b]!.ending = numbers;
+  const far = child(child(el, 'next'), 'location');
+  // It may end inside a bar: that of the last note.
+  const isInside = textAt(far, 'fractions') !== '';
+  going.bracket = Math.max(1, (numberAt(far, 'measures') ?? 0) + (isInside ? 1 : 0));
+}
+
+function pitchesOf(el: Xml, part: PartReading): SheetPitch[] {
+  const out: SheetPitch[] = [];
+  for (const note of childrenOf(el, 'Note')) {
+    const midi = numberAt(note, 'pitch');
+    const isSmall = textAt(note, 'small') === '1' || textAt(el, 'small') === '1';
+    const isCue = isSmall && textAt(note, 'play') === '0';
+    if (midi === undefined || isCue) continue;
+    const ties = childrenOf(note, 'Spanner').filter((s) => s.attrs.type === 'Tie');
+    const begins = child(note, 'Tie') !== undefined || ties.some((t) => child(t, 'next'));
+    const ends = child(note, 'endSpanner') !== undefined || ties.some((t) => child(t, 'prev'));
+    const pitch: SheetPitch = {
+      ...spelledAs(midi, numberAt(note, 'tpc')),
+      ...(begins ? { tie: true } : {}),
+    };
+    if (ends) part.held.add(pitch);
+    if (textAt(note, 'visible') === '0') part.hidden.add(pitch);
+    if (!out.some((p) => soundOf(p) === midi)) out.push(pitch);
+  }
+  return out.sort((x, y) => soundOf(x) - soundOf(y));
+}
+
+const IN_OCTAVE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 } as const;
+const soundOf = (p: SpelledNote) => 12 * (p.octave + 1) + IN_OCTAVE[p.letter] + p.alter;
+
+/** The name the file gives to a sounding note. */
+function spelledAs(midi: number, name: number | undefined): SpelledNote {
+  if (name === undefined) return spellOne(midi, keyWith(0, 'major'));
+  const { letter, alter } = nameAtFifth(name - C_NAME);
+  const octave = (midi - alter - IN_OCTAVE[letter]) / 12 - 1;
+  return Number.isInteger(octave) ? { letter, alter, octave } : spellOne(midi, keyWith(0, 'major'));
+}
+
+function wordOf(el: Xml): { word?: string; joined?: boolean } {
+  const verses = childrenOf(el, 'Lyrics').filter((l) => syllable(wordsIn(child(l, 'text'))));
+  const first = verses.sort((a, b) => (numberAt(a, 'no') ?? 0) - (numberAt(b, 'no') ?? 0))[0];
+  if (!first) return {};
+  const goesOn = ['begin', 'middle'].includes(textAt(first, 'syllabic'));
+  return { word: syllable(wordsIn(child(first, 'text'))), ...(goesOn ? { joined: true } : {}) };
+}
+
+function signsOf(el: Xml): string {
+  const out: string[] = [];
+  for (const sign of childrenOf(el, 'Articulation')) {
+    const name = textAt(sign, 'subtype')
+      .replace(/^(artic|ornament|strings)/, '')
+      .replace(/(Above|Below)$/, '');
+    for (const [test, written] of SIGNS) if (test.test(name)) out.push(written);
+  }
+  if (child(el, 'Arpeggio')) out.push('!arpeggio!');
+  for (const note of childrenOf(el, 'Note'))
+    for (const finger of childrenOf(note, 'Fingering')) {
+      const text = wordsIn(child(finger, 'text'));
+      if (/^[0-5]$/.test(text)) out.push(`!${text}!`);
+    }
+  return [...new Set(out)].join('');
+}
+
+/** A chord letter. Newer files put what it says one level deeper. */
+function chordIn(el: Xml, shift: Shift): string | null {
+  const about = child(el, 'harmonyInfo') ?? el;
+  const root = numberAt(about, 'root');
+  if (root === undefined || textAt(el, 'visible') === '0') return null;
+  const named = (name: number) => {
+    const fifths = name - C_NAME + 7 * shift.semitones - 12 * shift.steps;
+    const { letter, alter } = nameAtFifth(fifths);
+    return `${letter}${alter > 0 ? '#'.repeat(alter) : 'b'.repeat(-alter)}`;
+  };
+  const bass = numberAt(about, 'base') ?? numberAt(about, 'bass');
+  return `${named(root)}${textAt(about, 'name')}${bass === undefined ? '' : `/${named(bass)}`}`;
+}

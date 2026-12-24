@@ -387,11 +387,22 @@ export function rhythmNeeds(
   return [...needs];
 }
 
+/** From "this rests on those" to "on this rest those". */
+function upsideDown(defs: readonly SkillDef[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const { id, prereqs } of defs)
+    for (const under of new Set(prereqs)) out.set(under, [...(out.get(under) ?? []), id]);
+  return out;
+}
+
 export class Catalog {
   private readonly fixed = new Map<string, SkillDef>();
   private readonly songs = new Map<string, Song>();
   private readonly paths = new Map<string, SongPath>();
   private readonly cache = new Map<string, SkillDef | null>();
+
+  private onFixed: Map<string, string[]> | null = null;
+  private readonly onSongs = new Map<string, Map<string, string[]>>();
 
   constructor(songs: readonly Song[]) {
     for (const s of fixedSkills()) this.fixed.set(s.id, s);
@@ -634,26 +645,29 @@ export class Catalog {
 
   /** Every skill id that directly rests on the given one, among fixed skills and loaded songs. */
   dependents(id: string): string[] {
-    const out: string[] = [];
-    for (const def of this.fixed.values()) if (def.prereqs.includes(id)) out.push(def.id);
-    for (const song of this.songs.values()) {
-      const path = this.path(song.id);
-      if (!path) continue;
-      const ids = [
-        ...path.steps.flatMap((s) => [
-          s.notes,
-          s.time,
-          s.sing,
-          ...(s.chords ? [s.chords] : []),
-          ...(s.hands ? [s.hands] : []),
-        ]),
-        path.whole,
-      ];
-      for (const candidate of ids) {
-        if (this.get(candidate)?.prereqs.includes(id)) out.push(candidate);
-      }
-    }
+    this.onFixed ??= upsideDown([...this.fixed.values()]);
+    const out = [...(this.onFixed.get(id) ?? [])];
+    // Nothing but a song's own parts rests on a part of it.
+    const own = /^song\.([^.]+)\./.exec(id)?.[1];
+    for (const songId of own ? [own] : this.songs.keys())
+      out.push(...(this.onSong(songId).get(id) ?? []));
     return out;
+  }
+
+  /** What rests on what among the parts of one song. */
+  private onSong(songId: string): Map<string, string[]> {
+    const known = this.onSongs.get(songId);
+    if (known) return known;
+    const path = this.path(songId);
+    const ids = path
+      ? [
+          ...path.steps.flatMap((s) => [s.notes, s.time, s.sing, s.chords, s.hands]),
+          path.whole,
+        ].filter((id) => id !== null)
+      : [];
+    const made = upsideDown(ids.map((id) => this.get(id)).filter((def) => def !== null));
+    this.onSongs.set(songId, made);
+    return made;
   }
 
   lessonTitle(lessonId: string): string {

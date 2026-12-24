@@ -1,0 +1,236 @@
+// Where music is looked for: in the list of free pieces that travels with the
+// app, and at two sites that are asked while the learner waits. What a piece
+// needs to be added is fetched from its library when it is wanted.
+
+import { askFor, NoAnswer } from '../../app/host';
+import { FileTrouble, type FileSong } from '../../engine/files/filesong';
+import { readSongFile } from '../../engine/files/read';
+import { decodeText } from '../../engine/files/xml';
+import { inflate } from '../../engine/files/zip';
+import {
+  find,
+  readCatalogue,
+  searchedPiece,
+  type Found,
+  type Piece,
+  type Searched,
+} from '../../engine/songs/pieces';
+
+let catalogue: Promise<Searched<Piece>[]> | null = null;
+
+/** The free pieces the app knows by heart. They are unpacked when the first search is made. */
+function known(): Promise<Searched<Piece>[]> {
+  catalogue ??= import('../../content/catalogue.txt?packed').then(async ({ default: packed }) => {
+    const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
+    const text = new TextDecoder().decode(await inflate(bytes, 'deflate-raw', 'catalogue'));
+    return readCatalogue(text).map(searchedPiece);
+  });
+  // (A web page fetches it from its own site, which can fail. Then the next search tries again.)
+  catalogue.catch(() => (catalogue = null));
+  return catalogue;
+}
+
+export const findPieces = async (words: string): Promise<Found<Piece>> =>
+  find(await known(), words);
+
+const taken = new Map<string, Promise<FileSong[]>>();
+
+/** The notes of a piece, from its library. Kept for as long as the app is open: looking and adding are two steps. */
+export function fetchPiece(piece: Piece): Promise<FileSong[]> {
+  const name = piece.sites[0]![0]!;
+  let got = taken.get(name);
+  if (!got) {
+    got = take(piece);
+    taken.set(name, got);
+    // What did not work is tried again the next time.
+    got.catch(() => taken.delete(name));
+  }
+  return got;
+}
+
+async function take(piece: Piece): Promise<FileSong[]> {
+  const data = await fetchFrom(piece.sites);
+  const hints = piece.pickup === undefined ? {} : { pickup: piece.pickup };
+  const contents = await readSongFile(data, '', hints);
+  if (contents.kind !== 'songs') throw new FileTrouble('This library sent something else.');
+  const songs = withoutTwins(contents.songs);
+  // What a piece is called and who wrote it is told by the list. Its files say less, or nothing.
+  return songs.map((song, i) => ({
+    ...song,
+    sheet: {
+      ...song.sheet,
+      title: songs.length > 1 ? `${piece.title} (${i + 1} of ${songs.length})` : piece.title,
+      composer: song.sheet.composer || piece.by,
+    },
+  }));
+}
+
+/** The same notes may lie in a zip twice, made for two sizes of paper. */
+function withoutTwins(songs: readonly FileSong[]): FileSong[] {
+  const seen = new Map<string, FileSong>();
+  for (const song of songs) {
+    const notes = JSON.stringify({ ...song.sheet, title: '' });
+    if (!seen.has(notes)) seen.set(notes, song);
+  }
+  return [...seen.values()];
+}
+
+/**
+ * The first file that is there. The sites after the first keep copies of what it has, so they are
+ * only asked when it does not answer, and what is told in the end is what the first one said.
+ */
+async function fetchFrom(sites: readonly (readonly string[])[]): Promise<Uint8Array> {
+  let first: NoAnswer | undefined;
+  for (const addresses of sites) {
+    // Nobody has to wait long for a site when there is another one to ask.
+    const patience = addresses === sites.at(-1) ? undefined : 8000;
+    let trouble = new NoAnswer('missing');
+    for (const url of addresses)
+      try {
+        return await askFor(url, patience);
+      } catch (error) {
+        if (!(error instanceof NoAnswer)) throw error;
+        trouble = error;
+        if (error.why !== 'missing') break;
+      }
+    first ??= trouble;
+    if (trouble.why === 'offline' || first.why === 'missing') break;
+  }
+  throw first ?? new NoAnswer('missing');
+}
+
+// ---- tunes from The Session ------------------------------------------------------------
+
+/** A tune at The Session, before its notes have been fetched. */
+export interface FolkTune {
+  id: string;
+  name: string;
+  /** "reel", "jig". */
+  type: string;
+  url: string;
+}
+
+const SESSION = 'https://thesession.org/tunes';
+
+/** An answer that is said to be JSON. What is not there stays undefined: the site may change. */
+async function askForJson(url: string): Promise<Record<string, unknown>> {
+  const text = decodeText(await askFor(url));
+  try {
+    const json: unknown = JSON.parse(text);
+    if (json && typeof json === 'object') return json as Record<string, unknown>;
+  } catch {
+    // Something else than what was asked for: as good as no answer.
+  }
+  throw new NoAnswer('refused');
+}
+
+const asList = (value: unknown): Record<string, unknown>[] =>
+  Array.isArray(value) ? value.filter((one) => one && typeof one === 'object') : [];
+const asText = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? `${value}` : '';
+
+export async function findFolkTunes(words: string): Promise<FolkTune[]> {
+  const url = `${SESSION}/search?q=${encodeURIComponent(words)}&format=json&perpage=12`;
+  return asList((await askForJson(url)).tunes)
+    .map((tune) => ({ id: asText(tune.id), name: asText(tune.name), type: asText(tune.type) }))
+    .filter((tune) => /^\d+$/.test(tune.id) && tune.name)
+    .map((tune) => ({ ...tune, url: `${SESSION}/${tune.id}` }));
+}
+
+/** The time that each kind of dance is in. The site names the dance and not the time. */
+const DANCES: Readonly<Record<string, string>> = {
+  reel: '4/4',
+  hornpipe: '4/4',
+  strathspey: '4/4',
+  barndance: '4/4',
+  march: '4/4',
+  jig: '6/8',
+  'slip jig': '9/8',
+  slide: '12/8',
+  polka: '2/4',
+  waltz: '3/4',
+  mazurka: '3/4',
+  'three-two': '3/2',
+};
+
+/** One way of playing a tune, as the site has it, written out as a whole tune of ABC. */
+export function abcOfSetting(name: string, type: string, key: string, abc: string): string {
+  const body = abc
+    .replace(/\r/g, '')
+    // A stroke by itself ends a line there. One on each side of a word is a sign, such as !trill!.
+    .replace(/!([a-z0-9.()<>+~-]+)!|!/gi, (all, sign) => (sign ? all : '\n'))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n');
+  // "Eminor", "Adorian": a note, and the name of a scale.
+  const [, note = 'C', scale = ''] = /^([A-G][b#]?)\s*([a-z]*)/i.exec(key.trim()) ?? [];
+  const head = [
+    'X:1',
+    `T:${name.replace(/\s+/g, ' ').trim()}`,
+    `M:${DANCES[type.toLowerCase()] ?? '4/4'}`,
+    'L:1/8',
+    `K:${note}${scale.slice(0, 3).toLowerCase()}`,
+  ];
+  return `${head.join('\n')}\n${body}\n`;
+}
+
+/** The ways of playing a tune that people have put down there, the first one first. */
+export async function fetchFolkTune(tune: FolkTune): Promise<FileSong[]> {
+  const answer = await askForJson(`${tune.url}?format=json`);
+  const songs: FileSong[] = [];
+  let trouble: unknown = new FileTrouble('Nobody has put down the notes of this tune yet.');
+  for (const setting of asList(answer.settings).slice(0, 12)) {
+    const abc = abcOfSetting(tune.name, tune.type, asText(setting.key), asText(setting.abc));
+    try {
+      const contents = await readSongFile(new TextEncoder().encode(abc));
+      if (contents.kind === 'songs') songs.push(...contents.songs);
+    } catch (error) {
+      trouble = error;
+    }
+  }
+  if (songs.length === 0) throw trouble;
+  return songs;
+}
+
+export const SESSION_TERMS = {
+  library: 'The Session',
+  licence: 'typed in by its members and shared under the Open Database Licence',
+};
+
+// ---- pages to read from ---------------------------------------------------------------
+
+export interface PrintedPage {
+  title: string;
+  url: string;
+}
+
+const IMSLP = 'https://imslp.org';
+
+/** Works that IMSLP has as printed pages. They are pictures: they are read, and the notes put in by hand. */
+export async function findPrinted(words: string): Promise<PrintedPage[]> {
+  const url = `${IMSLP}/api.php?action=query&list=search&srsearch=${encodeURIComponent(words)}&srlimit=8&format=json&origin=*`;
+  const { query } = await askForJson(url);
+  return asList((query as Record<string, unknown> | undefined)?.search)
+    .map((page) => asText(page.title))
+    .filter((title) => title && !/^(Category|User|File|Talk):/.test(title))
+    .map((title) => ({
+      title,
+      url: `${IMSLP}/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`,
+    }));
+}
+
+/** The search of a site where people share what they have typed in, songs in copyright too. */
+export const museScoreSearch = (words: string) =>
+  `https://musescore.com/sheetmusic?text=${encodeURIComponent(words)}`;
+
+/** Why a piece could not be had, for the learner. */
+export function whyNoPiece(error: unknown, library: string): string {
+  if (error instanceof NoAnswer) {
+    if (error.why === 'offline') return 'There is no connection to the internet at the moment.';
+    if (error.why === 'missing') return `${library} says that this file is not there any more.`;
+    return `${library} did not give the file to the app.`;
+  }
+  if (error instanceof FileTrouble) return error.message;
+  return `Something went wrong in Reprise. (${String(error)})`;
+}

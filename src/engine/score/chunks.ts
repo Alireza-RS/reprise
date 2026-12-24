@@ -43,8 +43,15 @@ function chooseLeafBars(score: Score): number {
   return 2;
 }
 
-/** Builds the chunk tree of a score's melody and the order to teach it in. */
-export function planChunks(score: Score, options: { leafBars?: number } = {}): ChunkPlan {
+/**
+ * Builds the chunk tree of a score's melody and the order to teach it in.
+ * `cuts` names the bars where the smallest pieces begin, for a song that has
+ * been changed and should keep the pieces it was learned in.
+ */
+export function planChunks(
+  score: Score,
+  options: { leafBars?: number; cuts?: readonly number[] } = {},
+): ChunkPlan {
   const leafBars = options.leafBars ?? chooseLeafBars(score);
   const fullBars = score.bars.filter((b) => b.number > 0).map((b) => b.number);
   const firstBar = score.bars[0]?.number ?? 1;
@@ -74,11 +81,14 @@ export function planChunks(score: Score, options: { leafBars?: number } = {}): C
 
   // The smallest pieces. A pickup bar joins the first piece.
   let level: Chunk[] = [];
-  for (let start = 1; start <= lastBar; start += leafBars) {
-    const from = start === 1 ? Math.min(firstBar, 1) : start;
-    const to = Math.min(lastBar, start + leafBars - 1);
-    level.push(make(from, to, 0, []));
-  }
+  const starts = [1];
+  if (options.cuts) starts.push(...options.cuts.filter((bar) => bar > 1 && bar <= lastBar));
+  else for (let bar = 1 + leafBars; bar <= lastBar; bar += leafBars) starts.push(bar);
+  if (lastBar >= 1)
+    starts.forEach((start, i) => {
+      const from = start === 1 ? Math.min(firstBar, 1) : start;
+      level.push(make(from, (starts[i + 1] ?? lastBar + 1) - 1, 0, []));
+    });
   if (level.length === 0) level.push(make(firstBar, lastBar, 0, []));
   // A very short last piece (a single leftover bar) is easier joined to its neighbour.
   let depth = 0;

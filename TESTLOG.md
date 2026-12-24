@@ -1178,3 +1178,162 @@ something is typed in its settings, stays as a precaution. All others are caught
 
 - The pipette on Windows, or across two screens. Here it was used on Linux with
   one.
+
+
+## Adding songs (24 December 2026)
+
+One page asks "Which song?" and looks through a list of 3,616 free pieces that
+comes with the app. It fetches the notes of the first that fit, shows and plays
+them, and adds one with a press. Songs also come in from a file, in four formats,
+and from paper by pressing the keys and tapping the shapes of the notes. Every
+song can be corrected in an editor, and what was learned of the bars that stay
+the same stays learned.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 856 pass, in each of four time zones |
+| Browser tests of the web page | all 157 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 40 pass in each |
+
+**Measured on music that others have written down**
+
+The files of the libraries are not in this repository. They were read here once
+more with the code as it is now.
+
+| What was read | Result |
+| --- | --- |
+| All 1,964 MusicXML files of OpenScore Lieder and OpenEWLD, written as the app keeps a song and read again | every note is there, where it was and as long as it was |
+| The 1,352 MuseScore files among them | the same |
+| Those 1,352 beside their MusicXML twins | 1,335 are alike in all of their 1.3 million notes. In 16 MuseScore's own export is wrong, and one has a tremolo that is read in two ways |
+| The 1,964 beside what another program (music21) makes of them | 1,721 alike. Every difference that was looked into is one that program makes |
+| 60 of them as MIDI, exactly in time | 100.0 % of 29,008 notes begin where they should, 95.5 % are written as long as in print, 2,542 of 2,548 bar lines stand right |
+| The same as a hand plays them, each note up to 2 % of a beat off | 99.5 % and 93.9 % |
+| The same with 4 % | 97.1 % and 90.3 % |
+| 784 pieces as MIDI without their key | the right number of sharps or flats in 90.3 % |
+| 327,667 notes that MIDI gives as keys without names | 98.4 % get the name they have in print. Of the 38,209 that are not in the key 86.1 % do |
+| 105 pieces of Mutopia, made into MIDI by LilyPond as that library does (110 files) | not one of 50,046 notes is lost on the way in |
+| 2,788 pages, taken from all 1,964, drawn in the browser 330 and 760 pixels wide | all are drawn, and each of their 196,465 notes stands under the mark the editor would put on it |
+
+A MIDI file knows neither where its bars begin nor, often, its key. So some are
+guesses, the app says that they are, and the page has a button for each of the two
+ways a bar line can be moved.
+
+**What the new tests do**
+
+1. *Reading* (`tests/files.test.ts`, `tests/midi.test.ts`,
+   `tests/songfile.test.ts`). Nearly four hundred made-up pages with everything a
+   page can have go into MusicXML and MuseScore files and out again, two hundred
+   simpler ones into MIDI, and must be the same. Then what
+   programs in the wild do: an instrument that is written higher than it sounds,
+   lengths that are rounded, runs of eleven in the time of eight, a staff that
+   counts twelve eighths beside four quarters, voices that are mixed, files that
+   are broken off, damaged zips. A file that holds no notes is refused in a
+   sentence that says what to do instead.
+2. *Writing down and drawing* (`tests/sheet.test.ts`, `tests/spell.test.ts`,
+   `tests/lines.test.ts`). A page that is written and read a second time is the
+   same text to the letter. Lengths are cut where print cuts them.
+3. *Changing* (`tests/edit.test.ts`, `tests/pen.test.ts`). Sixty sessions of forty
+   changes each, in any order, leave every note that was not touched where it was
+   and every bar as long as it was, and all of it can be taken back step by step.
+4. *What stays learned* (`tests/changed.test.ts`, `e2e/paper.spec.ts`). A tune is
+   learned, changed, and looked at again. A bar that was not touched keeps its
+   history even when bars before it come and go. A changed part starts fresh, and
+   its history is back when the old notes are.
+5. *From paper* (`e2e/paper.spec.ts`, `e2e/phone.spec.ts`). Eight bars are
+   copied by a hand that knows nothing but what stands on the screen: which key is
+   lit, which picture is which, how full the bar is. It takes 52 presses for 25
+   notes and rests, on a computer and on a phone. On four sizes of phone the
+   staff, the shapes and the keys share the screen, none of them moves while
+   something is pressed, and the staff follows the pen. A page that was left in the
+   middle is there again: after the app was closed, and on a phone as soon as
+   another app comes to the front.
+6. *Finding* (`tests/pieces.test.ts`, `tests/libraries.test.ts`,
+   `e2e/songs.spec.ts`). Words are found in any order, without their accents and
+   with a slip of the finger in them. What the sites answer is made up, in the form
+   their own pages describe. The tests count what is asked of whom: nothing before
+   "Search" is pressed but the notes of the first three. A site that refuses, that
+   keeps silent, or that has lost a piece is named, with what can be done instead.
+7. *Inside Obsidian* (`e2e-obsidian/songs.spec.ts`). A small server on the test
+   machine plays the part of all other sites. None of its answers allows a web page
+   to read them, as is the case with some of the real ones, and the plugin reads
+   them all the same. Links open in the browser and not in the tab, a dropped file
+   leaves the vault alone, and in the note beside the editor the computer's keys
+   type letters as ever.
+
+**Faults found on the way**
+
+- *A dropped connection in the middle of a page.* What was written in the last
+  second and a half was lost when the app was closed, or when a phone put it away.
+  It is kept at that moment now.
+- *On small phones the notes were hidden behind the keys,* and on narrow ones a
+  row of buttons ran off the side. Notes, shapes and keys now share the screen.
+- *The staff stayed behind* when writing went on to the next line.
+- *A rest inside a triplet moved the note after it* when the rest was as long as a
+  bar and not printed. Two of 1,964 pieces have one.
+- *The names of the instruments in ABC files were not read,* so the learner was
+  asked to choose between "Part 1" and "Part 2". Two staves that a brace holds
+  together were taken for two players, and a change in one song could draw a brace
+  around staves that have none in print.
+- *Chords for a folk tune were offered with the wrong one first.* A tune in D that
+  has no sharps was offered the chords of A minor in their usual order.
+- *Letters typed quickly were lost* where chords and words are put in, and so were
+  the first ones typed in the very moment a page or a box appears. Of a chord the
+  wrong note could be picked.
+- *"Undo" on the keyboard went on working behind the last step,* where nobody could
+  see what it undid.
+- *A long page did not always go to the notes by itself* when the part above them
+  was closed. The staff stays at the top while the page moves, and the app measured
+  it where it was held instead of where it belongs.
+- *One page of 2,788 could not be drawn.* It has a triplet that begins with a rest
+  of more than a whole note, which is too much for the program that draws. Such a
+  rest is written as several shorter ones now.
+- *Obsidian took three seconds longer to close* once the app had been opened, in
+  every version of the plugin so far. It waits that long as soon as a plugin asks
+  it to wait at all, however little there is to save. Now the plugin asks only while
+  something is still to be saved.
+- *Everything in OpenEWLD is said to be free. It is not.* To be free in most
+  of the world a song has to be older than 1931, and everyone who wrote it has to
+  have died in 1955 or before. That is certain for 161 of 502, and only those are
+  in the list. The reasons are in `scripts/libraries.mjs`.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* A song is part of
+   the record: its text, where it came from, on what terms, and the text as it was
+   first understood. A page that is not finished is kept in the same place. Songs
+   that are taken out are laid aside and can be put back. The file itself is not
+   kept, only what was read from it.
+2. *How does the learner's own material get in, and get corrected?* That is what
+   all of this is about: by name, from paper or from a file, and every note, sign,
+   letter, word and bar line can be changed afterwards.
+3. *Does every colour come from the list, and does every state have a sign other
+   than colour?* The new pages take their colours from the list, and the tests that
+   measure them now visit these pages too, in every look. The note that is being
+   changed has a frame and a handle, a bar that does not add up is named in words,
+   and the pen has the shape of a pen's mark.
+
+**Checked that the tests can fail**
+
+Small faults were put at random places of the code that reads, writes, draws and
+changes music: a "less than" for a "not more than", a one left out, a number that is
+one too high. Of 391 such faults 265 were noticed at once. Of the others, those that
+somebody could have seen or heard got tests of their own. The 91 that had slipped
+through in the last two of three rounds were then put in once more: 57 are noticed
+now, and the other 34 move the threshold of a guess by a hair or change nothing.
+
+Fifty more were thought up, 37 for the pages and 13 for the plugin. Of the first
+thirty, 16 went unnoticed. The tests were sharpened until each fault that can change
+anything was caught. Three of the slips above came to light this way.
+
+**Not proven here**
+
+- Which of the libraries let a web page read their files. The machine the tests run
+  on reaches none of them. Each run on GitHub now asks them once and prints the
+  answers.
+- The MIDI files Mutopia has on its shelves. Here they were made anew from the same
+  sources with a later version of the same program.
+- Files from MuseScore 4 itself. Those of the library are from versions 2 and 3, and
+  what version 4 does differently was written in by hand.

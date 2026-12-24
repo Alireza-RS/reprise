@@ -29,6 +29,25 @@ interface SlowDisk {
   letGo: () => void;
 }
 
+/** From now on whatever the app writes into the vault is not finished before the test lets it be. */
+const holdWriting = (page: Page) =>
+  page.evaluate(() => {
+    const { adapter } = (window as unknown as { app: { vault: { adapter: VaultAdapter } } }).app
+      .vault;
+    const write = adapter.write.bind(adapter);
+    const slow = window as unknown as SlowDisk;
+    slow.held = new Promise((resolve) => (slow.letGo = resolve));
+    adapter.write = async (path, ...rest) => {
+      if (path.startsWith('Reprise/')) {
+        slow.writing = true;
+        await slow.held;
+      }
+      return write(path, ...rest);
+    };
+  });
+const isWriting = (page: Page) =>
+  page.waitForFunction(() => (window as unknown as SlowDisk).writing);
+
 test('practice is in the vault a moment later, and comes back from there after Obsidian’s storage is emptied', async ({
   obsidian,
 }) => {
@@ -76,27 +95,14 @@ test('what was done in the last moment before Obsidian closes is saved, and a dr
 }) => {
   await obsidian.openApp();
   // The first answer is being written into the vault, and that is not over before the window is closed.
-  await obsidian.page.evaluate(() => {
-    const { adapter } = (window as unknown as { app: { vault: { adapter: VaultAdapter } } }).app
-      .vault;
-    const write = adapter.write.bind(adapter);
-    const slow = window as unknown as SlowDisk;
-    slow.held = new Promise((resolve) => (slow.letGo = resolve));
-    adapter.write = async (path, ...rest) => {
-      if (path.startsWith('Reprise/')) {
-        slow.writing = true;
-        await slow.held;
-      }
-      return write(path, ...rest);
-    };
-  });
+  await holdWriting(obsidian.page);
   await obsidian.practise('reading.treble.60');
   await obsidian.show('practise/keys.treble.62');
   const host = obsidian.page.getByTestId('drill');
   await expect(host).toHaveAttribute('data-skill', 'keys.treble.62');
   const tryIt = obsidian.page.getByTestId('try-it');
   if (await tryIt.isVisible()) await tryIt.click();
-  await obsidian.page.waitForFunction(() => (window as unknown as SlowDisk).writing);
+  await isWriting(obsidian.page);
   expect(obsidian.attempts()).toEqual([]);
 
   // The second answer comes in the very moment in which the window is closed, on a computer that is slow.
@@ -132,6 +138,50 @@ test('what was done in the last moment before Obsidian closes is saved, and a dr
   const page = await obsidian.start();
   await expect(page.getByTestId('home')).toBeVisible();
   await expect(page.getByTestId('drill')).toHaveCount(0);
+});
+
+test('an app with nothing left to save does not hold Obsidian up when it closes, and an answer given that moment is saved', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  /** How many things Obsidian would be asked to wait for if it closed now. It then takes seconds, whatever they are. */
+  const asked = () =>
+    page.evaluate(() => {
+      let n = 0;
+      const one = () => void (n += 1);
+      (
+        window as unknown as { app: { workspace: { trigger(name: string, tasks: object): void } } }
+      ).app.workspace.trigger('quit', { add: one, addPromise: one });
+      return n;
+    });
+  await expect.poll(asked).toBe(0);
+  await obsidian.openApp();
+  // While the record is being written it does have to wait.
+  await holdWriting(page);
+  await obsidian.practise('reading.treble.60');
+  await isWriting(page);
+  // (Longer than the pause after which one more change is on its way too.)
+  await page.waitForTimeout(1000);
+  expect(await asked()).toBe(1);
+  await page.evaluate(() => (window as unknown as SlowDisk).letGo());
+  await expect.poll(() => obsidian.attempts()).toEqual(['reading.treble.60']);
+  await obsidian.show('practise/keys.treble.62');
+  await expect(page.getByTestId('drill')).toHaveAttribute('data-skill', 'keys.treble.62');
+  const tryIt = page.getByTestId('try-it');
+  if (await tryIt.isVisible()) await tryIt.click();
+  const key = page.getByTestId('key-62');
+  await expect(key).toBeVisible();
+  await expect.poll(asked).toBe(0);
+
+  await obsidian.quit(() =>
+    key.evaluate((el) => {
+      el.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, cancelable: true, view: window }),
+      );
+      window.close();
+    }),
+  );
+  expect(obsidian.attempts()).toEqual(['reading.treble.60', 'keys.treble.62']);
 });
 
 test('an update in place keeps everything: switched off, replaced, switched on', async ({

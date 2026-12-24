@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { ask, kindOf, line, questions } from '../scripts/check-libraries';
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+
+describe('the report on the libraries', () => {
+  it('asks every library, each at all of its sites, and the two that are searched', () => {
+    const catalogue = readFileSync('src/content/catalogue.txt', 'utf8');
+    const all = questions(catalogue, 5);
+    const hosts = [...new Set(all.map(({ url }) => new URL(url).host))].sort();
+    expect(hosts).toEqual([
+      'imslp.org',
+      'raw.githubusercontent.com',
+      'sca.uwaterloo.ca',
+      'thesession.org',
+      'www.ibiblio.org',
+      'www.mutopiaproject.org',
+    ]);
+    expect(all.filter(({ who }) => who.startsWith('Mutopia'))).toHaveLength(6);
+    // Another day, another piece.
+    expect(questions(catalogue, 6).map(({ url }) => url)).not.toEqual(all.map(({ url }) => url));
+  });
+
+  it('tells of what comes back its kind and its names, never what is in it', () => {
+    expect(kindOf(bytes('PK\u0003\u0004 and more'))).toBe('a zip file, 1 KB');
+    expect(kindOf(bytes(`MThd${'x'.repeat(4000)}`))).toBe('a MIDI file, 4 KB');
+    expect(kindOf(bytes('<!DOCTYPE html>'))).toBe('a file in XML or HTML, 1 KB');
+    expect(kindOf(bytes('{"tunes":[{"name":"secret"}],"total":1}'))).toBe('JSON with tunes, total');
+    expect(kindOf(bytes('Hello'))).toBe('something else, 1 KB');
+  });
+
+  it('says whether a web page may read the answer, and goes on when none comes', async () => {
+    const question = { who: 'Somewhere', url: 'https://example.org/a.mid' };
+    const page = 'https://somebody.github.io';
+    const from = (allowed: string | null, status = 200) =>
+      ask(question, page, async () =>
+        Promise.resolve(
+          new Response('MThd', {
+            status,
+            headers: allowed ? { 'access-control-allow-origin': allowed } : {},
+          }),
+        ),
+      );
+    expect((await from('*')).isForPages).toBe(true);
+    expect((await from(page)).isForPages).toBe(true);
+    expect((await from('https://other.example')).isForPages).toBe(false);
+    expect(line(await from(null))).toMatch(
+      /^Somewhere: 200, a MIDI file, 1 KB, in 0\.0 s\. A web page may NOT read it\.$/,
+    );
+    expect(line(await from('*', 404))).toContain('404');
+    const silent = await ask(question, page, () => Promise.reject(new TypeError('no')));
+    expect(line(silent)).toContain('Somewhere: no answer, nothing (TypeError)');
+  });
+});

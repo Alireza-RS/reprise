@@ -8,6 +8,7 @@ import './styles/fonts.css';
 import './styles/page.css';
 import './styles/base.css';
 import './styles/board.css';
+import './styles/songs.css';
 
 document.title = APP_NAME;
 initPwa();

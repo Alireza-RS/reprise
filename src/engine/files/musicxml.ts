@@ -1,0 +1,497 @@
+// Reads MusicXML, the file that nearly every notation program can save. It
+// says for every note both what it looks like and how long it lasts, and it
+// goes through a bar voice by voice, stepping back to the beginning in between.
+
+import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
+import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE, beatTicksFor } from '../score/score';
+import {
+  eventTicks,
+  keyWith,
+  meterTicks,
+  type Meter,
+  type ModeName,
+  type Shape,
+  type SheetBar,
+  type SheetClef,
+  type SheetEvent,
+  type SheetKey,
+  type SheetPitch,
+  type Tuplet,
+} from '../score/sheet';
+import { spellOne } from '../score/spell';
+import type { FileSong } from './filesong';
+import {
+  barAt,
+  meterAt,
+  newFrame,
+  newPart,
+  NO_SHIFT,
+  place,
+  placesOf,
+  plainShapes,
+  putTogether,
+  setClef,
+  setKey,
+  setMeter,
+  SHAPES,
+  soundingFifths,
+  syllable,
+  type Frame,
+  type PartReading,
+  type Shift,
+} from './reading';
+import { child, childrenOf, numberAt, textAt, type Xml } from './xml';
+
+/** The kinds of chords MusicXML has names for, as a musician writes them. */
+const KINDS: Readonly<Record<string, string>> = {
+  major: '',
+  minor: 'm',
+  augmented: 'aug',
+  diminished: 'dim',
+  dominant: '7',
+  'major-seventh': 'maj7',
+  'minor-seventh': 'm7',
+  'diminished-seventh': 'dim7',
+  'augmented-seventh': 'aug7',
+  'half-diminished': 'm7b5',
+  'major-minor': 'm(maj7)',
+  'minor-major': 'm(maj7)',
+  'major-sixth': '6',
+  'minor-sixth': 'm6',
+  maj69: '69',
+  'dominant-ninth': '9',
+  'major-ninth': 'maj9',
+  'minor-ninth': 'm9',
+  'augmented-ninth': 'aug9',
+  'dominant-11th': '11',
+  'major-11th': 'maj11',
+  'minor-11th': 'm11',
+  'dominant-13th': '13',
+  'major-13th': 'maj13',
+  'minor-13th': 'm13',
+  'suspended-second': 'sus2',
+  'suspended-fourth': 'sus4',
+  power: '5',
+};
+
+/** Signs beside a note, by their names in MusicXML and in ABC. */
+const SIGNS: Readonly<Record<string, string>> = {
+  staccato: '.',
+  tenuto: '!tenuto!',
+  accent: '!accent!',
+  'strong-accent': '!marcato!',
+  staccatissimo: '!wedge!',
+  'detached-legato': '!tenuto!.',
+  'breath-mark': '!breath!',
+  'trill-mark': '!trill!',
+  mordent: '!lowermordent!',
+  'inverted-mordent': '!uppermordent!',
+  turn: '!turn!',
+  'inverted-turn': '!invertedturn!',
+  fermata: '!fermata!',
+  arpeggiate: '!arpeggio!',
+  'up-bow': '!upbow!',
+  'down-bow': '!downbow!',
+};
+
+/** Whether the outermost element of a document is that of MusicXML. */
+export const isMusicXml = (root: Xml) =>
+  root.name === 'score-partwise' || root.name === 'score-timewise';
+
+export function readMusicXml(document: Xml): FileSong {
+  const root = document.name === 'score-timewise' ? byParts(document) : document;
+  const list = child(root, 'part-list');
+  const frame = newFrame();
+  const readings = childrenOf(root, 'part').map((part, i) => {
+    const about = childrenOf(list, 'score-part').find((p) => p.attrs.id === part.attrs.id);
+    const name = textAt(about, 'part-name') || `Part ${i + 1}`;
+    return readPart(part, name, frame, i === 0);
+  });
+  return putTogether(readings, frame, namesIn(root));
+}
+
+/** Turns a file that goes bar by bar through all parts into one that goes part by part through all bars. */
+function byParts(root: Xml): Xml {
+  const parts = new Map<string, Xml>();
+  for (const measure of childrenOf(root, 'measure'))
+    for (const part of childrenOf(measure, 'part')) {
+      const id = part.attrs.id ?? '';
+      const all = parts.get(id) ?? { ...part, children: [] };
+      parts.set(id, all);
+      all.children.push({ ...measure, children: part.children });
+    }
+  return {
+    ...root,
+    name: 'score-partwise',
+    children: [...root.children.filter((c) => c.name !== 'measure'), ...parts.values()],
+  };
+}
+
+function namesIn(root: Xml): { title: string; composer: string } {
+  const makers = childrenOf(child(root, 'identification'), 'creator');
+  const composer =
+    makers.find((m) => m.attrs.type === 'composer') ?? makers.find((m) => !m.attrs.type);
+  const credit = childrenOf(root, 'credit').find((c) => textAt(c, 'credit-type') === 'title');
+  return {
+    title:
+      textAt(root, 'movement-title') ||
+      textAt(root, 'work', 'work-title') ||
+      textAt(credit, 'credit-words'),
+    composer: composer?.text ?? '',
+  };
+}
+
+// ---- one part -----------------------------------------------------------------
+
+function readPart(part: Xml, name: string, frame: Frame, isFirst: boolean): PartReading {
+  const out = newPart(name);
+  let perDivision = TICKS_PER_QUARTER;
+  const shifts = new Map<number, Shift>();
+  /** Small notes that wait for the note they lead to, voice by voice. */
+  const small = new Map<string, SpelledNote[]>();
+  let written: { fifths: number; mode: string } | undefined;
+
+  let own: Meter | undefined;
+
+  childrenOf(part, 'measure').forEach((measure, b) => {
+    const bar = barAt(frame, b);
+    let at = 0;
+    let end = 0;
+    const shiftOf = (staff: number) => shifts.get(staff) ?? shifts.get(0) ?? NO_SHIFT;
+    const ticksOf = (el: Xml, name = 'duration') => (numberAt(el, name) ?? 0) * perDivision;
+    const move = (ticks: number) => {
+      at += ticks;
+      end = Math.max(end, at);
+    };
+    /** Set where a part counts for itself, such as 12/8 beside 4/4: three of its notes in the time of two. */
+    let ratio: Tuplet | undefined;
+
+    const attributes = (el: Xml) => {
+      const divisions = numberAt(el, 'divisions');
+      if (divisions && divisions > 0) perDivision = TICKS_PER_QUARTER / divisions;
+      for (const transpose of childrenOf(el, 'transpose')) {
+        const semitones = numberAt(transpose, 'chromatic') ?? 0;
+        const octaves = numberAt(transpose, 'octave-change') ?? 0;
+        const steps = numberAt(transpose, 'diatonic') ?? Math.round((semitones * 7) / 12);
+        shifts.set(Number(transpose.attrs.number ?? 0), {
+          steps: steps + 7 * octaves,
+          semitones: semitones + 12 * octaves,
+        });
+      }
+      // What is changed on the way through a bar holds from the next one on.
+      const from = at > HAIR ? b + 1 : b;
+      const key = child(el, 'key');
+      const fifths = numberAt(key, 'fifths');
+      if (fifths !== undefined) written = { fifths, mode: textAt(key, 'mode') };
+      const isNew = fifths !== undefined || child(el, 'transpose');
+      // The first part says the key for all. A later one only does where the first has none.
+      if (written && isNew && (isFirst || frame.key === undefined))
+        setKey(frame, from, keyFor(written, shiftOf(1)));
+      const meter = readMeter(child(el, 'time'));
+      if (meter) own = meter;
+      if (meter && isFirst) setMeter(frame, from, meter);
+      if (meter && !isFirst) ratio = ratioIn(measure);
+      for (const clef of childrenOf(el, 'clef')) {
+        const staff = Number(clef.attrs.number ?? 1);
+        if (textAt(clef, 'sign') === 'TAB') out.tablature.add(staff);
+        setClef(out, staff, from, readClef(clef, shiftOf(staff)));
+      }
+    };
+
+    const ratioIn = (el: Xml): Tuplet | undefined => {
+      if (isFirst || !own) return undefined;
+      const [ours, theirs] = [own, meterAt(frame, b)].map(meterTicks) as [number, number];
+      return ours !== theirs && Math.abs(lengthOf(el, ticksOf) - ours) <= HAIR
+        ? { n: ours, of: theirs }
+        : undefined;
+    };
+    ratio = ratioIn(measure);
+
+    /** A note, with the further ones that sound together with it. */
+    const chord = (els: readonly Xml[]) => {
+      const el = els[0]!;
+      const voice = textAt(el, 'voice') || '1';
+      const staff = numberAt(el, 'staff') ?? 1;
+      const id = `${staff}/${voice}`;
+      const isRest = child(el, 'rest') !== undefined;
+      if (els.some((e) => child(e, 'unpitched'))) out.drums = true;
+      const pitches: SheetPitch[] = [];
+      for (const one of els) {
+        const pitch = child(one, 'pitch');
+        if (!pitch || child(one, 'cue')) continue;
+        const read = readPitch(pitch, shiftOf(staff));
+        if (pitches.some((p) => spelledToMidi(p) === spelledToMidi(read))) continue;
+        const curve = (type: string) =>
+          childrenOf(one, 'tie').some((t) => t.attrs.type === type) ||
+          childrenOf(child(one, 'notations'), 'tied').some((t) => t.attrs.type === type);
+        const note: SheetPitch = { ...read, ...(curve('start') ? { tie: true } : {}) };
+        if (curve('stop')) out.held.add(note);
+        if (isUnprinted(one)) out.hidden.add(note);
+        pitches.push(note);
+      }
+      pitches.sort((x, y) => spelledToMidi(x) - spelledToMidi(y));
+      if (child(el, 'grace')) {
+        const notes = pitches.filter((p) => !out.hidden.has(p)).map(({ tie: _t, ...p }) => p);
+        if (notes.length) small.set(id, [...(small.get(id) ?? []), ...notes]);
+        return;
+      }
+      const given = ticksOf(el);
+      const printed = readShape(el, given);
+      const read = printed && stretched(printed, ratio);
+      const ticks = read ? eventTicks(read) : ratio ? (given * ratio.of) / ratio.n : given;
+      const start = at;
+      move(ticks);
+      if (ticks <= HAIR || (!isRest && !pitches.length)) return;
+      const grace = small.get(id);
+      small.delete(id);
+      const signs = [...new Set(els.flatMap(signsOf))].join('');
+      const whole: SheetEvent = {
+        pitches,
+        shape: { base: 4, dots: 0 },
+        ...(isRest && isUnprinted(el) ? { unseen: true } : {}),
+        ...(grace && !isRest ? { grace } : {}),
+        ...(isRest ? {} : wordOf(els)),
+        ...(signs ? { signs } : {}),
+      };
+      // Mostly one shape. A length no shape has becomes several that are tied.
+      place(out, placesOf(out, staff, voice, b), start, whole, read ? [read] : plainShapes(ticks));
+    };
+
+    for (let i = 0; i < measure.children.length; i += 1) {
+      const el = measure.children[i]!;
+      if (el.name === 'note') {
+        const els = [el];
+        for (let next = measure.children[i + 1]; next && isAdded(next);) {
+          els.push(next);
+          i += 1;
+          next = measure.children[i + 1];
+        }
+        chord(els);
+      } else if (el.name === 'backup' || el.name === 'forward') {
+        const ticks = ratio ? (ticksOf(el) * ratio.of) / ratio.n : ticksOf(el);
+        if (el.name === 'forward') move(ticks);
+        else at = Math.max(0, at - ticks);
+      } else if (el.name === 'attributes') attributes(el);
+      else if (el.name === 'harmony') {
+        const letter = readChord(el, shiftOf(numberAt(el, 'staff') ?? 1));
+        if (letter)
+          frame.marks.push({ bar: b, at: Math.max(0, at + ticksOf(el, 'offset')), chord: letter });
+      } else if (el.name === 'direction' || el.name === 'sound')
+        direction(el, frame, b, at, isFirst);
+      else if (el.name === 'barline' && isFirst) barLine(el, bar);
+    }
+    frame.lengths[b] = Math.max(frame.lengths[b] ?? 0, Math.round(end));
+  });
+  return out;
+}
+
+const isAdded = (el: Xml) => el.name === 'note' && child(el, 'chord') !== undefined;
+
+const isUnprinted = (el: Xml) =>
+  el.attrs['print-object'] === 'no' || textAt(el, 'notehead') === 'none';
+
+/** How long a bar lasts, by the lengths the file gives. */
+function lengthOf(measure: Xml, ticksOf: (el: Xml) => number): number {
+  let at = 0;
+  let end = 0;
+  for (const el of measure.children) {
+    if (el.name === 'backup') at -= ticksOf(el);
+    else if (el.name === 'forward' || (el.name === 'note' && !isAdded(el))) at += ticksOf(el);
+    end = Math.max(end, at);
+  }
+  return end;
+}
+
+const MODES: readonly ModeName[] = [
+  'major',
+  'minor',
+  'dorian',
+  'phrygian',
+  'lydian',
+  'mixolydian',
+  'locrian',
+];
+
+function keyFor(written: { fifths: number; mode: string }, shift: Shift): SheetKey {
+  const mode = written.mode === 'aeolian' ? 'minor' : written.mode;
+  const fifths = soundingFifths(written.fifths, shift);
+  return keyWith(fifths, MODES.find((m) => m === mode) ?? 'major');
+}
+
+function readMeter(el: Xml | undefined): Meter | null {
+  if (!el || child(el, 'senza-misura')) return null;
+  const upper = childrenOf(el, 'beats');
+  const lower = childrenOf(el, 'beat-type').map((t) => Number(t.text));
+  const most = Math.max(...lower);
+  // "3+2 over 8", or two time signatures side by side: added up.
+  const num = upper.reduce(
+    (sum, beats, i) =>
+      sum + beats.text.split('+').reduce((s, n) => s + Number(n), 0) * (most / lower[i]!),
+    0,
+  );
+  return num > 0 && most > 0 && Number.isInteger(num) ? { num, den: most } : null;
+}
+
+function readClef(el: Xml, shift: Shift): SheetClef {
+  const sign = textAt(el, 'sign');
+  const line = numberAt(el, 'line');
+  if (sign === 'F' || (sign === 'C' && (line ?? 3) >= 4)) return 'bass';
+  // The guitar's page is an octave higher than it sounds, whether the clef says so or the part.
+  const lower = numberAt(el, 'clef-octave-change') === -1 || shift.semitones === -12;
+  return sign === 'G' && lower ? 'treble-8' : 'treble';
+}
+
+function readPitch(el: Xml, shift: Shift): SpelledNote {
+  const step = textAt(el, 'step').toUpperCase() as Letter;
+  const letter = LETTERS.includes(step) ? step : 'C';
+  const alter = Math.round((numberAt(el, 'alter') ?? 0) * 2) / 2;
+  const octave = numberAt(el, 'octave') ?? 4;
+  if (shift.semitones === 0) return { letter, alter: Math.max(-2, Math.min(2, alter)), octave };
+  const midi = spelledToMidi({ letter, alter, octave }) + shift.semitones;
+  const place = octave * 7 + LETTERS.indexOf(letter) + shift.steps;
+  const moved: SpelledNote = {
+    letter: LETTERS[((place % 7) + 7) % 7]!,
+    alter: 0,
+    octave: Math.floor(place / 7),
+  };
+  moved.alter = midi - spelledToMidi(moved);
+  return Math.abs(moved.alter) <= 2 ? moved : spellOne(midi, keyWith(0, 'major'));
+}
+
+/** The shape of a note as the page has it, where that agrees with how long it lasts. */
+function readShape(el: Xml, ticks: number): { shape: Shape; tuplet?: Tuplet } | null {
+  const base = SHAPES[textAt(el, 'type')];
+  if (!base) return null;
+  const dots = Math.min(2, childrenOf(el, 'dot').length) as 0 | 1 | 2;
+  const change = child(el, 'time-modification');
+  const n = numberAt(change, 'actual-notes') ?? 1;
+  const of = numberAt(change, 'normal-notes') ?? 1;
+  const shape: Shape = { base, dots };
+  const read = n === of ? { shape } : { shape, tuplet: { n, of } };
+  const lasts = eventTicks(read);
+  // Some programs round the length of a third: the shape is right then. Others
+  // leave out a dot: then the length is.
+  const slack = n === of ? 0.1 : 0.5;
+  return Math.abs(lasts - ticks) <= Math.max(HAIR, Math.min(lasts, ticks) * slack) ? read : null;
+}
+
+/** The same shape, played faster or slower because its part counts for itself. */
+function stretched(
+  read: { shape: Shape; tuplet?: Tuplet },
+  ratio: Tuplet | undefined,
+): { shape: Shape; tuplet?: Tuplet } {
+  if (!ratio) return read;
+  const { n, of } = read.tuplet ?? { n: 1, of: 1 };
+  return { shape: read.shape, tuplet: { n: n * ratio.n, of: of * ratio.of } };
+}
+
+function wordOf(els: readonly Xml[]): { word?: string; joined?: boolean } {
+  const verses = els.flatMap((el) => childrenOf(el, 'lyric')).filter((l) => textAt(l, 'text'));
+  const first = verses.sort((a, b) => Number(a.attrs.number ?? 1) - Number(b.attrs.number ?? 1))[0];
+  if (!first) return {};
+  // Two syllables on one note: "text", "elision", "text".
+  const word = syllable(
+    childrenOf(first, 'text')
+      .map((t) => t.text)
+      .join(' '),
+  );
+  const goesOn = ['begin', 'middle'].includes(textAt(first, 'syllabic'));
+  return { word, ...(goesOn ? { joined: true } : {}) };
+}
+
+function signsOf(el: Xml): string[] {
+  const out: string[] = [];
+  for (const notations of childrenOf(el, 'notations'))
+    for (const group of notations.children) {
+      if (SIGNS[group.name]) out.push(SIGNS[group.name]!);
+      for (const sign of group.children) {
+        if (SIGNS[sign.name]) out.push(SIGNS[sign.name]!);
+        if (sign.name === 'fingering' && /^[0-5]$/.test(sign.text.trim()))
+          out.push(`!${sign.text.trim()}!`);
+      }
+    }
+  return out;
+}
+
+// ---- above the notes --------------------------------------------------------------
+
+function readChord(el: Xml, shift: Shift): string | null {
+  const root = child(el, 'root');
+  const kind = child(el, 'kind');
+  if (!root || !kind || el.attrs['print-object'] === 'no') return null;
+  const named = (from: Xml | undefined, what: string) => {
+    const note = readPitchClass(
+      textAt(from, `${what}-step`),
+      numberAt(from, `${what}-alter`),
+      shift,
+    );
+    return `${note.letter}${note.alter > 0 ? '#' : note.alter < 0 ? 'b' : ''}`;
+  };
+  let quality =
+    KINDS[kind.text.trim()] ?? (kind.text.trim() === 'none' ? null : (kind.attrs.text ?? ''));
+  if (quality === null) return null;
+  for (const degree of childrenOf(el, 'degree')) {
+    const value = numberAt(degree, 'degree-value') ?? 0;
+    const alter = numberAt(degree, 'degree-alter') ?? 0;
+    const how = textAt(degree, 'degree-type');
+    const sign = alter > 0 ? '#' : alter < 0 ? 'b' : '';
+    if (how === 'subtract') quality += `no${value}`;
+    else if (value === 7 && !sign) quality = quality.replace(/^(sus\d?)?/, '7$1');
+    else if (sign) quality += `${sign}${value}`;
+    else quality += `add${value}`;
+  }
+  const bass = child(el, 'bass');
+  return `${named(root, 'root')}${quality}${bass ? `/${named(bass, 'bass')}` : ''}`;
+}
+
+function readPitchClass(step: string, alter = 0, shift: Shift): SpelledNote {
+  const letter = (LETTERS.find((l) => l === step.toUpperCase()) ?? 'C') as Letter;
+  if (!shift.semitones) return { letter, alter, octave: 4 };
+  const midi = spelledToMidi({ letter, alter, octave: 4 }) + shift.semitones;
+  return spellOne(midi, keyWith(0, 'major'));
+}
+
+const JUMPS: readonly [string, string][] = [
+  ['dacapo', '!D.C.!'],
+  ['dalsegno', '!D.S.!'],
+  ['fine', '!fine!'],
+];
+
+/** Words and signs that stand above the bar. Only those that say where to go on, and how fast. */
+function direction(el: Xml, frame: Frame, bar: number, at: number, isFirst: boolean): void {
+  const sound = el.name === 'sound' ? el : child(el, 'sound');
+  const kinds = childrenOf(el, 'direction-type').flatMap((kind) => kind.children);
+  if (frame.tempo === undefined && bar === 0) {
+    const beat = beatTicksFor(frame.meter ?? { num: 4, den: 4 });
+    const quarters = Number(sound?.attrs.tempo);
+    const mark = kinds.find((k) => k.name === 'metronome');
+    const perMinute = parseFloat(textAt(mark, 'per-minute'));
+    const base = SHAPES[textAt(mark, 'beat-unit')];
+    if (quarters > 0) frame.tempo = (quarters * TICKS_PER_QUARTER) / beat;
+    else if (perMinute > 0 && base) {
+      const unit = (TICKS_PER_WHOLE / base) * (child(mark, 'beat-unit-dot') ? 1.5 : 1);
+      frame.tempo = (perMinute * unit) / beat;
+    }
+  }
+  if (!isFirst) return;
+  const put = (signs: string) => frame.marks.push({ bar, at, signs });
+  if (kinds.some((k) => k.name === 'segno')) put('!segno!');
+  if (kinds.some((k) => k.name === 'coda')) put('!coda!');
+  for (const [name, sign] of JUMPS)
+    if (sound?.attrs[name]) {
+      put(sign);
+      if (name !== 'fine') frame.jumps = true;
+    }
+}
+
+function barLine(el: Xml, bar: Omit<SheetBar, 'voices'>): void {
+  const repeat = child(el, 'repeat')?.attrs.direction;
+  if (repeat === 'forward') bar.opens = true;
+  if (repeat === 'backward') bar.closes = true;
+  for (const ending of childrenOf(el, 'ending')) {
+    const numbers = (ending.attrs.number ?? '').replace(/\s+/g, '');
+    if (ending.attrs.type === 'start' && /^\d+([,-]\d+)*$/.test(numbers)) bar.ending = numbers;
+    else if (ending.attrs.type !== 'start' && !bar.closes) bar.double = true;
+  }
+  if (textAt(el, 'bar-style') === 'light-light' && el.attrs.location !== 'left') bar.double = true;
+}

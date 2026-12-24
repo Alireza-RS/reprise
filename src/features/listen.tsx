@@ -136,7 +136,7 @@ function ListenIndex() {
         {tracks.length === 0 ? (
           <p class="note-box" data-testid="no-vinyl">
             Your record list is not on this device. It comes from your private file: open{' '}
-            <a href={href('songs')}>Songs</a> and choose “Add my songs”. Until then, any song can be
+            <a href={href('add')}>Add a song</a> and give it that file. Until then, any song can be
             judged with the box below.
           </p>
         ) : waiting.length === 0 ? (

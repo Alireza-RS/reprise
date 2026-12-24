@@ -1,77 +1,32 @@
-import { useRef, useState } from 'preact/hooks';
-import { readFileText } from '../app/format';
 import { href } from '../app/router';
-import { addSongs, brokenSongs, catalog, learner, prefs, putDoc, songs } from '../app/state';
+import {
+  brokenSongs,
+  catalog,
+  lastRemoved,
+  learner,
+  prefs,
+  putSongBack,
+  songs,
+} from '../app/state';
 import { currentSong } from '../engine/session/planner';
-import { PackError, readPack, vinylKey } from '../engine/songs/library';
-import { parseScore } from '../engine/score/score';
-import { isBuilt } from './registry';
-import { rem } from '../ui/rem';
+import type { Song } from '../engine/songs/library';
 import { PageTop } from '../ui/PageTop';
+import { rem } from '../ui/rem';
 
-/** Reads a file the learner chose: a private pack, or a single tune in ABC text. */
-export async function importSongFile(
-  file: File,
-): Promise<{ songs: number; tracks: number; problems: string[] }> {
-  const text = await readFileText(file);
-  if (/^\s*\{/.test(text)) {
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      throw new PackError('This file is damaged: it is not complete JSON.');
-    }
-    const { pack, problems } = readPack(json);
-    const count = await addSongs(pack.songs);
-    for (const track of pack.vinyl) await putDoc('vinyl', vinylKey(track), track);
-    return { songs: count, tracks: pack.vinyl.length, problems };
-  }
-  // Plain ABC text: one tune.
-  const score = parseScore(text);
-  const title = score.title || file.name.replace(/\.[^.]+$/, '');
-  const count = await addSongs([
-    { title, abc: text, source: `Imported from the file ${file.name}` },
-  ]);
-  return { songs: count, tracks: 0, problems: score.warnings };
+/** How far a song has got, in a few words. */
+function progress(songId: string): string {
+  const model = learner();
+  const path = catalog.value.path(songId);
+  if (!path) return '';
+  const known = path.steps.filter((s) => model.known(s.notes)).length;
+  if (known === 0) return model.introduced(path.steps[0]?.notes ?? '') ? 'started' : '';
+  return known === path.steps.length
+    ? 'notes learned'
+    : `${known} of ${path.steps.length} parts known`;
 }
 
-export function SongsScreen() {
-  const picker = useRef<HTMLInputElement>(null);
-  const [message, setMessage] = useState<{ ok: boolean; lines: string[] } | null>(null);
-  const model = learner();
-  const sessionSong = currentSong(model, catalog.value, prefs.value.songId);
-
-  const onPick = async (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      const result = await importSongFile(file);
-      setMessage({
-        ok: true,
-        lines: [
-          `Added ${result.songs} song${result.songs === 1 ? '' : 's'}${result.tracks ? ` and ${result.tracks} tracks for the listening lab` : ''}. They are stored on this device only.`,
-          ...result.problems,
-        ],
-      });
-    } catch (error) {
-      setMessage({ ok: false, lines: [error instanceof Error ? error.message : String(error)] });
-    }
-  };
-
-  const mine = songs.value.filter((s) => s.origin === 'mine');
-  const builtIn = songs.value.filter((s) => s.origin === 'built-in');
-  const progress = (songId: string) => {
-    const path = catalog.value.path(songId);
-    if (!path) return '';
-    const known = path.steps.filter((s) => model.known(s.notes)).length;
-    if (known === 0) return model.introduced(path.steps[0]?.notes ?? '') ? 'started' : '';
-    return known === path.steps.length
-      ? 'notes learned'
-      : `${known} of ${path.steps.length} parts known`;
-  };
-  const list = (items: typeof mine) => (
+function List({ items, sessionSong }: { items: readonly Song[]; sessionSong: string | null }) {
+  return (
     <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} class="stack">
       {items.map((song) => (
         <li>
@@ -88,18 +43,37 @@ export function SongsScreen() {
       ))}
     </ul>
   );
+}
+
+export function SongsScreen() {
+  const sessionSong = currentSong(learner(), catalog.value, prefs.value.songId);
+  const mine = songs.value.filter((s) => s.origin === 'mine');
+  const now = mine.filter((s) => !s.waits);
+  const later = mine.filter((s) => s.waits);
+  const builtIn = songs.value.filter((s) => s.origin === 'built-in');
+  const removed = lastRemoved.value;
 
   return (
     <main class="page" data-testid="songs">
       <PageTop title="Songs" label="Play" tone="rust" />
+      {removed && (
+        <p class="note-box row" data-testid="removed">
+          <span>“{removed.title}” is removed.</span>
+          <button type="button" onClick={() => void putSongBack(removed.id)} data-testid="put-back">
+            Put it back
+          </button>
+        </p>
+      )}
       <section class="card">
         <h2>My songs</h2>
-        {mine.length === 0 ? (
+        {now.length === 0 ? (
           <p class="muted" data-testid="no-songs">
-            None yet. Your own songs come in as a file and stay on this device: nothing is uploaded.
+            {later.length === 0
+              ? 'None yet. Look one up by its name, put its notes in from a page, or bring a file.'
+              : 'None that you work on yet. Those below wait until you start on them.'}
           </p>
         ) : (
-          list(mine)
+          <List items={now} sessionSong={sessionSong} />
         )}
         {brokenSongs.value.map((b) => (
           <p class="note-box bad">
@@ -107,51 +81,26 @@ export function SongsScreen() {
           </p>
         ))}
         <div class="row" style={{ marginTop: rem(0.8) }}>
-          <button
-            type="button"
-            class="primary"
-            onClick={() => picker.current?.click()}
-            data-testid="add-songs"
-          >
-            Add my songs
-          </button>
-          {isBuilt('editor') && (
-            <a class="button" href={href('editor')}>
-              Write or import a score
-            </a>
-          )}
-          {isBuilt('find') && (
-            <a class="button" href={href('find')}>
-              Find a song
-            </a>
-          )}
+          <a class="button primary" href={href('add')} data-testid="add-song">
+            Add a song
+          </a>
         </div>
-        <input
-          ref={picker}
-          type="file"
-          accept=".json,.abc,.txt,application/json,text/plain"
-          hidden
-          onChange={onPick}
-          data-testid="song-file"
-        />
-        {message && (
-          <div
-            class={`note-box ${message.ok ? 'good' : 'bad'}`}
-            data-testid="import-message"
-            style={{ marginTop: rem(0.8) }}
-          >
-            {message.lines.map((l) => (
-              <p>{l}</p>
-            ))}
-          </div>
-        )}
       </section>
+      {later.length > 0 && (
+        <section class="card" data-testid="goals">
+          <h2>Goals for later</h2>
+          <p class="small muted">
+            Your sessions leave these alone until you open one and start on it.
+          </p>
+          <List items={later} sessionSong={sessionSong} />
+        </section>
+      )}
       <section class="card">
         <h2>Tunes that come with the app</h2>
         <p class="small muted">
           Written for this app, so they are free to share. Each one exists to practise one thing.
         </p>
-        {list(builtIn)}
+        <List items={builtIn} sessionSong={sessionSong} />
       </section>
     </main>
   );

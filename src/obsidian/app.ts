@@ -2,7 +2,7 @@
 // among Obsidian's own. Nothing in this file, or in anything it brings in, is
 // run before the learner opens one of the two.
 
-import { Platform } from 'obsidian';
+import { Platform, requestUrl } from 'obsidian';
 import captureCode from '../../public/worklets/capture.js?raw';
 import { configureHost, followKeys, type RecordPlace } from '../app/host';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
@@ -11,6 +11,7 @@ import boardCss from '../styles/board.css?inline';
 import boxCss from '../styles/box.css?inline';
 import fontsCss from '../styles/fonts.css?inline';
 import hostCss from '../styles/host.css?inline';
+import songsCss from '../styles/songs.css?inline';
 import { fitToBox } from './css';
 import { folderInVault } from './folder';
 import type ReprisePlugin from './main';
@@ -153,6 +154,11 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       await place.folder.write(at, text);
       return `${place.folder.name}/${at} in your vault`;
     },
+    // Obsidian fetches for its plugins what a web page would not be let read.
+    fetch: async (url) => {
+      const answer = await requestUrl({ url, throw: false });
+      return { status: answer.status, data: answer.arrayBuffer };
+    },
     opening: Platform.isDesktop
       ? {
           get: () => opens,
@@ -175,7 +181,13 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   };
   plugin.registerEvent(app.vault.on('modify', onWritten));
   plugin.registerEvent(app.vault.on('create', onWritten));
-  plugin.registerEvent(app.workspace.on('quit', (tasks) => tasks.addPromise(flushFolder())));
+  plugin.registerEvent(
+    app.workspace.on('quit', (tasks) => {
+      // Asked to wait at all, Obsidian takes three seconds to close, however little there is to save.
+      const saving = flushFolder();
+      if (saving) tasks.addPromise(saving);
+    }),
+  );
   // Obsidian went from light to dark or back, or took on another theme.
   plugin.registerEvent(app.workspace.on('css-change', lookAround));
   return code;
@@ -213,7 +225,7 @@ export async function openApp(
 ): Promise<OpenApp> {
   const { mountApp, show, wearLastLook } = await prepare(plugin);
   const { workspace } = plugin.app;
-  const { frame, root } = boxIn(into, `${boxCss}\n${baseCss}\n${boardCss}`);
+  const { frame, root } = boxIn(into, `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}`);
   frame.style.height = '100%';
   root.dataset.testid = 'reprise-app';
   configureHost({

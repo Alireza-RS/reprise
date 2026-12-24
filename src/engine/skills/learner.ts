@@ -18,7 +18,7 @@ import {
   type Scheduler,
 } from '../schedule/scheduler';
 import { BKT_DEFAULT, BKT_PRIOR, KNOWN_THRESHOLD, bktUpdate, type BktParams } from './bkt';
-import type { AttemptData, ExplainData, LessonData, SessionData } from './types';
+import type { AttemptData, ExplainData, LessonData, SessionData, SongChange } from './types';
 
 export interface SkillState {
   id: string;
@@ -96,6 +96,8 @@ export class Learner {
   /** Every day with practice on it, in the order they came, whether there was a session or not. */
   readonly days = new Map<string, DayRecord>();
   private readonly answerTimes = new Map<string, number[]>();
+  /** What was known of notes that a song no longer has, by song and the sign of the notes. */
+  private readonly aside = new Map<string, SkillState>();
 
   constructor(
     readonly scheduler: Scheduler,
@@ -110,6 +112,7 @@ export class Learner {
     this.explained.clear();
     this.days.clear();
     this.answerTimes.clear();
+    this.aside.clear();
     for (const event of events) this.apply(event);
     return this;
   }
@@ -128,6 +131,23 @@ export class Learner {
     } else if (event.type === 'explain') {
       const data = event.data as unknown as ExplainData;
       if (typeof data.lesson === 'string') this.explained.set(data.lesson, { ...data, t: event.t });
+    } else if (event.type === 'song-changed') this.applyChange(event.data as Partial<SongChange>);
+  }
+
+  /** The notes of a song have changed: what is known of its parts goes with the notes, not with the bar numbers. */
+  private applyChange({ song, was = {}, is = {} }: Partial<SongChange>): void {
+    if (typeof song !== 'string') return;
+    for (const [part, sign] of Object.entries(was)) {
+      const id = `song.${song}.${part}`;
+      const state = this.skills.get(id);
+      if (!state) continue;
+      this.aside.set(`${song} ${sign}`, state);
+      this.skills.delete(id);
+    }
+    for (const [part, sign] of Object.entries(is)) {
+      const id = `song.${song}.${part}`;
+      const state = this.aside.get(`${song} ${sign}`);
+      if (state) this.skills.set(id, { ...state, id });
     }
   }
 

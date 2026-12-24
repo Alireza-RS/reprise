@@ -91,7 +91,7 @@ async function addPack(page: Page): Promise<void> {
       })),
     }),
   );
-  await page.goto('./#/songs');
+  await page.goto('./#/add');
   await page.getByTestId('song-file').setInputFiles(file);
   await expect(page.getByTestId('import-message')).toContainText('8 tracks for the listening lab');
 }

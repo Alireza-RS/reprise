@@ -21,15 +21,18 @@ import {
   type Letter,
   type SpelledNote,
 } from '../music/notes';
-import { keySignature, type Key, type Mode } from '../music/scales';
+import { type Key, type Mode } from '../music/scales';
 import { parseChord, type Chord } from '../music/chords';
 
 /**
- * Time is counted in whole-number ticks so that triplets and dotted notes
- * add up exactly. 5040 ticks make a quarter note; a whole note is 20160.
+ * Time is counted in whole-number ticks so that triplets and dotted notes add
+ * up exactly, down to a sixty-fourth note with two dots. 20160 ticks make a
+ * quarter note.
  */
-export const TICKS_PER_QUARTER = 5040;
+export const TICKS_PER_QUARTER = 20160;
 export const TICKS_PER_WHOLE = TICKS_PER_QUARTER * 4;
+/** Lengths that differ by less than this are the same: eleven notes in a beat have no whole number of ticks. */
+export const HAIR = TICKS_PER_WHOLE / 1024;
 
 export interface ScoreNote {
   /** Position in `Score.notes` (all voices, ordered by voice then time). */
@@ -167,7 +170,6 @@ interface AbcPitch {
   name?: string;
   accidental?: string;
   startTie?: unknown;
-  endTie?: boolean;
 }
 interface AbcElement {
   el_type: string;
@@ -175,6 +177,7 @@ interface AbcElement {
   duration?: number;
   pitches?: AbcPitch[];
   rest?: { type: string; text?: number };
+  gracenotes?: AbcPitch[];
   chord?: { name: string; position?: string }[];
   lyric?: { syllable: string; divider: string }[];
   startChar?: number;
@@ -231,6 +234,13 @@ interface RawBar {
   startRepeat: boolean;
   endRepeat: boolean;
   endings: number[] | null;
+}
+
+/** The note that is held into what comes next from the same place on the staff. */
+function heldOver(state: VoiceState, letter: Letter, octave: number): ScoreNote | undefined {
+  for (const note of state.openTies.values())
+    if (note.spelled.letter === letter && note.spelled.octave === octave) return note;
+  return undefined;
 }
 
 function toTicks(wholeNotes: number): number {
@@ -347,6 +357,7 @@ export function parseScore(abc: string): Score {
   let pendingStartRepeat = false;
   let currentEndings: number[] | null = null;
   let openingKey: Key | null = null;
+  let signature = 0;
 
   const closeBar = (state: VoiceState, isMelody: boolean) => {
     const length = state.tick - state.barStartTick;
@@ -395,7 +406,11 @@ export function parseScore(abc: string): Score {
           };
           states.set(id, state);
           if (!clefInfo.known) warnings.push(`Clef "${staff.clef?.type}" is read as treble.`);
-          if (state.index === 0) openingKey = parseKey(staff.key);
+          if (state.index === 0) {
+            openingKey = parseKey(staff.key);
+            // Counted from the signs themselves: D dorian is filed under minor and has none.
+            for (const alter of state.keyAlter.values()) signature += Math.sign(alter);
+          }
         } else {
           // A new line restates the clef and key in force.
           state.clef = clefInfo.clef;
@@ -503,6 +518,12 @@ export function parseScore(abc: string): Score {
                 break;
               }
 
+              // A sign before a small note holds for the rest of the bar like any other.
+              for (const small of el.gracenotes ?? []) {
+                const sign = small.accidental && ACCIDENTAL_ALTER[small.accidental];
+                if (typeof sign === 'number') state.barAlter.set(small.pitch, sign);
+              }
+
               const sounding: ScoreNote[] = [];
               const nextTies = new Map<number, ScoreNote>();
               for (const p of el.pitches) {
@@ -513,6 +534,9 @@ export function parseScore(abc: string): Score {
                 if (p.accidental !== undefined && ACCIDENTAL_ALTER[p.accidental] !== undefined) {
                   alter = ACCIDENTAL_ALTER[p.accidental]!;
                   state.barAlter.set(p.pitch, alter);
+                } else if (heldOver(state, letter, octave)) {
+                  // A note held over a bar line keeps its sign without having it written again.
+                  alter = heldOver(state, letter, octave)!.spelled.alter;
                 } else if (state.barAlter.has(p.pitch)) {
                   alter = state.barAlter.get(p.pitch)!;
                 } else {
@@ -521,7 +545,9 @@ export function parseScore(abc: string): Score {
                 const spelled: SpelledNote = { letter, alter, octave };
                 const midi = spelledToMidi(spelled) + state.octaveShift;
 
-                const tied = p.endTie ? state.openTies.get(midi) : undefined;
+                // Found here and not taken from abcjs, which loses the ties of chords at the end of
+                // a line when there are several voices.
+                const tied = state.openTies.get(midi);
                 if (tied) {
                   tied.durTicks += durTicks;
                   tied.tiedChars.push([el.startChar ?? 0, el.endChar ?? 0]);
@@ -581,7 +607,7 @@ export function parseScore(abc: string): Score {
 
   // Bar numbering: a short first bar is the pickup, numbered 0.
   const first = rawBars[0];
-  const hasPickup = !!first && rawBars.length > 1 && first.lengthTicks < first.nominalTicks;
+  const hasPickup = !!first && rawBars.length > 1 && first.lengthTicks < first.nominalTicks - HAIR;
   const numberOf = (ordinal: number) => (hasPickup ? ordinal : ordinal + 1);
   const bars: ScoreBar[] = rawBars.map((b, i) => ({ number: numberOf(i), ...b }));
 
@@ -634,7 +660,7 @@ export function parseScore(abc: string): Score {
     tempoBpm,
     tempoGiven,
     key,
-    signature: keySignature(key),
+    signature,
     voices,
     notes,
     melody,

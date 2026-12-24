@@ -4,7 +4,9 @@ import { COLOUR_NAMES, type Palette } from '../../src/app/colours';
 // The looks are plain CSS. The tests read that CSS and measure it.
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-export const looksCss = read('../../src/styles/base.css') + read('../../src/styles/board.css');
+export const looksCss = ['base', 'board', 'songs']
+  .map((name) => read(`../../src/styles/${name}.css`))
+  .join('\n');
 
 type Values = Record<string, string>;
 

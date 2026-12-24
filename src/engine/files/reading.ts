@@ -1,0 +1,373 @@
+// What the readers of files have in common. Each goes through its own kind of
+// file and puts every note where it belongs: into a voice of a part, into a
+// bar, at a place. How that becomes a sheet is the same for all of them.
+
+import { spelledToMidi, type SpelledNote } from '../music/notes';
+import { HAIR } from '../score/score';
+import {
+  eventTicks,
+  keyWith,
+  sameKey,
+  sameMeter,
+  type Base,
+  type Meter,
+  type Shape,
+  type SheetBar,
+  type SheetClef,
+  type SheetEvent,
+  type SheetKey,
+  type SheetPitch,
+  type SheetVoice,
+  type Tuplet,
+} from '../score/sheet';
+import { shapeOf } from '../score/spell';
+import {
+  dropSilent,
+  FileTrouble,
+  gap,
+  groupTuplets,
+  inOrder,
+  likelyTune,
+  withBraces,
+  type FileSong,
+  type Mark,
+  type Part,
+  type Placed,
+} from './filesong';
+import { tameTuplets } from './tuplets';
+
+/** The names that notation programs give to the shapes of notes. */
+export const SHAPES: Readonly<Record<string, Base>> = {
+  breve: 0.5,
+  whole: 1,
+  half: 2,
+  quarter: 4,
+  eighth: 8,
+  '16th': 16,
+  '32nd': 32,
+  '64th': 64,
+};
+
+/** From the note on the page to the one that sounds, for instruments that are written in another key. */
+export interface Shift {
+  steps: number;
+  semitones: number;
+}
+export const NO_SHIFT: Shift = { steps: 0, semitones: 0 };
+
+/** The sharps of a page less those that are only there because the instrument is written higher or lower. */
+export function soundingFifths(written: number, shift: Shift): number {
+  // Writing a part a step higher adds two sharps to its page: they are taken off again here.
+  let fifths = written + 7 * shift.semitones - 12 * shift.steps;
+  while (fifths > 7) fifths -= 12;
+  while (fifths < -7) fifths += 12;
+  return fifths;
+}
+
+/** One voice of one part, while it is read. */
+export interface Reading {
+  staff: number;
+  bars: Map<number, Placed[]>;
+}
+
+export interface PartReading {
+  name: string;
+  /** By staff and voice, such as "2/1". Staves are counted from 1. */
+  voices: Map<string, Reading>;
+  /** The notes on which a curve from the note before ends. */
+  held: Set<SheetPitch>;
+  /** The notes whose heads are not printed. */
+  hidden: Set<SheetPitch>;
+  /** For each staff, the clef from a bar on. */
+  clefs: Map<number, Map<number, SheetClef>>;
+  tablature: Set<number>;
+  drums: boolean;
+}
+
+export const newPart = (name: string): PartReading => ({
+  name,
+  voices: new Map(),
+  held: new Set(),
+  hidden: new Set(),
+  clefs: new Map(),
+  tablature: new Set(),
+  drums: false,
+});
+
+/** What is said once for all parts. */
+export interface Frame {
+  bars: Omit<SheetBar, 'voices'>[];
+  lengths: number[];
+  key?: SheetKey;
+  meter?: Meter;
+  tempo?: number;
+  marks: Mark[];
+  /** A sign sends the player back to an earlier place. */
+  jumps: boolean;
+}
+
+export const newFrame = (): Frame => ({ bars: [], lengths: [], marks: [], jumps: false });
+
+export const barAt = (frame: Frame, b: number) => (frame.bars[b] ??= { id: b });
+
+/** What a voice does in a bar, as a list to add to. */
+export function placesOf(part: PartReading, staff: number, voice: string, b: number): Placed[] {
+  const id = `${staff}/${voice}`;
+  const reading = part.voices.get(id) ?? { staff, bars: new Map<number, Placed[]>() };
+  part.voices.set(id, reading);
+  const list = reading.bars.get(b) ?? [];
+  reading.bars.set(b, list);
+  return list;
+}
+
+/** What is known about a note holds for its copy too. */
+export function known<T extends SpelledNote>(part: PartReading, note: T, copy: T, held = false): T {
+  if (held || part.held.has(note)) part.held.add(copy);
+  if (part.hidden.has(note)) part.hidden.add(copy);
+  return copy;
+}
+
+/** Puts a note at its place, with as many shapes as its length needs. The shapes are held together. */
+export function place(
+  part: PartReading,
+  list: Placed[],
+  start: number,
+  whole: SheetEvent,
+  shapes: readonly { shape: Shape; tuplet?: Tuplet }[],
+): void {
+  const { grace: _g, word: _w, joined: _j, signs: _s, ...bare } = whole;
+  let at = start;
+  shapes.forEach((one, i) => {
+    const goesOn = i < shapes.length - 1 ? { tie: true } : {};
+    const pitches = whole.pitches.map((p) => known(part, p, { ...p, ...goesOn }, i > 0));
+    list.push({ at, event: { ...(i === 0 ? whole : bare), ...one, pitches } });
+    at += eventTicks(one);
+  });
+}
+
+/** Shapes for a length, one if there is one. */
+export function plainShapes(ticks: number): { shape: Shape; tuplet?: Tuplet }[] {
+  const one = shapeOf(ticks);
+  return one
+    ? [{ shape: one }]
+    : gap(ticks).map(({ shape, tuplet }) => (tuplet ? { shape, tuplet } : { shape }));
+}
+
+export function setKey(frame: Frame, from: number, key: SheetKey): void {
+  if (from === 0) frame.key ??= key;
+  else {
+    let before = frame.key;
+    for (let b = 1; b < from; b += 1) before = frame.bars[b]?.key ?? before;
+    const bar = barAt(frame, from);
+    if (!bar.key && !(before && sameKey(before, key))) bar.key = key;
+  }
+}
+
+export function setMeter(frame: Frame, from: number, meter: Meter): void {
+  if (from === 0) frame.meter ??= meter;
+  else {
+    let before = frame.meter;
+    for (let b = 1; b < from; b += 1) before = frame.bars[b]?.meter ?? before;
+    if (!before || !sameMeter(before, meter)) barAt(frame, from).meter = meter;
+  }
+}
+
+/** The time signature that holds in a bar. */
+export function meterAt(frame: Frame, b: number): Meter {
+  let meter = frame.meter;
+  for (let i = 1; i <= b; i += 1) meter = frame.bars[i]?.meter ?? meter;
+  return meter ?? { num: 4, den: 4 };
+}
+
+export function setClef(part: PartReading, staff: number, from: number, clef: SheetClef): void {
+  const known = part.clefs.get(staff) ?? new Map<number, SheetClef>();
+  part.clefs.set(staff, known);
+  if (clef !== clefAt(known, from) || !known.size) known.set(from, clef);
+}
+
+export function clefAt(clefs: ReadonlyMap<number, SheetClef>, bar: number): SheetClef {
+  for (let b = bar; b >= 0; b -= 1) if (clefs.has(b)) return clefs.get(b)!;
+  return 'treble';
+}
+
+/**
+ * Takes away a curve that begins at a note but does not end at the next. Some
+ * files have such: then the next note is struck again although it is the same.
+ */
+function closeCurves(voice: Reading, held: ReadonlySet<SheetPitch>): void {
+  const line = [...voice.bars.keys()]
+    .sort((a, b) => a - b)
+    .flatMap((b) => voice.bars.get(b)!.sort((x, y) => x.at - y.at));
+  line.forEach((placed, i) => {
+    const next = line[i + 1]?.event.pitches ?? [];
+    const leads = (p: SheetPitch) =>
+      next.some((n) => spelledToMidi(n) === spelledToMidi(p) && held.has(n));
+    if (placed.event.pitches.some((p) => p.tie && !leads(p)))
+      placed.event = {
+        ...placed.event,
+        pitches: placed.event.pitches.map((p) => {
+          const { tie: _tie, ...struck } = p;
+          return p.tie && !leads(p) ? struck : p;
+        }),
+      };
+  });
+}
+
+/**
+ * Two voices that meet on one note are often printed with one head for both,
+ * and the file hides the other. Such a note stays. Any other hidden note is
+ * not on the page, and so not in the song.
+ */
+function uncover(part: PartReading): void {
+  if (part.hidden.size === 0) return;
+  const isSeen = new Set<string>();
+  const each = (work: (placed: Placed, where: string) => void) => {
+    for (const { bars } of part.voices.values())
+      for (const [b, list] of bars)
+        for (const placed of list) work(placed, `${b} ${Math.round(placed.at / (4 * HAIR))}`);
+  };
+  each(({ event }, where) => {
+    for (const p of event.pitches)
+      if (!part.hidden.has(p)) isSeen.add(`${where} ${spelledToMidi(p)}`);
+  });
+  each((placed, where) => {
+    const { event } = placed;
+    if (!event.pitches.some((p) => part.hidden.has(p))) return;
+    const pitches = event.pitches.filter(
+      (p) => !part.hidden.has(p) || isSeen.has(`${where} ${spelledToMidi(p)}`),
+    );
+    const { shape, tuplet, opens } = event;
+    placed.event = pitches.length
+      ? { ...event, pitches }
+      : {
+          pitches,
+          shape,
+          unseen: true,
+          ...(tuplet ? { tuplet } : {}),
+          ...(opens ? { opens } : {}),
+        };
+  });
+}
+
+/** The guitar's clef is read an octave higher than it sounds. */
+function octaveUp(event: SheetEvent): SheetEvent {
+  const up = <T extends SpelledNote>(note: T): T => ({ ...note, octave: note.octave + 1 });
+  return {
+    ...event,
+    pitches: event.pitches.map(up),
+    ...(event.grace ? { grace: event.grace.map(up) } : {}),
+  };
+}
+
+function placedAgain(events: readonly SheetEvent[]): Placed[] {
+  let at = 0;
+  return events.map((event) => {
+    const placed = { at, event };
+    at += eventTicks(event);
+    return placed;
+  });
+}
+
+/**
+ * What is sung on a note. Two syllables on one note have a bow between them,
+ * which is a letter of its own, or one of those that music fonts made up.
+ */
+export const syllable = (text: string) =>
+  text
+    .replace(/[\u203f\ue550-\ue552]/g, ' ')
+    .replace(/[\ue000-\uf8ff]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** What programs write where nobody has filled in a name. */
+const NOBODY =
+  /^(untitled( score)?|title|new score|composer( \/ arranger)?|arranger|unknown|music21( fragment)?)$/i;
+
+/** The name of a piece as the file gives it, or nothing where a program filled it in. */
+export const titleOf = (text: string) => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return NOBODY.test(line) ? '' : line;
+};
+
+/** Makes one song out of all parts. */
+export function putTogether(
+  readings: readonly PartReading[],
+  frame: Frame,
+  names: { title: string; composer: string },
+): FileSong {
+  if (frame.bars.length === 0) throw new FileTrouble('There are no bars in this file.');
+  const remarks: string[] = [];
+  if (readings.some((r) => r.drums)) remarks.push('The drums are left out.');
+  if (frame.jumps)
+    remarks.push(
+      'The page sends you back to an earlier place (D.C. or D.S.). Reprise shows the sign but plays straight on.',
+    );
+
+  const voices: SheetVoice[] = [];
+  const sources: { reading: Reading; clefs: ReadonlyMap<number, SheetClef> }[] = [];
+  const parts: Part[] = [];
+  let staves = 0;
+  for (const part of readings) {
+    uncover(part);
+    for (const voice of part.voices.values()) closeCurves(voice, part.held);
+    // The same notes as numbers on strings: not needed where they are there as notes.
+    const isOnlyTablature = part.tablature.size === part.clefs.size;
+    const own = [...part.voices.values()]
+      .filter((v) => isOnlyTablature || !part.tablature.has(v.staff))
+      .sort((a, b) => a.staff - b.staff);
+    parts.push({ name: part.name, voices: own.map((_, i) => voices.length + i) });
+    for (const reading of own) {
+      const clefs = part.clefs.get(reading.staff) ?? new Map<number, SheetClef>();
+      voices.push({ staff: staves + reading.staff - 1, clef: clefAt(clefs, 0), name: part.name });
+      sources.push({ reading, clefs });
+    }
+    staves += Math.max(1, ...own.map((v) => v.staff));
+  }
+
+  const odd = new Set<number>();
+  const bars = frame.bars.map((bar, b): SheetBar => {
+    // Printed music has a double line where the key changes. The line after the last bar is the end.
+    const { double, ...plain } = bar;
+    const isNew = frame.bars[b + 1]?.key !== undefined && !bar.closes;
+    const hasDouble = b + 1 < frame.bars.length && (double || isNew);
+    const changed = sources.map(({ clefs }) => (b > 0 ? clefs.get(b) : undefined));
+    return {
+      ...plain,
+      ...(hasDouble ? { double: true } : {}),
+      voices: sources.map(({ reading, clefs }) => {
+        const tamed = tameTuplets(groupTuplets(inOrder(reading.bars.get(b) ?? [])));
+        if (tamed.changed) odd.add(b);
+        const events = inOrder(placedAgain(tamed.events));
+        const missing = frame.lengths[b]! - events.reduce((sum, e) => sum + eventTicks(e), 0);
+        const all = missing > HAIR ? [...events, ...gap(missing)] : events;
+        return clefAt(clefs, b) === 'treble-8' ? all.map(octaveUp) : all;
+      }),
+      ...(changed.some(Boolean) ? { clefs: changed } : {}),
+    };
+  });
+  if (odd.size)
+    remarks.push(
+      `Runs with an unusual number of notes are written as two smaller ones (bar ${[...odd].map((b) => b + 1).join(', ')}).`,
+    );
+
+  const { sheet, kept } = dropSilent({
+    title: titleOf(names.title),
+    composer: titleOf(names.composer),
+    meter: frame.meter ?? { num: 4, den: 4 },
+    key: frame.key ?? keyWith(0, 'major'),
+    ...(frame.tempo ? { tempo: frame.tempo } : {}),
+    voices,
+    bars,
+  });
+  if (sheet.voices.length === 0) throw new FileTrouble('There are no notes in this file.');
+  const shown = parts
+    .map((p) => ({ ...p, voices: p.voices.map((v) => kept.indexOf(v)).filter((v) => v >= 0) }))
+    .filter((p) => p.voices.length > 0);
+  return {
+    sheet: { ...sheet, voices: withBraces(sheet.voices, shown) },
+    parts: shown,
+    marks: frame.marks,
+    tune: likelyTune(sheet, shown),
+    remarks,
+  };
+}

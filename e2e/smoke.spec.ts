@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { installWeb } from './web';
 
 test('the app opens from a sub-path with no errors', async ({ page }) => {
   const errors: string[] = [];
@@ -109,7 +110,11 @@ test('only parts that exist are offered, parts still to come say so, and no link
 
   // Follow every link inside the app, two steps out from the main pages: none may end on the "missing" page.
   const seen = new Set<string>();
-  let frontier = ['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'settings', 'setup'];
+  await installWeb(page);
+  let frontier = [
+    ...['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'settings', 'setup'],
+    ...['add', 'write', 'edit/stepping-stones'],
+  ];
   for (let depth = 0; depth < 3; depth += 1) {
     const next: string[] = [];
     for (const path of frontier) {

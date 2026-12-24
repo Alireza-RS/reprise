@@ -59,6 +59,13 @@ interface Setup {
   saveText: ((name: string, text: string) => Promise<string>) | null;
   /** Where the app opens, and how to change that. Null where there is only one place. */
   opening: { get: () => OpensIn; set: (value: OpensIn) => Promise<void> } | null;
+  /** Fetches an address of another site. Rejects when no answer is to be had. */
+  fetch: (url: string) => Promise<Answer>;
+}
+
+interface Answer {
+  status: number;
+  data: ArrayBuffer;
 }
 
 const setup: Setup = {
@@ -77,6 +84,11 @@ const setup: Setup = {
   isDark: () => window.matchMedia('(prefers-color-scheme: dark)').matches,
   saveText: null,
   opening: null,
+  // The address of this page is nobody else's business.
+  fetch: async (url) => {
+    const answer = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    return { status: answer.status, data: await answer.arrayBuffer() };
+  },
 };
 
 /** Tells the app about the place it runs in. Called by the host before the app starts. */
@@ -180,6 +192,21 @@ export function showAbove(element: HTMLElement, dock: HTMLElement): void {
   if (!seen && room > 0) scrollOnBy(Math.min(wanted, room));
 }
 
+/**
+ * Scrolls so that everything from the top of one thing to the foot of another
+ * can be seen, or as much of it as there is room for from its beginning on.
+ */
+export function showWhole(first: HTMLElement, last: HTMLElement): void {
+  const view = setup.root?.getBoundingClientRect() ?? { top: 0, bottom: viewWindow().innerHeight };
+  // Its own place on the page, even where it is held at the top of the screen.
+  first.style.position = 'static';
+  const above = first.getBoundingClientRect().top - view.top;
+  first.style.position = '';
+  const below = last.getBoundingClientRect().bottom - view.bottom;
+  if (above < 0) scrollOnBy(above);
+  else if (below > 0) scrollOnBy(Math.min(above, below));
+}
+
 export function databaseName(): string | undefined {
   return setup.database;
 }
@@ -209,6 +236,43 @@ export function opening(): Setup['opening'] {
   return setup.opening;
 }
 
+/** Why another site gave nothing. */
+export class NoAnswer extends Error {
+  override readonly name = 'NoAnswer';
+  constructor(
+    /**
+     * `offline`: this device has no connection. `missing`: the site has no
+     * such page. `refused`: the site could not be reached, or it does not let
+     * web pages read its files, which to a web page looks the same.
+     */
+    readonly why: 'offline' | 'missing' | 'refused',
+  ) {
+    super(`No answer: ${why}`);
+  }
+}
+
+/** How long another site may take to answer, in milliseconds. */
+const PATIENCE = 20_000;
+
+/** Asks another site for a file. Nothing is sent along but the address itself. */
+export async function askFor(url: string, patience = PATIENCE): Promise<Uint8Array> {
+  let timer = 0;
+  const tooLong = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new NoAnswer('refused')), patience);
+  });
+  try {
+    const { status, data } = await Promise.race([setup.fetch(url), tooLong]);
+    if (status === 404 || status === 410) throw new NoAnswer('missing');
+    if (status < 200 || status > 299) throw new NoAnswer('refused');
+    return new Uint8Array(data);
+  } catch (error) {
+    if (error instanceof NoAnswer) throw error;
+    throw new NoAnswer(navigator.onLine === false ? 'offline' : 'refused');
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export function hostSaveText(): Setup['saveText'] {
   return setup.saveText;
 }
@@ -235,16 +299,18 @@ function intoAField(event: KeyboardEvent): boolean {
   return /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) || element.isContentEditable;
 }
 
-const keyHandlers = new Set<(event: KeyboardEvent) => void>();
+type KeyHandler = (event: KeyboardEvent) => void;
+/** Who hears the plain keys, and who the ones pressed together with Ctrl or Cmd. */
+const keyHandlers = new Map<KeyHandler, 'plain' | 'with Ctrl'>();
 let listeningOn: Window | null = null;
 
 function relayKey(event: KeyboardEvent): void {
   // Obsidian hands its first window a copy of every key pressed in its other ones, such as the
   // one with its settings. A copy says nothing of where the key went, so it is never an answer.
   if (event.view && event.view !== listeningOn) return;
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (intoAField(event) || !setup.hasTheKeys()) return;
-  for (const handler of [...keyHandlers]) handler(event);
+  if (event.altKey || intoAField(event) || !setup.hasTheKeys()) return;
+  const kind = event.ctrlKey || event.metaKey ? 'with Ctrl' : 'plain';
+  for (const [handler, wanted] of [...keyHandlers]) if (wanted === kind) handler(event);
 }
 
 /** Moves the listening to the window the app is shown in now, or ends it when nothing listens. */
@@ -257,12 +323,16 @@ export function followKeys(): void {
 }
 
 /**
- * Hears the computer's keys while a drill wants them: plain keys only (no
- * shortcuts), and never one that is being typed into a field or into another
- * part of the program the app runs in. Returns the function that stops it.
+ * Hears the computer's keys while a drill wants them: plain keys only, or
+ * only those pressed together with Ctrl or Cmd. Never one that is being typed
+ * into a field or into another part of the program the app runs in. Returns
+ * the function that stops it.
  */
-export function listenToKeys(handler: (event: KeyboardEvent) => void): () => void {
-  keyHandlers.add(handler);
+export function listenToKeys(
+  handler: KeyHandler,
+  kind: 'plain' | 'with Ctrl' = 'plain',
+): () => void {
+  keyHandlers.set(handler, kind);
   followKeys();
   return () => {
     keyHandlers.delete(handler);

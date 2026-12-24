@@ -1041,6 +1041,10 @@ td {
   max-width: 100%;
   overflow-x: auto;
 }
+/* The music itself, and what lies over it. */
+.notation .drawn {
+  position: relative;
+}
 .notation.single {
   width: 15rem;
   max-width: 100%;

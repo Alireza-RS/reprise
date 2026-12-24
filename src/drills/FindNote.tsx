@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { feedbackSound } from '../audio/engine';
 import { learner } from '../app/state';
 import { midiToSpelled, noteName, type Clef } from '../engine/music/notes';
-import { pitchToAbc } from '../engine/score/abcwrite';
+import { pitchToAbc } from '../engine/score/abc';
 import { gradeAnswer } from '../engine/session/grade';
 import { notes } from '../input/hub';
 import { Keyboard } from '../ui/Keyboard';

@@ -1,0 +1,1162 @@
+// From a MIDI file to a page of music. The file says when each key went down
+// and came up. What a reader needs is missing and has to be found: where the
+// beats fall that the player meant, which notes make up one line, how each
+// length is written, and what the notes are called.
+
+import { noteWeights, rankKeys } from '../listen/keyfind';
+import type { SpelledNote } from '../music/notes';
+import type { Mode } from '../music/scales';
+import { HAIR, TICKS_PER_QUARTER, beatTicksFor } from '../score/score';
+import {
+  eventTicks,
+  fifthsOf,
+  keyWith,
+  meterTicks,
+  sameKey,
+  sameMeter,
+  type Meter,
+  type SheetBar,
+  type SheetClef,
+  type SheetEvent,
+  type SheetKey,
+  type SheetVoice,
+} from '../score/sheet';
+import {
+  beatIsThree,
+  layOut,
+  namesFor,
+  placed,
+  spellLine,
+  strengthAt,
+  type Nameless,
+  type Stretch,
+} from '../score/spell';
+import { FileTrouble, likelyTune, withBraces, type FileSong, type Part } from './filesong';
+import { parseMidi, type MidiFile } from './midifile';
+import { syllable, titleOf } from './reading';
+
+/** Sixteen families of sounds, eight numbers each. */
+const FAMILIES = [
+  'Piano',
+  'Bells',
+  'Organ',
+  'Guitar',
+  'Bass',
+  'Strings',
+  'Voices and strings',
+  'Brass',
+  'Saxophone or clarinet',
+  'Flute',
+  'Synthesizer, tune',
+  'Synthesizer, chords',
+  'Synthesizer, effects',
+  'Plucked instrument',
+  'Steel drums',
+];
+const GUITAR = 3;
+const DRUMS = 9;
+/** From this number on the sounds are drums and noises. */
+const NOISES = 115;
+
+/** One note, in the ticks of the score. */
+interface Note {
+  midi: number;
+  start: number;
+  end: number;
+  /** Little notes squeezed in before it. */
+  grace?: number[];
+}
+
+/** What begins together in one voice. */
+interface Group {
+  start: number;
+  end: number;
+  midis: number[];
+  grace?: number[];
+  /** Written longer than it is held, with a dot above it. */
+  isShort?: boolean;
+}
+
+interface Bar {
+  start: number;
+  length: number;
+  meter: Meter;
+}
+
+/** One instrument of the file, or one hand of a keyboard whose hands have a track each. */
+interface Player {
+  name: string;
+  family: number;
+  notes: Note[];
+  words: { at: number; text: string }[];
+  /** The left hand belongs to the right one, which stands just before it. */
+  hand?: 'right' | 'left';
+}
+
+/** A line of notes on its way to paper. */
+interface Line {
+  groups: Group[];
+  staff: number;
+  clef: SheetClef;
+  /** A second voice on its staff: where it is silent, the page says nothing. */
+  isSecond: boolean;
+}
+
+export interface MidiHints {
+  /** How many quarter notes come before the first full bar, where somebody knows it. */
+  pickup?: number;
+}
+
+const QUARTER = TICKS_PER_QUARTER;
+/** No rest shorter than this is written between two notes of a line. */
+const BREATH = QUARTER / 8;
+
+export function readMidi(data: Uint8Array, hints: MidiHints = {}): FileSong {
+  const file = parseMidi(data);
+  const remarks: string[] = [];
+  const scale = QUARTER / file.perQuarter;
+  const { players, drums } = playersOf(file, scale);
+  if (players.length === 0)
+    throw new FileTrouble(
+      drums ? 'There are only drums in this file.' : 'There are no notes in this file.',
+    );
+  if (drums) remarks.push('The drums are left out.');
+
+  // Notation programs write every note exactly on its beat, hands do not.
+  const near = Math.max(0.6 * scale, Math.min(1.1 * scale, QUARTER / 200));
+  const lead = leadOf(players, near);
+  if (lead) later(file, players, -lead, scale);
+  const last = Math.max(...players.flatMap((p) => p.notes.map((n) => n.end)));
+  const pickup = hints.pickup ?? likelyPickup(file, scale, players);
+  if (hints.pickup === undefined && pickup > 0)
+    remarks.push(
+      'The file does not say where its first full bar begins. Reprise worked it out from the long notes and the bass.',
+    );
+  const early = barsOf(file, scale, last, pickup);
+  const slack = keepsTime(startsOf(players), near) ? near : 0;
+  if (!slack && isFree(players))
+    remarks.push(
+      'This was played freely, without a beat to go by, so the lengths of the notes are a guess.',
+    );
+  if (swings(players, early)) {
+    unswing(players, early);
+    remarks.push(
+      'It is played with a swing: long, short, long, short. As usual in print, the notes are written even.',
+    );
+  }
+  const grids = players.map((player) => {
+    if (slack) player.notes = withLittle(player.notes, slack);
+    return snap(player.notes, early, slack);
+  });
+  const bars = trimmed(early, players, hints.pickup === undefined && pickup === 0);
+  const keys = keysOf(file, scale, players, bars, remarks);
+
+  const alone = players.map((player, i) => linesOf(player, grids[i]!));
+  const first = pageOf(file, players, alone, bars, keys);
+  const sung = players.findIndex((p) => p.words.length > 0);
+  const tune = sung >= 0 ? alone[sung]![0]! : alone.flat()[likelyTune(first.sheet, first.parts)]!;
+  // The tune stays a line of its own. Elsewhere two voices that move together are chords.
+  const lines = alone.map((some) => asChords(some, bars, tune));
+  const { sheet, parts } = pageOf(file, players, lines, bars, keys);
+  const [opening] = bars;
+  const full = meterTicks(opening!.meter);
+  const barLines = {
+    before: (opening!.length < full - HAIR ? opening!.length : 0) / QUARTER,
+    step: beatTicksFor(opening!.meter) / QUARTER,
+    full: full / QUARTER,
+  };
+  return {
+    sheet,
+    parts,
+    marks: [],
+    tune: lines.flat().indexOf(tune),
+    remarks,
+    lines: barLines,
+  };
+}
+
+/** The whole page: every line of every player, bar by bar. */
+function pageOf(
+  file: MidiFile,
+  players: readonly Player[],
+  lines: readonly (readonly Line[])[],
+  bars: readonly Bar[],
+  keys: readonly SheetKey[],
+): Pick<FileSong, 'sheet' | 'parts'> {
+  const voices: SheetVoice[] = [];
+  const pages: SheetEvent[][][] = [];
+  const parts: Part[] = [];
+  const named = namesOf(lines.flat(), bars, keys);
+  let staves = 0;
+  players.forEach(({ name, words, hand }, i) => {
+    const own = lines[i]!;
+    if (hand !== 'left') parts.push({ name, voices: [] });
+    parts.at(-1)!.voices.push(...own.map((_, l) => voices.length + l));
+    own.forEach((line, l) => {
+      voices.push({ staff: staves + line.staff, clef: line.clef, name });
+      pages.push(onPaper(line, bars, keys, named, l === 0 ? words : []));
+    });
+    staves += Math.max(...own.map((l) => l.staff)) + 1;
+  });
+  const sheet = {
+    title: titleIn(file),
+    composer: '',
+    meter: bars[0]!.meter,
+    key: keys[0]!,
+    ...tempoOf(file, bars[0]!.meter),
+    voices: withBraces(voices, parts),
+    bars: bars.map((bar, b): SheetBar => ({
+      id: b,
+      voices: pages.map((voice) => voice[b]!),
+      ...(b > 0 && !sameMeter(bar.meter, bars[b - 1]!.meter) ? { meter: bar.meter } : {}),
+      ...(b > 0 && keys[b] !== keys[b - 1] ? { key: keys[b]! } : {}),
+      ...(keys[b + 1] && keys[b] !== keys[b + 1] ? { double: true } : {}),
+    })),
+  };
+  return { sheet, parts };
+}
+
+// ---- who plays ------------------------------------------------------------------
+
+/** Names that programs give to tracks by themselves, and names that say nothing. */
+const NO_NAME =
+  /^(track|staff|midi|channel|untitled|uniquecontext|\\new|\d+$|.$|(one|two|three|four)$)/i;
+/** What people call the two staves of a keyboard. */
+const UPPER = /right|upper|\bup\b|\brh\b|\btop\b|treble|derecha|droite|rechts|staffu$/i;
+const LOWER = /left|lower|\bdown\b|\blh\b|bottom|\bbass\b|izquierda|gauche|links|staffl$/i;
+const PIANO = 0;
+const ORGAN = 2;
+
+function playersOf(file: MidiFile, scale: number): { players: Player[]; drums: boolean } {
+  const players: Player[] = [];
+  let drums = false;
+  // A sound may be set in one track and used in another.
+  const programs = new Map(file.tracks.flatMap((t) => [...t.programs]));
+  /** Words in tracks that hold nothing else. */
+  const alone: { at: number; text: string }[][] = [];
+  /** What the file itself calls the track of each player. */
+  const labels: string[] = [];
+  for (const track of file.tracks) {
+    const programOf = (c: number) => track.programs.get(c) ?? programs.get(c) ?? 0;
+    const channels = [...new Set(track.notes.map((n) => n.channel))];
+    const own = channels.filter((c) => c !== DRUMS && programOf(c) < NOISES);
+    drums ||= own.length < channels.length;
+    const words = track.words.map((w) => ({ ...w, at: w.at * scale }));
+    if (own.length !== 1 && words.length) alone.push(words);
+    for (const channel of own) {
+      const family = programOf(channel) >> 3;
+      // LilyPond names the staff and, behind a colon, the voice.
+      const [staff = '', voice = ''] = track.name.replace(/\s+/g, ' ').split(/:(?=\w*$)/);
+      const name = staff.trim() || voice;
+      labels.push(name);
+      players.push({
+        name: own.length === 1 && name && !NO_NAME.test(name) ? name : FAMILIES[family]!,
+        family,
+        notes: track.notes
+          .filter((n) => n.channel === channel)
+          .map((n) => ({ midi: n.midi, start: n.start * scale, end: n.end * scale })),
+        words: own.length === 1 ? words : [],
+      });
+    }
+  }
+  // They belong to the line that has a note for each of them. Where a choir sings
+  // together that is any of its voices: then each has the words that come in its turn.
+  for (const words of alone) {
+    const fits = players.map((player) => {
+      if (player.words.length) return -1;
+      const starts = player.notes.map((n) => n.start).sort((a, b) => a - b);
+      const met = words.filter((w) => distance(starts, w.at) < QUARTER / 4).length;
+      return met - starts.length / 1000;
+    });
+    const best = fits.indexOf(Math.max(...fits));
+    if (fits[best]! > words.length / 2) players[best]!.words = words;
+  }
+  joinHands(players, labels);
+  return { players, drums };
+}
+
+/** Finds the two hands of one keyboard among players that follow each other. */
+function joinHands(players: readonly Player[], labels: readonly string[]): void {
+  const keys = players.filter((p) => p.family === PIANO || p.family === ORGAN);
+  const height = (p: Player) => p.notes.reduce((sum, n) => sum + n.midi, 0) / p.notes.length;
+  players.forEach((right, i) => {
+    const left = players[i + 1];
+    if (!left || right.hand || left.family !== right.family) return;
+    // Whoever sings has no hands.
+    if (right.words.length || left.words.length || right.family === GUITAR) return;
+    const [upper, lower] = [labels[i]!, labels[i + 1]!];
+    const isSaid = UPPER.test(upper) && LOWER.test(lower);
+    // Nobody says it, but there is one keyboard, and it has two staves.
+    const isLikely = keys.length === 2 && keys.includes(right) && right.name === left.name;
+    if (!isSaid && !(isLikely && height(right) > height(left))) return;
+    right.hand = 'right';
+    left.hand = 'left';
+    right.name = left.name = FAMILIES[right.family]!;
+  });
+}
+
+/** The first of an ordered list that is not before a place. */
+function firstFrom(places: readonly number[], at: number): number {
+  let low = 0;
+  let high = places.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (places[middle]! < at) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** How far a place is from the nearest one of an ordered list. */
+function distance(places: readonly number[], at: number): number {
+  const i = firstFrom(places, at);
+  return Math.min(
+    Math.abs((places[i] ?? Infinity) - at),
+    Math.abs((places[i - 1] ?? -Infinity) - at),
+  );
+}
+
+const HEADS = /^(tempo|conductor|control|master|global|sequence|song|seq)\b/i;
+
+function titleIn(file: MidiFile): string {
+  const [first] = file.tracks;
+  // The first track of most files has no notes, and its name is that of the song.
+  if (!first || (first.notes.length > 0 && file.tracks.length > 1)) return '';
+  return HEADS.test(first.name) || NO_NAME.test(first.name) ? '' : titleOf(first.name);
+}
+
+function tempoOf(file: MidiFile, meter: Meter): { tempo?: number } {
+  const first = file.tempos[0]?.perMinute;
+  return first ? { tempo: Math.round((first * QUARTER * 10) / beatTicksFor(meter)) / 10 } : {};
+}
+
+// ---- bars -------------------------------------------------------------------------
+
+/** All bars from the beginning of the file to its last note. */
+function barsOf(file: MidiFile, scale: number, last: number, pickup = 0): Bar[] {
+  const changes = file.meters.map((m) => ({
+    at: Math.round(m.at * scale),
+    meter: { num: m.num, den: m.den },
+  }));
+  const bars: Bar[] = [];
+  let meter: Meter = { num: 4, den: 4 };
+  let start = 0;
+  if (pickup > 0) {
+    start = Math.round(pickup * QUARTER);
+    bars.push({ start: 0, length: start, meter: changes[0]?.meter ?? meter });
+  }
+  do {
+    while (changes.length && changes[0]!.at <= start + BREATH) meter = changes.shift()!.meter;
+    const full = meterTicks(meter);
+    // A new time signature in the middle of a bar ends it there.
+    const cut = changes.length ? changes[0]!.at - start : Infinity;
+    bars.push({ start, length: cut < full - BREATH ? cut : full, meter });
+    start += bars.at(-1)!.length;
+  } while (start < last - BREATH);
+  // Some programs give the notes before the first full bar a time signature of their own.
+  const [first, second] = bars;
+  if (second && first!.length < second.length && !sameMeter(first!.meter, second.meter))
+    first!.meter = second.meter;
+  return bars;
+}
+
+/** How much a note counts by where it stands: at the beginning of a bar, at its half, on a beat, between beats. */
+const WEIGHTS = [1, 0.6, 0.35, 0.1, 0.1];
+
+/**
+ * How many quarter notes come before the first full bar, in a file that
+ * begins with its first note and does not say. Long notes, and notes of the
+ * bass, mostly fall where a bar begins. The bar lines are moved only where
+ * that makes a clear difference: in 563 songs with known bars this finds half
+ * of the short beginnings, and is wrong once in a hundred.
+ */
+function likelyPickup(file: MidiFile, scale: number, players: readonly Player[]): number {
+  const notes = players.flatMap((p) => p.notes);
+  if (Math.min(...notes.map((n) => n.start)) > BREATH || notes.length < 20) return 0;
+  const [first, second] = file.meters;
+  const meter = first ? { num: first.num, den: first.den } : { num: 4, den: 4 };
+  const full = meterTicks(meter);
+  if (second) {
+    // A time signature that comes in the middle of a bar: the lines before it stand wrong.
+    const over = Math.round(second.at * scale) % full;
+    const isShort = second.at * scale < full;
+    const isEven = Math.abs(offBy(over / QUARTER, 2)) * QUARTER < HAIR;
+    return isShort || !isEven || over < BREATH || full - over < BREATH ? 0 : over / QUARTER;
+  }
+  // A handful of bars says nothing about where they begin.
+  if (Math.max(...notes.map((n) => n.end)) < 4 * full) return 0;
+  const beat = beatTicksFor(meter);
+  const byStart = new Map<number, Note[]>();
+  for (const note of notes) {
+    const start = Math.round(note.start / BREATH) * BREATH;
+    byStart.set(start, [...(byStart.get(start) ?? []), note]);
+  }
+  const length = (n: Note) => Math.min(n.end - n.start, 2 * beat) / QUARTER;
+  const heavy = [...byStart].map(([start, some]) => {
+    const lowest = some.reduce((low, n) => (n.midi < low.midi ? n : low));
+    const all = some.reduce((sum, n) => sum + Math.sqrt(length(n)), 0) / Math.sqrt(some.length);
+    return { start, weight: all + (lowest.midi < 55 ? 2 * length(lowest) : 0) };
+  });
+  /** How well the notes sit when the first bar line stands here. */
+  const fit = (at: number) => {
+    const sum = heavy.reduce((total, { start, weight }) => {
+      const place = (((start - at) % full) + full) % full;
+      return total + weight * (WEIGHTS[strengthAt(place, meter)] ?? 0);
+    }, 0);
+    return sum;
+  };
+  const step = QUARTER / 2;
+  const asItIs = fit(0);
+  let best = 0;
+  let most = asItIs * 1.15;
+  for (let at = step; at < full - HAIR; at += step) {
+    const now = fit(at);
+    if (now > most) [best, most] = [at, now];
+  }
+  return best / QUARTER;
+}
+
+/**
+ * Leaves out empty bars at the beginning. A first bar that is silent for half
+ * its time or longer begins with its first note: the notes before the first
+ * full bar.
+ */
+function trimmed(bars: readonly Bar[], players: readonly Player[], mayCut: boolean): Bar[] {
+  const first = Math.min(...players.flatMap((p) => p.notes.map((n) => n.start)));
+  const from = Math.max(
+    0,
+    bars.findIndex((bar) => bar.start + bar.length > first + HAIR),
+  );
+  const [opening, ...rest] = bars.slice(from);
+  const silent = first - opening!.start;
+  return mayCut && rest.length && silent >= opening!.length / 2 - HAIR
+    ? [{ ...opening!, start: first, length: opening!.length - silent }, ...rest]
+    : [opening!, ...rest];
+}
+
+function barAt(bars: readonly Bar[], at: number): Bar {
+  let low = 0;
+  let high = bars.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (bars[middle]!.start <= at + HAIR) low = middle;
+    else high = middle - 1;
+  }
+  return bars[low]!;
+}
+
+interface Beat {
+  from: number;
+  ticks: number;
+  /** It falls into three, as in 6/8. */
+  isThree: boolean;
+}
+
+/** The beat in which a place lies. The last beat before a full bar ends with it. */
+function beatAt(bars: readonly Bar[], at: number): Beat {
+  const bar = barAt(bars, at);
+  const ticks = beatTicksFor(bar.meter);
+  const shift = (((bar.length - meterTicks(bar.meter)) % ticks) + ticks) % ticks;
+  const from = bar.start + shift - (shift > 0 ? ticks : 0);
+  const n = Math.floor((at - from + HAIR) / ticks);
+  return { from: from + n * ticks, ticks, isThree: beatIsThree(bar.meter) };
+}
+
+// ---- beats --------------------------------------------------------------------------
+
+/** Into how many equal parts a beat falls, the simplest first, and how unlikely each is. */
+const HALVES: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [2, 0.7],
+  [4, 1.6],
+  [3, 2.2],
+  [6, 3.6],
+  [8, 4.4],
+];
+const THIRDS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [3, 0.7],
+  [6, 1.6],
+  [2, 2.4],
+  [4, 3.6],
+  [12, 4.4],
+];
+/** Into what a quarter note may fall where every note is exactly in time. */
+const EXACT = [16, 24, 5, 7, 10, 32, 9, 14, 48];
+/** The ones among them that a note is likely to stand on by more than chance. */
+const PLAIN = [16, 24, 5, 7, 10];
+/** Into what a beat may fall there, the simplest first. */
+const SIMPLEST = [1, 2, 4, 3, 6, 8, 5, 7, 12, 16, 10, 9, 18, 24];
+/** How far a hand strays from the beat, as a part of a beat. */
+const STRAY = 0.04;
+
+/** How far a place is from the nearest of so many equal parts. */
+const offBy = (at: number, parts: number) => at - Math.round(at * parts) / parts;
+
+/** The place a note stands on where it is exactly in time, or null. */
+function exactPlace(at: number, slack: number): number | null {
+  const parts = EXACT.find((n) => Math.abs(offBy(at / QUARTER, n)) * QUARTER <= slack);
+  return parts ? Math.round((Math.round((at / QUARTER) * parts) / parts) * QUARTER) : null;
+}
+
+const isOn = (at: number, slack: number) => exactPlace(at, slack) !== null;
+
+/** Where notes begin, without the very short ones, which may be little notes, as long as there are others. */
+function startsOf(players: readonly Player[]): number[] {
+  const notes = players.flatMap((p) => p.notes);
+  const longer = notes.filter((n) => n.end - n.start >= QUARTER * 0.12);
+  return (longer.length > notes.length / 2 ? longer : notes).map((n) => n.start);
+}
+
+/** Whether nearly all notes begin exactly on some division of the beat. */
+function keepsTime(starts: readonly number[], slack: number, divisions = EXACT): boolean {
+  // In a file that counts coarsely nearly every place is one of those: then only the commoner ones.
+  const some = slack > QUARTER / 300 ? divisions.slice(0, 4) : divisions;
+  const exact = starts.filter((at) =>
+    some.some((parts) => Math.abs(offBy(at / QUARTER, parts)) * QUARTER <= slack),
+  );
+  return exact.length >= starts.length * 0.9;
+}
+
+/**
+ * How much too late everything is. A piece that begins with little notes is
+ * counted from the first of them by some programs, and all its beats come
+ * later by that much.
+ */
+function leadOf(players: readonly Player[], slack: number): number {
+  const starts = startsOf(players);
+  const fits = (lead: number) =>
+    keepsTime(
+      starts.map((at) => at - lead),
+      slack,
+      PLAIN,
+    );
+  const all = players.flatMap((p) => p.notes.map((n) => n.start));
+  const few = [...new Set(all)].sort((x, y) => x - y).slice(0, 6);
+  if (few[0]! > BREATH || fits(0)) return 0;
+  return few.slice(1).find((at) => at < QUARTER / 2 && fits(at)) ?? 0;
+}
+
+/** Moves everything in a file by the same time. */
+function later(file: MidiFile, players: readonly Player[], by: number, scale: number): void {
+  for (const player of players) {
+    player.notes = player.notes.map((n) => ({ ...n, start: n.start + by, end: n.end + by }));
+    player.words = player.words.map((w) => ({ ...w, at: w.at + by }));
+  }
+  for (const list of [file.meters, file.keys, file.tempos])
+    for (const change of list) change.at = Math.max(0, change.at + by / scale);
+}
+
+/** Whether notes fall anywhere, as if there were no beat: then they are as far from any sixteenth or triplet as chance has it. */
+function isFree(players: readonly Player[]): boolean {
+  const places = players.flatMap((p) => p.notes.map((n) => n.start / QUARTER));
+  const far = places.map((at) => Math.min(Math.abs(offBy(at, 4)), Math.abs(offBy(at, 3))));
+  return places.length >= 16 && far.reduce((a, b) => a + b, 0) / far.length > 0.041;
+}
+
+/** Where in its quarter note a place lies, from 0 to 1. Swing is a matter of quarters, whatever the beat is. */
+function inQuarter(bars: readonly Bar[], at: number): { from: number; part: number } | null {
+  const beat = beatAt(bars, at);
+  if (beat.isThree) return null;
+  const n = Math.floor((at - beat.from + HAIR) / QUARTER);
+  const from = beat.from + n * QUARTER;
+  return { from, part: (at - from) / QUARTER };
+}
+
+/** Whether the notes between the beats come late, at two thirds, and hardly ever anywhere else. */
+function swings(players: readonly Player[], bars: readonly Bar[]): boolean {
+  let late = 0;
+  let other = 0;
+  for (const { notes } of players)
+    for (const { start } of notes) {
+      const part = inQuarter(bars, start)?.part ?? 0;
+      if (part < 0.15 || part > 0.88) continue;
+      if (Math.abs(part - 2 / 3) < 0.07) late += 1;
+      else other += 1;
+    }
+  return late >= 8 && late > 6 * other;
+}
+
+/** Turns long and short into two halves again. */
+function unswing(players: readonly Player[], bars: readonly Bar[]): void {
+  const even = (at: number) => {
+    const place = inQuarter(bars, at);
+    if (!place) return at;
+    const { from, part } = place;
+    return from + QUARTER * (part < 2 / 3 ? part * 0.75 : 0.5 + (part - 2 / 3) * 1.5);
+  };
+  for (const player of players)
+    player.notes = player.notes.map((n) => ({ ...n, start: even(n.start), end: even(n.end) }));
+}
+
+const isPlain = (at: number, slack: number) =>
+  PLAIN.some((parts) => Math.abs(offBy(at / QUARTER, parts)) * QUARTER <= slack);
+
+/**
+ * Finds little notes in a file that is otherwise exactly in time. They are
+ * short, stand off the beat, and run into a note on it. Some programs put them
+ * on the beat and the note itself after them. The ones that close a trill come
+ * a little early, with a silence before the next note.
+ */
+function withLittle(notes: readonly Note[], slack: number): Note[] {
+  const sorted = [...notes].sort((a, b) => a.start - b.start || a.midi - b.midi);
+  const starts = sorted.map((n) => n.start);
+  const taken = new Set<Note>();
+  const out = new Map<Note, { grace: number[]; start: number }>();
+  const lasts = (n: Note) => n.end - n.start;
+  const isShort = (n: Note) => lasts(n) < QUARTER * 0.27;
+  const same = (a: number, b: number) => Math.abs(a - b) <= 2 * slack;
+  const around = (from: number, to: number) =>
+    sorted.slice(firstFrom(starts, from), firstFrom(starts, to));
+  for (const first of sorted) {
+    if (taken.has(first) || !isShort(first)) continue;
+    const before = around(first.start - 4 * QUARTER, first.start - slack).filter(
+      (n) => same(n.end, first.start) && !taken.has(n),
+    );
+    // One of many fast notes of the same length: these are nine to a beat, or the like.
+    if (before.some((n) => same(lasts(n), lasts(first)))) continue;
+    // One little note after the other, as long as each begins where the last one ends.
+    const run = [first];
+    let main: Note | undefined;
+    while (!main && run.length < 6) {
+      const end = run.at(-1)!.end;
+      const near = around(end - 2 * slack, end + QUARTER / 16)
+        .filter((n) => !run.includes(n) && !taken.has(n))
+        .sort(
+          (a, b) =>
+            (same(a.start, b.start) ? 0 : a.start - b.start) ||
+            Math.abs(a.midi - first.midi) - Math.abs(b.midi - first.midi),
+        );
+      const twin = near.find((n) => same(lasts(n), lasts(first)));
+      const target = near.find(
+        (n) => !isShort(n) || (!isPlain(first.start, slack) && isPlain(n.start, slack)),
+      );
+      const next = twin ?? (target ? undefined : near.find((n) => !isPlain(n.start, slack)));
+      if (next) run.push(next);
+      else if (target) main = target;
+      else break;
+    }
+    const isOff = !isPlain(first.start, slack);
+    const end = run.at(-1)!.end;
+    const isClosing = !main && isOff && isPlain(end, 2 * slack) && before.length > 0;
+    if (isClosing) main = around(end, end + QUARTER + slack).find((n) => isPlain(n.start, slack));
+    if (!main || end - first.start > QUARTER * 0.4) continue;
+    const leads = isOff && isPlain(main.start, slack);
+    const instead = !isOff && !isPlain(main.start, slack) && isPlain(main.end, slack);
+    if (!leads && !instead) continue;
+    for (const little of run) taken.add(little);
+    // They take their time from the note before, which is written as long as it is without them.
+    if (leads) for (const n of before) n.end = main.start;
+    out.set(main, {
+      grace: [...(out.get(main)?.grace ?? []), ...run.map((n) => n.midi)],
+      start: instead ? first.start : main.start,
+    });
+  }
+  // Notes before the very beginning that lead nowhere have no place on the page.
+  return sorted
+    .filter((n) => !taken.has(n) && n.start > -HAIR)
+    .map((n) => ({ ...n, ...out.get(n) }));
+}
+
+/** Where the notes of one player are meant to end. */
+interface Grid {
+  /** The place for the end of a note that was held until a certain time. */
+  endAt(at: number, length: number): number;
+  /** The file has every end where it belongs. Otherwise keys were let go a little early or late. */
+  isExact: boolean;
+}
+
+/**
+ * Moves every note to where its player meant it to begin: beat by beat to the
+ * simplest division that explains its notes. Ends are moved along; their own
+ * places are found later, when it is known which note comes next.
+ */
+function snap(notes: Note[], bars: readonly Bar[], slack: number): Grid {
+  const move = (note: Note, start: number) => {
+    note.end += start - note.start;
+    note.start = start;
+  };
+  // Fingers do not come down at the same moment: what begins nearly together is taken together.
+  const chords: Note[][] = [];
+  const exact = new Map<number, { beat: Beat; at: number[] }>();
+  for (const note of notes.sort((a, b) => a.start - b.start)) {
+    const place = slack > 0 ? exactPlace(note.start, slack) : null;
+    if (place !== null) {
+      move(note, place);
+      const beat = beatAt(bars, place);
+      const known = exact.get(beat.from) ?? { beat, at: [] };
+      known.at.push((place - beat.from) / beat.ticks);
+      exact.set(beat.from, known);
+      continue;
+    }
+    const chord = chords.at(-1);
+    if (chord && note.start - chord.at(-1)!.start <= QUARTER * 0.06) chord.push(note);
+    else chords.push([note]);
+  }
+  const beats = new Map<number, { beat: Beat; chords: { at: number; notes: Note[] }[] }>();
+  for (const chord of chords) {
+    const at = chord.reduce((sum, n) => sum + n.start, 0) / chord.length;
+    const beat = beatAt(bars, at);
+    const known = beats.get(beat.from) ?? { beat, chords: [] };
+    known.chords.push({ at: (at - beat.from) / beat.ticks, notes: chord });
+    beats.set(beat.from, known);
+  }
+  const divisions = new Map<number, number>();
+  for (const [from, { beat, at }] of exact) {
+    const fits = (parts: number) => at.every((x) => Math.abs(offBy(x, parts)) * beat.ticks <= HAIR);
+    divisions.set(from, SIMPLEST.find(fits) ?? 24);
+  }
+  for (const { beat, chords: inside } of beats.values()) {
+    const parts = divisionFor(
+      inside.map(({ at }) => at),
+      beat.isThree,
+    );
+    divisions.set(beat.from, parts);
+    for (const { at, notes: chord } of inside)
+      for (const note of chord)
+        move(note, Math.round(beat.from + (Math.round(at * parts) / parts) * beat.ticks));
+  }
+  // Notation programs let go of a key a tick before the next one.
+  const late = 2 * slack;
+  const isExact = slack > 0 && notes.filter((n) => isOn(n.end, late)).length >= notes.length * 0.9;
+  const endAt = (end: number, length: number) => {
+    const place = isExact ? exactPlace(end, late) : null;
+    if (place !== null) return place;
+    const beat = beatAt(bars, end - 2 * HAIR);
+    const at = (end - beat.from) / beat.ticks;
+    const parts = divisions.get(beat.from) ?? 1;
+    // Rather on a beat than beside it, never in between where the beat falls into triplets, and
+    // a long note does not end on a sixteenth.
+    const isLong = length > QUARTER * 0.9;
+    const [half, near] = beat.isThree ? [3, 0.09] : [2, 0.12];
+    const usual = isLong ? half : 2 * half;
+    const fine = parts % 3 === 0 && !beat.isThree ? parts : isLong ? half : Math.max(parts, usual);
+    const best = Math.abs(offBy(at, 1)) < 0.2 ? 1 : Math.abs(offBy(at, half)) < near ? half : fine;
+    return Math.round(beat.from + (Math.round(at * best) / best) * beat.ticks);
+  };
+  return { endAt, isExact };
+}
+
+/** The division of a beat that explains best where the notes in it begin. */
+function divisionFor(places: readonly number[], isThree: boolean): number {
+  let best = 1;
+  let least = Infinity;
+  for (const [parts, price] of isThree ? THIRDS : HALVES) {
+    const cost = places.reduce((sum, at) => sum + (offBy(at, parts) / STRAY) ** 2 / 2, price);
+    if (cost < least) [best, least] = [parts, cost];
+  }
+  return best;
+}
+
+// ---- lines ----------------------------------------------------------------------------
+
+/** The voices of one instrument: a single line, or the top line and what goes with it, or two hands. */
+function linesOf(player: Player, grid: Grid): Line[] {
+  const { notes } = player;
+  const isGuitar = player.family === GUITAR || /guit/i.test(player.name);
+  const clefFor = (some: readonly Note[]): SheetClef => {
+    const sorted = some.map((n) => n.midi).sort((a, b) => a - b);
+    const middle = sorted[sorted.length >> 1]!;
+    return isGuitar ? 'treble-8' : middle < 57 ? 'bass' : 'treble';
+  };
+  /** Up to two voices on one staff. The one that counts is the highest, in the left hand the lowest. */
+  const onStaff = (some: readonly Note[], staff: number, isLeft = false): Line[] => {
+    const clef = clefFor(some);
+    const { first, rest } = isOneLine(some) ? { first: some, rest: [] } : outerLine(some, isLeft);
+    return [first, rest]
+      .filter((line) => line.length > 0)
+      .map((line, i) => ({
+        groups: closed(together(line), grid),
+        staff,
+        clef,
+        isSecond: i > 0,
+      }));
+  };
+  const share = (some: (n: Note) => boolean) => notes.filter(some).length / notes.length;
+  if (player.hand) return onStaff(notes, 0, player.hand === 'left');
+  if (!isGuitar && share((n) => n.midi < 55) > 0.15 && share((n) => n.midi > 64) > 0.15) {
+    const { left, right } = isOneLine(notes) ? { left: [], right: [] } : twoHands(notes);
+    if (left.length && right.length) return [...onStaff(right, 0), ...onStaff(left, 1, true)];
+  }
+  return onStaff(notes, 0);
+}
+
+/** Whether notes follow each other, one at a time or as whole chords. A little overlap is only a way of playing. */
+function isOneLine(notes: readonly Note[]): boolean {
+  const groups = together(notes);
+  const many = groups.filter((g) => g.midis.length > 1).length;
+  const over = groups.filter((group, i) => {
+    const next = groups[i + 1];
+    const slack = Math.max(QUARTER / 4, (group.end - group.start) * 0.35);
+    return next && next.start < group.end - slack;
+  }).length;
+  return many + over <= groups.length * 0.05;
+}
+
+/** The notes that begin at the same place, as one. */
+function together(notes: readonly Note[]): Group[] {
+  const out: Group[] = [];
+  for (const note of [...notes].sort((a, b) => a.start - b.start || a.midi - b.midi)) {
+    let group = out.at(-1);
+    if (!group || note.start - group.start > HAIR) {
+      group = { start: note.start, end: note.end, midis: [] };
+      out.push(group);
+    }
+    if (!group.midis.includes(note.midi)) group.midis.push(note.midi);
+    group.end = Math.max(group.end, note.end);
+    if (note.grace) group.grace = [...(group.grace ?? []), ...note.grace];
+  }
+  return out;
+}
+
+/** One after the other without overlap, each as long as it is meant to be. */
+function closed(groups: readonly Group[], grid: Grid): Group[] {
+  const steps = groups.map((g, i) => (groups[i + 1]?.start ?? Infinity) - g.start);
+  // Players let go of a key a little early. How early is a habit, and it is taken off again.
+  const held = groups
+    .map((g, i) => (steps[i]! <= 2 * QUARTER ? Math.min(1, (g.end - g.start) / steps[i]!) : 1))
+    .sort((a, b) => a - b);
+  const usual = held[held.length >> 1] ?? 1;
+  // Every note three quarters as long as it might be: that is a habit too, though it is exact.
+  const isExact = grid.isExact && (usual < 0.55 || usual > 0.985);
+  const habit = isExact ? 1 : Math.max(0.5, usual);
+  return groups.map((group, i) => {
+    const step = steps[i]!;
+    const length = (group.end - group.start) / habit;
+    const early = step - length;
+    const isBreath = isExact
+      ? early < BREATH - HAIR
+      : early <= Math.max(BREATH, step * (step > QUARTER + HAIR ? 0.2 : 0.3)) ||
+        step <= QUARTER / 2 + HAIR;
+    if (step < Infinity && isBreath) return { ...group, end: group.start + step };
+    // Held for exactly half its time: a short note, which has a dot above it in print. So has a
+    // sixteenth on an eighth's place with silence after it.
+    const half = QUARTER / 2;
+    const wanted = step <= half + HAIR ? step : half;
+    const isPlace = wanted === step || Math.abs(offBy(group.start / half, 1)) * half <= HAIR;
+    if (isExact && isPlace && Math.abs(length - wanted / 2) <= HAIR)
+      return { ...group, end: group.start + wanted, isShort: true };
+    const end = Math.max(
+      grid.endAt(group.start + length, length),
+      group.start + QUARTER / (isExact ? 16 : 4),
+    );
+    return { ...group, end: Math.min(end, group.start + step) };
+  });
+}
+
+/** The highest notes, or the lowest, as long as no other sounds beyond them, and everything else. */
+function outerLine(notes: readonly Note[], isLow: boolean): { first: Note[]; rest: Note[] } {
+  const height = (n: Note) => (isLow ? -n.midi : n.midi);
+  const first: Note[] = [];
+  const rest: Note[] = [];
+  for (const note of [...notes].sort((a, b) => a.start - b.start || height(b) - height(a))) {
+    const outer = first.at(-1);
+    const isInside =
+      outer &&
+      height(outer) >= height(note) &&
+      (outer.start >= note.start - HAIR || outer.end > note.start + QUARTER / 4);
+    (isInside ? rest : first).push(note);
+  }
+  return { first, rest };
+}
+
+/**
+ * Where the second voice of a staff does the same as the first for a whole
+ * bar, its notes go into the first one's chords. Not on the tune's own staff.
+ */
+function asChords(lines: readonly Line[], bars: readonly Bar[], tune: Line): Line[] {
+  return lines.flatMap((line, l) => {
+    const second = lines[l + 1]?.isSecond ? lines[l + 1]! : null;
+    if (line.isSecond) return [];
+    if (!second) return [line];
+    if (line === tune || second === tune) return [line, second];
+    const first = new Map(line.groups.map((g) => [g.start, g]));
+    const joined = new Map<number, Group>();
+    const left: Group[] = [];
+    let g = 0;
+    for (const { start, length } of bars) {
+      const end = start + length;
+      const here: Group[] = [];
+      for (; g < second.groups.length && second.groups[g]!.start < end - HAIR; g += 1)
+        here.push(second.groups[g]!);
+      const before = left.at(-1);
+      const goes =
+        !(before && before.end > start + HAIR) &&
+        here.every((group) => {
+          const partner = first.get(group.start);
+          return partner && Math.abs(partner.end - group.end) <= HAIR && group.end <= end + HAIR;
+        });
+      for (const group of here)
+        if (goes) joined.set(group.start, group);
+        else left.push(group);
+    }
+    const groups = line.groups.map((group) => {
+      const more = joined.get(group.start);
+      return more ? { ...group, midis: [...new Set([...group.midis, ...more.midis])] } : group;
+    });
+    return [{ ...line, groups }, ...(left.length ? [{ ...second, groups: left }] : [])];
+  });
+}
+
+/** The widest a hand reaches without effort: an octave. */
+const REACH = 12;
+
+/**
+ * Which hand plays what, where the file has both in one. For every moment a
+ * border between them is chosen so that neither hand has to reach too far,
+ * and so that the border moves as little as possible.
+ */
+function twoHands(notes: readonly Note[]): { left: Note[]; right: Note[] } {
+  const groups = together(notes);
+  const borders = Array.from({ length: 25 }, (_, i) => 48 + i);
+  const strain = ({ midis }: Group, border: number) => {
+    const split = midis.filter((m) => m < border).length;
+    const left = split ? midis[split - 1]! - midis[0]! : 0;
+    const right = split < midis.length ? midis.at(-1)! - midis[split]! : 0;
+    return Math.max(0, left - REACH) + Math.max(0, right - REACH) + Math.abs(border - 60) * 0.03;
+  };
+  const price = (from: number, to: number) => Math.abs(borders[from]! - borders[to]!) * 0.12;
+  let costs = borders.map(() => 0);
+  const came = groups.map((group) => {
+    const from = borders.map((_, to) => {
+      let best = 0;
+      for (let k = 1; k < borders.length; k += 1)
+        if (costs[k]! + price(k, to) < costs[best]! + price(best, to)) best = k;
+      return best;
+    });
+    costs = from.map((k, to) => costs[k]! + price(k, to) + strain(group, borders[to]!));
+    return from;
+  });
+  let here = costs.indexOf(Math.min(...costs));
+  const chosen = new Map<number, number>();
+  for (let i = groups.length - 1; i >= 0; i -= 1) {
+    chosen.set(groups[i]!.start, borders[here]!);
+    here = came[i]![here]!;
+  }
+  const isLeft = (n: Note) => n.midi < (chosen.get(n.start) ?? 60);
+  return { left: notes.filter(isLeft), right: notes.filter((n) => !isLeft(n)) };
+}
+
+// ---- names, and paper ------------------------------------------------------------------
+
+/**
+ * The key of every bar. It is the one in which the fewest notes need a sign of
+ * their own, whose typical use of the twelve notes the piece comes closest to,
+ * and which the last bass note is the home of. In 784 songs with known keys
+ * this finds nine signatures out of ten. What the file says counts for more,
+ * except that many files say C major only because nobody has set the key.
+ */
+function keysOf(
+  file: MidiFile,
+  scale: number,
+  players: readonly Player[],
+  bars: readonly Bar[],
+  remarks: string[],
+): SheetKey[] {
+  const notes = players.flatMap((p) => p.notes);
+  const weights = noteWeights(notes.map((n) => ({ midi: n.midi, length: n.end - n.start })));
+  const all = weights.reduce((a, b) => a + b, 0);
+  const fits = rankKeys(weights);
+  /** How much of the piece is written without a sign in front of a note. */
+  const plain = (signature: number) =>
+    weights.reduce((sum, w, pc) => {
+      const place = (((pc * 7 + 1 - signature) % 12) + 12) % 12;
+      return sum + (place < 7 ? w : 0);
+    }, 0) / all;
+  const lowest = (some: readonly Note[]) => Math.min(...some.map((n) => n.midi)) % 12;
+  const opening = Math.min(...notes.map((n) => n.start));
+  const ending = Math.max(...notes.map((n) => n.end));
+  const first = lowest(notes.filter((n) => n.start <= opening + HAIR));
+  const last = lowest(notes.filter((n) => n.end >= ending - BREATH));
+  const score = (signature: number, mode: Mode) => {
+    const home = (((fifthsOf(keyWith(signature, mode).tonic) * 7) % 12) + 12) % 12;
+    const { fit } = fits.find((k) => k.pc === home && k.mode === mode)!;
+    return fit + 8 * plain(signature) + (home === last ? 0.6 : 0) + (home === first ? 0.1 : 0);
+  };
+  const modeFor = (signature: number): Mode =>
+    score(signature, 'minor') > score(signature, 'major') ? 'minor' : 'major';
+  const best = (signature: number) => score(signature, modeFor(signature));
+  const found = Array.from({ length: 12 }, (_, i) => i - 5).reduce((a, b) =>
+    best(b) > best(a) ? b : a,
+  );
+  const [said] = file.keys;
+  const isUnset = said?.fifths === 0 && !said.isMinor;
+  if (!said || plain(found) - plain(said.fifths) > (isUnset ? 0.02 : 0.15)) {
+    remarks.push(
+      said
+        ? 'The key in the file does not fit its notes, so Reprise chose another.'
+        : 'The file does not say its key. Reprise found one from the notes.',
+    );
+    const key = keyWith(found, modeFor(found));
+    return bars.map(() => key);
+  }
+  const changes = file.keys.map((k) => ({
+    at: k.at * scale,
+    key: keyWith(k.fifths, k.isMinor ? 'minor' : modeFor(k.fifths)),
+  }));
+  let { key } = changes[0]!;
+  return bars.map((bar) => {
+    while (changes.length && changes[0]!.at < bar.start + bar.length / 2) {
+      const next = changes.shift()!.key;
+      if (!sameKey(next, key)) key = next;
+    }
+    return key;
+  });
+}
+
+/** What every note is called on the page. */
+function namesOf(
+  lines: readonly Line[],
+  bars: readonly Bar[],
+  keys: readonly SheetKey[],
+): Map<Group, SpelledNote[]> {
+  const all: { group: Group; notes: Nameless[]; up: number }[] = [];
+  for (const { groups, clef } of lines) {
+    let after: Nameless[] = [];
+    for (const group of [...groups].reverse()) {
+      const key = keys[bars.indexOf(barAt(bars, group.start))]!;
+      const notes = [...group.midis]
+        .sort((a, b) => a - b)
+        .map((midi): Nameless => {
+          const [next] = [...after].sort(
+            (a, b) => Math.abs(a.midi - midi) - Math.abs(b.midi - midi),
+          );
+          return { midi, start: group.start, end: group.end, key, ...(next ? { next } : {}) };
+        });
+      all.push({ group, notes, up: clef === 'treble-8' ? 12 : 0 });
+      after = notes;
+    }
+  }
+  const names = namesFor(all.flatMap(({ notes }) => notes));
+  return new Map(
+    all.map(({ group, notes, up }) => [
+      group,
+      notes.map((n) => placed(Math.round(n.midi) + up, names.get(n)!)),
+    ]),
+  );
+}
+
+/** One line, bar by bar. */
+function onPaper(
+  line: Line,
+  bars: readonly Bar[],
+  keys: readonly SheetKey[],
+  names: ReadonlyMap<Group, SpelledNote[]>,
+  words: Player['words'],
+): SheetEvent[][] {
+  const { groups } = line;
+  const up = line.clef === 'treble-8' ? 12 : 0;
+  const sung = wordsFor(groups, words);
+  let g = 0;
+  return bars.map((bar, b) => {
+    const end = bar.start + bar.length;
+    const key = keys[b]!;
+    const stretches: Stretch[] = [];
+    const extras = new Map<number, Partial<SheetEvent>>();
+    let at = bar.start;
+    const silent = (to: number) => {
+      if (to > at + HAIR) stretches.push({ start: at - bar.start, ticks: to - at, pitches: [] });
+    };
+    for (; g < groups.length && groups[g]!.start < end - HAIR; g += 1) {
+      const group = groups[g]!;
+      const from = Math.max(group.start, bar.start);
+      const to = Math.min(group.end, end);
+      if (to <= from + HAIR) continue;
+      silent(from);
+      const isHeld = group.end > end + HAIR;
+      stretches.push({
+        start: from - bar.start,
+        ticks: to - from,
+        pitches: names.get(group)!,
+        ...(isHeld ? { held: true } : {}),
+      });
+      if (group.start >= bar.start - HAIR)
+        extras.set(stretches.length - 1, {
+          ...sung.get(g),
+          ...(group.grace
+            ? {
+                grace: spellLine(
+                  group.grace.map((m) => m + up),
+                  key,
+                ),
+              }
+            : {}),
+          ...(group.isShort ? { signs: '.' } : {}),
+        });
+      at = to;
+      if (isHeld) break;
+    }
+    silent(end);
+    let place = 0;
+    return written(stretches, bar).map((event): SheetEvent => {
+      const s = stretches.findIndex((stretch) => Math.abs(stretch.start - place) <= HAIR);
+      place += eventTicks(event);
+      if (event.pitches.length === 0) return line.isSecond ? { ...event, unseen: true } : event;
+      return { ...event, ...extras.get(s) };
+    });
+  });
+}
+
+/**
+ * A bar of one voice as shapes. Where its places cannot all be written, such
+ * as a third and a fifth of the same beat, each beat gets the one division
+ * that comes nearest. The stretches are moved to where they are written.
+ */
+function written(stretches: Stretch[], bar: Bar): SheetEvent[] {
+  const tried = (some: readonly Stretch[]) => layOut(some, bar.length, bar.meter);
+  const isFull = (events: readonly SheetEvent[]) =>
+    Math.abs(events.reduce((sum, event) => sum + eventTicks(event), 0) - bar.length) <= HAIR;
+  const moved = (place: (start: number) => number) => {
+    const starts = stretches.map(({ start }) => Math.max(0, Math.round(place(start))));
+    stretches.forEach((stretch, i) => {
+      stretch.start = starts[i]!;
+      stretch.ticks = (starts[i + 1] ?? bar.length) - starts[i]!;
+    });
+    return tried(stretches.filter((s) => s.ticks > HAIR));
+  };
+  const asMeant = tried(stretches);
+  if (isFull(asMeant)) return asMeant;
+  const alone = [{ ...bar, start: 0 }];
+  const inBeats = new Map<number, number[]>();
+  for (const { start } of stretches) {
+    const beat = beatAt(alone, start);
+    inBeats.set(beat.from, [...(inBeats.get(beat.from) ?? []), (start - beat.from) / beat.ticks]);
+  }
+  const byBeats = moved((start) => {
+    const { from, ticks, isThree } = beatAt(alone, start);
+    const parts = divisionFor(inBeats.get(from) ?? [], isThree);
+    return from + (Math.round(((start - from) / ticks) * parts) / parts) * ticks;
+  });
+  // In a bar of an odd length even that may not come out: then thirty-seconds, counted from its end.
+  return isFull(byBeats)
+    ? byBeats
+    : moved((start) => bar.length - Math.round((bar.length - start) / BREATH) * BREATH);
+}
+
+/** Which word is sung on which note. */
+function wordsFor(
+  groups: readonly Group[],
+  words: Player['words'],
+): Map<number, { word: string; joined?: boolean }> {
+  const out = new Map<number, { word: string; joined?: boolean }>();
+  // In files for singing along a new word begins with a space, a new line with a stroke.
+  const isNew = (text: string | undefined) => text === undefined || /^[\s/\\]/.test(text);
+  const isOver = (text: string) => /\s$/.test(text);
+  const hasSpaces = words.some((w) => isNew(w.text) || isOver(w.text));
+  const starts = groups.map((g) => g.start);
+  words.forEach(({ at, text }, i) => {
+    const whole = syllable(text.replace(/[\\/]/g, ' '));
+    const word = whole.replace(/[-_]+$/, '').trim();
+    if (!word) return;
+    const after = firstFrom(starts, at);
+    const g = [after - 1, after, after + 1]
+      .filter((k) => groups[k])
+      .sort((a, b) => Math.abs(starts[a]! - at) - Math.abs(starts[b]! - at))[0];
+    if (g === undefined || Math.abs(starts[g]! - at) > QUARTER / 2) return;
+    const joined =
+      whole.endsWith('-') || (hasSpaces && !isOver(text) && !isNew(words[i + 1]?.text));
+    const before = out.get(g);
+    out.set(g, { word: before ? `${before.word} ${word}` : word, ...(joined ? { joined } : {}) });
+  });
+  return out;
+}

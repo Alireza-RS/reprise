@@ -173,12 +173,17 @@ folder) and `src/obsidian/folder.ts` (the vault's).
 ## How it is published
 
 Every push to `main` is type-checked, unit-tested, built, and tested in a
-browser against that build. The plugin is built and tested inside the real
-Obsidian. Only if all of that passes are the web files published. A last
-check then opens the published address in a real browser, makes sure it serves
-the commit that was just tested, and reopens the app with the network switched
-off. The address is whatever GitHub gives the repository the workflow runs in,
-so a fork publishes and checks its own.
+browser against that build, on four machines that share the tests between them.
+The plugin is built and tested inside the real Obsidian. Only if all of that
+passes are the web files published. A last check then opens the published address
+in a real browser, makes sure it serves the commit that was just tested, and
+reopens the app with the network switched off. The address is whatever GitHub
+gives the repository the workflow runs in, so a fork publishes and checks its own.
+
+No test asks another site for anything: what the libraries answer is made up in
+them. Whether the real ones still answer is looked at once with each run, by
+`npm run check:libraries`. Its table is on the summary page of the run, and holds
+nothing up when a site is away for a day.
 
 The list under Deployments is tidied after each publish by
 `scripts/tidy-deployments.ts`. Until Version 1 is released the list holds one
@@ -186,6 +191,71 @@ entry, the build that is live. From Version 1 on it holds one entry for each
 released version, plus the build in progress when there is one. The version in
 `package.json` decides which case applies: 1.0.0 or later with nothing after
 the three numbers is a released version, so nothing has to be switched over.
+
+## Songs
+
+Press "Songs", then "Add a song". The page asks one thing, "Which song?", and
+looks in your own songs first and then in a list of 3,616 pieces that are free
+to have. The list is part of the app, so it answers while you type. For the
+first three that fit it fetches the notes, shows the first bars, plays them, and
+says in a sentence what would be hard about them. One press adds a piece. If it
+is far too hard for now it is kept as a goal for later, which sessions leave
+alone until you choose it.
+
+What is not in the list can come in three other ways:
+
+- **From paper.** Press each key and tap the shape its note has on the page. The
+  app draws the page as you go, counts the beats of each bar, and says when a
+  bar is full or does not add up. It needs no knowledge of the names of notes.
+- **From a file:** MusicXML, MuseScore (version 2 and later), MIDI or ABC, on its
+  own or several in a zip. Before anything is added you see what was understood,
+  and choose which part is the tune and which others come along. A MIDI file does
+  not say where its bars begin or how its notes are written. Both are worked out,
+  and the bar lines can be moved when they stand wrong.
+- **From another site.** Newer songs cannot be given away freely, so the page
+  hands your words over to the search of MuseScore.com. What you get there comes
+  back as a file.
+
+**Every song can be corrected,** as often as you like: notes, lengths, ties,
+triplets, chord letters, words, bar lines, keys. Tap a note, then press the right
+key or drag it. Every step can be taken back. The page as it first came is kept
+beside yours, and can be looked at or brought back. What you had learned of the
+bars you did not touch stays learned. A part whose notes are other ones now
+starts fresh, and when the old notes come back, so does its history. What is not
+finished is kept as it goes, and offered again when you return.
+
+### Where the free pieces come from
+
+| Library                                                 | Pieces                                       | What allows it                                            |
+| ------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------- |
+| [OpenScore Lieder](https://github.com/OpenScore/Lieder) | 1,462 songs with piano                       | given away by the people who typed them in (CC0)          |
+| [Mutopia](https://www.mutopiaproject.org)               | 1,993 pieces, mostly for keyboard and guitar | each has its own licence, shown beside it                 |
+| [OpenEWLD](https://github.com/00sapo/OpenEWLD)          | 161 songs with chord letters                 | everybody who wrote them died more than seventy years ago |
+
+Only the names of the pieces are in this repository. The notes stay where they
+are until somebody asks for one. OpenEWLD holds 502 songs and calls all of them
+free. We looked at who wrote each of them and left out the ones for which that
+is not certain: `scripts/libraries.mjs` makes the list and says why for each.
+
+**What the app asks of other sites, and when.** Looking up a piece in the list
+asks nobody. Showing the notes of a piece asks the site that has it:
+`raw.githubusercontent.com` for the first and the third library,
+`www.mutopiaproject.org` or one of its two copies (`www.ibiblio.org`,
+`sca.uwaterloo.ca`) for the second. When you press "Search", your words also go
+to [The Session](https://thesession.org), where folk tunes are, and to
+[IMSLP](https://imslp.org), which has pictures of printed pages. Tunes from The
+Session are under the Open Database License and carry a link to their page there.
+Nothing else is sent: not what you play, not your record, and no name.
+
+A site may refuse a web page and still let a browser save the file. Then the page
+says so and gives the link, and the file can be dropped on it. The plugin asks
+through Obsidian, which is not refused in this way. `npm run check:libraries`
+asks each site for one or two things and prints which of them answer.
+
+The code is in `src/engine/files/` (the readers), `src/engine/score/` (the page,
+how it is written down, and how it is changed), `src/engine/songs/` (the list,
+what is hard about a song, and what a change does to its history) and
+`src/features/songs/` (the pages).
 
 ## The first page
 
@@ -289,4 +359,5 @@ The app's About page links to all of these.
 Songs from printed books, personal lists and practice data are private to
 whoever uses the app. They are loaded from files on the user's own device and
 are never committed here. The app itself ships only music that is in the
-public domain or was written for it.
+public domain or was written for it, and of the free libraries only a list of
+what they have.

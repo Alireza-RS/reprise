@@ -11,7 +11,7 @@ import {
 } from '../../engine/music/notes';
 import { midiToHz } from '../../engine/music/pitch';
 import { SCALE_STEPS, scaleOffsets, spellScale } from '../../engine/music/scales';
-import { pitchToAbc } from '../../engine/score/abcwrite';
+import { pitchToAbc } from '../../engine/score/abc';
 import { notes } from '../../input/hub';
 import { Keyboard } from '../Keyboard';
 import { Notation } from '../Notation';

@@ -74,6 +74,8 @@ let handle: PickedFolder | null = null;
 let vault: Vault | null = null;
 let timer: number | undefined;
 let queue: Promise<unknown> = Promise.resolve();
+/** How many are in that queue. */
+let inQueue = 0;
 /** The save that has been asked for and has not started yet: a second request joins it. */
 let waiting: Promise<SyncResult | null> | null = null;
 let failures = 0;
@@ -129,7 +131,9 @@ async function explain(error: unknown, name: string): Promise<VaultStatus> {
 
 function inTurn<T>(work: () => Promise<T>): Promise<T> {
   const next = queue.then(work, work);
-  queue = next.catch(() => undefined);
+  const isOut = () => void (inQueue -= 1);
+  inQueue += 1;
+  queue = next.then(isOut, isOut);
   return next;
 }
 
@@ -242,12 +246,28 @@ export function saveSoon(): void {
   timer = window.setTimeout(() => void saveToFolder(), SAVE_DELAY_MS);
 }
 
-/** Leaving: do not sit on a change that is waiting for its pause to end. Resolves when it is in the folder. */
-export async function flushFolder(): Promise<void> {
-  // An answer given a moment ago may still be on its way into this device's own storage.
-  await store.settled();
-  if (timer !== undefined) void saveToFolder();
-  await queue;
+const beforeLeaving = new Set<() => void>();
+
+/** Has something called when the app is being left, for what it has not kept yet. Returns the function that ends this. */
+export function whenLeaving(keep: () => void): () => void {
+  beforeLeaving.add(keep);
+  return () => beforeLeaving.delete(keep);
+}
+
+/**
+ * Leaving: do not sit on a change that is waiting for its pause to end.
+ * Resolves when it is in the folder. Null when everything is there already,
+ * and nobody has to wait.
+ */
+export function flushFolder(): Promise<void> | null {
+  for (const keep of beforeLeaving) keep();
+  if (!store.isBusy && timer === undefined && inQueue === 0) return null;
+  return (async () => {
+    // An answer given a moment ago may still be on its way into this device's own storage.
+    await store.settled();
+    if (timer !== undefined) void saveToFolder();
+    await queue;
+  })();
 }
 
 function listen(): void {

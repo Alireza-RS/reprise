@@ -129,7 +129,7 @@ export function covered(def: SkillDef, learner: Learner, catalog: Catalog): bool
   });
 }
 
-/** The song to work on: the first, in library order, whose notes are not yet all known. */
+/** The song to work on: the first, in library order, whose notes are not yet all known. Goals for later are left alone. */
 export function currentSong(
   learner: Learner,
   catalog: Catalog,
@@ -139,7 +139,7 @@ export function currentSong(
   const done = (path: SongPath | null) =>
     !!path && path.steps.length > 0 && path.steps.every((s) => learner.known(s.notes));
   if (preferred && catalog.song(preferred)) return preferred;
-  const mine = songs.filter((s) => s.origin === 'mine' && s.instrument !== 'guitar');
+  const mine = songs.filter((s) => s.origin === 'mine' && s.instrument !== 'guitar' && !s.waits);
   const builtIn = songs.filter(
     (s) =>
       s.origin === 'built-in' && (s.instrument ?? 'keys') === 'keys' && s.score.voices.length === 1,
