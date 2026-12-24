@@ -250,61 +250,72 @@ function Measurements() {
     mic: 'The microphone',
   };
   return (
-    <table data-testid="measurements">
-      <thead>
-        <tr>
-          <th>Input</th>
-          <th>Usually arrives</th>
-          <th>Measured</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {kinds.map((kind) => {
-          const cal = timing[kind];
-          return (
-            <tr
-              data-testid={`cal-${kind}`}
-              data-offset={cal ? cal.offset.toFixed(1) : ''}
-              data-how={cal?.how ?? ''}
-            >
-              <td>{title[kind]}</td>
-              {cal ? (
-                <>
-                  <td>
-                    {offsetWords(cal.offset)}
-                    <span class="muted"> (within about {Math.round(cal.spread)} ms)</span>
-                  </td>
-                  <td class="small">
-                    {HOW_WORDS[cal.how]},{' '}
-                    {new Date(cal.at).toLocaleDateString(undefined, {
-                      day: 'numeric',
-                      month: 'long',
-                    })}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      class="quiet small"
-                      onClick={() => void forgetTiming(kind)}
-                      data-testid={`forget-${kind}`}
-                    >
-                      Forget
-                    </button>
-                  </td>
-                </>
-              ) : (
-                <>
-                  <td class="muted">not measured</td>
-                  <td class="small muted">runs are marked on evenness until it is</td>
-                  <td />
-                </>
-              )}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div class="fit">
+      <table class="parts" role="table" data-testid="measurements">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader">Input</th>
+            <th role="columnheader">Usually arrives</th>
+            <th role="columnheader">Measured</th>
+            <th role="columnheader" />
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {kinds.map((kind) => {
+            const cal = timing[kind];
+            return (
+              <tr
+                role="row"
+                data-testid={`cal-${kind}`}
+                data-offset={cal ? cal.offset.toFixed(1) : ''}
+                data-how={cal?.how ?? ''}
+              >
+                <td role="cell">{title[kind]}</td>
+                {cal ? (
+                  <>
+                    <td role="cell" data-label="Usually arrives">
+                      <span>
+                        {offsetWords(cal.offset)}
+                        <span class="muted"> (within about {Math.round(cal.spread)} ms)</span>
+                      </span>
+                    </td>
+                    <td role="cell" class="small" data-label="Measured">
+                      <span>
+                        {HOW_WORDS[cal.how]},{' '}
+                        {new Date(cal.at).toLocaleDateString(undefined, {
+                          day: 'numeric',
+                          month: 'long',
+                        })}
+                      </span>
+                    </td>
+                    <td role="cell">
+                      <button
+                        type="button"
+                        class="quiet small"
+                        onClick={() => void forgetTiming(kind)}
+                        data-testid={`forget-${kind}`}
+                      >
+                        Forget
+                      </button>
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td role="cell" class="muted" data-label="Usually arrives">
+                      not measured
+                    </td>
+                    <td role="cell" class="small muted" data-label="Measured">
+                      not yet: until it is, runs are marked on evenness
+                    </td>
+                    <td role="cell" class="none" />
+                  </>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -717,32 +728,38 @@ export function TimeScreen() {
           Each song is learned slowly and raised in steps to the speed it is marked at. The parts of
           a song are on its own page; these go straight to the whole tune.
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Song</th>
-              <th>Marked at</th>
-              <th>Best so far</th>
-            </tr>
-          </thead>
-          <tbody>
-            {songs.map((song) => {
-              const id = `song.${song.id}.time.${song.plan.rootId}`;
-              const best = model.get(id)?.level ?? 0;
-              return (
-                <tr>
-                  <td>
-                    <a href={href(`practise/${id}`)} data-testid={`tune-time-${song.id}`}>
-                      {song.title}
-                    </a>
-                  </td>
-                  <td>{Math.round(song.score.tempoBpm)}</td>
-                  <td data-testid={`tune-best-${song.id}`}>{best > 0 ? best : '·'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div class="fit">
+          <table class="parts" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">Song</th>
+                <th role="columnheader">Marked at</th>
+                <th role="columnheader">Best so far</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {songs.map((song) => {
+                const id = `song.${song.id}.time.${song.plan.rootId}`;
+                const best = model.get(id)?.level ?? 0;
+                return (
+                  <tr role="row">
+                    <td role="cell">
+                      <a href={href(`practise/${id}`)} data-testid={`tune-time-${song.id}`}>
+                        {song.title}
+                      </a>
+                    </td>
+                    <td role="cell" data-label="Marked at">
+                      {Math.round(song.score.tempoBpm)}
+                    </td>
+                    <td role="cell" data-label="Best so far" data-testid={`tune-best-${song.id}`}>
+                      {best > 0 ? best : '·'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="card" data-testid="fair-marks">

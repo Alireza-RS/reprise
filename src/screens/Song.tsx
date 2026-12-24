@@ -121,39 +121,48 @@ export function SongScreen(props: { songId: string }) {
         <p class="small muted">
           The sessions bring these in one at a time. You can also start any of them here.
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Part</th>
-              {kinds.map((k) => (
-                <th>{k.label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {path.steps.map((step) => (
-              <tr>
-                <td>{chunkLabel(step.chunk)}</td>
-                {kinds.map((k) => {
-                  const id = step[k.key];
-                  const def = id ? catalog.value.get(id) : null;
-                  if (!id || !def || !hasDrill(def.drill)) return <td class="muted">·</td>;
-                  // For the timed parts: the fastest tempo this part has been played through at.
-                  const best =
-                    k.key === 'time' || k.key === 'chords' ? (model.get(id)?.level ?? 0) : 0;
-                  return (
-                    <td>
-                      <a href={href(`practise/${id}`)} data-testid={`practise-${id}`}>
-                        <Status skill={id} />
-                        {best > 0 && <span class="small muted"> {best}</span>}
-                      </a>
-                    </td>
-                  );
-                })}
+        {/* The roles are spelled out: on a narrow page the table is laid out as blocks, and a
+            screen reader should still find a table. */}
+        <div class="fit">
+          <table class="parts" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">Part</th>
+                {kinds.map((k) => (
+                  <th role="columnheader">{k.label}</th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody role="rowgroup">
+              {path.steps.map((step) => (
+                <tr role="row">
+                  <td role="cell">{chunkLabel(step.chunk)}</td>
+                  {kinds.map((k) => {
+                    const id = step[k.key];
+                    const def = id ? catalog.value.get(id) : null;
+                    if (!id || !def || !hasDrill(def.drill))
+                      return (
+                        <td role="cell" class="muted none">
+                          ·
+                        </td>
+                      );
+                    // For the timed parts: the fastest tempo this part has been played through at.
+                    const best =
+                      k.key === 'time' || k.key === 'chords' ? (model.get(id)?.level ?? 0) : 0;
+                    return (
+                      <td role="cell" data-label={k.label}>
+                        <a href={href(`practise/${id}`)} data-testid={`practise-${id}`}>
+                          <Status skill={id} />
+                          {best > 0 && <span class="small muted"> {best}</span>}
+                        </a>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p class="small muted">
           A number beside a timed part is the fastest tempo you have played it through at, in beats
           a minute. This song is marked at {Math.round(song.score.tempoBpm)}.

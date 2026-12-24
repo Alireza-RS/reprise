@@ -872,7 +872,7 @@ outline of buttons is a step stronger while nothing points at them.
 | --- | --- |
 | Type check | clean |
 | Unit tests | all 457 pass |
-| Browser tests of the web page | all 90 pass |
+| Browser tests of the web page | all 91 pass |
 | Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 27 pass in each |
 
 **What the new tests do**
@@ -926,6 +926,13 @@ outline of buttons is a step stronger while nothing points at them.
   drill, and two parts of the app asking for it at the same moment could have
   opened it twice.
 - At the largest size of text, numbers ran off a narrow screen.
+- The machine that publishes the app has wider letters than the one these tests
+  were written on, and there a switch was cut off at the edge of a narrow phone.
+  The test now sets wide letters itself, and a new one looks at a page of every
+  kind on a screen of 360 pixels. It found more: the table on a song's page was
+  cut off at any size of text, and with large letters so were the metronome, the
+  table of measured delays and the drills with a staff. Tables with many columns
+  now turn into blocks where there is no room for them.
 
 **The three standing questions**
 

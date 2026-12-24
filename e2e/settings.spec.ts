@@ -726,6 +726,9 @@ test.describe('the settings page', () => {
     ] as const) {
       await wear(page, id);
       await choose(page, { textSize });
+      // The plain family is set in whatever letters the device has, and those can be a good deal
+      // wider than the ones on the machine that runs this test.
+      if (id === 'charcoal') await page.addStyleTag({ content: '* { letter-spacing: 0.08em }' });
       for (const group of GROUPS) {
         await page.goto(`./#/settings/${group.id}`);
         await expect(page.getByTestId('settings')).toHaveAttribute('data-group', group.id);

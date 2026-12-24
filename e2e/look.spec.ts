@@ -349,6 +349,69 @@ test('the typefaces come with the app: no other site is asked, and they are ther
   await context.setOffline(false);
 });
 
+test('on a narrow phone nothing runs off the side of any kind of page, however wide the letters', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 720 });
+  const cut: string[] = [];
+  for (const [look, textSize] of [
+    ['folio', 100],
+    ['folio', 140],
+    ['charcoal', 140],
+  ] as const) {
+    await wear(page, look);
+    await choose(page, { textSize });
+    // The plain family is set in the device's own letters, which can be much wider than the ones here.
+    if (look === 'charcoal') await page.addStyleTag({ content: '* { letter-spacing: 0.08em }' });
+    // One page of every kind, and every kind of drill.
+    for (const path of [
+      '',
+      'songs',
+      'song/small-waltz',
+      'song/two-hands',
+      'setup',
+      'roadmap',
+      'about',
+      'time',
+      'listen',
+      'why',
+      'why/octave',
+      'why/chord',
+      'practise/reading.treble.60',
+      'practise/keys.treble.60',
+      'practise/rhythm.pulse',
+      'practise/song.small-waltz.notes.0-4',
+      'practise/song.small-waltz.chords.0-4',
+      'practise/song.small-waltz.time.0-4',
+    ]) {
+      await page.goto(`./#/${path}`);
+      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      expect(await page.locator('main[data-testid^="missing"]').count(), path).toBe(0);
+      await page.evaluate(() => document.fonts.ready);
+      const wide = await page.evaluate(() => {
+        const edge = document.documentElement.clientWidth;
+        const out = document.documentElement.scrollWidth > edge ? ['the page'] : [];
+        // What stands in a box that scrolls sideways by itself is not cut off.
+        const scrolls = (el: Element) => {
+          for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
+            if (getComputedStyle(up).overflowX !== 'visible') return true;
+          return false;
+        };
+        for (const el of document.querySelectorAll('main *')) {
+          const box = el.getBoundingClientRect();
+          if (box.width === 0 || el.closest('svg')) continue;
+          if ((box.right > edge + 1 || box.left < -1) && !scrolls(el))
+            out.push(`${el.tagName.toLowerCase()}.${el.className}`);
+        }
+        return out;
+      });
+      if (wide.length > 0) cut.push(`${look} ${textSize}, "${path}": ${wide.slice(0, 4).join()}`);
+    }
+  }
+  expect(cut).toEqual([]);
+});
+
 test('right and wrong are told by a shape as well as by a colour', async ({ page }) => {
   // A choice of answers: the right one gets a tick, the one picked wrongly a cross.
   await page.goto('./#/practise/reading.treble.60');

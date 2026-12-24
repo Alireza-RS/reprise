@@ -683,6 +683,52 @@ td {
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
+/* A table with many columns. Where there is no room for them side by side, each row becomes a
+   block: its first cell is the heading, and the others say what they are. */
+.fit {
+  container-type: inline-size;
+}
+@container (max-width: 36em) {
+  .parts,
+  .parts tbody {
+    display: block;
+  }
+  .parts thead {
+    display: none;
+  }
+  .parts tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8.5em, 100%), 1fr));
+    gap: 0.5em 1em;
+    padding: 0.8em 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .parts td {
+    display: grid;
+    gap: 0.2em;
+    align-content: start;
+    justify-items: start;
+    padding: 0;
+    border: 0;
+  }
+  .parts td:first-child {
+    grid-column: 1 / -1;
+    font-weight: var(--strong-weight);
+  }
+  .parts td[data-label]::before {
+    content: attr(data-label);
+    font-size: var(--text-small);
+    color: var(--muted);
+  }
+  .parts td.none {
+    display: none;
+  }
+  .parts td > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75em;
+  }
+}
 
 /* Status */
 .pill {
@@ -803,6 +849,7 @@ td {
 .home {
   min-height: calc(100dvh - 6rem);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   justify-items: center;
   gap: 1.1rem;
@@ -824,7 +871,7 @@ td {
 }
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
   gap: 0.8rem;
 }
 .tile {
@@ -1023,6 +1070,8 @@ td {
 /* Drill */
 .drill {
   display: grid;
+  /* As narrow as the page asks, whatever is widest in it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.9rem;
   justify-items: center;
   text-align: center;
@@ -1782,7 +1831,9 @@ ul.left {
 .metro-number {
   display: grid;
   justify-items: center;
-  min-width: 12rem;
+  flex: 0 1 12rem;
+  min-width: 0;
+  text-align: center;
 }
 .metro-number strong {
   font-family: var(--number-font);
@@ -1952,9 +2003,16 @@ details > summary {
   flex: 1 1 17rem;
   max-width: 22rem;
 }
-/* A switch or a single number stays beside its words, however narrow the page. */
+/* A switch or a single number stays beside its words, however narrow the page: a word that is too
+   long for what is left of the line is broken. */
 .set-row.short {
   flex-wrap: nowrap;
+}
+.set-row.short .set-words {
+  flex-basis: 0;
+  min-width: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 .set-row.short .set-control {
   flex: 0 0 auto;

@@ -554,6 +554,10 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
   for (const path of [
     '',
     'roadmap',
+    'songs',
+    'song/small-waltz',
+    'time',
+    'listen',
     ...SETTINGS,
     'practise/keys.treble.60',
     'about',
