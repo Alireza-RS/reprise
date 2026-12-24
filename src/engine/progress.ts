@@ -2,17 +2,21 @@
 // has stuck, how a song is doing. Everything here is worked out from the
 // learner model each time it is shown. Nothing of it is stored.
 
-import { dayAfter, waitOf } from './schedule/scheduler';
+import { dayAfter } from './schedule/scheduler';
 import { covered } from './session/planner';
 import { chunkLabel } from './score/chunks';
 import type { Catalog, SongStep } from './skills/catalog';
-import { weekOf, type Learner, type SkillState } from './skills/learner';
+import { weekOf, type Learner } from './skills/learner';
 import { AREAS, type Area } from './skills/types';
 
 /** Sessions that make a full week. */
 export const FULL_WEEK = 3;
 
 const DAY_MS = 86_400_000;
+/** How long after a song was learned it is played cold, to see what stayed. */
+const MONTH_MS = 30 * DAY_MS;
+/** For so long after that play-through, the song is still offered to be sung as well. */
+const SINGING_WAITS_MS = 7 * DAY_MS;
 
 export interface WeekDay {
   day: string;
@@ -60,11 +64,12 @@ export function weeksBack(learner: Learner, today: string, most: number): Week[]
  * half when it is time to bring it back, 0 when it has waited twice as long
  * as it should have, or went wrong the last time.
  */
-export function freshness(state: SkillState, now: Date): number {
-  if (!state.card || !state.lastCorrect) return 0;
-  const wait = waitOf(state.card) * DAY_MS;
+export function freshness(learner: Learner, id: string, now: Date): number {
+  const state = learner.get(id);
+  const wait = learner.wait(id);
+  if (!wait || !state?.lastCorrect) return 0;
   // Played once more later the same day it is fresh again, though its next review stays where it was.
-  return Math.min(1, Math.max(0, 1 - (now.getTime() - state.lastAt) / wait / 2));
+  return Math.min(1, Math.max(0, 1 - (now.getTime() - state.lastAt) / (wait * DAY_MS) / 2));
 }
 
 export interface SongProgress {
@@ -77,8 +82,6 @@ export interface SongProgress {
   fresh: number | null;
   /** The next part to learn, in words, or null when every part can be played. */
   next: string | null;
-  /** When every part could first be played, or null. */
-  learnedAt: number | null;
 }
 
 export function songProgress(
@@ -87,9 +90,8 @@ export function songProgress(
   songId: string,
   now: Date,
 ): SongProgress | null {
-  const song = catalog.song(songId);
   const path = catalog.path(songId);
-  if (!song || !path) return null;
+  if (!path) return null;
   const { steps } = path;
   const count = (key: 'notes' | 'time') => steps.filter((step) => learner.known(step[key])).length;
   const met = steps.flatMap((step) => partsOf(step)).filter((id) => learner.introduced(id));
@@ -103,10 +105,69 @@ export function songProgress(
     fresh:
       own.length === 0
         ? null
-        : own.reduce((sum, id) => sum + freshness(learner.get(id)!, now), 0) / own.length,
+        : own.reduce((sum, id) => sum + freshness(learner, id, now), 0) / own.length,
     next: next ? chunkLabel(next.chunk) : null,
-    learnedAt: learner.get(`song.${songId}.notes.${song.plan.rootId}`)?.knownAt ?? null,
   };
+}
+
+/** One half of the test a month after a song was learned: when it was tried since it fell due, and how that went. */
+export interface MilestoneTry {
+  at: number;
+  right: boolean;
+}
+
+/** The day, a month after a song was learned, on which it is played cold, and sung. */
+export interface Milestone {
+  songId: string;
+  title: string;
+  /** When every part of the song could first be played. */
+  learnedAt: number;
+  dueAt: number;
+  /** The skills that are the two halves of it. What is written for a guitar is not there to be sung. */
+  play: string;
+  sing: string | null;
+  played: MilestoneTry | null;
+  sung: MilestoneTry | null;
+}
+
+/** That day for one song, or null while the song has not been learned. */
+export function milestoneOf(learner: Learner, catalog: Catalog, songId: string): Milestone | null {
+  const song = catalog.song(songId);
+  const path = catalog.path(songId);
+  const root = song && path?.steps.find((step) => step.chunk.id === song.plan.rootId);
+  const learnedAt = root ? learner.get(root.notes)?.knownAt : null;
+  if (!song || !path || !root || !learnedAt) return null;
+  const dueAt = learnedAt + MONTH_MS;
+  const since = (id: string | null): MilestoneTry | null => {
+    const state = id ? learner.get(id) : null;
+    return state && state.lastAt >= dueAt ? { at: state.lastAt, right: state.lastCorrect } : null;
+  };
+  const sing = song.instrument === 'guitar' ? null : root.sing;
+  return {
+    songId,
+    title: song.title,
+    learnedAt,
+    dueAt,
+    play: path.whole,
+    sing,
+    played: since(path.whole),
+    sung: since(sing),
+  };
+}
+
+/**
+ * The songs whose day has come and that have not been played since. Singing is
+ * the other half of it, and is offered for a week longer.
+ */
+export function milestonesDue(learner: Learner, catalog: Catalog, now: Date): Milestone[] {
+  return catalog
+    .allSongs()
+    .map((song) => milestoneOf(learner, catalog, song.id))
+    .filter((m) => m !== null)
+    .filter(({ dueAt, played, sing, sung }) => {
+      if (now.getTime() < dueAt) return false;
+      return !played || (!!sing && !sung && now.getTime() < played.at + SINGING_WAITS_MS);
+    });
 }
 
 function partsOf(step: SongStep): string[] {
@@ -147,9 +208,9 @@ export const RUNGS = [
 /** How many things stand on each rung, by the wait from their last review to the next. */
 export function ladder(learner: Learner): number[] {
   const out = RUNGS.map(() => 0);
-  for (const { card } of learner.skills.values()) {
-    if (!card) continue;
-    const wait = waitOf(card);
+  for (const id of learner.skills.keys()) {
+    const wait = learner.wait(id);
+    if (!wait) continue;
     const rung = RUNGS.findIndex(({ most }) => wait <= most);
     out[rung]! += 1;
   }

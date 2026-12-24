@@ -9,12 +9,17 @@ import { inNaturalOrder, nextQuestion, optionOrder } from '../src/content/lesson
 import { PART_SECONDS, lessonMinutes, nextPart, pieceSeconds } from '../src/content/lessons/parts';
 import { median } from '../src/engine/listen/tempo';
 import { SCALE_STEPS } from '../src/engine/music/scales';
+import { noteAtStaffStep, parseNoteName, staffStep } from '../src/engine/music/notes';
 import { shuffled } from '../src/engine/random';
 import { createScheduler } from '../src/engine/schedule/scheduler';
-import type { Asked } from '../src/engine/skills/learner';
+import { BKT_DEFAULT, bktUpdate, GAP_THRESHOLD } from '../src/engine/skills/bkt';
+import { Catalog } from '../src/engine/skills/catalog';
+import { GAP_DAYS, type Asked } from '../src/engine/skills/learner';
+import { builtInSongs } from '../src/engine/songs/library';
 import { chanceOf } from '../src/engine/taste/logistic';
 import { ALL_PLACES } from '../src/screens/Roadmap';
 import { DEMO_NAMES } from '../src/ui/demos';
+import { beliefsAfter, crowdOf } from '../src/ui/demos/belief';
 import { coinTossTrial, forecast, makeSound } from '../src/ui/demos/machine';
 import {
   BEFORE_VOWEL,
@@ -58,9 +63,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are thirty, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(30);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(30);
+  it('there are thirty-one, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(31);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(31);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {
@@ -551,6 +556,80 @@ describe('the numbers the lessons quote', () => {
     expect(starts('second')).toHaveLength(2);
     expect(starts('second')[1]).toBeCloseTo(0.95, 1);
     expect(starts('hum')).toEqual([]);
+  });
+
+  it('a slip or a gap: a hundred people, one miss and two', () => {
+    // The app is 95 percent sure, and the answer is wrong.
+    const one = crowdOf(0.95, false);
+    const [slipped, missed] = [95 * BKT_DEFAULT.slip, 5 * (1 - BKT_DEFAULT.guess)];
+    expect([slipped, missed]).toEqual([9.5, 3.75]);
+    expect(one).toEqual({ know: 95, not: 5, knowLeft: 10, notLeft: 4 });
+    expect(Math.round(slipped + missed)).toBe(13);
+    expect(slipped / (slipped + missed)).toBeGreaterThan(0.7);
+    const [, after] = beliefsAfter(0.95, [false]);
+    expect(Math.round(after! * 100)).toBe(75);
+    says(
+      'gap',
+      'Suppose the app is 95 percent sure',
+      '95 of them know the note, and 5 do not',
+      'about one in ten slips, so 9 or 10 of them get it wrong',
+      'about one in four guesses right, so 3 or 4 get it wrong',
+      'about 13 wrong answers',
+      'about 75 percent',
+    );
+    // At that point the app calls it a slip, and after the next one a gap.
+    const [, , second] = beliefsAfter(0.95, [false, false]);
+    expect(after).toBeGreaterThan(GAP_THRESHOLD);
+    expect(second).toBeLessThan(GAP_THRESHOLD);
+
+    // Twice in a row, on each side.
+    const [knows, not] = [BKT_DEFAULT.slip ** 2, (1 - BKT_DEFAULT.guess) ** 2];
+    expect(100 * knows).toBeCloseTo(1, 9);
+    expect(answerTo('gap', 'You have known a note')).toContain('probably a slip');
+    expect(lessonById('gap')!.steps[2]!.guess!.options[2]).toBe('About 1');
+    expect(not).toBeGreaterThan(0.5);
+    expect(Math.round(not / knows)).toBe(56);
+    expect((1 - BKT_DEFAULT.guess) / BKT_DEFAULT.slip).toBeCloseTo(7.5, 9);
+    expect(answerTo('gap', 'Somebody who knows a thing')).toBe('About 56 times as often');
+    says(
+      'gap',
+      'more than half of them',
+      'more than fifty times as likely',
+      '7.5 times 7.5 is about 56',
+    );
+
+    // The bass clef read as the treble: G as E, A as F, B as G.
+    const asTreble = ['G2', 'A2', 'B2'].map((name) => {
+      const step = staffStep(parseNoteName(name)!, 'bass');
+      return noteAtStaffStep(step, 'treble').letter;
+    });
+    expect(asTreble).toEqual(['E', 'F', 'G']);
+    says('gap', 'reads G as E, A as F, and B as G', 'All three are two letters too low');
+
+    // How often a kind of question is right by luck, and when a gap counts as closed.
+    const catalog = new Catalog(builtInSongs());
+    expect(catalog.bkt('reading.treble.64').guess).toBe(1 / 7);
+    expect(catalog.bkt('song.stepping-stones.notes.1-4').guess).toBeLessThan(0.1);
+    expect(GAP_DAYS).toBe(2);
+    says('gap', 'right one time in seven', 'when it has held on two later days');
+  });
+
+  it('a crowd of a hundred stays a hundred, and the curve is the one the app draws its beliefs from', () => {
+    for (let belief = 0; belief <= 1; belief += 0.01)
+      for (const answer of [null, true, false]) {
+        const { know, not, knowLeft, notLeft } = crowdOf(belief, answer);
+        expect(know + not).toBe(100);
+        expect(knowLeft).toBeLessThanOrEqual(know);
+        expect(notLeft).toBeLessThanOrEqual(not);
+        if (answer === null) expect([knowLeft, notLeft]).toEqual([know, not]);
+      }
+    expect(crowdOf(0.5, true)).toEqual({ know: 50, not: 50, knowLeft: 45, notLeft: 13 });
+    const answers = [true, false, false, true];
+    const beliefs = beliefsAfter(0.3, answers);
+    expect(beliefs).toHaveLength(5);
+    answers.forEach((isRight, i) =>
+      expect(beliefs[i + 1]).toBe(bktUpdate(beliefs[i]!, isRight, BKT_DEFAULT)),
+    );
   });
 
   it('the waits between reviews are the ones the app really uses', async () => {

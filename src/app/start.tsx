@@ -13,6 +13,7 @@ import { PractiseScreen } from '../screens/Practise';
 import { SCREENS } from '../screens/registry';
 import { ALL_PLACES, RoadmapScreen } from '../screens/Roadmap';
 import { SessionScreen } from '../screens/Session';
+import { SkillsScreen } from '../screens/skills/Skills';
 import { SettingsPage, SettingsScreen } from '../screens/Settings';
 import { SetupScreen } from '../screens/Setup';
 import { SongScreen } from '../screens/Song';
@@ -69,6 +70,12 @@ function Screen(): ComponentChildren {
       return <HomeScreen sheet={name} />;
     case 'session':
       return <SessionScreen key={args[0] ?? 'session'} />;
+    case 'look':
+      return args[0] ? (
+        <SessionScreen key={`look ${args[0]}`} look={args[0]} />
+      ) : (
+        <HomeScreen sheet="" />
+      );
     case 'setup':
       return <SetupScreen />;
     case 'songs':
@@ -77,6 +84,9 @@ function Screen(): ComponentChildren {
       return <SongScreen key={args[0]} songId={args[0] ?? ''} />;
     case 'practise':
       return <PractiseScreen key={args[0]} skillId={args[0] ?? ''} />;
+    case 'skills':
+      // A field opens over the map, which stays as it is.
+      return <SkillsScreen at={args[0]} />;
     case 'settings':
       return <SettingsScreen key={args[0]} at={args[0]} />;
     case 'roadmap':

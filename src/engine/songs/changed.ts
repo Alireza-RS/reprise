@@ -56,6 +56,7 @@ export function partsOf(song: Song): Map<string, string> {
   const { bars, playOrder } = song.score;
   const all = restsOn(song.score, 'whole', bars[0]!.number, bars.at(-1)!.number);
   put(path.whole, 'whole', `${all} ${playOrder.join(',')}`);
+  put(path.through, 'all', all);
   return out;
 }
 

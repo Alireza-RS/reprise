@@ -2,6 +2,7 @@
 // something to hear or move. Lessons name them; this is the list.
 
 import type { ComponentType } from 'preact';
+import { Belief } from './belief';
 import {
   AddHertz,
   Chords,
@@ -48,6 +49,7 @@ const DEMOS: Record<string, ComponentType> = {
   'add-or-multiply': AddOrMultiply,
   'beat-gap': BeatGap,
   beating: Beating,
+  belief: Belief,
   'breath-push': BreathPush,
   brightness: Brightness,
   cents: Cents,

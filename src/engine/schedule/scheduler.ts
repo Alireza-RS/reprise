@@ -37,9 +37,14 @@ export interface Scheduler {
   newCard(now: Date): CardState;
   /** Applies one review and returns the new card. The input is not changed. */
   review(card: CardState, grade: Grade, now: Date): CardState;
-  /** Predicted chance of recall at `now`, 0..1. A card never reviewed gives 0. */
-  recall(card: CardState, now: Date): number;
+  /**
+   * Predicted chance of recall at `now`, 0..1. A card never reviewed gives 0.
+   * `speed` is how many times as fast as the model expects somebody forgets (see pace.ts).
+   */
+  recall(card: CardState, now: Date, speed?: number): number;
   readonly retention: number;
+  /** The most days between two reviews. */
+  readonly longestWait: number;
 }
 
 const RATING: Record<Grade, number> = { 1: Rating.Again, 2: Rating.Hard, 3: Rating.Good };
@@ -70,6 +75,7 @@ export async function createScheduler(
 
   return {
     retention,
+    longestWait,
     newCard(now) {
       // The library gives each card a random id. The app keys cards by skill,
       // and a fixed value keeps a replayed log identical every time.
@@ -81,9 +87,11 @@ export async function createScheduler(
       if (new Date(next.dueAt).getTime() <= latest) return next;
       return { ...next, dueAt: new Date(latest), scheduledDays: longestWait };
     },
-    recall(card, now) {
+    recall(card, now, speed = 1) {
       if (!card.lastReviewAt) return 0;
-      const elapsed = library.chrono.difference(card.lastReviewAt, now);
+      const last = new Date(card.lastReviewAt).getTime();
+      const as = new Date(last + (now.getTime() - last) * speed);
+      const elapsed = library.chrono.difference(card.lastReviewAt, as);
       const r = library.model.forgettingCurve(card, elapsed);
       return Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0;
     },
@@ -95,11 +103,13 @@ export async function createScheduler(
  * least one. The library names a moment, such as 6.9 days from now, and nobody
  * practises at the same minute every day. So the wait is rounded up to whole
  * days, and what falls due on a day may be asked for during all of that day.
+ * Somebody who forgets `speed` times as fast as the model expects waits that
+ * much less.
  */
-export function waitOf(card: CardState): number {
+export function waitOf(card: CardState, speed = 1): number {
   if (!card.lastReviewAt) return 1;
   const wait = new Date(card.dueAt).getTime() - new Date(card.lastReviewAt).getTime();
-  return Math.max(1, Math.ceil(wait / DAY_MS));
+  return Math.max(1, Math.ceil(wait / speed / DAY_MS));
 }
 
 /**
@@ -140,14 +150,14 @@ export function daysBetween(fromDay: string, toDay: string): number {
 
 /**
  * The days from each review to the next, for something that is right every
- * time and a learner who practises once a day.
+ * time and a learner who practises once a day and forgets at some speed.
  */
-export function waitsAhead(scheduler: Scheduler, count: number): number[] {
+export function waitsAhead(scheduler: Scheduler, count: number, speed = 1): number[] {
   let now = new Date(Date.UTC(2026, 0, 1));
   let card = scheduler.newCard(now);
   return Array.from({ length: count }, () => {
     card = scheduler.review(card, 3, now);
-    const wait = waitOf(card);
+    const wait = Math.min(waitOf(card, speed), scheduler.longestWait);
     now = new Date(now.getTime() + wait * DAY_MS);
     return wait;
   });

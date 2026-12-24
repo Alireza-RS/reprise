@@ -14,7 +14,7 @@
  */
 .tone-gilt {
   --tone: var(--gilt);
-  --on-tone: var(--ink);
+  --on-tone: var(--accent-ink);
 }
 .tone-main {
   --tone: var(--main);
@@ -300,6 +300,7 @@
   --card-soft: color-mix(in srgb, var(--card-ink) 74%, var(--tone));
   --card-groove: color-mix(in srgb, var(--card-ink) 28%, var(--tone));
   --card-fill: var(--card-ink);
+  --card-link: var(--card-ink);
   background: var(--tone);
   border-color: var(--tone);
 }
@@ -390,7 +391,8 @@
   border-color: var(--card-ink);
   color: var(--tone);
 }
-.card-aside {
+.board-card .card-aside {
+  color: var(--card-link, var(--link));
   align-self: flex-start;
   font-size: var(--text-small);
   padding-block: 0.3rem;

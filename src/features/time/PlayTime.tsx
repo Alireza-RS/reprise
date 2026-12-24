@@ -6,33 +6,46 @@ import { Outcome } from '../../drills/common';
 import type { DrillProps, DrillResult } from '../../drills/types';
 import { keysForSong } from '../../drills/WaitChunk';
 import { chordVoicing, prettyChord, type Chord } from '../../engine/music/chords';
-import { noteName } from '../../engine/music/notes';
+import { namesIn, noteName } from '../../engine/music/notes';
 import { excerpt } from '../../engine/score/excerpt';
 import { melodyRange } from '../../engine/score/score';
+import { lookInside } from '../../engine/session/inside';
+import { findingSkill } from '../../engine/skills/catalog';
 import type { Song } from '../../engine/songs/library';
 import { gradeWithChords, judgeChords, type ChordSpotResult } from '../../engine/time/chordplay';
 import { isLoose, windowFor } from '../../engine/time/match';
 import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
+import { judgeThrough, type Through } from '../../engine/time/through';
 import { passageTimeline, type ChordSpot } from '../../engine/time/timeline';
 import { midiChannel } from '../../midi/midi';
+import { IslandMap } from '../../screens/skills/IslandMap';
+import { mountainNow } from '../../screens/skills/now';
 import { Dock } from '../../ui/Dock';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
 import { BeatLights, countInWords, RunReport, RunStatus, TempoRow } from './parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from './run';
+import { ThroughWords } from './ThroughWords';
 
 /** A few bars of a song played in time with the metronome. */
 export function PlayTime(props: DrillProps) {
   const song = catalog.value.song(props.def.params.songId as string);
   if (!song) return <p>This song is no longer in your library.</p>;
-  return <TimedPassage {...props} song={song} chords={false} />;
+  return <TimedPassage {...props} song={song} mode="part" />;
 }
 
 /** The same, with the left hand adding the chords. Read from the keyboard cable. */
 export function ChordsChunk(props: DrillProps) {
   const song = catalog.value.song(props.def.params.songId as string);
   if (!song) return <p>This song is no longer in your library.</p>;
-  return <TimedPassage {...props} song={song} chords />;
+  return <TimedPassage {...props} song={song} mode="chords" />;
+}
+
+/** The whole song from its first note to its last. What counts is that it goes on. */
+export function PlayThrough(props: DrillProps) {
+  const song = catalog.value.song(props.def.params.songId as string);
+  if (!song) return <p>This song is no longer in your library.</p>;
+  return <TimedPassage {...props} song={song} mode="through" />;
 }
 
 /** The keys of a chord in close position, just under the tune's lowest note. */
@@ -47,7 +60,17 @@ interface Finished {
   result: DrillResult;
   chordResults: ChordSpotResult[];
   bpm: number;
+  /** For the whole song: whether it was kept going. */
+  through: Through | null;
+  /** Whether that is the first time it has been. */
+  isFirst: boolean;
 }
+
+const TEST_ID = {
+  part: 'drill-play-time',
+  chords: 'drill-chords-chunk',
+  through: 'drill-play-through',
+} as const;
 
 const BY_WORDS: Record<NonNullable<ChordSpotResult['by']>, string> = {
   fingered: 'fingered',
@@ -79,20 +102,45 @@ function ChordReport(props: { spots: readonly ChordSpot[]; results: readonly Cho
   );
 }
 
+/** The mountain of a song at the moment its flag goes up. */
+function FlagGoesUp({ songId }: { songId: string }) {
+  const island = mountainNow(songId);
+  if (!island) return null;
+  // The try that has just been made is not in the record yet.
+  const fields = island.fields.map((field, i) =>
+    i === island.fields.length - 1 ? { ...field, share: 1, state: 'known' as const } : field,
+  );
+  return (
+    <div class="flag-goes-up" data-testid="flag-up">
+      <IslandMap island={{ ...island, fields, isWon: true }} isPicture />
+      <p>
+        <strong>The flag on {island.title} is up.</strong> It stays there.
+      </p>
+    </div>
+  );
+}
+
 function TimedPassage({
   def,
   fresh,
   onDone,
   song,
-  chords,
-}: DrillProps & { song: Song; chords: boolean }) {
+  mode,
+}: DrillProps & { song: Song; mode: keyof typeof TEST_ID }) {
+  const chords = mode === 'chords';
   const fromBar = def.params.fromBar as number;
   const toBar = def.params.toBar as number;
   const target = clampTempo(song.score.tempoBpm);
   const ladder = useMemo(() => tempoLadder(target), [target]);
   const state = learner().get(def.id);
   const best = state?.level ?? 0;
-  const [bpm, setBpm] = useState(() => nextTempo(best, target, state?.missesInARow ?? 0));
+  const [bpm, setBpm] = useState(() => {
+    // The first time through everything: at the tempo that has been reached in practice.
+    const reached = learner().get(`song.${song.id}.time.${song.plan.rootId}`)?.level ?? 0;
+    return mode === 'through' && !best && reached > 0
+      ? reached
+      : nextTempo(best, target, state?.missesInARow ?? 0);
+  });
   const timeline = useMemo(
     () => passageTimeline(song.score, fromBar, toBar, bpm),
     [song, fromBar, toBar, bpm],
@@ -136,25 +184,36 @@ function TimedPassage({
       wrong = both.wrong;
       total = both.total;
     }
+    const through =
+      mode === 'through' ? judgeThrough(outcome.timeline, judgement, outcome.played, target) : null;
+    if (through) {
+      correct = through.isThrough;
+      grade = through.grade;
+      wrong = through.total - through.right;
+    }
     // A pass below the marked speed is a step on the way, not the finished thing.
     if (correct && grade === 3 && !atTarget(outcome.timeline.bpm, target)) grade = 2;
 
-    const firstWrong = match.wrongPitch[0];
-    const wrongNotes = new Map<number, number>();
-    for (const w of match.wrongPitch) {
-      const expected = outcome.timeline.onsets[w.onset]!.midi;
-      if (expected !== null) wrongNotes.set(expected, w.got);
-    }
-    const guitar = song.instrument === 'guitar';
-    const also: NonNullable<DrillResult['also']> = [...wrongNotes].map(([expected, got]) => {
-      const written = song.score.melody.find((n) => Math.round(n.midi) === expected)!;
-      return {
-        skill: guitar ? `guitar.note.${expected}` : `keys.${written.clef}.${expected}`,
-        correct: false,
-        expected: noteName(expected),
-        got: noteName(got),
-      };
-    });
+    const written = new Map(song.score.melody.map((n) => [n.startChar, n]));
+    const nameOf = namesIn(song.score.signature);
+    const played = outcome.timeline.onsets.map((onset) => ({
+      midi: onset.midi!,
+      bar: onset.bar,
+      skill: findingSkill(song, written.get(onset.startChar)!),
+      name: onset.name!,
+    }));
+    const [firstWrong] = match.wrongPitch;
+    const wrongNotes = new Map(
+      match.wrongPitch.map((w) => [
+        played[w.onset]!.skill,
+        { expected: played[w.onset]!.name, got: nameOf(w.got) },
+      ]),
+    );
+    const also: NonNullable<DrillResult['also']> = [...wrongNotes].map(([skill, names]) => ({
+      skill,
+      correct: false,
+      ...names,
+    }));
     // A long note cut short says something about counting, apart from this passage.
     const model = learner();
     for (const note of judgement.notes) {
@@ -178,15 +237,16 @@ function TimedPassage({
       wrong,
       total,
       level: outcome.timeline.bpm,
-      ...(firstWrong
-        ? {
-            expected: noteName(outcome.timeline.onsets[firstWrong.onset]!.midi ?? 0),
-            got: noteName(firstWrong.got),
-          }
-        : {}),
+      ...lookInside(played, [
+        ...match.wrongPitch.map((w) => ({ index: w.onset, got: w.got })),
+        ...match.missed.map((index) => ({ index, got: null })),
+      ]),
+      seen: judgement.notes.map((note) => note.kind),
+      ...(firstWrong ? wrongNotes.get(played[firstWrong.onset]!.skill)! : {}),
       ...(also.length > 0 ? { also } : {}),
     };
-    setFinished({ outcome, result, chordResults, bpm: outcome.timeline.bpm });
+    const isFirst = !!through?.isThrough && !state?.knownAt;
+    setFinished({ outcome, result, chordResults, bpm: outcome.timeline.bpm, through, isFirst });
     feedbackSound(correct);
   };
 
@@ -250,7 +310,7 @@ function TimedPassage({
   return (
     <div
       class="drill"
-      data-testid={chords ? 'drill-chords-chunk' : 'drill-play-time'}
+      data-testid={TEST_ID[mode]}
       data-phase={run.phase}
       data-demo={run.demo ? 'yes' : 'no'}
       data-bpm={bpm}
@@ -261,13 +321,22 @@ function TimedPassage({
     >
       <p class="prompt">
         {fresh ? 'New: ' : ''}
-        {chords
-          ? 'Play the tune in time and add each chord with the left hand, on the beat where it changes.'
-          : prefs.value.clickThrough
-            ? `Play it in time with the click. First, ${countInWords()} of clicks to count you in.`
-            : `Play it in time. You hear ${countInWords()} of clicks, and then you keep the beat yourself.`}
+        {mode === 'through'
+          ? `All of it, from the first note to the last, after ${countInWords()} of clicks.`
+          : chords
+            ? 'Play the tune in time and add each chord with the left hand, on the beat where it changes.'
+            : prefs.value.clickThrough
+              ? `Play it in time with the click. First, ${countInWords()} of clicks to count you in.`
+              : `Play it in time. You hear ${countInWords()} of clicks, and then you keep the beat yourself.`}
       </p>
-      {fresh && !finished && !chords && (
+      {mode === 'through' && !finished && (
+        <p class="small left" data-testid="through-how">
+          Here one thing is judged strictly: that you go on. A wrong note is over as soon as it has
+          sounded, and nobody goes back for it. If you lose your place, let the notes run by and
+          come in again where you are sure. Seven of ten notes are enough.
+        </p>
+      )}
+      {fresh && !finished && mode === 'part' && (
         <p class="small left" data-testid="time-how">
           Until now the app waited for each note. Now the beat does not wait: every note has its own
           moment, and the aim is to land on it. Start slowly. A slow tempo played evenly is worth
@@ -377,12 +446,20 @@ function TimedPassage({
       )}
       {finished && (
         <>
+          {finished.isFirst && <FlagGoesUp songId={song.id} />}
           <RunReport timeline={finished.outcome.timeline} judgement={finished.outcome.judgement} />
           {chords && (
             <ChordReport spots={finished.outcome.timeline.chords} results={finished.chordResults} />
           )}
           <Outcome result={finished.result} auto={false} onNext={() => onDone(finished.result)}>
-            {finished.result.correct ? (
+            {finished.through ? (
+              <ThroughWords
+                through={finished.through}
+                bpm={finished.bpm}
+                target={target}
+                title={song.title}
+              />
+            ) : finished.result.correct ? (
               atTarget(finished.bpm, target) ? (
                 finished.result.wrong === 0 ? (
                   <>All of it in time at {finished.bpm}, the speed the tune is marked at.</>

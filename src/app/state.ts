@@ -63,6 +63,8 @@ let scheduler: Scheduler | null = null;
 /** The settings the scheduler was made with. */
 let schedulerFor = '';
 let learnerModel: Learner | null = null;
+/** The learner's day up to which the waits were last fitted. */
+let fittedTo = '';
 
 // The parts of the app that work by the settings are told of them here, at once and in one place.
 effect(() => {
@@ -114,6 +116,12 @@ async function loadLibrary(): Promise<void> {
   brokenSongs.value = bad;
 }
 
+/** Fits the waits to what the learner remembered up to yesterday. Once a day is enough. */
+function fitWaits(model: Learner): void {
+  fittedTo = today();
+  if (prefs.peek().fitWaits) model.fitTo(fittedTo);
+}
+
 let rebuild = 0;
 
 /** Draws the conclusions from the whole record again, by the settings as they are now. */
@@ -131,6 +139,7 @@ async function rebuildLearner(): Promise<void> {
   const events = await store.events();
   if (turn !== rebuild) return;
   model.replay(events);
+  fitWaits(model);
   learnerModel = model;
   learnerVersion.value += 1;
 }
@@ -187,6 +196,7 @@ export function sittingIsLong(): boolean {
 /** Writes one event to the practice log and updates the learner model. */
 export async function record(type: string, data: unknown): Promise<void> {
   const event = await store.append(type, data, now().getTime());
+  if (learnerModel && fittedTo !== today()) fitWaits(learnerModel);
   learnerModel?.apply(event);
   learnerVersion.value += 1;
   if (type === 'attempt') {
@@ -212,8 +222,8 @@ export async function savePrefs(patch: Partial<Prefs>): Promise<void> {
     await store.putDoc('settings', 'prefs', partOf(prefs.value, false), at);
   if (keys.some(isDeviceKey))
     await store.putDoc('device', store.deviceId, partOf(prefs.value, true), at);
-  // When a review falls due is worked out from the record by these two, so it is worked out again.
-  if (prefs.value.recall !== before.recall || prefs.value.longestWait !== before.longestWait)
+  // When a review falls due is worked out from the record by these, so it is worked out again.
+  if ((['recall', 'longestWait', 'fitWaits'] as const).some((k) => prefs.value[k] !== before[k]))
     await rebuildLearner();
 }
 

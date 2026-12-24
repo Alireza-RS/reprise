@@ -14,7 +14,7 @@
 import { PART_SECONDS } from '../../content/lessons/parts';
 import { learnerDay } from '../schedule/scheduler';
 import type { Catalog, SongPath, SongStep } from '../skills/catalog';
-import type { Learner } from '../skills/learner';
+import { shownBy, type Learner } from '../skills/learner';
 import type { SkillDef } from '../skills/types';
 
 export interface PlanItem {
@@ -86,6 +86,9 @@ export const USUAL_SHAPE: Readonly<SessionShape> = {
 export const DEFAULT_MINUTES = 5;
 export const MAX_MINUTES = 15;
 
+/** So many open gaps are looked after in one session. */
+const MOST_WATCHED = 2;
+
 /** Belief at which the next thing in a path may start. */
 const READY = 0.6;
 
@@ -151,6 +154,21 @@ export function currentSong(
   return mine[0]?.id ?? builtIn[0]?.id ?? null;
 }
 
+/** Whether a skill has been taken in far enough for the next one to rest on it. */
+const isReady = (learner: Learner, id: string) =>
+  learner.introduced(id) && learner.pKnow(id) >= READY;
+
+/** Whether nothing stands before a skill. What cannot be practised here, for whatever reason, does not. */
+export function isOpen(
+  id: string,
+  { learner, catalog, can }: Pick<PlanInput, 'learner' | 'catalog' | 'can'>,
+): boolean {
+  return (catalog.get(id)?.prereqs ?? []).every((under) => {
+    const def = catalog.get(under);
+    return !def || !can(def) || isReady(learner, under);
+  });
+}
+
 /** Whether every chunk of a song can be played note by note. */
 export function songLearned(learner: Learner, catalog: Catalog, songId: string): boolean {
   const song = catalog.song(songId);
@@ -176,16 +194,12 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
     const def = catalog.get(id);
     if (def && can(def)) out.push(id);
   };
-  const ready = (id: string) => learner.introduced(id) && learner.pKnow(id) >= READY;
-  /** Whether nothing stands before a skill. What cannot be practised here, for whatever reason, does not. */
-  const isOpen = (id: string) =>
-    (catalog.get(id)?.prereqs ?? []).every((p) => {
-      const def = catalog.get(p);
-      return !def || !can(def) || ready(p);
-    });
+  const ready = (id: string) => isReady(learner, id);
   const path = songId ? catalog.path(songId) : null;
 
   if (path) {
+    // What all of it is for comes before anything else: the whole song, once every part of it can be played in time.
+    if (path.steps.every((step) => ready(step.time))) push(path.through);
     const allowed = Math.max(1, input.shape?.newPassages ?? USUAL_SHAPE.newPassages);
     let open = allowed;
     const restsOn = (step: SongStep) =>
@@ -233,14 +247,14 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
   if (ready('voice.match')) {
     const next = SINGING.find((id) => {
       const def = catalog.get(id);
-      return !!def && can(def) && !learner.introduced(id) && isOpen(id);
+      return !!def && can(def) && !learner.introduced(id) && isOpen(id, input);
     });
     push(next ?? null);
   }
 
   // Once the song is learned, widen: one skill at a time from other areas.
   if (!songId || songLearned(learner, catalog, songId)) {
-    for (const id of WIDEN_ORDER) if (!learner.introduced(id) && isOpen(id)) push(id);
+    for (const id of WIDEN_ORDER) if (!learner.introduced(id) && isOpen(id, input)) push(id);
   }
   return out;
 }
@@ -290,6 +304,26 @@ function pickLesson(
   return null;
 }
 
+/** For each gap that is still open, one skill that shows whether it holds, unless one has been tried today. */
+function watchedNow({ learner, catalog, now, can }: PlanInput): SkillDef[] {
+  const today = learnerDay(now);
+  const out = new Set<SkillDef>();
+  // The latest are the freshest. More than two would crowd out what is due.
+  for (const gap of learner.openGaps(now).reverse()) {
+    if (out.size === MOST_WATCHED) break;
+    const states = shownBy(gap)
+      .map((id) => learner.get(id))
+      .filter((state) => state !== null);
+    if (states.some((state) => state.lastDay === today)) continue;
+    const defs = states
+      .sort((a, b) => a.lastAt - b.lastAt)
+      .map((state) => catalog.get(state.id))
+      .filter((def) => def !== null && can(def) && def.area !== 'theory');
+    if (defs[0]) out.add(defs[0]);
+  }
+  return [...out];
+}
+
 function interleave(defs: SkillDef[]): SkillDef[] {
   const pool = [...defs];
   const out: SkillDef[] = [];
@@ -324,6 +358,9 @@ export function planSession(input: PlanInput): SessionPlan {
     .map((s) => catalog.get(s.id))
     .filter((d): d is SkillDef => !!d && can(d) && !covered(d, learner, catalog))
     .sort((a, b) => learner.recall(a.id, now) - learner.recall(b.id, now));
+  // A gap that was found lately is asked about on the next days as well, due or not.
+  const watched = watchedNow(input).filter((def) => !due.includes(def));
+  due.unshift(...watched);
   // Warming up needs something left to warm up for.
   const warmups =
     shape.warmUps > 0 && due.length >= shape.warmUps + 2

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Tone } from './PageTop';
 import { Title } from './Title';
 
@@ -15,7 +15,8 @@ export function Sheet(props: {
   children: ComponentChildren;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => panel.current?.focus({ preventScroll: true }), []);
+  // At once, not after the next frame: until then Escape would reach nothing.
+  useLayoutEffect(() => panel.current?.focus({ preventScroll: true }), []);
   return (
     <div
       class="sheet-over"

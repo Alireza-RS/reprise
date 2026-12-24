@@ -40,6 +40,13 @@ export const OVER_HOME: readonly string[] = ['today', 'week', 'stuck'];
 
 const atHome = (r: Route) => r.name === '' || OVER_HOME.includes(r.name);
 
+/** Pages on which what an address names besides opens over the page itself. */
+const OPENS_OVER: readonly string[] = ['skills'];
+
+/** Whether one address only opens or closes something over the page that the other shows. */
+const isSamePage = (a: Route, b: Route) =>
+  (atHome(a) && atHome(b)) || (a.name === b.name && OPENS_OVER.includes(a.name));
+
 /** Screens that are over once they have been left. Going back does not lead into them. */
 const LEFT_BEHIND: readonly string[] = ['session'];
 
@@ -90,7 +97,7 @@ const leftAt = new Map<string, number>();
  * opened or closed over it.
  */
 function arrive(next: Route, way: readonly string[], isBack: boolean): void {
-  const stays = atHome(route.value) && atHome(next);
+  const stays = isSamePage(route.value, next);
   if (!stays) leftAt.set(pathOf(route.value), scrolledTo());
   batch(() => {
     trail.value = way;
@@ -204,8 +211,10 @@ export function href(path: string): string {
 export function followLinksIn(root: HTMLElement, follow: (path: string) => void = go): () => void {
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented) return;
-    const link = event.composedPath().find((node) => 'tagName' in node && node.tagName === 'A') as
-      HTMLElement | undefined;
+    // A link inside a drawing calls itself "a" with a small letter, and one on the page "A".
+    const link = event
+      .composedPath()
+      .find((node) => /^a$/i.test((node as Partial<Element>).tagName ?? '')) as Element | undefined;
     const target = link?.getAttribute('href');
     if (!target?.startsWith('#/') && target !== '#') return;
     event.preventDefault();

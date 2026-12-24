@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readAbc } from '../src/engine/score/abc';
 import { midiOf } from '../tests/helpers/midi';
 import { emptyBrowserStorage, folderRecord, installFolder } from './folder';
-import { choose, keptSettings, openFresh, wear } from './helpers';
+import { choose, keptSettings, offTheSide, openFresh, wear } from './helpers';
 import { installWeb } from './web';
 
 /** The colours the page is really drawn in, read from the browser. */
@@ -169,12 +169,15 @@ test('one button in the corner of every page changes between light and dark, and
       'why/octave',
       'practise/keys.treble.60',
       'practise/song.small-waltz.time.0-4',
+      'skills',
       'session',
     ]) {
       await page.goto(`./#/${path}`);
       await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
       await expect(button, path).toHaveCount(1);
-      const place = await button.evaluate((el) => {
+      const place = await button.evaluate((el, isLink) => {
+        // A link to one group of the settings goes down to that group, a moment after the page is there.
+        if (isLink) scrollTo(0, 0);
         const main = document.querySelector('main')!;
         const box = el.getBoundingClientRect();
         const edge =
@@ -187,7 +190,7 @@ test('one button in the corner of every page changes between light and dark, and
           size: Math.min(box.width, box.height),
           free: el.contains(document.elementFromPoint(x, y)),
         };
-      });
+      }, path === 'settings/look');
       const where = `${path || 'the board'} at ${width}`;
       expect(place.fromTheEdge, where).toBeLessThanOrEqual(1);
       expect(place.bottom, where).toBeLessThanOrEqual(170);
@@ -446,36 +449,6 @@ test('the typefaces come with the app: no other site is asked, and they are ther
   await context.setOffline(false);
 });
 
-/** What runs off the side of the page, or stands out of it on the left, and the buttons that are too small for their words. */
-const offTheSide = (page: Page) =>
-  page.evaluate(() => {
-    const edge = document.documentElement.clientWidth;
-    const out = document.documentElement.scrollWidth > edge ? ['the page'] : [];
-    // What stands in a box that scrolls sideways by itself is not cut off.
-    const scrolls = (el: Element) => {
-      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
-        if (getComputedStyle(up).overflowX !== 'visible') return true;
-      return false;
-    };
-    for (const el of document.querySelectorAll('main *, .sheet, .sheet *')) {
-      const box = el.getBoundingClientRect();
-      if (box.width === 0 || el.closest('svg')) continue;
-      if ((box.right > edge + 1 || box.left < -1) && !scrolls(el))
-        out.push(`${el.tagName.toLowerCase()}.${el.className}`);
-      if (el.matches('button, .button')) {
-        const words = document.createRange();
-        words.selectNodeContents(el);
-        const inside = words.getBoundingClientRect();
-        // The arrow on a large button is drawn beside the words, and is no word: it shows in the width of what scrolls.
-        const isOver =
-          el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible';
-        if (inside.width > 0 && (inside.right > box.right || inside.left < box.left || isOver))
-          out.push(`the words of “${el.textContent}”`);
-      }
-    }
-    return out;
-  });
-
 test('on a narrow phone nothing runs off the side of any kind of page, however wide the letters', async ({
   page,
 }) => {
@@ -516,6 +489,10 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'why',
       'why/octave',
       'why/chord',
+      'why/gap',
+      'skills',
+      'skills/keys.treble.60',
+      'look/keys.treble.60',
       'settings/sessions',
       'settings/voice',
       'settings/colours',
@@ -527,6 +504,7 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'practise/song.small-waltz.chords.0-4',
       'practise/song.small-waltz.time.0-4',
       'practise/song.small-waltz.sing.0-4',
+      'practise/song.small-waltz.through',
       'practise/voice.match',
     ]) {
       await page.goto(`./#/${path}`);

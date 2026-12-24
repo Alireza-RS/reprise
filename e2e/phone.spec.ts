@@ -253,6 +253,7 @@ test('every drill opens at its beginning, with what is pressed on the screen', a
       // It opens with a word about the cable. In the largest letters that leaves room for Start alone.
       [`${TUNE}.chords.0-4`, 'start-run', ...(phone[2] > 100 ? [] : ['hear-run'])],
       [`${TUNE}.notes.0-4`, 'listen', 'key-60'],
+      [`${TUNE}.through`, 'start-run', 'key-60'],
     ]) {
       const where = `${path} on ${phone.join(' by ')}`;
       // From far down another page.
@@ -296,16 +297,19 @@ test('while the beat runs, the notes stand above the keys and the keys stay unde
   page,
 }) => {
   test.setTimeout(120_000);
-  for (const phone of PHONES) {
-    const where = phone.join(' by ');
+  const passage = `${TUNE}.time.0-4`;
+  for (const [phone, skill] of [
+    ...PHONES.map((phone) => [phone, passage] as const),
+    // A whole song goes on over several lines.
+    [PHONES[2], `${TUNE}.through`] as const,
+  ]) {
+    const where = `${skill} on ${phone.join(' by ')}`;
+    const drillId = skill === passage ? 'drill-play-time' : 'drill-play-through';
     await onPhone(page, phone);
-    await page.goto(`./#/practise/${TUNE}.time.0-4`);
-    const drill = page.getByTestId('drill-play-time');
+    await page.goto(`./#/practise/${skill}`);
+    const drill = page.getByTestId(drillId);
     await expect(page.locator('.notation svg').first()).toBeVisible();
-    const timeline = skillTimeline(
-      `${TUNE}.time.0-4`,
-      Number(await drill.getAttribute('data-bpm')),
-    );
+    const timeline = skillTimeline(skill, Number(await drill.getAttribute('data-bpm')));
     await watch(page, '[data-testid="key-60"]');
     await page.getByTestId('start-run').tap();
     const actions: TimedAction[] = timeline.onsets.map((onset) => ({
@@ -313,14 +317,14 @@ test('while the beat runs, the notes stand above the keys and the keys stay unde
       kind: 'key',
       midi: onset.midi!,
     }));
-    await perform(page, 'drill-play-time', actions.slice(0, -1));
+    await perform(page, drillId, actions.slice(0, -1));
     const seen = await watched(page);
     expect(seen.marked, where).toBeGreaterThan(60);
     expect(seen.moved, where).toBeLessThanOrEqual(1);
     // From counting in to playing, the word beside the lights changes and the lights stay.
     expect(seen.swayed, where).toBeLessThan(0.1);
     expect(seen.blind, where).toBeLessThan(700);
-    await perform(page, 'drill-play-time', actions.slice(-1));
+    await perform(page, drillId, actions.slice(-1));
     await verdictShows(page, where);
   }
 });

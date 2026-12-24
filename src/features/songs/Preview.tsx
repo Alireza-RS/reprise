@@ -4,9 +4,16 @@
 import { useMemo, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
 import { namesOf, partnersOf, type FileSong } from '../../engine/files/filesong';
-import { noteName } from '../../engine/music/notes';
+import { namesIn } from '../../engine/music/notes';
 import { writeSheet } from '../../engine/score/abc';
-import { hasPickup, onlyVoices, someBars, sounding, type Sheet } from '../../engine/score/sheet';
+import {
+  hasPickup,
+  onlyVoices,
+  signatureOf,
+  someBars,
+  sounding,
+  type Sheet,
+} from '../../engine/score/sheet';
 import { saysOf } from '../../engine/songs/demands';
 import type { SongTerms } from '../../engine/songs/library';
 import { pageOf, readyToAdd, usualPick, type Picked } from '../../engine/songs/offer';
@@ -67,7 +74,8 @@ function Parts(props: {
       const midis = all.filter((n) => n.voice === v).map((n) => n.midi);
       if (midis.length === 0) return 'no notes';
       const [low, high] = [Math.min(...midis), Math.max(...midis)];
-      return `${plural(midis.length, 'note')}, ${noteName(low)} to ${noteName(high)}`;
+      const nameOf = namesIn(signatureOf(song.sheet.key));
+      return `${plural(midis.length, 'note')}, ${nameOf(low)} to ${nameOf(high)}`;
     });
   }, [song]);
   const many = song.sheet.voices.length;
@@ -222,6 +230,7 @@ export function Preview(props: {
   const { playing, play, stop } = usePlayer();
 
   const page = useMemo(() => pageOf(song, pick), [song, pick]);
+  const nameOf = namesIn(signatureOf(song.sheet.key));
   const { lost, demands } = useMemo(() => readyToAdd(page), [page]);
   const total = demands.bars;
   const drawn = useMemo(() => beginningOf(page, bars), [page, bars]);
@@ -283,8 +292,8 @@ export function Preview(props: {
       <div class="offer" data-testid="offer">
         {songs.length > 1 && <Which songs={songs} at={at} onChoose={choose} />}
         <p data-testid="offer-about">
-          <strong>{aboutPage(page)}.</strong> It goes from {noteName(demands.low)} to{' '}
-          {noteName(demands.high)}. {saysOf(demands)}
+          <strong>{aboutPage(page)}.</strong> It goes from {nameOf(demands.low)} to{' '}
+          {nameOf(demands.high)}. {saysOf(demands)}
         </p>
         <div class="offer-page">
           <Notation abc={drawn} label={`The first bars of ${pick.title || 'the song'}`} follow />

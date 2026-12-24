@@ -58,12 +58,12 @@ export function useRecording() {
 }
 
 const barsOf = ({ notes }: TakeNotes): Bar[] =>
-  notes.map(([ms, lengthMs, midi]) => ({ ms, lengthMs, midi }));
+  notes.map(([ms, lengthMs, midi, , name]) => ({ ms, lengthMs, midi, ...(name ? { name } : {}) }));
 
 const marksOf = ({ notes }: TakeNotes): Mark[] =>
-  notes.map(([, , midi, outcome]) => ({
+  notes.map(([, , midi, outcome, name]) => ({
     outcome,
-    title: `${noteName(midi)}: ${OUTCOME_WORDS[outcome]}`,
+    title: `${name ?? noteName(midi)}: ${OUTCOME_WORDS[outcome]}`,
   }));
 
 const scoreOf = ({ notes }: Take) => `${notes.right} of ${notes.total}`;

@@ -13,7 +13,7 @@ import { midiOf, type Take } from '../tests/helpers/midi';
 import { museScoreOf } from '../tests/helpers/musescore';
 import { musicXmlOf } from '../tests/helpers/musicxml';
 import { zipOf } from '../tests/helpers/zip';
-import { hz, openFresh, storedDocs } from './helpers';
+import { hz, openFresh, storedDocs, storedEvents } from './helpers';
 import { installRoom, recordedSound, recordStart } from './room';
 import { EASY, FOLK, inKind, installWeb, isFolk, isPrinted, mxl, nothing, plenty } from './web';
 
@@ -572,6 +572,76 @@ test('files of every kind are read, a zip with several gives a choice, and what 
   await page.getByTestId('which-files').locator('summary').click();
   for (const kind of ['MusicXML', 'MuseScore', 'MIDI', 'ABC'])
     await expect(page.getByTestId('which-files').getByText(kind, { exact: true })).toBeVisible();
+});
+
+test('a song with a flat: the cards ask for B flat, draw it, and name the black keys as the song does', async ({
+  page,
+}) => {
+  await openFresh(page);
+  await page.goto('./#/add');
+  // F major: the B is flat all through, without a sign of its own on the page.
+  await give(
+    page,
+    'flat.musicxml',
+    musicXmlOf(
+      readAbc(`X:1
+T:Made up with a Flat
+M:4/4
+L:1/4
+Q:1/4=96
+K:F
+F A B c | B A F2 | c B A F | F4 |]
+`),
+    ),
+  );
+  await page.getByTestId('add-practise').click();
+  await expect(page.getByTestId('song')).toBeVisible();
+  const id = new URL(page.url()).hash.split('/').at(-1)!;
+  const flats = page.locator('.notation [data-name="accidentals.flat"]');
+  const sharps = page.locator('.notation [data-name="accidentals.sharp"]');
+
+  // The map of what the song needs has the one note once, under its own name.
+  await page.goto('./#/skills');
+  await expect(page.locator('main [data-field="keys.treble.70-B"]')).toHaveAccessibleName(
+    'Find B♭4 on the keys: not met yet',
+  );
+  await expect(page.locator('main [data-field="keys.treble.70"]')).toHaveCount(0);
+
+  await page.goto('./#/practise/reading.treble.70-B');
+  await expect(page.getByTestId('drill')).toContainText('Read B♭4 on the treble staff');
+  await expect(page.getByTestId('teach')).toContainText('this note is B flat');
+  await expect(flats).toHaveCount(1);
+  await page.getByTestId('try-it').click();
+  await page.getByTestId('answer-A').click();
+  await expect(page.getByTestId('outcome')).toContainText('This is B flat');
+
+  await page.goto('./#/practise/keys.treble.70-B');
+  await expect(page.getByTestId('drill')).toContainText('Find B♭4 on the keys');
+  await expect(flats).toHaveCount(1);
+  await expect(sharps).toHaveCount(0);
+  await page.getByTestId('try-it').click();
+  // Another black key, which this song would write as G flat.
+  await page.getByTestId('key-66').click();
+  await expect(page.getByTestId('outcome')).toContainText('The note is B♭4');
+  await expect(page.getByTestId('outcome')).toContainText('You played G♭4');
+
+  // In the song itself a wrong black key is named the same way, and the right one is B flat.
+  await page.goto(`./#/practise/song.${id}.notes.1-2`);
+  const press = async (...keys: number[]) => {
+    for (const midi of keys) await page.getByTestId(`key-${midi}`).click();
+  };
+  await press(65, 69, 68);
+  await expect(page.getByTestId('slip')).toContainText('That was A♭4, not B♭4.');
+  await press(70, 68);
+  await expect(page.getByTestId('slip')).toContainText('That was A♭4, not C5.');
+  await press(72, 70, 69, 65);
+  await expect(page.getByTestId('outcome')).toBeVisible();
+  await page.getByTestId('next').click();
+  // What was found out about the note goes to the note as it is written here.
+  const tried = (await storedEvents(page)).filter((e) => e.type === 'attempt');
+  expect(new Set(tried.map((e) => e.data.skill))).toEqual(
+    new Set(['reading.treble.70-B', 'keys.treble.70-B', 'keys.treble.72', `song.${id}.notes.1-2`]),
+  );
 });
 
 test('a file is dropped anywhere on the page', async ({ page }) => {

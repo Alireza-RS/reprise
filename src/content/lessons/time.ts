@@ -8,6 +8,7 @@ export const TIME_LESSONS: Lesson[] = [
   {
     id: 'beat',
     title: 'Beat and tempo',
+    short: 'Beat',
     gist: 'Tempo counts beats per minute. One beat lasts 60 divided by that number, in seconds.',
     opening:
       'Put on a song and your foot starts to tap. Nobody told it when. The drummer may be playing four times as many notes as you tap, and some songs have no drummer. What is your foot following?',
@@ -147,6 +148,7 @@ export const TIME_LESSONS: Lesson[] = [
   {
     id: 'meter',
     title: 'Bars and the time signature',
+    short: 'Bars',
     gist: 'Beats come in groups with a stress on the first. The top number counts them.',
     opening:
       'Let a computer play one click over and over, all of them exactly alike and exactly evenly spaced. After a while many people hear tick, tock, tick, tock. So where does the tock come from?',
@@ -293,6 +295,7 @@ export const TIME_LESSONS: Lesson[] = [
   {
     id: 'note-values',
     title: 'How long notes last',
+    short: 'Lengths',
     gist: 'Each note shape lasts half as long as the one before. A dot adds half again.',
     opening:
       'Its place on the staff says how high a note is. Nothing says how long. How would you write down length, if all you could change was the shape?',
@@ -423,6 +426,7 @@ export const TIME_LESSONS: Lesson[] = [
   {
     id: 'tie',
     title: 'Ties',
+    short: 'Ties',
     gist: 'A tie joins two notes of the same pitch into one longer sound.',
     opening:
       'Sing “aah” for five beats. Now write it down as one note. You cannot: a whole note is four, a dotted whole note is six, and there is no shape in between. Yet you have just sung it.',
@@ -551,6 +555,7 @@ export const TIME_LESSONS: Lesson[] = [
   {
     id: 'swing',
     title: 'Swing',
+    short: 'Swing',
     gist: 'Straight splits the beat evenly. Swing splits it long then short.',
     opening:
       'Two drummers play the same line of written eighth notes. One sounds like a sewing machine. The other makes you want to get up. The page is identical. What did the second one move?',
@@ -694,6 +699,7 @@ export const TIME_LESSONS: Lesson[] = [
   {
     id: 'flow',
     title: 'Rap flow on a grid',
+    short: 'Flow',
     gist: 'Four beats, each cut in four: sixteen slots a bar for syllables to land on.',
     opening:
       'Read a verse aloud and it is a paragraph. The same words from the rapper hit like a drum part. Not one word is different. So where is the difference written down?',
@@ -839,6 +845,7 @@ export const TIME_LESSONS: Lesson[] = [
   {
     id: 'latency',
     title: 'Why the app asks you to calibrate',
+    short: 'Delay',
     gist: 'Sound and computers both add delay. The app measures yours instead of guessing.',
     opening:
       'You tap exactly on the click, and a program tells you that you were 90 thousandths of a second late. You were not. Where did the time go?',
@@ -987,6 +994,7 @@ export const TIME_LESSONS: Lesson[] = [
   {
     id: 'strum',
     title: 'Strumming and the beat',
+    short: 'Strum',
     gist: 'The hand swings down and up without stopping. The pattern is which swings touch the strings.',
     opening:
       'Watch somebody strum who plays well. Even where you hear nothing, the hand is moving. It goes past the strings and misses them on purpose. Why not simply stop and wait?',

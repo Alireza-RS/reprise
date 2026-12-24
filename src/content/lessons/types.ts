@@ -64,6 +64,8 @@ export interface Source {
 export interface Lesson {
   id: string;
   title: string;
+  /** A word for maps. */
+  short: string;
   /** One line for lists and for the "why" link under a drill. */
   gist: string;
   /** The puzzle the lesson sets out to solve. */

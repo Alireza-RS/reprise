@@ -59,8 +59,39 @@ export interface SkillDef {
 export const isSung = (def: SkillDef): boolean =>
   def.area === 'voice' || def.drill === 'sing-chunk';
 
+/** One note of a passage: how often it was asked for, and how often another key was pressed for it. */
+export interface NoteInside {
+  /** The skill of finding it, such as "keys.treble.67". */
+  skill: string;
+  of: number;
+  missed: number;
+  /** The keys that were pressed instead, one for each miss, in the order they came. */
+  got?: readonly number[];
+}
+
+/** How many notes there were of a kind, and how many of them went wrong. */
+export type Share = readonly [of: number, missed: number];
+
+/** The notes of a passage by the way the hand reaches them: from the key beside, or over a distance. */
+export interface ByMove {
+  step: Share;
+  jump: Share;
+}
+
+/** What a time through a passage shows beyond its mark. */
+export interface PassageDetail {
+  /** Its notes one by one. */
+  inside?: readonly NoteInside[];
+  /** How the hand came to them. */
+  moves?: ByMove;
+  /** The bar of every note that went wrong: a bar with three of them is named three times. */
+  bars?: readonly number[];
+  /** What the slips had in common, by name, such as "long-cut-short" or "sags". Empty when nothing stood out. */
+  seen?: readonly string[];
+}
+
 /** What is stored for each try at a skill. */
-export interface AttemptData {
+export interface AttemptData extends PassageDetail {
   skill: string;
   correct: boolean;
   grade: Grade;
@@ -87,6 +118,24 @@ export interface AttemptData {
   item?: number;
   /** True for extra tries inside a session after a miss. They never move the schedule. */
   practice?: boolean;
+  /** Only these bars of the passage were played, first and last. It says nothing about the whole. */
+  part?: readonly [number, number];
+}
+
+/**
+ * Written when the app has found what lies behind a skill that went wrong,
+ * so that it can look on the next days whether it holds.
+ */
+export interface GapData {
+  day: string;
+  /** What went wrong. */
+  skill: string;
+  /** What was missing underneath it. The same skill when everything underneath held. */
+  root: string;
+  /** What the wrong answers had in common, by the name of the pattern. */
+  rule?: string;
+  /** The skills it showed on, where that is not the two above. */
+  on?: readonly string[];
 }
 
 /** Written each time a step of a lesson has been read. */

@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PAINTS } from '../src/app/colours';
 import { DEFAULT_PREFS, isDeviceKey, type Prefs } from '../src/app/prefs';
 import { GROUPS, isPreset, SETTINGS } from '../src/app/settings';
+import { learnerDay } from '../src/engine/schedule/scheduler';
 import { patternTimeline } from '../src/engine/time/timeline';
 import type { OnThePage } from '../tests/helpers/settings';
 import { folderList, folderWrite, installFolder } from './folder';
@@ -15,6 +16,7 @@ import {
   answerNote,
   choose,
   hz,
+  installClock,
   installMidi,
   keptSettings,
   midiSend,
@@ -24,6 +26,7 @@ import {
   settingsAddress,
   storedDocs,
   wear,
+  withLog,
 } from './helpers';
 import {
   audioNow,
@@ -479,6 +482,64 @@ const DOES: Record<OnThePage, Check> = {
       await expect(page.getByTestId('row-areasOff')).toContainText('Songs stays on');
       await page.getByTestId('area-voice').click();
       await expect(page.getByTestId('area-song')).toBeDisabled();
+    },
+  },
+
+  fitWaits: {
+    title: 'the waits follow how fast things fade for the learner, unless that is switched off',
+    run: async (page) => {
+      await installClock(page);
+      await openFresh(page);
+      // Sixteen days of somebody who still has a thing after one day, and never after two.
+      const start = Date.UTC(2026, 10, 2, 10);
+      let n = 0;
+      const tried = (skill: string, day: number, correct: boolean) => {
+        const t = start + day * 86_400_000 + n * 1000;
+        n += 1;
+        const data = { skill, correct, grade: correct ? 3 : 1, day: learnerDay(new Date(t)) };
+        const more = { drill: 'x' };
+        return { id: `e${n}`, deviceId: 'd', t, type: 'attempt', data: { ...data, ...more } };
+      };
+      const notes = [60, 62, 64, 65, 67, 69, 71].flatMap((midi) =>
+        ['reading', 'keys'].map((kind) => `${kind}.treble.${midi}`),
+      );
+      const days = [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 15, 16];
+      const log = days.flatMap((day, i) =>
+        notes.map((skill) => tried(skill, day, i === 0 || i % 2 === 1)),
+      );
+      // One thing that was right each time it came back.
+      log.push(...[0, 1, 3, 7, 14].map((day) => tried('keys.treble.72', day, true)));
+      await withLog(page, log, new Date(start + 16 * 86_400_000 + 3_600_000));
+
+      const read = async () => {
+        await page.goto('./#/settings/reviews');
+        const waits = (await page.getByTestId('waits').getAttribute('data-days'))!;
+        await page.goto('./#/skills/keys.treble.72');
+        const says = await page.getByTestId('skill-says').innerText();
+        await page.goto('./#/stuck');
+        const pace = await page.getByTestId('pace').innerText();
+        return { waits: waits.split(' ').map(Number), says, pace };
+      };
+      const own = await read();
+      // Those of today and those of the first day say nothing yet: 14 notes on ten days, and four more.
+      expect(own.pace).toContain('The waits follow your own memory, going by 144 answers');
+      expect(own.pace).toMatch(/fade about \d0% faster for you than for most people/);
+      await choose(page, { fitWaits: false });
+      const usual = await read();
+      expect(usual.pace).toContain('The waits go by how fast most people forget.');
+      expect(usual.waits).toEqual([1, 2, 4, 7, 13, 22]);
+      own.waits.forEach((days, i) => expect(days).toBeLessThanOrEqual(usual.waits[i]!));
+      expect(own.waits.at(-1)).toBeLessThan(22);
+      // What is waiting already is worked out afresh: the 16th day of November was the 14th day.
+      expect(usual.says).toMatch(/^Known\. It comes back on (29 November|November 29)\.$/);
+      expect(own.says).toMatch(
+        /^Known\. It comes back on (\w+day|2[0-7] November|November 2[0-7])\.$/,
+      );
+      expect(own.says).not.toBe(usual.says);
+      // Switched on again, it holds after the app is opened anew.
+      await choose(page, { fitWaits: true });
+      await page.reload();
+      expect(await read()).toEqual(own);
     },
   },
 

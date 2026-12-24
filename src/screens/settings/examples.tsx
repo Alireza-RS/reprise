@@ -7,7 +7,7 @@ import { minutesPhrase, plural } from '../../app/format';
 import { nextSession } from '../../app/plan';
 import { href } from '../../app/router';
 import { speedsAt100, type GroupId } from '../../app/settings';
-import { catalog, learnerVersion, prefs } from '../../app/state';
+import { catalog, learner, learnerVersion, prefs } from '../../app/state';
 import { audioReady, feedbackSound, playSequence, type Sequence } from '../../audio/engine';
 import { startTransport, type Transport } from '../../audio/transport';
 import { createScheduler, waitsAhead } from '../../engine/schedule/scheduler';
@@ -86,17 +86,18 @@ const WAITS = 6;
 
 /** When something comes back that is right every time. */
 function Waits() {
-  const { recall, longestWait } = shown.value;
+  const { recall, longestWait, fitWaits } = shown.value;
+  const speed = (fitWaits && learner().paces?.all.speed) || 1;
   const [days, setDays] = useState<number[] | null>(null);
   useEffect(() => {
     let live = true;
     void createScheduler({ retention: recall / 100, longestWait }).then((scheduler) => {
-      if (live) setDays(waitsAhead(scheduler, WAITS));
+      if (live) setDays(waitsAhead(scheduler, WAITS, speed));
     });
     return () => {
       live = false;
     };
-  }, [recall, longestWait]);
+  }, [recall, longestWait, speed]);
   if (!days) return null;
   const longest = Math.max(...days);
   const total = days.reduce((a, b) => a + b, 0);

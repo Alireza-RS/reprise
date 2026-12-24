@@ -8,7 +8,7 @@
 //
 // Where there is no voice there is no point: the line has gaps.
 
-import { costOf, type Moment, type VoicePoint } from './ear';
+import { costOf, type Fit, type Moment, type VoicePoint } from './ear';
 
 export type { VoicePoint } from './ear';
 
@@ -31,23 +31,36 @@ const CLOSE = 1.2;
 /** A moment in which nothing fits better than this is one without a voice. */
 const SILENT = 0.55;
 
+/** What a leap costs, wherever it goes. */
+const LEAP = 1.6;
+
 /** The line while it is being sung. */
 export class LiveLine {
   readonly points: VoicePoint[] = [];
   private readonly recent: { ms: number; midi: number | null; level: number }[] = [];
+  /** What it has cost so far to go on from the moment before where something far away fitted better. */
+  private owed = 0;
 
   /** Takes the next moment. Gives back the point that is settled by it, if there is one. */
   push(moment: Moment): VoicePoint | null {
     const { recent } = this;
     const before = recent.at(-1)?.midi ?? null;
-    let best: number | null = null;
-    let least = SILENT;
+    const nearness = ({ midi }: Fit) =>
+      before === null ? 0 : 0.15 * Math.exp(-Math.abs(midi - before));
+    let best: Fit | null = null;
+    let fittest: Fit | null = null;
     for (const one of moment.fits) {
-      const near = before === null ? 0 : 0.15 * Math.exp(-Math.abs(one.midi - before));
-      const cost = costOf(one) - near;
-      if (cost < least) [least, best] = [cost, one.midi];
+      const cost = costOf(one);
+      if (cost - nearness(one) < (best ? costOf(best) - nearness(best) : SILENT)) best = one;
+      if (cost < (fittest ? costOf(fittest) : SILENT)) fittest = one;
     }
-    recent.push({ ms: moment.ms, midi: best, level: moment.level });
+    // A line that has begun in the wrong octave would stay there to the end of the breath. It
+    // leaves as soon as staying has cost more than a leap: then the whole line would leap too.
+    if (best && fittest && Math.abs(best.midi - fittest.midi) > CLOSE) {
+      this.owed += costOf(best) - costOf(fittest);
+      if (this.owed > LEAP) best = fittest;
+    } else this.owed = 0;
+    recent.push({ ms: moment.ms, midi: best?.midi ?? null, level: moment.level });
     if (recent.length > TOGETHER) recent.shift();
     if (recent.length < TOGETHER) return null;
     const { ms, midi, level } = recent[TOGETHER >> 1]!;
@@ -64,9 +77,8 @@ export class LiveLine {
 
 /** What it costs to begin or end a sound. */
 const TURN = 0.35;
-/** What a move costs, for each semitone and up to a limit. */
+/** What a move costs for each semitone, until it costs as much as a leap. */
 const MOVE = 0.35;
-const LEAP = 1.6;
 
 /**
  * The whole line at once: of all ways through the moments, the cheapest one.

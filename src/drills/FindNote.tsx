@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { feedbackSound } from '../audio/engine';
 import { learner } from '../app/state';
-import { midiToSpelled, noteName, type Clef } from '../engine/music/notes';
+import { noteName, type Clef, type SpelledNote } from '../engine/music/notes';
 import { pitchToAbc } from '../engine/score/abc';
 import { gradeAnswer } from '../engine/session/grade';
 import { notes } from '../input/hub';
@@ -20,7 +20,9 @@ export function keysAround(midi: number): { low: number; high: number } {
 export function FindNote({ def, fresh, onDone }: DrillProps) {
   const clef = def.params.clef as Clef;
   const midi = def.params.midi as number;
-  const note = midiToSpelled(midi);
+  const note = def.params.note as SpelledNote;
+  const name = noteName(note);
+  const nameOf = (key: number) => noteName(key, { flats: note.alter < 0 });
   const range = keysAround(midi);
   const [phase, setPhase] = useState<'teach' | 'ask' | 'done'>(fresh ? 'teach' : 'ask');
   const [played, setPlayed] = useState<number | null>(null);
@@ -42,8 +44,8 @@ export function FindNote({ def, fresh, onDone }: DrillProps) {
           correct: right,
           grade: gradeAnswer(right, ms, learner().medianMs('find-note')),
           ms,
-          expected: noteName(midi),
-          got: noteName(event.midi),
+          expected: name,
+          got: nameOf(event.midi),
           source: event.source,
           ...(event.cents !== undefined ? { cents: Math.round(event.cents) } : {}),
         };
@@ -64,7 +66,7 @@ export function FindNote({ def, fresh, onDone }: DrillProps) {
       {phase === 'teach' ? (
         <>
           <p class="prompt" data-testid="teach">
-            New: this is <strong>{noteName(midi)}</strong>, and here is its key.
+            New: this is <strong>{name}</strong>, and here is its key.
           </p>
           <Keyboard low={range.low} high={range.high} marked={[midi]} labels computerKeys={false} />
           <button
@@ -94,11 +96,11 @@ export function FindNote({ def, fresh, onDone }: DrillProps) {
       {phase === 'done' && result.current && (
         <Outcome result={result.current} onNext={() => onDone(result.current!)}>
           {result.current.correct ? (
-            <>Yes: {noteName(midi)}.</>
+            <>Yes: {name}.</>
           ) : (
             <>
-              The note is <strong>{noteName(midi)}</strong>, the key with the dot. You played{' '}
-              {noteName(played ?? 0)}, the key with the cross.
+              The note is <strong>{name}</strong>, the key with the dot. You played{' '}
+              {nameOf(played ?? 0)}, the key with the cross.
             </>
           )}
         </Outcome>

@@ -7,6 +7,7 @@
 
 import { rhythmAbc } from '../../content/rhythms';
 import type { Chord } from '../music/chords';
+import { noteName } from '../music/notes';
 import { rules } from '../rules';
 import { chordAt, parseScore, type Score, type ScoreBar } from '../score/score';
 
@@ -19,6 +20,8 @@ export interface Onset {
   beats: number;
   /** The pitch to play, or null when only the rhythm is asked for. */
   midi: number | null;
+  /** What that note is called in the tune, such as "B♭4". */
+  name?: string;
   /** Written bar number, and where the note starts in the tune's text (for marking the notation). */
   bar: number;
   startChar: number;
@@ -44,6 +47,8 @@ export interface Timeline {
   /** Length of the passage in beats, from its first bar line to its last. */
   beats: number;
   lengthMs: number;
+  /** Whether it stands in a key with flats, so that keys are named by them. */
+  hasFlats?: boolean;
   onsets: Onset[];
   /** Where the chord changes, when the passage has chord symbols. A chord that simply carries on is not listed again. */
   chords: ChordSpot[];
@@ -115,6 +120,7 @@ export function passageTimeline(
       beat: toBeats(n.startTick),
       beats: n.durTicks / score.beatTicks,
       midi: pitched ? Math.round(n.midi) : null,
+      ...(pitched ? { name: noteName(n.spelled) } : {}),
       bar: n.bar,
       startChar: n.startChar,
       previousBeats: follows ? before.durTicks / score.beatTicks : 0,
@@ -149,6 +155,7 @@ export function passageTimeline(
     countInBeats: beatsPerBar * rules().countInBars,
     beats,
     lengthMs: beats * per,
+    hasFlats: score.signature < 0,
     onsets,
     chords,
   };

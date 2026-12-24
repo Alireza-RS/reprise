@@ -8,7 +8,7 @@ import type ReprisePlugin from './main';
 export const VIEW_TYPE = 'reprise';
 
 /** Screens that start something by themselves. Obsidian puts old tabs back when it starts; these are not put back. */
-const NOT_REOPENED = ['session', 'practise', 'listen', 'time'];
+const NOT_REOPENED = ['session', 'look', 'practise', 'listen', 'time'];
 
 export class RepriseView extends ItemView {
   /** Lets Obsidian's back and forward buttons, and a phone's back gesture, move through the app's screens. */

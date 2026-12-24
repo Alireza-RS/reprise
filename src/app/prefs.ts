@@ -59,6 +59,8 @@ export interface Prefs {
   recall: number;
   /** The most days between two reviews of the same thing. */
   longestWait: number;
+  /** Fit the waits to how fast this learner forgets, once there is enough of a record. */
+  fitWaits: boolean;
   /** The hour at which a new practice day starts. */
   dayStarts: number;
   /** An answer at least this quick is never called slow, in seconds. */
@@ -174,6 +176,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
 
   recall: 97,
   longestWait: 365,
+  fitWaits: true,
   dayStarts: 4,
   quickSeconds: 2.5,
   slips: 15,

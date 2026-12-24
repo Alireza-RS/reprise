@@ -8,11 +8,12 @@
 import { LESSONS, lessonById } from '../../content/lessons';
 import { nextPart, type LessonPart } from '../../content/lessons/parts';
 import { RHYTHM_SETS } from '../../content/rhythms';
-import { noteName, spelledToMidi, type Clef } from '../music/notes';
+import { noteName, spelledToMidi } from '../music/notes';
 import { chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
-import { TICKS_PER_QUARTER, type ScoreNote } from '../score/score';
+import type { ScoreNote } from '../score/score';
 import type { Song } from '../songs/library';
 import type { BktParams } from './bkt';
+import { noteSkillId, readNoteSkill } from './noteskill';
 import type { Area, InputNeed, SkillDef } from './types';
 
 interface FixedSkill {
@@ -194,6 +195,13 @@ const EAR_SKILLS: FixedSkill[] = [
   },
 ];
 
+/** A passage of a song, but only some of its bars. */
+export function partOf(def: SkillDef, [fromBar, toBar]: readonly [number, number]): SkillDef {
+  const short = chunkLabel({ fromBar, toBar });
+  const title = def.title.replace(def.short, short);
+  return { ...def, short, title, params: { ...def.params, fromBar, toBar } };
+}
+
 export const GUITAR_CHORDS = ['Em', 'Am', 'E', 'A', 'D', 'Dm', 'G', 'C'] as const;
 export const GUITAR_CHANGES: readonly [string, string][] = [
   ['Em', 'Am'],
@@ -308,7 +316,7 @@ function fixedSkills(): SkillDef[] {
     LESSONS.map((l) => ({
       id: `theory.${l.id}`,
       title: l.title,
-      short: l.title,
+      short: l.short,
       drill: 'why',
       params: { lesson: l.id },
       prereqs: l.builds.map((b) => `theory.${b}`),
@@ -324,7 +332,7 @@ function fixedSkills(): SkillDef[] {
     RHYTHM_SETS.map((r) => ({
       id: `rhythm.${r.id}`,
       title: r.title,
-      short: r.title,
+      short: r.short,
       drill: 'tap-rhythm',
       params: { set: r.id },
       prereqs: r.builds,
@@ -359,12 +367,21 @@ export interface SongStep {
 export interface SongPath {
   songId: string;
   steps: SongStep[];
-  /** The whole song from memory: the month-later milestone. */
+  /** The whole song in time, without stopping: what all its parts are for. */
+  through: string;
+  /** The whole song cold, with the app waiting for each note: the month-later milestone. */
   whole: string;
 }
 
-function writtenMidi(note: ScoreNote): number {
-  return spelledToMidi(note.spelled);
+/** The skill of finding a note of a song on the instrument it is written for. */
+export function findingSkill(
+  { instrument }: Pick<Song, 'instrument'>,
+  { midi, clef, spelled }: Pick<ScoreNote, 'midi' | 'clef' | 'spelled'>,
+): string {
+  const key = Math.round(midi);
+  return instrument === 'guitar'
+    ? `guitar.note.${key}`
+    : noteSkillId('keys', clef, key, spelled.letter);
 }
 
 /** Which rhythm skills a stretch of melody leans on, judged from its note lengths. */
@@ -384,7 +401,6 @@ export function rhythmNeeds(
     if (n.tiedChars.length > 0) needs.add('rhythm.tie');
   }
   if (meterNum === 3) needs.add('rhythm.waltz');
-  void TICKS_PER_QUARTER;
   return [...needs];
 }
 
@@ -430,7 +446,7 @@ export class Catalog {
     const song = this.songs.get(songId);
     if (!song) return null;
     const byId = new Map(song.plan.chunks.map((c) => [c.id, c]));
-    const seen = new Set<number>();
+    const seen = new Set<string>();
     const guitar = song.instrument === 'guitar';
     const twoStaves = song.score.voices.length > 1;
     const steps: SongStep[] = [];
@@ -439,14 +455,13 @@ export class Catalog {
       const notes = song.score.melody.filter((n) => n.bar >= chunk.fromBar && n.bar <= chunk.toBar);
       const newNotes: SongStep['newNotes'] = [];
       for (const n of notes) {
-        const midi = Math.round(n.midi);
-        if (seen.has(midi)) continue;
-        seen.add(midi);
-        newNotes.push({
-          read: `reading.${n.clef}.${writtenMidi(n)}`,
-          find: guitar ? `guitar.note.${midi}` : `keys.${n.clef}.${midi}`,
-          midi,
-        });
+        const find = findingSkill(song, n);
+        if (seen.has(find)) continue;
+        seen.add(find);
+        // A guitar sounds an octave lower than its notes are written.
+        const written = Math.round(spelledToMidi(n.spelled));
+        const read = noteSkillId('reading', n.clef, written, n.spelled.letter);
+        newNotes.push({ read, find, midi: Math.round(n.midi) });
       }
       const hasChords =
         !guitar &&
@@ -462,7 +477,12 @@ export class Catalog {
         hands: twoStaves ? `song.${songId}.hands.${chunkId}` : null,
       });
     }
-    const path: SongPath = { songId, steps, whole: `song.${songId}.whole` };
+    const path: SongPath = {
+      songId,
+      steps,
+      through: `song.${songId}.through`,
+      whole: `song.${songId}.whole`,
+    };
     this.paths.set(songId, path);
     return path;
   }
@@ -477,20 +497,20 @@ export class Catalog {
   }
 
   private derive(id: string): SkillDef | null {
-    const note = /^(reading|keys)\.(treble|bass)\.(\d+)$/.exec(id);
-    if (note) {
-      const clef = note[2] as Clef;
-      const midi = Number(note[3]);
+    const single = readNoteSkill(id);
+    if (single) {
+      const { kind, clef, midi, note } = single;
       if (midi < 21 || midi > 108) return null;
-      const name = noteName(midi);
-      if (note[1] === 'reading') {
+      const name = noteName(note);
+      const params = { clef, midi, note };
+      if (kind === 'reading') {
         return {
           id,
           area: 'reading',
           title: `Read ${name} on the ${clef} staff`,
           short: name,
           drill: 'name-note',
-          params: { clef, midi },
+          params,
           prereqs: [],
           why: 'staff',
           options: 7,
@@ -504,11 +524,35 @@ export class Catalog {
         title: `Find ${name} on the keys`,
         short: name,
         drill: 'find-note',
-        params: { clef, midi },
-        prereqs: [`reading.${clef}.${midi}`],
+        params,
+        prereqs: [noteSkillId('reading', clef, midi, note.letter)],
         why: 'keyboard',
         options: 12,
         seconds: 7,
+        needs: 'note',
+      };
+    }
+    const through = /^song\.([a-z0-9-]+)\.through$/.exec(id);
+    if (through) {
+      const song = this.songs.get(through[1]!);
+      const path = song && this.path(song.id);
+      if (!song || !path) return null;
+      const { score, plan } = song;
+      const root = plan.chunks.find((c) => c.id === plan.rootId)!;
+      const all = path.steps.find((s) => s.chunk.id === root.id) ?? path.steps.at(-1);
+      const beats = (root.toBar - root.fromBar + 1) * score.meter.num;
+      return {
+        id,
+        area: 'song',
+        title: `Play ${song.title} from start to finish without stopping`,
+        short: 'All',
+        drill: 'play-through',
+        params: { songId: song.id, fromBar: root.fromBar, toBar: root.toBar },
+        prereqs: all ? [all.time] : [],
+        why: 'beat',
+        options: 0,
+        // At a tempo that is not yet the song's own.
+        seconds: 15 + Math.round((beats * 60) / (score.tempoBpm * 0.8)),
         needs: 'note',
       };
     }
@@ -550,16 +594,11 @@ export class Catalog {
         toBar: chunk.toBar,
       };
       const children = chunkPrerequisites(song.plan, chunk.id);
-      const guitar = song.instrument === 'guitar';
       const seconds = 8 + Math.round(notes.length * 1.4);
       const base = { id, area: 'song' as const, short: label, params, options: 0 };
       switch (kind) {
         case 'notes': {
-          const pitches = [...new Set(notes.map((n) => Math.round(n.midi)))];
-          const finds = pitches.map((midi) => {
-            const n = notes.find((x) => Math.round(x.midi) === midi)!;
-            return guitar ? `guitar.note.${midi}` : `keys.${n.clef}.${midi}`;
-          });
+          const finds = [...new Set(notes.map((n) => findingSkill(song, n)))];
           return {
             ...base,
             title: `Play ${label} of ${song.title}, note by note`,
@@ -634,6 +673,7 @@ export class Catalog {
           'chords-chunk',
           'hands-chunk',
           'whole-song',
+          'play-through',
           'tap-rhythm',
         ].includes(def.drill)
       : false;
@@ -648,6 +688,10 @@ export class Catalog {
   dependents(id: string): string[] {
     this.onFixed ??= upsideDown([...this.fixed.values()]);
     const out = [...(this.onFixed.get(id) ?? [])];
+    // A note that can be read is there to be found on the keys.
+    const single = readNoteSkill(id);
+    if (single?.kind === 'reading')
+      out.push(noteSkillId('keys', single.clef, single.midi, single.note.letter));
     // Nothing but a song's own parts rests on a part of it.
     const own = /^song\.([^.]+)\./.exec(id)?.[1];
     for (const songId of own ? [own] : this.songs.keys())
@@ -663,6 +707,7 @@ export class Catalog {
     const ids = path
       ? [
           ...path.steps.flatMap((s) => [s.notes, s.time, s.sing, s.chords, s.hands]),
+          path.through,
           path.whole,
         ].filter((id) => id !== null)
       : [];

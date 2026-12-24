@@ -3,6 +3,8 @@ import {
   areaProgress,
   freshness,
   ladder,
+  milestoneOf,
+  milestonesDue,
   RUNGS,
   songProgress,
   weeksBack,
@@ -173,11 +175,10 @@ describe('how fresh something is', () => {
       tried(C, true, at(1)),
       tried(C, true, at(3)),
     ]);
-    const state = learner.get(C)!;
     // Due on day 7, at any hour of it: the wait is four whole days.
     const wait = 4 * DAY;
     expect(learner.dueDay(C)).toBe(learnerDay(new Date(at(3) + wait)));
-    const after = (ms: number) => freshness(state, new Date(at(3) + ms));
+    const after = (ms: number) => freshness(learner, C, new Date(at(3) + ms));
     expect(after(0)).toBe(1);
     expect(after(wait / 2)).toBeCloseTo(0.75, 6);
     expect(after(wait)).toBeCloseTo(0.5, 6);
@@ -187,15 +188,15 @@ describe('how fresh something is', () => {
 
   it('gives something new its first night: it is not half gone within the hour', () => {
     const learner = learnerOf([tried(C, true, at(0))]);
-    expect(freshness(learner.get(C)!, new Date(at(0, 1)))).toBeGreaterThan(0.97);
-    expect(freshness(learner.get(C)!, new Date(at(1)))).toBeCloseTo(0.5, 1);
+    expect(freshness(learner, C, new Date(at(0, 1)))).toBeGreaterThan(0.97);
+    expect(freshness(learner, C, new Date(at(1)))).toBeCloseTo(0.5, 1);
   });
 
   it('is empty after a miss, and full again when it is played right later the same day', () => {
     const missed = [tried(C, true, at(0)), tried(C, false, at(1))];
-    expect(freshness(learnerOf(missed).get(C)!, new Date(at(1)))).toBe(0);
+    expect(freshness(learnerOf(missed), C, new Date(at(1)))).toBe(0);
     const right = learnerOf([...missed, tried(C, true, at(1, 2), { practice: true })]);
-    expect(freshness(right.get(C)!, new Date(at(1, 2)))).toBe(1);
+    expect(freshness(right, C, new Date(at(1, 2)))).toBe(1);
   });
 });
 
@@ -214,7 +215,6 @@ describe('how a song is doing', () => {
       time: 0,
       fresh: null,
       next: 'bars 1 to 2',
-      learnedAt: null,
     });
     expect(songProgress(learnerOf([]), catalog, 'no-such-song', new Date(T0))).toBeNull();
   });
@@ -251,12 +251,74 @@ describe('how a song is doing', () => {
     expect(held.fresh).toBe(1);
     expect(held.notes).toBe(2);
   });
+});
 
-  it('knows when the whole of it could first be played', () => {
-    const whole = part(catalog.song(song)!.plan.rootId).notes;
-    const got = songProgress(learnerOf(learn(whole, 0)), catalog, song, new Date(at(3)))!;
-    expect(got.learnedAt).toBeGreaterThanOrEqual(at(0));
-    expect(got.learnedAt).toBeLessThanOrEqual(at(2));
+describe('a month after a song was learned', () => {
+  const song = 'stepping-stones';
+  const path = catalog.path(song)!;
+  const whole = path.steps.find((s) => s.chunk.id === catalog.song(song)!.plan.rootId)!;
+  /** Right on three days: from the second on it counts as known. */
+  const learned = [0, 1, 2].map((day) => tried(whole.notes, true, at(day)));
+  const cold = (day: number, correct = true) => tried(path.whole, correct, at(day));
+  const sung = (day: number, correct = true) => tried(whole.sing!, correct, at(day));
+  const due = (events: EventRecord[], day: number) =>
+    milestonesDue(learnerOf(events), catalog, new Date(at(day))).map((m) => m.songId);
+
+  it('has no day while the song is not learned', () => {
+    expect(milestoneOf(learnerOf([]), catalog, song)).toBeNull();
+    expect(milestoneOf(learnerOf(learned), catalog, 'no-such-song')).toBeNull();
+    // A part of it is not the song.
+    const part = learnerOf([0, 1, 2].map((day) => tried(path.steps[0]!.notes, true, at(day))));
+    expect(milestoneOf(part, catalog, song)).toBeNull();
+  });
+
+  it('falls thirty days after the whole of it could first be played', () => {
+    const {
+      learnedAt,
+      dueAt,
+      played,
+      sung: sang,
+    } = milestoneOf(learnerOf(learned), catalog, song)!;
+    expect(learnedAt).toBe(learnerOf(learned).get(whole.notes)!.knownAt);
+    expect(learnedAt).toBeGreaterThanOrEqual(at(0));
+    expect(learnedAt).toBeLessThanOrEqual(at(2));
+    expect(dueAt - learnedAt).toBe(30 * DAY);
+    expect([played, sang]).toEqual([null, null]);
+    const wait = (dueAt - T0) / DAY;
+    expect(due(learned, wait - 0.01)).toEqual([]);
+    expect(due(learned, wait)).toEqual([song]);
+    // It waits as long as it takes.
+    expect(due(learned, 300)).toEqual([song]);
+  });
+
+  it('is two halves: played, and for a week longer to be sung', () => {
+    // Playing it through before the day is practice, and settles nothing.
+    expect(due([...learned, cold(20)], 40)).toEqual([song]);
+    const played = [...learned, cold(40)];
+    expect(milestoneOf(learnerOf(played), catalog, song)).toMatchObject({
+      played: { at: at(40), right: true },
+      sung: null,
+    });
+    expect(due(played, 41)).toEqual([song]);
+    expect(due(played, 46.9)).toEqual([song]);
+    expect(due(played, 47)).toEqual([]);
+    expect(due([...played, sung(42)], 43)).toEqual([]);
+    // Sung first, the playing is still to come.
+    expect(due([...learned, sung(41)], 42)).toEqual([song]);
+    // How it went is kept, and going wrong counts as having tried.
+    const missed = milestoneOf(learnerOf([...learned, cold(40, false)]), catalog, song)!;
+    expect(missed.played).toEqual({ at: at(40), right: false });
+  });
+
+  it('does not ask anybody to sing what is written for the guitar', () => {
+    const guitar = catalog.path('open-strings')!;
+    const root = guitar.steps.find(
+      (s) => s.chunk.id === catalog.song('open-strings')!.plan.rootId,
+    )!;
+    const events = [0, 1, 2].map((day) => tried(root.notes, true, at(day)));
+    expect(milestoneOf(learnerOf(events), catalog, 'open-strings')!.sing).toBeNull();
+    events.push(tried(guitar.whole, true, at(40)));
+    expect(due(events, 40.1)).toEqual([]);
   });
 });
 
@@ -293,6 +355,21 @@ describe('what has stuck', () => {
     }
     // The waits grow, which is what the ladder is there to show.
     expect(waits).toEqual([1, 2, 4, 7, 13, 22]);
+    // And each rung is called what its waits are.
+    const called = (wait: number) => RUNGS.find(({ most }) => wait <= most)!.words;
+    const says: [from: number, to: number, words: string][] = [
+      [1, 1, 'the next day'],
+      [2, 3, '2 or 3 days'],
+      [4, 7, 'up to a week'],
+      [8, 14, 'up to two weeks'],
+      [15, 31, 'up to a month'],
+      [32, 92, 'up to three months'],
+      [93, 400, 'longer still'],
+    ];
+    for (const [from, to, words] of says) {
+      expect(called(from)).toBe(words);
+      expect(called(to)).toBe(words);
+    }
     // Something only touched inside another drill has no review yet, so it stands on no rung.
     expect(ladder(learnerOf([tried(D, true, at(0), { practice: true })]))).toEqual(
       RUNGS.map(() => 0),

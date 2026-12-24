@@ -112,6 +112,7 @@ describe('what a try comes to', () => {
       total: 4,
       level: 100,
       cents: 0,
+      seen: [],
     });
     expect(tried(right, { bpm: 80 })).toMatchObject({ correct: true, grade: 2, level: 80 });
     expect(tried({ ...right, moved: -3 })).toMatchObject({ correct: true, grade: 2 });

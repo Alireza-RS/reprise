@@ -1716,6 +1716,18 @@ td {
   stroke: var(--ink);
   stroke-width: 2;
 }
+.f-cross {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.f-cross.strong {
+  stroke-width: 2.6;
+}
+.f-gone {
+  opacity: 0.18;
+}
 .bar-rows {
   display: grid;
   gap: 0.5rem;

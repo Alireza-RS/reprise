@@ -31,7 +31,14 @@ export function DrillHost(props: {
   useLayoutEffect(scrollToTop, []);
   void catalog.value;
   return (
-    <section data-testid="drill" data-skill={def.id} data-drill={def.drill}>
+    <section
+      data-testid="drill"
+      data-skill={def.id}
+      data-drill={def.drill}
+      {...(def.params.fromBar !== undefined
+        ? { 'data-bars': `${String(def.params.fromBar)}-${String(def.params.toBar)}` }
+        : {})}
+    >
       <div class="drill-top">
         <span class="small muted">
           {[props.label, titled ? def.title : undefined].filter(Boolean).join(': ')}

@@ -5,6 +5,7 @@ import { nextSession } from '../app/plan';
 import { go, href } from '../app/router';
 import { catalog, learner, now, songs } from '../app/state';
 import { resumeFolder, vaultStatus } from '../app/vault';
+import { milestonesDue, type Milestone } from '../engine/progress';
 import { Logo } from '../ui/Logo';
 import { Gear } from '../ui/Gear';
 import { SchemeButton } from '../ui/SchemeButton';
@@ -25,21 +26,26 @@ import { ALL_PLACES } from './Roadmap';
 import { DeviceSettingsOffer, FolderOnHome, useFolderActions } from './RecordFolder';
 import { isBuilt } from './registry';
 
-const MONTH_MS = 30 * 86_400_000;
-
-/** Songs whose month-later play-through has come due and has not been tried since. */
-export function milestonesDue(): { songId: string; title: string }[] {
-  const model = learner();
-  const out: { songId: string; title: string }[] = [];
-  for (const song of catalog.value.allSongs()) {
-    const root = model.get(`song.${song.id}.notes.${song.plan.rootId}`);
-    if (!root?.knownAt) continue;
-    const dueAt = root.knownAt + MONTH_MS;
-    const tried = model.get(`song.${song.id}.whole`);
-    if (now().getTime() >= dueAt && (!tried || tried.lastAt < dueAt))
-      out.push({ songId: song.id, title: song.title });
-  }
-  return out;
+/** A song that was learned a month ago: two things show whether it stayed. */
+function MilestoneNote({ milestone }: { milestone: Milestone }) {
+  const { title, play, sing, played, sung } = milestone;
+  return (
+    <p class="note-box" data-testid="milestone">
+      It is a month since you learned “{title}”. To see what stayed, sit down with no warm-up and{' '}
+      <a href={href(`practise/${play}`)}>play it through</a>
+      {played && ' ✓'}
+      {sing && (
+        <>
+          , and then{' '}
+          <a href={href(`practise/${sing}`)} data-testid="milestone-sing">
+            sing it
+          </a>
+          {sung && ' ✓'}
+        </>
+      )}
+      .
+    </p>
+  );
 }
 
 /** The card a sheet belongs to: the way back into the board once it is closed. */
@@ -58,7 +64,7 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
   const plan = nextSession();
   const first = model.skills.size === 0;
   const held = model.heldDays();
-  const milestones = milestonesDue();
+  const milestones = milestonesDue(model, catalog.value, now());
   const [installer, setInstaller] = useState<{ prompt: () => void } | null>(null);
   const board = useRef<HTMLElement>(null);
   const opened = useRef(sheet);
@@ -120,12 +126,8 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
             <SchemeButton />
           </nav>
         </header>
-        {milestones.map((m) => (
-          <p class="note-box" data-testid="milestone">
-            It is a month since you learned “{m.title}”.{' '}
-            <a href={href(`practise/song.${m.songId}.whole`)}>Play it through cold</a> to see what
-            stayed.
-          </p>
+        {milestones.map((milestone) => (
+          <MilestoneNote key={milestone.songId} milestone={milestone} />
         ))}
         {unsaved && folder}
         <div class="board-grid">

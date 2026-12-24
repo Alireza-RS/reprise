@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { playSequence, type Sequence } from '../audio/engine';
+import { dayPhrase } from '../app/format';
 import { goBackTo, href } from '../app/router';
 import {
   catalog,
@@ -12,7 +13,7 @@ import {
   savePrefs,
 } from '../app/state';
 import { hasDrill } from '../drills/registry';
-import { songProgress } from '../engine/progress';
+import { milestoneOf, songProgress, type MilestoneTry } from '../engine/progress';
 import { chunkLabel } from '../engine/score/chunks';
 import { excerpt, wholeTune } from '../engine/score/excerpt';
 import { performAllNotes, ticksToSeconds } from '../engine/score/score';
@@ -22,6 +23,7 @@ import { Notation } from '../ui/Notation';
 import { Gauge } from './board/parts';
 import { PageTop } from '../ui/PageTop';
 import { Terms } from '../ui/Terms';
+import { Quest } from './skills/Quest';
 
 /** A longer piece shows as many bars at first, and as many parts beyond those that have been begun. */
 const SOME_BARS = 16;
@@ -33,6 +35,54 @@ function Status(props: { skill: string }) {
   if (!state) return <span class="pill">new</span>;
   if (state.pKnow >= KNOWN_THRESHOLD) return <span class="pill good">known</span>;
   return <span class="pill warn">learning</span>;
+}
+
+/** "3 February 2027". */
+const dateOf = (ms: number) =>
+  new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** How one half of the test a month later went. */
+function Went(props: { what: string; went: MilestoneTry }) {
+  return (
+    <p data-testid={`milestone-${props.what}`} data-right={props.went.right ? 'yes' : 'no'}>
+      {props.went.right ? '✓' : '✗'} {props.what} on {dateOf(props.went.at)}:{' '}
+      {props.went.right
+        ? 'it was still there.'
+        : 'some of it had slipped. The sessions bring those parts back.'}
+    </p>
+  );
+}
+
+/** The day, a month after a song was learned, on which it is played cold, and sung. */
+function MonthLater({ songId }: { songId: string }) {
+  const song = catalog.value.song(songId)!;
+  const path = catalog.value.path(songId)!;
+  const milestone = milestoneOf(learner(), catalog.value, songId);
+  const canSing = song.instrument !== 'guitar';
+  return (
+    <section class="card" data-testid="milestone-card">
+      <h2>A month later</h2>
+      {milestone ? (
+        <p>
+          You could play every part of this song on {dayPhrase(milestone.learnedAt)}. The real test
+          is whether it is still there a month on, with no warm-up: that falls on{' '}
+          <strong>{dateOf(milestone.dueAt)}</strong>. You sit down cold and play the tune from the
+          page{canSing ? ', and then you sing it' : ''}. It holds nothing back in the meantime.
+        </p>
+      ) : (
+        <p>
+          Once you can play the whole song note by note, the app sets a date one month later. On
+          that day you sit down cold and play it from the page
+          {canSing ? ', and then you sing it' : ''}. It holds nothing back in the meantime.
+        </p>
+      )}
+      {milestone?.played && <Went what="Played" went={milestone.played} />}
+      {milestone?.sung && <Went what="Sung" went={milestone.sung} />}
+      <a class="button" href={href(`practise/${path.whole}`)} data-testid="play-whole">
+        Play it cold now
+      </a>
+    </section>
+  );
 }
 
 /** One song: the notation, playback, and each part to practise. Nothing here is locked. */
@@ -77,8 +127,6 @@ export function SongScreen(props: { songId: string }) {
   // (A button for two or three more would be longer than they are.)
   const listed =
     showsParts || path.steps.length <= some + 3 ? path.steps : path.steps.slice(0, some);
-  const root = model.get(`song.${song.id}.notes.${song.plan.rootId}`);
-  const milestone = root?.knownAt ? new Date(root.knownAt + 30 * 86_400_000) : null;
 
   const play = () => {
     player.current?.stop();
@@ -175,8 +223,16 @@ export function SongScreen(props: { songId: string }) {
         </div>
       </div>
 
-      <section class="card" data-testid="song-stands">
-        <h2>How it stands</h2>
+      <Quest
+        songId={song.id}
+        foot={
+          <p class="small muted">
+            What you have learned of it is fresh just after you have played it, half gone when it is
+            time to bring it back, and empty when it has waited twice as long as it should. Playing
+            it fills it up again, and each time it then empties more slowly.
+          </p>
+        }
+      >
         <div class="gauges">
           <Gauge name="Note by note" says={`${notes} of ${parts} parts`} share={notes / parts} />
           <Gauge name="In time" says={`${time} of ${parts} parts`} share={time / parts} />
@@ -186,12 +242,7 @@ export function SongScreen(props: { songId: string }) {
             share={fresh ?? 0}
           />
         </div>
-        <p class="small muted">
-          What you have learned of it is fresh just after you have played it, half gone when it is
-          time to bring it back, and empty when it has waited twice as long as it should. Playing it
-          fills it up again, and each time it then empties more slowly.
-        </p>
-      </section>
+      </Quest>
 
       <section class="card">
         <h2>Practise a part</h2>
@@ -261,35 +312,7 @@ export function SongScreen(props: { songId: string }) {
         )}
       </section>
 
-      <section class="card" data-testid="milestone-card">
-        <h2>The month-later play-through</h2>
-        {milestone ? (
-          <p>
-            You could play every part of this song on{' '}
-            {new Date(root!.knownAt!).toLocaleDateString(undefined, {
-              day: 'numeric',
-              month: 'long',
-            })}
-            . The real test is whether it is still there a month on, with no warm-up: that falls on{' '}
-            <strong>
-              {milestone.toLocaleDateString(undefined, {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </strong>
-            . It holds nothing back in the meantime.
-          </p>
-        ) : (
-          <p>
-            Once you can play the whole song note by note, the app sets a date one month later to
-            play it through cold. It holds nothing back in the meantime.
-          </p>
-        )}
-        <a class="button" href={href(`practise/song.${song.id}.whole`)} data-testid="play-whole">
-          Play it through now
-        </a>
-      </section>
+      <MonthLater songId={song.id} />
 
       {song.origin === 'mine' && (
         <section class="card">

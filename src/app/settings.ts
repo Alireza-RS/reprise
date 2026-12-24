@@ -3,6 +3,7 @@
 // here, so a new setting is an entry in this list, a starting value in prefs.ts
 // and the line of code somewhere in the app that works by it.
 
+import { ENOUGH } from '../engine/schedule/pace';
 import { AREAS, type Area } from '../engine/skills/types';
 import { tempoLadder } from '../engine/time/tempo';
 import { asOwnColours } from './colours';
@@ -264,6 +265,13 @@ export const GROUPS: readonly Group[] = [
           unit: 'days',
           phrase: waitPhrase,
         },
+        marks: 'waits',
+      },
+      {
+        key: 'fitWaits',
+        name: 'Fit the waits to your memory',
+        text: `They start out from how fast most people forget. Once you have answered ${ENOUGH} times on a later day, they begin to follow how fast you do.`,
+        control: { kind: 'switch' },
         marks: 'waits',
       },
       {

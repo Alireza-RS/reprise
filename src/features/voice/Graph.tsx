@@ -19,6 +19,8 @@ export interface Bar {
   ms: number;
   lengthMs: number;
   midi: number;
+  /** What it is called, where that depends on the key. */
+  name?: string;
   /** The syllable sung on it. */
   word?: string;
 }
@@ -269,7 +271,8 @@ export function VoiceGraph(props: VoiceGraphProps) {
               const state = done ? done.outcome : i === current ? 'now' : '';
               const left = x(bar.ms);
               const wide = Math.max(2, bar.lengthMs * perMs - 2);
-              const name = noteName(bar.midi, { octave: false });
+              const name = bar.name ?? noteName(bar.midi);
+              const letter = name.replace(/-?\d+$/, '');
               return (
                 <g
                   class={`vg-bar ${state}`}
@@ -277,7 +280,7 @@ export function VoiceGraph(props: VoiceGraphProps) {
                   data-midi={bar.midi}
                   data-outcome={done?.outcome ?? ''}
                 >
-                  <title>{done?.title ?? noteName(bar.midi)}</title>
+                  <title>{done?.title ?? name}</title>
                   <rect
                     x={left}
                     width={wide}
@@ -298,13 +301,13 @@ export function VoiceGraph(props: VoiceGraphProps) {
                       {SIGN[done.outcome]}
                     </text>
                   ) : (
-                    wide > 0.9 * unit * name.length && (
+                    wide > 0.9 * unit * letter.length && (
                       <text
                         class="vg-name"
                         x={left + wide / 2}
                         y={y(bar.midi) - half - 0.25 * unit}
                       >
-                        {name}
+                        {letter}
                       </text>
                     )
                   )}

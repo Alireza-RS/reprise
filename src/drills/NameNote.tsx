@@ -4,16 +4,17 @@ import { listenToKeys } from '../app/host';
 import { learner } from '../app/state';
 import {
   LETTERS,
-  midiToSpelled,
   noteName,
+  staffPlace,
   staffStep,
   type Clef,
   type Letter,
+  type SpelledNote,
 } from '../engine/music/notes';
 import { pitchToAbc } from '../engine/score/abc';
 import { gradeAnswer } from '../engine/session/grade';
 import { Notation } from '../ui/Notation';
-import { Outcome, staffPlace } from './common';
+import { Outcome } from './common';
 import type { DrillProps, DrillResult } from './types';
 
 const ORDER: Letter[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
@@ -22,7 +23,7 @@ const ORDER: Letter[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 export function NameNote({ def, fresh, onDone }: DrillProps) {
   const clef = def.params.clef as Clef;
   const midi = def.params.midi as number;
-  const note = midiToSpelled(midi);
+  const note = def.params.note as SpelledNote;
   const [phase, setPhase] = useState<'teach' | 'ask' | 'done'>(fresh ? 'teach' : 'ask');
   const [picked, setPicked] = useState<Letter | null>(null);
   const started = useRef(performance.now());

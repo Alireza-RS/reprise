@@ -66,6 +66,12 @@ function pitchMoved(pitch: SpelledNote, way: Way): SpelledNote {
   return Math.abs(alter) <= 2 ? { letter, alter, octave } : spellOne(midi, way.to);
 }
 
+/** How a note of a tune in this key is written when the tune is moved so many semitones. */
+export function mover(key: SheetKey, semitones: number): (pitch: SpelledNote) => SpelledNote {
+  const way = wayFrom(key, semitones);
+  return (pitch) => pitchMoved(pitch, way);
+}
+
 const signs = (alter: number) => (alter < 0 ? 'b' : '#').repeat(Math.abs(alter));
 
 /** A chord letter in the new key. What is not a chord, a word above the staff say, stays as it is. */

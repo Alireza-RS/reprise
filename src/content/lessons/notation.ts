@@ -6,6 +6,7 @@ export const NOTATION_LESSONS: Lesson[] = [
   {
     id: 'keyboard',
     title: 'How the keyboard is laid out',
+    short: 'Keyboard',
     gist: 'C is the white key just left of each pair of black keys.',
     opening:
       'Look at the black keys: two, a gap, three, a gap, two, a gap. As if somebody had forgotten a few. If all the steps are equal, why not simply alternate white and black?',
@@ -141,6 +142,7 @@ export const NOTATION_LESSONS: Lesson[] = [
   {
     id: 'staff',
     title: 'How the staff shows pitch',
+    short: 'Staff',
     gist: 'Each line and each space is one letter. The clef says which.',
     opening:
       'Five lines and a dot somewhere on them. A beginner counts up from the bottom. Somebody who reads music just sees the note. What have they learned to see?',

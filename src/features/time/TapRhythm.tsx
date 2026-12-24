@@ -77,6 +77,7 @@ export function TapRhythm({ def, fresh, onDone }: DrillProps) {
       source: judgement.source,
       wrong: judgement.match.wrong,
       total: judgement.match.total,
+      seen: judgement.notes.map((note) => note.kind),
     };
     setFinished({ outcome, result, learned });
     feedbackSound(result.correct);

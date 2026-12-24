@@ -10,6 +10,8 @@ import { awayWords } from './words';
 
 const round = (cents: number, to = 5) => to * Math.round(Math.abs(cents) / to);
 
+const nameOf = ({ midi, name }: Pick<SungTarget, 'midi' | 'name'>) => name ?? noteName(midi);
+
 function words(finding: SungFinding, targets: readonly SungTarget[]): ComponentChildren {
   switch (finding.kind) {
     case 'faint':
@@ -81,9 +83,8 @@ function words(finding: SungFinding, targets: readonly SungTarget[]): ComponentC
             {finding.count === 1 ? 'One jump' : `${finding.count} of ${finding.of} jumps`} came out
             too {finding.cents > 0 ? 'short' : 'wide'}, by about {round(finding.cents)} cents
           </strong>
-          , most of all {noteName(before.midi)} to {noteName(target.midi)}. A step can be felt for.
-          A jump has to be heard in the head before it is sung. Stop before it, imagine the note,
-          then go.
+          , most of all {nameOf(before)} to {nameOf(target)}. A step can be felt for. A jump has to
+          be heard in the head before it is sung. Stop before it, imagine the note, then go.
         </>
       );
     }
@@ -91,8 +92,9 @@ function words(finding: SungFinding, targets: readonly SungTarget[]): ComponentC
       return (
         <>
           <strong>
-            The highest notes, around {noteName(finding.midi)}, stayed about {round(finding.cents)}{' '}
-            cents low, and the others did not.
+            The highest notes, around{' '}
+            {nameOf(targets.find((t) => t.midi === finding.midi) ?? finding)}, stayed about{' '}
+            {round(finding.cents)} cents low, and the others did not.
           </strong>{' '}
           Take a breath before the climb and do not push. If they still will not come, sing it a
           step lower: that is what singers do.

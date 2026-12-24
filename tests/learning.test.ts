@@ -360,37 +360,50 @@ describe('slip or gap', () => {
     l.apply(attempt('reading.treble.64', false, T0 + 9000, { expected: 'E4', got: 'F4' }));
     const d = diagnose('reading.treble.64', l, catalog)!;
     expect(d.kind).toBe('slip');
-    expect(d.probes).toEqual([]);
-    expect(d.message).toContain('slip');
+    expect(d.message).toContain('You have had this right 4 times');
     expect(d.message).toContain('very next letter');
+    expect(d.hint).toContain('very next letter');
   });
 
-  it('calls two misses in a row a gap and probes the weakest prerequisite first', () => {
+  it('calls two misses in a row a gap, however well it was known', () => {
     const l = newLearner();
-    for (let i = 0; i < 4; i += 1)
-      l.apply(attempt('song.stepping-stones.notes.1-2', true, T0 + i * 1000));
-    // The learner knows C and D well, E badly.
-    for (let i = 0; i < 3; i += 1) {
-      l.apply(attempt('keys.treble.60', true, T0 + 100 + i));
-      l.apply(attempt('keys.treble.62', true, T0 + 200 + i));
-    }
-    l.apply(attempt('keys.treble.64', false, T0 + 300));
-    l.apply(attempt('song.stepping-stones.notes.1-2', false, T0 + 10_000));
-    l.apply(attempt('song.stepping-stones.notes.1-2', false, T0 + 11_000));
-    const d = diagnose('song.stepping-stones.notes.1-2', l, catalog)!;
+    for (let i = 0; i < 9; i += 1) l.apply(attempt('reading.treble.64', true, T0 + i * 1000));
+    const missed = () => {
+      l.apply(attempt('reading.treble.64', false, T0 + 60_000, { expected: 'E4', got: 'B4' }));
+      return diagnose('reading.treble.64', l, catalog)!;
+    };
+    expect(missed().kind).toBe('slip');
+    const d = missed();
     expect(d.kind).toBe('gap');
-    expect(d.probes[0]).toBe('keys.treble.64');
-    expect(d.probes).toContain('theory.staff');
+    // With four misses the belief is where it is said to be, and nothing is made of an answer that says nothing.
+    expect(d.message).toContain(`${Math.round(l.pKnow('reading.treble.64') * 100)} percent`);
+    expect(d.hint).toBeNull();
+  });
+
+  it('gives a first miss on something new no name, and says only what the answer shows', () => {
+    const l = newLearner();
+    l.apply(attempt('reading.treble.64', false, T0, { expected: 'E4', got: 'D4' }));
+    const d = diagnose('reading.treble.64', l, catalog)!;
+    expect(d.kind).toBe('hint');
+    expect(d.message).toBe(d.hint);
+    l.apply(attempt('reading.treble.65', false, T0, { expected: 'F4', got: 'B4' }));
+    expect(diagnose('reading.treble.65', l, catalog)).toBeNull();
   });
 
   it('reads what was answered', () => {
     const read = catalog.get('reading.treble.64')!;
-    expect(readMiss(read, 'E4', 'G4').text).toContain('bass clef');
-    expect(readMiss(read, 'E4', 'D4').probeFirst).toBe('theory.staff');
+    expect(readMiss(read, 'E4', 'G4')).toContain('bass clef');
+    expect(readMiss(read, 'E4', 'C4')).toContain('the next line instead of this line');
+    expect(readMiss(read, 'E4', 'D4')).toContain('one line-or-space out');
+    expect(readMiss(read, 'E4', 'E4')).toBeNull();
+    const low = catalog.get('reading.bass.52')!;
+    expect(readMiss(low, 'E3', 'C3')).toContain('treble clef');
     const find = catalog.get('keys.treble.64')!;
-    expect(readMiss(find, 'E4', 'E5').text).toContain('an octave too high');
-    expect(readMiss(find, 'E4', 'F4').text).toContain('right next to');
-    expect(readMiss(find, 'E4', 'A4').text).toBeNull();
+    expect(readMiss(find, 'E4', 'E5')).toContain('an octave too high');
+    expect(readMiss(find, 'E4', 'E2')).toContain('octaves too low');
+    expect(readMiss(find, 'E4', 'F4')).toContain('right next to');
+    expect(readMiss(find, 'E4', 'A4')).toBeNull();
+    expect(readMiss(find, undefined, 'A4')).toBeNull();
   });
 
   it('says nothing after a right answer', () => {
@@ -627,6 +640,49 @@ describe('session planner', () => {
     );
   });
 
+  it('asks again on the next days about a gap that was found, whether it is due or not', () => {
+    const found = (skill: string, t: number, more: object = {}): EventRecord => ({
+      ...attempt(skill, false, t),
+      type: 'gap',
+      data: { day: learnerDay(new Date(t)), skill, root: skill, ...more },
+    });
+    // Held for weeks, so that none of it is due for a long time; then one of them goes wrong.
+    const keys = [60, 62, 64, 65, 67].map((midi) => `keys.treble.${midi}`);
+    const weeks = keys.flatMap((id) =>
+      [0, 1, 3, 7, 14, 27].map((day) => attempt(id, true, T0 + day * DAY)),
+    );
+    const start = T0 + 28 * DAY;
+    const plan = (events: EventRecord[], t: number) => {
+      const l = newLearner().replay([...weeks, ...events].sort((a, b) => a.t - b.t));
+      const input = { learner: l, catalog, minutes: 5, songId: null, can: canNoMic };
+      return planSession({ ...input, now: new Date(t) }).items;
+    };
+    const reviews = (events: EventRecord[], t: number) =>
+      plan(events, t)
+        .filter((i) => i.reason === 'review' || i.reason === 'warmup')
+        .map((i) => i.skill);
+    expect(reviews([], start + DAY)).toEqual([]);
+    const rule = { rule: 'key-right', root: 'theory.keyboard', on: [keys[1]!, keys[2]!] };
+    const gap = found(keys[1]!, start, rule);
+    // The one that was asked longest ago, and it counts: it is no extra try.
+    expect(reviews([gap], start + DAY)).toEqual([keys[1]!]);
+    expect(plan([gap], start + DAY)[0]).toMatchObject({ practice: false, reason: 'review' });
+    const next = attempt(keys[1]!, true, start + DAY);
+    expect(reviews([gap, next], start + DAY + 3_600_000), 'once a day').toEqual([]);
+    expect(reviews([gap, next], start + 2 * DAY)).toEqual([keys[2]!]);
+    const third = attempt(keys[2]!, true, start + 2 * DAY);
+    expect(reviews([gap, next, third], start + 3 * DAY), 'closed').toEqual([]);
+    // On the day it was found it has been asked enough.
+    expect(reviews([gap], start + 3_600_000)).toEqual([]);
+
+    // Never more than two of them, the latest first.
+    const many = keys.map((id, i) => found(id, start + i));
+    expect(reviews(many, start + DAY)).toEqual([keys[4]!, keys[3]!]);
+    // One that rests on a lesson alone is seen on the thing that went wrong.
+    const lesson = found(keys[0]!, start, { root: 'theory.keyboard' });
+    expect(reviews([lesson], start + DAY)).toEqual([keys[0]!]);
+  });
+
   it('finds an easy win to end on', () => {
     const l = newLearner();
     expect(easyWin({ learner: l, catalog, now, can: canNoMic })).toBeNull();
@@ -764,16 +820,5 @@ describe('lessons, in the record and in a session', () => {
     expect(p.reviews).toBe(6);
     const at = p.items.findIndex((i) => i.reason === 'why');
     expect(at).toBeGreaterThanOrEqual(p.reviews);
-  });
-
-  it('a lesson that keeps going wrong is gone over itself, not checked against itself', () => {
-    const l = newLearner();
-    l.apply(attempt('theory.octave', false, T0, { item: 0 }));
-    l.apply(attempt('theory.octave', false, T0 + 1000, { item: 1 }));
-    const d = diagnose('theory.octave', l, catalog)!;
-    expect(d.kind).toBe('gap');
-    expect(d.probes).not.toContain('theory.octave');
-    expect(d.probes).toContain('theory.sound');
-    expect(d.reteach).toBe('octave');
   });
 });

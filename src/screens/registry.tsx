@@ -17,12 +17,14 @@ const CALLED: Record<string, Called> = {
   week: 'This week',
   stuck: 'Memory',
   session: 'Session',
+  look: 'Session',
   setup: 'Set-up check',
   songs: 'Songs',
   song: 'Song',
   practise: 'Practise',
   settings: 'Settings',
   roadmap: 'Roadmap',
+  skills: ['What I know', 'Skill'],
   why: ['Lessons', 'Lesson'],
 };
 

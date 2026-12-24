@@ -303,24 +303,41 @@ test('starting one demonstration stops the one before, and leaving the lesson st
   await installEar(page);
   await page.goto('./#/why/sound');
   await page.getByTestId('show-whole').click();
-  const loud = () => page.evaluate(() => (window as unknown as { __loud: () => number }).__loud());
+  // Both look at every frame that is drawn. The clicks come three times a second, and each is over
+  // sooner than a look now and then would find it. Between two of them it is silent, but not for long.
+  const heard = () =>
+    page.waitForFunction(() => (window as unknown as { __loud: () => number }).__loud() > 0.02);
+  const silent = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          const { __loud: loud } = window as unknown as { __loud: () => number };
+          let since = performance.now();
+          const look = () => {
+            if (loud() >= 0.001) since = performance.now();
+            if (performance.now() - since > 700) done();
+            else requestAnimationFrame(look);
+          };
+          look();
+        }),
+    );
   const held = page.locator('[data-demo=wave]').getByTestId('demo-play');
   const clicks = page.locator('[data-demo=click-train]').getByTestId('demo-play');
   await held.click();
   await expect(held).toHaveText('Stop the tone');
-  await expect.poll(loud).toBeGreaterThan(0.02);
+  await heard();
   // Two and a half seconds of clicks. After them there is silence: the held tone is really gone.
   await clicks.click();
   await expect(held).toHaveText('Sound the tone');
-  await expect.poll(loud).toBeGreaterThan(0.02);
-  await expect.poll(loud).toBeLessThan(0.001);
+  await heard();
+  await silent();
   await clicks.click();
-  await expect.poll(loud).toBeGreaterThan(0.02);
+  await heard();
   await held.click();
   await expect(held).toHaveText('Stop the tone');
   await page.goto('./#/why');
   await expect(page.getByTestId('why-list')).toBeVisible();
-  await expect.poll(loud).toBeLessThan(0.001);
+  await silent();
 });
 
 test('in a session a lesson comes in parts, can be read on or left, and goes on from there next time', async ({

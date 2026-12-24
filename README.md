@@ -10,9 +10,11 @@ files in your own vault, and a web app that installs like a program and works
 offline. There is no server and no account: practice records, imported songs
 and recordings stay with whoever made them.
 
-**Status:** under construction, and published as it grows. Parts that are
-planned and not built yet are marked "Not built yet" on the app's Roadmap
-page. `TESTLOG.md` records what has been tested so far, and how.
+**Status:** version 1 is complete. It takes you through a song from the first
+note to the whole of it: reading, playing, keeping time, singing, and finding out
+what is missing when something keeps going wrong. The next parts are being built,
+and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records
+what has been tested, and how.
 
 The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
 shows the latest build that passed every test, and it may move or be switched
@@ -186,11 +188,10 @@ them. Whether the real ones still answer is looked at once with each run, by
 nothing up when a site is away for a day.
 
 The list under Deployments is tidied after each publish by
-`scripts/tidy-deployments.ts`. Until Version 1 is released the list holds one
-entry, the build that is live. From Version 1 on it holds one entry for each
-released version, plus the build in progress when there is one. The version in
-`package.json` decides which case applies: 1.0.0 or later with nothing after
-the three numbers is a released version, so nothing has to be switched over.
+`scripts/tidy-deployments.ts`. It holds one entry for each released version from
+1.0.0 on, plus the build in progress when there is one. The version in
+`package.json` says which of the two a build is: with nothing after the three
+numbers it is a released version, and with something, as in `1.1.0-dev`, it is not.
 
 ## Songs
 
@@ -295,6 +296,56 @@ The code is in `src/engine/voice/` (hearing a voice, judging a passage, choosing
 key) and `src/features/voice/` (the pages). `tests/helpers/voice.ts` makes the
 voices for the tests.
 
+## When something goes wrong
+
+Asking for the same thing again and again does not teach it. So when something
+keeps going wrong, the app looks for the reason.
+
+- **One wrong answer is taken for a slip.** Everybody makes them. It is asked once
+  more a little later, and nothing else happens.
+- **What was answered says more than that it was wrong.** The app keeps which key
+  was pressed or which letter was named. Bass notes that are all called two letters
+  too low are being read as if they stood in the treble clef. Keys that are always
+  one to the right, flats that are always left out, long notes that are always let
+  go too soon: each of these is one mistake on many notes, and one explanation mends
+  all of them. The app knows thirty-two.
+- **Where there is no pattern, it asks underneath.** To find a written note on the
+  keys you have to read it and to know where its key lies. One or two quick questions
+  about what a thing rests on, the least certain first, show which of them is
+  missing. Six questions are the most it asks.
+- **Then it says what is missing, and why it thinks so.** It shows it in a picture,
+  lets you try it at once, and comes back to it on the next days. A gap is closed
+  when it has held on two later days.
+
+You can also press "Find the gap" yourself, after any miss.
+
+**What I know**, on the first page under "Memory", shows all of it as a map. Every
+field is one thing to learn and is filled as high as the app is sure that you have
+it. The notes lie as they do on the keys, and what a thing rests on lies beneath it.
+Press a field to see every try you made at it, how each of them moved the app's
+opinion, and why the thing works. The map can also be read as a list.
+
+**A song is a mountain on that map.** Its parts lie along the path up, first note by
+note and then in time. The flag at the top goes up when you play all of it without
+stopping. Wrong notes are forgiven there, since nobody who listens to you stops you
+for one. What does not count is a stop of a whole bar. You can try it whenever you
+like: nothing is locked. A month after you have learned a song the app asks you to
+play it cold, and to sing it.
+
+**The waits fit themselves to you.** When something is asked again is worked out by a
+model of forgetting that was fitted to the flashcards of many other people. Once you
+have answered a hundred things on a later day, the app works out from your own
+answers how fast things fade for you, separately for notes, passages and the rest,
+and stretches or shortens the waits. It tells forgetting from slipping by what goes
+wrong on a day on which it had been right already. "What has stuck" says what it has
+come to, and the settings can switch it off.
+
+The code is in `src/engine/skills/` (what is known, the patterns, the search),
+`src/engine/session/sitting.ts` (what a session does after each answer),
+`src/engine/schedule/pace.ts` (the waits), `src/engine/map.ts` and
+`src/screens/skills/` (the map). The words for each pattern are in
+`src/content/gaps/`.
+
 ## The first page
 
 One card for each part of the app that has something to say today. The large
@@ -329,7 +380,7 @@ back leads to the page it was begun from. The rules are in `src/app/router.ts`.
 
 ## The settings
 
-There are forty-seven, in groups: what a session is made of, when things come
+There are forty-eight, in groups: what a session is made of, when things come
 back, how strictly time and pitch are judged, sound, the look, the keys. Each says in a
 sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the

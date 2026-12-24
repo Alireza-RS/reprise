@@ -10,6 +10,7 @@ export const PITCH_LESSONS: Lesson[] = [
   {
     id: 'sound',
     title: 'What pitch is',
+    short: 'Pitch',
     gist: 'A tone is a regular vibration. How fast it repeats is its pitch.',
     opening:
       'Slam a door and you hear a bang. Pluck a string and you hear a note you could sing back. Both are nothing but air being shaken. So what makes one of them a note?',
@@ -165,6 +166,7 @@ export const PITCH_LESSONS: Lesson[] = [
   {
     id: 'octave',
     title: 'Why note names repeat: the octave',
+    short: 'Octave',
     gist: 'Doubling the frequency gives the same note, higher.',
     opening:
       'A child and a man with a deep voice sing the same tune together. The child’s vibrations are about twice as fast, so by the last lesson these are quite different notes. Yet everybody would say that the two are singing the same thing. Why?',
@@ -304,6 +306,7 @@ export const PITCH_LESSONS: Lesson[] = [
   {
     id: 'semitone',
     title: 'Why there are twelve notes',
+    short: '12 notes',
     gist: 'The octave is cut into 12 equal steps called semitones.',
     opening:
       'Between a note and its octave there are endless frequencies, and a violinist can play any of them. A piano offers you exactly twelve, and so does a guitar. Why not ten, which would be easier to count?',
@@ -461,6 +464,7 @@ export const PITCH_LESSONS: Lesson[] = [
   {
     id: 'interval',
     title: 'Intervals: steps and jumps',
+    short: 'Interval',
     gist: 'The distance between two notes, counted in semitones.',
     opening:
       'Hum the start of any tune you know. Now start it from a different note. Every single note has changed, and it is still the tune. So what you had in your memory was never the notes.',
@@ -609,6 +613,7 @@ export const PITCH_LESSONS: Lesson[] = [
   {
     id: 'cents',
     title: 'Measuring pitch in cents',
+    short: 'Cents',
     gist: 'A cent is a hundredth of a semitone. It lets pitch be measured without assuming a scale.',
     opening:
       'One singer is 5 Hz too low on a deep note. Another is 5 Hz too low on a high one. The first sounds badly out of tune, and nobody notices the second. The error is the same number. What is wrong with the number?',

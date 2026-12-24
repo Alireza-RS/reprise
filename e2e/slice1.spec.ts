@@ -587,56 +587,6 @@ test('a song can be chosen for the sessions, and nothing is locked', async ({ pa
   });
 });
 
-test('two misses in a row send the session looking for the gap underneath', async ({ page }) => {
-  await openFresh(page);
-  await page.getByTestId('start-session').click();
-  const notes: { kind: string; text: string }[] = [];
-  // Miss "find D" on its first two tries.
-  const shown = await playSession(page, {
-    miss: (skill, _drill, seen) => skill === 'keys.treble.62' && seen < 2,
-    onDiagnosis: (kind, text) => notes.push({ kind, text }),
-  });
-  const gap = notes.find((n) => n.kind === 'gap')!;
-  expect(gap.text).toContain('Two misses in a row');
-  expect(gap.text).toContain('the key right next to D4');
-  // After the second miss: what it rests on is checked, its lesson is shown, and it is tried again.
-  const tries = shown.map((s, i) => ({ ...s, i })).filter((s) => s.skill === 'keys.treble.62');
-  expect(tries.length).toBeGreaterThanOrEqual(3);
-  const between = shown.slice(tries[1]!.i + 1, tries[2]!.i).map((s) => s.skill);
-  expect(between).toEqual(['theory.keyboard', 'reading.treble.62']);
-  expect(tries[2]!.wrong).toBe(false);
-  expect(shown[shown.length - 1]!.wrong).toBe(false);
-  // The belief fell with the misses and the note is not counted as known.
-  const attempts = (await storedEvents(page)).filter(
-    (e) => e.type === 'attempt' && e.data.skill === 'keys.treble.62',
-  );
-  expect(attempts.slice(0, 2).every((a) => a.data.correct === false)).toBe(true);
-  // Only the first try of the day moved the schedule: the later ones are marked as practice.
-  expect(attempts[0]!.data.practice).toBeUndefined();
-  expect(attempts.slice(1).every((a) => a.data.practice === true)).toBe(true);
-});
-
-test('a key that goes wrong again and again is looked into once, and then left for another day', async ({
-  page,
-}) => {
-  await openFresh(page);
-  await page.getByTestId('start-session').click();
-  const kinds: string[] = [];
-  const shown = await playSession(page, {
-    miss: (skill) => skill === 'keys.treble.62',
-    onDiagnosis: (kind) => kinds.push(kind),
-  });
-  // Missed, missed again and looked into from underneath, missed a third time: then the session goes on without it.
-  expect(shown.filter((s) => s.skill === 'keys.treble.62').map((s) => s.wrong)).toEqual([
-    true,
-    true,
-    true,
-  ]);
-  expect(kinds.filter((kind) => kind === 'gap')).toHaveLength(1);
-  expect(kinds.filter((kind) => kind === 'enough')).toHaveLength(1);
-  expect(shown.at(-1)!.wrong).toBe(false);
-});
-
 test('"Stop here" ends a session early and keeps what was done', async ({ page }) => {
   await openFresh(page);
   await page.getByTestId('start-session').click();

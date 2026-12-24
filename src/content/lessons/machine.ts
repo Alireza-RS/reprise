@@ -7,6 +7,7 @@ export const MACHINE_LESSONS: Lesson[] = [
   {
     id: 'onset',
     title: 'How the app hears a note start',
+    short: 'Starts',
     gist: 'A new note adds energy suddenly. The app looks for those jumps.',
     opening:
       'A microphone gives the app nothing but a list of numbers, tens of thousands a second: where a small membrane was. Nobody has marked where the notes begin. How would you find the places?',
@@ -148,6 +149,7 @@ export const MACHINE_LESSONS: Lesson[] = [
   {
     id: 'key-estimate',
     title: 'How the app guesses a key',
+    short: 'Guess',
     gist: 'It adds up the energy in each of the 12 note names and matches the pattern.',
     opening:
       'Play the app half a minute of a record, and it says “probably E flat major”. It has no ear and no idea of home. What did it do?',
@@ -278,6 +280,7 @@ export const MACHINE_LESSONS: Lesson[] = [
   {
     id: 'model',
     title: 'How the taste model works, and when to believe it',
+    short: 'Taste',
     gist: 'A weighted sum turned into a chance, checked on songs it has not seen.',
     opening:
       'A program looks at your likes and dislikes, finds a rule, and reports that the rule is right for 9 songs out of 10. How impressed should you be?',
@@ -409,8 +412,192 @@ export const MACHINE_LESSONS: Lesson[] = [
     builds: ['brightness'],
   },
   {
+    id: 'gap',
+    title: 'A slip or a gap',
+    short: 'Slips',
+    gist: 'One wrong answer proves little. Two in a row, and what they were, say a lot.',
+    opening:
+      'You press a wrong key. A patient teacher says nothing, once. When it happens again, the teacher stops you, asks one small question, and then explains something you had not known you were missing. What did the second mistake tell them that the first did not?',
+    steps: [
+      {
+        title: 'A wrong answer has two possible stories',
+        guess: {
+          prompt:
+            'You have got a note right twenty times. Now you get it wrong. What is most likely?',
+          options: [
+            'You never really knew it',
+            'You know it, and something slipped',
+            'You have forgotten it',
+          ],
+          answer: 1,
+        },
+        text: [
+          'You know it, and something slipped: the eye was already on the next bar, or the finger brushed the key beside. That is one story. In the other you never quite had it, and what went right until now was help or luck. From outside both look exactly the same: a wrong key.',
+          'But they need opposite things. After a slip, an explanation only gets in the way. Where something is missing, trying again and again only practises the mistake.',
+        ],
+      },
+      {
+        title: 'Count a hundred people',
+        text: [
+          'Suppose the app is 95 percent sure that you know a note. Picture a hundred people of whom it is just as sure: 95 of them know the note, and 5 do not. Now all of them are asked.',
+          'Of the 95 who know it, about one in ten slips, so 9 or 10 of them get it wrong. Of the 5 who do not, about one in four guesses right, so 3 or 4 get it wrong. That makes about 13 wrong answers, and most of them come from people who *know* the note.',
+          'So after one wrong answer the app is less sure than it was, but still fairly sure: about 75 percent. It says that this was probably a slip, and asks again later. That is all.',
+        ],
+        demo: 'belief',
+        hint: 'Every dot is somebody who knows the note, every cross somebody who does not. Let it go wrong, and see who is left of them. Then once more. Then start again, and mix right and wrong as you like.',
+        after: [
+          'Only those are left who would have given the same answer as you. How many of *them* know the note: that is how sure the app is now. A little is added every time, because a try also teaches something.',
+        ],
+      },
+      {
+        title: 'Twice in a row is another matter',
+        guess: {
+          prompt: 'Of a hundred people who know a note, how many get it wrong twice in a row?',
+          options: ['About 20', 'About 10', 'About 1'],
+          answer: 2,
+        },
+        text: [
+          'About one. Ten of them slip, and of those ten, one slips again. Among people who do *not* know it, three in four go wrong, and three in four of those go wrong again: more than half of them.',
+          'So two misses in a row are more than fifty times as likely from somebody who does not know the note. The scales tip, and the app does what the teacher does. After the first miss it does next to nothing, and after the second it begins to look.',
+        ],
+      },
+      {
+        title: 'What was wrong says more than that it was wrong',
+        guess: {
+          prompt: 'In the bass clef somebody reads G as E, A as F, and B as G. What is missing?',
+          options: ['Three notes', 'Care', 'One thing: which clef it is'],
+          answer: 2,
+        },
+        text: [
+          'One thing. All three are two letters too low, and that is exactly what comes out when somebody reads a bass staff as if it were a treble staff. Learning the three notes again would not help. One sentence about the clef puts all of them right.',
+          'Here is the difference in a nutshell. Slips scatter: now too high, now too low, now the neighbour. A wrong idea is *faithful*. It goes wrong the same way every time.',
+          'In the 1970s John Seely Brown and Richard Burton searched the answers of 1,300 school pupils for such ideas. One of those they describe takes the smaller digit from the larger in every column, whichever is on top. Many of the sums come out wrong, and the pupil was careful with each of them.',
+        ],
+      },
+      {
+        title: 'The gap may lie further down',
+        text: [
+          'Playing two bars in time rests on playing them note by note. That rests on finding the keys, and that on reading the notes. When the two bars go wrong, any of these could be the cause, and practising the bars would not cure it.',
+          'So the app goes down and asks about the things underneath, one at a time, the shakiest first, with a question or two for each. What holds is not the cause. The lowest thing that does not hold is.',
+          'If everything underneath holds, what is missing is the step itself: the jump from one key to the next, or the speed. Then the one bar that went wrong is tried by itself.',
+        ],
+      },
+      {
+        title: 'Then it has to hold',
+        text: [
+          'Once something is found, the app explains that one thing and nothing else, and has you try it on a few fresh examples. Right afterwards almost anybody gets them right, so that proves nothing. It is asked again on the next days, and it counts as closed only when it has been right at the first try on two later days.',
+          'And all of it stays a bet. Every answer moves the belief, up or down, for as long as you play. On the map of what you know you can open any field and see which tries brought it to where it is.',
+        ],
+      },
+    ],
+    chain: [
+      'A wrong answer can come from a slip or from a gap, and from outside both look the same.',
+      'Where something is known well, one wrong answer is probably a slip.',
+      'Two in a row are rare for somebody who knows it, and common for somebody who does not.',
+      'Slips scatter. A wrong idea goes wrong the same way every time.',
+      'The cause may lie further down, in something the skill rests on. So the app asks there.',
+      'A gap counts as closed when it has held on two later days.',
+    ],
+    say: {
+      prompt:
+        'A child you help keeps getting the same kind of sum wrong. “Just be more careful,” says somebody. What would you do first, and why?',
+      points: [
+        'One wrong answer can be a slip and says little; the same kind again and again says a lot',
+        'Look at what was answered, and not only at how many were wrong',
+        'Mistakes that all go the same way come from a wrong idea that is followed carefully',
+        'Check what the sum rests on, to find the lowest thing that is missing',
+      ],
+    },
+    questions: [
+      {
+        prompt:
+          'You have known a note for weeks. Today you get it wrong, once. What does the app make of it?',
+        options: [
+          'It was probably a slip, so it asks again later',
+          'You have forgotten it, so it teaches it again',
+          'You never knew it',
+          'One answer says nothing, so nothing changes',
+        ],
+        answer: 0,
+        explain:
+          'Among people who know a note well, the few who slip still outnumber those who never had it.',
+        because: [
+          '',
+          'If you had, the next answers would show it as well.',
+          'Weeks of right answers are hard to explain by guessing.',
+          'It does say something. The app is a little less sure than before.',
+        ],
+      },
+      {
+        prompt:
+          'Somebody who knows a thing misses it one time in ten, somebody who does not, about three times in four. How much more often does the second miss it twice in a row?',
+        options: ['About 7 times as often', 'About 15 times as often', 'About 56 times as often'],
+        answer: 2,
+        explain:
+          'A single miss is 7.5 times as likely for the one who does not know it. Two of them multiply: 7.5 times 7.5 is about 56.',
+        because: ['That is for a single miss.', 'The two misses multiply. They do not add up.', ''],
+      },
+      {
+        prompt:
+          'Somebody plays D for every C, E for every D and F for every E. What is most likely?',
+        options: [
+          'Three notes have to be learned again',
+          'One thing is wrong: the place they count from',
+          'They are nervous',
+          'They need a slower tempo',
+        ],
+        answer: 1,
+        explain:
+          'Every answer is one white key too high. Show them where C lies, and all three are right.',
+        because: [
+          'They would learn each of them from the same wrong place.',
+          '',
+          'Nerves scatter. These all go the same way.',
+          'They would play the same wrong keys, only more calmly.',
+        ],
+      },
+      {
+        prompt:
+          'A bar goes wrong twice. Asked one at a time, every note in it is read and found at once. What is missing?',
+        options: [
+          'Reading the notes',
+          'Getting from one note to the next',
+          'Nothing, it was bad luck twice',
+          'The whole song',
+        ],
+        answer: 1,
+        explain:
+          'What lies underneath holds, so the gap is in the step itself: a jump, a change of fingers, or the speed.',
+        because: [
+          'Each of them was read rightly when it was asked alone.',
+          '',
+          'Twice in a row is rare where a thing is known.',
+          'The bars around it may be fine.',
+        ],
+      },
+    ],
+    limits:
+      'One in ten and one in four are starting values, not measurements of you. The app changes the second with the kind of question: a guess among seven letters is right one time in seven, and a whole passage is hardly ever right by luck. And it can be wrong. Tried on made-up players who know everything and only slip, once in twenty answers, it still named a gap that was not there about once in fifteen sessions. That costs a minute, and the days after put it right.',
+    sources: [
+      {
+        text: 'Corbett and Anderson (1995), Knowledge tracing: Modeling the acquisition of procedural knowledge',
+        doi: '10.1007/BF01099821',
+      },
+      {
+        text: 'Brown and Burton (1978), Diagnostic models for procedural bugs in basic mathematical skills',
+        doi: '10.1207/s15516709cog0202_4',
+      },
+      {
+        text: 'Norman (1981), Categorization of action slips',
+        doi: '10.1037/0033-295X.88.1.1',
+      },
+    ],
+    builds: [],
+  },
+  {
     id: 'spacing',
     title: 'Why the app brings things back',
+    short: 'Spacing',
     gist: 'Recalling something just before it fades is what makes it last.',
     opening:
       'You practise something ten times in a row until it is perfect. Two days later it is gone. You did not practise too little. So what went wrong?',
@@ -550,7 +737,7 @@ export const MACHINE_LESSONS: Lesson[] = [
       },
     ],
     limits:
-      'The day numbers come from a model fitted to the flashcards of about ten thousand users of the program Anki. Flashcards hold facts, and movements may fade at another speed. That is why the app keeps comparing its forecast with what you really remember. Mixing helps in many studies and not in all of them, and for music there are fewer studies than for sport.',
+      'The day numbers come from a model fitted to the flashcards of about ten thousand users of the program Anki. Flashcards hold facts, and movements may fade at another speed. That is why the app compares its forecast with what you really remember. Once you have answered a hundred times on a later day, it begins to shorten the waits if you forget faster than that, and to stretch them if things hold longer. It does so slowly, because there is little to see: at these waits somebody who forgets twice as fast gets only one or two more in a hundred wrong. Mixing helps in many studies and not in all of them, and for music there are fewer studies than for sport.',
     sources: [
       {
         text: 'Murre and Dros (2015), Replication and analysis of Ebbinghaus’ forgetting curve',

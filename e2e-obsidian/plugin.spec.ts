@@ -608,14 +608,17 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
     'listen',
     ...SETTINGS,
     'practise/keys.treble.60',
+    'skills',
+    'skills/keys.treble.60',
+    'look/keys.treble.60',
     'about',
     'why',
     'why/octave',
   ]) {
     await obsidian.show(path);
     await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
-    const over = ['today', 'week', 'stuck'].includes(path);
-    if (over) await expect(page.getByTestId(`sheet-${path}`)).toBeVisible();
+    const over = ['today', 'week', 'stuck', 'skills/keys.treble.60'].includes(path);
+    if (over) await expect(page.locator('[data-testid^="sheet-"][role="dialog"]')).toBeVisible();
     // Scrolled to the end, the last thing on the screen is a finger's width clear of the bar that floats over the bottom.
     const { wide, gap } = await app.evaluate((el, sheet) => {
       const scrolls = sheet ? el.querySelector('.sheet-over')! : el;

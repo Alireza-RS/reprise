@@ -187,7 +187,7 @@ describe('the app’s stylesheet, fitted to a tab', () => {
   });
 
   it('leaves no measure of the page behind in the real stylesheets', () => {
-    const sheets = ['base', 'board', 'songs', 'voice'].map((name) =>
+    const sheets = ['base', 'board', 'songs', 'voice', 'skills'].map((name) =>
       read(`../src/styles/${name}.css`),
     );
     const css = fitToBox(sheets.join('\n')).replace(/\/\*[\s\S]*?\*\//g, '');

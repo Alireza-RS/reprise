@@ -1,0 +1,480 @@
+/* What is missing, and what is known. */
+
+/* A gap that was found: what was asked on the way to it. */
+.asked {
+  list-style: none;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.asked li {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+}
+
+.asked .mark {
+  font-weight: 700;
+  color: var(--good);
+}
+
+.asked [data-verdict='missing'] .mark {
+  color: var(--bad);
+}
+
+.gap-picture {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0;
+}
+
+.gap-staff {
+  width: 17rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.25rem 0.75rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.gap-staff.asked {
+  display: block;
+  border-color: var(--edge);
+}
+
+.gap-way {
+  width: min(100%, 24rem);
+}
+
+.gap-way .notation {
+  text-align: center;
+}
+
+.gap-todo {
+  margin-bottom: 1rem;
+}
+
+/* ---- The map of what is known ---- */
+.map-sea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2.2rem 3rem;
+  margin-top: 1.4rem;
+}
+
+.map-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1.6rem 2rem;
+  margin-top: 1.4rem;
+}
+
+.map-island {
+  min-width: 0;
+}
+
+.map-sea .map-island {
+  max-width: 100%;
+  text-align: center;
+}
+
+.map-island > h2 {
+  margin-bottom: 0.1rem;
+}
+
+.map-island > p {
+  margin-bottom: 0.6rem;
+}
+
+.island {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  overflow: visible;
+}
+
+.island path {
+  stroke-linejoin: round;
+}
+
+.coast path {
+  fill: var(--edge);
+  stroke: var(--edge);
+  stroke-width: 13px;
+}
+
+.land path {
+  fill: var(--soft);
+  stroke: var(--soft);
+  stroke-width: 11px;
+}
+
+/* The coast is a line of one strength, however often its pieces lie over one another. */
+.coast {
+  opacity: 0.55;
+}
+
+.blanks path {
+  fill: none;
+  stroke: var(--line);
+}
+
+.field-ground {
+  fill: var(--card);
+}
+
+/* As full as the app is sure. The dark tones of a dark look need more of themselves to be seen. */
+.field-fill {
+  fill: color-mix(in srgb, var(--tone) 45%, var(--card));
+  fill: light-dark(
+    color-mix(in srgb, var(--tone) 36%, var(--card)),
+    color-mix(in srgb, var(--tone) 64%, var(--card))
+  );
+}
+
+/* Where it is filled up to is a line as well, and not a change of colour alone. */
+.field-level {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.3px;
+  opacity: 0.65;
+}
+
+.field-edge {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.2px;
+}
+
+/* Names stand half on the filled part and half above it. As on a map of a country, the ground is kept off them. */
+.field text {
+  fill: var(--ink);
+  stroke: var(--card);
+  stroke-width: 5.5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: var(--font-label);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.field.ahead text {
+  fill: var(--muted);
+}
+
+.field.known .field-fill {
+  fill: var(--tone);
+}
+
+.field.known text {
+  fill: var(--on-tone);
+  stroke: none;
+}
+
+.field.next .field-edge,
+.field.chosen .field-edge {
+  stroke: var(--accent);
+  stroke-width: 3.4px;
+}
+
+a.field {
+  cursor: pointer;
+  outline: none;
+}
+
+a.field:focus-visible .field-edge {
+  stroke: var(--ink);
+  stroke-width: 4px;
+}
+
+@media (hover: hover) {
+  a.field:hover .field-edge {
+    stroke: var(--ink);
+    stroke-width: 2px;
+  }
+}
+
+.field-mark circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.2px;
+}
+
+.field-mark path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.7px;
+  stroke-linecap: round;
+}
+
+.field-mark.gap circle {
+  fill: var(--bad);
+  stroke: var(--bad);
+}
+
+.field-mark.gap path {
+  stroke: var(--paper);
+  stroke-width: 2.2px;
+}
+
+.field-flag .pole {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6px;
+}
+
+.field-flag .cloth {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2px;
+}
+
+.field-flag.up .cloth {
+  fill: var(--accent);
+}
+
+.path-dots circle {
+  fill: var(--ink);
+  stroke: var(--soft);
+  stroke-width: 1.2px;
+}
+
+.map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.map-legend :is(.coast, .land) {
+  display: none;
+}
+
+.field-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+
+/* One skill of a field: how sure the app is, and how it came to be. */
+.skill-part + .skill-part {
+  margin-top: 1.7rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--line);
+}
+
+.skill-part .gauge {
+  margin-bottom: 0.7rem;
+}
+
+.belief {
+  max-width: 30rem;
+  margin: 0 0 1rem;
+}
+
+.belief svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+.belief .grid {
+  stroke: var(--line);
+}
+
+.belief .known-line {
+  stroke: var(--edge);
+  stroke-dasharray: 4 4;
+}
+
+.belief .scale {
+  fill: var(--muted);
+  font-family: var(--font-label);
+  font-size: 9.5px;
+  text-anchor: end;
+}
+
+.belief .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
+.belief .ring {
+  fill: var(--paper);
+}
+
+.belief .try.right circle:not(.ring) {
+  fill: var(--good);
+}
+
+.belief .try.wrong path {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+}
+
+.belief .try.shown .ring {
+  stroke: var(--ink);
+  stroke-width: 1.2px;
+}
+
+/* ---- A song as something to get to the top of ---- */
+.quest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.2rem 2rem;
+  margin-bottom: 0.9rem;
+}
+
+.quest > .island {
+  flex: 0 1 auto;
+  margin-inline: 0;
+}
+
+.quest > div {
+  flex: 1 1 17rem;
+  min-width: 0;
+}
+
+.quest .gauges {
+  margin-top: 1.1rem;
+}
+
+/* On the card of the home page there is room for its shape only, in the card's own colours. */
+.card-beside {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.card-beside > p {
+  flex: 1 1 0;
+  margin: 0;
+  align-self: flex-start;
+}
+
+.island.small {
+  flex: none;
+  width: 6.2rem;
+  max-height: 6.8rem;
+  margin: 0;
+}
+
+.board-card .island.small {
+  --tone: var(--card-ink);
+}
+
+.board-card .small :is(.coast, .land) {
+  display: none;
+}
+
+.board-card .small .field-ground {
+  fill: transparent;
+}
+
+.board-card .small .field:not(.known) .field-fill {
+  fill: color-mix(in srgb, var(--card-ink) 45%, transparent);
+}
+
+.board-card .small .field-edge {
+  stroke: var(--card-soft);
+  stroke-width: 2.4px;
+}
+
+.board-card .small .field.next .field-edge {
+  stroke: var(--card-ink);
+  stroke-width: 6px;
+}
+
+.board-card .small .path-dots {
+  display: none;
+}
+
+.board-card .small .field-flag path {
+  stroke: var(--card-ink);
+  stroke-width: 3px;
+}
+
+.board-card .small .field-flag.up .cloth {
+  fill: var(--card-ink);
+}
+
+/* What a session has changed, at its end. */
+.on-the-way {
+  margin-top: 1.8rem;
+}
+
+.on-the-way > h2 {
+  margin-bottom: 0.4rem;
+}
+
+.on-the-way .island {
+  margin-inline: 0;
+}
+
+.on-the-way p {
+  margin-top: 0.4rem;
+}
+
+.field.touched .field-edge {
+  stroke: var(--ink);
+  stroke-width: 3px;
+}
+
+/* The first time a whole song has been played without stopping. */
+.flag-goes-up {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  margin-block: 0.6rem 1.2rem;
+  text-align: center;
+}
+
+.flag-goes-up .cloth {
+  animation: flag-rises 1.1s ease-out both;
+}
+
+@keyframes flag-rises {
+  from {
+    transform: translateY(19px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flag-goes-up .cloth {
+    animation: none;
+  }
+}

@@ -1,6 +1,5 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { describeStaffStep } from '../engine/music/notes';
 import { rem } from '../ui/rem';
 import type { DrillResult } from './types';
 
@@ -10,14 +9,6 @@ import type { DrillResult } from './types';
  * made that try, and the log should say so.
  */
 export const ResultShown = createContext<((result: DrillResult) => void) | null>(null);
-
-/** "on the bottom line", "in the second space", "on one ledger line below the staff". */
-export function staffPlace(step: number): string {
-  const text = describeStaffStep(step);
-  if (step >= 0 && step <= 8) return `${step % 2 === 0 ? 'on' : 'in'} ${text}`;
-  if (step === -1 || step === 9) return `in ${text}`;
-  return text;
-}
 
 /**
  * The strip under a finished drill: what happened, and the way on.

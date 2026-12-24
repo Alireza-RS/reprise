@@ -6,6 +6,8 @@ export interface RhythmSet {
   /** Skill id is "rhythm.<id>". */
   id: string;
   title: string;
+  /** A word for maps. */
+  short: string;
   /** What the learner is told to do. */
   prompt: string;
   meter: '4/4' | '3/4';
@@ -20,6 +22,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'pulse',
     title: 'Keep a steady beat',
+    short: 'Beat',
     prompt: 'Tap once on every click.',
     meter: '4/4',
     bpm: 80,
@@ -30,6 +33,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'one-two',
     title: 'One-beat and two-beat notes',
+    short: '1 and 2',
     prompt: 'Tap at the start of each note and count through the long ones.',
     meter: '4/4',
     bpm: 80,
@@ -46,6 +50,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'three-four',
     title: 'Three-beat and four-beat notes',
+    short: '3 and 4',
     prompt: 'Tap at the start of each note. A dotted half lasts three beats, a whole note four.',
     meter: '4/4',
     bpm: 80,
@@ -56,6 +61,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'tie',
     title: 'Ties',
+    short: 'Ties',
     prompt: 'Tap only where a new sound starts. A tied note is held, not tapped again.',
     meter: '4/4',
     bpm: 80,
@@ -66,6 +72,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'rest',
     title: 'Rests',
+    short: 'Rests',
     prompt: 'Tap the notes and stay silent through the rests.',
     meter: '4/4',
     bpm: 80,
@@ -81,6 +88,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'eighths',
     title: 'Eighth notes',
+    short: 'Eighths',
     prompt: 'Two even taps share one beat wherever the notes are joined by a beam.',
     meter: '4/4',
     bpm: 72,
@@ -96,6 +104,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'dotted',
     title: 'Dotted quarter and eighth',
+    short: 'Dotted',
     prompt:
       'The dotted note takes a beat and a half; the short note after it comes just before the next beat.',
     meter: '4/4',
@@ -111,6 +120,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'waltz',
     title: 'Three in a bar',
+    short: '3 a bar',
     prompt: 'Count one, two, three. Tap at the start of each note.',
     meter: '3/4',
     bpm: 96,
@@ -121,6 +131,7 @@ export const RHYTHM_SETS: RhythmSet[] = [
   {
     id: 'sixteenths',
     title: 'Sixteenth notes',
+    short: '16ths',
     prompt: 'Four even taps share one beat where four notes are beamed together.',
     meter: '4/4',
     bpm: 60,

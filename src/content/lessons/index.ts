@@ -78,6 +78,7 @@ export const CHAPTERS: readonly Chapter[] = [
     'onset',
     'key-estimate',
     'model',
+    'gap',
     'spacing',
   ]),
 ];

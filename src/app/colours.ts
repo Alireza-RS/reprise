@@ -348,6 +348,7 @@ export function pairsOf(all: Palette): Pair[] {
   }
   const words = 'The words on it are hard to read.';
   add('accent', words, c('accent-ink'), c('accent'), READABLE);
+  add('accent', words, c('accent-ink'), c('gilt'), READABLE);
   add('primary', words, c('primary-ink'), c('primary'), READABLE);
   // An answer that was right or wrong, and the box that says so, have a tint of the sign behind
   // their text. Where the text is as strong as in the app's own looks, the sign is too strong for it.

@@ -1,8 +1,8 @@
 import type { Grade } from '../engine/schedule/scheduler';
-import type { SkillDef } from '../engine/skills/types';
+import type { PassageDetail, SkillDef } from '../engine/skills/types';
 
 /** What a drill reports when it is finished. */
-export interface DrillResult {
+export interface DrillResult extends PassageDetail {
   correct: boolean;
   grade: Grade;
   /** Time taken, in milliseconds. */

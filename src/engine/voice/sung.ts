@@ -27,6 +27,8 @@ export interface SungTarget {
   /** How long it is written to last. */
   lengthMs: number;
   midi: number;
+  /** What it is called in the key it is sung in. */
+  name?: string;
 }
 
 export type SungOutcome = 'right' | 'low' | 'high' | 'missing';

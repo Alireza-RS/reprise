@@ -6,17 +6,29 @@ import { DrillHost } from '../drills/DrillHost';
 import { keepResult } from '../drills/keep';
 import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
+import { alikeText } from '../content/gaps';
 import { heavyDay } from '../engine/session/planner';
-import { diagnose, type Diagnosis } from '../engine/skills/diagnose';
+import { diagnose } from '../engine/skills/diagnose';
+import { patternBehind } from '../engine/skills/patterns';
 import { AREA_LABEL, isSung } from '../engine/skills/types';
 import { isBuilt } from './registry';
 import { backTo, PageTop, stepBack, type Tone } from '../ui/PageTop';
+
+/** The last try, and what it says. */
+interface Last {
+  result: DrillResult;
+  /** Right, and without a single slip on the way. */
+  isClean: boolean;
+  note: string | null;
+  /** Whether it looks like something underneath is missing. */
+  isGap: boolean;
+}
 
 /** One skill, practised on its own from anywhere in the app. */
 export function PractiseScreen(props: { skillId: string }) {
   const def = catalog.value.get(props.skillId);
   const [round, setRound] = useState(0);
-  const [last, setLast] = useState<{ result: DrillResult; note: Diagnosis | null } | null>(null);
+  const [last, setLast] = useState<Last | null>(null);
   /** The try being written into the log. */
   const kept = useRef<Promise<void>>(Promise.resolve());
   const [wasNew] = useState(() => !learner().introduced(props.skillId));
@@ -51,8 +63,26 @@ export function PractiseScreen(props: { skillId: string }) {
     if (isSung(def)) void leaveSingingOut(false);
     // The note on a miss is written with the miss itself in view.
     await kept.current;
-    setLast({ result, note: result.correct ? null : diagnose(def.id, learner(), catalog.value) });
+    const isClean = result.correct && !result.wrong;
+    const pattern = isClean ? null : patternBehind(def.id, learner(), now());
+    const diagnosis = result.correct ? null : diagnose(def.id, learner(), catalog.value);
+    setLast({
+      result,
+      isClean,
+      note: pattern ? alikeText(pattern) : (diagnosis?.message ?? null),
+      isGap: !!pattern || diagnosis?.kind === 'gap',
+    });
   };
+
+  const look = (
+    <a
+      class={`button${last?.isGap ? ' primary' : ''}`}
+      href={href(`look/${def.id}`)}
+      data-testid="find-gap"
+    >
+      Find the gap
+    </a>
+  );
 
   return (
     <main class="page" data-testid="practise">
@@ -74,7 +104,7 @@ export function PractiseScreen(props: { skillId: string }) {
       {last ? (
         <div class="card" data-testid="practise-result">
           <h2>{last.result.correct ? 'Through' : 'Not yet'}</h2>
-          {last.note && <p data-testid="diagnosis">{last.note.message}</p>}
+          {last.note && <p data-testid="diagnosis">{last.note}</p>}
           {last.result.correct && sittingIsLong() && (
             <p class="note-box" data-testid="stop-suggestion">
               About {Math.round(sittingMinutes())} minutes of practice in this sitting, ending on a
@@ -82,9 +112,10 @@ export function PractiseScreen(props: { skillId: string }) {
             </p>
           )}
           <div class="row">
+            {last.isGap && look}
             <button
               type="button"
-              class="primary"
+              class={last.isGap ? '' : 'primary'}
               data-testid="again"
               onClick={() => {
                 setLast(null);
@@ -93,6 +124,7 @@ export function PractiseScreen(props: { skillId: string }) {
             >
               Again
             </button>
+            {!last.isGap && !last.isClean && look}
             <a class="button" {...backTo(stepBack(above))} data-testid="practise-back">
               Back
             </a>

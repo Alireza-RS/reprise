@@ -4,6 +4,7 @@ import { lookOf } from '../src/app/looks';
 import type { Prefs } from '../src/app/prefs';
 import { GROUPS, isPreset, SETTINGS, shownNumber } from '../src/app/settings';
 import { chordVoicing } from '../src/engine/music/chords';
+import { learnerDay } from '../src/engine/schedule/scheduler';
 import { melodyRange } from '../src/engine/score/score';
 import { builtInSongs, type Song } from '../src/engine/songs/library';
 import { passageTimeline, patternTimeline, type Timeline } from '../src/engine/time/timeline';
@@ -16,15 +17,20 @@ export function letterOf(midi: number): string {
   return LETTERS[((midi % 12) + 12) % 12]!;
 }
 
-/** The melody notes a chunk skill expects, read from the same song data the app uses. */
-export function chunkNotes(skillId: string, extraAbc: Record<string, number[]> = {}): number[] {
+/** The melody notes a chunk skill expects, or those of some of its bars, read from the same song data the app uses. */
+export function chunkNotes(
+  skillId: string,
+  extraAbc: Record<string, number[]> = {},
+  bars?: readonly number[],
+): number[] {
   const m = /^song\.([a-z0-9-]+)\.(?:notes|time|sing|chords|hands)\.(\d+)-(\d+)$/.exec(skillId);
   if (!m) throw new Error(`Not a chunk skill: ${skillId}`);
   if (extraAbc[skillId]) return extraAbc[skillId]!;
   const song = songs.find((s) => s.id === m[1]);
   if (!song) throw new Error(`Unknown song in ${skillId}`);
+  const [from, to] = bars ?? [Number(m[2]), Number(m[3])];
   return song.score.melody
-    .filter((n) => n.bar >= Number(m[2]) && n.bar <= Number(m[3]))
+    .filter((n) => n.bar >= from! && n.bar <= to!)
     .map((n) => Math.round(n.midi));
 }
 
@@ -56,6 +62,38 @@ export async function travelDays(page: Page, days: number): Promise<void> {
   await page.waitForSelector(
     '[data-testid=home], [data-testid=settings], [data-testid=songs], [data-testid=song]',
   );
+}
+
+/** A practice log written by hand, day by day, each day at noon. */
+export class HandLog {
+  readonly events: StoredEvent[] = [];
+
+  constructor(private readonly first: Date) {}
+
+  /** Noon on a day, counted from the first one. */
+  noon(day: number, seconds = 0): Date {
+    const { first } = this;
+    return new Date(first.getFullYear(), first.getMonth(), first.getDate() + day, 12, 0, seconds);
+  }
+
+  add(day: number, type: string, data: Record<string, unknown>): this {
+    const n = this.events.length;
+    const t = this.noon(day, n).getTime();
+    this.events.push({ id: `hand-${n}`, deviceId: 'by-hand', t, type, data });
+    return this;
+  }
+
+  tried(day: number, skill: string, correct = true, more: Record<string, unknown> = {}): this {
+    const on = learnerDay(this.noon(day));
+    const grade = correct ? 3 : 1;
+    return this.add(day, 'attempt', { skill, drill: 'by-hand', correct, grade, day: on, ...more });
+  }
+
+  /** Right on three days, so that it counts as known. */
+  learned(...skills: string[]): this {
+    for (const day of [0, 1, 3]) for (const skill of skills) this.tried(day, skill);
+    return this;
+  }
 }
 
 /**
@@ -110,6 +148,7 @@ export function installMidi(page: Page, when: 'next load' | 'now' = 'next load')
         state: 'connected',
         type: 'input',
         onmidimessage: null as null | ((e: unknown) => void),
+        close: async () => input,
       };
       const access = {
         inputs: new Map([[input.id, input]]),
@@ -279,13 +318,19 @@ export function storedEvents(page: Page, database = DATABASE): Promise<StoredEve
   );
 }
 
-export interface PlayOptions {
+/** Somebody who has something wrong: what they press for a key that is asked for, and what they call a note. */
+export interface Mistaken {
+  press?: (midi: number) => number;
+  call?: (letter: string, clef: string) => string;
+}
+
+export interface PlayOptions extends Mistaken {
   /** Return true to answer this drill wrongly on purpose. Called once per drill shown. */
   miss?: (skill: string, drill: string, seen: number) => boolean;
-  /** Called for each drill before it is answered. */
-  onDrill?: (skill: string, drill: string, label: string) => void;
-  /** Called for each note the session shows after a miss. */
-  onDiagnosis?: (kind: string, text: string) => void;
+  /** Called for each drill before it is answered. `bars` are those that are shown, for a passage: "1-4". */
+  onDrill?: (skill: string, drill: string, label: string, bars: string | null) => void;
+  /** Called for each thing the session says after a miss, while it is on the screen. */
+  onDiagnosis?: (kind: string, text: string) => void | Promise<void>;
   maxDrills?: number;
   /** With maxDrills: return after that many drills instead of failing. */
   stopAfter?: boolean;
@@ -327,6 +372,7 @@ export async function answerDrill(
   skill: string,
   drill: string,
   wrong: boolean,
+  { press = (midi) => midi, call = (letter) => letter }: Mistaken = {},
 ): Promise<boolean> {
   if (drill === 'why') {
     if (!(await readLesson(page))) return false;
@@ -340,22 +386,28 @@ export async function answerDrill(
   const tryIt = page.getByTestId('try-it');
   if (await tryIt.isVisible().catch(() => false)) await tryIt.click();
   if (drill === 'name-note') {
-    const right = letterOf(Number(skill.split('.')[2]));
-    const letter = wrong ? (right === 'A' ? 'B' : 'A') : right;
+    const [, clef, midi] = skill.split('.');
+    const right = letterOf(Number(midi));
+    const letter = wrong ? (right === 'A' ? 'B' : 'A') : call(right, clef!);
     await page.getByTestId(`answer-${letter}`).click();
   } else if (drill === 'find-note') {
     const midi = Number(skill.split('.')[2]);
     const octave = Math.floor(midi / 12) * 12;
-    const target = wrong ? (midi === octave ? octave + 2 : octave) : midi;
+    const target = wrong ? (midi === octave ? octave + 2 : octave) : press(midi);
     await page.getByTestId(`key-${target}`).click();
   } else if (drill === 'wait-chunk') {
-    const targets = chunkNotes(skill);
+    const bars = await page.getByTestId('drill').getAttribute('data-bars');
+    const targets = chunkNotes(skill, {}, bars!.split('-').map(Number));
     if (wrong) {
       // Three wrong keys: past the tolerance for any short passage.
       const stranger = targets[0] === 71 ? 69 : 71;
       for (let i = 0; i < 3; i += 1) await page.getByTestId(`key-${stranger}`).click();
     }
-    for (const midi of targets) await page.getByTestId(`key-${midi}`).click();
+    for (const midi of targets) {
+      // The app waits until the right key is pressed.
+      if (press(midi) !== midi) await page.getByTestId(`key-${press(midi)}`).click();
+      await page.getByTestId(`key-${midi}`).click();
+    }
   } else if (drill === 'tap-rhythm') {
     const root = page.getByTestId('drill-tap-rhythm');
     const timeline = patternTimeline(
@@ -373,15 +425,15 @@ export async function answerDrill(
     );
     await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
     return true;
-  } else if (drill === 'play-time') {
-    const root = page.getByTestId('drill-play-time');
+  } else if (drill === 'play-time' || drill === 'play-through') {
+    const root = page.getByTestId(`drill-${drill}`);
     const timeline = skillTimeline(skill, Number(await root.getAttribute('data-bpm')));
     await page.getByTestId('start-run').click();
     const onsets = wrong ? timeline.onsets.slice(0, 1) : timeline.onsets;
     await perform(
       page,
-      'drill-play-time',
-      onsets.map((o) => ({ at: o.ms, kind: 'key' as const, midi: o.midi! })),
+      `drill-${drill}`,
+      onsets.map((o) => ({ at: o.ms, kind: 'key' as const, midi: press(o.midi!) })),
     );
     await expect(page.getByTestId('outcome')).toBeVisible({ timeout: runMs(timeline) });
     return true;
@@ -417,13 +469,15 @@ export function runMs(timeline: Pick<Timeline, 'countInBeats' | 'beats' | 'beatM
   return (timeline.countInBeats + timeline.beats) * timeline.beatMs + 8000;
 }
 
-/** The passage a "play in time" or "with chords" skill asks for, laid out at a tempo, from the same song data the app uses. */
+/** The passage a "play in time", "with chords" or "without stopping" skill asks for, laid out at a tempo, from the same song data the app uses. */
 export function skillTimeline(skillId: string, bpm: number, extra: Song[] = []): Timeline {
-  const m = /^song\.([a-z0-9-]+)\.(?:time|chords)\.(\d+)-(\d+)$/.exec(skillId);
+  const m = /^song\.([a-z0-9-]+)\.(?:(?:time|chords)\.(\d+)-(\d+)|through)$/.exec(skillId);
   if (!m) throw new Error(`Not a timed song skill: ${skillId}`);
   const song = [...extra, ...songs].find((s) => s.id === m[1]);
   if (!song) throw new Error(`Unknown song in ${skillId}`);
-  return passageTimeline(song.score, Number(m[2]), Number(m[3]), bpm);
+  const { bars } = song.score;
+  const [from, to] = m[2] ? [Number(m[2]), Number(m[3])] : [bars[0]!.number, bars.at(-1)!.number];
+  return passageTimeline(song.score, from!, to!, bpm);
 }
 
 /** The lowest note of a song's tune: everything below it is the left hand. */
@@ -556,7 +610,8 @@ export async function playSession(page: Page, options: PlayOptions = {}): Promis
     if (first === 'summary') return shown;
     if (first === 'diagnosis') {
       const card = page.getByTestId('diagnosis');
-      options.onDiagnosis?.((await card.getAttribute('data-kind')) ?? '', await card.innerText());
+      const kind = (await card.getAttribute('data-kind')) ?? '';
+      await options.onDiagnosis?.(kind, await card.innerText());
       await page.getByTestId('continue').click();
       await expect(card).toHaveCount(0);
       continue;
@@ -565,11 +620,13 @@ export async function playSession(page: Page, options: PlayOptions = {}): Promis
     const skill = (await host.getAttribute('data-skill'))!;
     const drill = (await host.getAttribute('data-drill'))!;
     const label = (await host.locator('.small.muted').first().innerText()).split(':')[0]!.trim();
-    options.onDrill?.(skill, drill, label);
+    options.onDrill?.(skill, drill, label, await host.getAttribute('data-bars'));
     const wrong =
       options.miss?.(skill, drill, shown.filter((s) => s.skill === skill).length) ?? false;
-    const asked = await answerDrill(page, skill, drill, wrong);
-    shown.push({ skill, drill, label, wrong: wrong && asked, asked });
+    const asked = await answerDrill(page, skill, drill, wrong, options);
+    const isRight =
+      !asked || (await page.getByTestId('outcome').getAttribute('data-right')) === 'yes';
+    shown.push({ skill, drill, label, wrong: !isRight, asked });
     // Wait for this drill to leave the screen before looking for the next thing.
     if (asked) {
       await page.getByTestId('next').click();
@@ -703,3 +760,33 @@ export async function wear(page: Page, look: string): Promise<void> {
   });
   await expect(page.locator('html')).toHaveAttribute('data-theme', look);
 }
+
+/** What runs off the side of the page, or stands out of it on the left, and the buttons that are too small for their words. */
+export const offTheSide = (page: Page) =>
+  page.evaluate(() => {
+    const edge = document.documentElement.clientWidth;
+    const out = document.documentElement.scrollWidth > edge ? ['the page'] : [];
+    // What stands in a box that scrolls sideways by itself is not cut off.
+    const scrolls = (el: Element) => {
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
+        if (getComputedStyle(up).overflowX !== 'visible') return true;
+      return false;
+    };
+    for (const el of document.querySelectorAll('main *, .sheet, .sheet *')) {
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 || el.closest('svg')) continue;
+      if ((box.right > edge + 1 || box.left < -1) && !scrolls(el))
+        out.push(`${el.tagName.toLowerCase()}.${el.className}`);
+      if (el.matches('button, .button')) {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        const inside = words.getBoundingClientRect();
+        // The arrow on a large button is drawn beside the words, and is no word: it shows in the width of what scrolls.
+        const isOver =
+          el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible';
+        if (inside.width > 0 && (inside.right > box.right || inside.left < box.left || isOver))
+          out.push(`the words of “${el.textContent}”`);
+      }
+    }
+    return out;
+  });

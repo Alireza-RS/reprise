@@ -421,9 +421,9 @@ describe('the address inside another program', () => {
     const { router } = await routerInside();
     const root = new EventTarget() as HTMLElement;
     const stop = router.followLinksIn(root);
-    const click = (href: string) => {
+    const click = (href: string, tagName = 'A') => {
       const event = new Event('click', { cancelable: true });
-      const link = { tagName: 'A', getAttribute: () => href };
+      const link = { tagName, getAttribute: () => href };
       Object.defineProperty(event, 'composedPath', {
         value: () => [{ tagName: 'SPAN' }, link, root],
       });
@@ -436,6 +436,10 @@ describe('the address inside another program', () => {
     expect(router.route.value.name).toBe('song');
     expect(click('#')).toBe(true);
     expect(router.route.value.name).toBe('');
+    // A link inside a drawing, as on the map of what is known, is written small.
+    expect(click('#/skills/keys.treble.62', 'a')).toBe(true);
+    expect(router.route.value).toEqual({ name: 'skills', args: ['keys.treble.62'] });
+    expect(click('#')).toBe(true);
     stop();
     expect(click('#/roadmap')).toBe(false);
     expect(router.route.value.name).toBe('');

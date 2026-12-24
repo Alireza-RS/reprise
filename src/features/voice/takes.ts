@@ -25,8 +25,8 @@ export interface TakeNotes {
   within: number;
   /** From the beginning of the recording to the first beat of the passage, in ms. */
   lead: number;
-  /** The notes as [ms, length, key, how it was sung], and the voice as [ms, height]. */
-  notes: [number, number, number, SungOutcome][];
+  /** The notes as [ms, length, key, how it was sung, what it is called], and the voice as [ms, height]. */
+  notes: [number, number, number, SungOutcome, string?][];
   line: [number, number][];
 }
 
@@ -93,7 +93,11 @@ export const lineOfTake = ({ line }: TakeNotes): VoicePoint[] =>
   line.map(([ms, midi]) => ({ ms, midi, level: 1 }));
 
 export const noteDown = (targets: readonly SungTarget[], sung: Sung): TakeNotes['notes'] =>
-  targets.map((t, i) => [Math.round(t.ms), Math.round(t.lengthMs), t.midi, sung.notes[i]!.outcome]);
+  targets.map(({ ms, lengthMs, midi, name }, i) => {
+    const { outcome } = sung.notes[i]!;
+    const at = [Math.round(ms), Math.round(lengthMs), midi, outcome] as const;
+    return name ? [...at, name] : [...at];
+  });
 
 /** Every take there is, the oldest first. */
 export async function allTakes(): Promise<Take[]> {

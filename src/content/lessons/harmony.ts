@@ -6,6 +6,7 @@ export const HARMONY_LESSONS: Lesson[] = [
   {
     id: 'scale',
     title: 'The major scale',
+    short: 'Scale',
     gist: 'One pattern of whole and half steps, started from any note.',
     opening:
       'Play the white keys from C up to the next C, and it sounds complete. Play them from D up to the next D, and it sounds like something else. They are the same seven keys. What changed?',
@@ -137,6 +138,7 @@ export const HARMONY_LESSONS: Lesson[] = [
   {
     id: 'key',
     title: 'Key and the resting note',
+    short: 'Key',
     gist: 'A tune has a home note. The key is named after it.',
     opening:
       'Sing do, re, mi, fa, so, la, ti, and stop. It is almost unbearable. How can a note that nobody has played be missing?',
@@ -275,6 +277,7 @@ export const HARMONY_LESSONS: Lesson[] = [
   {
     id: 'mode',
     title: 'Major and minor',
+    short: 'Mode',
     gist: 'The third note decides: four semitones above home is major, three is minor.',
     opening:
       'Take a chord of three notes and move the middle one by the smallest step the piano has. The outer two stay. A window seems to close somewhere. How can one semitone do that much?',
@@ -408,6 +411,7 @@ export const HARMONY_LESSONS: Lesson[] = [
   {
     id: 'chord',
     title: 'Chords',
+    short: 'Chords',
     gist: 'A chord takes every other note of the scale: first, third, fifth.',
     opening:
       'Drop your hand on three white keys side by side, and it sounds like an accident. Leave out one key between each, and from almost anywhere it sounds like music. What is so good about skipping?',
@@ -540,6 +544,7 @@ export const HARMONY_LESSONS: Lesson[] = [
   {
     id: 'transpose',
     title: 'Moving a tune to another key',
+    short: 'New key',
     gist: 'Shift every note by the same amount and the tune is unchanged.',
     opening:
       'A song lies too high for you. You could strain, or you could give up, or you could move it. But if you change every note in it, how can it still be the same song?',

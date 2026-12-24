@@ -3,10 +3,11 @@
 
 import { plural } from '../../app/format';
 import type { DrillResult } from '../../drills/types';
-import { noteName } from '../../engine/music/notes';
+import { namesIn, noteName } from '../../engine/music/notes';
 import { keyNameForSignature } from '../../engine/music/scales';
 import type { Score } from '../../engine/score/score';
-import { signatureMoved } from '../../engine/score/transpose';
+import { keyWith } from '../../engine/score/sheet';
+import { mover, signatureMoved } from '../../engine/score/transpose';
 import { gradeRun } from '../../engine/session/grade';
 import { atTarget } from '../../engine/time/tempo';
 import type { Timeline } from '../../engine/time/timeline';
@@ -19,12 +20,14 @@ import { offWords } from './words';
 /** The notes of a passage, moved by so many semitones, each with the syllable that is sung on it. */
 export function askedIn(score: Score, timeline: Timeline, shift: number): Bar[] {
   const written = new Map(score.melody.map((n) => [n.startChar, n]));
+  const moved = mover(keyWith(score.signature, score.key.mode), shift);
   return timeline.onsets.map((onset) => {
-    const { lyric, lyricContinues } = written.get(onset.startChar) ?? {};
+    const { lyric, lyricContinues, spelled } = written.get(onset.startChar)!;
     return {
       ms: onset.ms,
       lengthMs: onset.beats * timeline.beatMs,
       midi: onset.midi! + shift,
+      name: noteName(moved(spelled)),
       ...(lyric ? { word: lyric + (lyricContinues ? '-' : '') } : {}),
     };
   });
@@ -33,7 +36,9 @@ export function askedIn(score: Score, timeline: Timeline, shift: number): Bar[] 
 /** Which key a tune is in when it is moved so far, where that is, and whether it lies in the voice. */
 export function whereWords(score: Score, { shift, low, high, below, above }: Fitted): string {
   const { mode } = score.key;
-  const key = `${keyNameForSignature(signatureMoved(score.signature, shift), mode)} ${mode}`;
+  const signature = signatureMoved(score.signature, shift);
+  const nameOf = namesIn(signature);
+  const key = `${keyNameForSignature(signature, mode)} ${mode}`;
   const moved =
     shift === 0
       ? 'where it is written'
@@ -50,17 +55,17 @@ export function whereWords(score: Score, { shift, low, high, below, above }: Fit
         : below > 0
           ? `I${under.slice(1)} your easy range.`
           : 'All of it lies in your easy range.';
-  return `In ${key}, ${moved}: ${noteName(low)} to ${noteName(high)}. ${reach}`;
+  return `In ${key}, ${moved}: ${nameOf(low)} to ${nameOf(high)}. ${reach}`;
 }
 
 /** What a marked note says when it is pointed at. */
-export function noteWords({ midi }: SungTarget, note: SungNote): string {
-  if (note.off === null) return `${noteName(midi)}: not heard`;
+export function noteWords({ midi, name = noteName(midi) }: SungTarget, note: SungNote): string {
+  if (note.off === null) return `${name}: not heard`;
   const more =
     note.sag !== null && Math.abs(note.sag) >= 30
       ? `, ${note.sag < 0 ? 'sinking' : 'rising'} towards its end`
       : '';
-  return `${noteName(midi)}: ${offWords(note.off)}${more}`;
+  return `${name}: ${offWords(note.off)}${more}`;
 }
 
 export interface Tried {
@@ -93,10 +98,11 @@ export function resultOf(tried: Tried): Omit<DrillResult, 'ms'> {
     wrong: sung.total - sung.right,
     total: sung.total,
     level: bpm,
+    seen: findings.map((finding) => finding.kind),
     ...(sung.overall === null ? {} : { cents: Math.round(sung.overall) }),
     ...(wrong >= 0
       ? {
-          expected: noteName(bars[wrong]!.midi),
+          expected: bars[wrong]!.name ?? noteName(bars[wrong]!.midi),
           got: noteName(Math.round(sung.notes[wrong]!.midi!)),
         }
       : {}),

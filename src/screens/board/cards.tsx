@@ -12,17 +12,23 @@ import { LESSONS } from '../../content/lessons';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { summarise, type TrackVerdicts } from '../../engine/listen/verdicts';
 import { noteName } from '../../engine/music/notes';
-import { areaProgress, FULL_WEEK, songProgress, weeksBack } from '../../engine/progress';
+import {
+  areaProgress,
+  FULL_WEEK,
+  milestoneOf,
+  songProgress,
+  weeksBack,
+} from '../../engine/progress';
 import type { SessionPlan } from '../../engine/session/planner';
 import { VOICE_SKILLS } from '../../engine/skills/catalog';
 import { AREA_LABEL } from '../../engine/skills/types';
 import { midiInputs } from '../../midi/midi';
 import { isBuilt } from '../registry';
 import { ALL_PLACES } from '../Roadmap';
+import { IslandMap } from '../skills/IslandMap';
+import { mountainNow } from '../skills/now';
 import { Card, DayBoxes, Gauge } from './parts';
 import { partsOf, shortTime, todayLine } from './today';
-
-const MONTH_MS = 30 * 86_400_000;
 
 /** What the app would hear the learner through now, in words. */
 export function hearingThrough(): string {
@@ -82,6 +88,8 @@ export function SongCard(props: { songId: string | null }) {
       </Card>
     );
   const song = catalog.value.song(props.songId!)!;
+  const island = mountainNow(song.id);
+  const milestone = milestoneOf(learner(), catalog.value, song.id);
   return (
     <Card
       tone="rust"
@@ -90,13 +98,21 @@ export function SongCard(props: { songId: string | null }) {
       to={`song/${song.id}`}
       testId="song-card"
     >
-      <p>
-        {got.next
-          ? `${got.notes === 0 ? 'It starts with' : 'Next come'} ${got.next}.`
-          : 'You can play every part of it.'}
-        {got.learnedAt !== null &&
-          ` Play it through cold on ${dayPhrase(got.learnedAt + MONTH_MS)}, a month after you learned it.`}
-      </p>
+      <div class="card-beside">
+        <p>
+          {got.next
+            ? `${got.notes === 0 ? 'It starts with' : 'Next come'} ${got.next}.`
+            : got.time < got.parts
+              ? 'You can play every part of it. Now bring it in time.'
+              : island?.isWon
+                ? 'You have played it through without stopping.'
+                : 'Every part is there. Now play all of it, without stopping.'}
+          {milestone &&
+            !milestone.played &&
+            ` Play it cold on ${dayPhrase(milestone.dueAt)}, a month after you learned it.`}
+        </p>
+        {island && <IslandMap island={island} isSmall />}
+      </div>
       <div class="gauges">
         <Gauge
           name="Note by note"
@@ -161,6 +177,9 @@ export function StuckCard() {
           ))}
         </div>
       )}
+      <a class="card-aside" href={href('skills')} data-testid="link-map">
+        See it as a map
+      </a>
     </Card>
   );
 }

@@ -167,6 +167,43 @@ describe('the line of a voice', () => {
     for (const p of line.points) expect(p.midi).toBe(57);
   });
 
+  it('leaves an octave in which it began by mistake, after a third of a second', () => {
+    const goesOver = (first: number, then: number, fits: (of: number) => number) => {
+      const line = new LiveLine();
+      for (let i = 0; i < 100; i += 1)
+        line.push({
+          ms: i * 10,
+          level: 0.1,
+          fits: [first, then]
+            .filter((midi) => i >= 10 || midi === first)
+            .map((midi) => ({ midi, fit: fits(midi) })),
+        });
+      const over = line.points.findIndex((p) => p.midi === then);
+      if (over < 0) return null;
+      for (const p of line.points.slice(over)) expect(p.midi).toBe(then);
+      return line.points[over]!.ms - 100;
+    };
+    // What repeats after one vibration repeats after two as well: both fit, and the higher is right.
+    const up = goesOver(50, 62, () => 0.95)!;
+    expect(up).toBeGreaterThan(200);
+    expect(up).toBeLessThan(330);
+    // And down, where the higher one fits a little worse than it would if it were right.
+    expect(goesOver(62, 50, (midi) => (midi === 50 ? 0.95 : 0.8))).toBeLessThan(330);
+    // Where the higher one is only what the mouth makes strong, the line stays.
+    expect(goesOver(50, 62, (midi) => (midi === 50 ? 0.97 : 0.9))).toBeNull();
+  });
+
+  it('comes right although something else was still sounding when the voice began', () => {
+    for (const overlap of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]) {
+      const before = sing([{ at: 0.1, dur: 1, midi: 43 }], 4);
+      const voice = sing([{ at: 1.1 - overlap, dur: 2.8, midi: 62, from: -1200, slide: 1.2 }], 4, {
+        seed: 2,
+      });
+      const { live } = listenTo(before.map((x, n) => x + voice[n]!));
+      expect(furthestHeld(live, 'up'), `${overlap}`).toBe(62);
+    }
+  });
+
   it('is cut where the voice stops, and not where a consonant closes the mouth', () => {
     const points = [...flat(0, 300, 60), ...flat(370, 600, 60), ...flat(800, 900, 62)];
     expect(stretches(points).map((s) => [s[0]!.ms, s.at(-1)!.ms])).toEqual([

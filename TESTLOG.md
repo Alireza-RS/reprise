@@ -1464,3 +1464,165 @@ one takes away a fade of a few hundredths of a second, the other changes nothing
   an echo of the app's own sound, and nothing else.
 - Whether the exercises make anybody sing better. They follow what the lessons give
   the sources for, and only months of singing can show it.
+
+## Version 1, slice 5: gaps and why (24 December 2026)
+
+When something keeps going wrong the app looks for the reason: first for what the
+wrong answers have in common, and where they have nothing in common, by asking about
+what the thing rests on. It says what is missing and why it thinks so, shows it, lets
+it be tried, and comes back to it until it has held on two later days. "What I know"
+is a map of everything there is to learn, filled as high as the app is sure. Every
+song is a mountain on it, with a flag at the top for playing all of it without
+stopping. The waits between reviews begin to follow how fast this one learner forgets.
+
+The plan's test for this slice: play one note wrong on purpose and watch it find the
+pattern.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 1,266 pass, in each of four time zones |
+| Browser tests of the web page | all 201 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 44 pass in each (in 1.7.7 one of them failed at first, and rightly so: see the sung line below) |
+
+**Measured on made-up learners**
+
+Eleven things that can be wrong were tried on sixty learners each: one key taken for
+another, every key one to the right, the bass clef read as if it were the treble, and
+so on. Each played the app's own sessions, one day after another.
+
+| What was looked at | Result |
+| --- | --- |
+| 660 planted gaps | every one was found and named rightly, on average after 1.0 to 1.8 days and 0 to 1.9 questions, depending on the kind |
+| Whether the gap was closed again, once the learner had understood it | in all 60 of each kind, within twelve days of practice |
+| Learners with nothing missing who slip in 3 of 100 answers | 1 session in 49 named something that was not there |
+| The same with 5 slips in 100 | 1 in 16 |
+| The same with 10 slips in 100 | 1 in 4, mostly a passage that "needs more playing" |
+
+How well the waits fit themselves, on learners who forget at a speed that is known:
+
+| After 1,200 answers | What the app works out (middle case, and from lowest to highest of 15) |
+| --- | --- |
+| forgets 1.9 times as fast as most | 1.13 (0.86 to 1.41) times as fast |
+| forgets like most | 0.95 (0.73 to 1.31) |
+| forgets half as fast | 0.80 (0.70 to 0.95) |
+
+So it goes the right way and stays careful, because nearly every answer is right
+whatever the speed, and there is little to go by. Over 240 days a fast forgetter
+remembered 86.9 instead of 84.6 of 100 things when they came back, for 9 more reviews
+in 100. A slow one remembered nearly as much (93.7 instead of 94.3) with 14 fewer.
+
+**What the new tests do**
+
+1. *What wrong answers have in common* (`tests/patterns.test.ts`). For each of the 32
+   rules: answers that follow it, answers that nearly do, and answers in which it is
+   mixed with slips. Slips alone must not make a pattern.
+2. *Asking underneath* (`tests/search.test.ts`, `tests/sitting.test.ts`). Whole
+   sessions are played by learners who have one thing wrong. What is asked, what is
+   said, what is tried afterwards and what is left for another day is compared line by
+   line. No card may come twice running, and a session ends on something that goes well.
+3. *The words* (`tests/gaps.test.ts`). For every kind of mistake the card says only
+   what was seen: the numbers in it are counted again from the answers.
+4. *The map* (`tests/map.test.ts`, `tests/known.test.ts`). Every skill has one place,
+   no two lie on top of each other, each lies above what it rests on, and the arrow
+   keys reach all of them.
+5. *A whole song* (`tests/through.test.ts`). What counts as a stop is tried in every
+   tune of the app: stops of all lengths in all places, long notes and rests that are
+   none, wrong notes that must not count as one.
+6. *The waits* (`tests/pace.test.ts`, `tests/learning.test.ts`). Learners with known
+   speeds, few answers, many slips, all right, all wrong.
+7. *In the browser* (`e2e/gaps.spec.ts`, `e2e/skills.spec.ts`). The plan's test: D is
+   pressed as E throughout. The first miss gets a remark, the second a question about
+   reading the note, and then the card says that the reading is right and where D lies,
+   with both keys marked. It is tried at once, stands on the map as missing, is asked
+   on the next two days, and is closed. Three notes of the bass clef named as in the
+   treble are one mistake, shown with both clefs side by side. A passage in which only
+   one bar goes wrong gets that bar by itself. A song is played through with two notes
+   wrong and the flag goes up, once. A bar left out keeps it down.
+8. *Inside Obsidian* (`e2e-obsidian/gaps.spec.ts`). The plan's test in a tab, with the
+   gap written into the vault, and a whole song over the pretend cable, with the flag
+   still up after a restart.
+
+**Faults found on the way**
+
+- *A song with flats was taught with the wrong notes on the page.* Its cards asked for
+  A sharp where the song has B flat, drew it so, and wait mode and the picture of a run
+  named keys the same way. The key to press was right, the place on the staff was not.
+  Every version so far had this.
+- *Wait mode, the picture of a run, the preview of a song and the singing page* called
+  every black key by its sharp, in songs with flats too.
+- *An old slip that fitted a rule by chance* hid that rule for days, because everything
+  that was right since then spoke against it.
+- *"That is enough for today" was said up to four times in one session.* Now what rests
+  on the missing thing is left out as well, new notes of that kind included.
+- *The same card came twice running* when what stood between the two had been left out.
+- *The whole song without stopping stood last in line* behind every part to be sung, so
+  a session would have offered it weeks late.
+- *The map said that a skill had to wait* where the sessions would already have begun it.
+- *In Obsidian no field of the map could be opened,* neither by the mouse nor by the
+  keyboard. A link inside a drawing calls itself by a small letter, and the plugin
+  looked for a big one. The web page was never affected, so only the test inside
+  Obsidian could find it.
+- *A sung line that began an octave too low stayed there until the next breath.* What
+  repeats after one vibration repeats after two as well, and the line kept to where it
+  was. So the highest note of a voice could be taken for one an octave lower when
+  something else was still sounding as the note began. It came to light in one of the
+  tests inside Obsidian, which failed on a busy computer. Repeated with the computer kept
+  busy on purpose it failed 9 times in 16. Now the line leaves after a third of a second,
+  and the same 16 pass. What is judged after singing was right before, since it is worked
+  out with the whole line in view.
+- *A song that had not been begun could not be opened on the map.* The mountain on its
+  own page led to "There is nothing of that name on the map".
+- *A note that is read did not say what rests on it,* which is the same note on the keys.
+- *Closing a field led to the field before it,* though the button said "Close".
+- *A field in which the last try had gone wrong said only "known".*
+- *The first key pressed in a sheet could be lost* when it was pressed within the same
+  moment that the sheet opened.
+- *Misses from before a gap had closed could bring it up again,* so the app said that
+  something was missing which had just been shown to be there.
+- *Of all the wrong keys pressed for one note of a passage only the most frequent was
+  kept,* and it stood for the others too. A card could have counted more of one mistake
+  than there were.
+- *"Nothing is missing here" was followed by the day on which it had been missing,* once
+  long ago.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* Each try keeps which
+   notes went wrong and what was played for them. A gap that was found is an entry of
+   its own. Both are part of the record, and so come back with it. The map, the flags,
+   the gaps that have closed and the learner's own waits are not stored: they are worked
+   out from the record each time. Tries from earlier versions count as before.
+2. *How does the learner's own material get in, and get corrected?* Songs the learner
+   has added get a mountain, a way up and a flag like the others. When a note of a song
+   is changed the flag comes down, since that song has not been played yet. When only a
+   name or a chord letter is changed it stays. Any miss can be looked into by hand, and
+   whoever does not want the waits fitted can switch that off.
+3. *Does every colour come from the list, and does every state have a sign other than
+   colour?* All colours do. On the map a field is filled from the bottom up, one that is
+   missing has an exclamation mark, one that is due a round arrow. Right and wrong tries
+   are a dot and a cross. The map can be read as a list.
+
+**Checked that the tests can fail**
+
+148 faults were thought up and put in one at a time: 77 in the part that looks for
+the reason, 61 on the pages, each of those in a real browser, and 10 in what was
+mended afterwards. 122 were noticed at once. For the others about 25 tests are new or
+sharper, and put in once more all of them are noticed. 481 small faults more were put
+at random places of the same parts. 356 were noticed at once. Many of the other 125
+change nothing: the breadth of a drawing, a guess at how many seconds something takes,
+a limit moved by one. The rest got tests of their own, about 40, and showed three of
+the faults above. What still slips through has been looked at one by one. None of it
+changes what the app asks, says or keeps.
+
+**Not proven here**
+
+- Whether real people make these mistakes in the way the made-up ones do. The rules come
+  from what is known of reading and of keyboards, not from a count of real errors.
+- Whether an explanation closes a gap for good. The made-up learners understood it at
+  once, which is what a made-up learner does.
+- The fitted waits on a real memory. It takes a hundred answers on later days before
+  they begin to move, which is some weeks of practice.
+- Guitar notes have no rules of their own yet.

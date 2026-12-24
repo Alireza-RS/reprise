@@ -1,4 +1,4 @@
-import { noteName } from '../engine/music/notes';
+import { namesIn } from '../engine/music/notes';
 import { isLoose, type MatchResult } from '../engine/time/match';
 import type { Timeline } from '../engine/time/timeline';
 
@@ -26,6 +26,7 @@ export function signedMs(ms: number): string {
  */
 export function TimingStrip(props: { timeline: Timeline; match: MatchResult }) {
   const { timeline, match } = props;
+  const nameOf = namesIn(timeline.hasFlats ? -1 : 0);
   const hit = new Map(match.hits.map((h) => [h.onset, h]));
   const wrong = new Map(match.wrongPitch.map((w) => [w.onset, w]));
   const extraAfter = new Map<number, number>();
@@ -65,7 +66,7 @@ export function TimingStrip(props: { timeline: Timeline; match: MatchResult }) {
         const title = h
           ? signedMs(h.error)
           : w
-            ? `${noteName(w.got)} played; the note is ${onset.midi === null ? '' : noteName(onset.midi)}`
+            ? `${nameOf(w.got)} played; the note is ${onset.name ?? ''}`
             : 'left out';
         return (
           <span
@@ -86,7 +87,7 @@ export function TimingStrip(props: { timeline: Timeline; match: MatchResult }) {
             </span>
             <span class="timing-label">
               {/* A wrong note shows what was played, with a cross: the colour is not the only sign. */}
-              {w ? `✗${noteName(w.got, { octave: false })}` : countLabel(inBar)}
+              {w ? `✗${nameOf(w.got, { octave: false })}` : countLabel(inBar)}
             </span>
             {(extraAfter.get(i) ?? 0) > 0 && (
               <span class="timing-extra" title="A tap that belongs to no note">

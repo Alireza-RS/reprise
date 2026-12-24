@@ -4,13 +4,14 @@
 import type { ComponentChildren } from 'preact';
 import { minutesPhrase, plural } from '../../app/format';
 import { goBackTo, href } from '../../app/router';
-import { catalog, learner, today } from '../../app/state';
+import { catalog, learner, prefs, today } from '../../app/state';
 import { areaProgress, FULL_WEEK, ladder, RUNGS, weeksBack } from '../../engine/progress';
 import type { SessionPlan } from '../../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../../engine/skills/bkt';
 import { AREA_LABEL } from '../../engine/skills/types';
 import { Sheet } from '../../ui/Sheet';
 import { hearingThrough } from './cards';
+import { paceSays } from './pace';
 import { dateOf, DayBoxes, Gauge, weekdayOf } from './parts';
 import { partsOf, shortTime, todayLine } from './today';
 
@@ -157,6 +158,15 @@ function StuckSheet() {
   const heldNow = week.days.reduce((sum, d) => sum + (model.days.get(d.day)?.held ?? 0), 0);
   return (
     <Sheet id="stuck" tone="sage" label="Memory" title="What has stuck" onClose={close}>
+      <div class="row">
+        <a class="button" href={href('skills')} data-testid="sheet-map">
+          See it as a map
+        </a>
+        <span class="small muted">
+          Every note, every part of a song and every idea has a place on it, and fills up as you get
+          surer of it.
+        </span>
+      </div>
       {areas.length === 0 ? (
         <p>Nothing yet. From your first session on, this fills in by itself.</p>
       ) : (
@@ -174,7 +184,7 @@ function StuckSheet() {
             <p class="small muted">
               Something counts as known once the app is {Math.round(KNOWN_THRESHOLD * 100)}% sure
               that you have it. It goes by every try so far, and by how easily a right answer could
-              have been a guess. <a href={href('why/model')}>How it works that out</a>.
+              have been a guess. <a href={href('why/gap')}>How it works that out</a>.
             </p>
           </Part>
           <Part title="How long things hold">
@@ -196,7 +206,8 @@ function StuckSheet() {
                   </li>
                 ))}
             </ol>
-            <p class="small muted">
+            <p class="small muted" data-testid="pace">
+              {paceSays(model, prefs.value.fitWaits)}{' '}
               <a href={href('why/spacing')}>Why the waits grow</a>.
             </p>
           </Part>

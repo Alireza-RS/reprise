@@ -111,6 +111,15 @@ export function noteName(note: SpelledNote | number, options: NameOptions = {}):
   return `${spelled.letter}${acc}${options.octave === false ? '' : spelled.octave}`;
 }
 
+/**
+ * Names keys the way a song in this key signature writes them: with flats
+ * where the signature has flats, and with sharps in every other.
+ */
+export const namesIn =
+  (signature: number) =>
+  (midi: number, options: Omit<NameOptions, 'flats'> = {}): string =>
+    noteName(midi, { ...options, flats: signature < 0 });
+
 /** The pitch-class name of a MIDI note without its octave: "C", "F♯". */
 export function pitchClassName(midi: number, options: Omit<NameOptions, 'octave'> = {}): string {
   return noteName(midi, { ...options, octave: false });
@@ -188,6 +197,14 @@ export function describeStaffStep(step: number): string {
   const count = ledgers === 1 ? 'one ledger line' : `${ledgers} ledger lines`;
   if (onLine) return `on ${count} ${below ? 'below' : 'above'} the staff`;
   return `in the space ${below ? 'below' : 'above'} ${count} ${below ? 'below' : 'above'} the staff`;
+}
+
+/** "on the bottom line", "in the second space", "on one ledger line below the staff". */
+export function staffPlace(step: number): string {
+  const text = describeStaffStep(step);
+  if (step >= 0 && step <= 8) return `${step % 2 === 0 ? 'on' : 'in'} ${text}`;
+  if (step === -1 || step === 9) return `in ${text}`;
+  return text;
 }
 
 /** The clef a note is most naturally read in: middle C and above in treble. */

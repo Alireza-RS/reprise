@@ -6,6 +6,7 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
   {
     id: 'voice',
     title: 'How the voice makes pitch',
+    short: 'Voice',
     gist: 'Air makes two folds in the throat vibrate. Faster vibration, higher note.',
     opening:
       'Say “ah” and slide from low to high. Your mouth does not have to move and your chest does not have to move, and yet something in you is going faster and faster. What is it, and how do you steer something you can hardly feel?',
@@ -170,6 +171,7 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
   {
     id: 'steady',
     title: 'Why a held note wanders',
+    short: 'Steady',
     gist: 'Breath pushes the pitch about, and the ear pulls it back, always a moment late.',
     opening:
       'Press a key and the note stays where it is. Hold the same note with your voice and look at your line: it trembles, it leans, and towards the end it often sinks. You wanted none of that. So who did it?',
@@ -375,6 +377,7 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
   {
     id: 'sung-start',
     title: 'When a sung note begins',
+    short: 'Sung',
     gist: 'Listeners hear a syllable happen at its vowel. The consonants come before the beat.',
     opening:
       'Play a key exactly with the click, and it is on the beat. Now sing “star” exactly with the click. Which part of it was exact: the s, the t or the a?',
@@ -543,6 +546,7 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
   {
     id: 'brightness',
     title: 'Bright and dark sound',
+    short: 'Bright',
     gist: 'Same note, different mix of harmonics. Strong high harmonics sound bright.',
     opening:
       'A flute and a trumpet play the same note, equally loud. You would never mix them up. The pitch is the same and the loudness is the same. What is left to be different?',
@@ -679,6 +683,7 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
   {
     id: 'string',
     title: 'Why a fretted string sounds higher',
+    short: 'Strings',
     gist: 'A shorter string vibrates faster. Half the length is an octave up.',
     opening:
       'Look down a guitar’s neck. The frets are not evenly spaced. They crowd together towards the body, and the twelfth sits exactly half way. Who decided that?',
@@ -828,6 +833,7 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
   {
     id: 'tuning',
     title: 'How the guitar is tuned',
+    short: 'Tuning',
     gist: 'Low to high: E A D G B E. Five semitones between neighbours, except G to B.',
     opening:
       'From string to string a guitar climbs by 5, 5, 5, 4 and 5 semitones. One of them is odd. Is that a mistake that stuck?',

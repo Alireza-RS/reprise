@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { feedbackSound, playSequence, type Sequence } from '../audio/engine';
 import { catalog, prefs } from '../app/state';
-import { isNatural, noteName } from '../engine/music/notes';
+import { isNatural, namesIn, noteName } from '../engine/music/notes';
 import { excerpt } from '../engine/score/excerpt';
 import {
   melodyRange,
@@ -11,7 +11,9 @@ import {
   type ScoreNote,
 } from '../engine/score/score';
 import type { Song } from '../engine/songs/library';
-import { WaitRun } from '../engine/session/waitrun';
+import { lookInside } from '../engine/session/inside';
+import { WaitRun, type WrongPress } from '../engine/session/waitrun';
+import { findingSkill } from '../engine/skills/catalog';
 import { notes } from '../input/hub';
 import { Dock } from '../ui/Dock';
 import { Keyboard } from '../ui/Keyboard';
@@ -101,39 +103,37 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
   );
   const run = useRef(new WaitRun(targets));
   const [index, setIndex] = useState(0);
-  const [slip, setSlip] = useState<{ got: number; expected: number } | null>(null);
+  const [slip, setSlip] = useState<WrongPress | null>(null);
   const [finished, setFinished] = useState<DrillResult | null>(null);
   const [listening, setListening] = useState<number | null>(null);
   const started = useRef(performance.now());
   const lastSource = useRef('screen');
   const player = useRef<Sequence | null>(null);
 
+  /** The key that was pressed and the note that was asked for, named as this song writes them. */
+  const namesOf = ({ index: at, got }: WrongPress) => ({
+    expected: noteName(targets[at]!.spelled),
+    got: namesIn(song.score.signature)(got),
+  });
+
   // Attached in the same step that draws the passage, so a note played straight away is not lost.
   useLayoutEffect(() => {
     const finish = () => {
       const r = run.current.result();
-      const missedNotes = new Map<number, number>();
-      for (const w of run.current.wrong) missedNotes.set(w.expected, w.got);
-      const guitar = song.instrument === 'guitar';
+      const { wrong } = run.current;
+      const played = targets.map((n) => ({
+        midi: Math.round(n.midi),
+        bar: n.bar,
+        skill: findingSkill(song, n),
+      }));
+      const missedNotes = new Map(wrong.map((w) => [played[w.index]!.skill, namesOf(w)]));
       const result: DrillResult = {
         ...r,
+        ...lookInside(played, wrong),
         ms: performance.now() - started.current,
         source: lastSource.current,
-        ...(run.current.wrong[0]
-          ? {
-              expected: noteName(run.current.wrong[0].expected),
-              got: noteName(run.current.wrong[0].got),
-            }
-          : {}),
-        also: [...missedNotes].map(([expected, got]) => {
-          const n = targets.find((t) => Math.round(t.midi) === expected)!;
-          return {
-            skill: guitar ? `guitar.note.${expected}` : `keys.${n.clef}.${expected}`,
-            correct: false,
-            expected: noteName(expected),
-            got: noteName(got),
-          };
-        }),
+        ...(wrong[0] ? namesOf(wrong[0]) : {}),
+        also: [...missedNotes].map(([skill, names]) => ({ skill, correct: false, ...names })),
       };
       setFinished(result);
       feedbackSound(r.correct);
@@ -144,7 +144,7 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
         setIndex(run.current.index);
         if (outcome.done) finish();
       } else if (outcome.kind === 'wrong') {
-        setSlip({ got: outcome.got, expected: outcome.expected });
+        setSlip(outcome);
       }
     };
     const unsubscribe = notes.subscribe((event) => {
@@ -220,7 +220,7 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
           )}
           {slip && !finished && (
             <span class="pill bad" data-testid="slip" role="status">
-              That was {noteName(slip.got)}, not {noteName(slip.expected)}.
+              That was {namesOf(slip).got}, not {namesOf(slip).expected}.
             </span>
           )}
         </div>

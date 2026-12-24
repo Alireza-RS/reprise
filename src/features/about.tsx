@@ -3,6 +3,7 @@ import { APP_NAME, APP_VERSION, BUILD_COMMIT, BUILD_TIME, SOURCE_URL } from '../
 import { HOST } from '../app/host';
 import { prefs } from '../app/state';
 import { href } from '../app/router';
+import { ENOUGH } from '../engine/schedule/pace';
 import { ALL_PLACES } from '../screens/Roadmap';
 import { isBuilt, registerScreen } from '../screens/registry';
 import { PageTop } from '../ui/PageTop';
@@ -131,7 +132,7 @@ function AboutScreen() {
         <h2>What it believes about you</h2>
         <p>
           Every try is written to a log on this device: what was asked, what you answered, whether
-          it was right, and how long it took. Two estimates are worked out from that log and from
+          it was right, and how long it took. Three things are worked out from that log and from
           nothing else.
         </p>
         <ul>
@@ -146,12 +147,21 @@ function AboutScreen() {
             next review, timed for when your chance of recalling it has fallen to about{' '}
             {prefs.value.recall} in 100. <a href={href('why/spacing')}>Why reviews are spaced</a>.
           </li>
+          <li>
+            <strong>What is missing?</strong> When something keeps going wrong, the app looks for
+            one mistake that would explain all the latest wrong answers at once, and asks about what
+            the thing rests on. What it then names is the likeliest cause and not a certainty.
+            Somebody who knows everything, and slips once in twenty answers, is told of a gap that
+            is not there about once in fifteen sessions.{' '}
+            <a href={href('why/gap')}>How it tells a slip from a gap</a>.
+          </li>
         </ul>
         <p>
-          Both start from general numbers, not from you: a slip rate of 10 to 15 percent, a 10
+          They start from general numbers, not from you: a slip rate of 10 to 15 percent, a 10
           percent chance that one try teaches the skill, and review spacing fitted to other people's
-          flashcard reviews. They are starting points. The log is kept so that they can be checked
-          against your own record.
+          flashcard reviews. Once you have answered {ENOUGH} times on a later day, the spacing
+          begins to follow your own record, unless you switch that off. It was tested on made-up
+          learners. How well it reads a real one has not been measured.
         </p>
       </section>
 
