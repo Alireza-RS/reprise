@@ -1,14 +1,19 @@
-// Hearing a flow, and rapping it oneself: the same drums, with the syllables
+// Hearing a flow, and rapping it oneself: the same beat, with the syllables
 // or without them, as fast as the record or slower.
 
 import type { ComponentChildren } from 'preact';
-import type { Flow } from '../../engine/flow/flow';
+import { href } from '../../app/router';
+import { beatUnder, type Flow } from '../../engine/flow/flow';
+import type { GrooveId } from '../../engine/flow/grooves';
+import { BeatPicture, BeatStyles, chosenBeat } from './Beat';
+import { NoBeat } from './fetched';
 import type { Playing } from './sound';
 
 export const SPEEDS = [60, 75, 90, 100] as const;
 
 export interface HearHow {
   percent: number;
+  /** Whether there is a beat under it. */
   drums: boolean;
   syllables: boolean;
   asTapped: boolean;
@@ -45,21 +50,24 @@ export function Speeds(props: {
 
 export function Hear(props: {
   flow: Flow;
-  /** The part of it that is played. */
-  part: Flow;
   sound: Playing;
   how: HearHow;
   onHow: (how: HearHow) => void;
+  onBeat: (id: GrooveId) => void;
+  onHear: () => void;
+  /** Only the beat, with room for one's own words so many times. */
+  onRap: () => void;
+  times: 1 | 4;
+  onStop: () => void;
   /** Which bars, where there are many. */
   children?: ComponentChildren;
 }) {
-  const { flow, part, sound, how, onHow } = props;
+  const { flow, sound, how, onHow, onBeat, onStop } = props;
+  const id = beatUnder(flow);
   const isOn = sound.at !== null;
   const isUneven = flow.syllables.some((one) => one.off);
-  const start = (more: Partial<HearHow>, times: number, countIn: number) =>
-    void sound.play(part, { ...how, ...more, times, countIn });
   const change = (more: Partial<HearHow>) => {
-    if (isOn) sound.stop();
+    onStop();
     onHow({ ...how, ...more });
   };
   return (
@@ -72,7 +80,7 @@ export function Hear(props: {
           <button
             type="button"
             class="primary big flow-stop"
-            onClick={sound.stop}
+            onClick={onStop}
             data-testid="hear-stop"
           >
             Stop
@@ -82,21 +90,18 @@ export function Hear(props: {
             <button
               type="button"
               class="primary big"
-              onClick={() => start({ syllables: true }, 1, 0)}
+              onClick={props.onHear}
               data-testid="hear-flow"
             >
               Hear it
             </button>
-            <button
-              type="button"
-              onClick={() => start({ syllables: false, drums: true }, 4, 1)}
-              data-testid="rap-it"
-            >
-              Only the drums: rap it
+            <button type="button" onClick={props.onRap} data-testid="rap-it">
+              Only the beat: rap it
             </button>
           </>
         )}
       </div>
+      <NoBeat />
       <div class="flow-options">
         <label>
           <input
@@ -105,7 +110,7 @@ export function Hear(props: {
             onChange={(e) => change({ drums: (e.target as HTMLInputElement).checked })}
             data-testid="hear-drums"
           />{' '}
-          Drums under it
+          The beat under it
         </label>
         {isUneven && (
           <label>
@@ -119,10 +124,28 @@ export function Hear(props: {
           </label>
         )}
       </div>
+      {how.drums && (
+        <div class="beat-under">
+          <BeatStyles
+            id={id}
+            onPick={(next) => {
+              onStop();
+              onBeat(next);
+            }}
+          />
+          <BeatPicture id={id} changes={{ without: chosenBeat().without }} at={sound.step} />
+          <p class="small">
+            <a href={href('flow/beats')} data-testid="to-beats">
+              Take it apart, or leave out the bass
+            </a>
+          </p>
+        </div>
+      )}
       <p class="small muted">
         Each syllable is a short tone. A stressed one is higher and louder, and syllables that rhyme
-        have the same height. With only the drums there is one bar to get ready, and then room for
-        your words four times over: the light in the grid shows where you are.
+        have the same height. With only the beat there is one bar to get ready, and then room for
+        your words{props.times === 4 && ' four times over'}: the light in the grid shows where you
+        are.
       </p>
     </section>
   );

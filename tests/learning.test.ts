@@ -652,7 +652,7 @@ describe('session planner', () => {
     expect(
       nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic }),
     ).not.toContain('ear.higher');
-    const root = catalog.song('stepping-stones')!.plan.rootId;
+    const [root] = catalog.song('stepping-stones')!.plan.tops;
     l.apply(attempt(`song.stepping-stones.notes.${root}`, true, T0));
     expect(songLearned(l, catalog, 'stepping-stones')).toBe(true);
     expect(nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic })).toContain(

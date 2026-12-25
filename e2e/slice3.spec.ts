@@ -481,8 +481,8 @@ test("the plan's test: the full page at 80, then at 116", async ({ page }) => {
     source: 'made up for this test',
     origin: 'mine',
   });
-  const skill = `song.test-page.time.${song.plan.rootId}`;
-  expect(song.plan.rootId).toBe('1-16');
+  const skill = 'song.test-page.time.1-16';
+  expect(song.plan.tops).toEqual(['1-16']);
 
   await installMidi(page);
   await page.goto('./#/setup');

@@ -85,7 +85,9 @@ function songsToSing(): Song[] {
 function SongRow(props: { song: Song; range: VoiceRange | null }) {
   const { song, range } = props;
   const model = learner();
-  const steps = catalog.value.path(song.id)?.steps ?? [];
+  const steps = (catalog.value.path(song.id)?.steps ?? []).flatMap(({ chunk, sing }) =>
+    sing ? [{ chunk, sing }] : [],
+  );
   const known = steps.filter((s) => model.known(s.sing)).length;
   const next = steps.find((s) => !model.known(s.sing)) ?? steps.at(-1);
   if (!next) return null;

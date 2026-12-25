@@ -5,6 +5,7 @@
 // what each one does is in the part of the app that works by it.
 
 import type { Voice } from '../audio/engine';
+import type { GrooveId, Lane } from '../engine/flow/grooves';
 import type { SessionShape } from '../engine/session/planner';
 import type { Rules } from '../engine/rules';
 import type { Area } from '../engine/skills/types';
@@ -167,6 +168,8 @@ export interface Prefs {
   soundlessUntil: number;
   /** Show the taste lab's findings although songs are still waiting for a verdict. */
   seeTaste: boolean;
+  /** The beat that was chosen last in the rap flow lab, and what is left out of it. */
+  beat: { id: GrooveId; without: readonly Lane[] };
 }
 
 export const DEFAULT_PREFS: Readonly<Prefs> = {
@@ -236,11 +239,12 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   quietUntil: 0,
   soundlessUntil: 0,
   seeTaste: false,
+  beat: { id: 'boombap', without: [] },
 };
 
 /** What is remembered beside the settings: found out by the app, or chosen on another screen. */
 type Beside =
-  'micOk' | 'songId' | 'voice' | 'timing' | 'quietUntil' | 'soundlessUntil' | 'seeTaste';
+  'micOk' | 'songId' | 'voice' | 'timing' | 'quietUntil' | 'soundlessUntil' | 'seeTaste' | 'beat';
 
 /** Everything that is on the settings page. */
 export type SettingKey = Exclude<keyof Prefs, Beside>;

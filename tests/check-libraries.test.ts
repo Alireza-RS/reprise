@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ask, kindOf, line, questions } from '../scripts/check-libraries';
@@ -6,13 +7,15 @@ import { yearQuestions } from '../src/engine/taste/years';
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 describe('the report on the libraries', () => {
-  it('asks every library, each at all of its sites, and the four that are asked at run time', () => {
+  it('asks every library, each at all of its sites, the four that are asked at run time, and two for later', () => {
     const catalogue = readFileSync('src/content/catalogue.txt', 'utf8');
     const all = questions(catalogue, 5);
     const hosts = [...new Set(all.map(({ url }) => new URL(url).host))].sort();
     expect(hosts).toEqual([
+      'api.deezer.com',
       'api.hooktheory.com',
       'imslp.org',
+      'lrclib.net',
       'musicbrainz.org',
       'raw.githubusercontent.com',
       'sca.uwaterloo.ca',
@@ -28,11 +31,52 @@ describe('the report on the libraries', () => {
     expect(questions(catalogue, 6).map(({ url }) => url)).not.toEqual(all.map(({ url }) => url));
   });
 
+  it('can be started: Node by itself finds every file of the app that it needs', () => {
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    const [node, ...words] = scripts['check:libraries']!.split(' ');
+    expect(node).toBe('node');
+    // Only loaded, not run: nobody is asked anything.
+    const load = `import('./${words.pop()!}').then((it) => console.log(typeof it.ask))`;
+    const said = execFileSync(process.execPath, [...words, '-e', load], { encoding: 'utf8' });
+    expect(said.trim()).toBe('function');
+  });
+
+  it('tries the other names that a file may have at the same site, as the app does', async () => {
+    const catalogue = readFileSync('src/content/catalogue.txt', 'utf8');
+    const mutopia = questions(catalogue, 5).filter(({ who }) => who.startsWith('Mutopia'));
+    expect(mutopia.some(({ orElse }) => orElse!.length > 0)).toBe(true);
+    const asked: string[] = [];
+    const question = {
+      who: 'Somewhere',
+      url: 'https://a.example/1',
+      orElse: ['https://a.example/2'],
+    };
+    const answers = (first: number, second: number) => {
+      asked.length = 0;
+      return ask(question, 'https://b.example', (url) => {
+        asked.push(url as string);
+        const status = asked.length === 1 ? first : second;
+        return Promise.resolve(new Response('MThd', { status }));
+      });
+    };
+    expect((await answers(404, 200)).status).toBe(200);
+    expect(asked).toEqual(['https://a.example/1', 'https://a.example/2']);
+    expect((await answers(404, 404)).status).toBe(404);
+    expect((await answers(200, 404)).status).toBe(200);
+    expect(asked).toHaveLength(1);
+    expect((await answers(503, 200)).status).toBe(503);
+  });
+
   it('tells of what comes back its kind and its names, never what is in it', () => {
     expect(kindOf(bytes('PK\u0003\u0004 and more'))).toBe('a zip file, 1 KB');
     expect(kindOf(bytes(`MThd${'x'.repeat(4000)}`))).toBe('a MIDI file, 4 KB');
     expect(kindOf(bytes('<!DOCTYPE html>'))).toBe('a file in XML or HTML, 1 KB');
     expect(kindOf(bytes('{"tunes":[{"name":"secret"}],"total":1}'))).toBe('JSON with tunes, total');
+    expect(kindOf(bytes('[{"id":1,"words":"secret"},{"id":2}]'))).toBe(
+      'a list in JSON of 2, each with id, words',
+    );
     expect(kindOf(bytes('Hello'))).toBe('something else, 1 KB');
   });
 

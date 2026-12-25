@@ -346,6 +346,20 @@ test('where the browser cannot write to a folder, the app says so and reminds ab
   const download = page.waitForEvent('download');
   await page.getByTestId('export').click();
   await download;
+  // Whoever has sung more than fits into one file is told what to do. (Such a file is over 500 MB, so it is only pretended here.)
+  await page.evaluate(() => {
+    const real = JSON.stringify;
+    JSON.stringify = (value: unknown) => {
+      if (typeof value === 'object' && value !== null && 'blobs' in value)
+        throw new RangeError('Invalid string length');
+      return real(value);
+    };
+  });
+  await page.getByTestId('export').click();
+  await expect(page.getByTestId('backup-message')).toContainText('Save it without them.');
+  await page.getByLabel('include my recordings').uncheck();
+  await page.getByTestId('export').click();
+  await expect(page.getByTestId('backup-message')).toContainText('could not be saved');
   // With a backup file saved today there is nothing to remind about.
   await home(page);
   await expect(page.getByTestId('week-line')).toBeVisible();

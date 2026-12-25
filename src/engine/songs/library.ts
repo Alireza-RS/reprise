@@ -2,7 +2,8 @@
 // each parsed once into a score and a plan of chunks to learn.
 
 import { BUILT_IN_TUNES } from '../../content/tunes';
-import { planChunks, type ChunkPlan } from '../score/chunks';
+import { chooseLeafBars, isLongSong, planChunks, type ChunkPlan } from '../score/chunks';
+import { formOf } from '../score/form';
 import { parseScore, ScoreError, type Score } from '../score/score';
 
 export interface SongRecord {
@@ -21,8 +22,16 @@ export interface SongRecord {
   /** The notes as they first arrived, once they have been changed here. */
   original?: string;
   editedAt?: number;
-  /** Bars where the smallest pieces begin, where a change has moved them from the usual places. */
+  /** Bars where the smallest pieces begin, where a change or the form of the song has moved them from the usual places. */
   cuts?: number[];
+  /**
+   * Bars where the sections of a long song begin. They are written down once, when it is added,
+   * so that what is learned of it keeps its names if the app should one day hear its form in
+   * another way.
+   */
+  sections?: number[];
+  /** The bar that the section to learn first begins with. */
+  first?: number;
   /** A goal for later: sessions leave it alone until it is chosen. */
   waits?: boolean;
 }
@@ -61,8 +70,23 @@ export function loadSong(record: SongRecord): Song {
     ...record,
     id: songSlug(record.id),
     score,
-    plan: planChunks(score, record.cuts ? { cuts: record.cuts } : {}),
+    plan: planChunks(score, record),
   };
+}
+
+/** A song without what says how it is cut into pieces. */
+export function uncut<T extends SongRecord>(song: T): Omit<T, 'cuts' | 'sections' | 'first'> {
+  const { cuts: _cuts, sections: _sections, first: _first, ...rest } = song;
+  return rest;
+}
+
+/** A song that is new here, as it is kept: a long one with its sections. */
+export function inSections<T extends Pick<SongRecord, 'abc' | 'cuts' | 'sections'>>(
+  record: T,
+): T & Pick<SongRecord, 'cuts' | 'sections'> {
+  const score = parseScore(record.abc);
+  if (record.sections || !isLongSong(score)) return record;
+  return { ...record, ...formOf(score, chooseLeafBars(score)) };
 }
 
 export function builtInSongs(): Song[] {

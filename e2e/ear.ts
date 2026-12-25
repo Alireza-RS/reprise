@@ -17,8 +17,10 @@ interface Source {
   until: number;
   /** How strong each of its harmonics is, where the page has said so itself. */
   levels: number[] | null;
-  /** For a round: how long it takes once, in seconds. */
+  /** For a round: how long it takes once and where in it it begins, in seconds, and how strong it is on the whole. */
   seconds?: number;
+  from?: number;
+  level?: number;
 }
 
 export interface Tone {
@@ -38,8 +40,8 @@ export interface Sounded {
   clicks: number[];
   /** How long each recording is that was played, in seconds. */
   recordings: number[];
-  /** What is played round and round, as the drums are: how long it takes once, and from when until when it went on. */
-  rounds: { seconds: number; at: number; until: number }[];
+  /** What is played round and round, as a beat is: how long it takes once, where in it it begins, how strong it is, and from when until when it went on. */
+  rounds: { seconds: number; from: number; level: number; at: number; until: number }[];
 }
 
 type EarWindow = Window & { __sources?: Source[] };
@@ -87,7 +89,16 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
     AudioBufferSourceNode.prototype.start = function (at = 0, ...more) {
       const silent = { hz: 0, toHz: 0, at, levels: null };
       if (this.loop) {
-        const round: Source = { ...silent, type: 'round', until: Infinity, seconds: this.loopEnd };
+        const round: Source = {
+          ...silent,
+          type: 'round',
+          until: Infinity,
+          seconds: this.loopEnd,
+          from: more[0] ?? 0,
+          level: Math.sqrt(
+            this.buffer!.getChannelData(0).reduce((sum, x) => sum + x * x, 0) / this.buffer!.length,
+          ),
+        };
         all.push(round);
         open.set(this, round);
       } else all.push({ ...silent, type: 'recording', until: at + (this.buffer?.duration ?? 0) });
@@ -136,7 +147,13 @@ export async function sounded(page: Page): Promise<Sounded> {
     .map(({ at, until }) => Math.round(until - at));
   const rounds = all
     .filter(({ type }) => type === 'round')
-    .map(({ seconds = 0, at, until }) => ({ seconds, at, until }));
+    .map(({ seconds = 0, from = 0, level = 0, at, until }) => ({
+      seconds,
+      from,
+      level,
+      at,
+      until,
+    }));
   return { tones, clicks, recordings, rounds };
 }
 

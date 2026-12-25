@@ -87,6 +87,16 @@ export const USUAL_SHAPE: Readonly<SessionShape> = {
 export const DEFAULT_MINUTES = 5;
 export const MAX_MINUTES = 15;
 
+/**
+ * What takes longer than so many seconds, as playing all of a song of six minutes does, is not put
+ * into a session. It is offered beside it, with its length, and begun when there is time for it.
+ */
+export const LONGEST_IN_SESSION = 240;
+const isTooLong = (def: SkillDef) => def.seconds > LONGEST_IN_SESSION;
+
+/** What warms up takes no longer than so many seconds, so that room is left for what is warmed up for. */
+const WARM_UP_SECONDS = 30;
+
 /** So many open gaps are looked after in one session. */
 const MOST_WATCHED = 2;
 
@@ -137,13 +147,20 @@ const SINGING = ['voice.steady', 'voice.slide', 'voice.legato', 'voice.interval'
 /**
  * Whether a song skill is covered by a larger one the learner already knows,
  * so reviewing it separately would be repetition: bars 1 to 2 are inside
- * bars 1 to 4, and playing in time includes playing the right notes.
+ * bars 1 to 4, and playing in time includes playing the right notes. What is
+ * too long to come up in a session covers nothing: its parts still do.
  */
 export function covered(def: SkillDef, learner: Learner, catalog: Catalog): boolean {
   if (def.area !== 'song') return false;
   return catalog.dependents(def.id).some((id) => {
     const s = learner.get(id);
-    return !!s && s.lastCorrect && learner.known(id) && id.startsWith('song.');
+    return (
+      !!s &&
+      s.lastCorrect &&
+      learner.known(id) &&
+      id.startsWith('song.') &&
+      !isTooLong(catalog.get(id)!)
+    );
   });
 }
 
@@ -212,12 +229,35 @@ export function isOpen(
   });
 }
 
-/** Whether every chunk of a song can be played note by note. */
+/** Whether every part of a song can be played note by note, up to the largest ones. */
 export function songLearned(learner: Learner, catalog: Catalog, songId: string): boolean {
-  const song = catalog.song(songId);
-  const path = catalog.path(songId);
-  if (!song || !path) return false;
-  return learner.known(`song.${songId}.notes.${song.plan.rootId}`);
+  const all = catalog.path(songId)?.all ?? [];
+  return all.length > 0 && all.every((step) => learner.known(step.notes));
+}
+
+/** Whether all of a song can be tried in one go: every part of it can be played in time. */
+const isReadyForAll = (learner: Learner, path: SongPath): boolean =>
+  path.steps.every((step) => isReady(learner, step.time));
+
+/**
+ * What is too long for a session and has its time now: all of a long song in one go, once every part
+ * of it can be played in time, and again when it is due. What is most likely to have been forgotten
+ * comes first.
+ */
+export function longOnes(
+  input: Pick<PlanInput, 'learner' | 'catalog' | 'now' | 'can'>,
+): SkillDef[] {
+  const { learner, catalog, now, can } = input;
+  const isHeld = (def: SkillDef | null): def is SkillDef => !!def && isTooLong(def) && can(def);
+  const due = learner
+    .due(now)
+    .sort((a, b) => learner.recall(a.id, now) - learner.recall(b.id, now))
+    .map((state) => catalog.get(state.id));
+  const first = songsInTurn(catalog)
+    .map(({ id }) => catalog.path(id)!)
+    .filter((path) => !learner.introduced(path.through) && isReadyForAll(learner, path))
+    .map((path) => catalog.get(path.through));
+  return [...due, ...first].filter(isHeld);
 }
 
 /**
@@ -240,7 +280,7 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
 
   if (path) {
     // What all of it is for comes before anything else: the whole song, once every part of it can be played in time.
-    if (path.steps.every((step) => ready(step.time))) push(path.through);
+    if (isReadyForAll(learner, path) && !isTooLong(catalog.get(path.through)!)) push(path.through);
     const allowed = Math.max(1, input.shape?.newPassages ?? USUAL_SHAPE.newPassages);
     let open = allowed;
     const restsOn = (step: SongStep) =>
@@ -265,8 +305,8 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
           else if (timeDef.prereqs.filter((p) => p.includes('.time.')).every(ready))
             push(step.time);
         }
-        const singDef = catalog.get(step.sing);
-        if (singDef && !learner.introduced(step.sing)) {
+        const singDef = step.sing ? catalog.get(step.sing) : null;
+        if (step.sing && singDef && !learner.introduced(step.sing)) {
           if (!learner.introduced('voice.match')) push('voice.match');
           else if (singDef.prereqs.filter((p) => p.includes('.sing.')).every(ready))
             push(step.sing);
@@ -407,24 +447,25 @@ export function planSession(input: PlanInput): SessionPlan {
   const due = learner
     .due(now)
     .map((s) => catalog.get(s.id))
-    .filter((d): d is SkillDef => !!d && can(d) && !covered(d, learner, catalog))
+    .filter((d): d is SkillDef => !!d && can(d) && !isTooLong(d) && !covered(d, learner, catalog))
     .sort((a, b) => learner.recall(a.id, now) - learner.recall(b.id, now));
   // A gap that was found lately is asked about on the next days as well, due or not.
   const watched = watchedNow(input).filter((def) => !due.includes(def));
   due.unshift(...watched);
-  // Warming up needs something left to warm up for.
-  const warmups =
-    shape.warmUps > 0 && due.length >= shape.warmUps + 2
-      ? due.splice(due.length - shape.warmUps).reverse()
-      : [];
+  // Warming up needs something left to warm up for, and room for it.
+  const warmups: SkillDef[] = [];
+  const roomToWarmUp = budget - (due[0]?.seconds ?? 0);
+  if (due.length >= shape.warmUps + 2)
+    for (let i = due.length - 1; i > 0 && warmups.length < shape.warmUps; i -= 1)
+      if (due[i]!.seconds <= Math.min(WARM_UP_SECONDS, roomToWarmUp / shape.warmUps))
+        warmups.push(...due.splice(i, 1));
+  /** Whether something that is due has found no room. Then nothing new is begun. */
   let overflow = false;
   for (const def of warmups) add(def, 'warmup', false, false);
   for (const def of interleave(due)) {
-    if (seconds + def.seconds > budget && items.length > 0) {
-      overflow = true;
-      break;
-    }
-    add(def, 'review', false, false);
+    // What does not fit any more is left for the next session. Something shorter still may.
+    if (seconds + def.seconds > budget && items.length > 0) overflow = true;
+    else add(def, 'review', false, false);
   }
   const reviews = items.length;
 
@@ -541,7 +582,7 @@ export function nextReview(
   const { learner, catalog, now, can } = input;
   return learner.nextReviewAt(now, (id) => {
     const def = catalog.get(id);
-    return !!def && can(def) && !covered(def, learner, catalog);
+    return !!def && can(def) && !isTooLong(def) && !covered(def, learner, catalog);
   });
 }
 
@@ -554,7 +595,8 @@ export function heavyDay(input: Omit<PlanInput, 'minutes' | 'songId'>): boolean 
   let seconds = 0;
   for (const state of learner.due(now)) {
     const def = catalog.get(state.id);
-    if (def && can(def) && !covered(def, learner, catalog)) seconds += def.seconds;
+    if (def && can(def) && !isTooLong(def) && !covered(def, learner, catalog))
+      seconds += def.seconds;
   }
   return seconds > MAX_MINUTES * 60;
 }

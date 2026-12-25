@@ -983,7 +983,7 @@ describe('looking into something of one’s own accord', () => {
 
   it('comes to an end for everything there is', () => {
     const all = catalog.fixedSkills().map((def) => def.id);
-    const songs = catalog.path(WALK)!.steps.flatMap((s) => [s.notes, s.time, s.sing]);
+    const songs = catalog.path(WALK)!.steps.flatMap((s) => [s.notes, s.time, s.sing!]);
     for (const id of [...all, ...songs, catalog.path(WALK)!.through]) {
       const who = begin(5, { can: () => 0.5, slip: 0.3 });
       const played = who.play({ items: [], endOnWin: () => false }, { look: id });

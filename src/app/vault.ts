@@ -66,6 +66,12 @@ const HANDLE_KEY = 'recordFolder';
 const BACKUP_KEY = 'lastBackupAt';
 /** A save follows a change after this pause, so that a burst of changes makes one save. */
 const SAVE_DELAY_MS = 500;
+/**
+ * So many recordings are brought in at most while somebody waits for the save to end. Whoever has sung
+ * whole songs has more than a thousand, and on a new device they would hold up the first page for
+ * several seconds. The others follow with the next save.
+ */
+const WHILE_WAITING = 20;
 /** After a save that failed for a passing reason (a file held by another program, say), it is tried again by itself. */
 const RETRY_AFTER_MS = [10_000, 30_000, 120_000];
 const LOCK_NAME = 'reprise-record-folder';
@@ -193,9 +199,10 @@ async function followByHand(current: Vault): Promise<void> {
  * Saves now: reads what the folder holds, brings in anything this device
  * lacks, and writes the record back if this device holds anything the folder
  * lacks. Returns what happened, or null when it could not be done (the
- * reason is then in `vaultStatus`).
+ * reason is then in `vaultStatus`). Somebody who waits for it is not kept
+ * waiting for recordings.
  */
-export function saveToFolder(): Promise<SyncResult | null> {
+export function saveToFolder({ isWaitedFor = false } = {}): Promise<SyncResult | null> {
   window.clearTimeout(timer);
   timer = undefined;
   if (waiting) return waiting;
@@ -209,7 +216,7 @@ export function saveToFolder(): Promise<SyncResult | null> {
       const result = await acrossTabs(async () => {
         await followByHand(current);
         return andReload(
-          () => current.sync(),
+          () => current.sync(isWaitedFor ? { mostRecordings: WHILE_WAITING } : {}),
           (done) => done.recordingsBroughtIn > 0,
         );
       });
@@ -217,6 +224,7 @@ export function saveToFolder(): Promise<SyncResult | null> {
       failures = 0;
       lastSync.value = result;
       vaultStatus.value = { kind: 'on', name: current.folder.name, checkedAt: result.savedAt };
+      if (result.recordingsLeft > 0) saveSoon();
       return result;
     } catch (error) {
       if (vault !== current) return null;
@@ -265,7 +273,7 @@ export function flushFolder(): Promise<void> | null {
   return (async () => {
     // An answer given a moment ago may still be on its way into this device's own storage.
     await store.settled();
-    if (timer !== undefined) void saveToFolder();
+    if (timer !== undefined) void saveToFolder({ isWaitedFor: true });
     await queue;
   })();
 }
@@ -309,7 +317,7 @@ export async function initVault(): Promise<void> {
   const place = recordPlace();
   if (place) {
     vault = new Vault(store, place.folder, vaultOptions);
-    if (await saveToFolder()) await joinFormer();
+    if (await saveToFolder({ isWaitedFor: true })) await joinFormer();
     return;
   }
   if (!folderSavingSupported()) {
@@ -341,7 +349,7 @@ export async function initVault(): Promise<void> {
   }
   // The state turns to "on" when this first save has succeeded, not before.
   use(kept);
-  await saveToFolder();
+  await saveToFolder({ isWaitedFor: true });
 }
 
 /**

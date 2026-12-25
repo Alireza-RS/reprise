@@ -429,8 +429,21 @@ export interface SequenceEvent {
 }
 
 /**
- * Plays a list of timed notes. Times are in seconds from `startIn` seconds
- * ahead, or from the exact audio-clock time `startAt` when the notes must
+ * Every note that waits in the sound card costs it work all the time it waits. A song of six
+ * minutes handed over at once keeps it so busy that the sound breaks up. So no more than this many
+ * wait there, and whatever happens the next two seconds do: a page that is hidden is still woken
+ * about once a second. Anything short is handed over whole, and then nothing can hold it up.
+ */
+const WAITING = 160;
+const LOOK_AHEAD = 2;
+/** How often the page looks whether there is room for more, in ms. */
+const LOOK_EVERY_MS = 300;
+/** A note that is this late, because the page stood still, is left out: it would sound together with the ones after it. */
+const TOO_LATE = 0.25;
+
+/**
+ * Plays a list of timed notes, however long. Times are in seconds from `startIn`
+ * seconds ahead, or from the exact audio-clock time `startAt` when the notes must
  * line up with a metronome. `onNote` is called (roughly on time) as each
  * note sounds, for moving a cursor.
  */
@@ -445,14 +458,33 @@ export function playSequence(
 ): Sequence {
   const ctx = audio();
   const start = options.startAt ?? ctx.currentTime + (options.startIn ?? 0.08);
-  const timers: number[] = [];
+  const timers = new Set<number>();
+  const later = (fn: () => void, seconds: number) => {
+    const id = window.setTimeout(
+      () => {
+        timers.delete(id);
+        fn();
+      },
+      Math.max(0, seconds * 1000),
+    );
+    timers.add(id);
+  };
   // Notes given to the audio clock cannot be called back one by one. So they all go through one
   // tap, which is closed when the tune is stopped, and nothing else that sounds is touched by it.
   const tap = ctx.createGain();
   tap.connect(options.target ?? output());
-  let end = start;
-  events.forEach((e, index) => {
+  const end = events.reduce((last, e) => Math.max(last, start + e.at + e.dur), start);
+  const inOrder = events.map((_, index) => index).sort((a, b) => events[a]!.at - events[b]!.at);
+  const startOf = (place: number) => start + events[inOrder[place]!]!.at;
+  /** How many have been handed over, and how many of those have begun. */
+  let next = 0;
+  let begun = 0;
+
+  const sound = (index: number) => {
+    const e = events[index]!;
     const when = start + e.at;
+    if (options.onNote) later(() => options.onNote!(index), when - ctx.currentTime);
+    if (when < ctx.currentTime - TOO_LATE) return;
     const midis = typeof e.midi === 'number' ? [e.midi] : e.midi;
     const how = { ...options, ...e.how, when, dur: e.dur, target: tap };
     if (e.click) click(when, e.click === 'first', 0.35, tap);
@@ -460,24 +492,26 @@ export function playSequence(
       for (const midi of midis) playHarmonics(midiToHz(midi), e.how.harmonics, how);
     else if (midis.length > 1) playChord(midis, how);
     else if (midis.length === 1) playNote(midis[0]!, how);
-    end = Math.max(end, when + e.dur);
-    if (options.onNote) {
-      timers.push(
-        window.setTimeout(
-          () => options.onNote!(index),
-          Math.max(0, (when - ctx.currentTime) * 1000),
-        ),
-      );
+  };
+  const pump = () => {
+    while (begun < next && startOf(begun) <= ctx.currentTime) begun += 1;
+    while (next < inOrder.length) {
+      if (next - begun >= WAITING && startOf(next) > ctx.currentTime + LOOK_AHEAD) return;
+      sound(inOrder[next]!);
+      next += 1;
     }
-  });
-  if (options.onEnd)
-    timers.push(window.setTimeout(options.onEnd, Math.max(0, (end - ctx.currentTime) * 1000 + 60)));
+    window.clearInterval(interval);
+    if (options.onEnd) later(options.onEnd, end - ctx.currentTime + 0.06);
+  };
+  const interval = window.setInterval(pump, LOOK_EVERY_MS);
+  pump();
   let stopped = false;
   return {
     end,
     stop() {
       if (stopped) return;
       stopped = true;
+      window.clearInterval(interval);
       timers.forEach((id) => window.clearTimeout(id));
       const t = ctx.currentTime;
       tap.gain.setValueAtTime(1, t);

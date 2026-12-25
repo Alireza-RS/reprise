@@ -2073,3 +2073,145 @@ or sharper tests now.
   follows an address that its members use, not the guide.
 - A real keyboard at the cable and a real one before a real microphone.
 - The counts stand on 159 old songs, 148 of them in major. They say what those songs do.
+
+## Songs as long as real ones, and beats that rappers would know (25 December 2026)
+
+Two complaints were behind this. The examples in the app are short, and nobody had shown that
+songs of six minutes and more work in it. And what the rap flow lab played under a verse was
+not a rap beat. Both were right.
+
+So everything that handles a song was measured with songs of 6, 10 and 15 minutes: the pages,
+playing, note by note, in time, cold, sung, the editor, a flow of a whole song, a sound file, the
+record in the browser and in the vault. What was too slow or stopped too soon was built anew. And
+the beats were made again, from published patterns and recorded drums.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 1,666 pass, in each of four time zones |
+| Browser tests of the web page | all 297 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 50 pass in each |
+
+**What was measured**
+
+Chromium on a computer with four cores. The songs were thrown together by a die: verses,
+choruses that come back, two hands, up to 450 bars and 1,353 notes in the tune.
+
+| | 1 minute | 6 minutes | 10 minutes | 15 minutes |
+| --- | --- | --- | --- | --- |
+| The song's page opens in | 116 ms | 185 ms | 173 ms | 254 ms |
+| All of its bars are drawn in | 10 ms | 204 ms | 222 ms | 372 ms |
+| First page | 177 ms | 193 ms | 207 ms | 239 ms |
+| The editor opens in | 68 ms | 82 ms | 101 ms | 116 ms |
+| Note by note, in time, sung | 73, 46, 17 ms | 60, 27, 10 ms | 62, 29, 10 ms | 72, 39, 11 ms |
+| All of it in one go | 36 ms | 126 ms | 122 ms | 168 ms |
+| Six seconds of music take | 6.00 s | 6.01 s | 6.01 s | 6.01 s |
+| The same before this version | 6.00 s | 5.35 s | 1.47 s | 0.68 s |
+
+- *Played in real time*, through a pretend cable: six minutes, 540 notes, 533 right and exactly
+  the 7 wrong that were played wrong. Ten minutes, 905 notes, 895 right and exactly the 10 that
+  were played wrong. 99.9 of 100 pictures came within 16.8 ms, the longest took 217 ms, at the
+  very end. The memory in use stayed between 13 and 25 MB.
+- *Played cold*, to the last note: a key is answered in 9 to 10 ms in the six-minute song and in
+  11 to 21 ms in the one of fifteen minutes.
+- *Sung:* the longest part of a six-minute song, 12 bars and 35 notes in 34 seconds. Every mark
+  was right, and the one low and the one missing note were found. Two recordings of each of its
+  71 parts take 12.7 MB.
+- *A sound file* of 6, 10, 15 and 25 minutes is measured in 8.7, 15.0, 21.9 and 35.9 seconds,
+  two at a time. The tempo was 118.0 each time, as it should be.
+- *Inside Obsidian*, with ten songs of six minutes, all parts sung twice (1,420 recordings) and a
+  record of 20,000 answers: each page opens in 10 to 100 ms, and an answer is in the vault 0.8 to
+  1.0 s after it was given. The first opening on a new computer took 8.1 s and takes 3.9 s now.
+- *Learners made up for the test* who forget as people do had learned a song of 540 notes after
+  88 days with five minutes a day, after 82 with ten, and after 41 with two sessions of fifteen.
+- *Where a long song is cut:* 13 kinds of made-up songs, 60 of each. In 10 kinds every section was
+  found in all 60, in the other three in 58 to 59. Of songs whose parts were thrown together
+  without any plan 46 of 60 came out right, and 95 of 100 beginnings. 1,222 real pieces from two
+  free libraries: 730 short ones are taught exactly as before. In the long ones there are 47,504
+  small pieces to learn instead of 55,520, and no exercise has more than 64 notes, where one had
+  1,624 before.
+- *A whole song in the flow lab.* 576 made-up flows of 8 to 64 bars for each kind of hand:
+
+| The hand scatters on beats and on syllables by | Called certain | Of them wrong | Lowest share of syllables in place |
+| --- | --- | --- | --- |
+| 14 and 20 ms | 552 | 0 | 99.8 % |
+| 20 and 28 ms, the usual | 518 | 0 | 98.1 % |
+| 30 and 36 ms | 354 | 0 | 94.2 % |
+| 38 and 45 ms | 132 | 2 | 54.4 % |
+
+  Six minutes, 135 bars: 99.8 of 100 syllables are in place, where the old way had 67.5. Six and
+  a half minutes were also tapped in real time: 1,135 taps, and all 939 syllables on their slots.
+- *Songs that change their speed.* From one verse to the next, with the beat tapped anew in the
+  break: 340 songs, 319 called certain, 1 of them wrong. The music stands still for a moment and
+  goes on as before: 344 songs, 282 called certain, 12 wrong. In the middle of a verse: 312 songs,
+  in 309 the app names a place to listen, in 261 of these within four bars of the change. In 3 it
+  says nothing, and is wrong.
+- *The beats.* All five are equally loud, between −15.8 and −16.0 LUFS. Their patterns were held
+  against 450 performances by drummers; how loud and how late strokes come was taken from 34
+  hip-hop performances among them.
+
+**What the new tests do**
+
+1. *The form of a song* (`tests/form.test.ts`, `tests/sections.test.ts`). Songs whose form is known,
+   because a die threw them together, have to come apart again where they were joined. What was
+   learned before stays learned.
+2. *A song of six minutes in the browser* (`e2e/long-song.spec.ts`). It is added, looked at, learned
+   from the chorus on, sung and played cold to the last note, all as a learner would.
+3. *Whole songs in the flow lab* (`tests/flow-long.test.ts`, `e2e/flow-long.spec.ts`). Made-up hands
+   over music that wanders, stops and changes its speed. A flow may be wrong, but it must not be
+   wrong and called certain.
+4. *The beats* (`tests/beats.test.ts`, `e2e/beats.spec.ts`). Every stroke is found in the sound at
+   the place where it is written, the bass plays the notes that are written, and the app's own ear
+   finds the tempo. In the browser the test's ear hears what is left out and what comes back.
+5. *Inside Obsidian* (`e2e-obsidian/long.spec.ts`). Long songs, a long flow and sixty recordings out
+   of a vault that already holds them.
+
+**Faults found on the way**
+
+- *Long songs fell behind.* Every note of a song was handed to the sound card at once. With 6
+  minutes it began to stumble, and with 15 it needed nine times as long as the music. Now it gets
+  the next two seconds.
+- *The drums were not rap beats.* The bare pattern was close to one. But three thin tones stood for
+  the drums, every stroke was as loud as the next, nothing came late, and there was no bass.
+- *A flow of a whole song drifted off its slots,* because one straight line cannot follow a band
+  for six minutes. And it was called certain although it was wrong.
+- *A long song was cut into even pieces,* in the middle of a verse, and the chorus was learned as
+  often as it came.
+- *A sound file of more than 20 minutes was refused.* Now the page asks whether it is one song.
+- *On a new computer the first page waited for every recording.* Now it waits for twenty, and the
+  others follow.
+- *A change of speed was read wrongly and called certain,* in the break and in the verse. Now the
+  one is followed and the other is said.
+- *The report about the free libraries could not start* on GitHub's machine, because Node did not
+  find a file by its short name.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* The sections of a song are kept
+   with it, so that a later version of the app cuts it no other way. What is in doubt about a flow
+   is kept with the flow. The beat somebody has chosen and the lines they have left out are among
+   the settings. All of it is in the practice record, in the folder and in a backup, as before.
+2. *How does the learner's own material get in, and get corrected?* A song that was added before
+   is cut anew only when its owner says so, and the page says beforehand which parts would have to
+   be learned again. Flows can be pushed from any bar on.
+3. *Does every colour come from the list, and does every state have a sign other than colour?* All
+   colours do. Sections have letters, and a mark where they are learned and where the learner is.
+   Notes that are learned are drawn thicker. In the picture of a beat a loud stroke is higher and a
+   late one further to the right.
+
+**Checked that the tests can fail**
+
+262 small faults were put into the new and changed code, one at a time: 245 at random places and
+17 thought up, those in the pages. One in three slipped through at first. Most of these change
+nothing that anybody could notice. For the others there are new or sharper tests now. Twenty were
+in old parts of the sound engine and of what writes to the vault, which only the browser tests and
+those inside Obsidian cover. They were not tried there again.
+
+**Not proven here**
+
+- How the beats sound to somebody who knows the music. Numbers cannot say that.
+- A real hand over a real record, and a real six-minute song learned by a person.
+- A song longer than a quarter of an hour. Nothing forbids one. A flow ends at 480 bars.
+- How fast any of this is on a phone or an old laptop.

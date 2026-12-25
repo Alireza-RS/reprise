@@ -98,8 +98,9 @@ describe('the way through a song', () => {
 
   it('ends with the whole of it, from the first bar to the last', () => {
     for (const song of catalog.allSongs()) {
-      const { steps, through, whole } = catalog.path(song.id)!;
-      const all = steps.find(({ chunk }) => chunk.id === song.plan.rootId)!;
+      const { through, whole, ...path } = catalog.path(song.id)!;
+      expect(path.all, song.id).toHaveLength(1);
+      const all = path.all[0]!;
       const bars = song.score.melody.map((n) => n.bar);
       expect(all.chunk.fromBar, song.id).toBe(Math.min(...bars));
       expect(all.chunk.toBar, song.id).toBeGreaterThanOrEqual(Math.max(...bars));

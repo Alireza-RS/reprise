@@ -14,9 +14,10 @@ and recordings stay with whoever made them.
 note to the whole of it: reading, playing, keeping time, singing, and finding out
 what is missing when something keeps going wrong. Since version 1.1 it also
 listens to your records with you, and shows what the ones you like have in
-common, and since version 1.2 it trains your ear. The next parts are being
-built, and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md`
-records what has been tested, and how.
+common, and since version 1.2 it trains your ear. Version 1.3 brought the rap
+flow lab and version 1.4 the chord patterns. The next parts are being built, and
+are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what
+has been tested, and how.
 
 The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
 shows the latest build that passed every test, and it may move or be switched
@@ -268,6 +269,46 @@ how it is written down, and how it is changed), `src/engine/songs/` (the list,
 what is hard about a song, and what a change does to its history) and
 `src/features/songs/` (the pages).
 
+## Long songs
+
+Six minutes of music are well over a hundred bars, and nobody learns those from the first
+to the last. Nobody has to: a song says most things more than once. The chorus comes back,
+and the verses share a tune. So a piece of more than 32 bars or 160 notes is learned in
+sections, and the app looks for them itself.
+
+- **How it finds them.** It holds every bar against every other one. Where a run of bars
+  that was there before begins again, something begins, and where the page has a double
+  line, a repeat or a rest, it says so itself. Among all the ways to cut the piece it takes
+  the one that leaves the fewest notes to learn. What comes back gets the same letter, and
+  a mark where it comes back changed: A, B, A′.
+- **One picture shows the whole song.** Each section is as wide as it is long, with its tune
+  drawn as a line, and what you can play already is drawn thick wherever it comes back.
+  Choose a section to see its notes, to hear the song from there, or to learn it first:
+  the chorus, say.
+- **What comes back is learned once.** A part never reaches across the end of a section, and
+  holds 16 bars or 64 notes at most. The way from one section into the next is practised by
+  itself, because that is where a song falls apart.
+- **All of it in one go** waits on the first page once every part can be played in time.
+- **A long song from before version 1.4.1** keeps its parts until you let the app look for
+  the sections. Its page offers that, and says beforehand which parts you would learn again.
+
+Nothing in the app has a limit that a song of a quarter of an hour would meet. These are
+measurements in Chromium, on a computer with four cores, with made-up songs for two hands:
+
+|                                                   | 6 minutes  | 10 minutes | 15 minutes |
+| ------------------------------------------------- | ---------- | ---------- | ---------- |
+| Bars, and notes in the tune                       | 180, 540   | 300, 905   | 450, 1,353 |
+| The page of the song opens in                     | 0.19 s     | 0.17 s     | 0.25 s     |
+| All of its bars are drawn in                      | 0.20 s     | 0.22 s     | 0.37 s     |
+| "All of it in one go" opens in                    | 0.13 s     | 0.12 s     | 0.17 s     |
+| A note changed in the editor is drawn in          | 0.05 s     | 0.05 s     | 0.05 s     |
+| Played cold: each key is answered in              | 0.01 s     | not tried  | 0.02 s     |
+| Played through in real time: notes judged rightly | 540 of 540 | 905 of 905 | not tried  |
+
+A made-up learner with five minutes a day, who forgets as people do, could play all 540 notes
+of the six-minute song after 88 days. Another one with half an hour a day needed 41. How long
+it takes a person nobody has measured yet.
+
 ## Singing
 
 "Voice" on the first page opens everything that has to do with singing. The app
@@ -289,7 +330,8 @@ sing. Nothing you sing is sent anywhere.
 - **Then and now.** The first recording of every part you sing is kept, and the
   latest one beside it. Both can be heard, with the mark running along the line.
   They stay with your record. Each can be deleted, and the settings can switch
-  them off altogether.
+  them off altogether. Half a minute of singing takes 0.3 MB, and a song of six
+  minutes, with two recordings of every part, about 13.
 
 Sessions ask for singing once the app has heard you sing, and bring in one new
 thing at a time. Where you cannot sing, "Skip singing" leaves it out for two hours.
@@ -368,7 +410,7 @@ that plays in the room.
   shows its numbers after your verdict, not before, so that they do not lean on
   your ear. Or let it hear a whole side of a record: it finds the gaps between the
   songs by itself, once it knows how many there are. A sound file can be measured
-  as well.
+  as well: one of six minutes in about nine seconds, one of 25 minutes in 36.
 - **What it counts:** how fast the beat goes, whether it swings, how many notes
   begin in a second, where the balance point of the sound lies, how far it is from
   soft to loud, and the likeliest key. The crackle of an old record is taken out
@@ -456,25 +498,53 @@ that down.
   it knows the speed far better than any single tap could say, and looks for the way to lay
   the syllables on their slots that fits all of them best. The hand is always a little
   late. That does no harm here, because it is late on the beat and on the syllables alike.
-- **Your own words, over drums.** The app plays the plainest beat there is, at the speed you
-  choose. Now it knows the beat exactly but not how late your taps arrive, so what the page
+- **Your own words, over a beat.** The app has five: boom bap, West Coast, trap, drill and old
+  school. Now it knows the beat exactly but not how late your taps arrive, so what the page
   "Time" has measured for your device is taken off.
+- **The beats can be taken apart.** "Rap beats" shows each one as the machines show it that
+  such beats are made with: a line for every sound, sixteen steps to a bar, and a light that
+  runs along. Press the name of a line and it is left out; choose "Nothing comes late" or
+  "Every stroke equally loud", and hear what a hand puts into a beat. The patterns follow
+  what is published about each style, and each beat names its sources. How loud and how late
+  the strokes are was measured in 34 hip-hop performances by drummers.
+- **A whole song in one go.** Six minutes at 90 beats a minute are 135 bars and a thousand
+  syllables or more, and no band keeps its speed so exactly that eight taps at the start say
+  where the five hundredth beat will be. So the line goes along: every few beats it is laid
+  anew through what was tapped last. Tap the beat where nobody raps, and it does not lose its
+  way in the breaks either. A picture shows all of the song, four bars to a tile; pick one
+  and look at it, hear the song from there, or tap those bars back.
 - **It says when it cannot know.** With only a few taps on the beat, all of the verse may lie
   one slot too early or too late, and the syllables fit both ways. The app then asks for four
-  more beats after the verse. Whoever goes on without them is told, and can push everything
-  by a slot. In tests with made-up hands the flows it called sure had 97 to 100 of 100
-  syllables right.
+  more beats after the verse. The same can happen to a verse after a long silence. Each such
+  place is named, with a button to hear the song from there and two to push it. And where the
+  taps lie so far from their slots that others would fit nearly as well, it says that it may
+  have misread them. In tests with 576 made-up flows of 8 to 64 bars, tapped by a hand that
+  scatters by 20 to 28 thousandths of a second, it called 518 certain, and each of them had
+  at least 98 of 100 syllables on their slots. A hand twice as uneven was called certain in
+  132 of 576, and 2 of those were wrong.
+- **The music may change its speed.** Between two verses the app takes up the new beat, as soon
+  as you have tapped eight beats of it in the break. Of 340 made-up songs that got up to 15 per
+  cent faster or 25 per cent slower there, 319 were called certain, and one of those was wrong.
+  If the music only stands still for a moment and goes on as before, that is harder to tell,
+  because a stop of just one slot looks like a verse that was laid one slot off: 12 of 282
+  that were called certain were wrong. And where the speed changes in the middle of a verse, the
+  slots behind it are wrong and the app says from about which bar on. It did so in 309 of 312
+  songs, and was silent in 3 whose speed changed by only 2 per cent. What comes after such a
+  change is best taken down as a flow of its own.
 - **It can be put right and marked.** Every slot can be filled, emptied and moved, with the
   mouse, a finger or the keys, and a syllable can be stressed or given a letter for its
   rhyme. Type the words with a hyphen inside a word wherever a new syllable begins, and they
   stand in the slots and under the notes. The app ships no lyrics. The one example has words
   that were written for it.
-- **You can hear it.** Each syllable is a short tone over the drums, slower or faster, bar by
-  bar, on the slots or as you tapped it. Or only the drums play, for you to rap over.
+- **You can hear it.** Each syllable is a short tone over the beat you put under it, slower or
+  faster, bar by bar, on the slots or as you tapped it. Or only the beat plays, for you to
+  rap over.
 - **You can tap it back** from the page, slowly at first and faster once it holds.
 
 The taps themselves are kept, so a flow can be read anew: in three slots to a beat, as in a
-shuffle, or counted twice as fast. Up to 32 bars fit into one flow. The sums are in
+shuffle, or counted twice as fast. One flow holds up to 480 bars, which are 21 minutes at 90
+beats a minute, and has one cut for all of them: a verse in triplets in the middle of a song in
+sixteenths is written down in sixteenths. The sums are in
 `src/engine/flow/`, the pages in `src/features/flow/`.
 
 ## Chord patterns

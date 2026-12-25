@@ -19,11 +19,13 @@ import { excerpt, wholeTune } from '../engine/score/excerpt';
 import { performAllNotes, ticksToSeconds } from '../engine/score/score';
 import { currentSong } from '../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
+import { sectionsOf, stepsOf } from '../engine/songs/glance';
 import { Notation } from '../ui/Notation';
 import { Gauge } from './board/parts';
 import { PageTop } from '../ui/PageTop';
 import { Terms } from '../ui/Terms';
 import { Quest } from './skills/Quest';
+import { AtAGlance, type Place } from './song/AtAGlance';
 
 /** A longer piece shows as many bars at first, and as many parts beyond those that have been begun. */
 const SOME_BARS = 16;
@@ -93,8 +95,14 @@ export function SongScreen(props: { songId: string }) {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [showsAll, setShowsAll] = useState(false);
   const [showsParts, setShowsParts] = useState(false);
+  /** The section that is looked at. */
+  const [picked, setPicked] = useState<number | null>(null);
   const player = useRef<Sequence | null>(null);
   useEffect(() => () => player.current?.stop(), []);
+  const sections = useMemo(
+    () => (song ? sectionsOf(song.score, song.plan) : []),
+    [song?.score, song?.plan],
+  );
 
   if (!song || !path) {
     return (
@@ -110,13 +118,20 @@ export function SongScreen(props: { songId: string }) {
   const { bars } = song.score;
   const isLong = bars.length > 2 * SOME_BARS;
   const isCut = isLong && !showsAll;
+  const section = picked === null ? null : sections[picked]!;
+  const [fromBar, toBar] = section
+    ? [section.fromBar, section.toBar]
+    : [bars[0]!.number, bars[Math.min(SOME_BARS, bars.length) - 1]!.number];
   const cut = useMemo(
-    () =>
-      isCut
-        ? excerpt(song.score, bars[0]!.number, bars[SOME_BARS - 1]!.number)
-        : wholeTune(song.score),
-    [song.score, isCut],
+    () => (isCut ? excerpt(song.score, fromBar, toBar) : wholeTune(song.score)),
+    [song.score, isCut, fromBar, toBar],
   );
+  // Whole lines are shown, also where a section begins in the middle of one.
+  const outside = !isCut
+    ? []
+    : song.score.notes
+        .filter(({ bar }) => bar < fromBar || bar > toBar)
+        .flatMap(({ startChar }) => cut.charAt(startChar) ?? []);
   const chosen = prefs.value.songId === song.id;
   const isSessionSong = currentSong(model, catalog.value, prefs.value.songId) === song.id;
   const { parts, notes, time, fresh } = songProgress(model, catalog.value, song.id, now())!;
@@ -125,21 +140,29 @@ export function SongScreen(props: { songId: string }) {
   );
   const some = begun + 1 + SOME_PARTS;
   // (A button for two or three more would be longer than they are.)
-  const listed =
-    showsParts || path.steps.length <= some + 3 ? path.steps : path.steps.slice(0, some);
+  const listed = showsParts
+    ? path.steps
+    : section
+      ? stepsOf(path, song.plan, section)
+      : path.steps.length <= some + 3
+        ? path.steps
+        : path.steps.slice(0, some);
 
-  const play = () => {
+  const stop = () => {
     player.current?.stop();
-    if (playing !== null) {
-      setPlaying(null);
-      return;
-    }
+    setPlaying(null);
+  };
+  /** Plays all of it from a bar on, or from the beginning. */
+  const play = (from = bars[0]!.number) => {
+    player.current?.stop();
     // Everything on the page sounds. The tune is what is followed.
-    const performed = song.score.voices
+    const all = song.score.voices
       .flatMap((_, voice) => performAllNotes(song.score, voice).map((p) => ({ ...p, voice })))
       .sort((a, b) => a.startTick - b.startTick);
+    const zero = all.find(({ note }) => note.bar >= from)?.startTick ?? 0;
+    const performed = all.filter(({ startTick }) => startTick >= zero);
     const events = performed.map((p) => ({
-      at: ticksToSeconds(song.score, p.startTick),
+      at: ticksToSeconds(song.score, p.startTick - zero),
       dur: Math.max(0.12, ticksToSeconds(song.score, p.note.durTicks) * 0.92),
       midi: Math.round(p.note.midi),
     }));
@@ -152,6 +175,24 @@ export function SongScreen(props: { songId: string }) {
       onEnd: () => setPlaying(null),
     });
   };
+
+  /** What sounds now, in the picture of the song. */
+  const sounding =
+    playing === null ? undefined : song.score.melody.find((n) => n.startChar === playing);
+  const inSection = sections.findIndex(
+    (s) => !!sounding && s.fromBar <= sounding.bar && sounding.bar <= s.toBar,
+  );
+  const at: Place | null =
+    sounding && inSection >= 0
+      ? {
+          section: inSection,
+          x: sections[inSection]!.lines[
+            song.score.melody
+              .filter(({ bar }) => bar >= sections[inSection]!.fromBar)
+              .indexOf(sounding)
+          ]!.x,
+        }
+      : null;
 
   const kinds: { key: 'notes' | 'time' | 'sing' | 'chords' | 'hands'; label: string }[] = [
     { key: 'notes', label: 'Note by note' },
@@ -172,10 +213,27 @@ export function SongScreen(props: { songId: string }) {
         {song.score.tempoGiven ? '' : ' (no tempo was written, so this is a default)'}.
       </p>
       {song.terms && <Terms terms={song.terms} />}
+      {sections.length > 1 && (
+        <AtAGlance
+          song={song}
+          path={path}
+          sections={sections}
+          picked={picked}
+          at={at}
+          onPick={(next) => {
+            setPicked(next);
+            // Of a long song only the bars that were chosen are shown.
+            if (next !== null && playing === null) setShowsAll(false);
+          }}
+          onHear={play}
+          onStop={playing === null ? null : stop}
+        />
+      )}
       <div class="card">
         <Notation
           abc={cut.abc}
           current={playing !== null && cut.charAt(playing) !== null ? [cut.charAt(playing)!] : []}
+          dim={outside}
           label={`The notation of ${song.title}`}
           follow={isLong && showsAll}
         />
@@ -190,8 +248,12 @@ export function SongScreen(props: { songId: string }) {
           </button>
         )}
         <div class="row">
-          <button type="button" onClick={play} data-testid="play-song">
-            {playing !== null ? 'Stop' : 'Play it'}
+          <button
+            type="button"
+            onClick={() => (playing === null ? play(section?.fromBar) : stop())}
+            data-testid="play-song"
+          >
+            {playing !== null ? 'Stop' : section ? `Play from bar ${section.fromBar}` : 'Play it'}
           </button>
           {isSessionSong ? (
             <span class="pill good" data-testid="session-song">
@@ -252,7 +314,12 @@ export function SongScreen(props: { songId: string }) {
       <section class="card">
         <h2>Practise a part</h2>
         <p class="small muted">
-          The sessions bring these in one at a time. You can also start any of them here.
+          {section && !showsParts
+            ? `These are the parts of ${chunkLabel(section)}${
+                listed.some(({ chunk }) => chunk.isSeam) ? ', and the way into what follows' : ''
+              }.`
+            : 'The sessions bring these in one at a time.'}{' '}
+          You can also start any of them here.
         </p>
         {/* The roles are spelled out: on a narrow page the table is laid out as blocks, and a
             screen reader should still find a table. */}

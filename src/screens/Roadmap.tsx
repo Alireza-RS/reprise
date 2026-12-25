@@ -82,7 +82,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'flow',
         title: 'Rap flow lab',
-        text: 'Tap the beat, then every syllable, and see the rhythm on a sixteen-slot grid.',
+        text: 'Tap the beat, then every syllable of a verse or a whole song, and see its rhythm.',
       },
     ],
   },

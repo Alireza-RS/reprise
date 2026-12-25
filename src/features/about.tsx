@@ -311,6 +311,12 @@ function AboutScreen() {
           the licence it is shared under.
         </p>
         <p>
+          The rap beats are played with recordings that musicians have given away: a Roland TR-808,
+          a drum kit and a double bass, which are free of any condition, and an electric piano based
+          on jRhodes3d by Jeffrey Learman, under the Creative Commons Attribution licence. The same
+          list names all of them.
+        </p>
+        <p>
           The Folio and Nocturne looks are set in three typefaces that come with the app, so no
           other site is asked for them:{' '}
           <LicenceLink of="cormorant-garamond-OFL">Cormorant Garamond</LicenceLink>,{' '}

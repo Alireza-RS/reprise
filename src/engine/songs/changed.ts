@@ -6,10 +6,11 @@
 // A part with a changed bar in it starts fresh. The history of notes that are
 // gone is laid aside, and is there again if they come back.
 
-import type { ChunkPlan } from '../score/chunks';
+import type { Chunk, ChunkPlan } from '../score/chunks';
 import type { Score } from '../score/score';
 import { barNumber, type Sheet } from '../score/sheet';
 import { Catalog } from '../skills/catalog';
+import type { Learner } from '../skills/learner';
 import type { SongChange } from '../skills/types';
 import type { Song } from './library';
 
@@ -68,6 +69,45 @@ export function changeOf(before: Song, after: Song): SongChange | null {
   const [was, is] = [others(old, now), others(now, old)];
   if (Object.keys(was).length + Object.keys(is).length === 0) return null;
   return { song: after.id, was, is };
+}
+
+/** The smallest pieces of a song that have been practised, and that are not there any more after a change. */
+export function startFresh(learner: Learner, before: Song, after: Song): Chunk[] {
+  const was = partsOf(before);
+  const now = new Set(partsOf(after).values());
+  return before.plan.chunks.filter((chunk) => {
+    if (chunk.level > 0) return false;
+    const part = `notes.${chunk.id}`;
+    const sign = was.get(part);
+    return learner.introduced(`song.${before.id}.${part}`) && !!sign && !now.has(sign);
+  });
+}
+
+/**
+ * Where the sections of a changed sheet begin: from the bar where each of them began to the one
+ * where it begins now. A section with no bar left is gone, and a new bar belongs to the one it was
+ * put into. What leads in to the first of them still does.
+ */
+export function sectionsAfter(
+  before: Sheet,
+  sections: readonly number[],
+  after: Sheet,
+): Map<number, number> {
+  const sectionOf = new Map<number, number | null>();
+  let section: number | null = null;
+  before.bars.forEach((bar, i) => {
+    const number = barNumber(before, i);
+    if (sections.includes(number)) section = number;
+    sectionOf.set(bar.id, section);
+  });
+  const out = new Map<number, number>();
+  let last: number | null = null;
+  after.bars.forEach((bar, i) => {
+    const own = sectionOf.get(bar.id);
+    if (own !== undefined) last = own;
+    if (last !== null && !out.has(last)) out.set(last, barNumber(after, i));
+  });
+  return out;
 }
 
 /**

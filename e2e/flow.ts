@@ -3,6 +3,7 @@
 
 import { expect, type Page } from '@playwright/test';
 import { dice } from '../src/engine/random';
+import type { Flow } from '../src/engine/flow/flow';
 import type { TimedAction } from './helpers';
 
 export const take = (page: Page) => page.getByTestId('flow-take');
@@ -16,6 +17,24 @@ export const stage = (page: Page, name: string) =>
 /** The slots that have a syllable, as the page shows them. */
 export const slotsOf = async (page: Page) =>
   ((await grid(page).getAttribute('data-slots')) ?? '').split(' ').filter(Boolean).map(Number);
+
+/** The slot that sounds now, as the grid shows it. */
+export const slotNow = (page: Page) =>
+  page
+    .locator('.flow-slot.now')
+    .evaluateAll((all) => all.map((el) => Number((el as HTMLElement).dataset.slot)));
+
+/** Slots as seconds from the first drum. */
+export const inTime = (slots: readonly number[], bpm: number) =>
+  slots.map((slot) => (slot * 15) / bpm);
+export const near = (all: readonly number[], wanted: readonly number[]) => {
+  expect(all).toHaveLength(wanted.length);
+  expect(Math.max(...all.map((t, i) => Math.abs(t - wanted[i]!)))).toBeLessThan(0.0005);
+};
+
+export const tapPage = (page: Page) => page.getByTestId('flow-tap');
+export const onsetsOf = async (page: Page) =>
+  (await tapPage(page).getAttribute('data-onsets'))!.split(' ').map(Number);
 
 /** Nobody taps like a clock: a little too early or too late, the same way each time the test is run. */
 export function uneven(seed: number, spread: number): () => number {
@@ -62,3 +81,23 @@ export const VERSE: readonly number[] = [
   ...[33, 34, 36, 38, 40, 41, 42, 44, 46],
   ...[48, 50, 51, 53, 54, 56, 57, 58, 60, 62],
 ];
+
+/** The slots of a whole song: sixteen bars with syllables, then eight without any, and so on to the end. */
+export const songSlots = (bars: number): number[] =>
+  Array.from({ length: bars }, (_, bar) => bar)
+    .filter((bar) => bar % 24 < 16)
+    .flatMap((bar) =>
+      VERSE.filter((slot) => Math.floor(slot / 16) === bar % 4).map(
+        (slot) => bar * 16 + (slot % 16),
+      ),
+    );
+
+/** A song that has been taken down: six minutes and a half where nothing else is said. */
+export const song = (more: Partial<Flow> = {}): Flow => {
+  const { bars = 196 } = more;
+  return {
+    ...{ title: 'Song', artist: '', words: '', made: 1, by: 'record', bpm: BPM, cut: 4, bars },
+    syllables: songSlots(bars).map((slot) => ({ slot })),
+    ...more,
+  };
+};

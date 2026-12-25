@@ -14,6 +14,7 @@ import type { AttemptData, SkillDef } from '../engine/skills/types';
 import { changeOf } from '../engine/songs/changed';
 import {
   builtInSongs,
+  inSections,
   loadSong,
   songSlug,
   type Song,
@@ -93,7 +94,8 @@ export function learner(): Learner {
 /** A song from its record. One that is loaded already, with the same notes in the same pieces, is not read again. */
 function songFrom(record: SongRecord): Song {
   const have = songs.peek().find((song) => song.id === record.id);
-  const isSame = have?.abc === record.abc && `${have.cuts ?? ''}` === `${record.cuts ?? ''}`;
+  const pieces = (it: SongRecord) => `${it.cuts ?? ''}/${it.sections ?? ''}/${it.first ?? ''}`;
+  const isSame = have?.abc === record.abc && pieces(have) === pieces(record);
   return isSame ? { ...record, score: have.score, plan: have.plan } : loadSong(record);
 }
 
@@ -243,8 +245,15 @@ export function forgetTiming(kind: string): Promise<void> {
 /** Docs of songs that were taken out of the library, so that they can be put back. */
 const REMOVED = 'song-removed';
 
+type Pieces = { [Key in 'cuts' | 'sections' | 'first']?: SongRecord[Key] | undefined };
+
 type NewSong = Pick<SongRecord, 'title' | 'abc' | 'source'> &
   Partial<Pick<SongRecord, 'instrument' | 'terms' | 'waits'>>;
+
+/** How a song is cut into pieces, as far as that is written down with it. */
+function piecesOf({ cuts, sections, first }: Pieces) {
+  return { ...(cuts && { cuts }), ...(sections && { sections }), ...(first && { first }) };
+}
 
 /** What a song came to when it was given to the library: a new one, or one that was there already. */
 export interface Kept {
@@ -272,15 +281,18 @@ export async function keepSong(given: NewSong): Promise<Kept> {
   for (let n = 1; ; n += 1) {
     const id = n === 1 ? name : `${name}-${n}`;
     const record: SongRecord = { ...given, id, origin: 'mine', addedAt: at };
-    const mine = loadSong(record);
+    /** Whether it is the same as another one, when it is cut into the same pieces. */
+    const isAs = (song: Song) => !changeOf(song, loadSong({ ...song, abc: given.abc }));
     const there = catalog.peek().song(id);
     if (there) {
-      if (changeOf(there, mine)) continue;
+      if (!isAs(there)) continue;
       return { id, isNew: false };
     }
     const removed = asSong(await store.getDoc<SongRecord>(REMOVED, id));
-    if (removed && changeOf(removed, mine)) continue;
-    await store.putDoc<SongRecord>('song', id, record, at);
+    if (removed && !isAs(removed)) continue;
+    // One that comes back has the pieces that it was learned in.
+    const cut = removed ? { ...record, ...piecesOf(removed) } : inSections(record);
+    await store.putDoc<SongRecord>('song', id, cut, at);
     if (removed) await store.deleteDoc(REMOVED, id);
     await loadLibrary();
     docsVersion.value += 1;
@@ -293,8 +305,9 @@ const notesOf = (abc: string) => writeSheet(readAbc(abc), { bare: true }).abc;
 
 /** What an edit of a song may change. */
 export type SongEdit = Partial<
-  Pick<SongRecord, 'title' | 'abc' | 'cuts' | 'source' | 'instrument' | 'waits' | 'terms'>
->;
+  Pick<SongRecord, 'title' | 'abc' | 'source' | 'instrument' | 'waits' | 'terms'>
+> &
+  Pieces;
 
 /**
  * Changes a song. What was learned of it goes with its notes: parts whose
@@ -306,12 +319,22 @@ export async function changeSong(id: string, edit: SongEdit): Promise<void> {
   if (!before) return;
   const at = now().getTime();
   const own = await store.getDoc<SongRecord>('song', id);
-  const { score: _score, plan: _plan, cuts: _cuts, ...plain } = before;
+  const { score: _score, plan: _plan, ...plain } = before;
   const old: SongRecord = own ?? { ...plain, origin: 'mine', addedAt: at };
-  const first = old.original ?? old.abc;
-  const { original: _original, editedAt: _editedAt, ...rest } = { ...old, ...edit };
-  const record: SongRecord = rest.abc === first ? rest : { ...rest, original: first, editedAt: at };
-  if (record.cuts === undefined) delete record.cuts;
+  const original = old.original ?? old.abc;
+  const {
+    original: _original,
+    editedAt: _editedAt,
+    cuts,
+    sections,
+    first,
+    ...rest
+  } = { ...old, ...edit };
+  const record: SongRecord = {
+    ...rest,
+    ...piecesOf({ cuts, sections, first }),
+    ...(rest.abc !== original && { original, editedAt: at }),
+  };
   await store.putDoc<SongRecord>('song', id, record, at);
   await loadLibrary();
   await noteChange(before, catalog.peek().song(id));
@@ -327,11 +350,35 @@ export async function addSongs(records: (NewSong & { id?: string })[]): Promise<
       continue;
     }
     const at = now().getTime();
-    await store.putDoc<SongRecord>('song', id, { ...given, id, origin: 'mine', addedAt: at }, at);
+    const record: SongRecord = { ...given, id, origin: 'mine', addedAt: at };
+    await store.putDoc<SongRecord>('song', id, inSections(record), at);
     await loadLibrary();
   }
   docsVersion.value += 1;
   return records.length;
+}
+
+/** The section of a long song, by its first bar, that is to be learned first, or null for the one it begins with. */
+export async function learnFirst(id: string, bar: number | null): Promise<void> {
+  const record = await store.getDoc<SongRecord>('song', id);
+  if (!record) return;
+  const { first: _first, ...rest } = record;
+  await store.putDoc<SongRecord>(
+    'song',
+    id,
+    bar === null ? rest : { ...rest, first: bar },
+    now().getTime(),
+  );
+  await loadLibrary();
+  docsVersion.value += 1;
+}
+
+/** Cuts a long song that was added before the app could find them into its sections. */
+export async function findSections(id: string): Promise<void> {
+  const song = catalog.peek().song(id);
+  if (!song) return;
+  const { cuts, sections } = inSections({ abc: song.abc });
+  await changeSong(id, { cuts, sections, first: undefined });
 }
 
 /** The song that sessions work on from now on. A goal for later that is chosen waits no longer. */

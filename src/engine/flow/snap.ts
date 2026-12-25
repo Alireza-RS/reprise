@@ -9,7 +9,7 @@
 // best, not further from the tapped beat than the beat is uncertain. Then the
 // taps are shared out over the slots together, one to a slot and in order.
 
-import { errorAt, momentOf, type Beat, type MaybeBeat } from './beat';
+import { errorAt, momentOf, type Beat } from './beat';
 
 /** Into how many slots a beat is cut. */
 export type Cut = 4 | 3;
@@ -28,6 +28,10 @@ export interface Snapped {
   fit: number;
   /** Whether all of it one slot earlier or later would be clearly worse. The taps fit there just as well: only the beat can tell. */
   sure: boolean;
+  /** By how much it would be worse, as a logarithm. */
+  margin: number;
+  /** How far the middle of it might have lain from where the beat had said, in milliseconds. */
+  doubt: number;
 }
 
 /** How far a tapped syllable usually lies from its slot, in milliseconds, and as a share of a slot at most. */
@@ -39,9 +43,9 @@ export interface Hand {
   spread: number;
 }
 /** Any hand, following a voice on a record. */
-const FOLLOWS: Hand = { late: 15, spread: 40 };
+export const FOLLOWS: Hand = { late: 15, spread: 40 };
 /** So much likelier than one slot earlier or later the whole of it has to be to count as sure, as a logarithm. */
-const SURELY = 1.5;
+export const SURELY = 1;
 /** The share of taps that belong nowhere. */
 const STRAY = 0.05;
 /** Taps closer together than this are one that bounced, in milliseconds. Two quick syllables under two fingers are further apart. */
@@ -87,9 +91,12 @@ export function fitBySlotShare(slotMs: number, scatter: number, cut: Cut): Float
  */
 export function doubt(beat: Beat, centre: number, hand: Hand) {
   const slope = errorAt({ ...beat, taps: Infinity }, beat.middle + 1);
-  const lean = slope ** 2 * (centre - beat.middle);
-  const place = errorAt(beat, centre) ** 2 + hand.spread ** 2;
-  const det = place * slope ** 2 - lean ** 2;
+  // Beyond the last tap the music may change its speed, and what it gains or loses adds up.
+  const [alone, wander] = [Math.max(0, centre - beat.last), (beat.wander ?? 0) ** 2];
+  const length = slope ** 2 + wander * alone;
+  const lean = slope ** 2 * (centre - beat.middle) + (wander * alone ** 2) / 2;
+  const place = errorAt(beat, centre) ** 2 + (wander * alone ** 3) / 3 + hand.spread ** 2;
+  const det = place * length - lean ** 2;
   return {
     /** How far the middle may lie off, and the length of a beat once that is known. */
     place: Math.sqrt(place),
@@ -99,7 +106,7 @@ export function doubt(beat: Beat, centre: number, hand: Hand) {
     /** How unlikely the two are together, as a logarithm: nothing for what is likeliest. */
     unlikely(shift: number, b: number): number {
       const p = shift - hand.late;
-      return (slope ** 2 * p ** 2 - 2 * lean * p * b + place * b ** 2) / (2 * det);
+      return (length * p ** 2 - 2 * lean * p * b + place * b ** 2) / (2 * det);
     },
   };
 }
@@ -131,15 +138,18 @@ export function snap(beat: Beat, taps: readonly number[], cut: Cut, hand = FOLLO
   const best = tried.reduce((one, other) => (other.fit > one.fit ? other : one));
   // What else it could be: all of it one slot earlier or later, where the taps fit just as well,
   // or a beat a little faster or slower, with other slots at the two ends.
-  const beside = Math.min(...[-slotMs, slotMs].map((by) => unlikely(best.p + by, best.b)));
   const apart = ({ p, b }: Tried) => Math.abs(p - best.p) + Math.abs(b - best.b) * longest;
-  const other = tried.reduce(
-    (most, one) => (one.fit > most && apart(one) > slotMs / 2 ? one.fit : most),
-    -Infinity,
-  );
+  let other = -Infinity;
+  for (const one of tried) {
+    const { p, b, fit } = one;
+    const beside = Math.min(unlikely(p - slotMs, b), unlikely(p + slotMs, b));
+    other = Math.max(other, fit + unlikely(p, b) - beside);
+    if (apart(one) > slotMs / 2) other = Math.max(other, fit);
+  }
   const ms = (beat.ms + best.b) / cut;
   const first = momentOf(beat, centre) + best.p - centre * cut * ms;
   const slots = shareOut(taps.map((t) => (t - first) / ms));
+  const margin = best.fit - other;
   return {
     slots,
     off: taps.map((t, i) => t - first - slots[i]! * ms),
@@ -147,17 +157,36 @@ export function snap(beat: Beat, taps: readonly number[], cut: Cut, hand = FOLLO
     ms,
     late: best.p,
     fit: best.fit,
-    sure: Math.min(beside - unlikely(best.p, best.b), best.fit - other) > SURELY,
+    sure: margin > SURELY,
+    margin,
+    doubt: place,
   };
 }
 
-/**
- * One slot for each place, in the same order and none used twice, so that all
- * together lie as near as they can. Worked out from left to right: the best way
- * to have come as far as this slot with so many taps.
- */
+/** Places further apart than this do not get into each other's way, in slots. */
+const APART = 1.5;
+
+/** One slot for each place, in the same order and none used twice, so that all together lie as near as they can. */
 export function shareOut(places: readonly number[]): number[] {
-  if (places.length === 0) return [];
+  // Run by run: a whole song at once would take minutes and not milliseconds.
+  const runs: { from: number; slots: number[] }[] = [];
+  let from = 0;
+  for (let to = 1; to <= places.length; to += 1) {
+    if (to < places.length && places[to]! - places[to - 1]! <= APART) continue;
+    let run = { from, slots: shareOneRun(places.slice(from, to)) };
+    // So crowded that it runs into the one before it: then the two are one.
+    while (runs.length > 0 && runs.at(-1)!.slots.at(-1)! >= run.slots[0]!) {
+      const { from: earlier } = runs.pop()!;
+      run = { from: earlier, slots: shareOneRun(places.slice(earlier, to)) };
+    }
+    runs.push(run);
+    from = to;
+  }
+  return runs.flatMap(({ slots }) => slots);
+}
+
+/** Worked out from left to right: the best way to have come as far as this slot with so many taps. */
+function shareOneRun(places: readonly number[]): number[] {
   const low = Math.floor(Math.min(...places)) - places.length;
   const count = Math.ceil(Math.max(...places)) + places.length - low + 1;
   let cost = new Float64Array(count + 1);
@@ -185,21 +214,11 @@ export function shareOut(places: readonly number[]): number[] {
 }
 
 /** How much better three slots to a beat have to fit before they are taken instead of four, as a logarithm. */
-const CLEARLY = 4;
+export const CLEARLY = 4;
 
 /** Four slots to a beat, unless three fit clearly better. */
 export function cutOf(beat: Beat, taps: readonly number[], hand?: Hand): Cut {
   return snap(beat, taps, 3, hand).fit - snap(beat, taps, 4, hand).fit > CLEARLY ? 3 : 4;
-}
-
-/** Of all the ways the beat may have to be counted the one that the syllables fit best. */
-export function likeliest(beats: readonly MaybeBeat[], taps: readonly number[], hand?: Hand): Beat {
-  if (beats.length === 1) return beats[0]!.beat;
-  const speaksFor = ({ beat, against }: MaybeBeat) =>
-    Math.max(snap(beat, taps, 4, hand).fit, snap(beat, taps, 3, hand).fit - CLEARLY) - against;
-  return beats
-    .map((one) => ({ beat: one.beat, fit: speaksFor(one) }))
-    .reduce((best, one) => (one.fit > best.fit ? one : best)).beat;
 }
 
 /** Two taps nearer together than this share of a slot do not both fit into the bar as it is cut. */

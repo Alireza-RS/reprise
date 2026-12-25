@@ -3,7 +3,7 @@
 
 import { expect, type Page } from '@playwright/test';
 import { isDeviceKey, type Prefs } from '../src/app/prefs';
-import { builtInSongs } from '../src/engine/songs/library';
+import { builtInSongs, type Song } from '../src/engine/songs/library';
 import { passageTimeline } from '../src/engine/time/timeline';
 import type { SungTarget } from '../src/engine/voice/sung';
 import { sungAs, type Manner, type Singer, type SungTone } from '../tests/helpers/voice';
@@ -96,11 +96,11 @@ export async function yourTurn(page: Page): Promise<number[]> {
   return bandsOf(page);
 }
 
-/** The notes of the part of a song on the page, where it is to be sung and at the speed that is set. */
-export async function partOnPage(page: Page): Promise<SungTarget[]> {
+/** The notes of the part of a song on the page, where it is to be sung and at the speed that is set. The song may be one that did not come with the app. */
+export async function partOnPage(page: Page, own?: Song): Promise<SungTarget[]> {
   const skill = (await page.getByTestId('drill').getAttribute('data-skill'))!;
   const [, id, from, to] = /^song\.([a-z0-9-]+)\.sing\.(\d+)-(\d+)$/.exec(skill)!;
-  const { score } = songs.find((s) => s.id === id)!;
+  const { score } = own ?? songs.find((s) => s.id === id)!;
   const drill = page.getByTestId('drill-sing-chunk');
   const [bpm, shift] = await Promise.all(
     ['data-bpm', 'data-shift'].map(async (name) => Number(await drill.getAttribute(name))),
@@ -126,12 +126,14 @@ export async function startOf(page: Page, press = 'start-run'): Promise<number> 
 export async function singPart(
   page: Page,
   manner: Manner | null = {},
-  { press, ...singer }: Singer & { press?: string } = {},
+  { press, own, ...singer }: Singer & { press?: string; own?: Song } = {},
 ): Promise<SungTarget[]> {
-  const targets = await partOnPage(page);
+  const targets = await partOnPage(page, own);
   const origin = await startOf(page, press);
   if (manner) await roomSing(page, origin, sungAs(targets, manner, 0), singer);
-  await expect(page.getByTestId('outcome')).toBeVisible({ timeout: 40_000 });
+  const last = targets.at(-1)!;
+  const timeout = last.ms + last.lengthMs + 15_000;
+  await expect(page.getByTestId('outcome')).toBeVisible({ timeout });
   return targets;
 }
 

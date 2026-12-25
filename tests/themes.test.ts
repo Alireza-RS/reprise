@@ -177,11 +177,11 @@ describe('the looks', () => {
     // What a part of the page sets for itself: the margin a lesson's numbers stand in, the colours of a card.
     const own = new Set([...css.matchAll(/^\s+(--[a-z0-9-]+):/gm)].map((m) => m[1]!));
     const rest = [...used].filter((name) => !defined.has(name) && !own.has(name));
-    // And some that are set from outside: how far along a slider stands, by the slider; the text of a
-    // card whose colour is the learner's own; and one that Obsidian sets on a phone. Each rule that
-    // uses one has something to fall back on.
+    // And some that are set from outside: how far along a slider stands, by the slider; how many bars
+    // a section of a song has, by its box; the text of a card whose colour is the learner's own; and
+    // one that Obsidian sets on a phone. Each rule that uses one has something to fall back on.
     const added = ADDED_NAMES.map((name) => `--${name}`);
-    expect(rest.sort()).toEqual([...added, '--share', '--view-bottom-spacing'].sort());
+    expect(rest.sort()).toEqual([...added, '--long', '--share', '--view-bottom-spacing'].sort());
     for (const name of rest)
       expect(
         css.match(new RegExp(`var\\(${name}(?!, (0|0px|var\\(--tone-ink\\))\\))`, 'g')),

@@ -256,7 +256,7 @@ describe('how a song is doing', () => {
 describe('a month after a song was learned', () => {
   const song = 'stepping-stones';
   const path = catalog.path(song)!;
-  const whole = path.steps.find((s) => s.chunk.id === catalog.song(song)!.plan.rootId)!;
+  const whole = path.all[0]!;
   /** Right on three days: from the second on it counts as known. */
   const learned = [0, 1, 2].map((day) => tried(whole.notes, true, at(day)));
   const cold = (day: number, correct = true) => tried(path.whole, correct, at(day));
@@ -312,9 +312,7 @@ describe('a month after a song was learned', () => {
 
   it('does not ask anybody to sing what is written for the guitar', () => {
     const guitar = catalog.path('open-strings')!;
-    const root = guitar.steps.find(
-      (s) => s.chunk.id === catalog.song('open-strings')!.plan.rootId,
-    )!;
+    const root = guitar.all[0]!;
     const events = [0, 1, 2].map((day) => tried(root.notes, true, at(day)));
     expect(milestoneOf(learnerOf(events), catalog, 'open-strings')!.sing).toBeNull();
     events.push(tried(guitar.whole, true, at(40)));

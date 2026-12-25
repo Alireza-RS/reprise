@@ -1,14 +1,14 @@
 // Tapping a flow back without the record: the bars as notes, a count-in, and
-// the drums. Slower first, and faster once it holds.
+// the beat. Slower first, and faster once it holds.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
 import { useAwake, useBoxSize } from '../../app/hooks';
 import { href } from '../../app/router';
 import { now } from '../../app/state';
-import { startDrums, type Drums } from '../../audio/drums';
-import { feedbackSound, playSequence, type Sequence } from '../../audio/engine';
-import { someBars, type Flow } from '../../engine/flow/flow';
+import { startBeat, type Beating } from '../../audio/beats';
+import { audioReady, feedbackSound, playSequence, type Sequence } from '../../audio/engine';
+import { beatUnder, someBars, type Flow } from '../../engine/flow/flow';
 import { flowAbc, perLine } from '../../engine/flow/written';
 import { parseScore } from '../../engine/score/score';
 import { passageTimeline, type Timeline } from '../../engine/time/timeline';
@@ -18,9 +18,11 @@ import { PageTop } from '../../ui/PageTop';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, RunReport, RunStatus } from '../time/parts';
 import { EMPTY_TIMELINE, useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
+import { chosenBeat } from './Beat';
+import { fetchBeat, NoBeat } from './fetched';
 import { Speeds, SPEEDS } from './Hear';
 import { useFlow } from './keep';
-import { partName, Parts, partsOf, type Part } from './Parts';
+import { AT_ONCE, partAt, partName, Parts, partsOf, type Part } from './Parts';
 import { nameOf } from './SheetPage';
 import { layOut } from './sound';
 
@@ -34,7 +36,8 @@ function timelineOf(abc: string, bpm: number): Timeline {
   return passageTimeline(score, Math.min(...bars), Math.max(...bars), bpm, { pitched: false });
 }
 
-export function TapBackPage({ id }: { id: string }) {
+/** The page for tapping a flow back. It can begin with the bars that were being looked at: `bar` is one of them, from 1. */
+export function TapBackPage({ id, bar }: { id: string; bar: number }) {
   const { flow, change } = useFlow(id);
   if (!flow || flow.syllables.length === 0)
     return (
@@ -47,13 +50,15 @@ export function TapBackPage({ id }: { id: string }) {
         )}
       </main>
     );
-  return <TapBack id={id} flow={flow} change={change} />;
+  return <TapBack id={id} flow={flow} bar={bar} change={change} />;
 }
 
-function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }) {
-  const { id, flow, change } = props;
+function TapBack(props: { id: string; flow: Flow; bar: number; change: (next: Flow) => void }) {
+  const { id, flow, bar, change } = props;
   const parts = useMemo(() => partsOf(flow.bars), [flow.bars]);
-  const [part, setPart] = useState<Part | null>(parts.length > 1 ? parts[0]! : null);
+  const [part, setPart] = useState<Part | null>(
+    parts.length > 1 ? partAt(flow.bars, bar - 1) : null,
+  );
   const [percent, setPercent] = useState<number>(SPEEDS[0]);
   const [outcome, setOutcome] = useState<RunOutcome | null>(null);
   const shown = useMemo(() => (part ? someBars(flow, part.from, part.count) : flow), [flow, part]);
@@ -66,12 +71,19 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
     () => (shown.syllables.length > 0 ? timelineOf(abc, bpm) : null),
     [abc, bpm],
   );
-  const drums = useRef<Drums | null>(null);
+  const under = { id: beatUnder(flow), bpm, cut: flow.cut, without: chosenBeat().without };
+  const beating = useRef<Beating | null>(null);
+  /** Counts what was asked for: a start that had to wait for the beat may have been overtaken. */
+  const asked = useRef(0);
+  // The beat is worked out as soon as the speed is known, so that it is there when it is wanted.
+  useEffect(() => void fetchBeat(under), [bpm]);
   const tones = useRef<Sequence | null>(null);
   const main = useRef<HTMLButtonElement>(null);
+  const fold = useRef<HTMLDetailsElement>(null);
 
   const quiet = () => {
-    drums.current?.stop();
+    asked.current += 1;
+    beating.current?.stop();
     tones.current?.stop();
   };
   const onDone = (done: RunOutcome) => {
@@ -95,20 +107,27 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
   useEffect(() => quiet, []);
   useEffect(() => main.current?.focus({ preventScroll: true }), [run.phase === 'done']);
 
-  const start = (demo: boolean) => {
+  const start = async (demo: boolean) => {
     if (!timeline) return;
     setOutcome(null);
     run.reset();
+    asked.current += 1;
+    const mine = asked.current;
+    await audioReady();
+    // Without a beat there are still the clicks before it.
+    const beat = await fetchBeat(under);
+    if (mine !== asked.current) return;
     void run.start(timeline, {
       demo,
-      clickThrough: false,
+      // Without its beat the metronome goes on instead.
+      clickThrough: !beat,
       sound: (origin) => {
         const until = origin + timeline.lengthMs / 1000;
-        drums.current = startDrums({ bpm, cut: flow.cut, at: origin, until });
+        const before = -(part?.from ?? 0);
+        beating.current = beat && startBeat(beat, { at: origin, until, before });
         if (!demo) return;
         const { syllables } = layOut(shown, {
           percent,
-          drums: true,
           syllables: true,
           asTapped: false,
           countIn: 0,
@@ -136,7 +155,24 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
   const match = outcome?.judgement.match;
   const holds = !!match && match.hits.length >= HOLDS * match.total;
   const faster = SPEEDS.find((speed) => speed > percent);
-  const next = part ? parts[parts.findIndex((one) => one.from === part.from) + 1] : undefined;
+  /** The bars to go on with. Where nobody raps there is nothing to learn. */
+  const next =
+    part &&
+    parts.find(
+      (one) => one.from > part.from && someBars(flow, one.from, one.count).syllables.length > 0,
+    );
+  const which = (
+    <Parts
+      flow={flow}
+      part={part}
+      disabled={isOn}
+      hasAll
+      onPick={(p) => {
+        if (fold.current) fold.current.open = false;
+        again({ part: p });
+      }}
+    />
+  );
   const marked =
     isOn && timeline && current >= 0 ? [timeline.onsets[current]!.startChar] : undefined;
   return (
@@ -162,9 +198,17 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
         disabled={isOn}
         onPick={(speed) => again({ percent: speed })}
       />
-      {parts.length > 1 && (
-        <Parts bars={flow.bars} part={part} disabled={isOn} onPick={(p) => again({ part: p })} />
-      )}
+      {parts.length > 1 &&
+        (flow.bars > AT_ONCE ? (
+          <details class="fold flow-choose" ref={fold}>
+            <summary data-testid="tap-which">
+              {part ? `${partName(part)} of ${flow.bars}` : `All ${flow.bars} bars`}
+            </summary>
+            {which}
+          </details>
+        ) : (
+          which
+        ))}
       <div class="drill flow-tapping">
         <div class="flow-notes" ref={box} data-testid="flow-notes" data-bars-a-line={bars}>
           <Notation
@@ -175,6 +219,7 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
             label={`The rhythm of ${plural(shown.bars, 'bar')}, as notes`}
           />
         </div>
+        <NoBeat />
         {!outcome && (
           <Dock playing={isOn}>
             {isOn ? (
@@ -197,7 +242,7 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
                   class="primary big"
                   ref={main}
                   disabled={!timeline}
-                  onClick={() => start(false)}
+                  onClick={() => void start(false)}
                   data-testid="start-run"
                 >
                   Start
@@ -205,7 +250,7 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
                 <button
                   type="button"
                   disabled={!timeline}
-                  onClick={() => start(true)}
+                  onClick={() => void start(true)}
                   data-testid="hear-run"
                 >
                   Hear it
@@ -218,7 +263,7 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
         {!outcome && (
           <p class="small muted">
             {timeline
-              ? 'Clicks count you in, then the drums play. Tap every syllable: the space bar, F and J taking turns, the pad, or any key of your keyboard.'
+              ? 'Clicks count you in, then the beat plays. Tap every syllable: the space bar, F and J taking turns, the pad, or any key of your keyboard.'
               : 'There is no syllable in these bars.'}
           </p>
         )}
@@ -271,7 +316,7 @@ function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }
               >
                 Once more
               </button>
-              <button type="button" onClick={() => start(true)} data-testid="hear-again">
+              <button type="button" onClick={() => void start(true)} data-testid="hear-again">
                 Hear it
               </button>
             </div>

@@ -1,7 +1,13 @@
 // The session the app would start now.
 
 import { hasDrill } from '../drills/registry';
-import { currentSong, nextReview, planSession, type SessionPlan } from '../engine/session/planner';
+import {
+  currentSong,
+  longOnes,
+  nextReview,
+  planSession,
+  type SessionPlan,
+} from '../engine/session/planner';
 import { isHeard, isSung, type SkillDef } from '../engine/skills/types';
 import { shapeFrom, type Prefs } from './prefs';
 import { canRun, catalog, learner, now, prefs, savePrefs } from './state';
@@ -57,6 +63,10 @@ export function nextSession(by: Prefs = prefs.value): SessionPlan {
     shape: shapeFrom(by),
   });
 }
+
+/** What has its time now and is too long for a session: all of a long song in one go. */
+export const longOnesHere = (): SkillDef[] =>
+  longOnes({ learner: learner(), catalog: catalog.value, now: now(), can: sessionCan });
 
 /** When the next review falls on this device, or null where there is none. */
 export const nextReviewHere = (): Date | null =>

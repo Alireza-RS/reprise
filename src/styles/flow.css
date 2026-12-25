@@ -92,6 +92,90 @@
 .flow-parts {
   margin-block: 0.7rem 1rem;
 }
+.flow-pick,
+.flow-so-far {
+  width: 100%;
+  margin-block: 0.7rem 1rem;
+  container-type: inline-size;
+}
+.flow-pick > .chip {
+  margin-bottom: 0.6rem;
+}
+/* A flow as a picture, sixteen bars in a row: a verse. */
+.flow-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem 0.5rem;
+}
+.flow-tile {
+  display: grid;
+  grid-template-columns: 1.7rem minmax(0, 1fr);
+  gap: 0.3rem;
+  align-items: center;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+.flow-tile b {
+  font-family: var(--number-font);
+  font-weight: 400;
+  font-size: 0.85rem;
+  text-align: right;
+}
+button.flow-tile.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+button.flow-tile.on b {
+  font-weight: 700;
+}
+.flow-picture {
+  display: block;
+  width: 100%;
+  height: 1.35rem;
+  overflow: visible;
+}
+.flow-picture path {
+  fill: none;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.flow-picture .its-beats {
+  stroke: var(--line);
+}
+.flow-picture .its-bars {
+  stroke: var(--edge);
+}
+.flow-picture .its-syllables {
+  fill: var(--accent);
+}
+.flow-picture .its-now {
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.flow-so-far .flow-picture .its-syllables {
+  fill: var(--ink);
+}
+/* The bars of a long flow that are shown, and the way to the others. */
+.flow-view {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.2rem;
+}
+.flow-view h3 {
+  margin: 0;
+}
+.flow-view .muted {
+  font-weight: 400;
+}
+.flow-choose .flow-pick {
+  margin-top: 0;
+}
 /* The slots are laid out by the room there is for them. */
 .flow-sheet {
   container-type: inline-size;
@@ -111,6 +195,7 @@ button.big.flow-stop::after {
   content: none;
 }
 /* One thing after the other, with room between them. */
+.flow-home > section,
 .flow-sheet > section,
 .flow-sheet > .row {
   margin-block: 1.9rem;
@@ -267,6 +352,16 @@ button.big.flow-stop::after {
 }
 
 /* A flow as a small picture, for lists. */
+.flow-skyline {
+  display: block;
+  width: 100%;
+  height: 1.6rem;
+  margin-block: 0.4rem;
+  border-bottom: 1px solid var(--edge);
+}
+.flow-skyline path {
+  fill: var(--accent);
+}
 .flow-mini {
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
@@ -290,6 +385,9 @@ button.big.flow-stop::after {
 }
 
 @container (max-width: 34em) {
+  .flow-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .flow-grid {
     --in-a-row: 8;
   }
@@ -298,10 +396,160 @@ button.big.flow-stop::after {
   }
 }
 @container (max-width: 16em) {
+  .flow-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .flow-grid {
     --in-a-row: 4;
   }
   .flow-grid.cut-3 {
     --in-a-row: 3;
   }
+}
+
+/* A beat to look at: a line for each thing that is struck, and a light that runs along. */
+.beat-picture {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  container-type: inline-size;
+}
+.beat-line {
+  display: grid;
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: stretch;
+}
+.beat-lane {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 0.6rem;
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: left;
+}
+.beat-line svg {
+  display: block;
+  width: 100%;
+  height: 2rem;
+  /* A thin line before every step, and a stronger one before every beat. */
+  background-image:
+    linear-gradient(to right, var(--edge) 1px, transparent 1px),
+    linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size:
+    25% 100%,
+    6.25% 100%;
+  border-block: 1px solid var(--line);
+  border-right: 1px solid var(--edge);
+}
+.beat-line[data-lane='Keys'] svg {
+  height: 3rem;
+}
+.beat-line rect {
+  fill: var(--accent);
+}
+.beat-line path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5px;
+  vector-effect: non-scaling-stroke;
+}
+.beat-line .now {
+  fill: var(--ink);
+}
+.beat-line path.now {
+  fill: none;
+  stroke: var(--ink);
+}
+.beat-line .beat-running {
+  fill: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.beat-line.out .beat-lane {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.beat-line.out svg {
+  opacity: 0.45;
+}
+.beat-count div,
+.beat-bars div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.beat-count {
+  font-family: var(--number-font);
+  text-align: left;
+  color: var(--muted);
+}
+.beat-bars {
+  margin-top: 0.3rem;
+  align-items: center;
+}
+.beat-bars > span {
+  padding-inline: 0.6rem;
+}
+.beat-bars div {
+  gap: 3px;
+}
+.beat-bars button {
+  min-height: 1.9rem;
+  padding: 0;
+  font-family: var(--number-font);
+}
+.beat-bars button.on {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.beat-card .row {
+  margin-top: 1.1rem;
+  gap: 1rem 1.6rem;
+}
+.beat-styles {
+  justify-content: flex-start;
+  margin-block: 0.4rem 1rem;
+}
+.flow-take .beat-styles {
+  justify-content: center;
+  margin-block: 0;
+}
+.beat-under {
+  display: grid;
+  gap: 0.8rem;
+  margin-block: 0.4rem 1rem;
+}
+@container (max-width: 30em) {
+  .beat-line {
+    grid-template-columns: 4.7rem minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+  .beat-lane {
+    padding: 0 0.3rem;
+    font-size: 0.68rem;
+  }
+}
+/* The five beats side by side, each with its first bar as a small picture. */
+.beat-tiles {
+  margin-top: 1rem;
+}
+.beat-mini {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  margin-block: 0.5rem;
+}
+.beat-mini i {
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.beat-mini i.on {
+  background: var(--accent);
+}
+.beat-mini i.on.loud {
+  background: var(--ink);
 }

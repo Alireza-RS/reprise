@@ -14,6 +14,7 @@ import {
   VaultNewerError,
   dayStamp,
   folderFromHandle,
+  listedRecordings,
   peekRecord,
   recordingFileName,
   type DirectoryHandleLike,
@@ -400,6 +401,33 @@ describe('the record kept in a folder', () => {
       expect(await folder.list(RECORDINGS_DIR)).toHaveLength(2);
       expect((await vault.sync()).wrote).toBe(false);
       expect((await vaultB.sync()).wrote).toBe(false);
+    });
+
+    it('are brought in a few at a time while somebody waits, and the list keeps the others', async () => {
+      for (let i = 0; i < 7; i += 1)
+        await store.putBlob('voice', new Blob([`take ${i}`], { type: 'audio/webm' }));
+      await vault.sync();
+      const list = await folder.readText(`${RECORDINGS_DIR}/index.json`);
+
+      const fresh = await install('b', { t: at(19) });
+      const vaultB = new Vault(fresh, folder, { now: () => at(19) });
+      const own = await fresh.putBlob('voice', new Blob(['mine'], { type: 'audio/webm' }));
+      expect(await vaultB.sync({ mostRecordings: 3 })).toMatchObject({
+        ...{ recordingsBroughtIn: 3, recordingsLeft: 4, recordingsWritten: 1 },
+      });
+      expect(await fresh.allBlobs()).toHaveLength(4);
+      // What is still to come stays on the list, and its files stay where they are.
+      const ids = (text: string | null) => listedRecordings(text)!.map(({ id }) => id);
+      const now = ids(await folder.readText(`${RECORDINGS_DIR}/index.json`));
+      expect(now.sort()).toEqual([...ids(list), own.id].sort());
+      expect(await folder.list(RECORDINGS_DIR)).toHaveLength(9);
+
+      expect(await vaultB.sync({ mostRecordings: 4 })).toMatchObject({
+        ...{ recordingsBroughtIn: 4, recordingsLeft: 0, recordingsWritten: 0 },
+      });
+      expect(await fresh.allBlobs()).toHaveLength(8);
+      expect(await vaultB.sync()).toMatchObject({ recordingsBroughtIn: 0, recordingsLeft: 0 });
+      expect((await vault.sync()).recordingsBroughtIn).toBe(1);
     });
 
     it('forgets a listed recording whose file has gone, without stopping the save', async () => {

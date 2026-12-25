@@ -17,6 +17,7 @@ import {
   type Syllable,
 } from '../../engine/flow/flow';
 import { slotName } from '../../engine/flow/written';
+import type { Part } from './Parts';
 
 /** What a slot says when it is read out. */
 function spoken(slot: number, cut: Bars['cut'], one: Syllable | undefined, word: string): string {
@@ -41,6 +42,8 @@ export function tappedAt(off: number): string {
 
 export function Grid<T extends Bars>(props: {
   flow: T;
+  /** The bars to show, where they are not all of them. */
+  some?: Part | null;
   words: readonly string[];
   /** The slot that sounds now. */
   at: number | null;
@@ -49,13 +52,18 @@ export function Grid<T extends Bars>(props: {
   onChange: (next: T) => void;
 }) {
   const { flow, words, at, picked, onPick, onChange } = props;
+  const some = props.some ?? { from: 0, count: flow.bars };
   const box = useRef<HTMLDivElement>(null);
   /** The slot that should have the keyboard's focus as soon as it is picked. */
   const next = useRef<number | null>(null);
   const wide = slotsIn(flow.cut);
   const all = flow.bars * wide;
   const on = new Map(flow.syllables.map((one, i) => [one.slot, { one, word: words[i] ?? '' }]));
-  const reachable = picked ?? flow.syllables[0]?.slot ?? 0;
+  const first = some.from * wide;
+  const isShown = (slot: number) => slot >= first && slot < first + some.count * wide;
+  /** The one slot that the tab key leads to. */
+  const reachable =
+    [picked ?? -1, ...on.keys()].find((slot) => slot >= 0 && isShown(slot)) ?? first;
 
   // Before the next key is pressed, however fast they come.
   useLayoutEffect(() => {
@@ -102,7 +110,7 @@ export function Grid<T extends Bars>(props: {
       data-testid="flow-grid"
       data-slots={flow.syllables.map((one) => one.slot).join(' ')}
     >
-      {Array.from({ length: flow.bars }, (_, bar) => (
+      {Array.from({ length: some.count }, (_, i) => some.from + i).map((bar) => (
         <div class="flow-bar" role="group" aria-label={`Bar ${bar + 1}`} key={bar}>
           <span class="flow-bar-name" aria-hidden="true">
             {bar + 1}

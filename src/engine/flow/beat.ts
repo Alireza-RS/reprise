@@ -22,6 +22,8 @@ export interface Beat {
   /** The middle one of the tapped beats, and how widely they lie around it: the sum of the squares. */
   middle: number;
   width: number;
+  /** How much the length of a beat may change while a beat goes by, in milliseconds, and by twice as much in four. Nothing where the music is taken to be steady. */
+  wander?: number;
 }
 
 /** Fewer taps than this draw no line. */
@@ -52,14 +54,11 @@ export const bpmOf = ({ ms }: Pick<Beat, 'ms'>): number => 60_000 / ms;
  * is counted, a bounce is not. Over a long pause, such as the verse between the
  * taps before it and the taps after it, the taps so far have to say how many
  * beats went by: the gap between two of them is not known well enough for that.
- * So many `more` are counted over the longest pause.
  */
-function numbered(times: readonly number[], more: number): Tap[] {
-  const gaps = times.slice(1).map((t, i) => t - times[i]!);
-  const gap = median(gaps);
-  const longest = gaps.reduce((best, one, i) => (one > gaps[best]! ? i : best), 0) + 1;
+function numbered(times: readonly number[]): Tap[] {
+  const gap = median(times.slice(1).map((t, i) => t - times[i]!));
   const out: Tap[] = [];
-  for (const [i, t] of times.entries()) {
+  for (const t of times) {
     const last = out.at(-1);
     if (!last) {
       out.push({ k: 0, t });
@@ -68,8 +67,7 @@ function numbered(times: readonly number[], more: number): Tap[] {
     if (t - last.t < BOUNCE * gap) continue;
     const line = t - last.t > PAUSE * gap && out.length >= LEAST_TAPS ? lineThrough(out) : null;
     const k = line ? (t - line.first) / line.ms : last.k + (t - last.t) / gap;
-    const extra = line && i === longest ? more : 0;
-    out.push({ k: Math.max(last.k + 1, Math.round(k) + extra), t });
+    out.push({ k: Math.max(last.k + 1, Math.round(k)), t });
   }
   return out;
 }
@@ -96,47 +94,15 @@ function lineThrough(taps: readonly Tap[]): Beat {
 }
 
 /** The beat that somebody has tapped, or null where there is too little to go by. */
-export function fitBeat(times: readonly number[], more = 0): Beat | null {
+export function fitBeat(times: readonly number[]): Beat | null {
   if (times.length < LEAST_TAPS) return null;
-  const taps = numbered(times, more);
+  const taps = numbered(times);
   if (taps.length < LEAST_TAPS) return null;
   const line = lineThrough(taps);
   // A tap that has nothing to do with the others would bend the line. Without it, it is drawn once more.
   const near = taps.filter(({ k, t }) => Math.abs(t - line.first - k * line.ms) < 3 * line.spread);
   if (near.length === taps.length || near.length < LEAST_TAPS) return line;
   return lineThrough(near);
-}
-
-/** A beat as it may have been, and how much the taps speak against it: the logarithm of how much less likely they make it. */
-export interface MaybeBeat {
-  beat: Beat;
-  against: number;
-}
-
-/** So many beats more or fewer may have gone by in a pause than the taps before it say. */
-const MISCOUNTS = [0, -1, 1, -2, 2];
-/** What the taps speak against this much is no longer looked at. */
-const RULED_OUT = 8;
-
-/**
- * Eight taps do not say to the beat how many beats go by in the sixteen bars
- * after them. So where the beat was tapped before a verse and again after it,
- * these are all the ways to count what lies between. Each comes with a slightly
- * different speed, and the syllables of the verse will fit only one of them.
- */
-export function possibleBeats(times: readonly number[]): MaybeBeat[] {
-  const found: MaybeBeat[] = [];
-  for (const more of MISCOUNTS) {
-    const beat = fitBeat(times, more);
-    // Without a pause there is nothing to miscount.
-    if (!beat || found.some((one) => one.beat.ms === beat.ms)) continue;
-    const against = ((USUAL.worth + beat.taps - 2) * Math.log(beat.spread)) / LINGER ** 2;
-    found.push({ beat, against });
-  }
-  const least = Math.min(...found.map(({ against }) => against));
-  return found
-    .map(({ beat, against }) => ({ beat, against: against - least }))
-    .filter(({ against }) => against < RULED_OUT);
 }
 
 /** The same line with so many beats in the time of one, or, for less than 1, with one in the time of several. */
@@ -162,15 +128,20 @@ const HAND = 40;
 /** A verse whose place is not known within this share of a slot might as well lie one slot further on. */
 const SURE = 0.45;
 
+/** The first bars of a verse are laid by the beat as it was tapped, and what counts is how well it is known in the middle of them, so many beats on. */
+const INTO_THE_VERSE = 8;
+
 /**
- * For how many bars, begun after the last tap, the beat is known well enough.
- * What counts is how well it is known in the middle of them: the syllables
- * themselves keep the two ends straight.
+ * For how many bars after the last tap the beat is known well enough for a verse
+ * to begin. Once it has begun, the syllables themselves show where the beat is.
  */
-export function barsAhead(beat: Beat, cut = 4, most = 32): number {
+export function barsAhead(beat: Beat, cut = 4, most = 16): number {
   const allowed = (SURE * beat.ms) / cut;
   let bars = 0;
-  while (bars < most && Math.hypot(errorAt(beat, beat.last + 2 * (bars + 1)), HAND) < allowed)
+  while (
+    bars < most &&
+    Math.hypot(errorAt(beat, beat.last + INTO_THE_VERSE + 4 * bars), HAND) < allowed
+  )
     bars += 1;
   return bars;
 }

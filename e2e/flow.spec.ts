@@ -11,11 +11,16 @@ import {
   beginIn,
   BPM,
   grid,
+  inTime,
+  near,
+  onsetsOf,
   sheet,
+  slotNow,
   slotsOf,
   stage,
   syllables,
   take,
+  tapPage,
   uneven,
   VERSE,
 } from './flow';
@@ -130,9 +135,10 @@ test('where four beats before the verse are too few, four after it settle the sl
   await stage(page, 'beat');
   const run = async (after: () => Promise<void>) => {
     await beginIn(page, 300);
-    // A hand so uneven that its four beats leave open where the slots lie.
-    const four = beats(0, 4, uneven(25, 25));
-    await perform(page, 'flow-take', [...four, ...syllables(VERSE.map((s) => s + 32))]);
+    // A hand so uneven that its four beats leave open where the slots lie. Few hands do so with
+    // room to spare on both sides: this one still does where every tap comes five milliseconds off.
+    const four = beats(0, 4, uneven(10, 25));
+    await perform(page, 'flow-take', [...four, ...syllables(VERSE.map((s) => s + 16))]);
     await stage(page, 'again');
     await expect(page.getByTestId('flow-says')).toContainText('tap four more beats');
     // Only the beat is asked for now.
@@ -140,10 +146,10 @@ test('where four beats before the verse are too few, four after it settle the sl
     await after();
   };
   await run(async () => {
-    await perform(page, 'flow-take', beats(28, 3));
+    await perform(page, 'flow-take', beats(24, 3));
     await expect(take(page)).toHaveAttribute('data-beats', '7');
     await expect(take(page)).toHaveAttribute('data-stage', 'again');
-    await perform(page, 'flow-take', beats(31, 1));
+    await perform(page, 'flow-take', beats(27, 1));
     await stage(page, 'over');
   });
   await expect(sheet(page)).toBeVisible();
@@ -164,9 +170,7 @@ test('where four beats before the verse are too few, four after it settle the sl
   await page.getByTestId('unsure-right').click();
   await expect(page.getByTestId('flow-unsure')).toHaveCount(0);
   await expect
-    .poll(async () =>
-      (await storedDocs(page, 'flow')).map((doc) => 'isUnsure' in (doc.data as Flow)),
-    )
+    .poll(async () => (await storedDocs(page, 'flow')).map((doc) => 'doubts' in (doc.data as Flow)))
     .toEqual([false, false]);
   await page.reload();
   await expect(sheet(page)).toBeVisible();
@@ -262,10 +266,11 @@ test('over the app’s own drums the beat is known, and what a device is known t
     await expect(sheet(page)).toHaveAttribute('data-bars', '4');
     await expect(page.getByTestId('flow-unsure')).toHaveCount(0);
     expect(await slotsOf(page)).toEqual(verse);
-    // One bar of drums went round and round until the verse was over: two bars before it, an upbeat and four bars.
+    // The beat went on until the verse was over: two bars before it, an upbeat and four bars. One round
+    // of it is four bars as it is counted, and that is slowly here: eight bars of the verse.
     const { rounds, tones } = await sounded(page);
     expect(tones).toEqual([]);
-    expect(rounds.map(({ seconds }) => seconds)).toEqual([2]);
+    expect(rounds.map(({ seconds }) => seconds)).toEqual([16]);
     expect(rounds[0]!.until - rounds[0]!.at).toBeGreaterThan(12);
     expect(rounds[0]!.until - rounds[0]!.at).toBeLessThan(15);
   };
@@ -330,11 +335,6 @@ test('on a piano keyboard the low keys tap the beat, and the high ones the sylla
   await expect(sheet(page)).toBeVisible();
   expect(await slotsOf(page)).toEqual(VERSE);
 });
-
-const slotNow = (page: Page) =>
-  page
-    .locator('.flow-slot.now')
-    .evaluateAll((all) => all.map((el) => Number((el as HTMLElement).dataset.slot)));
 
 /** The example’s syllables, as somebody reads them who looks at its grid. */
 const SHOWN = EXAMPLE.syllables.map((one) => one.slot);
@@ -524,13 +524,6 @@ test('the words stand in the slots and under the notes, and their number is coun
   await expect(heads).toHaveCount(SHOWN.length);
 });
 
-/** Slots as seconds from the first drum. */
-const inTime = (slots: readonly number[], bpm: number) => slots.map((slot) => (slot * 15) / bpm);
-const near = (all: readonly number[], wanted: readonly number[]) => {
-  expect(all).toHaveLength(wanted.length);
-  expect(Math.max(...all.map((t, i) => Math.abs(t - wanted[i]!)))).toBeLessThan(0.0005);
-};
-
 test('a flow is heard on its slots, slower, in part, without the drums, and as it was tapped', async ({
   page,
 }) => {
@@ -554,7 +547,8 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   const all = await slotsOfTones();
   near(all.times, inTime(SHOWN, 88));
   expect(all.rounds).toHaveLength(1);
-  near([all.rounds[0]!.seconds, all.rounds[0]!.until - all.rounds[0]!.at], [240 / 88, 960 / 88]);
+  near([all.rounds[0]!.seconds, all.rounds[0]!.until - all.rounds[0]!.at], [960 / 88, 960 / 88]);
+  near([all.rounds[0]!.from], [0]);
   // A stressed one is higher than one that is not, and rhymes are as high as one another.
   expect(all.tones.map(({ midi }) => midi)).toEqual(
     EXAMPLE.syllables.map(({ stress, rhyme }) =>
@@ -578,7 +572,8 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   const slow = await slotsOfTones();
   const last = SHOWN.filter((slot) => slot >= 32).map((slot) => slot - 32);
   near(slow.times, inTime(last, 66));
-  near([slow.rounds[0]!.seconds], [240 / 66]);
+  // The beat has got as far in its round as it has when the whole flow is played.
+  near([slow.rounds[0]!.seconds, slow.rounds[0]!.from], [960 / 66, 480 / 66]);
   // In the grid the light runs in the bars that sound.
   await expect.poll(async () => (await slotNow(page))[0] ?? -1).toBeGreaterThan(32);
   // Another speed stops it: what sounds is what stands there.
@@ -596,6 +591,8 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   const drums = await nextPiece(page);
   expect(drums.tones).toEqual([]);
   near([drums.rounds[0]!.until - drums.rounds[0]!.at], [(1 + 4 * 2) * (240 / 88)]);
+  // The bar to get ready with is the one before: here the last of the round.
+  near([drums.rounds[0]!.from], [3 * (240 / 88)]);
   await expect.poll(async () => (await slotNow(page))[0] ?? -1).toBeGreaterThan(1);
   await page.getByTestId('hear-stop').click();
 
@@ -652,10 +649,6 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
     'Tapped 8 thousandths of a second before it.',
   );
 });
-
-const tapPage = (page: Page) => page.getByTestId('flow-tap');
-const onsetsOf = async (page: Page) =>
-  (await tapPage(page).getAttribute('data-onsets'))!.split(' ').map(Number);
 
 test('a flow is tapped back: slowly at first, faster once it holds, and the best go is kept', async ({
   page,

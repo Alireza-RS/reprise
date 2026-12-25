@@ -48,7 +48,12 @@ export function Backup({ onCount }: { onCount: (count: number) => void }) {
     try {
       where = await saveTextFile(`reprise-backup-${today()}.json`, JSON.stringify(file));
     } catch (error) {
-      setMessage({ ok: false, text: `The backup could not be saved: ${String(error)}` });
+      // A text can only be so long: about thirty songs of six minutes, sung in all their parts.
+      const isTooLong = error instanceof RangeError && withRecordings;
+      const text = isTooLong
+        ? 'With all your recordings in it the file would be too large for this device to write. Save it without them. Where your record is kept in a folder, they are files of their own there.'
+        : `The backup could not be saved: ${String(error)}`;
+      setMessage({ ok: false, text });
       return;
     }
     await noteBackupSaved();

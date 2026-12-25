@@ -289,6 +289,7 @@ describe('parseScore: repeats and endings', () => {
     nominalTicks: 4 * Q,
     startRepeat: false,
     endRepeat: false,
+    double: false,
     endings: null,
     ...over,
   });

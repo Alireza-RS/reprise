@@ -733,7 +733,9 @@ export function TimeScreen() {
             </thead>
             <tbody role="rowgroup">
               {songs.map((song) => {
-                const id = `song.${song.id}.time.${song.plan.rootId}`;
+                // All of a short song is a part of its own. A long one is played through.
+                const { all, through } = catalog.value.path(song.id)!;
+                const id = all.length === 1 ? all[0]!.time : through;
                 const best = model.get(id)?.level ?? 0;
                 return (
                   <tr role="row">

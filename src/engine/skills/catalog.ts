@@ -10,7 +10,7 @@ import { nextPart, type LessonPart } from '../../content/lessons/parts';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { throughByLuck } from '../ear/round';
 import { noteName, spelledToMidi } from '../music/notes';
-import { chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
+import { allOfIt, chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
 import type { ScoreNote } from '../score/score';
 import type { Song } from '../songs/library';
 import type { BktParams } from './bkt';
@@ -407,8 +407,8 @@ export interface SongStep {
   notes: string;
   /** In time with the metronome, stepped up to the song's tempo. */
   time: string;
-  /** Sung, in a key that fits the voice. */
-  sing: string;
+  /** Sung, in a key that fits the voice. The way from one section into the next is nothing to sing by itself. */
+  sing: string | null;
   /** Left-hand chords under the melody, where the song has chord symbols and the chunk is long enough. */
   chords: string | null;
   /** Both written hands together, for songs on two staves. */
@@ -418,6 +418,8 @@ export interface SongStep {
 export interface SongPath {
   songId: string;
   steps: SongStep[];
+  /** Those that together are all of it: the whole song, or the sections of a long one and the ways between them. */
+  all: SongStep[];
   /** The whole song in time, without stopping: what all its parts are for. */
   through: string;
   /** The whole song cold, with the app waiting for each note: the month-later milestone. */
@@ -516,21 +518,24 @@ export class Catalog {
       }
       const hasChords =
         !guitar &&
-        (chunk.level >= 1 || chunkId === song.plan.rootId) &&
+        !chunk.isSeam &&
+        (chunk.level >= 1 || song.plan.tops.includes(chunkId)) &&
         song.score.chordSymbols.some((c) => c.bar >= chunk.fromBar && c.bar <= chunk.toBar);
       steps.push({
         chunk,
         newNotes,
         notes: `song.${songId}.notes.${chunkId}`,
         time: `song.${songId}.time.${chunkId}`,
-        sing: `song.${songId}.sing.${chunkId}`,
+        sing: chunk.isSeam ? null : `song.${songId}.sing.${chunkId}`,
         chords: hasChords ? `song.${songId}.chords.${chunkId}` : null,
-        hands: twoStaves ? `song.${songId}.hands.${chunkId}` : null,
+        hands: twoStaves && !chunk.isSeam ? `song.${songId}.hands.${chunkId}` : null,
       });
     }
+    const all = new Set(allOfIt(song.plan));
     const path: SongPath = {
       songId,
       steps,
+      all: steps.filter((step) => all.has(step.chunk.id)),
       through: `song.${songId}.through`,
       whole: `song.${songId}.whole`,
     };
@@ -588,18 +593,17 @@ export class Catalog {
       const song = this.songs.get(through[1]!);
       const path = song && this.path(song.id);
       if (!song || !path) return null;
-      const { score, plan } = song;
-      const root = plan.chunks.find((c) => c.id === plan.rootId)!;
-      const all = path.steps.find((s) => s.chunk.id === root.id) ?? path.steps.at(-1);
-      const beats = (root.toBar - root.fromBar + 1) * score.meter.num;
+      const { score } = song;
+      const [fromBar, toBar] = [score.bars[0]!.number, score.bars.at(-1)!.number];
+      const beats = (toBar - fromBar + 1) * score.meter.num;
       return {
         id,
         area: 'song',
         title: `Play ${song.title} from start to finish without stopping`,
         short: 'All',
         drill: 'play-through',
-        params: { songId: song.id, fromBar: root.fromBar, toBar: root.toBar },
-        prereqs: all ? [all.time] : [],
+        params: { songId: song.id, fromBar, toBar },
+        prereqs: path.all.map((step) => step.time),
         why: 'beat',
         options: 0,
         // At a tempo that is not yet the song's own.
@@ -612,9 +616,7 @@ export class Catalog {
       const song = this.songs.get(whole[1]!);
       const path = song && this.path(song.id);
       if (!song || !path) return null;
-      const root =
-        path.steps.find((s) => s.chunk.id === song.plan.rootId) ??
-        path.steps[path.steps.length - 1];
+
       return {
         id,
         area: 'song',
@@ -622,7 +624,7 @@ export class Catalog {
         short: 'Whole song',
         drill: 'whole-song',
         params: { songId: song.id },
-        prereqs: root ? [root.time] : [],
+        prereqs: path.all.map((step) => step.time),
         why: 'spacing',
         options: 0,
         seconds: 20 + Math.round(song.score.melody.length * 0.8),

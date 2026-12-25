@@ -135,8 +135,9 @@ function TimedPassage({
   const state = learner().get(def.id);
   const best = state?.level ?? 0;
   const [bpm, setBpm] = useState(() => {
-    // The first time through everything: at the tempo that has been reached in practice.
-    const reached = learner().get(`song.${song.id}.time.${song.plan.rootId}`)?.level ?? 0;
+    // The first time through everything: at the tempo that has been reached in practice, in all of its parts.
+    const { all } = catalog.value.path(song.id)!;
+    const reached = Math.min(...all.map((step) => learner().get(step.time)?.level ?? 0));
     return mode === 'through' && !best && reached > 0
       ? reached
       : nextTempo(best, target, state?.missesInARow ?? 0);

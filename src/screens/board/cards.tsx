@@ -256,8 +256,9 @@ export function VoiceCard(props: { songId: string | null }) {
   const known = VOICE_SKILLS.filter((skill) => model.known(skill.id)).length;
   const song = props.songId ? catalog.value.song(props.songId) : null;
   // What is written for a guitar is not there to be sung.
-  const parts = song && song.instrument !== 'guitar' ? catalog.value.path(song.id)!.steps : [];
-  const sung = parts.filter((step) => model.known(step.sing)).length;
+  const steps = song && song.instrument !== 'guitar' ? catalog.value.path(song.id)!.steps : [];
+  const parts = steps.flatMap(({ sing }) => sing ?? []);
+  const sung = parts.filter((id) => model.known(id)).length;
   return (
     <Card edge="sage" label="Sing" title="Voice" to="voice" testId="voice-card">
       <p>

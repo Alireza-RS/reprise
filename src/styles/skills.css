@@ -478,3 +478,107 @@ a.field:focus-visible .field-edge {
     animation: none;
   }
 }
+
+/* ---- All of a song in one picture: its sections, as wide as they are long ---- */
+.song-tiles {
+  --a-bar: 1.3rem;
+  --tile-tall: 3.1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block: 0.7rem 0.9rem;
+}
+.at-a-glance {
+  container-type: inline-size;
+}
+.song-tiles.many {
+  --a-bar: 0.95rem;
+  --tile-tall: 2.5rem;
+}
+.song-tile {
+  display: grid;
+  grid-template: auto var(--tile-tall) / minmax(0, 1fr);
+  place-content: stretch;
+  place-items: stretch;
+  gap: 0;
+  width: max(2.6rem, calc(var(--long, 0) * var(--a-bar)));
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--ink);
+  overflow: hidden;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.song-tile-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.1rem 0.45rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+.song-tile[class*='tone-'] .song-tile-name {
+  background: var(--tone);
+  color: var(--on-tone);
+}
+.song-tile-name b {
+  font-size: 1rem;
+}
+.song-tile-name span {
+  font-family: var(--number-font);
+  overflow: hidden;
+}
+.song-tile-name i {
+  margin-left: auto;
+  font-style: normal;
+}
+.song-tile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0.3rem 0.35rem;
+  box-sizing: border-box;
+  overflow: visible;
+}
+.song-tile .its-open {
+  fill: var(--muted);
+}
+.song-tile .its-learned {
+  fill: var(--ink);
+}
+.song-tile .its-now {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.song-tile:hover {
+  border-color: var(--ink);
+}
+.song-tile.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.song-picked {
+  padding-top: 0.2rem;
+}
+/* On a phone three sections of eight bars stand side by side. */
+@container (max-width: 30em) {
+  .song-tiles,
+  .song-tiles.many {
+    --a-bar: 0.71rem;
+    --tile-tall: 2.3rem;
+    gap: 0.35rem;
+  }
+  .song-tile-name {
+    gap: 0.3rem;
+    padding-inline: 0.3rem;
+  }
+}

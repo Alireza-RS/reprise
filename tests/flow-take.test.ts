@@ -9,6 +9,7 @@ import {
   endOf,
   exactBeat,
   newTake,
+  slotAt,
   takenFrom,
   tapBeat,
   tapSyllable,
@@ -117,27 +118,41 @@ describe('and the beat again, where it is needed', () => {
     .map((off, k) => onBeat(k) + off)
     .reduce(tapBeat, newTake(16));
 
-  it('eight beats settle a verse of two bars and not one of sixteen, until it is tapped again', () => {
+  it('eight beats of a steady hand settle where a verse lies, and those of one that drags do not, until it taps the beat again', () => {
     const read = (take: Take) => flowFrom(takenFrom(take)!)!;
-    const verse = (bars: number) =>
-      Array.from({ length: bars * 16 }, (_, i) => 32 + i).filter(
+    /** Sixteen bars, from one bar on. */
+    const verse = (bar: number) =>
+      Array.from({ length: 16 * 16 }, (_, i) => bar * 16 + i).filter(
         (s) => ![1, 4, 7, 9].includes(s % 16),
       );
-    const short = read(syllables(dragging, verse(2)));
-    expect(short.isUnsure).toBeUndefined();
-    expect(short.syllables.map(({ slot }) => slot)).toEqual(verse(2).map((s) => s - 32));
-    const long = syllables(dragging, verse(16));
-    expect(read(long).isUnsure).toBe(true);
-    const again = beats(long, 73, 8);
-    expect(again.syllables).toEqual(long.syllables);
-    expect(read(again).isUnsure).toBeUndefined();
-    expect(read(again).syllables.map(({ slot }) => slot)).toEqual(verse(16).map((s) => s - 32));
-    expect(again.beat!.taps).toBe(16);
+    const found = (take: Take) => read(take).syllables.map(({ slot }) => slot);
+    const wanted = verse(0);
+    const atOnce = syllables(ready(16), verse(2));
+    expect(read(atOnce).doubts).toBeUndefined();
+    expect(found(atOnce)).toEqual(wanted);
+    const dragged = syllables(dragging, verse(2));
+    expect(read(dragged).doubts).toMatchObject([{ by: 1 }]);
+    const again = beats(dragged, 73, 4);
+    expect(again.syllables).toEqual(dragged.syllables);
+    expect(read(again).doubts).toBeUndefined();
+    expect(found(again)).toEqual(wanted);
     expect(read(again).bpm).toBeCloseTo(100, 0);
-    // The clock of what is kept begins with the beat, wherever it now lies.
+    // The clock of what is kept begins with the first beat that was tapped.
     const kept = takenFrom(again)!;
     expect(kept.beat.first).toBe(0);
-    expect(Math.abs(kept.taps[0]! - 8 * kept.beat.ms)).toBeLessThan(40);
+    expect(kept.strokes).toHaveLength(4);
+    expect(Math.abs(kept.taps[0]! - 8 * BEAT)).toBeLessThan(40);
+  });
+
+  it('where a tap lies in its bars is known at once', () => {
+    let take = ready(null);
+    expect(slotAt(take, onSlot(40))).toBeNull();
+    // Counted from the first line of the bar that the verse begins in, over many bars.
+    for (let slot = 34; slot < 800; slot += slot % 5 === 0 ? 3 : 1) {
+      take = syllables(take, [slot]);
+      expect(slotAt(take, onSlot(slot))).toBeCloseTo(slot - 32, 1);
+    }
+    expect(slotAt(take, onSlot(1000))).toBeCloseTo(968, 1);
   });
 
   it('a beat that the app keeps itself is known, and cannot be tapped away', () => {

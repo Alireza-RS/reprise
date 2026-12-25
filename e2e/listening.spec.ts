@@ -359,3 +359,37 @@ test('a sound file is measured without a microphone', async ({ page }) => {
   await expect(page.getByTestId('listen-track')).toHaveAttribute('data-phase', 'ready');
   await expectNoNumbers(page);
 });
+
+test('a sound file of twenty-one minutes is measured, once it is said to be one song', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await openFresh(page);
+  await withDocs(page, shelved('liked', TITLES.slice(0, 1)));
+  await page.goto('./#/listen/1A1');
+  await page.getByTestId('file-card').locator('summary').first().click();
+  // The same minute over and over, 118 beats of it, with a third of the usual samples.
+  const minute = pressed(61, 60, {
+    bpm: 118,
+    pc: 9,
+    mode: 'minor',
+    drums: 'beat',
+    through: 'file',
+  });
+  const long = new Float32Array(21 * 20 * PRESSED);
+  for (let i = 0; i < long.length; i += 1) long[i] = minute[(3 * i) % (60 * PRESSED)]!;
+  const buffer = wavOf(long, PRESSED / 3);
+  await page
+    .getByTestId('sound-file')
+    .setInputFiles({ name: 'long.wav', mimeType: 'audio/wav', buffer });
+  const asks = page.getByTestId('file-long');
+  await expect(asks).toContainText('This file is 21 minutes long.', { timeout: 100_000 });
+  await expect(page.getByTestId('file-said')).toHaveCount(0);
+  expect((await verdicts(page))[0]?.listenings ?? []).toEqual([]);
+  await page.getByTestId('file-one').click();
+  await expect(asks).toHaveCount(0);
+  await expect(page.getByTestId('file-card').getByTestId('heard-card')).toBeVisible();
+  const { by, whole } = (await verdicts(page))[0]!.listenings[0]!.heard!;
+  expect(by).toBe('file');
+  expect(isBeat(whole!.tempo?.bpm, 118), `${whole!.tempo?.bpm}`).toBe(true);
+});

@@ -35,7 +35,7 @@ describe('chunk planning', () => {
   it('teaches two bars at a time and chains them, skipping repeated bars', () => {
     const plan = planChunks(parseScore(ABAC));
     expect(plan.leafBars).toBe(2);
-    expect(plan.rootId).toBe('1-16');
+    expect(plan.tops).toEqual(['1-16']);
     // Bars 9 to 12 repeat bars 1 to 4, and bars 13 to 14 repeat bars 5 to 6.
     expect(plan.order).toEqual(['1-2', '3-4', '1-4', '5-6', '7-8', '5-8', '1-8', '15-16', '1-16']);
     const dup = plan.chunks.find((c) => c.id === '9-12')!;
@@ -81,7 +81,7 @@ describe('chunk planning', () => {
     );
     expect(pickup.chunks[0]!.fromBar).toBe(0);
     expect(pickup.order[0]).toBe('0-2');
-    expect(pickup.rootId).toBe('0-8');
+    expect(pickup.tops).toEqual(['0-8']);
     const six = planChunks(
       parseScore(
         'X:1\nM:4/4\nL:1/4\nK:C\nC D E F | G A G F | E D C D | E F G A | G F E D | C4 |]\n',
@@ -90,7 +90,7 @@ describe('chunk planning', () => {
     expect(six.order).toEqual(['1-2', '3-4', '1-4', '5-6', '1-6']);
     const tiny = planChunks(parseScore('X:1\nM:4/4\nL:1/4\nK:C\nC D E F | G4 |]\n'));
     expect(tiny.order).toEqual(['1-2']);
-    expect(tiny.rootId).toBe('1-2');
+    expect(tiny.tops).toEqual(['1-2']);
   });
 
   it('takes longer pieces when bars hold few notes, shorter when they hold many', () => {

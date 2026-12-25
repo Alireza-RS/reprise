@@ -58,6 +58,7 @@ describe('the list of settings', () => {
       'quietUntil',
       'soundlessUntil',
       'seeTaste',
+      'beat',
     ];
     const onPage = SETTINGS.map((s) => s.key);
     expect(new Set(onPage).size).toBe(onPage.length);

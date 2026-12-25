@@ -9,8 +9,8 @@ import { readAbc, writeSheet } from '../../engine/score/abc';
 import { chunkLabel } from '../../engine/score/chunks';
 import { finished, keyByLastNote, unevenBars, type Pen } from '../../engine/score/pen';
 import { barNumber, sameKey, type SheetKey } from '../../engine/score/sheet';
-import { cutsAfter, partsOf } from '../../engine/songs/changed';
-import { loadSong, type Song } from '../../engine/songs/library';
+import { cutsAfter, sectionsAfter, startFresh } from '../../engine/songs/changed';
+import { loadSong, uncut, type Song } from '../../engine/songs/library';
 import { noteName, type SpelledNote } from '../../engine/music/notes';
 import { Sheet as Over } from '../../ui/Sheet';
 import { keyName, twoKeys } from './Head';
@@ -18,20 +18,6 @@ import { unevenness } from './typed';
 
 const isHome = ({ tonic }: SheetKey, note: SpelledNote) =>
   tonic.letter === note.letter && tonic.alter === note.alter;
-
-/** The parts of a song that have been practised and whose notes are other ones now, by their bars. */
-function startFresh(before: Song, after: Song): string[] {
-  const model = learner();
-  const now = new Set(partsOf(after).values());
-  return before.plan.chunks
-    .filter((chunk) => chunk.level === 0)
-    .filter((chunk) => {
-      const part = `notes.${chunk.id}`;
-      const sign = partsOf(before).get(part);
-      return model.introduced(`song.${before.id}.${part}`) && sign !== undefined && !now.has(sign);
-    })
-    .map((chunk) => chunkLabel(chunk));
-}
 
 export function Finish(props: {
   pen: Pen;
@@ -62,15 +48,29 @@ export function Finish(props: {
   /** The changed song as it would be. */
   const changed = useMemo(() => {
     if (!song || isGone) return null;
-    const cuts = cutsAfter(readAbc(song.abc), song.plan, page);
+    const before = readAbc(song.abc);
+    const cuts = cutsAfter(before, song.plan, page);
+    if (song.sections) {
+      const now = sectionsAfter(before, song.sections, page);
+      const pieces = { cuts, sections: [...now.values()], first: now.get(song.first ?? 0) };
+      return { pieces, after: loadSong({ ...uncut(song), abc, ...pieces }) };
+    }
     // (The usual pieces are not written down, so that a song nobody has learned yet is cut as ever.)
-    const plain = loadSong({ ...song, abc, cuts: [] });
-    const isUsual = plain.plan.chunks
+    const usual = loadSong({ ...uncut(song), abc });
+    const isUsual = usual.plan.chunks
       .filter((c) => c.level === 0 && c.fromBar > 1)
       .every((c, i) => c.fromBar === cuts[i]);
-    return { cuts: isUsual ? undefined : cuts, after: loadSong({ ...song, abc, cuts }) };
+    return {
+      pieces: { cuts: isUsual ? undefined : cuts },
+      after: loadSong({ ...uncut(song), abc, cuts }),
+    };
   }, [song, abc, page, isGone]);
-  const fresh = song && changed ? startFresh(song, changed.after).join(', ') : '';
+  const fresh =
+    song && changed
+      ? startFresh(learner(), song, changed.after)
+          .map((chunk) => chunkLabel(chunk))
+          .join(', ')
+      : '';
 
   const save = async (then: 'practise' | 'wait') => {
     if (isGone)
@@ -82,7 +82,7 @@ export function Finish(props: {
       await changeSong(song.id, {
         title: title.trim(),
         abc,
-        ...(changed.cuts ? { cuts: changed.cuts } : { cuts: undefined as never }),
+        ...changed.pieces,
       });
       await props.onSaved();
       return go(`song/${song.id}`);

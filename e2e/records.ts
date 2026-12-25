@@ -117,7 +117,7 @@ export async function play(page: Page, sound: Float32Array): Promise<void> {
 }
 
 /** The same sound as a file, the kind that every device can read. */
-export function wavOf(sound: Float32Array): Buffer {
+export function wavOf(sound: Float32Array, rate = PRESSED): Buffer {
   const data = Buffer.from(asText(sound), 'base64');
   const head = Buffer.alloc(44);
   head.write('RIFF', 0);
@@ -126,8 +126,8 @@ export function wavOf(sound: Float32Array): Buffer {
   head.writeUInt32LE(16, 16);
   head.writeUInt16LE(1, 20); // plain samples
   head.writeUInt16LE(1, 22); // one channel
-  head.writeUInt32LE(PRESSED, 24);
-  head.writeUInt32LE(2 * PRESSED, 28);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(2 * rate, 28);
   head.writeUInt16LE(2, 32);
   head.writeUInt16LE(16, 34);
   head.write('data', 36);

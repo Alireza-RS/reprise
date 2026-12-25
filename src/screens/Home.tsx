@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { APP_NAME, APP_TAGLINE, SOURCE_URL } from '../app/brand';
 import { HOST } from '../app/host';
-import { nextSession } from '../app/plan';
+import { minutesPhrase } from '../app/format';
+import { longOnesHere, nextSession } from '../app/plan';
 import { go, href } from '../app/router';
 import { catalog, learner, now, songs } from '../app/state';
 import { resumeFolder, vaultStatus } from '../app/vault';
+import { chunkLabel } from '../engine/score/chunks';
 import { milestonesDue, type Milestone } from '../engine/progress';
+import type { SkillDef } from '../engine/skills/types';
 import { Logo } from '../ui/Logo';
 import { Gear } from '../ui/Gear';
 import { SchemeButton } from '../ui/SchemeButton';
@@ -28,7 +31,10 @@ import { isBuilt } from './registry';
 
 /** A song that was learned a month ago: two things show whether it stayed. */
 function MilestoneNote({ milestone }: { milestone: Milestone }) {
-  const { title, play, sing, played, sung } = milestone;
+  const { songId, title, play, sing, played, sung } = milestone;
+  // Of a long song a section is sung, the one that comes back most often.
+  const { fromBar, toBar } = (sing && catalog.value.get(sing)?.params) || {};
+  const isAll = catalog.value.path(songId)!.all.length === 1;
   return (
     <p class="note-box" data-testid="milestone">
       It is a month since you learned “{title}”. To see what stayed, sit down with no warm-up and{' '}
@@ -38,12 +44,29 @@ function MilestoneNote({ milestone }: { milestone: Milestone }) {
         <>
           , and then{' '}
           <a href={href(`practise/${sing}`)} data-testid="milestone-sing">
-            sing it
+            {isAll
+              ? 'sing it'
+              : `sing ${chunkLabel({ fromBar: Number(fromBar), toBar: Number(toBar) })}`}
           </a>
           {sung && ' ✓'}
         </>
       )}
       .
+    </p>
+  );
+}
+
+/** All of a long song in one go: no session has room for it, so it waits here until there is time. */
+function LongNote({ def }: { def: SkillDef }) {
+  const { title } = catalog.value.song(def.params.songId as string)!;
+  const isAgain = learner().introduced(def.id);
+  return (
+    <p class="note-box" data-testid="long-one" data-skill={def.id}>
+      {isAgain
+        ? `It is time to play all of “${title}” again, from the first note to the last.`
+        : `You can play every part of “${title}” in time. What is left is all of it, from the first note to the last.`}{' '}
+      That takes about {minutesPhrase(def.seconds)}, more than a session has room for.{' '}
+      <a href={href(`practise/${def.id}`)}>Play it when you have the time</a>.
     </p>
   );
 }
@@ -65,6 +88,8 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
   const first = model.skills.size === 0;
   const held = model.heldDays();
   const milestones = milestonesDue(model, catalog.value, now());
+  // One at a time, and not what is asked for a line above it.
+  const [long] = longOnesHere().filter(({ id }) => !milestones.some(({ play }) => play === id));
   const [installer, setInstaller] = useState<{ prompt: () => void } | null>(null);
   const board = useRef<HTMLElement>(null);
   const opened = useRef(sheet);
@@ -129,6 +154,7 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
         {milestones.map((milestone) => (
           <MilestoneNote key={milestone.songId} milestone={milestone} />
         ))}
+        {long && <LongNote def={long} />}
         {unsaved && folder}
         <div class="board-grid">
           <TodayCard plan={plan} onStart={onStart} />

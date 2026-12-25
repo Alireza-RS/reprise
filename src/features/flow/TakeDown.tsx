@@ -1,5 +1,5 @@
 // Taking a flow down. With a record, which plays somewhere else, the beat is
-// tapped first and then the syllables. Over the app's own drums the beat is
+// tapped first and then the syllables. Over one of the app's own beats the beat is
 // known, and only the syllables are tapped.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -8,16 +8,20 @@ import { useAwake } from '../../app/hooks';
 import { viewWindow } from '../../app/host';
 import { go, href } from '../../app/router';
 import { now } from '../../app/state';
-import { startDrums, type Drums } from '../../audio/drums';
+import { startBeat, type Beating } from '../../audio/beats';
 import { audio, audioReady, audioTimeOf } from '../../audio/engine';
 import { barsAhead, bpmOf, type Beat } from '../../engine/flow/beat';
 import { flowFrom } from '../../engine/flow/flow';
+import { grooveOf } from '../../engine/flow/grooves';
 import type { Hand } from '../../engine/flow/snap';
 import {
   barAt,
   endOf,
   exactBeat,
+  LONG_SILENCE,
   newTake,
+  SILENCE,
+  slotAt,
   takenFrom,
   tapBeat,
   tapSyllable,
@@ -27,10 +31,31 @@ import { PageTop } from '../../ui/PageTop';
 import { RangeInput } from '../../ui/RangeInput';
 import { BeatLights } from '../time/parts';
 import { storedOffsets } from '../time/run';
+import { BeatPicture, BeatStyles, chooseBeat, chosenBeat } from './Beat';
+import { useBeatSound } from './beatsound';
+import { fetchBeat, NoBeat } from './fetched';
 import { keepFlow, newFlowId } from './keep';
 import { Pads, type PadTap } from './Pads';
+import { useTiles, type Mark } from './Parts';
 
-const LENGTHS = [4, 8, 16, null] as const;
+/** How much of it is taken down. Where no number of bars is chosen it ends with a silence: a whole song has longer ones in it than a verse. */
+interface Length {
+  id: string;
+  words: string;
+  bars: number | null;
+  patience: number;
+}
+const LENGTHS: readonly Length[] = [
+  ...[4, 8, 16].map((bars) => ({
+    id: String(bars),
+    words: `${bars} bars`,
+    bars,
+    patience: SILENCE,
+  })),
+  { id: 'open', words: 'Until I stop', bars: null, patience: SILENCE },
+  { id: 'song', words: 'A whole song', bars: null, patience: LONG_SILENCE },
+];
+const isWhole = ({ bars, patience }: Take) => bars === null && patience === LONG_SILENCE;
 
 /** So many taps on the beat after the verse settle where its bars lie. */
 const ONCE_MORE = 4;
@@ -38,14 +63,14 @@ const ONCE_MORE = 4;
 /** How long after the last tap that counts nothing under a finger may react, in ms: hands go on for a beat or two. */
 const SETTLE = 1000;
 
-/** Seconds from pressing Start to the first drum. */
+/** Seconds from pressing Start to the first stroke. */
 const START_IN = 0.3;
 
 /** How late a hand is on its own words. Where this device's delay has been measured it is taken off beforehand. */
 const MEASURED: Hand = { late: 0, spread: 25 };
 const UNMEASURED: Hand = { late: 40, spread: 45 };
 
-/** The clock that taps are timed on, in milliseconds: the page's own, or that of the drums as they are heard. */
+/** The clock that taps are timed on, in milliseconds: the page's own, or that of the beat as it is heard. */
 interface Clock {
   now: () => number;
   of: (t: number) => number;
@@ -74,17 +99,24 @@ type Phase = 'ready' | 'on' | 'over' | 'again';
 
 export function TakeDown({ withDrums }: { withDrums: boolean }) {
   const [phase, setPhase] = useState<Phase>(withDrums ? 'ready' : 'on');
-  const [bpm, setBpm] = useState(88);
+  const [id, setId] = useState(chosenBeat().id);
+  const [bpm, setBpm] = useState(grooveOf(id).bpm);
+
+  const preview = useBeatSound();
   const [clock, setClock] = useState<Clock>(PAGE);
   const [take, setTake] = useState<Take>(() => newTake(4));
   const latest = useRef(take);
-  const drums = useRef<Drums | null>(null);
+  const beating = useRef<Beating | null>(null);
   const hand = useRef<Hand | undefined>(undefined);
   /** How many taps on the beat there were when the verse was over. */
   const before = useRef(0);
   /** What comes when the hands have come to rest. */
   const rest = useRef(0);
+  /** Where the syllables fell, for the picture that grows while they are tapped. */
+  const [marks, setMarks] = useState<readonly Mark[]>([]);
   const start = useRef<HTMLButtonElement>(null);
+  const isGone = useRef(false);
+  const said = { id, bpm, without: chosenBeat().without };
   const beat = useBeat(take.beat, clock, phase !== 'ready');
   useAwake(phase !== 'ready');
 
@@ -93,13 +125,19 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
     setTake(next);
   };
   const quiet = () => {
-    drums.current?.stop();
-    drums.current = null;
+    beating.current?.stop();
+    beating.current = null;
     window.clearTimeout(rest.current);
+  };
+  /** A new take, as long as the last one was meant to be. */
+  const anew = (own: Beat | null = null) => {
+    const { bars, patience } = latest.current;
+    change(newTake(bars, own, patience));
+    setMarks([]);
   };
   const startOver = () => {
     quiet();
-    change(newTake(latest.current.bars));
+    anew();
     setPhase(withDrums ? 'ready' : 'on');
   };
   /** The tapping is over, and a moment later comes what is next. */
@@ -116,29 +154,38 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
   const finish = () => {
     const flow = read();
     if (!flow) return startOver();
-    const id = newFlowId();
+
     const made = now().getTime();
     const by = withDrums ? 'app' : 'record';
-    void keepFlow(id, { ...flow, title: '', artist: '', words: '', made, by }).then(() =>
-      go(`flow/on/${id}`),
+    const under = withDrums ? { beat: id } : {};
+    const name = newFlowId();
+    void keepFlow(name, { ...flow, title: '', artist: '', words: '', made, by, ...under }).then(
+      () => go(`flow/on/${name}`),
     );
   };
   /** The verse is over. Where it could lie a slot earlier or later just as well, the beat once more will tell. */
   const over = () =>
     settle(() => {
-      if (withDrums || !read()?.isUnsure) return finish();
+      const flow = read();
+      // Which of the beats it is no further tap can tell, nor what went on in the middle of it.
+      const isLoose = flow && flow.looseFrom === flow.syllables[0]!.slot;
+      const isOpen = isLoose || flow?.doubts?.some(({ by }) => by === 1);
+      if (withDrums || !isOpen) return finish();
       before.current = latest.current.beats.length;
       setPhase('again');
     });
 
   const begin = async () => {
+    preview.stop();
     await audioReady();
+    const beat = await fetchBeat(said);
+    if (!beat || isGone.current) return;
     const at = audio().currentTime + START_IN;
     quiet();
-    drums.current = startDrums({ bpm, at });
+    beating.current = startBeat(beat, { at });
     const of = (t: number) => (audioTimeOf(t) - at) * 1000;
     setClock({ now: () => of(performance.now()), of });
-    change(newTake(latest.current.bars, exactBeat(0, 60_000 / bpm)));
+    anew(exactBeat(0, 60_000 / bpm));
     setPhase('on');
   };
 
@@ -151,7 +198,14 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
     }
     const measured = withDrums ? storedOffsets()[source] : 0;
     if (withDrums) hand.current = measured === undefined ? UNMEASURED : MEASURED;
-    change(tapSyllable(latest.current, clock.of(t) - (measured ?? 0)));
+    const at = clock.of(t) - (measured ?? 0);
+    const had = latest.current.syllables.length;
+    const next = tapSyllable(latest.current, at);
+    change(next);
+    const slot = slotAt(next, at);
+    if (slot === null || next.syllables.at(-1) !== at) return;
+    // Where the first tap was a slip the verse begins anew.
+    setMarks((all) => [...(next.syllables.length > had ? all : []), { at: slot }]);
   };
 
   // The verse ends by itself: whoever taps has no hand free to end it.
@@ -163,7 +217,10 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
   }, [take, phase]);
   useEffect(() => {
     start.current?.focus({ preventScroll: true });
-    return quiet;
+    return () => {
+      isGone.current = true;
+      quiet();
+    };
   }, []);
 
   const bar = phase === 'on' ? barAt(take, clock.now()) : null;
@@ -195,20 +252,46 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
           <Says stage={stage} take={take} bar={bar} withDrums={withDrums} />
         </div>
         {stage === 'ready' ? (
-          <Tempo bpm={bpm} onChange={setBpm} />
+          <>
+            <BeatStyles
+              id={id}
+              onPick={(next) => {
+                const its = grooveOf(next).bpm;
+                setId(next);
+                setBpm(its);
+                chooseBeat({ id: next });
+                void preview.change({ ...said, id: next, bpm: its });
+              }}
+            />
+            <BeatPicture id={id} changes={{ without: said.without }} at={preview.at} />
+            <Tempo
+              bpm={bpm}
+              onChange={setBpm}
+              onSettled={(next) => void preview.change({ ...said, bpm: next })}
+            />
+          </>
         ) : (
           <BeatLights beatsPerBar={4} beat={beat} countIn={Infinity} phase="count" />
         )}
         {stage === 'ready' ? (
-          <button
-            type="button"
-            class="primary big"
-            ref={start}
-            onClick={() => void begin()}
-            data-testid="flow-start"
-          >
-            Start the drums
-          </button>
+          <div class="row">
+            <button
+              type="button"
+              class="primary big"
+              ref={start}
+              onClick={() => void begin()}
+              data-testid="flow-start"
+            >
+              Start, and rap
+            </button>
+            <button
+              type="button"
+              onClick={() => (preview.at === null ? void preview.play(said) : preview.stop())}
+              data-testid="flow-preview"
+            >
+              {preview.at === null ? 'Only hear the beat' : 'Stop the beat'}
+            </button>
+          </div>
         ) : (
           <Pads
             has={stage === 'again' ? ['beat'] : withDrums ? ['syllable'] : ['beat', 'syllable']}
@@ -216,6 +299,7 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
             onTap={tap}
           />
         )}
+        {stage === 'ready' && <NoBeat />}
         <div class="row">
           {stage === 'verse' && (
             <button type="button" onClick={over} data-testid="flow-stop">
@@ -234,25 +318,40 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
           )}
         </div>
       </section>
+      {marks.length > 0 && (
+        <SoFar
+          marks={marks}
+          bars={Math.max(take.bars ?? 0, bar?.bar ?? 0)}
+          at={bar && beat !== null ? (beat - take.span!.from) * 4 : null}
+        />
+      )}
       {(stage === 'ready' || stage === 'beat' || stage === 'known') && (
         <section class="flow-length">
           <h2>How much of it</h2>
           <div class="tempo-row" role="group" aria-label="How many bars">
-            {LENGTHS.map((bars) => (
-              <button
-                type="button"
-                class={`chip${take.bars === bars ? ' on' : ''}`}
-                aria-pressed={take.bars === bars}
-                onClick={() => change({ ...latest.current, bars })}
-                data-testid={`bars-${bars ?? 'open'}`}
-              >
-                {bars === null ? 'Until I stop' : `${bars} bars`}
-              </button>
-            ))}
+            {LENGTHS.map(({ id, words, bars, patience }) => {
+              const isIt = take.bars === bars && (bars !== null || take.patience === patience);
+              return (
+                <button
+                  type="button"
+                  class={`chip${isIt ? ' on' : ''}`}
+                  aria-pressed={isIt}
+                  onClick={() => change({ ...latest.current, bars, patience })}
+                  data-testid={`bars-${id}`}
+                >
+                  {words}
+                </button>
+              );
+            })}
           </div>
-          <p class="small muted">
-            The bars are counted from your first syllable. Four are plenty for a first go: the
-            rhythm of a verse mostly shows itself in them.
+          <p class="small muted" data-testid="flow-length-says">
+            {isWhole(take)
+              ? `It goes on until nothing has been tapped for ${LONG_SILENCE / 4} bars, or until you stop it.${
+                  withDrums
+                    ? ''
+                    : ' Where nobody raps, tap the beat instead: a band is a little faster or slower after a break, and your taps keep the bars in line.'
+                }`
+              : 'The bars are counted from your first syllable. Four are plenty for a first go: the rhythm of a verse mostly shows itself in them.'}
           </p>
           {withDrums && <Delay />}
         </section>
@@ -281,7 +380,7 @@ function Says(props: {
     case 'ready':
       return (
         <p>
-          The drums play, and you say your words over them, out loud or in your head. Tap every
+          The beat plays, and you say your words over it, out loud or in your head. Tap every
           syllable as you say it, <Fingers />.
         </p>
       );
@@ -313,8 +412,12 @@ function Says(props: {
           <strong class="flow-bpm flow-verse">
             {take.bars === null ? `Bar ${bar!.bar}` : `Bar ${bar!.bar} of ${bar!.of}`}
           </strong>
-          {plural(take.syllables.length, 'syllable')} so far. It ends by itself
-          {take.bars === null ? ' when you stop tapping' : ''}.
+          {plural(take.syllables.length, 'syllable')} so far.{' '}
+          {isWhole(take)
+            ? withDrums
+              ? 'Stop it when the song is over.'
+              : 'Tap the beat where nobody raps, and stop it when the song is over.'
+            : `It ends by itself${take.bars === null ? ' when you stop tapping' : ''}.`}
         </p>
       );
     case 'over':
@@ -327,24 +430,49 @@ function Says(props: {
     case 'again':
       return (
         <p>
-          Nearly there. The beat before the verse was too short to say for certain where the bars
+          Nearly there. The beat was not tapped for long enough to say for certain where the bars
           lie. Let the record play on, and tap four more beats.
         </p>
       );
   }
 }
 
-/** For how long the beat is known well enough, as a sentence. */
-function reachWords({ beat, bars }: Take): string {
-  const reach = barsAhead(beat!);
-  const wanted = bars ?? 16;
-  if (reach === 0) return 'Tap a few more beats: the more there are, the better it is known.';
-  if (reach < wanted)
-    return `It is known well enough for ${plural(reach, 'bar')}. Tap on, and it holds for longer.`;
-  return 'It is known well enough for the whole of it.';
+/** The longest that the beat is trusted without a tap, in bars. */
+const LONGEST = 16;
+
+/** For how long the beat may be left alone before the verse begins, as a sentence. */
+function reachWords({ beat }: Take): string {
+  const reach = barsAhead(beat!, 4, LONGEST);
+  if (reach === 0) return 'Tap on: the more beats there are, the better it is known.';
+  if (reach < LONGEST)
+    return `It is known well enough for a verse that begins within ${plural(reach, 'bar')}. If yours comes later, go on tapping until it does.`;
+  return 'It is known very well now. The verse may come whenever it likes.';
 }
 
-function Tempo({ bpm, onChange }: { bpm: number; onChange: (bpm: number) => void }) {
+/** What has been tapped so far, as a picture that grows. */
+function SoFar(props: { marks: readonly Mark[]; bars: number; at: number | null }) {
+  const { marks, bars, at } = props;
+  const tiles = useTiles(marks, { bars: Math.max(1, bars), cut: 4 }, 4);
+  return (
+    <section class="flow-so-far" aria-hidden="true" data-testid="flow-so-far">
+      <div class="flow-tiles">
+        {tiles.map(({ part, picture }) => (
+          <div class="flow-tile" key={part.from}>
+            {picture(at)}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Tempo(props: {
+  bpm: number;
+  onChange: (bpm: number) => void;
+  /** When the slider is let go. */
+  onSettled: (bpm: number) => void;
+}) {
+  const { bpm, onChange, onSettled } = props;
   return (
     <label class="flow-tempo">
       <span>
@@ -358,6 +486,7 @@ function Tempo({ bpm, onChange }: { bpm: number; onChange: (bpm: number) => void
         aria-label="Beats a minute"
         aria-valuetext={`${bpm} beats a minute`}
         onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))}
+        onChange={(e) => onSettled(Number((e.target as HTMLInputElement).value))}
         data-testid="flow-tempo"
       />
     </label>

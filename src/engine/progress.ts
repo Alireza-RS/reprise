@@ -4,8 +4,8 @@
 
 import { dayAfter } from './schedule/scheduler';
 import { covered } from './session/planner';
-import { chunkLabel } from './score/chunks';
-import type { Catalog, SongStep } from './skills/catalog';
+import { chunkLabel, type ChunkPlan } from './score/chunks';
+import type { Catalog, SongPath, SongStep } from './skills/catalog';
 import { weekOf, type Learner } from './skills/learner';
 import { AREAS, type Area } from './skills/types';
 
@@ -134,15 +134,17 @@ export interface Milestone {
 export function milestoneOf(learner: Learner, catalog: Catalog, songId: string): Milestone | null {
   const song = catalog.song(songId);
   const path = catalog.path(songId);
-  const root = song && path?.steps.find((step) => step.chunk.id === song.plan.rootId);
-  const learnedAt = root ? learner.get(root.notes)?.knownAt : null;
-  if (!song || !path || !root || !learnedAt) return null;
+  if (!song || !path || path.all.length === 0) return null;
+  // The day on which the last of what makes up the whole could be played.
+  const days = path.all.map((step) => learner.get(step.notes)?.knownAt ?? null);
+  if (days.includes(null)) return null;
+  const learnedAt = Math.max(...days.map(Number));
   const dueAt = learnedAt + MONTH_MS;
   const since = (id: string | null): MilestoneTry | null => {
     const state = id ? learner.get(id) : null;
     return state && state.lastAt >= dueAt ? { at: state.lastAt, right: state.lastCorrect } : null;
   };
-  const sing = song.instrument === 'guitar' ? null : root.sing;
+  const sing = song.instrument === 'guitar' ? null : partToSing(song.plan, path);
   return {
     songId,
     title: song.title,
@@ -153,6 +155,14 @@ export function milestoneOf(learner: Learner, catalog: Catalog, songId: string):
     played: since(path.whole),
     sung: since(sing),
   };
+}
+
+/** What is sung on that day: all of it, or of a long song the section that comes back most often. */
+function partToSing(plan: ChunkPlan, { all }: SongPath): string | null {
+  const names = plan.tops.map((id) => plan.chunks.find((c) => c.id === id)!.duplicateOf ?? id);
+  const often = (step: SongStep) => names.filter((id) => id === step.chunk.id).length;
+  const sung = all.filter((step) => step.sing);
+  return sung.reduce((a, b) => (often(b) > often(a) ? b : a), sung[0]!)?.sing ?? null;
 }
 
 /**

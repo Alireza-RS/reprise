@@ -20,7 +20,7 @@ import { parseScore } from '../src/engine/score/score';
 import { exactBeat } from '../src/engine/flow/take';
 import { factsOf } from '../src/features/flow/facts';
 import { tappedAt } from '../src/features/flow/Grid';
-import { partName, partsOf } from '../src/features/flow/Parts';
+import { marksOf, partAt, partName, partsOf } from '../src/features/flow/Parts';
 import { layOut, toneOf, type PlayHow } from '../src/features/flow/sound';
 
 const bare = (slots: number[], more: Partial<Bars> = {}): Bars => ({
@@ -112,6 +112,69 @@ describe('what is said of a flow', () => {
     expect(says(many, 'have the same rhythm')).toHaveLength(3);
   });
 
+  it('of a whole song where nobody raps, and where it is busy and calm', () => {
+    /** Bars with so many syllables each. */
+    const song = (...counts: number[]) =>
+      bare(
+        counts.flatMap((count, bar) =>
+          Array.from({ length: count }, (_, i) => bar * 16 + Math.floor((i * 16) / count)),
+        ),
+        { bars: counts.length },
+      );
+    const four = (count: number) => Array<number>(4).fill(count);
+    const [none, calm, usual, busy] = [0, 6, 8, 12].map(four) as [
+      number[],
+      number[],
+      number[],
+      number[],
+    ];
+    // At ninety four bars last 10.7 seconds.
+    const one = song(...usual, ...calm, ...none, ...busy, 8, 0, 0, 0, ...usual);
+    expect(says(one, 'Nobody raps in bars 9 to 12.')).toHaveLength(1);
+    expect(
+      says(
+        one,
+        'It is busiest in bars 13 to 16, with 4.5 syllables a second, and calmest in bars 5 to 8, with 2.3.',
+      ),
+    ).toHaveLength(1);
+    // Two breaks are named, and of many only the longest.
+    const two = song(...usual, ...none, ...usual, ...none, 0, ...usual);
+    expect(says(two, 'Nobody raps in bars 5 to 8 and 13 to 17.')).toHaveLength(1);
+    const many = song(
+      ...Array(5)
+        .fill([...usual, ...none])
+        .flat(),
+      0,
+      0,
+      ...usual,
+    );
+    expect(
+      says(many, 'There are 5 breaks of 4 bars or more. The longest is in bars 37 to 42.'),
+    ).toHaveLength(1);
+    // Where it is much the same all along, and in a few bars, there is nothing to say.
+    expect(says(song(...usual, ...usual, 9, 8, 8, 9), 'busiest')).toHaveLength(0);
+    expect(says(song(...usual, ...busy), 'busiest')).toHaveLength(0);
+  });
+
+  it('of many bars that are alike how many there are, the most frequent rhythm first', () => {
+    const [a, b, c] = [
+      [0, 3, 6, 10, 12],
+      [2, 4, 7, 11, 14],
+      [0, 3, 6, 10, 13],
+    ];
+    const at = (...bars: number[][]) => bare(bars.flatMap((bar, i) => bar.map((s) => 16 * i + s)));
+    const song = at(b!, b!, a!, a!, a!, a!, a!, c!, c!);
+    const alike = factsOf(song).filter((fact) => /same rhythm|The rhythm of/.test(fact));
+    expect(alike).toEqual([
+      'The rhythm of bar 3 comes 7 times, 2 of them with a small change.',
+      'Bars 1 and 2 have the same rhythm.',
+    ]);
+    expect(says(at(a!, a!, a!, a!, a!, a!, a!), 'The rhythm of bar 1 comes 7 times.')).toHaveLength(
+      1,
+    );
+    expect(says(at(a!, a!, a!, a!, a!, a!), 'Bars 1, 2, 3, 4, 5 and 6 have')).toHaveLength(1);
+  });
+
   it('where the rhymes come, and that the bars end alike', () => {
     const rhymed = (slots: number[], rhymes: Record<number, Rhyme>) =>
       Object.entries(rhymes).reduce(
@@ -142,14 +205,15 @@ describe('what is said of a flow', () => {
 describe('a flow as sound', () => {
   const HOW: PlayHow = {
     percent: 100,
-    drums: true,
+    beat: 'boombap',
+    first: 0,
     syllables: true,
     asTapped: false,
     countIn: 0,
     times: 1,
   };
 
-  it('every syllable sounds on its slot, faster or slower, after the bars of drums before it', () => {
+  it('every syllable sounds on its slot, faster or slower, after the bars of the beat before it', () => {
     // At 120 a slot is an eighth of a second.
     const one = bare([0, 3, 18], { bpm: 120 });
     const plan = layOut(one, HOW);
@@ -209,7 +273,29 @@ describe('a few bars at a time', () => {
     expect(partsOf(8)).toHaveLength(4);
     expect(partsOf(9).map(partName)).toEqual(['Bars 1 to 4', 'Bars 5 to 8', 'Bar 9']);
     expect(partsOf(32)).toHaveLength(8);
+    expect(partsOf(135)).toHaveLength(34);
+    expect(partsOf(135).at(-1)).toEqual({ from: 132, count: 3 });
     expect(partsOf(1)).toEqual([{ from: 0, count: 1 }]);
+    expect(partsOf(6, 4).map(partName)).toEqual(['Bars 1 to 4', 'Bars 5 to 6']);
+  });
+
+  it('each bar belongs to one of them', () => {
+    for (const bars of [1, 5, 8, 9, 135])
+      for (let bar = 0; bar < bars; bar += 1) {
+        const its = partsOf(bars).filter(({ from, count }) => bar >= from && bar < from + count);
+        expect(its).toEqual([partAt(bars, bar)]);
+      }
+    // A bar that is not there leads to the nearest one that is.
+    expect(partAt(135, 400)).toEqual(partAt(135, 134));
+    expect(partAt(135, -3)).toEqual(partAt(135, 0));
+  });
+
+  it('and is drawn with a line for every syllable, taller where it is stressed', () => {
+    expect(marksOf(markAt(bare([0, 5, 9]), 5, { stress: true }))).toEqual([
+      { at: 0 },
+      { at: 5, isTall: true },
+      { at: 9 },
+    ]);
   });
 
   it('with the words that belong to them', () => {
@@ -250,9 +336,14 @@ describe('the taps read anew', () => {
 
   it('drops what no longer holds, and leaves alone what was never tapped', () => {
     const best = { percent: 60, hits: 8, of: 8, at: 1 };
-    const again = readAgain({ ...made, isUnsure: true, best }, { cut: 3 });
+    const again = readAgain(
+      { ...made, isUnsure: true, doubts: [{ from: 0, by: 4 }], looseFrom: 0, best },
+      { cut: 3 },
+    );
     expect(again).not.toHaveProperty('best');
     expect(again).not.toHaveProperty('isUnsure');
+    expect(again).not.toHaveProperty('doubts');
+    expect(again).not.toHaveProperty('looseFrom');
     expect(readAgain(EXAMPLE, { faster: 2 })).toBe(EXAMPLE);
   });
 

@@ -8,6 +8,12 @@ import { brand } from './facts.ts';
 /** Licences under which other people's code may be built into the app. */
 const ALLOWED_LICENCES = ['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', '0BSD'];
 
+/** And licences under which recordings and the like may come with it. */
+const ALLOWED_FOR_SOUNDS = ['CC0-1.0', 'CC-BY-4.0'];
+
+/** What is not a package has a folder of its own here, with a package.json and a licence text like one. */
+const BORROWED = '/borrowed/';
+
 /** The licence text a package came with: a file of its own or, failing that, the section of its README. */
 function licenceText(folder: string): string | null {
   const names = readdirSync(folder);
@@ -30,6 +36,11 @@ export function packageFolders(moduleIds: Iterable<string>): Set<string> {
   const folders = new Set<string>();
   for (const id of moduleIds) {
     const path = id.replace(/^\0/, '').split('?')[0]!.replaceAll('\\', '/');
+    const lent = path.lastIndexOf(BORROWED);
+    if (lent >= 0) {
+      folders.add(path.slice(0, path.indexOf('/', lent + BORROWED.length)));
+      continue;
+    }
     const at = path.lastIndexOf('/node_modules/');
     if (at < 0) continue;
     const parts = path.slice(at + '/node_modules/'.length).split('/');
@@ -57,9 +68,12 @@ export function thirdPartyText(folders: Iterable<string>): string {
       license?: string;
       homepage?: string;
     };
-    if (!pkg.license || !ALLOWED_LICENCES.includes(pkg.license))
+    const allowed = folder.replaceAll('\\', '/').includes(BORROWED)
+      ? [...ALLOWED_LICENCES, ...ALLOWED_FOR_SOUNDS]
+      : ALLOWED_LICENCES;
+    if (!pkg.license?.split(' AND ').every((one) => allowed.includes(one)))
       throw new Error(
-        `${pkg.name} is under "${pkg.license ?? 'no licence'}", which is not one of ${ALLOWED_LICENCES.join(', ')}`,
+        `${pkg.name} is under "${pkg.license ?? 'no licence'}", which is not one of ${allowed.join(', ')}`,
       );
     const text = licenceText(folder);
     if (!text) throw new Error(`${pkg.name} comes with no licence text`);
@@ -80,8 +94,8 @@ export function thirdPartyText(folders: Iterable<string>): string {
     throw new Error('Found no packages in the bundle: the list would be empty');
   const rule = `\n\n${'-'.repeat(72)}\n\n`;
   return (
-    `${brand.name} is built with the work of other people. These are the packages whose code\n` +
-    `is part of the app, each with the licence it is shared under.\n` +
+    `${brand.name} is built with the work of other people. These are the packages and the\n` +
+    `recordings that are part of the app, each with the licence it is shared under.\n` +
     `The typefaces have their own files beside this one.${rule}${entries.join(rule)}\n`
   );
 }

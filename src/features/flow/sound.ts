@@ -1,10 +1,14 @@
-// A flow as sound: the app's drums, and a short tone for every syllable.
+// A flow as sound: a beat, and a short tone for every syllable.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { viewWindow } from '../../app/host';
-import { startDrums, type Drums } from '../../audio/drums';
+import { startBeat, type Beating } from '../../audio/beats';
 import { audio, audioReady, audioTimeOf, playSequence, type Sequence } from '../../audio/engine';
 import { slotsIn, type Bars, type Syllable } from '../../engine/flow/flow';
+import type { GrooveId } from '../../engine/flow/grooves';
+import { chosenBeat } from './Beat';
+import { stepAt } from './beatsound';
+import { fetchBeat } from './fetched';
 
 /** What a syllable sounds like. A stressed one is higher and louder, and rhymes can be told by their height: the same one, the same tone. */
 export function toneOf({ stress, rhyme }: Syllable): { midi: number; gain: number } {
@@ -18,6 +22,8 @@ const LONG = 0.09;
 export interface Playing {
   /** The slot that sounds now, or null when nothing plays. Before the flow comes in it is less than 0. */
   at: number | null;
+  /** The step of the beat that sounds now, or null where there is none. */
+  step: number | null;
   play: (flow: Bars, how: PlayHow) => Promise<void>;
   stop: () => void;
 }
@@ -25,18 +31,24 @@ export interface Playing {
 export interface PlayHow {
   /** Its speed, in per cent. */
   percent: number;
-  drums: boolean;
+  /** The beat under it, or none. */
+  beat: GrooveId | null;
+  /** The bar of the whole flow it begins with: the beat has got that far in its own round by then. */
+  first: number;
   syllables: boolean;
   /** Each syllable where the hand put it, and not on its slot. */
   asTapped: boolean;
-  /** So many bars of drums before it. */
+  /** So many bars of the beat before it. */
   countIn: number;
   /** How often it is played. */
   times: number;
 }
 
-/** When everything sounds, in seconds from the first drum. */
-export function layOut(flow: Bars, how: PlayHow) {
+/** When everything sounds, in seconds from the first stroke. */
+export function layOut(
+  flow: Bars,
+  how: Pick<PlayHow, 'percent' | 'countIn' | 'times' | 'syllables' | 'asTapped'>,
+) {
   const bpm = (flow.bpm * how.percent) / 100;
   const slot = 60 / bpm / flow.cut;
   const wide = slotsIn(flow.cut);
@@ -57,30 +69,37 @@ export function layOut(flow: Bars, how: PlayHow) {
 
 export function useFlowSound(): Playing {
   const [at, setAt] = useState<number | null>(null);
+  const [beatStep, setBeatStep] = useState<number | null>(null);
   const [player] = useState(() => {
-    let drums: Drums | null = null;
+    let beating: Beating | null = null;
     let tones: Sequence | null = null;
     let frame = 0;
     /** Counts the times it was started, so that one which was still waking the sound card does not start after a later one. */
     let turn = 0;
     const stop = () => {
       turn += 1;
-      drums?.stop();
+      beating?.stop();
       tones?.stop();
-      drums = null;
+      beating = null;
       tones = null;
       viewWindow().cancelAnimationFrame(frame);
       setAt(null);
+      setBeatStep(null);
     };
     const play = async (flow: Bars, how: PlayHow) => {
       stop();
       const mine = turn;
       await audioReady();
-      if (mine !== turn) return;
       const plan = layOut(flow, how);
+      const { without } = chosenBeat();
+      const beat = how.beat
+        ? await fetchBeat({ id: how.beat, bpm: plan.bpm, cut: flow.cut, without })
+        : null;
+      // Without its beat a flow can still be heard. Only the beat without the beat cannot.
+      if (mine !== turn || (!beat && !how.syllables)) return;
       const start = audio().currentTime + 0.12;
-      if (how.drums)
-        drums = startDrums({ bpm: plan.bpm, cut: flow.cut, at: start, until: start + plan.end });
+      const before = how.countIn - how.first;
+      if (beat) beating = startBeat(beat, { at: start, until: start + plan.end, before });
       tones = playSequence(
         plan.syllables.map(({ at: when, dur, midi, gain }) => ({
           at: when,
@@ -96,6 +115,7 @@ export function useFlowSound(): Playing {
         if (now >= plan.end) return stop();
         const slot = Math.floor((now - plan.before) / plan.slot + 1e-6);
         setAt(slot < 0 ? -1 : slot % (flow.bars * wide));
+        if (beat) setBeatStep(stepAt(now - before * beat.bar, beat.seconds));
         frame = viewWindow().requestAnimationFrame(step);
       };
       step();
@@ -104,5 +124,5 @@ export function useFlowSound(): Playing {
   });
   const last = useRef(player.stop);
   useEffect(() => last.current, []);
-  return { at, ...player };
+  return { at, step: beatStep, ...player };
 }

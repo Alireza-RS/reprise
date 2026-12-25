@@ -502,6 +502,7 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'flow/drums',
       'flow/on/example',
       'flow/on/example/tap',
+      'flow/beats/trap',
       'chords',
       'chords/minor/i-iv-V/A',
       'walk/grey-morning',

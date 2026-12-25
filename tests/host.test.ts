@@ -360,7 +360,8 @@ describe('the address inside another program', () => {
     const { trailTo } = await import('../src/app/router');
     const pages = [
       ...['', 'session', 'songs', 'song/a', 'song/b', 'why', 'why/beat', 'stuck', 'time'],
-      ...['flow', 'flow/record', 'flow/drums', 'flow/on/x', 'flow/on/x/tap'],
+      ...['flow', 'flow/record', 'flow/drums', 'flow/on/x', 'flow/on/x/tap', 'flow/on/x/tap/4'],
+      ...['flow/beats', 'flow/beats/trap'],
     ];
     /** What is over once it has been left. */
     const over = ['session', 'flow/record', 'flow/drums'];

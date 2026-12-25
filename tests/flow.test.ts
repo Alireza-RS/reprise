@@ -2,21 +2,15 @@
 // syllables of a verse, and what the app writes down has to be that verse.
 
 import { describe, expect, it } from 'vitest';
-import {
-  barsAhead,
-  bpmOf,
-  errorAt,
-  fasterBeat,
-  fitBeat,
-  momentOf,
-  possibleBeats,
-} from '../src/engine/flow/beat';
+import { barsAhead, bpmOf, errorAt, fasterBeat, fitBeat, momentOf } from '../src/engine/flow/beat';
 import {
   addAt,
   canMove,
   flowFrom,
   markAt,
+  MOST_BARS,
   moveAll,
+  moveFrom,
   moveTo,
   removeAt,
   shapeOf,
@@ -30,7 +24,6 @@ import {
   doubt,
   fitBySlotShare,
   isHurried,
-  likeliest,
   shareOut,
   snap,
   type Cut,
@@ -158,86 +151,22 @@ describe('the beat that somebody taps', () => {
       }
   });
 
-  it('holds for longer the longer it is tapped, and for an uneven hand hardly at all', () => {
+  it('may be left alone for longer the longer it was tapped, and with an uneven hand hardly at all', () => {
     const held = (beats: number, onBeats = 20) =>
       seeds(40).map((seed) => barsAhead(fitBeat(perform({ seed, beats, onBeats }).beatTaps)!));
     const middle = (values: number[]) => [...values].sort((a, b) => a - b)[20]!;
     const [four, eight, sixteen, more] = [4, 8, 16, 32].map((n) => middle(held(n)));
-    expect(four).toBeLessThanOrEqual(1);
-    expect(eight).toBeGreaterThanOrEqual(2);
-    expect(eight).toBeLessThanOrEqual(6);
-    expect(sixteen).toBeGreaterThanOrEqual(8);
-    expect(sixteen).toBeLessThan(24);
+    expect(four).toBe(0);
+    expect(eight).toBeGreaterThanOrEqual(1);
+    expect(eight).toBeLessThanOrEqual(2);
+    expect(sixteen).toBeGreaterThanOrEqual(4);
+    expect(sixteen).toBeLessThanOrEqual(9);
     expect(more).toBeGreaterThan(sixteen!);
-    expect(middle(held(16, 70))).toBeLessThanOrEqual(2);
+    expect(middle(held(16, 70))).toBeLessThanOrEqual(1);
     // A bar cut in three has wider slots.
     const beat = fitBeat(perform({ seed: 3 }).beatTaps)!;
     expect(barsAhead(beat, 3)).toBeGreaterThanOrEqual(barsAhead(beat, 4));
-    expect(barsAhead(fitBeat(Array.from({ length: 200 }, (_, k) => k * 600))!)).toBe(32);
-  });
-});
-
-describe('how many beats went by in a pause', () => {
-  const steady = (from: number, count: number, ms = 600) =>
-    Array.from({ length: count }, (_, k) => (from + k) * ms);
-
-  it('is open where the taps before it were few, and not where there was none', () => {
-    expect(possibleBeats(steady(0, 12))).toEqual([{ beat: fitBeat(steady(0, 12))!, against: 0 }]);
-    // One beat left out is counted, and is no pause.
-    expect(possibleBeats([...steady(0, 4), ...steady(5, 4)])).toHaveLength(1);
-    const dragging = steady(0, 8).map((t, k) => t + [-17, -16, -6, -8, 6, 5, 18, 18][k]!);
-    const ways = possibleBeats([...dragging, ...steady(73, 4)]);
-    // The taps alone say that one beat fewer went by, and that the music was slower for it.
-    expect(ways[0]!.beat.last).toBe(75);
-    expect(ways.map(({ beat }) => beat.last)).toEqual([75, 74, 76, 73, 77]);
-    expect(ways[2]!.beat.ms).toBeCloseTo(600, 0);
-    expect(Math.min(...ways.map(({ against }) => against))).toBe(0);
-    // The longer the beat was tapped, the less is open.
-    const known = possibleBeats([...steady(0, 40), ...steady(73, 8)]);
-    expect(known).toHaveLength(1);
-    expect(known[0]!.beat.last).toBe(80);
-  });
-
-  it('is counted over the longest pause, and the others as the taps say', () => {
-    const twice = [...steady(0, 8), ...steady(13, 4), ...steady(61, 4)];
-    const ways = possibleBeats(twice).map(({ beat }) => beat.last);
-    expect(ways[0]).toBe(64);
-    expect(new Set(ways).size).toBe(ways.length);
-    // Four taps after the rest lie on the beat as it was before it, whatever is counted later on.
-    for (const { beat } of possibleBeats(twice)) expect(beat.taps).toBe(16);
-  });
-
-  it('is settled by the syllables, and where they fit both ways by the taps on the beat', () => {
-    const { beatTaps, taps } = perform({ seed: 1 });
-    const beat = fitBeat(beatTaps)!;
-    const twin = { ...beat };
-    expect(
-      likeliest(
-        [
-          { beat, against: 3 },
-          { beat: twin, against: 0 },
-        ],
-        taps,
-      ),
-    ).toBe(twin);
-    expect(
-      likeliest(
-        [
-          { beat: twin, against: 0 },
-          { beat, against: 3 },
-        ],
-        taps,
-      ),
-    ).toBe(twin);
-    // Eight beats, a verse of eight bars, and four beats after it. A shuffle has three slots to a beat, and is counted as well.
-    for (const cut of [3, 4] as const) {
-      const right = seeds(30).filter((seed) => {
-        const hand = { seed, cut, bars: 8, beats: 8, after: 4, onBeats: 16, onSyllables: 20 };
-        const performed = perform(hand);
-        return rightIn(read(performed, 8), performed.slots, cut) > 0.95;
-      }).length;
-      expect(right, `cut in ${cut}`).toBeGreaterThan(27);
-    }
+    expect(barsAhead(fitBeat(Array.from({ length: 200 }, (_, k) => k * 600))!)).toBe(16);
   });
 });
 
@@ -261,12 +190,23 @@ describe('syllables on their slots', () => {
     }
   });
 
+  it('eight beats, a verse of eight bars and four beats after it settle where it lies, whatever a beat is cut into', () => {
+    for (const cut of [3, 4] as const) {
+      const right = seeds(30).filter((seed) => {
+        const hand = { seed, cut, bars: 8, beats: 8, after: 4, onBeats: 16, onSyllables: 20 };
+        const performed = perform(hand);
+        return rightIn(read(performed, 8), performed.slots, cut) > 0.95;
+      }).length;
+      expect(right, `cut in ${cut}`).toBeGreaterThan(27);
+    }
+  });
+
   it('says when all of it may lie a slot too early or too late, and is right when it is sure', () => {
     const outcome = (beats: number, bars: number) => {
       const all = seeds(80).map((seed) => {
         const hand = perform({ seed, beats, bars, bpm: 100 });
         const flow = read(hand);
-        return { sure: !flow.isUnsure, isRight: rightIn(flow, hand.slots) > 0.8 };
+        return { sure: !flow.doubts, isRight: rightIn(flow, hand.slots) > 0.8 };
       });
       const sure = all.filter((one) => one.sure);
       return {
@@ -377,6 +317,30 @@ describe('syllables on their slots', () => {
     }
   });
 
+  it('a crowd is shared out as well as it can be, however long the row', () => {
+    /** The least that all the places together can lie off, tried out one slot after the other. */
+    const least = (places: readonly number[]) => {
+      const low = Math.floor(Math.min(...places)) - places.length;
+      const high = Math.ceil(Math.max(...places)) + places.length;
+      let cost = new Array<number>(high - low + 2).fill(0);
+      for (const place of places) {
+        const next = [Infinity];
+        for (let s = low; s <= high; s += 1)
+          next.push(Math.min(next.at(-1)!, cost[s - low]! + (place - s) ** 2));
+        cost = next;
+      }
+      return cost.at(-1)!;
+    };
+    const roll = dice(8);
+    for (let n = 1; n < 60; n += 1) {
+      let at = 0;
+      const places = Array.from({ length: n }, () => (at += roll() ** 2 * 3 - 0.1));
+      const slots = shareOut(places);
+      const off = slots.reduce((sum, s, i) => sum + (places[i]! - s) ** 2, 0);
+      expect(off, `${n} places`).toBeCloseTo(least(places), 9);
+    }
+  });
+
   it('a finger that bounced has tapped once, and nothing tapped is nothing', () => {
     expect(clean([500, 100, 120, 520, 900])).toEqual([100, 500, 900]);
     expect(clean([])).toEqual([]);
@@ -394,9 +358,9 @@ describe('syllables on their slots', () => {
     expect(flow.bars).toBe(3);
     expect(flow.taken).toEqual({ beat, taps });
     expect(flowFrom({ beat, taps }, 3)!.cut).toBe(3);
-    // Nobody wants to look at more bars than these.
-    const long = Array.from({ length: 40 * 4 }, (_, k) => (16 + k) * 600);
-    expect(flowFrom({ beat, taps: long })!.bars).toBe(32);
+    // Nobody raps for longer than these.
+    const long = Array.from({ length: (MOST_BARS + 8) * 4 }, (_, k) => (16 + k) * 600);
+    expect(flowFrom({ beat, taps: long })!.bars).toBe(MOST_BARS);
   });
 
   it('counts twice as fast where only every other beat was tapped, and only there', () => {
@@ -458,6 +422,40 @@ describe('changing a flow', () => {
       expect(slotsOf(moveAll(moveAll(one, by), -by))).toEqual([0, 3, 16]);
   });
 
+  it('moves everything from one slot on, up to what comes before it and no further', () => {
+    const one = flow([0, 3, 32, 47], { bars: 3 });
+    expect(slotsOf(moveFrom(one, 32, 1))).toEqual([0, 3, 33, 48]);
+    expect(moveFrom(one, 32, 1)!.bars).toBe(4);
+    expect(slotsOf(moveFrom(one, 32, -28))).toEqual([0, 3, 4, 19]);
+    expect(moveFrom(one, 32, -28)!.bars).toBe(2);
+    expect(moveFrom(one, 32, -29)).toBeNull();
+    // The slot itself need not have a syllable, and before the first one there is nothing.
+    expect(slotsOf(moveFrom(one, 20, 2))).toEqual([0, 3, 34, 49]);
+    expect(slotsOf(moveFrom(one, 0, 1))).toEqual([1, 4, 33, 48]);
+    expect(moveFrom(one, 0, -1)).toBeNull();
+    expect(moveFrom(one, 48, 1)).toEqual(one);
+    expect(moveFrom(one, 32, 0)).toEqual(one);
+    // What is still open goes along with it, and so it does when all of it is moved.
+    const open = { ...one, doubts: [{ from: 32, by: 1 }] };
+    const from = (moved: typeof open | null) => moved!.doubts.map((doubt) => doubt.from);
+    expect(from(moveFrom(open, 32, 1))).toEqual([33]);
+    expect(from(moveFrom(open, 3, 1))).toEqual([33]);
+    expect(from(moveFrom(open, 40, 1))).toEqual([32]);
+    expect(from(moveAll(open, 2))).toEqual([34]);
+    expect(from(moveAll(open, -1))).toEqual([47]);
+    expect('doubts' in moveAll(one, 2)).toBe(false);
+    // And the bar from which on it may have been misread.
+    const loose = { ...one, looseFrom: 32 };
+    expect(moveAll(loose, 2).looseFrom).toBe(34);
+    expect(moveAll(loose, 2).looseFrom! - moveAll(loose, 2).syllables[0]!.slot).toBe(
+      32 - one.syllables[0]!.slot,
+    );
+    expect(moveFrom(loose, 32, 1)!.looseFrom).toBe(33);
+    expect(moveFrom(loose, 33, 1)!.looseFrom).toBe(32);
+    expect('looseFrom' in moveAll(one, 2)).toBe(false);
+    expect('looseFrom' in moveFrom(one, 32, 1)!).toBe(false);
+  });
+
   it('adds, takes away and moves single ones, never two on a slot and never past a neighbour', () => {
     const one = flow([0, 4, 6]);
     expect(slotsOf(addAt(one, 2))).toEqual([0, 2, 4, 6]);
@@ -470,6 +468,7 @@ describe('changing a flow', () => {
     expect(canMove(one, 6, 4)).toBe(false);
     expect(canMove(one, 6, 5)).toBe(true);
     expect(canMove(one, 0, -1)).toBe(false);
+    expect(canMove(flow([3, 6]), 3, 0)).toBe(true);
     expect(canMove(one, 6, 31)).toBe(true);
     expect(canMove(one, 6, 32)).toBe(false);
     expect(moveTo(one, 4, 7)).toBe(one);
@@ -522,6 +521,12 @@ describe('what there is to see in a flow', () => {
     expect(shapeOf(flow([5])).aSecond).toBe(0);
     // It is counted from the first syllable on, wherever that is.
     expect(shapeOf(flow([4, 8, 12])).aSecond).toBeCloseTo(90 / 60, 6);
+    // Bars in which nobody raps do not make a rapper slow, wherever they are.
+    const beats = [0, 4, 8, 12];
+    const again = beats.map((slot) => slot + 5 * 16);
+    expect(shapeOf(flow([...beats, ...again], { bars: 6 })).aSecond).toBeCloseTo(90 / 60, 6);
+    expect(shapeOf(flow(beats, { bars: 9 })).aSecond).toBeCloseTo(90 / 60, 6);
+    expect(shapeOf(flow(again, { bars: 6 })).aSecond).toBeCloseTo(90 / 60, 6);
     expect(shapeOf(flow([])).silent).toEqual([0, 1, 2, 3]);
   });
 

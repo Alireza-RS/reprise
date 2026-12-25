@@ -18,6 +18,8 @@ export interface Question {
   /** Who is asked, and for what. */
   who: string;
   url: string;
+  /** Other names the same file may have there. The app tries them as well when the first is not found. */
+  orElse?: readonly string[];
   /**
    * Set where the app sends more than an address: then a browser asks the site
    * beforehand whether a page may do that, and this script asks only as far as
@@ -58,7 +60,9 @@ export function kindOf(data: Uint8Array): string {
   if (text.startsWith('<')) return `a file in XML or HTML, ${size}`;
   try {
     const json: unknown = JSON.parse(new TextDecoder().decode(data));
-    if (json && typeof json === 'object') return `JSON with ${Object.keys(json).join(', ')}`;
+    const [one, of] = Array.isArray(json) ? [json[0], ` of ${json.length}, each`] : [json, ''];
+    if (one && typeof one === 'object')
+      return `${of ? 'a list in ' : ''}JSON${of} with ${Object.keys(one).join(', ')}`;
   } catch {
     // Something else, then.
   }
@@ -93,18 +97,21 @@ export async function ask(
     seconds: (performance.now() - began) / 1000,
   });
   try {
-    const answer = await fetchIt(question.url, {
-      method: beforehand ? 'OPTIONS' : 'GET',
-      headers: {
-        origin,
-        'user-agent': NAME,
-        ...(beforehand && {
-          'access-control-request-method': beforehand.method,
-          'access-control-request-headers': beforehand.headers.join(','),
-        }),
-      },
-      signal: AbortSignal.timeout(PATIENCE),
-    });
+    const at = (url: string) =>
+      fetchIt(url, {
+        method: beforehand ? 'OPTIONS' : 'GET',
+        headers: {
+          origin,
+          'user-agent': NAME,
+          ...(beforehand && {
+            'access-control-request-method': beforehand.method,
+            'access-control-request-headers': beforehand.headers.join(','),
+          }),
+        },
+        signal: AbortSignal.timeout(PATIENCE),
+      });
+    let answer = await at(question.url);
+    for (const url of question.orElse ?? []) if (answer.status === 404) answer = await at(url);
     const data = new Uint8Array(await answer.arrayBuffer());
     return told({
       status: answer.status,
@@ -127,9 +134,10 @@ export function questions(catalogue: string, day: number): Question[] {
     ...libraries.flatMap((library) => {
       const own = pieces.filter((piece) => piece.terms.library === library);
       return [own[0]!, own[day % own.length]!].flatMap(({ sites }) =>
-        sites.map((addresses) => ({
-          who: `${library} at ${new URL(addresses[0]!).host}`,
-          url: addresses[0]!,
+        sites.map(([url, ...orElse]) => ({
+          who: `${library} at ${new URL(url!).host}`,
+          url: url!,
+          orElse,
         })),
       );
     }),
@@ -146,6 +154,9 @@ export function questions(catalogue: string, day: number): Question[] {
       who: 'MusicBrainz, a year',
       url: 'https://musicbrainz.org/ws/2/recording?query=recording%3A%22greensleeves%22&limit=1&fmt=json',
     },
+    // The app does not ask these two yet. Whether it can is what is to be found out.
+    { who: 'LRCLIB, words', url: 'https://lrclib.net/api/search?track_name=greensleeves' },
+    { who: 'Deezer, a speed', url: 'https://api.deezer.com/track/3135556' },
     // Hooktheory answers whoever has an account there. Without one there is only this to ask.
     {
       who: 'Hooktheory, signing in',

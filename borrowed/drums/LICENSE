@@ -1,0 +1,30 @@
+The file sounds.bin holds short recordings of drums, of a bass and of an
+electric piano, made by the people named here. They were cut, joined, made
+brighter, brought to fewer samples a second and to fewer bits by
+scripts/sounds.py.
+
+Under CC0 1.0, which puts them into the public domain
+(https://creativecommons.org/publicdomain/zero/1.0/):
+
+- The Roland TR-808, recorded by Michael Fischer in 1994:
+  https://github.com/tidalcycles/sounds-tr808-fischer
+- A drum kit played by Austin McMahon, recorded at Virtuosity Musical
+  Instruments in Boston: https://github.com/sfzinstruments/virtuosity_drums
+- A kick by Zajo (http://freesound.org/people/Zajo/sounds/4832/), a snare by
+  menegass (http://www.freesound.org/people/menegass/sounds/100058/) and a hand
+  clap from https://github.com/sfzinstruments/body_percussion, all three by way
+  of https://github.com/gradigang-solutions/kringel-samples
+- A double bass by Otto Rubner of 1958, plucked by D. Smolken:
+  https://github.com/sfzinstruments/dsmolken.double-bass
+
+Under the Creative Commons licence Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/):
+
+- The electric piano, a Rhodes Mark I of 1977, recorded by Jeffrey Learman. The
+  samples are based on
+  jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d
+  Changed: two notes were cut to 1.9 seconds, faded out, and stored at 16,000
+  samples a second with eight bits each.
+
+The licence asks for no more than this credit, and that it is said what was
+changed. It gives no warranty of any kind.

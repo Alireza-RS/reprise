@@ -107,6 +107,8 @@ export interface SyncResult {
   /** Songs, settings and other stored items the folder held in a newer copy. */
   docsBroughtIn: number;
   recordingsBroughtIn: number;
+  /** Recordings that the folder holds and this device still lacks, because only so many were asked for. */
+  recordingsLeft: number;
   /** Log entries in the record after this save. */
   events: number;
   /** True when the record file was rewritten. */
@@ -251,12 +253,13 @@ export class Vault {
    * Brings in whatever the folder holds that this device lacks, then writes
    * the record back if this device holds anything the folder lacks.
    */
-  async sync(): Promise<SyncResult> {
+  async sync({ mostRecordings = Infinity } = {}): Promise<SyncResult> {
     const at = this.now();
     const result: SyncResult = {
       eventsBroughtIn: 0,
       docsBroughtIn: 0,
       recordingsBroughtIn: 0,
+      recordingsLeft: 0,
       events: 0,
       wrote: false,
       recordingsWritten: 0,
@@ -308,8 +311,9 @@ export class Vault {
       }
     }
 
-    const recordings = await this.syncRecordings();
+    const recordings = await this.syncRecordings(mostRecordings);
     result.recordingsBroughtIn = recordings.broughtIn;
+    result.recordingsLeft = recordings.left;
     result.recordingsWritten = recordings.written;
     result.events = mine.events.length;
 
@@ -399,8 +403,10 @@ export class Vault {
     this.noteLeft = true;
   }
 
-  /** Recordings travel as files of their own, with a list beside them that says what each one is. */
-  private async syncRecordings(): Promise<{ broughtIn: number; written: number }> {
+  /** Recordings travel as files of their own, with a list beside them that says what each one is. At most so many are brought in. */
+  private async syncRecordings(
+    most: number,
+  ): Promise<{ broughtIn: number; left: number; written: number }> {
     const indexPath = `${RECORDINGS_DIR}/index.json`;
     const listed = listedRecordings(await this.folder.readText(indexPath)) ?? [];
     const gone = new Set((await this.store.listDocs(GONE_KIND)).map((d) => d.id));
@@ -413,6 +419,7 @@ export class Vault {
     const have = new Set(local.map((b) => b.id));
     let changed = false;
     let broughtIn = 0;
+    let left = 0;
     let written = 0;
 
     const kept: RecordingEntry[] = [];
@@ -422,7 +429,8 @@ export class Vault {
         changed = true;
         continue;
       }
-      if (!have.has(entry.id)) {
+      if (!have.has(entry.id) && broughtIn >= most) left += 1;
+      else if (!have.has(entry.id)) {
         const blob = await this.folder.readBlob(`${RECORDINGS_DIR}/${entry.file}`);
         if (!blob) {
           changed = true; // listed, but the file is not there: drop the entry
@@ -460,7 +468,7 @@ export class Vault {
       kept.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
       await this.folder.write(indexPath, JSON.stringify(kept, null, 2));
     }
-    return { broughtIn, written };
+    return { broughtIn, left, written };
   }
 }
 

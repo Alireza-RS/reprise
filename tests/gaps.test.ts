@@ -468,7 +468,7 @@ describe('what is said about everything else', () => {
   it('is sound for everything the app can look into', () => {
     const songs = catalog.allSongs().flatMap((song) => {
       const path = catalog.path(song.id)!;
-      return [path.whole, path.through, ...path.steps.flatMap((s) => [s.notes, s.time, s.sing])];
+      return [path.whole, path.through, ...path.steps.flatMap((s) => [s.notes, s.time, s.sing!])];
     });
     for (const root of [...catalog.fixedSkills().map((def) => def.id), ...songs]) {
       isSound(said(found({ root })), root);

@@ -78,6 +78,11 @@ test('in a window of its own it goes by the right clock, over the drums and tapp
   test.setTimeout(120_000);
   const { page } = obsidian;
   await obsidian.openApp();
+  // The sounds of the beats are in the one file that the plugin is.
+  await obsidian.show('flow/beats/trap');
+  await page.getByTestId('beat-play').click();
+  await expect(page.locator('.beat-running').first()).toBeVisible();
+  await page.getByTestId('beat-stop').click();
   await obsidian.show('flow/drums');
   const opened = page.context().waitForEvent('page');
   await obsidian.command('workspace:move-to-new-window');

@@ -744,7 +744,7 @@ export const TIME_LESSONS: Lesson[] = [
         describes: 'flow',
         text: [
           'Nobody lands exactly in the slots. Some rappers sit a little behind the beat all the time, and that *is* their sound. So the app keeps two things for you: the slot each syllable belongs to, and how far from it you tapped. You can hear it either way.',
-          'It starts by letting you tap the beat, so that it knows where the bars are, and then you tap the syllables. Along with a record your hand is late for both in much the same way, so that nearly cancels out. Over the app’s own drums it does not, because the app knows exactly when it struck them. There it takes off the delay you have measured. A slot is so short that an unmeasured one could push you into the wrong one.',
+          'It starts by letting you tap the beat, so that it knows where the bars are, and then you tap the syllables. Along with a record your hand is late for both in much the same way, so that nearly cancels out. Over one of the app’s own beats it does not, because the app knows exactly when it struck the drums. There it takes off the delay you have measured. A slot is so short that an unmeasured one could push you into the wrong one.',
         ],
       },
     ],

@@ -94,6 +94,8 @@ export interface ScoreBar {
   nominalTicks: number;
   startRepeat: boolean;
   endRepeat: boolean;
+  /** A double line stands after it: a section ends there. */
+  double: boolean;
   /** Which passes play this bar when it sits under a numbered ending, else null. */
   endings: number[] | null;
 }
@@ -164,6 +166,9 @@ const ACCIDENTAL_ALTER: Record<string, number> = {
 
 const DEFAULT_TEMPO = 100;
 
+/** Bar lines that end a section, by abcjs's names for them. */
+const DOUBLE_LINES = ['bar_thin_thin', 'bar_thin_thick', 'bar_thick_thin'];
+
 // The few fields of abcjs's parse tree that this module reads.
 interface AbcPitch {
   pitch: number;
@@ -233,6 +238,7 @@ interface RawBar {
   nominalTicks: number;
   startRepeat: boolean;
   endRepeat: boolean;
+  double: boolean;
   endings: number[] | null;
 }
 
@@ -369,6 +375,7 @@ export function parseScore(abc: string): Score {
         nominalTicks: state.nominalBarTicks,
         startRepeat: pendingStartRepeat,
         endRepeat: false,
+        double: false,
         endings: currentEndings,
       });
       pendingStartRepeat = false;
@@ -444,6 +451,7 @@ export function parseScore(abc: string): Score {
                 if ((type === 'bar_right_repeat' || type === 'bar_dbl_repeat') && previous) {
                   previous.endRepeat = true;
                 }
+                if (DOUBLE_LINES.includes(type) && previous) previous.double = true;
                 if (type === 'bar_left_repeat' || type === 'bar_dbl_repeat') {
                   pendingStartRepeat = true;
                   // A new repeated section ends any ending left open before it.
