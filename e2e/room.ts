@@ -239,6 +239,15 @@ function buildRoom({ delaySeconds, roomGain }: { delaySeconds: number; roomGain:
     });
     return { peak, levels };
   };
+  /** All of it, as text that a test can fetch: four bytes a sample. */
+  w.__recordedSamples = () => {
+    const { rate, first, all } = recorded();
+    const bytes = new Uint8Array(all.buffer);
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { rate, from: first / rate, packed: btoa(text) };
+  };
   /** The starts of the short bursts in what was recorded, with the pitch of each. */
   w.__recordedClicks = () => {
     const { rate, first, all } = recorded();
@@ -344,4 +353,24 @@ export function recordedSound(
       ).__recordedSound(p),
     pitches,
   );
+}
+
+export interface Recording {
+  /** Samples a second, and when the first of them came, on the audio clock. */
+  rate: number;
+  from: number;
+  samples: Float32Array;
+}
+
+/** Everything that was recorded, to be looked at sample by sample. */
+export async function recordedSamples(page: Page): Promise<Recording> {
+  const { rate, from, packed } = await page.evaluate(() =>
+    (
+      window as unknown as {
+        __recordedSamples: () => { rate: number; from: number; packed: string };
+      }
+    ).__recordedSamples(),
+  );
+  const bytes = Uint8Array.from(Buffer.from(packed, 'base64'));
+  return { rate, from, samples: new Float32Array(bytes.buffer) };
 }

@@ -97,9 +97,7 @@ function bass(chord: Chord, span: Span, isAgain: boolean): Stroke[] {
 // ---- the piano ----------------------------------------------------------------------
 
 /** Between these keys the right hand of the piano stays, and about here its middle lies best. */
-const LOW = 53;
-const HIGH = 77;
-const MIDDLE = 64;
+const RIGHT_HAND = { low: 53, high: 77, middle: 64 } as const;
 /** So many keys at once are enough. */
 const MOST = 4;
 
@@ -110,13 +108,20 @@ function taken(chord: Chord): number[] {
   return above.slice(0, MOST).map((interval) => mod12(chord.root + interval));
 }
 
+/** Where a hand stays: its lowest key and its highest, and about where its middle lies best. */
+export interface Reach {
+  readonly low: number;
+  readonly high: number;
+  readonly middle: number;
+}
+
 /** The chord in every order that fits between the two ends, each from low to high. */
-function shapesOf(pcs: readonly number[]): number[][] {
+function shapesOf(pcs: readonly number[], reach: Reach): number[][] {
   const shapes: number[][] = [];
-  for (let low = LOW; low <= HIGH; low += 1) {
+  for (let { low } = reach; low <= reach.high; low += 1) {
     if (!pcs.includes(low % 12)) continue;
     const shape = pcs.map((pc) => low + mod12(pc - low)).sort((a, b) => a - b);
-    if (shape.at(-1)! <= HIGH) shapes.push(shape);
+    if (shape.at(-1)! <= reach.high) shapes.push(shape);
   }
   return shapes;
 }
@@ -124,15 +129,19 @@ function shapesOf(pcs: readonly number[]): number[][] {
 const middleOf = (shape: readonly number[]) => (shape[0]! + shape.at(-1)!) / 2;
 
 /** The shape that lies nearest to the one before it: what can stay stays, and the hand does not wander off. */
-export function nearestShape(chord: Chord, before: readonly number[] | null): number[] {
+export function nearestShape(
+  chord: Chord,
+  before: readonly number[] | null,
+  reach: Reach = RIGHT_HAND,
+): number[] {
   const cost = (shape: readonly number[]) => {
     const travel = before
       ? shape.reduce((sum, key) => sum + Math.min(...before.map((b) => Math.abs(b - key))), 0) /
         shape.length
       : 0;
-    return travel + 0.25 * Math.abs(middleOf(shape) - MIDDLE);
+    return travel + 0.25 * Math.abs(middleOf(shape) - reach.middle);
   };
-  return shapesOf(taken(chord)).reduce((best, one) => (cost(one) < cost(best) ? one : best));
+  return shapesOf(taken(chord), reach).reduce((best, one) => (cost(one) < cost(best) ? one : best));
 }
 
 function piano(shape: readonly number[], span: Span, bar: BarSpan): Stroke[] {

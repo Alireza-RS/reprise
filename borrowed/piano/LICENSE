@@ -1,0 +1,20 @@
+The file piano.mp3 holds recordings of a grand piano, a Yamaha C5, made by
+Alexander Holm: the Salamander Grand Piano, version 3.
+
+  https://github.com/sfzinstruments/SalamanderGrandPiano
+  https://archive.org/details/SalamanderGrandPianoV3
+
+This work is licensed under a Creative Commons Attribution 3.0 Unported License:
+
+  https://creativecommons.org/licenses/by/3.0/
+  https://creativecommons.org/licenses/by/3.0/legalcode
+
+Changed by scripts/piano.py: of the sixteen strengths only one was taken, and
+of its two channels one was made. Each of the thirty notes was cut, faded out
+and brought to the same loudness as its neighbours, and all of them were put
+one after the other into one file in the MP3 format. notes.json says where in
+it each of them lies, and how high it was measured to be.
+
+The licence asks for this credit, and that it is said what was changed. The
+recordings come without a warranty of any kind, and Alexander Holm has nothing
+to do with this app.

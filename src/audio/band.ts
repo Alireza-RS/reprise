@@ -8,7 +8,7 @@ import { theKit } from './beats';
 import { audio, endOwnSounds, noteOwnSound, output, playSequence, type Sequence } from './engine';
 
 /** How high each recorded note was measured to be. */
-const BASS = { name: 'bass', midi: 33.78 } as const;
+const BASS = { name: 'bass', midi: 33.93 } as const;
 const PIANO = [
   { name: 'rhodes3', midi: 50.04 },
   { name: 'rhodes4', midi: 62.05 },

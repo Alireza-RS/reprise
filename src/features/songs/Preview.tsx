@@ -16,7 +16,7 @@ import {
 } from '../../engine/score/sheet';
 import { saysOf } from '../../engine/songs/demands';
 import type { SongTerms } from '../../engine/songs/library';
-import { pageOf, readyToAdd, usualPick, type Picked } from '../../engine/songs/offer';
+import { pageOf, readyToAdd, usualPick, wholeOf, type Picked } from '../../engine/songs/offer';
 import { Notation } from '../../ui/Notation';
 import { Sheet as Overlay } from '../../ui/Sheet';
 import { Terms } from '../../ui/Terms';
@@ -301,7 +301,7 @@ export function Preview(props: {
         <div class="row">
           <button
             type="button"
-            onClick={() => (playing === 'page' ? stop() : play('page', page))}
+            onClick={() => (playing === 'page' ? stop() : play('page', wholeOf(song, pick.tune)))}
             data-testid="offer-hear"
           >
             {playing === 'page' ? 'Stop' : 'Hear it'}

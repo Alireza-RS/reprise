@@ -95,7 +95,7 @@ function sliding(tone: Tone, seconds: number): (t: number) => number {
 }
 
 /** The recorded notes, and how high each of them was measured to be. Nothing that is recorded is quite in tune. */
-const PLUCKED = { sound: 'bass', midi: 33.78 } as const;
+const PLUCKED = { sound: 'bass', midi: 33.93 } as const;
 const TUNED_KICK = { sound: 'kick808', midi: 31.23 } as const;
 
 const BASS: Record<

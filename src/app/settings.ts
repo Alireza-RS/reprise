@@ -490,7 +490,7 @@ export const GROUPS: readonly Group[] = [
         control: {
           kind: 'choice',
           options: [
-            { value: 'keys', label: 'Keys' },
+            { value: 'keys', label: 'Piano' },
             { value: 'pluck', label: 'String' },
             { value: 'hum', label: 'Hum' },
             { value: 'sine', label: 'Pure tone' },

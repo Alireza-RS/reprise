@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { playSequence, type Sequence } from '../audio/engine';
+
 import { dayPhrase } from '../app/format';
 import { goBackTo, href } from '../app/router';
 import {
@@ -16,10 +16,10 @@ import { hasDrill } from '../drills/registry';
 import { milestoneOf, songProgress, type MilestoneTry } from '../engine/progress';
 import { chunkLabel } from '../engine/score/chunks';
 import { excerpt, wholeTune } from '../engine/score/excerpt';
-import { performAllNotes, ticksToSeconds } from '../engine/score/score';
 import { currentSong } from '../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { sectionsOf, stepsOf } from '../engine/songs/glance';
+import { playSong, type Playing } from '../features/songs/player';
 import { Notation } from '../ui/Notation';
 import { Gauge } from './board/parts';
 import { PageTop } from '../ui/PageTop';
@@ -97,7 +97,7 @@ export function SongScreen(props: { songId: string }) {
   const [showsParts, setShowsParts] = useState(false);
   /** The section that is looked at. */
   const [picked, setPicked] = useState<number | null>(null);
-  const player = useRef<Sequence | null>(null);
+  const player = useRef<Playing | null>(null);
   useEffect(() => () => player.current?.stop(), []);
   const sections = useMemo(
     () => (song ? sectionsOf(song.score, song.plan) : []),
@@ -155,23 +155,9 @@ export function SongScreen(props: { songId: string }) {
   /** Plays all of it from a bar on, or from the beginning. */
   const play = (from = bars[0]!.number) => {
     player.current?.stop();
-    // Everything on the page sounds. The tune is what is followed.
-    const all = song.score.voices
-      .flatMap((_, voice) => performAllNotes(song.score, voice).map((p) => ({ ...p, voice })))
-      .sort((a, b) => a.startTick - b.startTick);
-    const zero = all.find(({ note }) => note.bar >= from)?.startTick ?? 0;
-    const performed = all.filter(({ startTick }) => startTick >= zero);
-    const events = performed.map((p) => ({
-      at: ticksToSeconds(song.score, p.startTick - zero),
-      dur: Math.max(0.12, ticksToSeconds(song.score, p.note.durTicks) * 0.92),
-      midi: Math.round(p.note.midi),
-    }));
     if (isLong) setShowsAll(true);
-    player.current = playSequence(events, {
-      voice: song.instrument === 'guitar' ? 'pluck' : 'keys',
-      onNote: (i) => {
-        if (performed[i]!.voice === 0) setPlaying(performed[i]!.note.startChar);
-      },
+    player.current = playSong(song, from, {
+      onNote: ({ startChar }) => setPlaying(startChar),
       onEnd: () => setPlaying(null),
     });
   };

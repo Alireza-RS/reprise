@@ -2541,3 +2541,113 @@ before the place and are never played.
 
 Any real recording, with a room, a voice, an audience and the wear of a record in it. A real
 microphone. How a real person gets on with putting the beat right.
+
+## The sound: a piano, the whole piece, and Debussy's own Clair de lune (25 December 2026)
+
+Songs did not sound like themselves. Every note was right, which is what the tests had asked:
+1.46 million notes of 1,964 songs were held against a second reading of the same files, and
+99.99 of 100 agreed. But a note that is right is not yet a song that can be known again. Nobody had
+listened to what comes out of the loudspeakers. Four things were wrong with it:
+
+- *The tone.* Notes were played by three vibrations of a computer, not by an instrument.
+- *Only the tune was played* where a song was heard before it was added. The piano under a singer,
+  the left hand and the chords were left out.
+- *The wrong piece of the same name.* Whoever looked for Clair de lune found Debussy's at a library
+  that lets no web page read its files, and could hear only a song by Marie Jaëll called the same.
+- *Rap flows went "beep" on every syllable,* over a bass that was a fifth of a semitone too high.
+
+So the new tests listen: they record what the page plays, sample by sample, and hold it against
+what is printed.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check, also for names that nothing uses | clean |
+| Unit tests | all 1,955 pass. Before anything is published they run again in four time zones, and on Windows |
+| Browser tests of the web page | all 361 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 57 pass in each |
+
+**What was measured**
+
+- *In tune.* Twenty-two keys from the lowest A but one to the highest B flat, recorded as they are
+  played: the furthest is 6 hundredths of a semitone beside its place, which nobody hears.
+- *As loud as each other.* The keys of the grand differed by up to 8 dB from one to the next, so
+  that a tune stumbled. They were evened out along a smooth curve.
+- *Clair de lune.* 70 seconds of what "Hear it" plays: all 225 keys that are struck in them stand out,
+  with a median level of 0.048 against 0.001 of keys that are not struck. The loudest moment is at
+  0.81 of what the loudspeakers can take.
+- *Ready in time.* The recording of the piano (780 kB) is there 0.32 s after it is asked for: 40 ms
+  to fetch, 67 to unpack, 211 to decode. The app asks for it a second after it has opened, and gives its 25 MB
+  of memory back when the app is closed.
+- *What it costs in Obsidian* (`e2e-obsidian/measure.ts`). The piano is a part of the one file that the plugin is, 2.3 MB of it now.
+  Obsidian's own start takes 0.07 s longer with the plugin than without (0.03 s before), and the first click
+  shows the app after 0.18 s (0.14 s before).
+- *The pieces that come with the app.* LilyPond could make the notes of 1,232 of the 1,263 pieces of
+  Mutopia that may be passed on by anyone. Each was opened with the app's own reader, and 1.36
+  million notes were held against another reading of the same files: 99.6 of 100 are on the page,
+  99.5 at the same sixteenth. What is left are grace notes and drums, which the page leaves out.
+- *How fast.* 85 of the pieces name no speed, and LilyPond plays such a piece at 60 quarter notes a
+  minute, a Turkish March at half its pace. Each has a usual speed for the word on its page now.
+  Those that everybody
+  knows were set one by one: Clair de lune has 44 of its long beats a minute, the Turkish March 126,
+  the Canon in D 56.
+
+**What the new tests do**
+
+1. *Listening* (`e2e/piano.spec.ts`, 5, and `e2e/pieces.spec.ts`, 5). Every part of the keyboard is a struck
+   string and in tune. A piece for two hands is heard whole: each key that is printed, when it is due, and
+   no other. Clair de lune is looked for with a slip in its name, while its library refuses, and
+   what sounds is Debussy's. Without the recordings the old tone steps in, and without the page's
+   own copy of a piece its library is asked.
+2. *How it is played* (`tests/playing.test.ts`, `tests/accompany.test.ts`, `tests/as-played.test.ts`, 35). The tune stands in
+   front, the pedal is changed with the bass, the end slows down, chord letters become chords, and
+   nothing that is printed is missing or comes twice.
+3. *The pieces* (`tests/pack.test.ts`, 7). Each lies where it is looked for, may be passed on, and
+   can be read.
+4. *Names of files* (`tests/names.test.ts`, 1). See the first fault below.
+
+**Faults put in on purpose**
+
+Eighteen were thought up, each something that a listener would mind: strokes without their beginning,
+keys that ring on after they are let go, a left hand that is missing, a tune no louder than what is
+under it, a button that goes dark too soon. Eight of the first sixteen slipped through the tests that
+listen, so those were made stricter: they hear how a stroke begins and how it is damped, what sounds while the piano
+is still being fetched, how long the button says "Stop", that the editor plays without the pedal, and that
+a singer is heard with the piano. Now every one is noticed.
+
+Another 131 small ones were thrown by a die into the four new files, a number a little larger, a
+condition the other way round. 111 were noticed. The other 20 were looked at one by one: they change nothing that
+can be heard, or a number that was fitted and could as well have been its neighbour.
+
+**Faults found on the way**
+
+- *The last version could not be built on Windows.* Two pairs of files differed only in a capital
+  letter (`words.ts` and `Words.tsx`), which are one and the same there. They have other names now, a test
+  looks for such pairs, and every version is built and tested on a machine with Windows before it is
+  published.
+- *Two pieces with one number.* The library gives a few of its numbers to an arrangement as well, so
+  Tárrega's guitar version of the Moonlight Sonata would have been Beethoven's.
+- *The speed that a page sets after its first rest* was not taken, but the one its file begins with.
+- *A silent song came first.* On the web page a piece that cannot be heard there stood before one that
+  fits as well and can.
+- *The script that measures the start of the plugin* no longer ran by itself. It does again.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* Nothing new is stored.
+2. *How does the learner's own material get in, and get corrected?* As before. A song that is written
+   or pasted in is played whole as well, and in the editor just as it stands, without the pedal, so
+   that a wrong note is not covered up.
+3. *Does every colour come from the list, and does every state have a sign other than colour?* Nothing
+   new is drawn.
+
+**Not proven here**
+
+730 pieces of the same library are not with the app, because their licence asks that whatever they
+become a part of is passed on in the same way: Beethoven's own Moonlight Sonata and Chopin's nocturnes are among them. The plugin
+fetches those from their library. The web page is not let in there, and says so.
+
+Whether it sounds like music to somebody who knows the piece: that takes ears. Loud and soft are not
+read from the page, nor changes of tempo within a piece, so a pianist will always play it better.
+The loudspeakers of a real laptop or phone.

@@ -1,0 +1,169 @@
+// What stands on a page is not yet music. Struck to the thousandth of a second,
+// and all keys alike, it sounds like a machine. This puts in what every pianist
+// does without thinking about it: the tune stands in front, notes above others
+// are a little louder, the pedal lets a harmony ring until the next one comes,
+// and the end of the piece slows down as a runner does who is about to stop
+// (Friberg and Sundberg, 1999, https://doi.org/10.1121/1.426687).
+
+import { dice } from '../random';
+
+/** What a key is struck for: the tune, by itself or over something else, the other notes on the page, and the low notes and chords that go with a tune of chord letters. */
+export type Part = 'alone' | 'tune' | 'other' | 'low' | 'chord';
+
+export interface Key {
+  /** When it is struck and how long it is held, in seconds. */
+  at: number;
+  dur: number;
+  midi: number;
+  part: Part;
+}
+
+export interface Struck extends Key {
+  /** How hard: 0.28 is an ordinary stroke of the app. */
+  gain: number;
+}
+
+const TOUCH: Readonly<Record<Part, number>> = {
+  alone: 0.32,
+  tune: 0.36,
+  other: 0.2,
+  low: 0.21,
+  chord: 0.12,
+};
+/** No hand is a machine: a stroke comes this much too early or too late, in seconds, and is so much louder or softer. */
+const UNEVEN = { by: 0.006, loud: 0.07 } as const;
+/** A tune is louder by this share for each key that it lies above its middle, and softer below. */
+const RISE = { each: 0.014, most: 0.16 } as const;
+/** Many keys at once are each struck more softly: ten of them are not ten times as loud. */
+const TOGETHER = 0.22;
+
+/** Struck within so many seconds, notes belong to one moment. */
+const MOMENT = 0.03;
+/** The pedal goes up when the next notes have sounded, not before: else there would be a hole. */
+const LATE_LIFT = 0.07;
+/** Below this key two neighbours that ring together are mud. Above it strings are short and fade by themselves. */
+const CLEAR_FROM = 80;
+/** A new note below this, and under what rings, is a new bass. */
+const BASS = 55;
+/** The longest that a pedal is held, and how long the last notes ring, in seconds. */
+const LONGEST = 6;
+const LAST_RING = 2.5;
+/** Where nothing is written for longer than this, silence is meant, and the pedal goes up with the hands. */
+const SILENCE = 0.4;
+
+const mod12 = (n: number) => ((n % 12) + 12) % 12;
+const isNear = (a: number, b: number) => {
+  const apart = mod12(a - b);
+  const near = Math.abs(a - b) <= 2;
+  // Low notes disturb each other an octave or two away as well.
+  return a !== b && (near || (Math.max(a, b) < 60 && [1, 2, 10, 11].includes(apart)));
+};
+
+/** The moments at which a pianist changes the pedal: a new bass, or a note that would be mud with what rings. */
+export function pedalChanges(keys: readonly Key[]): number[] {
+  const inOrder = [...keys].sort((a, b) => a.at - b.at);
+  const changes: number[] = [];
+  let since = 0;
+  let ringing: Key[] = [];
+  /** Until when a finger holds anything. */
+  let held = 0;
+  for (let i = 0; i < inOrder.length;) {
+    const { at } = inOrder[i]!;
+    let j = i;
+    while (j < inOrder.length && inOrder[j]!.at <= at + MOMENT) j += 1;
+    const struck = inOrder.slice(i, j);
+    if (ringing.length > 0 && at - held > SILENCE) {
+      changes.push(held);
+      ringing = [];
+    }
+    // What a finger still holds rings on whatever the foot does.
+    const byPedal = ringing.filter((key) => key.at + key.dur < at + MOMENT);
+    const low = Math.min(...struck.map(({ midi }) => midi));
+    const bass = Math.min(...ringing.map(({ midi }) => midi));
+    const isNewBass = low < BASS && low < bass + 5 && mod12(low - bass) !== 0;
+    const isMud = struck.some(
+      ({ midi }) => midi < CLEAR_FROM && byPedal.some((key) => isNear(midi, key.midi)),
+    );
+    if (ringing.length > 0 && (isNewBass || isMud || at - since > LONGEST)) {
+      changes.push(at);
+      since = at;
+      ringing = ringing.filter((key) => key.at + key.dur >= at + MOMENT);
+    } else if (ringing.length === 0) since = at;
+    ringing.push(...struck);
+    held = struck.reduce((most, key) => Math.max(most, key.at + key.dur), held);
+    i = j;
+  }
+  return changes;
+}
+
+/** Slows down towards the last stroke: at the end it goes half as fast as before. `over` is how many seconds that takes at the usual pace. */
+function slowing(last: number, over: number): (at: number) => number {
+  const from = last - over;
+  const c = 0.5 ** 3 - 1;
+  return (at) => {
+    if (at <= from) return at;
+    const x = (at - from) / over;
+    // Past the last stroke nothing gets slower any more.
+    if (x > 1) return from + over * (slowed(1) + (x - 1) / 0.5);
+    return from + over * slowed(x);
+  };
+  /** The time at a place, where the cube of the speed falls evenly. */
+  function slowed(x: number): number {
+    return (1.5 / c) * ((1 + c * x) ** (2 / 3) - 1);
+  }
+}
+
+export interface Way {
+  /** Lets harmonies ring. A tune by itself, and a guitar, go without. */
+  hasPedal?: boolean;
+  /** Seconds before the last stroke from which on it slows down. None at all where somebody only wants to hear whether the notes are right. */
+  slowsOver?: number;
+}
+
+/** The keys as somebody strikes them, in the order in which they were given. */
+export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }: Way): Struck[] {
+  const last = keys.reduce((most, { at }) => Math.max(most, at), 0);
+  const paced = slowsOver > 0 ? slowing(last, Math.min(slowsOver, last)) : (at: number) => at;
+  const changes = hasPedal ? pedalChanges(keys) : [];
+  const tune = keys.filter(({ part }) => part === 'tune' || part === 'alone');
+  const middle = tune.reduce((sum, { midi }) => sum + midi, 0) / Math.max(1, tune.length);
+  const together = new Map<number, number>();
+  const moment = ({ at }: Key) => Math.round(at / MOMENT);
+  for (const key of keys) together.set(moment(key), (together.get(moment(key)) ?? 0) + 1);
+  const roll = dice(11);
+  const either = () => 2 * roll() - 1;
+  /** The first change of the pedal after a stroke. */
+  const nextChange = (at: number): number | undefined => {
+    let from = 0;
+    let to = changes.length;
+    while (from < to) {
+      const mid = (from + to) >> 1;
+      if (changes[mid]! > at + MOMENT) to = mid;
+      else from = mid + 1;
+    }
+    return changes[from];
+  };
+  return keys.map((key) => {
+    const { at, dur, midi, part } = key;
+    const change = nextChange(at);
+    const lifted = !hasPedal
+      ? 0
+      : change === undefined
+        ? Math.max(last, at) + LAST_RING
+        : change + LATE_LIFT;
+    const until = Math.max(at + dur, lifted);
+    const start = Math.max(0, paced(at) + UNEVEN.by * either());
+    const rise =
+      part === 'tune' || part === 'alone'
+        ? Math.max(-RISE.most, Math.min(RISE.most, RISE.each * (midi - middle)))
+        : 0;
+    const crowd = together.get(moment(key))! ** -TOGETHER;
+    return {
+      ...key,
+      at: start,
+      dur: Math.max(0.12, paced(until) - start),
+      gain:
+        TOUCH[part] * (part === 'alone' ? 1 : crowd) * (1 + rise) * (1 + UNEVEN.loud * either()),
+    };
+  });
+}

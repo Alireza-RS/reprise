@@ -7,6 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { render } from 'preact';
 import { endAudio, restAudio } from '../audio/engine';
 import { stopMic } from '../audio/mic';
+import { dropPiano, fetchPiano } from '../audio/piano';
 import { midiPermission, startMidi, stopMidi } from '../midi/midi';
 import { dropTake } from '../features/recording/take';
 import { HomeScreen } from '../screens/Home';
@@ -198,12 +199,19 @@ function draw(what: ComponentChildren, box: HTMLElement): () => void {
     render(null, box);
     stopBox();
     // Nothing goes on sounding behind a closed tab.
-    if (boxes === 0) restAudio();
+    if (boxes === 0) {
+      restAudio();
+      dropPiano();
+    }
     void flushFolder();
   };
 }
 
+/** When the piano is fetched, after the app has been opened: before anybody wants to hear a note, and after the first screen stands. */
+const PIANO_AFTER_MS = 1200;
+
 /** Draws the app in a box and wakes what it listens to. Returns the function that puts it away again. */
+
 export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => void {
   let here = true;
   const stopLinks = HOST === 'web' ? null : followLinksIn(box);
@@ -213,8 +221,11 @@ export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => v
   });
   const takeOut = draw(<App notices={notices} />, box);
   const stopLook = watchLook();
+  // Everything that has to be there at once is on its way by then.
+  const piano = window.setTimeout(() => void fetchPiano().catch(() => undefined), PIANO_AFTER_MS);
   return () => {
     here = false;
+    window.clearTimeout(piano);
     // Nothing goes on listening either, and the cable is free for other programs. A recording that was
     // turned into notes takes a lot of room, which the host may need for something else.
     dropTake();

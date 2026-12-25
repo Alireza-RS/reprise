@@ -182,7 +182,7 @@ test('a whole song is heard from any bar on, and the page goes along with it', a
     .filter((slot) => slot >= from)
     .map((slot) => slot - from);
   near(
-    four.tones.map(({ at }) => at - four.rounds[0]!.at),
+    four.taps.map(({ at }) => at - four.rounds[0]!.at),
     inTime(
       its.filter((slot) => slot < 64),
       160,
@@ -200,7 +200,7 @@ test('a whole song is heard from any bar on, and the page goes along with it', a
   const rest = await nextPiece(page);
   near([rest.rounds[0]!.until - rest.rounds[0]!.at], [(172 * 240) / 160]);
   near(
-    rest.tones.slice(0, 100).map(({ at }) => at - rest.rounds[0]!.at),
+    rest.taps.slice(0, 100).map(({ at }) => at - rest.rounds[0]!.at),
     inTime(its.slice(0, 100), 160),
   );
   await expect.poll(async () => (await slotNow(page))[0] ?? -1).toBeGreaterThan(from);
@@ -230,7 +230,7 @@ test('a whole song is heard from any bar on, and the page goes along with it', a
   await sounded(page);
   await page.getByTestId('rap-it').click();
   const beat = await nextPiece(page);
-  expect(beat.tones).toEqual([]);
+  expect([beat.tones, beat.taps]).toEqual([[], []]);
   near([beat.rounds[0]!.until - beat.rounds[0]!.at], [(9 * 240) / 160]);
   await page.getByTestId('hear-stop').click();
   // Played to its end, the page is back where it began.
@@ -274,7 +274,7 @@ test('where a song may have slipped after a break it says so, and only what come
   const heard = await nextPiece(page);
   const its = all.filter((slot) => slot >= from).map((slot) => slot - from);
   near(
-    heard.tones.slice(0, 60).map(({ at }) => at - heard.rounds[0]!.at),
+    heard.taps.slice(0, 60).map(({ at }) => at - heard.rounds[0]!.at),
     inTime(its.slice(0, 60), 120),
   );
   await expect(shown(page)).toHaveText('Bars 49 to 52 of 196');
@@ -354,7 +354,7 @@ test('where the taps stop fitting in the middle of a song it names the bar, and 
   const heard = await nextPiece(page);
   const its = songSlots(196).flatMap((slot) => (slot >= from ? [slot - from] : []));
   near(
-    heard.tones.slice(0, 60).map(({ at }) => at - heard.rounds[0]!.at),
+    heard.taps.slice(0, 60).map(({ at }) => at - heard.rounds[0]!.at),
     inTime(its.slice(0, 60), 120),
   );
   await page.getByTestId('loose-right').click();

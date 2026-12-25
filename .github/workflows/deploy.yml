@@ -126,9 +126,25 @@ jobs:
             test-results/
           retention-days: 7
 
+  # The plugin is built by its users, and most of them have Windows. Names of
+  # files, line endings and paths are different there.
+  windows:
+    name: Build and test the plugin on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:obsidian
+      - run: npm test
+
   deploy:
     name: Publish to GitHub Pages
-    needs: [build, browser, obsidian]
+    needs: [build, browser, obsidian, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

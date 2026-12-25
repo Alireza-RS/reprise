@@ -41,7 +41,7 @@ import { VoiceGraph, type Bar, type Mark } from './Graph';
 import { useHearing } from './hearing';
 import { useResultInView } from './parts';
 import { askedIn, noteWords, resultOf, whereWords } from './passage';
-import { useRecording } from './Takes';
+import { useRecording } from './TakeList';
 import {
   allTakes,
   isWorthKeeping,

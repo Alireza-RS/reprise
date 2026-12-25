@@ -1,0 +1,145 @@
+// The piano: a concert grand that Alexander Holm recorded, every third key of
+// it (see borrowed/piano). The keys in between are the one beside them, run a
+// little faster or slower: never by more than one key, or it would be heard.
+//
+// All notes lie one after the other in one file. It is unpacked once, early,
+// and until then the app sounds its notes with its own plain tones.
+
+import kept from '../../borrowed/piano/notes.json';
+import { inflate } from '../engine/files/zip';
+
+interface Recorded {
+  /** How high it was measured to be, as a key. Nothing that is recorded is quite in tune. */
+  midi: number;
+  /** Where in the file it begins, when it gets loud from there on, and how much of it there is, in seconds. */
+  at: number;
+  hits: number;
+  long: number;
+}
+const NOTES: readonly Recorded[] = kept.notes;
+/** The lowest of them, and how many keys lie from one to the next. */
+const LOWEST = 21;
+const STEP = 3;
+
+/** What a sound card usually runs at. Where it runs at something else, the browser sees to it. */
+const RATE = 48000;
+
+interface Piano {
+  track: AudioBuffer;
+  /** Coders put a moment of silence before everything, and not all of them the same. */
+  late: number;
+}
+let piano: Piano | null = null;
+let coming: Promise<void> | null = null;
+
+/** Fetches the piano, if it is not there or on its way. Rejects where it cannot be had: the next call tries again. */
+export function fetchPiano(): Promise<void> {
+  coming ??= import('../../borrowed/piano/piano.mp3?packed').then(async ({ default: packed }) => {
+    const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
+    const file = await inflate(bytes, 'deflate-raw', 'piano');
+    // This kind of context may work before anybody has touched the page.
+    const track = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(
+      file.slice().buffer as ArrayBuffer,
+    );
+    piano = { track, late: latenessOf(track.getChannelData(0), track.sampleRate) };
+  });
+  coming.catch(() => (coming = null));
+  return coming;
+}
+
+/** Gives back the room that it takes, 25 MB. It is fetched again when a note is to sound. */
+export function dropPiano(): void {
+  piano = null;
+  coming = null;
+}
+
+/** How long a piece waits for the piano, in ms. It takes a third of a second to be there. */
+const WAIT_MS = 3000;
+
+/** Begins to play now or, when the app has only just been opened, as soon as the piano is there: nobody should hear the first bars on another instrument. */
+export function withPiano(begin: () => { stop: () => void }): { stop: () => void } {
+  if (piano) return begin();
+  let playing: { stop: () => void } | null = null;
+  let isOver = false;
+  const start = () => {
+    window.clearTimeout(limit);
+    if (!isOver) playing ??= begin();
+  };
+  const limit = window.setTimeout(start, WAIT_MS);
+  fetchPiano().then(start, start);
+  return {
+    stop() {
+      isOver = true;
+      window.clearTimeout(limit);
+      playing?.stop();
+    },
+  };
+}
+
+/** How much of its loudest moment a note has to reach to count as begun. The list was made with the same. */
+export const BEGUN = 0.1;
+
+/** By how much all notes come later than the list says: what most of them agree on. */
+export function latenessOf(samples: Float32Array, rate: number): number {
+  const each = NOTES.map(({ at, hits }) => {
+    const from = Math.max(0, Math.round((at - 0.02) * rate));
+    const part = samples.subarray(from, from + Math.round(0.4 * rate));
+    let peak = 0;
+    for (const x of part) peak = Math.max(peak, Math.abs(x));
+    const first = part.findIndex((x) => Math.abs(x) > BEGUN * peak);
+    return (from + first) / rate - at - hits;
+  }).sort((a, b) => a - b);
+  return Math.max(0, each[each.length >> 1]!);
+}
+
+/** The height of a vibration as a key of a piano on which the A above middle C is 440. */
+const keyAt = (hz: number) => 69 + 12 * Math.log2(hz / 440);
+
+export interface Struck {
+  /** On the audio clock, in seconds: when it is struck, and for how long the key stays down. */
+  when: number;
+  dur: number;
+  /** As for the app's own tones: 0.28 is an ordinary stroke. */
+  gain: number;
+  target: AudioNode;
+}
+
+/** Makes an ordinary stroke of the recordings as loud as the app's own tones are (scripts/piano.py says how it is worked out). */
+const LEVEL = 2.5;
+/** Below this a stroke is not only quieter but also darker, as felt is soft where it is not driven hard. */
+const FULL_TONE = 0.24;
+
+/** Strikes the key that is nearest to a vibration, exactly in tune. Says until when it rings, or nothing if there is no piano yet. */
+export function strikePiano(ctx: BaseAudioContext, hz: number, how: Struck): number | null {
+  if (!piano) {
+    void fetchPiano().catch(() => undefined);
+    return null;
+  }
+  const { when, dur, gain, target } = how;
+  const { track, late } = piano;
+  const key = keyAt(hz);
+  const place = Math.round((key - LOWEST) / STEP);
+  const note = NOTES[Math.min(NOTES.length - 1, Math.max(0, place))]!;
+  const source = ctx.createBufferSource();
+  source.buffer = track;
+  const speed = 2 ** ((key - note.midi) / 12);
+  source.playbackRate.value = speed;
+  const level = ctx.createGain();
+  level.gain.setValueAtTime(LEVEL * gain, when);
+  // The damper falls back on the string. The highest strings have none.
+  const fall = key > 88 ? 0.3 : key < 45 ? 0.11 : 0.075;
+  const end = when + dur;
+  level.gain.setTargetAtTime(0, end, fall);
+  const until = Math.min(end + 7 * fall, when + note.long / speed);
+  if (gain < FULL_TONE) {
+    const felt = ctx.createBiquadFilter();
+    felt.type = 'lowpass';
+    felt.Q.value = 0.4;
+    felt.frequency.value = Math.min(14000, 700 + hz + 11000 * (gain / FULL_TONE) ** 1.6);
+    source.connect(felt).connect(level);
+  } else source.connect(level);
+  level.connect(target);
+  source.start(when, note.at + late, note.long);
+  source.stop(until);
+  return until;
+}

@@ -21,7 +21,7 @@ import { exactBeat } from '../src/engine/flow/take';
 import { factsOf } from '../src/features/flow/facts';
 import { tappedAt } from '../src/features/flow/Grid';
 import { marksOf, partAt, partName, partsOf } from '../src/features/flow/Parts';
-import { layOut, toneOf, type PlayHow } from '../src/features/flow/sound';
+import { layOut, touchOf, type PlayHow } from '../src/features/flow/sound';
 
 const bare = (slots: number[], more: Partial<Bars> = {}): Bars => ({
   bpm: 90,
@@ -225,9 +225,6 @@ describe('a flow as sound', () => {
     expect(slow.end).toBe(12);
     const thirds = layOut(bare([0, 1, 12], { bpm: 60, cut: 3, bars: 2 }), HOW);
     expect(thirds.syllables.map(({ at }) => at)).toEqual([0, 1 / 3, 4]);
-    // A tone never runs into the next slot.
-    const quick = layOut(bare([0, 1], { bpm: 180 }), HOW);
-    for (const { dur } of quick.syllables) expect(dur).toBeLessThan(0.08);
   });
 
   it('can go round and round, without the syllables or with them where the hand put them', () => {
@@ -255,14 +252,13 @@ describe('a flow as sound', () => {
     expect(at({ asTapped: true, percent: 50 })).toEqual([0, 2.08]);
   });
 
-  it('the same rhyme has the same tone, and a stressed syllable is higher and louder', () => {
-    const tones = (['A', 'B', 'C', 'D'] as const).map((rhyme) => toneOf({ slot: 0, rhyme }).midi);
-    expect(new Set(tones).size).toBe(4);
-    expect(toneOf({ slot: 3, rhyme: 'B', stress: true })).toEqual(toneOf({ slot: 9, rhyme: 'B' }));
-    const [plain, heavy] = [toneOf({ slot: 0 }), toneOf({ slot: 0, stress: true })];
-    expect(heavy.midi).toBeGreaterThan(plain.midi);
+  it('a syllable that is stressed or rhymes is tapped with the flat hand, and louder', () => {
+    const plain = touchOf({ slot: 0 });
+    const heavy = touchOf({ slot: 0, stress: true });
+    expect(plain.isHand).toBe(false);
+    expect(heavy.isHand).toBe(true);
     expect(heavy.gain).toBeGreaterThan(plain.gain);
-    for (const midi of tones) expect(midi).toBeGreaterThan(heavy.midi);
+    expect(touchOf({ slot: 3, rhyme: 'B' })).toEqual(heavy);
   });
 });
 

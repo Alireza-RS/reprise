@@ -142,10 +142,9 @@ export function Hear(props: {
         </div>
       )}
       <p class="small muted">
-        Each syllable is a short tone. A stressed one is higher and louder, and syllables that rhyme
-        have the same height. With only the beat there is one bar to get ready, and then room for
-        your words{props.times === 4 && ' four times over'}: the light in the grid shows where you
-        are.
+        Each syllable is a tap, with the flat hand where it is stressed or rhymes, else with the tip
+        of a finger. With only the beat there is one bar to get ready, and then room for your words
+        {props.times === 4 && ' four times over'}: the light in the grid shows where you are.
       </p>
     </section>
   );

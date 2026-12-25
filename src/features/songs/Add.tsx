@@ -15,7 +15,7 @@ import { writeSheet } from '../../engine/score/abc';
 import type { Sheet } from '../../engine/score/sheet';
 import { saysOf } from '../../engine/songs/demands';
 import { vinylKey } from '../../engine/songs/library';
-import { pageOf, readyToAdd, tasteOf, usualPick } from '../../engine/songs/offer';
+import { pageOf, readyToAdd, tasteOf, usualPick, wholeOf } from '../../engine/songs/offer';
 import { find, searched, type Found, type Piece } from '../../engine/songs/pieces';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
@@ -143,9 +143,8 @@ function Find(props: FindProps) {
     if (!offer) return null;
     const [song] = offer.songs as [Offer['songs'][number]];
     const page = pageOf(song, usualPick(song));
-    const { seen, heard } = tasteOf(page, TASTE);
-    const drawn = writeSheet(seen, { bare: true, open: true }).abc;
-    return { page, drawn, heard, ...readyToAdd(page) };
+    const drawn = writeSheet(tasteOf(page, TASTE), { bare: true, open: true }).abc;
+    return { page, drawn, heard: wholeOf(song), ...readyToAdd(page) };
   }, [offer]);
 
   const look = async () => {

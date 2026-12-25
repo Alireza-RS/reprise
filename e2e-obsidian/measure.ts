@@ -5,7 +5,9 @@
 // so anyone can compare these numbers with the ones on their own computer.
 //
 //   npm run build:obsidian
-//   REPRISE_OBSIDIAN=<folder> node e2e-obsidian/measure.ts [number of starts]
+//   REPRISE_OBSIDIAN=<folder> node --experimental-transform-types --import ./scripts/as-ts.mjs e2e-obsidian/measure.ts
+//
+// A number behind it says how many starts to take, 8 if there is none.
 
 import { Obsidian } from './obsidian.ts';
 

@@ -1,23 +1,35 @@
-// A flow as sound: a beat, and a short tone for every syllable.
+// A flow as sound: a beat, and a tap for every syllable.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { viewWindow } from '../../app/host';
 import { startBeat, type Beating } from '../../audio/beats';
-import { audio, audioReady, audioTimeOf, playSequence, type Sequence } from '../../audio/engine';
+import {
+  audio,
+  audioReady,
+  audioTimeOf,
+  playSequence,
+  type Sequence,
+  type SequenceEvent,
+} from '../../audio/engine';
+import { tap, TAP_SECONDS } from '../../audio/tap';
 import { slotsIn, type Bars, type Syllable } from '../../engine/flow/flow';
 import type { GrooveId } from '../../engine/flow/grooves';
 import { chosenBeat } from './Beat';
 import { stepAt } from './beatsound';
 import { fetchBeat } from './fetched';
 
-/** What a syllable sounds like. A stressed one is higher and louder, and rhymes can be told by their height: the same one, the same tone. */
-export function toneOf({ stress, rhyme }: Syllable): { midi: number; gain: number } {
-  if (rhyme) return { midi: { A: 72, B: 76, C: 79, D: 69 }[rhyme], gain: 0.3 };
-  return stress ? { midi: 67, gain: 0.28 } : { midi: 60, gain: 0.2 };
-}
+/** How a syllable is tapped: with the flat hand where it is stressed or rhymes, else with the tip of a finger. No tones: a flow is a rhythm, and a tune over the beat would be one that nobody wrote. */
+export const touchOf = ({ stress, rhyme }: Syllable): { gain: number; isHand: boolean } =>
+  stress || rhyme ? { gain: 0.34, isHand: true } : { gain: 0.2, isHand: false };
 
-/** How long a syllable sounds, in seconds, and never longer than most of a slot. */
-const LONG = 0.09;
+/** The taps of a flow, to be played in a row. */
+export const tapped = (syllables: ReturnType<typeof layOut>['syllables']): SequenceEvent[] =>
+  syllables.map(({ at, gain, isHand }) => ({
+    at,
+    dur: TAP_SECONDS,
+    midi: [],
+    play: (when, into) => tap(when, gain, isHand, into),
+  }));
 
 export interface Playing {
   /** The slot that sounds now, or null when nothing plays. Before the flow comes in it is less than 0. */
@@ -60,7 +72,7 @@ export function layOut(
           // Played slower, a hand is as much later as everything else is.
           const off = how.asTapped ? ((one.off ?? 0) / 1000) * (100 / how.percent) : 0;
           const at = Math.max(0, before + time * round + one.slot * slot + off);
-          return { at, dur: Math.min(LONG, 0.8 * slot), ...toneOf(one) };
+          return { at, ...touchOf(one) };
         }),
       ).flat()
     : [];
@@ -72,16 +84,16 @@ export function useFlowSound(): Playing {
   const [beatStep, setBeatStep] = useState<number | null>(null);
   const [player] = useState(() => {
     let beating: Beating | null = null;
-    let tones: Sequence | null = null;
+    let taps: Sequence | null = null;
     let frame = 0;
     /** Counts the times it was started, so that one which was still waking the sound card does not start after a later one. */
     let turn = 0;
     const stop = () => {
       turn += 1;
       beating?.stop();
-      tones?.stop();
+      taps?.stop();
       beating = null;
-      tones = null;
+      taps = null;
       viewWindow().cancelAnimationFrame(frame);
       setAt(null);
       setBeatStep(null);
@@ -100,15 +112,7 @@ export function useFlowSound(): Playing {
       const start = audio().currentTime + 0.12;
       const before = how.countIn - how.first;
       if (beat) beating = startBeat(beat, { at: start, until: start + plan.end, before });
-      tones = playSequence(
-        plan.syllables.map(({ at: when, dur, midi, gain }) => ({
-          at: when,
-          dur,
-          midi,
-          how: { gain },
-        })),
-        { startAt: start, voice: 'hum' },
-      );
+      taps = playSequence(tapped(plan.syllables), { startAt: start });
       const wide = slotsIn(flow.cut);
       const step = () => {
         const now = audioTimeOf(performance.now()) - start;

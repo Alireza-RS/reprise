@@ -38,9 +38,9 @@ test('a verse is tapped with the keys in a tab, changed, heard and kept in the v
   expect(obsidian.read('A note.md')).toBe('# A note\n\nSome words of my own.\n');
 
   await page.getByTestId('hear-flow').click();
-  const { rounds, tones } = await nextPiece(page);
+  const { rounds, taps, tones } = await nextPiece(page);
   expect(rounds).toHaveLength(1);
-  expect(tones).toHaveLength(VERSE.length - 1);
+  expect([taps.length, tones.length]).toEqual([VERSE.length - 1, 0]);
   await expect(page.locator('.flow-slot.now')).toHaveCount(1);
 
   // The slots are laid out by the room in the tab, however wide the window is.

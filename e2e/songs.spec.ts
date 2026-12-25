@@ -43,6 +43,8 @@ const CATALOGUE = readCatalogue(readFileSync('src/content/catalogue.txt', 'utf8'
   searchedPiece,
 );
 const known = (words: string) => find(CATALOGUE, words).items;
+/** Those whose notes come with the app. Nobody is asked for them. */
+const PACKED = new Set(readFileSync('borrowed/mutopia/list.txt', 'utf8').trim().split(' '));
 const nameOf = (piece: { sites: string[][] }) => `find-piece-${piece.sites[0]![0]}`;
 
 // ---- looking for it -------------------------------------------------------------------
@@ -54,7 +56,7 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
   const [debussy, ...others] = known('clair de lune');
   expect(debussy!.terms.library).toBe('Mutopia');
   const asked = await installWeb(page, (url) =>
-    /mutopiaproject/.test(url) ? inKind(url, HARD) : inKind(url, EASY),
+    /mutopia/.test(url) ? 'not for web pages' : inKind(url, EASY),
   );
   await openFresh(page);
   await page.goto('./#/add');
@@ -71,12 +73,14 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
   await expect(finds.nth(2).locator('.abcjs-note').first()).toBeVisible();
   const fetched = [debussy!, ...others]
     .slice(0, 3)
+    .filter(({ id }) => !id || !PACKED.has(id))
     .map((piece) => decodeURIComponent(piece.sites[0]![0]!));
-  expect([...asked].sort()).toEqual([...fetched].sort());
+  expect(fetched).toHaveLength(1);
+  expect(asked).toEqual(fetched);
 
   const first = page.getByTestId(nameOf(debussy!));
   await expect(first.locator('.abcjs-note').first()).toBeVisible();
-  await expect(first.getByTestId('find-about')).toContainText('D♭ major, 4/4, 6 bars');
+  await expect(first.getByTestId('find-about')).toContainText('D♭ major, 9/8, 72 bars');
   await expect(first.getByTestId('find-about')).toContainText('Perhaps a goal for later');
   await expect(first.getByTestId('find-about')).toContainText('five flats');
 
@@ -100,7 +104,10 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
     waits: true,
     terms: { library: 'Mutopia', url: debussy!.terms.url },
   });
-  expect(heard(kept!.abc)).toEqual(heard(HARD));
+  // All of it: from the lowest E flat of the keyboard but one to a C sharp six octaves above.
+  const notes = heard(kept!.abc).map(([midi]) => midi!);
+  expect(notes.length).toBeGreaterThan(1300);
+  expect([Math.min(...notes), Math.max(...notes)]).toEqual([27, 97]);
   await page.goto('./#/songs');
   await expect(page.getByTestId('goals')).toContainText('Clair de Lune');
   await expect(page.getByTestId('no-songs')).toContainText('None that you work on yet');
@@ -112,8 +119,8 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
   const terms = page.getByTestId('terms');
   await expect(terms).toContainText(`From Mutopia, ${debussy!.terms.licence}.`);
   await expect(terms.getByRole('link')).toHaveAttribute('href', debussy!.terms.url!);
-  // Nobody has been asked for more than the three that were shown.
-  expect(asked).toHaveLength(3);
+  // Nobody has been asked for more than what was shown.
+  expect(asked).toHaveLength(1);
 
   // Started on, it is what the sessions work on.
   await page.getByTestId('make-session-song').click();
@@ -290,7 +297,7 @@ test('Search also asks where folk tunes and printed pages are, and hands over fo
 
 test('a library that gives nothing is named, with what can be done instead', async ({ page }) => {
   const [aloha, second] = known('aloha oe');
-  const [debussy] = known('clair de lune');
+  const [waltz] = known('minute waltz');
   const file = decodeURIComponent(aloha!.sites[0]![0]!);
   const asked = await installWeb(page, (url) => {
     // The first does not let web pages read its files, the second has lost it.
@@ -325,10 +332,8 @@ test('a library that gives nothing is named, with what can be done instead', asy
   await expect.poll(() => asked.filter((url) => url === file).length).toBe(before + 1);
   expect(await songsKept(page)).toEqual([]);
 
-  await page.goto('./#/add/clair%20de%20lune');
-  await expect(page.getByTestId(nameOf(debussy!)).getByTestId('find-about')).toContainText(
-    '8 bars',
-  );
+  await page.goto('./#/add/minute%20waltz');
+  await expect(page.getByTestId(nameOf(waltz!)).getByTestId('find-about')).toContainText('8 bars');
 });
 
 test('without the internet the list is still there, and it is said why the notes are not', async ({

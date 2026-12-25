@@ -351,6 +351,14 @@ function AboutScreen() {
           away under the Apache licence.
         </p>
         <p>
+          The piano is the Salamander Grand Piano, a Yamaha C5 recorded by Alexander Holm and shared
+          under the Creative Commons Attribution licence. It was cut and evened out for this app.
+        </p>
+        <p>
+          Many of the free pieces come with the app. People of the Mutopia Project have typed them
+          in and given them away, or ask only to be named, as they are beside each piece.
+        </p>
+        <p>
           The rap beats are played with recordings that musicians have given away: a Roland TR-808,
           a drum kit and a double bass, which are free of any condition, and an electric piano based
           on jRhodes3d by Jeffrey Learman, under the Creative Commons Attribution licence. The same

@@ -48,7 +48,7 @@ export function chordAt(bars: readonly BarSpan[], eighth: number): Chord | null 
 }
 
 /** How high the recordings of the bass and the piano were measured to be. */
-const HIGH = { bass: 33.78, rhodes3: 50.04, rhodes4: 62.05 };
+const HIGH = { bass: 33.93, rhodes3: 50.04, rhodes4: 62.05 };
 const kit = readKit(new Uint8Array(from('drums/sounds.bin')));
 /** What the band plays with, each with its length and how strong it is on the whole: by both it is told. */
 const PLAYED = (['kick', 'snare', 'hat', 'open', 'bass', 'rhodes3', 'rhodes4'] as const).map(

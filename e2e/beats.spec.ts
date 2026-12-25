@@ -240,7 +240,7 @@ test.describe('without a connection', () => {
     await page.getByTestId('hear-flow').click();
     const bare = await nextPiece(page);
     expect(bare.rounds).toEqual([]);
-    expect(bare.tones.length).toBeGreaterThan(40);
+    expect(bare.taps.length).toBeGreaterThan(40);
     await page.getByTestId('hear-stop').click();
 
     await page.unroute(sounds);

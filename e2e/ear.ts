@@ -2,6 +2,7 @@
 // sound machine, note by note, and answers the ear games from that alone, as a
 // learner would. The page is never asked what is right.
 
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { noteWeights, rankKeys } from '../src/engine/listen/keyfind';
 import { CLICK_ACCENT_HZ, CLICK_HZ } from '../src/engine/time/clicksound';
@@ -47,7 +48,9 @@ export interface Sounded {
   /** When a click of the metronome came, and which of them were the high ones that begin a bar. */
   clicks: number[];
   firsts: number[];
-  /** How long each recording is that was played, in seconds. */
+  /** Taps without a tone: when, and whether with the flat hand. */
+  taps: { at: number; isHand: boolean }[];
+  /** How long each recording is that was played, in seconds. The piano's do not count: they are tones. */
   recordings: number[];
   /** Each time a recording was played: when, from which second of it, when it was handed over for that, which one, as told by its number of samples and how strong it is on the whole, and how many times as fast. */
   strokes: {
@@ -107,6 +110,8 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
     };
     const levels = new WeakMap<AudioBuffer, number>();
     const levelOf = (buffer: AudioBuffer) => {
+      // The piano's recording takes two minutes. Adding it up would hold up the page that is listened to.
+      if (buffer.duration > 60) return 0;
       let level = levels.get(buffer);
       if (level === undefined) {
         const samples = buffer.getChannelData(0);
@@ -159,9 +164,28 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
 /** The app plays at 440, so whole keys come out as whole numbers but for the last digits. */
 const keyOf = (hz: number) => Math.round((69 + 12 * Math.log2(hz / 440)) * 1000) / 1000;
 
+/** The piano: all its notes lie in one long recording, and this list says where, and how high each of them is. */
+const PIANO = JSON.parse(
+  readFileSync(new URL('../borrowed/piano/notes.json', import.meta.url), 'utf8'),
+) as { seconds: number; notes: { midi: number; at: number }[] };
+const isPiano = ({ type, at, until }: Source) =>
+  type === 'recording' && Math.abs(until - at - PIANO.seconds) < 1;
+/** A key of the piano: from where in the recording it was played, and how fast. */
+const struck = ({ at, ended, until, from = 0, rate = 1 }: Source): Tone => {
+  const { midi, at: begins } = PIANO.notes.findLast((note) => note.at < from + 0.01)!;
+  // (Coders put up to a twentieth of a second of silence before everything.)
+  if (from > begins + 0.06) throw new Error(`Key ${midi} is played without its beginning`);
+  const key = Math.round((midi + 12 * Math.log2(rate)) * 1000) / 1000;
+  return { at, dur: (ended ?? until) - at, midi: key, to: key, levels: null, isLow: false };
+};
+const TAP_SECONDS = 0.0715;
+const isTap = ({ type, at, until }: Source) =>
+  type === 'recording' && Math.abs(until - at - TAP_SECONDS) < 0.0002;
+
 /** Everything that has been given to the sound machine since the last time, and forgets it. */
 export async function sounded(page: Page): Promise<Sounded> {
-  const all = await page.evaluate(() => (window as EarWindow).__sources!.splice(0));
+  const everything = await page.evaluate(() => (window as EarWindow).__sources!.splice(0));
+  const all = everything.filter((one) => !isPiano(one) && !isTap(one));
   // Twice and three times as fast as something that begins with it: an overtone, and no note of its own.
   const isOvertone = (one: Source) =>
     all.some(({ hz, at }) => at === one.at && [2, 3].some((n) => Math.abs(hz * n - one.hz) < 0.01));
@@ -180,7 +204,12 @@ export async function sounded(page: Page): Promise<Sounded> {
         isLow: type === 'sawtooth',
       };
     })
+    .concat(everything.filter(isPiano).map(struck))
     .sort((a, b) => a.at - b.at || a.midi - b.midi);
+  const taps = everything
+    .filter(isTap)
+    .map(({ at, rate }) => ({ at, isHand: rate !== 1 }))
+    .sort((a, b) => a.at - b.at);
   const clicks = all
     .filter(isClick)
     .map(({ at }) => at)
@@ -213,7 +242,17 @@ export async function sounded(page: Page): Promise<Sounded> {
       at,
       until,
     }));
-  return { tones, clicks, firsts, recordings, strokes, rounds };
+  return { tones, taps, clicks, firsts, recordings, strokes, rounds };
+}
+
+/** Tells a tune from the chords that are played with it: its notes in their order, and everything else. */
+export function apart(
+  tones: readonly Tone[],
+  tune: readonly number[],
+): { tune: Tone[]; under: Tone[] } {
+  const found: Tone[] = [];
+  for (const one of tones) if (Math.abs(one.midi - tune[found.length]!) < 0.01) found.push(one);
+  return { tune: found, under: tones.filter((one) => !found.includes(one)) };
 }
 
 const gaps = (moments: readonly number[]) => moments.slice(1).map((t, i) => t - moments[i]!);

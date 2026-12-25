@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { installEar, nextPiece } from '../e2e/ear';
 import { sheet, song as longFlow } from '../e2e/flow';
 import type { TakeNotes } from '../src/features/voice/takes';
-import { performAllNotes } from '../src/engine/score/score';
+import { performAllNotes, ticksToSeconds } from '../src/engine/score/score';
 import { sectionsOf } from '../src/engine/songs/glance';
 import { inSections, loadSong } from '../src/engine/songs/library';
 import type { RecordingEntry } from '../src/store/vault';
@@ -119,14 +119,18 @@ test('songs of six and fifteen minutes and sixty recordings come with the vault'
     expect(all.length).toBeGreaterThan(500);
     // Handed over a few at a time, or the sound would break up.
     expect(tones.length).toBeLessThan(200);
-    // Which of two notes that sound together is handed over first does not matter.
-    const inOrder = (keys: number[]) => [...keys].sort((a, b) => a - b);
+    // Everything that is printed is there, and beside it the chords that stand above it as letters.
     const until = all[40]!.startTick;
-    const first = all.filter(({ startTick }) => startTick < until).map(({ note }) => note.midi);
+    const first = all.filter(({ startTick }) => startTick < until);
     expect(first.length).toBeGreaterThan(20);
-    expect(inOrder(tones.slice(0, first.length).map(({ midi }) => Math.round(midi)))).toEqual(
-      inOrder(first),
-    );
+    const from = Math.min(...tones.map(({ at }) => at));
+    const silent = first.filter(({ note, startTick }) => {
+      const due = from + ticksToSeconds(score, startTick - first[0]!.startTick);
+      return !tones.some(
+        ({ midi, at }) => Math.round(midi) === note.midi && Math.abs(at - due) < 0.03,
+      );
+    });
+    expect(silent).toEqual([]);
     await page.getByTestId('play-song').click();
   }
   await obsidian.show('edit/fifteen');

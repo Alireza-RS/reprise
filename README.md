@@ -69,8 +69,8 @@ the vault: if your sync copies the `.obsidian` folder it is there already, and
 otherwise the three files can be copied by hand.
 
 Until the icon is clicked the plugin does nothing but show it. On the computer
-the tests run on, that adds about 0.03 seconds to Obsidian's own start, and
-the first click takes about 0.14 seconds to show the app. Obsidian will tell
+the tests run on, that adds about 0.07 seconds to Obsidian's own start, and
+the first click takes about 0.18 seconds to show the app. Obsidian will tell
 you your own figures: Settings, General, the timer button beside the line
 about slow start-ups. `e2e-obsidian/measure.ts` is how ours were taken.
 
@@ -181,7 +181,8 @@ folder) and `src/obsidian/folder.ts` (the vault's).
 
 Every push to `main` is type-checked, unit-tested, built, and tested in a
 browser against that build, on four machines that share the tests between them.
-The plugin is built and tested inside the real Obsidian. Only if all of that
+The plugin is built and tested inside the real Obsidian, and built once more on a
+machine with Windows, where names of files work differently. Only if all of that
 passes are the web files published. A last check then opens the published address
 in a real browser, makes sure it serves the commit that was just tested, and
 reopens the app with the network switched off. The address is whatever GitHub
@@ -203,8 +204,8 @@ numbers it is a released version, and with something, as in `1.3.0-dev`, it is n
 Press "Songs", then "Add a song". The page asks one thing, "Which song?", and
 looks in your own songs first and then in a list of 3,616 pieces that are free
 to have. The list is part of the app, so it answers while you type. For the
-first three that fit it fetches the notes, shows the first bars, plays them, and
-says in a sentence what would be hard about them. One press adds a piece. If it
+first three that fit it fetches the notes, shows the first bars, plays the piece, and
+says in a sentence what would be hard about it. One press adds a piece. If it
 is far too hard for now it is kept as a goal for later, which sessions leave
 alone until you choose it. Under them stand the hits whose chords the app knows
 (see "Hits to play along with").
@@ -246,6 +247,31 @@ bars you did not touch stays learned. A part whose notes are other ones now
 starts fresh, and when the old notes come back, so does its history. What is not
 finished is kept as it goes, and offered again when you return.
 
+### What a song sounds like
+
+The app plays its notes on a grand piano: a Yamaha C5 that Alexander Holm recorded, every
+third key of it. The keys in between are the nearest recorded one, run a little faster or
+slower. On 22 keys from one end to the other what comes out of the loudspeakers was
+measured, and none was more than six hundredths of a semitone out of tune
+(`e2e/piano.spec.ts`).
+
+"Hear it" and "Play it" play all that is on the page and not only its tune: the other
+hand, the piano under a singer, every instrument. Where a page has a tune and chord
+letters and nothing else, the app plays the chords with it as a pianist would who has only
+that page. And it plays as somebody plays, not as a machine does:
+
+- the tune stands in front, and of many keys at once each is struck more softly;
+- the pedal lets a harmony ring, and is changed with the bass, before two neighbours would
+  ring together, and where the page has a silence;
+- strokes come up to six thousandths of a second too early or too late;
+- the end slows down as a runner does who is about to stop. That both follow the same curve
+  was found by [Friberg and Sundberg](https://doi.org/10.1121/1.426687).
+
+What it cannot do is play a piece as a pianist understands it. Loud and soft are not read
+from the page yet, nor is a tempo that changes on the way. Under "Settings", "What the notes
+sound like", there are plainer sounds as well, and lessons in which the tone itself is the
+subject use their own.
+
 ### Where the free pieces come from
 
 | Library                                                 | Pieces                                       | What allows it                                            |
@@ -254,16 +280,21 @@ finished is kept as it goes, and offered again when you return.
 | [Mutopia](https://www.mutopiaproject.org)               | 1,993 pieces, mostly for keyboard and guitar | each has its own licence, shown beside it                 |
 | [OpenEWLD](https://github.com/00sapo/OpenEWLD)          | 161 songs with chord letters                 | everybody who wrote them died more than seventy years ago |
 
-Only the names of the pieces are in this repository. The notes stay where they
-are until somebody asks for one. OpenEWLD holds 502 songs and calls all of them
+Of the first and the third library only the names of the pieces are in this
+repository. Their notes stay where they are until somebody asks for one. Mutopia
+lets no other web page read its files. So 1,232 of its pieces, those that may be
+passed on by anyone, come with the app: `borrowed/mutopia` holds their notes, which
+`scripts/pieces.py` made with LilyPond from the library's own sources. They lie beside
+the web page and are fetched one at a time. OpenEWLD holds 502 songs and calls all of them
 free. We looked at who wrote each of them and left out the ones for which that
 is not certain: `scripts/libraries.mjs` makes the list and says why for each.
 
 **What the app asks of other sites, and when.** Looking up a piece in the list
 asks nobody. Showing the notes of a piece asks the site that has it:
-`raw.githubusercontent.com` for the first and the third library,
+`raw.githubusercontent.com` for the first and the third library, the page's own site for
+the pieces of Mutopia that come with it (the plugin fetches them from this repository), and
 `www.mutopiaproject.org` or one of its two copies (`www.ibiblio.org`,
-`sca.uwaterloo.ca`) for the second. When you press "Search", your words also go
+`sca.uwaterloo.ca`) for the others. When you press "Search", your words also go
 to [The Session](https://thesession.org), where folk tunes are, and to
 [IMSLP](https://imslp.org), which has pictures of printed pages. Tunes from The
 Session are under the Open Database License and carry a link to their page there.
@@ -550,9 +581,9 @@ that down.
   rhyme. Type the words with a hyphen inside a word wherever a new syllable begins, and they
   stand in the slots and under the notes. The app ships no lyrics. The one example has words
   that were written for it.
-- **You can hear it.** Each syllable is a short tone over the beat you put under it, slower or
-  faster, bar by bar, on the slots or as you tapped it. Or only the beat plays, for you to
-  rap over.
+- **You can hear it.** Each syllable is a tap over the beat you put under it, with the flat
+  hand where it is stressed or rhymes and else with a finger, slower or faster, bar by bar,
+  on the slots or as you tapped it. Or only the beat plays, for you to rap over.
 - **You can tap it back** from the page, slowly at first and faster once it holds.
 
 The taps themselves are kept, so a flow can be read anew: in three slots to a beat, as in a
@@ -821,11 +852,18 @@ The typefaces of the Folio looks come with the app, so no other site is asked
 for them: Cormorant Garamond, Playfair Display and DM Mono, each under the
 SIL Open Font License 1.1. Their licence texts are in `public/licences/`.
 
+The piano is the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
+by Alexander Holm, under the Creative Commons licence Attribution 3.0, cut and evened out for the
+app. The pieces in `borrowed/mutopia` were typed in by the people of the Mutopia Project. Everything
+of this kind has a folder of its own under `borrowed/`, with its licence and what was changed.
+
 Every build also writes `licences/third-party.txt`, which lists each package
 whose code ends up in the app with its version and the full text of its
 licence. The list is read from the finished bundle, so a package added later
 cannot be left out, and the build stops if a package is under a licence
 other than MIT, ISC, BSD, Apache 2.0 or 0BSD, or comes with no licence text.
+(Recordings and notes may also be under CC0 or a Creative Commons licence that asks only
+for the source to be named.)
 The app's About page links to all of these.
 
 ## What is deliberately not in this repository
@@ -833,6 +871,6 @@ The app's About page links to all of these.
 Songs from printed books, personal lists and practice data are private to
 whoever uses the app. They are loaded from files on the user's own device and
 are never committed here. The app itself ships only music that is in the
-public domain or was written for it, and of the free libraries only a list of
-what they have. Of the hits it has the chords, given away by the people who wrote
+public domain, was given away by the people who typed it in, or was written for it, and
+of the other free pieces only a list. Of the hits it has the chords, given away by the people who wrote
 them down, and neither the tunes nor the words. Chord sheets come from you alone.

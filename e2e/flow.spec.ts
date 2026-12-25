@@ -268,8 +268,8 @@ test('over the app’s own drums the beat is known, and what a device is known t
     expect(await slotsOf(page)).toEqual(verse);
     // The beat went on until the verse was over: two bars before it, an upbeat and four bars. One round
     // of it is four bars as it is counted, and that is slowly here: eight bars of the verse.
-    const { rounds, tones } = await sounded(page);
-    expect(tones).toEqual([]);
+    const { rounds, tones, taps: played } = await sounded(page);
+    expect([tones, played]).toEqual([[], []]);
     expect(rounds.map(({ seconds }) => seconds)).toEqual([16]);
     expect(rounds[0]!.until - rounds[0]!.at).toBeGreaterThan(12);
     expect(rounds[0]!.until - rounds[0]!.at).toBeLessThan(15);
@@ -535,25 +535,25 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   const hear = page.getByTestId('flow-hear');
   /** Long before it would have ended by itself. */
   const isStopped = () => expect(hear).toHaveAttribute('data-on', 'no', { timeout: 1500 });
-  const slotsOfTones = async () => {
-    const { tones, rounds } = await nextPiece(page);
-    return { tones, rounds, times: tones.map(({ at }) => at - rounds[0]!.at) };
+  const slotsOfTaps = async () => {
+    const { tones, taps, rounds } = await nextPiece(page);
+    // Nobody hears a tune that is not there.
+    expect(tones).toEqual([]);
+    return { taps, rounds, times: taps.map(({ at }) => at - rounds[0]!.at) };
   };
   await expect(slotNow(page)).resolves.toEqual([]);
 
   // As fast as it is: 88 beats a minute, four bars. The drums stop with it.
   await page.getByTestId('hear-flow').click();
   await expect(hear).toHaveAttribute('data-on', 'yes');
-  const all = await slotsOfTones();
+  const all = await slotsOfTaps();
   near(all.times, inTime(SHOWN, 88));
   expect(all.rounds).toHaveLength(1);
   near([all.rounds[0]!.seconds, all.rounds[0]!.until - all.rounds[0]!.at], [960 / 88, 960 / 88]);
   near([all.rounds[0]!.from], [0]);
-  // A stressed one is higher than one that is not, and rhymes are as high as one another.
-  expect(all.tones.map(({ midi }) => midi)).toEqual(
-    EXAMPLE.syllables.map(({ stress, rhyme }) =>
-      rhyme === 'A' ? 72 : rhyme === 'B' ? 76 : stress ? 67 : 60,
-    ),
+  // Stressed ones and rhymes come with the flat hand, the others with the tip of a finger.
+  expect(all.taps.map(({ isHand }) => isHand)).toEqual(
+    EXAMPLE.syllables.map(({ stress, rhyme }) => !!(stress || rhyme)),
   );
   // The light goes along, slot by slot.
   await expect.poll(async () => (await slotNow(page))[0] ?? -1).toBeGreaterThan(3);
@@ -569,7 +569,7 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   await page.getByTestId('part-2').click();
   await sounded(page);
   await page.getByTestId('hear-flow').click();
-  const slow = await slotsOfTones();
+  const slow = await slotsOfTaps();
   const last = SHOWN.filter((slot) => slot >= 32).map((slot) => slot - 32);
   near(slow.times, inTime(last, 66));
   // The beat has got as far in its round as it has when the whole flow is played.
@@ -589,7 +589,7 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   await sounded(page);
   await page.getByTestId('rap-it').click();
   const drums = await nextPiece(page);
-  expect(drums.tones).toEqual([]);
+  expect([drums.tones, drums.taps]).toEqual([[], []]);
   near([drums.rounds[0]!.until - drums.rounds[0]!.at], [(1 + 4 * 2) * (240 / 88)]);
   // The bar to get ready with is the one before: here the last of the round.
   near([drums.rounds[0]!.from], [3 * (240 / 88)]);
@@ -604,7 +604,7 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   const bare = await nextPiece(page);
   expect(bare.rounds).toEqual([]);
   near(
-    bare.tones.map(({ at }) => at - bare.tones[0]!.at),
+    bare.taps.map(({ at }) => at - bare.taps[0]!.at),
     inTime(SHOWN, 88),
   );
   // It was never tapped, so there is no hand to be heard in it. A change stops it.
@@ -632,7 +632,7 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   await expect(page.getByTestId('part-all')).toHaveCount(0);
   await sounded(page);
   await page.getByTestId('hear-flow').click();
-  near((await slotsOfTones()).times, inTime([0, 3, 6, 8, 14], 150));
+  near((await slotsOfTaps()).times, inTime([0, 3, 6, 8, 14], 150));
   await expect(hear).toHaveAttribute('data-on', 'yes');
   await expect(hear).toHaveAttribute('data-on', 'no', { timeout: 4000 });
   await page.getByTestId('hear-tapped').check();
@@ -641,7 +641,7 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   await sounded(page);
   await page.getByTestId('hear-flow').click();
   near(
-    (await slotsOfTones()).times,
+    (await slotsOfTaps()).times,
     inTime([0, 3, 6, 8, 14], 90).map((t, i) => t + offs[i]! / 1000 / 0.6),
   );
   await page.getByTestId('slot-3').click();
@@ -690,12 +690,13 @@ test('a flow is tapped back: slowly at first, faster once it holds, and the best
   await expect(says).toContainText('26 of 26');
   await expect(says).toHaveAttribute('data-holds', 'yes');
   // The drums came in on the first beat, after a bar of clicks, and stopped with the last bar.
-  const { rounds, tones, clicks } = await sounded(page);
+  const { rounds, tones, taps, clicks } = await sounded(page);
   expect(rounds).toHaveLength(1);
   near([rounds[0]!.until - rounds[0]!.at], [480 / 96]);
   expect(clicks).toHaveLength(4);
   near([rounds[0]!.at - clicks[0]!], [240 / 96]);
   // What is to be tapped is not played: only what says at the end that it went well.
+  expect(taps).toEqual([]);
   expect(tones.every(({ at }) => at >= rounds[0]!.until)).toBe(true);
 
   await page.getByTestId('go-faster').click();
@@ -750,10 +751,10 @@ test('before it is tapped back it can be heard, and a run can be broken off', as
   await sounded(page);
   await page.getByTestId('hear-run').click();
   await expect(tapPage(page)).toHaveAttribute('data-demo', 'yes');
-  const { tones, rounds } = await nextPiece(page);
+  const { taps, rounds } = await nextPiece(page);
   const last = SHOWN.filter((slot) => slot >= 32).map((slot) => slot - 32);
   near(
-    tones.map(({ at }) => at - rounds[0]!.at),
+    taps.map(({ at }) => at - rounds[0]!.at),
     inTime(last, 88),
   );
   // The note that sounds is marked, and later on another one.

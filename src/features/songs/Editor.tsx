@@ -6,7 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { listenToKeys, showWhole } from '../../app/host';
 import { whenLeaving } from '../../app/vault';
-import { playNote, type Sequence } from '../../audio/engine';
+import { playNote } from '../../audio/engine';
 import { readAbc, writeSheet } from '../../engine/score/abc';
 import type { Place } from '../../engine/score/edit';
 import {
@@ -52,7 +52,7 @@ import { Finish } from './Finish';
 import { Head } from './Head';
 import { Icon } from './icons';
 import { barsShown, isAtFullEnd, windowFor } from './page';
-import { playPage } from './player';
+import { playPage, type Playing } from './player';
 import { shapeName } from './shapes';
 import { SheetView } from './SheetView';
 import {
@@ -192,7 +192,7 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
   const [playing, setPlaying] = useState<Place | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFinishing, setFinishing] = useState(false);
-  const player = useRef<Sequence | null>(null);
+  const player = useRef<Playing | null>(null);
 
   const put = (next: History) => {
     live.current = next;

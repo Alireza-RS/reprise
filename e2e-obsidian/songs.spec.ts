@@ -2,6 +2,7 @@
 // web page has, links that belong in the browser, files, and the editor in a
 // tab beside notes that have keys of their own.
 
+import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { storedDocs } from '../e2e/helpers';
 import { EASY, isFolk, isPrinted, mxl, plenty } from '../e2e/web';
@@ -24,7 +25,11 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   obsidian,
 }) => {
   const { page, web } = obsidian;
-  web.answer = plenty;
+  // The pieces that come with the web page are fetched from where the code of the app is kept.
+  web.answer = (url) => {
+    const slice = /borrowed\/mutopia\/(\d\d\.bin)$/.exec(url);
+    return slice ? new Uint8Array(readFileSync(`borrowed/mutopia/${slice[1]}`)) : plenty(url);
+  };
   await obsidian.openApp();
   await page.getByTestId('link-songs').click();
   await page.getByTestId('add-song').click();
@@ -38,18 +43,32 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   const first = page.getByTestId('free-pieces').locator('.find').first();
   await expect(first).toContainText('C. Debussy');
   await expect(first.locator('.abcjs-note').first()).toBeVisible();
-  await expect(first.getByTestId('find-about')).toContainText('G major, 3/4, 8 bars');
-  expect(web.asked.length).toBeGreaterThan(0);
+  await expect(first.getByTestId('find-about')).toContainText('D♭ major, 9/8, 72 bars');
   expect(web.asked.filter((url) => isFolk(url) || isPrinted(url))).toEqual([]);
   expect(web.asked).toContainEqual(
-    expect.stringMatching(/^https:\/\/www\.mutopiaproject\.org\/ftp\/\S+\.mid$/),
+    expect.stringMatching(
+      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/borrowed\/mutopia\/18\.bin$/,
+    ),
   );
+  expect(web.asked.filter((url) => /mutopiaproject\S+clair/i.test(url))).toEqual([]);
+  // It is a piano that plays it.
+  await first.getByTestId('find-hear').click();
+  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await first.getByTestId('find-hear').click();
   await first.getByTestId('find-add').click();
   await expect(first.getByTestId('added')).toBeVisible();
   await expect.poll(() => songsIn(obsidian).map((song) => song.title)).toHaveLength(1);
   const [kept] = songsIn(obsidian);
   expect(kept!.terms!.library).toBe('Mutopia');
-  expect(pitches(kept!.abc)).toEqual(pitches(EASY));
+  expect(pitches(kept!.abc).length).toBeGreaterThan(1300);
+
+  // One whose licence asks for more is not among them. Its library gives it to the plugin, though not to a web page.
+  await where.fill('minute waltz');
+  await expect(first.getByTestId('look')).toContainText('Minute Waltz');
+  await expect(first.getByTestId('find-about')).toContainText('G major, 3/4, 8 bars');
+  expect(web.asked).toContainEqual(
+    expect.stringMatching(/^https:\/\/www\.mutopiaproject\.org\/ftp\/\S+\.mid$/),
+  );
 
   // Search asks the other two as well.
   await where.fill('pretend reel qqq');

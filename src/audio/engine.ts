@@ -1,9 +1,12 @@
-// Sound out: one audio context, a small synthesiser and a click.
-// Nothing here is a recording; every sound is made from oscillators.
+// Sound out: one audio context, a piano (see piano.ts), a small synthesiser and a
+// click. Notes are the piano's. What is made from oscillators here is for lessons
+// in which a tone itself is the subject, for singers, and for as long as the piano
+// is not there yet.
 
 import { hzToMidi, midiToHz } from '../engine/music/pitch';
 import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
 import { vowelLevels } from '../engine/voice/vowels';
+import { strikePiano } from './piano';
 
 let context: AudioContext | null = null;
 /** Everything the app sounds passes through here: it is turned down for a moment when a tune is stopped. */
@@ -195,6 +198,14 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   const dur = options.dur ?? 0.6;
   const peak = options.gain ?? 0.28;
   const voice = options.voice ?? chosen.voice;
+  if (voice === 'keys' && !options.glideTo) {
+    const target = options.target ?? output();
+    const until = strikePiano(ctx, hz, { when, dur, gain: peak, target });
+    if (until !== null) {
+      noteOwnSound(hz, when, until, options.target);
+      return when + dur;
+    }
+  }
   const env = ctx.createGain();
   env.gain.setValueAtTime(0.0001, when);
   env.gain.exponentialRampToValueAtTime(peak, when + 0.008);

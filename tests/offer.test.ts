@@ -3,8 +3,9 @@ import { namesOf, type FileSong } from '../src/engine/files/filesong';
 import { readSongFile } from '../src/engine/files/read';
 import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { emptySheet, type Sheet, type SheetBar } from '../src/engine/score/sheet';
+import { spelledToMidi } from '../src/engine/music/notes';
 import { demandsOf, saysOf } from '../src/engine/songs/demands';
-import { pageOf, readyToAdd, tasteOf, usualPick } from '../src/engine/songs/offer';
+import { pageOf, readyToAdd, tasteOf, usualPick, wholeOf } from '../src/engine/songs/offer';
 import { midiOf } from './helpers/midi';
 import { musicXmlOf } from './helpers/musicxml';
 
@@ -152,18 +153,29 @@ describe('what is taken of a file', () => {
     expect(pageOf(silent, usualPick(silent)).bars).toHaveLength(2);
   });
 
-  it('shows a few bars from where the tune begins, and lets twice as many be heard', () => {
-    const page = readAbc(LIED);
-    const { seen, heard } = tasteOf(page, 2);
-    expect(body(seen)).toBe('F2 G2 A2 B2 | c8 |]\nw: la lo sa mi | ru');
-    expect(heard.bars).toHaveLength(3);
-    expect(heard.voices).toHaveLength(4);
+  it('shows a few bars from where the tune begins', () => {
+    expect(body(tasteOf(readAbc(LIED), 2))).toBe('F2 G2 A2 B2 | c8 |]\nw: la lo sa mi | ru');
     // No more than that where the tune begins at once.
-    expect(tasteOf(sheetOf('C D E F | G4 | A4 | G4 | F4 |]'), 2).seen.bars).toHaveLength(2);
+    expect(tasteOf(sheetOf('C D E F | G4 | A4 | G4 | F4 |]'), 2).bars).toHaveLength(2);
     // Notes before the first full bar come on top.
     const pickup = sheetOf('G | C D E F | G4 | A4 | G4 | F4 |]');
-    expect(tasteOf(pickup, 2).seen.bars).toHaveLength(3);
-    expect(tasteOf(pickup, 2).heard.bars).toHaveLength(5);
+    expect(tasteOf(pickup, 2).bars).toHaveLength(3);
+  });
+
+  it('gives the ear everything that is in the file, from its first bar on, the tune in front', async () => {
+    const song = await songIn(bytes(LIED));
+    const { sheet } = song;
+    const usual = wholeOf(song);
+    expect(usual.bars).toHaveLength(sheet.bars.length);
+    expect(usual.voices).toHaveLength(sheet.voices.length);
+    const notes = (one: Sheet, v: number) =>
+      one.bars.flatMap((bar) => bar.voices[v]!.flatMap((e) => e.pitches.map(spelledToMidi)));
+    expect(notes(usual, 0)).toEqual(notes(sheet, song.tune));
+    // Another voice may be the tune: then that one is in front, and still nothing is lost.
+    const other = wholeOf(song, 1);
+    expect(notes(other, 0)).toEqual(notes(sheet, 1));
+    const all = (one: Sheet) => one.voices.flatMap((_, v) => notes(one, v)).sort();
+    expect(all(other)).toEqual(all(sheet));
   });
 
   it('is told apart from what could not be written down', async () => {

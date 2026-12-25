@@ -7,6 +7,8 @@ import { readWalk, type Walk } from './walks';
 
 /** A piece of music that can be had for nothing. */
 export interface Piece {
+  /** The number it has in its library, where it has one. */
+  id?: string;
   title: string;
   /** Who wrote it. */
   by: string;
@@ -72,6 +74,7 @@ const MUTOPIA = [
 /** Reads the list. Every library begins with a line that names it and the state it was in. */
 export function readCatalogue(text: string): Piece[] {
   const out: Piece[] = [];
+  const numbers = new Set<string>();
   let library = '';
   let commit = '';
   for (const line of text.split('\n')) {
@@ -118,7 +121,11 @@ export function readCatalogue(text: string): Piece[] {
     } else if (library === 'mutopia') {
       const [id = '', licence = '', opus = '', instrument = '', typist = '', pickup = ''] = more;
       const name = place.split('/').at(-1)!;
+      // Now and then two pieces have one number. scripts/pieces.py does the same.
+      const own = numbers.has(id) ? `${id}b` : id;
+      numbers.add(own);
       out.push({
+        id: own,
         title,
         by,
         detail: [opus, instrument].filter(Boolean).join('. '),

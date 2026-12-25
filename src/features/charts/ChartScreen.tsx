@@ -26,7 +26,7 @@ import { isOwn, useSheet, type Kept } from './own';
 import { LineEditor, PutRight } from './PutRight';
 import { useRunner, type Round, type Runner } from './running';
 import { SongMap } from './SongMap';
-import { useWords, WordsPart } from './Words';
+import { useWords, WordsPart } from './SongWords';
 import { chordText, JOBS, meterWords, partName } from './words';
 
 /** Its address: which song, so many half steps from the record, and "plain" for plain chords. */

@@ -19,6 +19,7 @@ import {
   withLog,
   type StoredEvent,
 } from './helpers';
+import { installEar, sounded } from './ear';
 import { audioNow, installRoom, recordedSound, recordStart, roomPlay } from './room';
 
 /** The notes of a page as text: which key, and for how many quarter notes. */
@@ -1135,6 +1136,7 @@ test('a long page is shown a few lines at a time, goes to a bar that does not ad
   page,
 }) => {
   await installRoom(page);
+  await installEar(page);
   // Forty bars, each on its own note of a scale up and down. One of them is a beat short.
   const scale = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'c', 'B', 'A', 'G', 'F', 'E', 'D'];
   const bars = Array.from({ length: 40 }, (_, i) => {
@@ -1167,6 +1169,7 @@ test('a long page is shown a few lines at a time, goes to a bar that does not ad
   // It plays from the picked note on to the end, and the page goes along with it.
   await page.getByTestId('uneven').getByRole('button', { name: '31', exact: true }).click();
   await recordStart(page);
+  await sounded(page);
   await page.getByTestId('hear').click();
   const lit = await page.evaluate(
     () =>
@@ -1191,6 +1194,14 @@ test('a long page is shown a few lines at a time, goes to a bar that does not ad
   expect(lit).toEqual(Array.from({ length: 10 }, (_, i) => [`${31 + i}.0`, `${31 + i}.1`]).flat());
   await expect(page.getByTestId('bars-shown')).toHaveText('Bars 29 to 40 of 40');
   expect((await recordedSound(page)).peak).toBeGreaterThan(0.01);
+  // Whoever writes wants to hear what stands there: in time to the last note, and none that rings into the next.
+  const { tones } = await sounded(page);
+  expect(tones).toHaveLength(20);
+  for (const [i, { at, dur }] of tones.entries()) {
+    const next = tones[i + 1];
+    if (next && i > 1) expect(Math.abs(next.at - at - 0.6)).toBeLessThan(0.014);
+    if (next) expect(at + dur).toBeLessThan(next.at + 0.7);
+  }
 });
 
 test.describe('changing notes with a finger', () => {

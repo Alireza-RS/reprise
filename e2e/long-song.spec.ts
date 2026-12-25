@@ -4,14 +4,14 @@
 
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { performAllNotes } from '../src/engine/score/score';
+import { chordAt, performAllNotes, ticksToSeconds } from '../src/engine/score/score';
 import { Catalog } from '../src/engine/skills/catalog';
 import type { AttemptData } from '../src/engine/skills/types';
 import { sectionsOf, stepsOf } from '../src/engine/songs/glance';
 import { inSections, loadSong, type SongRecord } from '../src/engine/songs/library';
 import type { TakeNotes } from '../src/features/voice/takes';
 import { longSong, shaped } from '../tests/helpers/long';
-import { installEar, nextPiece } from './ear';
+import { apart, installEar, nextPiece } from './ear';
 import {
   HandLog,
   installClock,
@@ -148,10 +148,26 @@ test.describe('a song of six minutes', () => {
     await page.getByTestId('hear-section').click();
     const heard = await nextPiece(page);
     const all = performAllNotes(song.score, 0).filter(({ note }) => note.bar >= fromBar);
-    expect(heard.tones.length).toBeGreaterThan(20);
-    expect(heard.tones.map((t) => Math.round(t.midi)).slice(0, 20)).toEqual(
-      all.slice(0, 20).map(({ note }) => note.midi),
+    const first = all.slice(0, 20);
+    const { tune, under } = apart(
+      heard.tones,
+      first.map(({ note }) => note.midi),
     );
+    expect(tune).toHaveLength(20);
+    // Each comes when it should, as exactly as a hand is.
+    for (const [i, { at }] of tune.entries()) {
+      const due = ticksToSeconds(song.score, first[i]!.startTick - first[0]!.startTick);
+      expect(Math.abs(at - tune[0]!.at - due)).toBeLessThan(0.013);
+    }
+    // And with it the chords whose letters stand above it.
+    const until = tune.at(-1)!.at;
+    const during = under.filter(({ at }) => at < until);
+    expect(during.length).toBeGreaterThan(20);
+    for (const { at, midi } of during) {
+      const ticks = (at - tune[0]!.at + 0.02) / ticksToSeconds(song.score, 1);
+      const chord = chordAt(song.score, all[0]!.note.startTick + ticks)!.chord;
+      expect(chord.pitchClasses).toContain(Math.round(midi) % 12);
+    }
     // A line runs through the picture while it sounds, and is gone when it is stopped.
     const line = page.locator('.song-tile .its-now');
     await expect(line).toHaveCount(1);

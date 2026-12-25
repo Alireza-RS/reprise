@@ -9,7 +9,7 @@ import { parseScore, performVoice, type Score } from '../src/engine/score/score'
 import { meterTicks } from '../src/engine/score/sheet';
 import { longSong } from '../tests/helpers/long';
 import { BOOK, hit } from './band';
-import { installEar, sounded, type Sounded } from './ear';
+import { apart, installEar, sounded, type Sounded } from './ear';
 import { choose, hz, offTheSide, perform, storedDocs, wear } from './helpers';
 import { facts, fileOf, openFile, openPlayed, played, recording } from './recordings';
 import { wavOf } from './records';
@@ -206,12 +206,20 @@ test.describe('what is heard', () => {
         .filter(({ startTick }) => startTick >= from * bar && startTick < to * bar)
         .map(({ note }) => note.midi);
     const [hear, listen] = [page.getByTestId('hear-page'), page.getByTestId('take-play')];
-    const tones = async () =>
-      (await sounded(page)).tones.filter(({ dur }) => dur > 0).map(({ midi }) => midi);
-    await tones();
+    /** The tune is heard from its first note to its last, and with it a low note at the beginning and in the middle of each bar, and chords. */
+    const heardAre = async (from: number, to: number) => {
+      const { tones } = await sounded(page);
+      const { tune, under } = apart(tones, written(from, to));
+      expect(tune).toHaveLength(written(from, to).length);
+      expect(under.filter(({ midi }) => midi < 47.5)).toHaveLength(2 * (to - from));
+      expect(Math.max(...under.map(({ midi }) => midi))).toBeLessThan(70);
+      // Nothing comes after the last bar.
+      expect(under.at(-1)!.at).toBeLessThan(tune.at(-1)!.at + 4);
+    };
+    await sounded(page);
     await hear.click();
     await expect(hear).toHaveText('Stop');
-    expect(await tones()).toEqual(written(0, 8));
+    await heardAre(0, 8);
     // The recording and the page are not heard at the same time, whichever comes first.
     await listen.click();
     await expect(hear).toHaveText(/^Hear these bars/);
@@ -224,10 +232,10 @@ test.describe('what is heard', () => {
 
     await page.getByTestId('strip').press('End');
     await expect(page.getByTestId('page-card')).toHaveAttribute('data-from', '8');
-    await tones();
+    await sounded(page);
     await hear.click();
     await expect(hear).toHaveText('Stop');
-    expect(await tones()).toEqual(written(8, 16));
+    await heardAre(8, 16);
   });
 
   test('each of the three can be switched on and off while it plays', async ({ page }) => {

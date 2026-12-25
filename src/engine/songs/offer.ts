@@ -32,6 +32,14 @@ export const pageOf = (song: FileSong, { title, composer, tune, others }: Picked
   composer: composer.trim(),
 });
 
+/** Everything that is in the file, for the ear: the tune first, and nothing left out. */
+export const wholeOf = (song: FileSong, tune = song.tune): Sheet =>
+  songOf(
+    song,
+    tune,
+    song.sheet.voices.map((_, v) => v).filter((v) => v !== tune),
+  );
+
 /**
  * Leaves out the bars at both ends in which nothing that was taken sounds. A
  * singer waits there for the piano: without the piano there is nothing to wait
@@ -56,18 +64,15 @@ function withoutWaiting(sheet: Sheet): Sheet {
   return { ...cut, bars };
 }
 
-/** A few bars from where the tune begins: to be seen, the tune alone, and to be heard, twice as many with all that goes with it. */
-export function tasteOf(page: Sheet, bars: number): { seen: Sheet; heard: Sheet } {
+/** The tune alone, a few bars from where it begins, to be seen in a list. */
+export function tasteOf(page: Sheet, bars: number): Sheet {
   const from = Math.max(
     0,
     page.bars.findIndex((bar) => bar.voices[0]!.some((e) => e.pitches.length > 0)),
   );
   // Notes before the first full bar are not counted.
   const more = from === 0 && hasPickup(page) ? 1 : 0;
-  return {
-    seen: someBars(onlyVoices(page, [0]), from, from + bars + more - 1),
-    heard: someBars(page, from, from + 2 * bars + more - 1),
-  };
+  return someBars(onlyVoices(page, [0]), from, from + bars + more - 1);
 }
 
 export interface Ready {

@@ -24,7 +24,7 @@ import { Speeds, SPEEDS } from './Hear';
 import { useFlow } from './keep';
 import { AT_ONCE, partAt, partName, Parts, partsOf, type Part } from './Parts';
 import { nameOf } from './SheetPage';
-import { layOut } from './sound';
+import { layOut, tapped } from './sound';
 
 /** This share of the syllables in time, and the next speed is worth a try. */
 const HOLDS = 0.9;
@@ -77,14 +77,14 @@ function TapBack(props: { id: string; flow: Flow; bar: number; change: (next: Fl
   const asked = useRef(0);
   // The beat is worked out as soon as the speed is known, so that it is there when it is wanted.
   useEffect(() => void fetchBeat(under), [bpm]);
-  const tones = useRef<Sequence | null>(null);
+  const taps = useRef<Sequence | null>(null);
   const main = useRef<HTMLButtonElement>(null);
   const fold = useRef<HTMLDetailsElement>(null);
 
   const quiet = () => {
     asked.current += 1;
     beating.current?.stop();
-    tones.current?.stop();
+    taps.current?.stop();
   };
   const onDone = (done: RunOutcome) => {
     setOutcome(done);
@@ -133,10 +133,7 @@ function TapBack(props: { id: string; flow: Flow; bar: number; change: (next: Fl
           countIn: 0,
           times: 1,
         });
-        tones.current = playSequence(
-          syllables.map(({ at, dur, midi, gain }) => ({ at, dur, midi, how: { gain } })),
-          { startAt: origin, voice: 'hum' },
-        );
+        taps.current = playSequence(tapped(syllables), { startAt: origin });
       },
     });
   };

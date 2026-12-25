@@ -9,7 +9,7 @@ import { brand } from './facts.ts';
 const ALLOWED_LICENCES = ['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', '0BSD'];
 
 /** And licences under which recordings and the like may come with it. */
-const ALLOWED_FOR_SOUNDS = ['CC0-1.0', 'CC-BY-4.0'];
+const ALLOWED_FOR_SOUNDS = ['CC0-1.0', 'CC-BY-3.0', 'CC-BY-4.0'];
 
 /** What is not a package has a folder of its own here, with a package.json and a licence text like one. */
 const BORROWED = '/borrowed/';

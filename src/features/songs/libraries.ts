@@ -2,7 +2,7 @@
 // app, and at two sites that are asked while the learner waits. What a piece
 // needs to be added is fetched from its library when it is wanted.
 
-import { askFor, NoAnswer } from '../../app/host';
+import { askFor, HOST, NoAnswer } from '../../app/host';
 import { FileTrouble, type FileSong } from '../../engine/files/filesong';
 import { readSongFile } from '../../engine/files/read';
 import { decodeText } from '../../engine/files/xml';
@@ -17,6 +17,14 @@ import {
   type Searched,
 } from '../../engine/songs/pieces';
 
+import { fetchPacked, isPacked } from './pack';
+
+/**
+ * Mutopia gives its files to a browser and to the plugin, but not to another web page. So there
+ * a piece that comes with the app stands before one that fits as well and could not be heard.
+ */
+const isSilent = (piece: Piece) => HOST === 'web' && !!piece.id && !isPacked(piece.id);
+
 let catalogue: Promise<Searched<Piece>[]> | null = null;
 
 /** The free pieces the app knows by heart. They are unpacked when the first search is made. */
@@ -24,7 +32,9 @@ function known(): Promise<Searched<Piece>[]> {
   catalogue ??= import('../../content/catalogue.txt?packed').then(async ({ default: packed }) => {
     const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
     const text = new TextDecoder().decode(await inflate(bytes, 'deflate-raw', 'catalogue'));
-    return readCatalogue(text).map(searchedPiece);
+    return readCatalogue(text).map((piece) =>
+      searchedPiece(isSilent(piece) ? { ...piece, worth: piece.worth - 1 } : piece),
+    );
   });
   // (A web page fetches it from its own site, which can fail. Then the next search tries again.)
   catalogue.catch(() => (catalogue = null));
@@ -59,7 +69,8 @@ export function fetchPiece(piece: Piece): Promise<FileSong[]> {
 }
 
 async function take(piece: Piece): Promise<FileSong[]> {
-  const data = await fetchFrom(piece.sites);
+  const own = isPacked(piece.id) ? await fetchPacked(piece.id) : null;
+  const data = own ?? (await fetchFrom(piece.sites));
   const hints = piece.pickup === undefined ? {} : { pickup: piece.pickup };
   const contents = await readSongFile(data, '', hints);
   if (contents.kind !== 'songs') throw new FileTrouble('This library sent something else.');

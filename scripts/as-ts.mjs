@@ -5,7 +5,11 @@
 import { registerHooks } from 'node:module';
 import { basename } from 'node:path';
 
+/** Whether a file of the app is named, by a file of the app, without its ending. */
+const isBare = (name, by) =>
+  name.startsWith('.') && !basename(name).includes('.') && !by?.includes('/node_modules/');
+
 registerHooks({
   resolve: (name, context, next) =>
-    next(name.startsWith('.') && !basename(name).includes('.') ? `${name}.ts` : name, context),
+    next(isBare(name, context.parentURL) ? `${name}.ts` : name, context),
 });

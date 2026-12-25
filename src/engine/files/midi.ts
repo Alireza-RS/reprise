@@ -345,7 +345,8 @@ function titleIn(file: MidiFile): string {
 }
 
 function tempoOf(file: MidiFile, meter: Meter): { tempo?: number } {
-  const first = file.tempos[0]?.perMinute;
+  // Of several at the same moment the last one holds.
+  const first = file.tempos.findLast(({ at }) => at === file.tempos[0]!.at)?.perMinute;
   return first ? { tempo: Math.round((first * QUARTER * 10) / beatTicksFor(meter)) / 10 } : {};
 }
 

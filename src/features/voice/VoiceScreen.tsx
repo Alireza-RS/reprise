@@ -19,7 +19,7 @@ import { VoiceGraph } from './Graph';
 import { useHearing } from './hearing';
 import { MicGate, rangeOf, RangeStrip } from './parts';
 import { RangeFinder } from './RangeFinder';
-import { ThenAndNow, usePairs } from './Takes';
+import { ThenAndNow, usePairs } from './TakeList';
 import { Unhurt } from './Unhurt';
 import { offWords, rangeWords } from './words';
 
