@@ -2,6 +2,7 @@
 // own screens and drills when it is loaded.
 import './about';
 import './ear';
+import './flow';
 import './listening';
 import './songs';
 import './taste';

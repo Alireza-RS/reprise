@@ -48,7 +48,7 @@ const isSamePage = (a: Route, b: Route) =>
   (atHome(a) && atHome(b)) || (a.name === b.name && OPENS_OVER.includes(a.name));
 
 /** Screens that are over once they have been left. Going back does not lead into them. */
-const LEFT_BEHIND: readonly string[] = ['session'];
+const LEFT_BEHIND: readonly string[] = ['session', 'flow/record', 'flow/drums'];
 
 /** Where a song is added or changed. Once that is done and leads to the song, going back does not lead into them. */
 const UNTIL_DONE: readonly string[] = ['add', 'write', 'draft', 'edit'];
@@ -76,7 +76,8 @@ export function trailTo(next: string, here: string, before: readonly string[]): 
   const { name } = parse(here);
   // One search after another is one page, whatever was looked for.
   if (name === 'add' && parse(next).name === 'add') return before;
-  let way = LEFT_BEHIND.includes(name) ? before : [...before, here];
+  const isOver = LEFT_BEHIND.some((page) => here === page || here.startsWith(`${page}/`));
+  let way = isOver ? before : [...before, here];
   if (UNTIL_DONE.includes(name) && parse(next).name === 'song')
     way = way.slice(0, way.findLastIndex((page) => !UNTIL_DONE.includes(parse(page).name)) + 1);
   // After a session, at the page it was begun from: one step back is what lay before that page.

@@ -187,12 +187,15 @@ describe('the app’s stylesheet, fitted to a tab', () => {
   });
 
   it('leaves no measure of the page behind in the real stylesheets', () => {
-    const sheets = ['base', 'board', 'songs', 'voice', 'skills', 'taste', 'ear'].map((name) =>
-      read(`../src/styles/${name}.css`),
+    const sheets = ['base', 'board', 'songs', 'voice', 'skills', 'taste', 'ear', 'flow'].map(
+      (name) => read(`../src/styles/${name}.css`),
     );
     const css = fitToBox(sheets.join('\n')).replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toContain('calc(');
     expect(css.match(/[\d.]+(rem|d?vh|d?vw|vmin|vmax)\b/g)).toBeNull();
+    // What a rule asks of the room around it is a plain size: with a name in it, it would never hold.
+    expect(css).toContain('@container');
+    expect(css.match(/@(container|media)[^{]*var\(/g)).toBeNull();
     // Rules for the page itself would find nothing to act on inside the box.
     expect(css.match(/(^|[\s,}])(html|body|:root)\b[^{}]*\{/g)).toBeNull();
   });

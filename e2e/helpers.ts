@@ -595,8 +595,12 @@ export function leftHand(chord: Parameters<typeof chordVoicing>[0], split: numbe
 export interface TimedAction {
   /** Milliseconds after the moment the element names in its `data-start` (a time on the page's clock). */
   at: number;
-  /** tap: the tap button. key: an on-screen piano key. space: the space bar. midi: a message from the pretend keyboard. */
-  kind: 'tap' | 'key' | 'space' | 'midi';
+  /** tap: the tap button. key: an on-screen piano key. space: the space bar. press: another key of the computer's keyboard. midi: a message from the pretend keyboard. */
+  kind: 'tap' | 'key' | 'space' | 'press' | 'midi';
+  /** For tap: its name, where it is not the only pad. */
+  pad?: string;
+  /** For press: which key. */
+  press?: string;
   /** For key: which key. */
   midi?: number;
   /** For midi: the bytes. */
@@ -653,12 +657,13 @@ export function perform(page: Page, rootTestId: string, actions: TimedAction[]):
               }
               // Like a real press, each carries the window it was made in.
               const how = { bubbles: true, cancelable: true, view: window };
-              if (action.kind === 'space') {
-                window.dispatchEvent(new KeyboardEvent('keydown', { ...how, key: ' ' }));
+              if (action.kind === 'space' || action.kind === 'press') {
+                const key = action.press ?? ' ';
+                window.dispatchEvent(new KeyboardEvent('keydown', { ...how, key }));
               } else {
                 const target = around.querySelector(
                   action.kind === 'tap'
-                    ? '[data-testid="tap-pad"]'
+                    ? `[data-testid="${action.pad ?? 'tap-pad'}"]`
                     : `[data-testid="key-${action.midi}"]`,
                 );
                 if (!target)

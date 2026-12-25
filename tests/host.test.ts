@@ -358,7 +358,12 @@ describe('the address inside another program', () => {
 
   it('always ends at the page the learner came from, and never at the page itself or a session that is over', async () => {
     const { trailTo } = await import('../src/app/router');
-    const pages = ['', 'session', 'songs', 'song/a', 'song/b', 'why', 'why/beat', 'stuck', 'time'];
+    const pages = [
+      ...['', 'session', 'songs', 'song/a', 'song/b', 'why', 'why/beat', 'stuck', 'time'],
+      ...['flow', 'flow/record', 'flow/drums', 'flow/on/x', 'flow/on/x/tap'],
+    ];
+    /** What is over once it has been left. */
+    const over = ['session', 'flow/record', 'flow/drums'];
     let seed = 7;
     const roll = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     let [here, trail]: [string, readonly string[]] = ['', []];
@@ -367,12 +372,12 @@ describe('the address inside another program', () => {
       if (next === here) continue;
       const before = trail;
       trail = trailTo(next, here, before);
-      expect(trail).not.toContain('session');
+      for (const page of over) expect(trail).not.toContain(page);
       expect(trail.at(-1)).not.toBe(next);
       expect(trail.lastIndexOf('')).toBeLessThanOrEqual(0);
       if (next === '') expect(trail).toEqual([]);
       else if (before.length < 49) expect(trail[0]).toBe('');
-      if (next !== '' && here !== 'session') expect(trail.at(-1)).toBe(here);
+      if (next !== '' && !over.includes(here)) expect(trail.at(-1)).toBe(here);
       here = next;
     }
     // Of a way that never comes home again, the last part is remembered.

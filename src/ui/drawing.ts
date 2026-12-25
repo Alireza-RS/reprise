@@ -15,6 +15,8 @@ export interface HowToDraw {
   transpose?: number;
   /** The page is being written: its lines are not to be set anew with every note. */
   isWritten?: boolean;
+  /** The lines of the text are the lines of the page. */
+  asItStands?: boolean;
 }
 
 /** A box on the page, in pixels from the top left corner of the element the music is drawn in. */
@@ -64,7 +66,7 @@ const SPACING_OF_MANY = 1.2;
 
 /** The text with its lines broken for the room there is, where the drawing library cannot be left to do that. */
 function fitted(abc: string, how: HowToDraw): ReturnType<ReturnType<typeof relining>> | null {
-  if (how.single || (wrapsWell(abc) && !how.isWritten)) return null;
+  if (how.single || how.asItStands || (wrapsWell(abc) && !how.isWritten)) return null;
   try {
     const set = relining(abc);
     // All bars on one line, to see how much room each of them needs.
@@ -98,7 +100,7 @@ export function draw(host: HTMLElement, abc: string, how: HowToDraw): Drawing {
       paddingright: 4,
       selectTypes: false,
       // Lines are refilled to the width at hand; the line breaks in the text are only a suggestion.
-      ...(how.single || own ? {} : { wrap: SPACING }),
+      ...(how.single || how.asItStands || own ? {} : { wrap: SPACING }),
       ...(how.transpose ? { visualTranspose: how.transpose } : {}),
     } as never) as unknown as Tune[];
   } catch {

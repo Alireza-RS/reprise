@@ -1,0 +1,283 @@
+// Tapping a flow back without the record: the bars as notes, a count-in, and
+// the drums. Slower first, and faster once it holds.
+
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { plural } from '../../app/format';
+import { useAwake, useBoxSize } from '../../app/hooks';
+import { href } from '../../app/router';
+import { now } from '../../app/state';
+import { startDrums, type Drums } from '../../audio/drums';
+import { feedbackSound, playSequence, type Sequence } from '../../audio/engine';
+import { someBars, type Flow } from '../../engine/flow/flow';
+import { flowAbc, perLine } from '../../engine/flow/written';
+import { parseScore } from '../../engine/score/score';
+import { passageTimeline, type Timeline } from '../../engine/time/timeline';
+import { Dock } from '../../ui/Dock';
+import { Notation } from '../../ui/Notation';
+import { PageTop } from '../../ui/PageTop';
+import { TapPad } from '../../ui/TapPad';
+import { BeatLights, RunReport, RunStatus } from '../time/parts';
+import { EMPTY_TIMELINE, useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
+import { Speeds, SPEEDS } from './Hear';
+import { useFlow } from './keep';
+import { partName, Parts, partsOf, type Part } from './Parts';
+import { nameOf } from './SheetPage';
+import { layOut } from './sound';
+
+/** This share of the syllables in time, and the next speed is worth a try. */
+const HOLDS = 0.9;
+
+/** When each syllable comes, and where it stands in the text that is drawn. */
+function timelineOf(abc: string, bpm: number): Timeline {
+  const score = parseScore(abc);
+  const bars = score.bars.map((bar) => bar.number);
+  return passageTimeline(score, Math.min(...bars), Math.max(...bars), bpm, { pitched: false });
+}
+
+export function TapBackPage({ id }: { id: string }) {
+  const { flow, change } = useFlow(id);
+  if (!flow || flow.syllables.length === 0)
+    return (
+      <main class="page" data-testid={flow === undefined ? 'loading' : 'no-flow'}>
+        <PageTop title="Tap it back" label="Rap flow" tone="slate" above={`flow/on/${id}`} />
+        {flow !== undefined && (
+          <p class="note-box">
+            There is nothing to tap here yet. <a href={href('flow')}>All your flows</a>
+          </p>
+        )}
+      </main>
+    );
+  return <TapBack id={id} flow={flow} change={change} />;
+}
+
+function TapBack(props: { id: string; flow: Flow; change: (next: Flow) => void }) {
+  const { id, flow, change } = props;
+  const parts = useMemo(() => partsOf(flow.bars), [flow.bars]);
+  const [part, setPart] = useState<Part | null>(parts.length > 1 ? parts[0]! : null);
+  const [percent, setPercent] = useState<number>(SPEEDS[0]);
+  const [outcome, setOutcome] = useState<RunOutcome | null>(null);
+  const shown = useMemo(() => (part ? someBars(flow, part.from, part.count) : flow), [flow, part]);
+  const bpm = (flow.bpm * percent) / 100;
+  const box = useRef<HTMLDivElement>(null);
+  const { width } = useBoxSize(box);
+  const bars = perLine(width, flow.words.trim() !== '');
+  const abc = useMemo(() => flowAbc(shown, bars), [shown, bars]);
+  const timeline = useMemo(
+    () => (shown.syllables.length > 0 ? timelineOf(abc, bpm) : null),
+    [abc, bpm],
+  );
+  const drums = useRef<Drums | null>(null);
+  const tones = useRef<Sequence | null>(null);
+  const main = useRef<HTMLButtonElement>(null);
+
+  const quiet = () => {
+    drums.current?.stop();
+    tones.current?.stop();
+  };
+  const onDone = (done: RunOutcome) => {
+    setOutcome(done);
+    const { hits, total } = done.judgement.match;
+    feedbackSound(done.judgement.correct);
+    if (part) return;
+    const best = flow.best;
+    // A faster go is better, and at the same speed one with more in time.
+    const isBetter =
+      hits.length >= HOLDS * total || !best
+        ? !best || percent > best.percent || (percent === best.percent && hits.length > best.hits)
+        : percent === best.percent && hits.length > best.hits;
+    if (isBetter)
+      change({ ...flow, best: { percent, hits: hits.length, of: total, at: now().getTime() } });
+  };
+  const run = useTimedRun({ accept: 'taps', onDone });
+  const current = useCurrentOnset(run, timeline ?? EMPTY_TIMELINE);
+  const isOn = run.phase === 'count' || run.phase === 'play';
+  useAwake(isOn);
+  useEffect(() => quiet, []);
+  useEffect(() => main.current?.focus({ preventScroll: true }), [run.phase === 'done']);
+
+  const start = (demo: boolean) => {
+    if (!timeline) return;
+    setOutcome(null);
+    run.reset();
+    void run.start(timeline, {
+      demo,
+      clickThrough: false,
+      sound: (origin) => {
+        const until = origin + timeline.lengthMs / 1000;
+        drums.current = startDrums({ bpm, cut: flow.cut, at: origin, until });
+        if (!demo) return;
+        const { syllables } = layOut(shown, {
+          percent,
+          drums: true,
+          syllables: true,
+          asTapped: false,
+          countIn: 0,
+          times: 1,
+        });
+        tones.current = playSequence(
+          syllables.map(({ at, dur, midi, gain }) => ({ at, dur, midi, how: { gain } })),
+          { startAt: origin, voice: 'hum' },
+        );
+      },
+    });
+  };
+  const stop = () => {
+    quiet();
+    run.stop();
+  };
+  const again = (next: { percent?: number; part?: Part | null }) => {
+    if (isOn) stop();
+    run.reset();
+    setOutcome(null);
+    if (next.percent !== undefined) setPercent(next.percent);
+    if (next.part !== undefined) setPart(next.part);
+  };
+
+  const match = outcome?.judgement.match;
+  const holds = !!match && match.hits.length >= HOLDS * match.total;
+  const faster = SPEEDS.find((speed) => speed > percent);
+  const next = part ? parts[parts.findIndex((one) => one.from === part.from) + 1] : undefined;
+  const marked =
+    isOn && timeline && current >= 0 ? [timeline.onsets[current]!.startChar] : undefined;
+  return (
+    <main
+      class="page"
+      data-testid="flow-tap"
+      data-phase={run.phase}
+      data-demo={run.demo ? 'yes' : 'no'}
+      data-bpm={bpm}
+      data-start={run.origin ? run.origin.perf.toFixed(1) : ''}
+      data-onsets={timeline?.onsets.map((one) => Math.round(one.ms)).join(' ') ?? ''}
+    >
+      <PageTop
+        title={nameOf(flow)}
+        label="Tap it back"
+        tone="slate"
+        above={`flow/on/${id}`}
+        brief
+      />
+      <Speeds
+        bpm={flow.bpm}
+        percent={percent}
+        disabled={isOn}
+        onPick={(speed) => again({ percent: speed })}
+      />
+      {parts.length > 1 && (
+        <Parts bars={flow.bars} part={part} disabled={isOn} onPick={(p) => again({ part: p })} />
+      )}
+      <div class="drill flow-tapping">
+        <div class="flow-notes" ref={box} data-testid="flow-notes" data-bars-a-line={bars}>
+          <Notation
+            abc={abc}
+            asItStands
+            {...(marked ? { current: marked } : {})}
+            follow={shown.bars / bars > 4}
+            label={`The rhythm of ${plural(shown.bars, 'bar')}, as notes`}
+          />
+        </div>
+        {!outcome && (
+          <Dock playing={isOn}>
+            {isOn ? (
+              <div class="row">
+                <BeatLights
+                  beatsPerBar={4}
+                  beat={run.beat}
+                  countIn={timeline!.countInBeats}
+                  phase={run.phase}
+                />
+                <RunStatus demo={run.demo} phase={run.phase} doing="Tap" />
+                <button type="button" class="quiet" onClick={stop} data-testid="tap-stop">
+                  Stop
+                </button>
+              </div>
+            ) : (
+              <div class="row">
+                <button
+                  type="button"
+                  class="primary big"
+                  ref={main}
+                  disabled={!timeline}
+                  onClick={() => start(false)}
+                  data-testid="start-run"
+                >
+                  Start
+                </button>
+                <button
+                  type="button"
+                  disabled={!timeline}
+                  onClick={() => start(true)}
+                  data-testid="hear-run"
+                >
+                  Hear it
+                </button>
+              </div>
+            )}
+            <TapPad disabled={!isOn || run.demo} />
+          </Dock>
+        )}
+        {!outcome && (
+          <p class="small muted">
+            {timeline
+              ? 'Clicks count you in, then the drums play. Tap every syllable: the space bar, F and J taking turns, the pad, or any key of your keyboard.'
+              : 'There is no syllable in these bars.'}
+          </p>
+        )}
+        {outcome && match && (
+          <>
+            <p class="flow-result" data-testid="flow-result" data-holds={holds ? 'yes' : 'no'}>
+              <strong>
+                {match.hits.length} of {match.total}
+              </strong>{' '}
+              syllables in time.{' '}
+              {holds
+                ? faster
+                  ? 'It holds. A little faster?'
+                  : next
+                    ? `It holds at full speed. On to ${partName(next).toLowerCase()}?`
+                    : part
+                      ? 'It holds at full speed. Now all of it?'
+                      : 'That is the whole flow, as fast as it goes.'
+                : 'Once more at this speed, or hear it first.'}
+            </p>
+            <RunReport timeline={outcome.timeline} judgement={outcome.judgement} />
+            <div class="row">
+              {holds && faster ? (
+                <button
+                  type="button"
+                  class="primary"
+                  ref={main}
+                  onClick={() => again({ percent: faster })}
+                  data-testid="go-faster"
+                >
+                  {Math.round((flow.bpm * faster) / 100)} beats a minute
+                </button>
+              ) : holds && part ? (
+                <button
+                  type="button"
+                  class="primary"
+                  ref={main}
+                  onClick={() => again({ part: next ?? null, percent: SPEEDS[0] })}
+                  data-testid="go-on"
+                >
+                  {next ? partName(next) : 'All of it'}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                class={holds && (faster || part) ? '' : 'primary'}
+                {...(holds && (faster || part) ? {} : { ref: main })}
+                onClick={() => again({})}
+                data-testid="once-more"
+              >
+                Once more
+              </button>
+              <button type="button" onClick={() => start(true)} data-testid="hear-again">
+                Hear it
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

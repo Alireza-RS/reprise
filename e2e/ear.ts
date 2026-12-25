@@ -8,7 +8,7 @@ import { CLICK_ACCENT_HZ, CLICK_HZ } from '../src/engine/time/clicksound';
 
 /** One source of sound, as it was started. */
 interface Source {
-  type: OscillatorType | 'recording';
+  type: OscillatorType | 'recording' | 'round';
   hz: number;
   /** Where it glides to, or the same as hz. */
   toHz: number;
@@ -17,6 +17,8 @@ interface Source {
   until: number;
   /** How strong each of its harmonics is, where the page has said so itself. */
   levels: number[] | null;
+  /** For a round: how long it takes once, in seconds. */
+  seconds?: number;
 }
 
 export interface Tone {
@@ -36,6 +38,8 @@ export interface Sounded {
   clicks: number[];
   /** How long each recording is that was played, in seconds. */
   recordings: number[];
+  /** What is played round and round, as the drums are: how long it takes once, and from when until when it went on. */
+  rounds: { seconds: number; at: number; until: number }[];
 }
 
 type EarWindow = Window & { __sources?: Source[] };
@@ -81,8 +85,12 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
     };
     const play = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (at = 0, ...more) {
-      const until = at + (this.buffer?.duration ?? 0);
-      all.push({ type: 'recording', hz: 0, toHz: 0, at, until, levels: null });
+      const silent = { hz: 0, toHz: 0, at, levels: null };
+      if (this.loop) {
+        const round: Source = { ...silent, type: 'round', until: Infinity, seconds: this.loopEnd };
+        all.push(round);
+        open.set(this, round);
+      } else all.push({ ...silent, type: 'recording', until: at + (this.buffer?.duration ?? 0) });
       play.call(this, at, ...more);
     };
     AudioScheduledSourceNode.prototype.stop = function (at = 0) {
@@ -106,7 +114,7 @@ export async function sounded(page: Page): Promise<Sounded> {
   const isClick = ({ type, hz }: Source) =>
     type === 'sine' && [CLICK_HZ, CLICK_ACCENT_HZ].includes(hz);
   const tones = all
-    .filter(({ type }) => type !== 'recording')
+    .filter(({ type }) => type !== 'recording' && type !== 'round')
     .filter((one) => one.type !== 'sine' || (!isClick(one) && !isOvertone(one)))
     .map(({ type, hz, toHz, at, until, levels }): Tone => {
       return {
@@ -126,7 +134,10 @@ export async function sounded(page: Page): Promise<Sounded> {
   const recordings = all
     .filter(({ type }) => type === 'recording')
     .map(({ at, until }) => Math.round(until - at));
-  return { tones, clicks, recordings };
+  const rounds = all
+    .filter(({ type }) => type === 'round')
+    .map(({ seconds = 0, at, until }) => ({ seconds, at, until }));
+  return { tones, clicks, recordings, rounds };
 }
 
 const gaps = (moments: readonly number[]) => moments.slice(1).map((t, i) => t - moments[i]!);

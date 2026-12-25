@@ -192,6 +192,12 @@ export function showAbove(element: HTMLElement, dock: HTMLElement): void {
   if (!seen && room > 0) scrollOnBy(Math.min(wanted, room));
 }
 
+/** Scrolls just as far as it takes for something to come out from behind a bar that is held at the foot of the screen. */
+export function uncover(element: HTMLElement, bar: HTMLElement): void {
+  const behind = element.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
+  if (behind > 0) scrollOnBy(behind + 8);
+}
+
 /**
  * Scrolls so that everything from the top of one thing to the foot of another
  * can be seen, or as much of it as there is room for from its beginning on.

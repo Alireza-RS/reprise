@@ -4,7 +4,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
-import { href } from '../../app/router';
+import { href, route } from '../../app/router';
 import { lessonById, type Lesson, type LessonStep, type Source } from '../../content/lessons';
 import type { Explained } from '../../engine/skills/learner';
 import { ALL_PLACES } from '../../screens/Roadmap';
@@ -69,6 +69,13 @@ export function StepText(props: { step: LessonStep; number: number; note?: Compo
       )}
       {props.note}
       <StepContent step={step} />
+      {place && isBuilt(place.path) && route.value.name === 'why' && (
+        <p class="small">
+          <a href={href(place.path)} data-testid="to-place">
+            Go there: {place.title}
+          </a>
+        </p>
+      )}
     </>
   );
 }

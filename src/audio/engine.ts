@@ -33,21 +33,33 @@ const level = () => FULL * Math.min(1, Math.max(0, chosen.loudness));
 /**
  * The notes the app itself is sounding, so that the microphone code can tell
  * the app's own voice from the learner's playing. Each entry is a note name
- * (0 for C to 11 for B) and the stretch of audio-clock time it sounds for.
+ * (0 for C to 11 for B, or null for a drum, which might be taken for any of
+ * them) and the stretch of audio-clock time it sounds for.
  */
-const ownSounds: { pc: number; from: number; until: number; into: AudioNode | undefined }[] = [];
+const ownSounds: {
+  pc: number | null;
+  from: number;
+  until: number;
+  into: AudioNode | undefined;
+}[] = [];
 /** How long after one of its own notes ends the app still expects to hear it ring in the room and come back through the microphone, in seconds. */
 const OWN_SOUND_TAIL = 0.5;
 
-function noteOwnSound(hz: number, from: number, until: number, into?: AudioNode): void {
+/** Notes down that the app sounds something, at a frequency or, for a drum, at none that could be named. */
+export function noteOwnSound(
+  hz: number | null,
+  from: number,
+  until: number,
+  into?: AudioNode,
+): void {
   const now = context?.currentTime ?? 0;
   while (ownSounds.length > 0 && ownSounds[0]!.until + OWN_SOUND_TAIL < now - 1) ownSounds.shift();
-  const pc = ((Math.round(hzToMidi(hz)) % 12) + 12) % 12;
+  const pc = hz === null ? null : ((Math.round(hzToMidi(hz)) % 12) + 12) % 12;
   ownSounds.push({ pc, from, until, into });
 }
 
 /** Sounds that were on their way through here have been cut off: from now on they are not the app's any more. */
-function endOwnSounds(into: AudioNode, at: number): void {
+export function endOwnSounds(into: AudioNode, at: number): void {
   for (const sound of ownSounds) {
     if (sound.into !== into) continue;
     sound.until = Math.min(sound.until, at);
@@ -64,7 +76,7 @@ function endOwnSounds(into: AudioNode, at: number): void {
 export function soundingOwn(audioSeconds: number, pc?: number, tail = OWN_SOUND_TAIL): boolean {
   return ownSounds.some(
     (s) =>
-      (pc === undefined || s.pc === pc) &&
+      (pc === undefined || s.pc === null || s.pc === pc) &&
       audioSeconds >= s.from - 0.02 &&
       audioSeconds <= s.until + tail,
   );

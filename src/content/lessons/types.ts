@@ -31,7 +31,7 @@ export interface LessonStep {
   after?: string[];
   /**
    * The part of the app this step is about, by its place on the Roadmap. While
-   * that part is not built yet, the screen says so here.
+   * that part is not built yet, the screen says so here, and then it leads there.
    */
   describes?: string;
 }

@@ -1881,3 +1881,101 @@ back first had no test of its own.
 - Real records, as in the Listening lab: how often the app is right was counted on made-up
   ones.
 - A real microphone for claps and for the home note, and a real cable.
+
+## Rap flow (25 December 2026)
+
+A verse as rhythm. Its syllables are tapped along with a record that plays on another
+device, or over the app's own drums, and written down on sixteen slots a bar. There they can
+be put right, marked, given words, heard, and tapped back.
+
+What the plan asks for here: "You tap each syllable as DOOM raps it, and the app snaps your
+taps onto a grid of 16 slots per bar, so the flow appears as rhythm notation."
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 1,500 pass, in each of four time zones |
+| Browser tests of the web page | all 256 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 48 pass in each |
+
+**What the new tests do**
+
+1. *Hands made of numbers tap a verse* (`tests/flow.test.ts`). They are uneven, they drag for
+   a while and catch up again, they are late on syllables, they leave a beat out and hit a
+   key twice. What the app writes down has to be the verse that was tapped. It also has to
+   know how well it knows: the beat lies where it says in nineteen cases of twenty, and a
+   flow that it calls sure is right.
+2. *A take, tap by tap* (`tests/flow-take.test.ts`). The beat first and then the syllables,
+   an upbeat before the bar line, a slip long before the verse, another record put on, a
+   verse without an end chosen, and four more beats where the first ones were too few.
+3. *What the page says and plays* (`tests/flow-page.test.ts`, `tests/flow-drums.test.ts`).
+   Every sentence about a flow is checked against flows made for it. The notes are read back
+   by the reader that songs go through and have to be the slots again. The drums strike where
+   they should, are as long as four beats, and are never too loud.
+4. *In the browser* (`e2e/flow.spec.ts`). Taps at exact moments, by keys, by pads and through
+   a pretend cable. Over the drums the test sets a delay of more than a whole slot and expects
+   the same verse; along with a record it expects that the same delay changes nothing. The
+   test's ear hears every tone and every bar of drums, at three speeds, in parts, and where
+   the hand put them. A flow is tapped back well, badly, faster, and again.
+5. *On phones.* The pads do not move while they are tapped, the words fit their slots, and
+   the buttons for a syllable never lie over it, down to a screen 320 points wide with
+   letters at 140 per cent.
+6. *Inside Obsidian* (`e2e-obsidian/flow.spec.ts`). In a tab, in a narrow tab, and in a window
+   of its own, which has another clock. The flow lies in the vault, is there after a restart,
+   and is gone from the vault when it is deleted.
+
+**How often it is right**
+
+Sixty takes for each kind of hand. Of the flows that the app calls sure, 97 to 100 of 100
+syllables are on their slots once eight beats were tapped. Where it asks for the beat again it
+is 95 to 100 afterwards.
+
+**Faults found on the way**
+
+- *The beats of a pause were miscounted.* Eight taps before a long verse do not say exactly
+  how many beats go by until the taps after it. The app rounded, and with a hand that
+  dragged up to a quarter of the syllables came out wrong. It now tries every count that is
+  possible, and the syllables decide.
+- *The beat was asked for once more after nearly every take.* Now only where it matters.
+- *"Sure" looked at one kind of doubt only,* that all of it may lie a slot too early or too
+  late. A slightly different speed can fit as well, and is weighed now too.
+- *With more than 26 different bars two of them were taken for the same rhythm.* The bars were
+  given letters, and the alphabet ran out.
+- *Fast keys lost their place in the grid.* An arrow key pressed right after another key could
+  find that the next slot had not been given the focus yet.
+- *On a phone the pads moved under the finger* as soon as there was more to read above them.
+  They stay where they are, and each is as wide as the screen, for two thumbs.
+- *A narrow layout that Obsidian would have ignored.* Its condition was written in a measure
+  that the build for Obsidian translates, and a translated condition never holds. A test looks
+  for that now.
+- *The page for tapping back showed no notes,* because its drawing had been given no width.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* Each flow is a document of its
+   own in the practice record, with the taps it was made from. It goes wherever the record
+   goes: into the folder, into a backup, and to other devices.
+2. *How does the learner's own material get in, and get corrected?* By tapping. Every slot can
+   be changed by hand, every change can be undone, and the taps can be read anew in another
+   way. The words are typed by the learner; the app brings none but those of its example.
+3. *Does every colour come from the list, and does every state have a sign other than
+   colour?* All colours do. A slot with a syllable is filled and has its word or a dot in it,
+   a stress is a bar over it, a rhyme is a letter, the slot that is picked has a frame, and
+   the one that sounds grows.
+
+**Checked that the tests can fail**
+
+About 330 small faults were put into the new code, one at a time, most of them at random
+places and 33 thought up. Many of those that slipped through only move a limit by a hair or
+change nothing at all. For the others there are new or sharper tests now.
+
+**Not proven here**
+
+- Real hands. The hands of these tests were made after what is known about tapping: how
+  uneven it is, and that it runs late. How well anyone can tap the syllables of a fast verse
+  is another question, and slowing the record down may be the answer to it.
+- Real records. The app expects a steady beat. A record that speeds up or slows down will
+  drift off its slots.
+- How the drums and the tones sound from real loudspeakers.

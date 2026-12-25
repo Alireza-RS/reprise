@@ -1,0 +1,307 @@
+/* The rap flow lab: two pads, the grid of slots, and what can be done with a syllable. */
+
+.flow-take {
+  display: grid;
+  gap: 1.1rem;
+  justify-items: center;
+  text-align: center;
+  container-type: inline-size;
+}
+/* What to do now is up to three lines long. The pads under it stay where the fingers are. */
+.flow-says {
+  display: grid;
+  align-content: center;
+  min-height: 7.5rem;
+}
+.flow-says p {
+  max-width: 32rem;
+  margin: 0.2rem 0;
+}
+.flow-bpm {
+  font-family: var(--number-font);
+  font-weight: 700;
+  font-size: 1.5rem;
+  color: var(--number-ink);
+}
+.flow-verse {
+  display: block;
+}
+.flow-pads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 0.7rem;
+  width: 100%;
+}
+.flow-pads .tap-pad {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  min-height: 9rem;
+  /* Two thumbs on one pad are two taps, and never a pinch or a scroll. */
+  touch-action: none;
+}
+.flow-pads .tap-pad:only-child {
+  grid-column: 1 / -1;
+}
+/* On a phone the thumbs come from both sides: each pad is as wide as there is room. */
+@container (max-width: 30em) {
+  .flow-says {
+    min-height: 10rem;
+  }
+  .flow-pads {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .flow-pads .tap-pad:not(:only-child) {
+    min-height: 5rem;
+  }
+  .flow-pads .tap-pad:not(:only-child):last-child {
+    min-height: 7rem;
+  }
+}
+.for-thumbs {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .flow-pads kbd,
+  .for-keys {
+    display: none;
+  }
+  .for-thumbs {
+    display: inline;
+  }
+}
+.flow-pads kbd {
+  margin-top: 0.4rem;
+  font-family: var(--font-label);
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+.flow-tempo {
+  display: grid;
+  gap: 0.4rem;
+  width: min(100%, 24rem);
+}
+.flow-length {
+  margin-block: 1.4rem;
+}
+.flow-length .tempo-row,
+.flow-sheet .tempo-row,
+.flow-options {
+  justify-content: flex-start;
+}
+.flow-parts {
+  margin-block: 0.7rem 1rem;
+}
+/* The slots are laid out by the room there is for them. */
+.flow-sheet {
+  container-type: inline-size;
+}
+.flow-notes {
+  width: 100%;
+}
+/* What is said about a row of buttons, or about a list, does not stick to it. */
+.flow-length > .small,
+.flow-names + p,
+.flow-first .row + .small,
+.flow-sheet ul + .small {
+  margin-top: 0.8rem;
+}
+/* An arrow leads on, and stopping does not. */
+button.big.flow-stop::after {
+  content: none;
+}
+/* One thing after the other, with room between them. */
+.flow-sheet > section,
+.flow-sheet > .row {
+  margin-block: 1.9rem;
+}
+.flow-sheet > section > .row {
+  margin-block: 0.8rem;
+}
+
+/* The names of a flow, side by side where there is room. */
+.flow-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.8rem;
+}
+.flow-names label {
+  display: grid;
+  gap: 0.25rem;
+}
+.flow-names input,
+.flow-words textarea {
+  width: 100%;
+}
+
+/* The grid. A bar is a row of slots, on a narrow screen two rows, and with large letters on a small one a row for every beat. */
+.flow-grid {
+  --in-a-row: 16;
+  display: grid;
+  gap: 0.55rem;
+  margin-block: 1rem;
+}
+.flow-bar {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 0.3rem;
+  align-items: center;
+}
+.flow-bar-name {
+  font-family: var(--number-font);
+  color: var(--muted);
+}
+.flow-grid.cut-3 {
+  --in-a-row: 12;
+}
+.flow-slots {
+  display: grid;
+  grid-template-columns: repeat(var(--in-a-row), minmax(0, 1fr));
+  gap: 2px;
+}
+.flow-slot {
+  position: relative;
+  min-width: 0;
+  min-height: 2.9rem;
+  padding: 0.25rem 0 0;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 400;
+  line-height: 1.1;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius-ctl) * 0.4);
+}
+/* The first slot of a beat is marked, whether there is something in it or not. */
+.flow-slot.on-beat {
+  border-color: var(--edge);
+}
+.flow-slot.on {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+/* A word is as small as it has to be to stand in its slot whole: what is left of the row for one, by its letters. */
+.flow-slot.word {
+  /* How many letters it has, the slot says itself. */
+  --letters: 5;
+  font-size: min(0.74rem, calc(((100cqi - 2rem) / var(--in-a-row) - 5px) / (0.7 * var(--letters))));
+}
+/* A stressed syllable has a bar over it. */
+.flow-slot.stress::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.3rem;
+  background: var(--ink);
+}
+.flow-letter {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 1rem;
+  font-family: var(--font-label);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--paper);
+  background: var(--ink);
+}
+.flow-slot.picked {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  z-index: 1;
+}
+/* The one that sounds stands out in the picture by its size and not by its colour. */
+.flow-slot.now {
+  z-index: 2;
+  outline: 3px solid var(--ink);
+  transform: scale(1.14);
+}
+.flow-tools {
+  position: sticky;
+  bottom: max(var(--view-bottom-spacing, 0px), env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.7rem 0.9rem;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+.flow-tools p {
+  margin: 0;
+}
+.flow-tools .row {
+  gap: 0.45rem;
+  justify-content: flex-start;
+}
+.flow-tools button.on {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.flow-rhymes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+.flow-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin-block: 0.8rem;
+}
+.flow-again {
+  margin-top: 0.8rem;
+}
+.flow-result {
+  font-size: 1.15rem;
+}
+
+/* A flow as a small picture, for lists. */
+.flow-mini {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  margin-block: 0.4rem;
+}
+.flow-mini.cut-3 {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.flow-mini i {
+  height: 0.55rem;
+  border: 1px solid var(--line);
+}
+.flow-mini i.on-beat {
+  border-color: var(--edge);
+}
+.flow-mini i.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+@container (max-width: 34em) {
+  .flow-grid {
+    --in-a-row: 8;
+  }
+  .flow-grid.cut-3 {
+    --in-a-row: 6;
+  }
+}
+@container (max-width: 16em) {
+  .flow-grid {
+    --in-a-row: 4;
+  }
+  .flow-grid.cut-3 {
+    --in-a-row: 3;
+  }
+}

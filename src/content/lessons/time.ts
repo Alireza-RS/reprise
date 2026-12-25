@@ -741,9 +741,10 @@ export const TIME_LESSONS: Lesson[] = [
       },
       {
         title: 'Real flow bends the grid',
+        describes: 'flow',
         text: [
-          'Nobody lands exactly in the slots. Some rappers sit a little behind the beat all the time, and that *is* their sound. So the app shows you two things: the slot each syllable belongs to, and how far from it you came.',
-          'It starts by letting you tap the beat, so that it knows where the bar is, and then you tap the syllables. It needs your calibration for that. A slot is so short that an unmeasured delay would push you into the wrong one.',
+          'Nobody lands exactly in the slots. Some rappers sit a little behind the beat all the time, and that *is* their sound. So the app keeps two things for you: the slot each syllable belongs to, and how far from it you tapped. You can hear it either way.',
+          'It starts by letting you tap the beat, so that it knows where the bars are, and then you tap the syllables. Along with a record your hand is late for both in much the same way, so that nearly cancels out. Over the app’s own drums it does not, because the app knows exactly when it struck them. There it takes off the delay you have measured. A slot is so short that an unmeasured one could push you into the wrong one.',
         ],
       },
     ],

@@ -21,6 +21,8 @@ export interface NotationProps {
   size?: number;
   /** For a long piece: a box of limited height that scrolls to keep the current note in view. */
   follow?: boolean;
+  /** Whoever wrote the text has broken its lines for the room there is. */
+  asItStands?: boolean;
   /** What lies over the drawing, such as a mark on the note that is being changed. It is asked for whenever the drawing has changed. */
   over?: (drawing: Drawing) => ComponentChildren;
 }
@@ -139,6 +141,7 @@ export function Notation(props: NotationProps) {
       ...(props.single ? { single: true } : {}),
       ...(props.transpose ? { transpose: props.transpose } : {}),
       ...(isCovered ? { isWritten: true } : {}),
+      ...(props.asItStands ? { asItStands: true } : {}),
     });
     // A bar with very many notes is drawn smaller to fit, but not too small to read: then the page is moved sideways.
     const { excess } = drawing.current;

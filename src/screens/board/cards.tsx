@@ -303,9 +303,14 @@ export function ListenCard() {
           share={known / EAR_SKILLS.length}
         />
       </div>
-      <a class="card-aside" href={href('ear')} data-testid="to-ear">
-        Ear games
-      </a>
+      <p class="card-asides">
+        <a class="card-aside" href={href('ear')} data-testid="to-ear">
+          Ear games
+        </a>
+        <a class="card-aside" href={href('flow')} data-testid="to-flow">
+          Rap flow
+        </a>
+      </p>
     </Card>
   );
 }

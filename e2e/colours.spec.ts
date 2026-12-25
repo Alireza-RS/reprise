@@ -495,6 +495,8 @@ test('the gear leads to the settings from every page, and a link there works a s
       'listen',
       'taste',
       'ear',
+      'flow',
+      'flow/on/example/tap',
       'why',
       'why/octave',
       'practise/keys.treble.60',

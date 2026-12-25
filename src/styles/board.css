@@ -391,6 +391,13 @@
   border-color: var(--card-ink);
   color: var(--tone);
 }
+/* Two of them side by side. */
+.board-card .card-asides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.3rem;
+  margin: 0;
+}
 .board-card .card-aside {
   color: var(--card-link, var(--link));
   align-self: flex-start;

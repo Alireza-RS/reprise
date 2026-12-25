@@ -193,7 +193,7 @@ The list under Deployments is tidied after each publish by
 `scripts/tidy-deployments.ts`. It holds one entry for each released version from
 1.0.0 on, plus the build in progress when there is one. The version in
 `package.json` says which of the two a build is: with nothing after the three
-numbers it is a released version, and with something, as in `1.2.0-dev`, it is not.
+numbers it is a released version, and with something, as in `1.3.0-dev`, it is not.
 
 ## Songs
 
@@ -435,6 +435,39 @@ they are due again. Where songs are switched off in the settings, or there is no
 play them on, they come from the first day, beside reading and rhythm. If you cannot
 listen just now, one press leaves them out for two hours. The pages are in
 `src/features/ear/`.
+
+## Rap flow
+
+A rapped line has a tune as well, only it is made of time: which of the sixteen places in
+a bar its syllables fall on, and which it leaves empty. "Rap flow" on the first page writes
+that down.
+
+- **Along with a record.** The record plays on anything. The app does not hear it and does
+  not need to: you tap its beat until the app knows it, and then every syllable, with two
+  fingers taking turns. The app draws a straight line through the taps on the beat, so that
+  it knows the speed far better than any single tap could say, and looks for the way to lay
+  the syllables on their slots that fits all of them best. The hand is always a little
+  late. That does no harm here, because it is late on the beat and on the syllables alike.
+- **Your own words, over drums.** The app plays the plainest beat there is, at the speed you
+  choose. Now it knows the beat exactly but not how late your taps arrive, so what the page
+  "Time" has measured for your device is taken off.
+- **It says when it cannot know.** With only a few taps on the beat, all of the verse may lie
+  one slot too early or too late, and the syllables fit both ways. The app then asks for four
+  more beats after the verse. Whoever goes on without them is told, and can push everything
+  by a slot. In tests with made-up hands the flows it called sure had 97 to 100 of 100
+  syllables right.
+- **It can be put right and marked.** Every slot can be filled, emptied and moved, with the
+  mouse, a finger or the keys, and a syllable can be stressed or given a letter for its
+  rhyme. Type the words with a hyphen inside a word wherever a new syllable begins, and they
+  stand in the slots and under the notes. The app ships no lyrics. The one example has words
+  that were written for it.
+- **You can hear it.** Each syllable is a short tone over the drums, slower or faster, bar by
+  bar, on the slots or as you tapped it. Or only the drums play, for you to rap over.
+- **You can tap it back** from the page, slowly at first and faster once it holds.
+
+The taps themselves are kept, so a flow can be read anew: in three slots to a beat, as in a
+shuffle, or counted twice as fast. Up to 32 bars fit into one flow. The sums are in
+`src/engine/flow/`, the pages in `src/features/flow/`.
 
 ## The first page
 
