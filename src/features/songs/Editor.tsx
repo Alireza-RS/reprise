@@ -38,7 +38,6 @@ import {
   octaveOf,
   someBars,
   type Base,
-  type Sheet,
   type SheetEvent,
 } from '../../engine/score/sheet';
 import { noteName, spelledToMidi } from '../../engine/music/notes';

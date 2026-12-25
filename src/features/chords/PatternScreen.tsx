@@ -309,14 +309,15 @@ function WhatItDoes({ degree, inKey: key }: { degree: Degree; inKey: Key }) {
   );
 }
 
-/** How the songs that are counted are named: "148 old songs that are free, and 4 of your library". */
-function countedSongs({ own, free }: Compared): string {
-  return [
+/** How the songs that are counted are named: "607 hits, 148 old songs that anybody may have, and 4 of your library". */
+function countedSongs({ own, hits, free }: Compared): string {
+  const parts = [
+    hits.length > 0 ? plural(hits.length, 'hit') : '',
     free.length > 0 ? `${plural(free.length, 'old song')} that anybody may have` : '',
     own.length > 0 ? `${own.length} of your library` : '',
-  ]
-    .filter(Boolean)
-    .join(', and ');
+  ].filter(Boolean);
+  const last = parts.pop() ?? '';
+  return parts.length > 0 ? `${parts.join(', ')}, and ${last}` : last;
 }
 
 interface Told {
@@ -325,7 +326,8 @@ interface Told {
   inKey: Key;
 }
 
-const walksOf = ({ own, free }: Compared) => [...own, ...free].map((one) => one.walk);
+const walksOf = ({ own, hits, free }: Compared) =>
+  [...own, ...hits, ...free].map((one) => one.walk);
 
 /** What comes after the pattern in the songs there are. */
 function Next({
@@ -371,22 +373,81 @@ function Next({
   );
 }
 
-/** The patterns whose songs have all been listed: they still are when the learner comes back from one of them. */
+/** The lists that have been opened whole: they still are when the learner comes back from one of their songs. */
 const listedWhole = new Set<string>();
+
+const often = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+
+/** A song that goes this way, and how often it does. */
+interface Goes {
+  title: string;
+  to: string;
+  by: string;
+  times: number;
+}
+
+/** Songs of one kind. Those that go this way most often come first, and only a few of them at once. */
+function Group(props: { name: string; says: string; songs: readonly Goes[]; testId: string }) {
+  const { name, says, testId } = props;
+  const [showsAll, setShowsAll] = useState(listedWhole.has(name));
+  const songs = [...props.songs].sort(
+    (a, b) => b.times - a.times || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0),
+  );
+  if (songs.length === 0) return null;
+  return (
+    <>
+      <p class="small muted">{says}</p>
+      <ul class="song-names" data-testid={testId}>
+        {songs.slice(0, showsAll ? undefined : FEW).map(({ title, to, by, times }) => (
+          <li>
+            <a href={href(to)}>{title}</a>{' '}
+            <span class="small muted">
+              {by}, {often(times)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {songs.length > FEW && !showsAll && (
+        <button
+          type="button"
+          class="quiet"
+          onClick={() => {
+            listedWhole.add(name);
+            setShowsAll(true);
+          }}
+          data-testid={`all-${testId}`}
+        >
+          Show all {songs.length}
+        </button>
+      )}
+    </>
+  );
+}
 
 /** The songs that go this way, each with how often it does. */
 function Songs({ compared, pattern, inKey: key }: Told) {
   const address = addressOf({ key, pattern });
-  const [showsAll, setShowsAll] = useState(listedWhole.has(address));
   const letters = lettersOf(pattern);
   const times = (walk: string) => placesOf(walk, letters).length;
   const own = compared.own
     .map((one) => ({ ...one, times: times(one.walk.letters) }))
     .filter((one) => one.times > 0);
+  const hits = compared.hits
+    .map(({ entry, walk }) => ({
+      title: entry.title,
+      to: `chart/${entry.id}`,
+      by: `${entry.by}, ${entry.year}`,
+      times: times(walk.letters),
+    }))
+    .filter((one) => one.times > 0);
   const free = compared.free
-    .map((piece) => ({ piece, times: times(piece.walk.letters) }))
-    .filter((one) => one.times > 0)
-    .sort((a, b) => b.times - a.times || (a.piece.title < b.piece.title ? -1 : 1));
+    .map(({ title, by, walk }) => ({
+      title,
+      to: `add/${encodeURIComponent(title)}`,
+      by,
+      times: times(walk.letters),
+    }))
+    .filter((one) => one.times > 0);
   const elsewhere = begunElsewhere(letters)
     .map((round) => ({
       round,
@@ -394,11 +455,16 @@ function Songs({ compared, pattern, inKey: key }: Told) {
     }))
     .filter((one) => one.songs > 0);
   const numerals = pattern.map((degree) => plainNumeral(degree, key.mode)).join('-');
-  const often = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
   return (
-    <section class="card" data-testid="same-way" data-own={own.length} data-free={free.length}>
+    <section
+      class="card"
+      data-testid="same-way"
+      data-own={own.length}
+      data-hits={hits.length}
+      data-free={free.length}
+    >
       <h2>Songs that go this way</h2>
-      {own.length + free.length === 0 && (
+      {own.length + hits.length + free.length === 0 && (
         <p>None of the songs that are here goes {patternName(pattern, key.mode)}.</p>
       )}
       {own.length > 0 && (
@@ -414,35 +480,20 @@ function Songs({ compared, pattern, inKey: key }: Told) {
           </ul>
         </>
       )}
-      {free.length > 0 && (
-        <>
-          <h3>Old songs that are free</h3>
-          <p class="small muted">Look one up to see it, hear it, and add it.</p>
-          <ul class="song-names" data-testid="free-songs">
-            {free.slice(0, showsAll ? undefined : FEW).map(({ piece, times: n }) => (
-              <li>
-                <a href={href(`add/${encodeURIComponent(piece.title)}`)}>{piece.title}</a>{' '}
-                <span class="small muted">
-                  {piece.by}, {often(n)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {free.length > FEW && !showsAll && (
-            <button
-              type="button"
-              class="quiet"
-              onClick={() => {
-                listedWhole.add(address);
-                setShowsAll(true);
-              }}
-              data-testid="all-free"
-            >
-              Show all {free.length}
-            </button>
-          )}
-        </>
-      )}
+      {hits.length > 0 && <h3>Hits of 1958 to 1991</h3>}
+      <Group
+        name={`hits ${address}`}
+        says="Open one to play it with a band, or along with the record."
+        songs={hits}
+        testId="hit-songs"
+      />
+      {free.length > 0 && <h3>Old songs that are free</h3>}
+      <Group
+        name={`free ${address}`}
+        says="Look one up to see it, hear it, and add it."
+        songs={free}
+        testId="free-songs"
+      />
       {elsewhere.length > 0 && (
         <p class="small" data-testid="elsewhere">
           The same round, only begun at another chord of it:{' '}

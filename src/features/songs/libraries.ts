@@ -230,6 +230,15 @@ export async function findPrinted(words: string): Promise<PrintedPage[]> {
 export const museScoreSearch = (words: string) =>
   `https://musescore.com/sheetmusic?text=${encodeURIComponent(words)}`;
 
+/** Where people write down the chords of nearly every song. Both sites are only linked to. */
+export const chordSites = (words: string): { site: string; url: string }[] => [
+  {
+    site: 'Ultimate Guitar',
+    url: `https://www.ultimate-guitar.com/search.php?search_type=title&value=${encodeURIComponent(words)}`,
+  },
+  { site: 'Chordify', url: `https://chordify.net/search/${encodeURIComponent(words)}` },
+];
+
 /** Why a piece could not be had, for the learner. */
 export function whyNoPiece(error: unknown, library: string): string {
   if (error instanceof NoAnswer) {

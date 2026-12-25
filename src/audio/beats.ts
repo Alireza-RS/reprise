@@ -18,8 +18,8 @@ import { audio, endOwnSounds, noteOwnSound, output } from './engine';
 
 let kit: Promise<Kit> | null = null;
 
-/** The recordings, unpacked when the first beat is wanted. */
-function theKit(): Promise<Kit> {
+/** The recordings, unpacked when the first beat, or the band, is wanted. */
+export function theKit(): Promise<Kit> {
   kit ??= import('../../borrowed/drums/sounds.bin?packed').then(async ({ default: packed }) => {
     const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
     return readKit(await inflate(bytes, 'deflate-raw', 'sounds'));

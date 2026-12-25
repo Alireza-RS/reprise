@@ -15,9 +15,10 @@ note to the whole of it: reading, playing, keeping time, singing, and finding ou
 what is missing when something keeps going wrong. Since version 1.1 it also
 listens to your records with you, and shows what the ones you like have in
 common, and since version 1.2 it trains your ear. Version 1.3 brought the rap
-flow lab and version 1.4 the chord patterns. The next parts are being built, and
-are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what
-has been tested, and how.
+flow lab, version 1.4 the chord patterns, and version 1.5 the chords of 742 hits
+with a small band to play them with. The next parts are being built, and are
+marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what has
+been tested, and how.
 
 The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
 shows the latest build that passed every test, and it may move or be switched
@@ -204,7 +205,8 @@ to have. The list is part of the app, so it answers while you type. For the
 first three that fit it fetches the notes, shows the first bars, plays them, and
 says in a sentence what would be hard about them. One press adds a piece. If it
 is far too hard for now it is kept as a goal for later, which sessions leave
-alone until you choose it.
+alone until you choose it. Under them stand the hits whose chords the app knows
+(see "Hits to play along with").
 
 What is not in the list can come in four other ways:
 
@@ -225,7 +227,13 @@ What is not in the list can come in four other ways:
   and the bar lines can be moved when they stand wrong.
 - **From another site.** Newer songs cannot be given away freely, so the page
   hands your words over to the search of MuseScore.com. What you get there comes
-  back as a file.
+  back as a file. Two more links look for the chords of the song at Ultimate
+  Guitar and at Chordify. Each says beforehand what you will find there.
+
+A photo or a scan of a page is not read by the app itself. It says how to go about
+it: [Audiveris](https://github.com/Audiveris/audiveris), a free program for the
+computer, turns a clear picture of printed notes into a MusicXML file, which the app
+opens and in which you can correct what was read wrongly.
 
 **Every song can be corrected,** as often as you like: notes, lengths, ties,
 triplets, chord letters, words, bar lines, keys. Tap a note, then press the right
@@ -256,8 +264,9 @@ asks nobody. Showing the notes of a piece asks the site that has it:
 to [The Session](https://thesession.org), where folk tunes are, and to
 [IMSLP](https://imslp.org), which has pictures of printed pages. Tunes from The
 Session are under the Open Database License and carry a link to their page there.
-Nothing else is sent: not what you play, not your record, and no name. (Hooktheory
-is asked only by whoever signs in there. See "Chord patterns".)
+Nothing else is sent: not what you play, not your record, and no name. (LRCLIB gets the
+name of a hit and of who sang it, and only when somebody presses "Fetch the words".
+Hooktheory is asked only by whoever signs in there. See "Chord patterns".)
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. The plugin asks
@@ -560,9 +569,9 @@ home, V is the chord on the fifth note, a small number is a minor chord.
   the home chord, which one leans on the home note, and how each of them gets home by the
   shortest way.
 - **What usually comes next** is counted, not looked up in a rule. The app knows the
-  chords of 159 old songs from OpenEWLD (148 in major, 11 in minor), and those of your
-  own songs. It says in how many of them the pattern is, what follows it there, and
-  which songs they are. One tap looks the song up.
+  chords of 159 old songs from OpenEWLD (148 in major, 11 in minor), of 742 hits, and of
+  your own songs. It says in how many of them the pattern is, what follows it there, and
+  which songs they are. One tap opens a hit, or looks an old song up.
 - **A song of your library** shows its own chords as numbers, bar by bar, and what it
   does most.
 
@@ -572,15 +581,55 @@ the sharps and flats at the beginning are missing or say another key. How a song
 and ends decides. The rules are in `src/engine/songs/walks.ts`, the pages in
 `src/features/chords/`.
 
-**Newer songs.** Their chords belong to others, so none are in this repository.
-[Hooktheory](https://www.hooktheory.com) has collected many and answers questions about
-them to whoever has an account there, which is free. The page links to its answer for
+**Songs of today.** The hits end in 1991. [Hooktheory](https://www.hooktheory.com) has
+collected the chords of many newer songs and answers questions about them to whoever has
+an account there, which is free. The page links to its answer for
 every pattern. Or you sign in on the page, and the app asks for you. Your name and
 password then go to Hooktheory, to nobody else, and are kept nowhere. What comes back is
 a pass for about an hour, which is forgotten when the app is closed. The answers are
 shown and not stored. Its guide does not say how it counts the chords of a minor key, so
 the app asks only about major ones. This was built from its guide and tested with a
 made-up site: nobody has signed in with a real account yet.
+
+## Hits to play along with
+
+"Play a hit" is on the page "Songs", and a link on the first page leads there as well. It
+holds the chords of 742 songs that were in the American charts between 1958 and 1991, from
+the first bar to the last, each bar at its time on the record. Musicians at McGill
+University wrote them down by ear, for research, and gave them away (CC0). There is no tune
+in them and there are no words: you play the chords and sing, or the record does the
+singing.
+
+- **Say which chords you can play,** and the page says which hits you can play with them.
+  C, F and G are enough for 70 of the 742, with A minor it is 115, with D minor and
+  E minor 199. A song counts when all of its chords are among yours in some key, because
+  it can be played in that key. The page also says which chord would bring you the most
+  new songs if you learned it next.
+- **A song as a landscape.** The home chord lies on the ground, and each other chord stands
+  as high as its three notes have to go, in half steps, to become the home chord. So the
+  way a song leaves home and comes back can be seen before it is heard.
+- **A small band plays it,** with drums, bass and an electric piano, at any speed and in any
+  key. Let one of them rest and take its part yourself, or let one part of the song go
+  round and round. While it plays, what sounds now and what comes next stays in sight,
+  with the keys to press.
+- **With the record.** The app cannot hear the record. Tap when its first bar begins, and a
+  light runs along with it. A tap on any later bar puts the light right again, and from
+  two taps the app works out how fast your copy turns.
+- **An easier key.** Two buttons move the song to where it has the fewest black keys, or tell a
+  guitar player where to put the capo so that most of its chords have open strings.
+- **The words** are fetched when you ask for them, from [LRCLIB](https://lrclib.net), and
+  stand under the bars in which they are sung. They are not stored and not in this
+  repository. If they were timed for another copy of the record, the app moves them so
+  that they begin where the singing does, and you can move them further. A button hides
+  them, for singing from memory.
+
+The chords come from the [McGill Billboard
+Project](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_%28Chord_Analysis_Dataset%29):
+J. A. Burgoyne, J. Wild, I. Fujinaga, "An Expert Ground Truth Set for Audio Chord
+Recognition and Music Analysis", ISMIR 2011. `scripts/charts.ts` makes the book in
+`borrowed/billboard/` from it. The band's sounds are the ones of the rap beats. The code
+is in `src/engine/charts/`, `src/engine/lyrics/`, `src/audio/band.ts` and
+`src/features/charts/`.
 
 ## The first page
 
@@ -685,4 +734,5 @@ Songs from printed books, personal lists and practice data are private to
 whoever uses the app. They are loaded from files on the user's own device and
 are never committed here. The app itself ships only music that is in the
 public domain or was written for it, and of the free libraries only a list of
-what they have.
+what they have. Of the hits it has the chords, given away by the people who wrote
+them down, and neither the tunes nor the words.

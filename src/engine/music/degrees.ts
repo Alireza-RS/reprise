@@ -104,7 +104,7 @@ export function ownChords(mode: Mode): Degree[] {
 }
 
 /** What kind of chord it is, going by its third and its fifth. Null when it has no third, which leaves that open. */
-function kindOf(intervals: readonly number[]): ChordKind | null {
+export function chordKind(intervals: readonly number[]): ChordKind | null {
   const has = (n: number) => intervals.includes(n);
   if (has(4)) return has(8) && !has(7) ? 'aug' : 'major';
   if (has(3)) return has(6) && !has(7) ? 'dim' : 'minor';
@@ -119,7 +119,7 @@ function kindOf(intervals: readonly number[]): ChordKind | null {
 export function degreeOf(chord: Pick<Chord, 'root' | 'intervals'>, key: Key): Degree {
   const at = mod12(chord.root - pcOf(key.tonic));
   const kind =
-    kindOf(chord.intervals) ?? ownChords(key.mode).find((own) => own.at === at)?.kind ?? 'major';
+    chordKind(chord.intervals) ?? ownChords(key.mode).find((own) => own.at === at)?.kind ?? 'major';
   return { at, kind };
 }
 

@@ -154,8 +154,8 @@ export function questions(catalogue: string, day: number): Question[] {
       who: 'MusicBrainz, a year',
       url: 'https://musicbrainz.org/ws/2/recording?query=recording%3A%22greensleeves%22&limit=1&fmt=json',
     },
-    // The app does not ask these two yet. Whether it can is what is to be found out.
     { who: 'LRCLIB, words', url: 'https://lrclib.net/api/search?track_name=greensleeves' },
+    // The app does not ask this one yet. Whether it can is what is to be found out.
     { who: 'Deezer, a speed', url: 'https://api.deezer.com/track/3135556' },
     // Hooktheory answers whoever has an account there. Without one there is only this to ask.
     {

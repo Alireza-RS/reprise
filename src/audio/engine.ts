@@ -426,6 +426,8 @@ export interface SequenceEvent {
   how?: PlayOptions & { harmonics?: readonly number[] };
   /** A click of the metronome at this moment. */
   click?: 'first' | 'other';
+  /** Something else than a tone: it is told when to begin, on the audio clock, and where its sound goes. */
+  play?: (when: number, into: AudioNode) => void;
 }
 
 /**
@@ -488,6 +490,7 @@ export function playSequence(
     const midis = typeof e.midi === 'number' ? [e.midi] : e.midi;
     const how = { ...options, ...e.how, when, dur: e.dur, target: tap };
     if (e.click) click(when, e.click === 'first', 0.35, tap);
+    e.play?.(when, tap);
     if (e.how?.harmonics)
       for (const midi of midis) playHarmonics(midiToHz(midi), e.how.harmonics, how);
     else if (midis.length > 1) playChord(midis, how);

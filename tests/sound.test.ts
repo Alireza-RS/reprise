@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { Declicker } from '../src/engine/dsp/declick';
-import { betweenBeats, SLICES, SoundMeter, tempoOf, type Sound } from '../src/engine/listen/sound';
+import { betweenBeats, SLICES, SoundMeter, tempoOf } from '../src/engine/listen/sound';
 import { dice } from '../src/engine/random';
 import { madeUp, record, through } from './helpers/records';
 

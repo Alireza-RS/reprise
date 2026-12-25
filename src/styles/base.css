@@ -959,6 +959,7 @@ td {
   text-align: left;
 }
 .meter {
+  display: block;
   height: 0.8rem;
   background: var(--track);
   border-radius: var(--radius-round);

@@ -21,7 +21,7 @@ import {
 } from '../src/engine/session/planner';
 import { Catalog } from '../src/engine/skills/catalog';
 import { Learner } from '../src/engine/skills/learner';
-import type { SkillDef } from '../src/engine/skills/types';
+
 import { changeOf, cutsAfter, partsOf, sectionsAfter } from '../src/engine/songs/changed';
 import { barsKnown, sectionsOf, stepsOf } from '../src/engine/songs/glance';
 import { builtInSongs, inSections, loadSong, type Song } from '../src/engine/songs/library';

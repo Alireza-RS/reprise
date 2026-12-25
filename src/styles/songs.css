@@ -574,7 +574,8 @@ button.find-title {
 .find-notes .notation {
   max-width: 40rem;
 }
-.results .button + p {
+.results .button + p,
+.results .row + p {
   margin-top: 1.4rem;
 }
 .ways {

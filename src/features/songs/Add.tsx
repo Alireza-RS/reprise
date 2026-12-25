@@ -18,7 +18,11 @@ import { pageOf, readyToAdd, tasteOf, usualPick } from '../../engine/songs/offer
 import { find, searched, type Found, type Piece } from '../../engine/songs/pieces';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
+import { findHits } from '../charts/book';
+import { HitList } from '../charts/HitsScreen';
+import type { Entry } from '../../engine/charts/book';
 import {
+  chordSites,
   fetchFolkTune,
   fetchPiece,
   findFolkTunes,
@@ -321,6 +325,41 @@ function FreePieces(props: Hand & { found: Found<Piece>; words: string }) {
   );
 }
 
+/** As many hits are shown here. The page of the hits has all of them. */
+const HITS = 4;
+
+/** Songs of the charts, whose chords the app has. Only where all of the words fit. */
+function Hits({ words }: { words: string }) {
+  const [found, setFound] = useState<Found<Entry> | null>(null);
+  useEffect(() => {
+    let isWanted = true;
+    findHits(words).then(
+      (hits) => isWanted && setFound(hits),
+      () => isWanted && setFound(null),
+    );
+    return () => {
+      isWanted = false;
+    };
+  }, [words]);
+  const items = found?.isWhole ? found.items : [];
+  if (items.length === 0) return null;
+  return (
+    <section data-testid="hits-found" data-count={items.length}>
+      <h2>Hits to play along with</h2>
+      <p class="small muted">
+        Their chords, bar by bar, with a band that plays them and with their words when you want
+        them. The tune is not there.
+      </p>
+      <HitList hits={items.slice(0, HITS).map((entry) => ({ entry }))} />
+      {items.length > HITS && (
+        <a href={href(`hits/${encodeURIComponent(words)}`)} data-testid="all-hits">
+          See all {items.length}
+        </a>
+      )}
+    </section>
+  );
+}
+
 /** What a site answers while the learner waits. */
 type Asked<T> = { is: 'asking' } | { is: 'there'; items: T[] } | { is: 'refused' };
 
@@ -403,6 +442,13 @@ function FolkTunes(props: Hand & { words: string }) {
   );
 }
 
+/** A free program that reads notes from a picture. It is far too large to be a part of this app. */
+const Audiveris = () => (
+  <a href="https://github.com/Audiveris/audiveris" target="_blank" rel="noreferrer">
+    Audiveris
+  </a>
+);
+
 /** Pictures of printed pages, and the site where people share what they have typed in themselves. */
 function Elsewhere({ words }: { words: string }) {
   const asked = useAsked<PrintedPage>(words, findPrinted);
@@ -425,12 +471,25 @@ function Elsewhere({ words }: { words: string }) {
       >
         Look for “{words}” at MuseScore.com
       </a>
+      <p>
+        <strong>Only the chords</strong> of nearly every song are written down, by people who play
+        it, at Ultimate Guitar. Chordify works them out from a recording by itself.
+      </p>
+      <div class="row left">
+        {chordSites(words).map(({ site, url }) => (
+          <a class="button" href={url} target="_blank" rel="noreferrer">
+            Look at {site}
+          </a>
+        ))}
+      </div>
       {asked.is === 'asking' && <p class="muted">Asking IMSLP for printed pages …</p>}
       {(items.length > 0 || asked.is === 'refused') && (
         <>
           <p>
-            <strong>Printed pages</strong> of older music are at IMSLP, as pictures. Reprise cannot
-            read notes from a picture yet. Open one there and put its notes in, one at a time.
+            <strong>Printed pages</strong> of older music are at IMSLP, as pictures. Put the notes
+            of one in yourself, or have a program read them: <Audiveris /> is free, runs on Windows,
+            Mac and Linux, and makes a MusicXML file of a clean print, which you drop on this page.
+            Expect to correct some of its notes here.
           </p>
           {asked.is === 'refused' ? (
             <a
@@ -521,8 +580,9 @@ function WhichFiles() {
         look at the bar lines; and <strong>ABC</strong> (.abc), in which folk tunes are typed.
       </p>
       <p>
-        A PDF or a photo of a page does not work yet, and neither does a recording. Reprise never
-        asks for a file you do not own, and the file does not leave this device.
+        A PDF or a photo of a page does not work by itself: let <Audiveris /> turn it into MusicXML
+        first. A recording does not work yet. Reprise never asks for a file you do not own, and the
+        file does not leave this device.
       </p>
     </details>
   );
@@ -646,7 +706,9 @@ export function AddScreen({ args }: { args: string[] }) {
       {settled && (
         <section class="card results" data-testid="results" aria-live="polite">
           <Mine words={settled} />
+          {found && !found.found.isWhole && <Hits words={found.words} />}
           {found && <FreePieces {...hand} found={found.found} words={found.words} />}
+          {found?.found.isWhole && <Hits words={found.words} />}
           {asked === settled && (
             <>
               <FolkTunes {...hand} key={`folk-${asked}`} words={asked} />

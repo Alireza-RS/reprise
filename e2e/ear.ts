@@ -17,10 +17,17 @@ interface Source {
   until: number;
   /** How strong each of its harmonics is, where the page has said so itself. */
   levels: number[] | null;
-  /** For a round: how long it takes once and where in it it begins, in seconds, and how strong it is on the whole. */
+  /** For a recording: when it was handed over, how many samples it has, and how many times as fast it is played. */
+  made?: number;
+  /** When it is let go, where the page says so. */
+  ended?: number;
+  samples?: number;
+  rate?: number;
+  /** For either of them: how strong it is on the whole. */
+  level?: number;
+  /** For a round: how long it takes once and where in it it begins, in seconds. */
   seconds?: number;
   from?: number;
-  level?: number;
 }
 
 export interface Tone {
@@ -40,6 +47,15 @@ export interface Sounded {
   clicks: number[];
   /** How long each recording is that was played, in seconds. */
   recordings: number[];
+  /** Each time a recording was played: when, when it was handed over for that, which one, as told by its number of samples and how strong it is on the whole, and how many times as fast. */
+  strokes: {
+    at: number;
+    made: number;
+    ended: number | null;
+    samples: number;
+    level: number;
+    rate: number;
+  }[];
   /** What is played round and round, as a beat is: how long it takes once, where in it it begins, how strong it is, and from when until when it went on. */
   rounds: { seconds: number; from: number; level: number; at: number; until: number }[];
 }
@@ -55,6 +71,7 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
     const waves = new WeakMap<PeriodicWave, number[]>();
     const shaped = new WeakMap<OscillatorNode, number[]>();
     const open = new WeakMap<AudioScheduledSourceNode, Source>();
+    const recorded = new WeakMap<AudioScheduledSourceNode, Source>();
     const make = BaseAudioContext.prototype.createPeriodicWave;
     BaseAudioContext.prototype.createPeriodicWave = function (real, imag, ...more) {
       const wave = make.call(this, real, imag, ...more);
@@ -85,6 +102,16 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
       }
       start.call(this, at);
     };
+    const levels = new WeakMap<AudioBuffer, number>();
+    const levelOf = (buffer: AudioBuffer) => {
+      let level = levels.get(buffer);
+      if (level === undefined) {
+        const samples = buffer.getChannelData(0);
+        level = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+        levels.set(buffer, level);
+      }
+      return level;
+    };
     const play = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (at = 0, ...more) {
       const silent = { hz: 0, toHz: 0, at, levels: null };
@@ -95,18 +122,30 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
           until: Infinity,
           seconds: this.loopEnd,
           from: more[0] ?? 0,
-          level: Math.sqrt(
-            this.buffer!.getChannelData(0).reduce((sum, x) => sum + x * x, 0) / this.buffer!.length,
-          ),
+          level: levelOf(this.buffer!),
         };
         all.push(round);
         open.set(this, round);
-      } else all.push({ ...silent, type: 'recording', until: at + (this.buffer?.duration ?? 0) });
+      } else {
+        const recording: Source = {
+          ...silent,
+          type: 'recording',
+          until: at + (this.buffer?.duration ?? 0),
+          made: this.context.currentTime,
+          samples: this.buffer?.length ?? 0,
+          level: this.buffer ? levelOf(this.buffer) : 0,
+          rate: this.playbackRate.value,
+        };
+        all.push(recording);
+        recorded.set(this, recording);
+      }
       play.call(this, at, ...more);
     };
     AudioScheduledSourceNode.prototype.stop = function (at = 0) {
       const source = open.get(this);
       if (source) source.until = Math.min(source.until, at);
+      const recording = recorded.get(this);
+      if (recording) recording.ended = at;
       stop.call(this, at);
     };
   };
@@ -145,6 +184,17 @@ export async function sounded(page: Page): Promise<Sounded> {
   const recordings = all
     .filter(({ type }) => type === 'recording')
     .map(({ at, until }) => Math.round(until - at));
+  const strokes = all
+    .filter(({ type }) => type === 'recording')
+    .map(({ at, made = 0, ended = null, samples = 0, level = 0, rate = 1 }) => ({
+      at,
+      made,
+      ended,
+      samples,
+      level,
+      rate,
+    }))
+    .sort((a, b) => a.at - b.at);
   const rounds = all
     .filter(({ type }) => type === 'round')
     .map(({ seconds = 0, from = 0, level = 0, at, until }) => ({
@@ -154,7 +204,7 @@ export async function sounded(page: Page): Promise<Sounded> {
       at,
       until,
     }));
-  return { tones, clicks, recordings, rounds };
+  return { tones, clicks, recordings, strokes, rounds };
 }
 
 const gaps = (moments: readonly number[]) => moments.slice(1).map((t, i) => t - moments[i]!);

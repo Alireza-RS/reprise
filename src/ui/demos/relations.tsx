@@ -15,17 +15,7 @@ import { families, meetings, rubs } from '../../engine/music/harmonics';
 import { intervalFor } from '../../engine/music/intervals';
 import { noteName } from '../../engine/music/notes';
 import { Keyboard } from '../Keyboard';
-import {
-  Choice,
-  FIGURE_WIDTH,
-  Figure,
-  Play,
-  Readout,
-  Slider,
-  line,
-  useStage,
-  useSwitch,
-} from './kit';
+import { Choice, Figure, Play, Readout, Slider, line, useStage, useSwitch } from './kit';
 
 const BASE = 220;
 /** A string-like tone: eight harmonics, each weaker than the one before. */

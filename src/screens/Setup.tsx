@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { micError, micMeter, micReading, micState, startMic, stopMic } from '../audio/mic';
 import { HOST } from '../app/host';
-import { href } from '../app/router';
+
 import { MIC_TEXT } from '../app/micwords';
 import { prefs, record, savePrefs } from '../app/state';
 import { noteName } from '../engine/music/notes';

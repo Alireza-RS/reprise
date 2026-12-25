@@ -1,6 +1,6 @@
 import { href } from '../app/router';
 import { isBuilt } from './registry';
-import { Stressed, Title } from '../ui/Title';
+import { Stressed } from '../ui/Title';
 import { rem } from '../ui/rem';
 import { PageTop } from '../ui/PageTop';
 
@@ -18,6 +18,11 @@ const GROUPS: { title: string; places: Place[] }[] = [
         path: 'songs',
         title: 'Songs',
         text: 'Your songs and the tunes that come with the app, part by part.',
+      },
+      {
+        path: 'hits',
+        title: 'Play a hit',
+        text: 'The chords of 742 songs from the charts, a small band, and a light that runs along with the record.',
       },
       {
         path: 'time',

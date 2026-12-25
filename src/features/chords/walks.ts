@@ -1,12 +1,14 @@
-// The songs whose chords can be compared: those of the library, and the old
-// ones of the list of free pieces that have chords.
+// The songs whose chords can be compared: those of the library, the hits, and
+// the old ones of the list of free pieces that have chords.
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { songs } from '../../app/state';
 import type { Key, Mode } from '../../engine/music/scales';
 import type { Song } from '../../engine/songs/library';
 import type { Piece } from '../../engine/songs/pieces';
-import { homeKey, lettersOf, stepsOf, type Step, type Walk } from '../../engine/songs/walks';
+import { BREAK, homeKey, lettersOf, stepsOf, type Step, type Walk } from '../../engine/songs/walks';
+import type { Entry } from '../../engine/charts/book';
+import { lookedThrough, type LookedThrough } from '../charts/book';
 import { piecesWithChords } from '../songs/libraries';
 
 export interface OwnWalk {
@@ -27,14 +29,27 @@ export function walkOfSong(song: Song): OwnWalk | null {
 
 export type FreePiece = Piece & { walk: Walk };
 
+export interface HitWalk {
+  entry: Entry;
+  walk: Walk;
+}
+
 export interface Compared {
   own: OwnWalk[];
+  hits: HitWalk[];
   free: FreePiece[];
+}
+
+/** What a hit does in the keys of this mode. It may be in several of them, one after the other. */
+function hitWalk({ entry, walks }: LookedThrough, mode: Mode): HitWalk[] {
+  const its = walks.filter(({ walk }) => walk.mode === mode).map(({ walk }) => walk.letters);
+  return its.length > 0 ? [{ entry, walk: { mode, letters: its.join(BREAK) } }] : [];
 }
 
 /** The songs that are in this mode. A free one that has been added counts as the learner's own from then on. */
 export function comparable(
   library: readonly Song[],
+  hits: readonly LookedThrough[],
   pieces: readonly FreePiece[],
   mode: Mode,
 ): Compared {
@@ -43,24 +58,24 @@ export function comparable(
     own: library
       .map(walkOfSong)
       .filter((one): one is OwnWalk => one !== null && one.key.mode === mode),
+    hits: hits.flatMap((hit) => hitWalk(hit, mode)),
     free: pieces.filter((piece) => piece.walk.mode === mode && !added.has(piece.terms.url)),
   };
 }
 
-/** All songs there are in this mode. Null while the list of free ones is being unpacked. */
+/** All songs there are in this mode. Null while the lists of the app are being unpacked. */
 export function useCompared(mode: Mode): Compared | null {
-  const [pieces, setPieces] = useState<readonly FreePiece[] | null>(null);
+  const [lists, setLists] = useState<[LookedThrough[], readonly FreePiece[]] | null>(null);
   useEffect(() => {
     let isWanted = true;
-    piecesWithChords().then(
-      (all) => isWanted && setPieces(all),
-      // On a web page the list may fail to load. The learner's own songs are there all the same.
-      () => isWanted && setPieces([]),
+    // On a web page a list may fail to load. What else there is can be compared all the same.
+    void Promise.all([lookedThrough().catch(() => []), piecesWithChords().catch(() => [])]).then(
+      (both) => isWanted && setLists(both),
     );
     return () => {
       isWanted = false;
     };
   }, []);
   const library = songs.value;
-  return useMemo(() => pieces && comparable(library, pieces, mode), [pieces, library, mode]);
+  return useMemo(() => lists && comparable(library, ...lists, mode), [lists, library, mode]);
 }

@@ -10,7 +10,7 @@ import type { EventRecord } from '../../store/db';
 import type { OwnAnswer } from '../ear/own';
 import { LETTERS, parseNoteName, spelledToMidi, type SpelledNote } from '../music/notes';
 import { readNoteSkill } from './noteskill';
-import { rules } from '../rules';
+
 import { kindOf, pacesOf, type Paces, type Recalled } from '../schedule/pace';
 import {
   dayAfter,

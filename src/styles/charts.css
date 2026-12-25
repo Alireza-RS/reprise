@@ -1,0 +1,596 @@
+/* Hits with their chords: the landscape of a song, its map, and what sounds now. */
+
+/* ---- what there is to know ---- */
+.chart-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.8rem;
+  margin: 0.2rem 0 1rem;
+}
+.chart-facts div {
+  display: grid;
+  align-content: start;
+}
+.chart-facts dt {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.chart-facts dd {
+  margin: 0;
+  font-family: var(--number-font);
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+.chart-facts small {
+  display: block;
+  max-width: 11rem;
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+/* ---- the whole song in one row ---- */
+.chart-overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0 0 1rem;
+}
+.chart-overview button {
+  display: grid;
+  place-content: stretch;
+  place-items: stretch;
+  flex: var(--long, 0) 1 calc(var(--long, 0) * 0.05rem);
+  gap: 0.2rem;
+  min-width: max-content;
+  padding: 0.25rem 0.3rem 0.2rem;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  background: color-mix(in srgb, var(--tone, var(--muted)) 14%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--tone, var(--muted)) 55%, var(--card));
+}
+/* It fills the last row, so that the parts in there do not look longer than they are. */
+.chart-overview .its-rest {
+  flex: 1000000 1 0;
+}
+.chart-overview-name {
+  display: flex;
+  gap: 0.35rem;
+  font-size: var(--text-small);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.chart-overview svg {
+  width: 0;
+  min-width: 100%;
+  height: 1.6rem;
+}
+.chart-overview path {
+  fill: color-mix(in srgb, var(--tone, var(--muted)) 75%, var(--ink));
+}
+.chart-overview .its-now {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+.chart-overview .now {
+  outline: 2px solid var(--ink);
+}
+
+/* ---- the landscape ---- */
+.tone-gilt.hill,
+.tone-gilt.swatch {
+  --tone: var(--gilt);
+}
+.chart-legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  font-size: var(--text-small);
+  list-style: none;
+}
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.hill,
+.swatch,
+.now-chord {
+  --hill: var(--tone, color-mix(in srgb, var(--ink) 45%, var(--card)));
+
+  background-color: color-mix(in srgb, var(--hill) 28%, var(--card));
+  border-top: 3px solid var(--hill);
+}
+.striped {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--hill) 28%, transparent) 5px 7px
+  );
+}
+.swatch {
+  display: inline-block;
+  width: 1.5rem;
+  height: 0.9rem;
+}
+.chart-part {
+  container-type: inline-size;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.chart-part + .chart-part {
+  margin-top: 1.1rem;
+}
+.chart-part header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+}
+.chart-part h3 {
+  margin: 0;
+}
+.chart-part header button {
+  margin-left: auto;
+}
+.part-mark {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0 0.25rem;
+  font-family: var(--number-font);
+  color: var(--on-tone, var(--paper));
+  background: var(--tone, var(--ink));
+}
+.chart-lines {
+  --most: 8;
+
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 0.6rem;
+}
+.chart-line {
+  --cols: max(1, var(--most) / var(--rows, 1));
+
+  flex: 0 0 min(100%, calc(var(--bars, 1) * 100% / var(--cols)));
+  min-width: 0;
+}
+.chart-front {
+  display: block;
+  height: 1.5em;
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.chart-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.chart-bar {
+  container-type: inline-size;
+  display: flex;
+  flex: 0 0 calc(var(--wide, 1) * 100% / min(var(--bars, 1), var(--cols)));
+  place-content: stretch;
+  align-items: flex-end;
+  gap: 0;
+  min-width: 0;
+  height: 5.2rem;
+  padding: 0;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--edge);
+  border-radius: 0;
+  box-shadow: none;
+}
+.chart-bar:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.hill {
+  position: relative;
+  min-width: 0;
+  height: calc(2.5rem + var(--far, 0) * 0.45rem);
+}
+.hill + .hill {
+  border-left: 1px solid var(--card);
+}
+.hill.silent {
+  height: 2.5rem;
+  background: none;
+  border-top: 3px dotted var(--edge);
+}
+.hill-name {
+  position: absolute;
+  top: 0.1rem;
+  left: 0.27em;
+  z-index: 1;
+  display: grid;
+  font-size: min(0.94rem, calc(100cqi / var(--need, 1)));
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.hill-name i {
+  font-family: var(--number-font);
+  font-size: 0.87em;
+  font-style: normal;
+}
+.chart-sung {
+  margin: 0.25rem 0.4rem 0 0.25rem;
+  font-size: 1.02rem;
+  line-height: 1.35;
+}
+.chart-line:has(.chart-bar.now) .chart-sung {
+  font-weight: 700;
+}
+.words-choice {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.words-choice select {
+  max-width: 100%;
+}
+
+.plain-words {
+  font-family: var(--font-body);
+  white-space: pre-wrap;
+}
+.chart-bar.now {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.hill.sounds {
+  background-color: color-mix(in srgb, var(--hill) 40%, var(--card));
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+
+@container (max-width: 40em) {
+  .chart-lines {
+    --most: 4;
+  }
+}
+@container (max-width: 14em) {
+  .chart-lines {
+    --most: 2;
+  }
+}
+
+/* ---- what sounds now ---- */
+.chart-page > .card {
+  container-type: inline-size;
+}
+.chart-dock {
+  container-type: inline-size;
+  z-index: 3;
+  gap: 0.6rem;
+  padding-top: 0.7rem;
+  border-top: 2px solid var(--ink);
+}
+.chart-dock::before {
+  content: none;
+}
+.chart-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0.8rem 1.4rem;
+  width: 100%;
+}
+.now-one,
+.now-next {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(0, 12rem);
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+.now-next {
+  grid-template-columns: minmax(3.6rem, 1fr) minmax(0, 9rem);
+}
+.now-chord {
+  container-type: inline-size;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  align-self: stretch;
+  padding: 0.3rem 0.4rem;
+  border-top: 3px solid var(--hill);
+}
+.now-chord b {
+  font-size: min(2.1rem, calc(100cqi / var(--need, 1)));
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.now-next .now-chord {
+  background: none;
+  border-top: 0;
+}
+.now-next .now-chord b {
+  font-size: min(1.5rem, calc(100cqi / var(--need, 1)));
+}
+.now-keys {
+  display: grid;
+  gap: 0.4rem;
+}
+.chart-now > button {
+  align-self: center;
+}
+.dock-pieces {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  width: 100%;
+}
+.dock-piece {
+  flex: var(--bars, 1) 1 0;
+  min-width: 0;
+}
+.its-next {
+  opacity: 0.72;
+}
+.dock-piece .chart-row {
+  flex-wrap: nowrap;
+}
+.dock-piece .chart-bar {
+  flex: var(--wide, 1) 1 0;
+}
+.dock-piece .chart-sung {
+  margin-bottom: 0;
+}
+.dock-along {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+}
+.dock-along span {
+  flex: 1 1 14rem;
+}
+@container (max-width: 40em) {
+  .chart-now {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 0.6rem;
+  }
+  /* Side by side, so that the dock leaves some of the song in sight. */
+  .dock-along span {
+    flex-basis: 100%;
+  }
+  .dock-along button {
+    flex: 1 1 0;
+    padding-inline: 0.4rem;
+    letter-spacing: 0.02em;
+  }
+  .now-one,
+  .now-next {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  .now-chord {
+    grid-auto-flow: column;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 2.6rem;
+    padding: 0.2rem;
+  }
+  .now-chord b,
+  .now-next .now-chord b {
+    font-size: min(1.4rem, calc(100cqi / var(--need, 1)));
+  }
+  .dock-pieces {
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .dock-piece {
+    flex: none;
+    width: 100%;
+  }
+}
+.now-beats {
+  display: flex;
+  gap: 0.35rem;
+}
+.now-beats span {
+  flex: 1;
+  height: 0.4rem;
+  background: var(--track);
+}
+.now-beats .on {
+  background: var(--accent);
+}
+.chord-keys {
+  display: block;
+  width: 100%;
+  max-width: 15rem;
+}
+.chord-keys .white {
+  fill: var(--key-white);
+  stroke: var(--edge);
+}
+.chord-keys .black {
+  fill: var(--key-black);
+}
+.chord-keys .played {
+  fill: var(--accent);
+}
+
+/* ---- how it is played ---- */
+.chart-how {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+.chart-key,
+.chart-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin-top: 0.9rem;
+}
+.chart-key p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.chart-key label {
+  min-width: 0;
+  max-width: 100%;
+}
+.chart-key select {
+  min-width: 0;
+  max-width: 100%;
+}
+.chart-settings label {
+  min-width: 0;
+}
+.chart-settings fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* ---- the map ---- */
+.chart-two {
+  display: grid;
+  grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
+  gap: 1.2rem 1.8rem;
+}
+.song-map {
+  display: block;
+  width: 100%;
+}
+.map-ring {
+  fill: none;
+  stroke: var(--line);
+}
+.map-spot {
+  fill: var(--edge);
+}
+.map-way {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 34%, var(--card));
+  stroke-linecap: round;
+}
+.map-chord circle {
+  fill: color-mix(in srgb, var(--tone, var(--muted)) 38%, var(--card));
+  stroke: var(--tone, var(--muted));
+  stroke-width: 2.5;
+}
+.map-chord.striped circle {
+  stroke-dasharray: 5 3;
+}
+.map-name {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  fill: var(--ink);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.map-light {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.chart-chords {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.8rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chart-chords li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+}
+.chart-chords li > .small {
+  grid-column: span 2;
+}
+@container (max-width: 40em) {
+  .chart-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- which hits can be played ---- */
+.able-chords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chord.able {
+  width: 6.4rem;
+}
+.able.on {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--sage) 26%, var(--card));
+  border-color: var(--sage);
+}
+.able-count strong {
+  font-family: var(--number-font);
+  font-size: 2.2rem;
+}
+.opens,
+.hit-list {
+  margin: 0.7rem 0;
+  padding: 0;
+  list-style: none;
+}
+.opens li {
+  display: grid;
+  grid-template-columns: 4rem minmax(2rem, 1fr) minmax(0, 8rem);
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.4rem 0;
+}
+.opens button {
+  text-transform: none;
+}
+.opens-bar span {
+  display: block;
+  height: 0.9rem;
+  background: var(--sage);
+}
+.hit-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 0 1.4rem;
+}
+.hit-list li {
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  padding: 0.45rem 0 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.hit-strip {
+  width: 100%;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+}
+.hit-strip rect {
+  fill: color-mix(in srgb, var(--tone, var(--muted)) 16%, var(--card));
+}
+.hit-strip path {
+  fill: color-mix(in srgb, var(--tone, var(--muted)) 75%, var(--ink));
+}
+.hit-search {
+  margin-bottom: 0.7rem;
+}
+.able-pick {
+  margin-top: 0.9rem;
+}

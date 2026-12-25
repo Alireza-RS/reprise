@@ -4,6 +4,9 @@
 
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { chartOf } from '../src/engine/charts/book';
+import { barsOf, spansOf } from '../src/engine/charts/chart';
+import { staysOf, walksOf } from '../src/engine/charts/journey';
 import { numeral, readNumeral } from '../src/engine/music/degrees';
 import type { Mode } from '../src/engine/music/scales';
 import { builtInSongs } from '../src/engine/songs/library';
@@ -16,6 +19,7 @@ import {
   placesOf,
   stepsOf,
 } from '../src/engine/songs/walks';
+import { BOOK } from './band';
 import { installEar, nextPiece, sounded, type Sounded } from './ear';
 import { offTheSide, openFresh, storedDocs, storedEvents } from './helpers';
 import { Hooktheory, PASSWORD, WRONG } from './hooktheory';
@@ -32,10 +36,20 @@ const OWN = builtInSongs().flatMap(({ id, title, score }) => {
   const steps = stepsOf({ ...score, key });
   return steps.length > 1 ? [{ id, title, steps, mode: key.mode, letters: lettersOf(steps) }] : [];
 });
+/** And of the hits: what each does in the keys of a mode. A space stands where it goes into another key. */
+const HITS = BOOK.flatMap((entry) => {
+  const walks = walksOf(staysOf(spansOf(barsOf(chartOf(entry))))).map(({ walk }) => walk);
+  return (['major', 'minor'] as const).flatMap((mode) => {
+    const its = walks.filter((walk) => walk.mode === mode).map((walk) => walk.letters);
+    return its.length > 0 ? [{ title: entry.title, mode, letters: its.join(' ') }] : [];
+  });
+});
 const letters = (pattern: string, mode: Mode = 'major') =>
   lettersOf(pattern.split(' ').map((n) => readNumeral(n, mode)!));
 const songs = (mode: Mode, pattern: string) =>
-  [...OWN, ...OLD].filter((s) => s.mode === mode && s.letters.includes(letters(pattern, mode)));
+  [...OWN, ...HITS, ...OLD].filter(
+    (s) => s.mode === mode && s.letters.includes(letters(pattern, mode)),
+  );
 
 const pattern = (page: Page) => page.getByTestId('pattern');
 const goes = (page: Page, numerals: string) =>
@@ -234,16 +248,18 @@ test('what usually comes next is counted in every song there is, and a tap goes 
   const has = songs('major', 'ii V');
   const next = page.getByTestId('what-next');
   await expect(next).toHaveAttribute('data-songs', String(has.length));
-  const inMajor = [OLD, OWN].map((all) => all.filter((song) => song.mode === 'major').length);
+  const [hits, old, own] = [HITS, OLD, OWN].map(
+    (all) => all.filter((song) => song.mode === 'major').length,
+  );
   await expect(next).toContainText(
-    `Counted in ${inMajor[0]} old songs that anybody may have, and ${inMajor[1]} of your library`,
+    `Counted in ${hits} hits, ${old} old songs that anybody may have, and ${own} of your library`,
   );
   // Counted here: in how many songs each chord comes after it, wherever that is.
   const count = new Map<string, number>();
   for (const song of has) {
     const after = placesOf(song.letters, letters('ii V')).map((at) => song.letters[at + 2]);
-    for (const letter of new Set(after.filter(Boolean)))
-      count.set(letter!, (count.get(letter!) ?? 0) + 1);
+    for (const letter of new Set(after))
+      if (letter?.trim()) count.set(letter, (count.get(letter) ?? 0) + 1);
   }
   const most = [...count].sort((a, b) => b[1] - a[1]);
   const rows = page.getByTestId('next-chords').locator('li');
@@ -277,20 +293,29 @@ test('what usually comes next is counted in every song there is, and a tap goes 
     'data-own',
     String(whole.filter((s) => OWN.includes(s as never)).length),
   );
+  await expect(same).toHaveAttribute(
+    'data-hits',
+    String(whole.filter((s) => HITS.includes(s as never)).length),
+  );
 
   // The songs of the library are among those that are counted, and so are the ends of songs.
   await open(page, 'chords/major/V-I/F');
   const home = songs('major', 'V I');
   expect(home.filter((s) => OWN.includes(s as never)).length).toBeGreaterThan(0);
   await expect(next).toHaveAttribute('data-songs', String(home.length));
-  const ends = home.filter((song) => song.letters.endsWith(letters('V I'))).length;
+  // (Where a song goes into another key, its way in the old one ends.)
+  const ends = home.filter((song) =>
+    song.letters.split(' ').some((walk) => walk.endsWith(letters('V I'))),
+  ).length;
   await expect(next).toContainText(`V I is in ${home.length} of them. ${ends} end with it.`);
 
   // Few songs have a pattern as long as this. The page says so, and goes by its end.
+  await open(page, 'chords/major/ii-I-V-vi-IV/C');
+  expect(songs('major', 'ii I V vi IV').length).toBeLessThan(5);
+  expect(songs('major', 'I V vi IV').length).toBeGreaterThan(5);
+  await expect(next).toContainText('the whole pattern, so this goes by its end: I V vi IV is in');
+  await expect(next).toHaveAttribute('data-songs', String(songs('major', 'I V vi IV').length));
   await open(page, 'chords/major/I-V-vi-IV/C');
-  expect(songs('major', 'I V vi IV').length).toBeLessThan(5);
-  await expect(next).toContainText('the whole pattern, so this goes by its end: V vi IV is in');
-  await expect(next).toHaveAttribute('data-songs', String(songs('major', 'V vi IV').length));
   // The same round begun elsewhere leads to that round.
   await page.getByTestId('elsewhere').getByRole('link').first().click();
   await goes(page, 'V-vi-IV-I');
@@ -304,8 +329,8 @@ test('an old song that goes this way is one tap from being looked up, and one of
   const free = page.getByTestId('free-songs').getByRole('link');
   await expect(free).toHaveCount(6);
   const all = OLD.filter((s) => s.mode === 'major' && s.letters.includes(letters('I IV V I')));
-  await expect(page.getByTestId('all-free')).toHaveText(`Show all ${all.length}`);
-  await page.getByTestId('all-free').click();
+  await expect(page.getByTestId('all-free-songs')).toHaveText(`Show all ${all.length}`);
+  await page.getByTestId('all-free-songs').click();
   await expect(free).toHaveCount(all.length);
   const titles = await free.allTextContents();
   expect([...titles].sort()).toEqual(all.map((song) => song.title).sort());
@@ -329,7 +354,31 @@ test('an old song that goes this way is one tap from being looked up, and one of
   await page.getByTestId('take-last').click();
   await goes(page, 'I-IV-V');
   await expect(free).toHaveCount(6);
-  await expect(page.getByTestId('all-free')).toBeVisible();
+  await expect(page.getByTestId('all-free-songs')).toBeVisible();
+
+  // A hit opens with its band. From there it is one step back.
+  await open(page, 'chords/major/I-V-vi-IV/C');
+  const hits = page.getByTestId('hit-songs').getByRole('link');
+  await expect(hits).toHaveCount(6);
+  const these = songs('major', 'I V vi IV').filter((s) => HITS.includes(s as never));
+  await expect(page.getByTestId('all-hit-songs')).toHaveText(`Show all ${these.length}`);
+  await page.getByTestId('all-hit-songs').click();
+  const names = await hits.allTextContents();
+  expect([...names].sort()).toEqual(these.map((song) => song.title).sort());
+  await hits.first().click();
+  await expect(page.getByTestId('chart')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(names[0]!);
+  // What the page says it does most is one tap away, in its own key. It is found there again.
+  await expect(page.getByTestId('chart-most')).toBeVisible();
+  await page.getByTestId('chart-most').click();
+  await expect(pattern(page)).toBeVisible();
+  if (await page.getByTestId('all-hit-songs').isVisible())
+    await page.getByTestId('all-hit-songs').click();
+  await expect(hits.filter({ hasText: names[0]! }).first()).toBeVisible();
+  await page.getByTestId('page-back').click();
+  await expect(page.getByTestId('chart')).toBeVisible();
+  await page.getByTestId('page-back').click();
+  await goes(page, 'I-V-vi-IV');
 
   // In minor there is one that comes with the app.
   const mine = OWN.find((s) => s.mode === 'minor')!;

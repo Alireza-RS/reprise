@@ -29,6 +29,9 @@ export interface Walk {
   letters: string;
 }
 
+/** Stands in the letters where a song goes into another key, and no pattern goes on. */
+export const BREAK = ' ';
+
 /** For the list of free pieces: "MAUcA" in major, "m…" in minor. */
 export const writeWalk = ({ mode, letters }: Walk): string =>
   `${mode === 'major' ? 'M' : 'm'}${letters}`;
@@ -138,8 +141,8 @@ export function whatComesAfter(walks: readonly Walk[], pattern: string): After {
     const places = placesOf(letters, pattern);
     if (places.length === 0) continue;
     songs += 1;
-    const after = new Set(places.map((i) => letters[i + pattern.length] ?? ''));
-    if (after.delete('')) ends += 1;
+    const after = new Set(places.map((i) => letters[i + pattern.length] ?? BREAK));
+    if (after.delete(BREAK)) ends += 1;
     for (const letter of after) next.set(letter, (next.get(letter) ?? 0) + 1);
   }
   return {

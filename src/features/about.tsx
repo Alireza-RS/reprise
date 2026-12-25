@@ -146,10 +146,18 @@ function AboutScreen() {
         <h2>What it counts in songs</h2>
         <p>
           What the page <a href={href('chords')}>Chord patterns</a> says about songs is counted in
-          old songs whose chord letters volunteers typed in, and in your own. It tells you what
-          those songs do. It is no rule for what a song should do, and newer music has habits of its
-          own. In which key a song is at home the app works out from how it begins and ends. For a
-          song that begins and ends somewhere else it can be wrong.
+          hits of 1958 to 1991, in old songs whose chord letters volunteers typed in, and in your
+          own. It tells you what those songs do. It is no rule for what a song should do, and newer
+          music has habits of its own. In which key a song is at home the app works out from how it
+          begins and ends. For a song that begins and ends somewhere else it can be wrong. For the
+          hits, people who heard the record have said it.
+        </p>
+        <p>
+          The chords of the <a href={href('hits')}>hits</a> are from the McGill Billboard Project,
+          whose musicians wrote them down by ear and gave them away: J. A. Burgoyne, J. Wild and I.
+          Fujinaga, “An Expert Ground Truth Set for Audio Chord Recognition and Music Analysis”,
+          2011. The band that plays them is the app’s own, and simple on purpose. It is not what you
+          hear on the record.
         </p>
       </section>
 
@@ -215,8 +223,10 @@ function AboutScreen() {
         <ul>
           <li>
             <strong>Music in copyright.</strong> The app carries only tunes written for it or old
-            enough to be free to share. Your own songs, such as pieces from a book you own, are
-            added on your device and stay there.
+            enough to be free to share. Of the hits it has the chords and the order of the parts,
+            and neither tune nor words. Words are fetched from a library on the web when you ask for
+            them, and are not kept. Your own songs, such as pieces from a book you own, are added on
+            your device and stay there.
           </li>
           <li>
             <strong>Results you have not made yet.</strong> A screen that needs your verdicts, your

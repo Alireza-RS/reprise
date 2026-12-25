@@ -498,6 +498,8 @@ test('the gear leads to the settings from every page, and a link there works a s
       'flow',
       'flow/on/example/tap',
       'chords',
+      'hits',
+      'chart/hit-3',
       'walk/grey-morning',
       'why',
       'why/octave',

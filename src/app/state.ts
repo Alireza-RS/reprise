@@ -6,7 +6,6 @@ import { setSound } from '../audio/engine';
 import { micState } from '../audio/mic';
 import { setRules } from '../engine/rules';
 import { createScheduler, learnerDay, type Scheduler } from '../engine/schedule/scheduler';
-import { readAbc, writeSheet } from '../engine/score/abc';
 import { runIsLong, runLength, touchRun, type RunState } from '../engine/session/run';
 import { Catalog } from '../engine/skills/catalog';
 import { Learner } from '../engine/skills/learner';
@@ -299,9 +298,6 @@ export async function keepSong(given: NewSong): Promise<Kept> {
     return { id, isNew: true };
   }
 }
-
-/** The notes of a text, written one way, so that two texts of the same page are equal. */
-const notesOf = (abc: string) => writeSheet(readAbc(abc), { bare: true }).abc;
 
 /** What an edit of a song may change. */
 export type SongEdit = Partial<

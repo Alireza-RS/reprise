@@ -6,8 +6,8 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { PAINTS } from '../src/app/colours';
-import { DEFAULT_PREFS, isDeviceKey, type Prefs } from '../src/app/prefs';
-import { GROUPS, isPreset, SETTINGS } from '../src/app/settings';
+import { isDeviceKey, type Prefs } from '../src/app/prefs';
+import { GROUPS, isPreset } from '../src/app/settings';
 import { learnerDay } from '../src/engine/schedule/scheduler';
 import { patternTimeline } from '../src/engine/time/timeline';
 import type { OnThePage } from '../tests/helpers/settings';
@@ -21,9 +21,7 @@ import {
   keptSettings,
   midiSend,
   openFresh,
-  perform,
   playSession,
-  settingsAddress,
   storedDocs,
   wear,
   withLog,

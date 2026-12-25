@@ -95,6 +95,17 @@ export function SongsScreen() {
           <List items={later} sessionSong={sessionSong} />
         </section>
       )}
+      <section class="card" data-testid="hits-card">
+        <h2>Hits with their chords</h2>
+        <p class="small muted">
+          742 songs from the charts of 1958 to 1991: which chord comes when, a small band that plays
+          them, and a light that runs along with the record. With only C, F and G you can play 70 of
+          them.
+        </p>
+        <a class="button" href={href('hits')} data-testid="to-hits">
+          Play a hit
+        </a>
+      </section>
       <section class="card">
         <h2>Tunes that come with the app</h2>
         <p class="small muted">

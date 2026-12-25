@@ -15,7 +15,10 @@ import {
 import { comparable, walkOfSong, type FreePiece } from '../src/features/chords/walks';
 import { jobInWords, nameOfKey, patternName, wayHomeInWords } from '../src/features/chords/words';
 import { loadSong } from '../src/engine/songs/library';
-import { lettersOf } from '../src/engine/songs/walks';
+import { lettersOf, placesOf, whatComesAfter } from '../src/engine/songs/walks';
+import { chartOf, readBook } from '../src/engine/charts/book';
+import { barsOf, spansOf } from '../src/engine/charts/chart';
+import { staysOf, walksOf } from '../src/engine/charts/journey';
 
 const key = (letter: string, alter: -1 | 0 | 1 = 0, mode: Mode = 'major'): Key => ({
   tonic: { letter: letter as 'C', alter },
@@ -312,10 +315,27 @@ describe('the songs that are compared', () => {
       free('old', 'minor', 'i V i'),
     ];
     const names = (mode: Mode) => {
-      const { own, free: rest } = comparable(library, pieces, mode);
+      const { own, free: rest } = comparable(library, [], pieces, mode);
       return [own.map(({ song }) => song.id), rest.map(({ title }) => title)];
     };
     expect(names('major')).toEqual([['mine', 'added'], ['other']]);
     expect(names('minor')).toEqual([['dark'], ['old']]);
+  });
+
+  it('takes a hit in each of its keys, and no pattern goes on from one key into the next', () => {
+    const [entry] = readBook(
+      '@7\t1970\tMade Up\tNobody\tC\t4/4\n800\tA verse\tC|F|G|C\n=\tD\n800\t\tD|G|A|D\n=\tA:min\n400\t\tAm|E\n',
+    );
+    const walks = walksOf(staysOf(spansOf(barsOf(chartOf(entry!)))));
+    const hit = { entry: entry!, walks, asks: { id: 'hit-7', chords: [] } };
+    const of = (mode: Mode) => comparable([], [hit], [], mode).hits.map(({ walk }) => walk.letters);
+    const round = lettersOf(['I', 'IV', 'V', 'I'].map((n) => chord(n)));
+    expect(of('major')).toEqual([`${round} ${round}`]);
+    expect(of('minor')).toEqual([lettersOf(['i', 'V'].map((n) => chord(n, 'minor')))]);
+    // It goes I IV V I twice, and never from I to I.
+    const [walk] = comparable([], [hit], [], 'major').hits;
+    expect(placesOf(walk!.walk.letters, round)).toHaveLength(2);
+    const after = whatComesAfter([walk!.walk], lettersOf([chord('V'), chord('I')]));
+    expect(after).toEqual({ songs: 1, ends: 1, next: [] });
   });
 });

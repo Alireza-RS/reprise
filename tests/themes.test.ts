@@ -178,13 +178,15 @@ describe('the looks', () => {
     const own = new Set([...css.matchAll(/^\s+(--[a-z0-9-]+):/gm)].map((m) => m[1]!));
     const rest = [...used].filter((name) => !defined.has(name) && !own.has(name));
     // And some that are set from outside: how far along a slider stands, by the slider; how many bars
-    // a section of a song has, by its box; the text of a card whose colour is the learner's own; and
-    // one that Obsidian sets on a phone. Each rule that uses one has something to fall back on.
+    // a section of a song has, by its box; how many bars a line of a hit has, how wide each of them
+    // is and how high its chords stand, by the line; the text of a card whose colour is the learner's
+    // own; and one that Obsidian sets on a phone. Each rule that uses one has something to fall back on.
     const added = ADDED_NAMES.map((name) => `--${name}`);
-    expect(rest.sort()).toEqual([...added, '--long', '--share', '--view-bottom-spacing'].sort());
+    const boxes = ['--long', '--share', '--bars', '--rows', '--wide', '--far', '--need'];
+    expect(rest.sort()).toEqual([...added, ...boxes, '--view-bottom-spacing'].sort());
     for (const name of rest)
       expect(
-        css.match(new RegExp(`var\\(${name}(?!, (0|0px|var\\(--tone-ink\\))\\))`, 'g')),
+        css.match(new RegExp(`var\\(${name}(?!, (0|1|0px|var\\(--tone-ink\\))\\))`, 'g')),
       ).toBeNull();
   });
 
@@ -328,6 +330,52 @@ describe('the looks', () => {
       expect(failed).toEqual([]);
     });
   }
+
+  it('keeps the names of the chords readable on their hills, also on the one that sounds', () => {
+    const rule = (what: string, pattern: RegExp) => {
+      const found = pattern.exec(css);
+      if (!found) throw new Error(`No rule for ${what}`);
+      return Number(found[1]) / 100;
+    };
+    const hill = rule(
+      'a hill',
+      /\.hill,[^{]*\{[^}]*color-mix\(in srgb, var\(--hill\) (\d+)%, var\(--card\)\)/,
+    );
+    const stripe = rule('its stripes', /color-mix\(in srgb, var\(--hill\) (\d+)%, transparent\)/);
+    const sounds = rule(
+      'the one that sounds',
+      /\.hill\.sounds \{[^}]*color-mix\(in srgb, var\(--hill\) (\d+)%, var\(--card\)\)/,
+    );
+    const grey = rule(
+      'one without a colour',
+      /--hill: var\(--tone, color-mix\(in srgb, var\(--ink\) (\d+)%/,
+    );
+    const failed = LOOKS.flatMap((look) => {
+      const c = (name: string) => colourOf(look.id, name);
+      const tones = Object.fromEntries(
+        ['gilt', 'sage', 'slate', 'rust'].map((name) => [name, c(name)]),
+      );
+      const without = mix(c('ink'), grey, c('card'));
+      return [hill, sounds].flatMap((share) => {
+        const plain = Object.entries(tones).map(([name, tone]) => [
+          name,
+          mix(tone, share, c('card')),
+        ]);
+        // Only these two have stripes: chords that lean on another one, and those from outside the key.
+        const striped = Object.entries({ rust: tones.rust!, grey: without }).flatMap(
+          ([name, tone]) => {
+            const ground = mix(tone, share, c('card'));
+            return [ground, mix(tone, stripe, ground)].map((under) => [`${name}, striped`, under]);
+          },
+        );
+        return [...plain, ...striped].map(([name, under]) => ({
+          what: `${look.id}: ${name} at ${share}`,
+          ratio: contrast(c('ink'), under!),
+        }));
+      });
+    }).filter(({ ratio }) => ratio < 4.5);
+    expect(failed).toEqual([]);
+  });
 
   it('draws the arrow of the main button in the colour of the word beside it', () => {
     // In gold it stood out on the dark button of a light look and was lost on the light button of a dark one.

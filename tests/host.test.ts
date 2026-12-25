@@ -361,7 +361,7 @@ describe('the address inside another program', () => {
     const pages = [
       ...['', 'session', 'songs', 'song/a', 'song/b', 'why', 'why/beat', 'stuck', 'time'],
       ...['flow', 'flow/record', 'flow/drums', 'flow/on/x', 'flow/on/x/tap', 'flow/on/x/tap/4'],
-      ...['flow/beats', 'flow/beats/trap'],
+      ...['flow/beats', 'flow/beats/trap', 'hits', 'chart/hit-3', 'chart/hit-3/-2/plain'],
     ];
     /** What is over once it has been left. */
     const over = ['session', 'flow/record', 'flow/drums'];

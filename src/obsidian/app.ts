@@ -11,6 +11,7 @@ import boardCss from '../styles/board.css?inline';
 import boxCss from '../styles/box.css?inline';
 import earCss from '../styles/ear.css?inline';
 import flowCss from '../styles/flow.css?inline';
+import chartsCss from '../styles/charts.css?inline';
 import chordsCss from '../styles/chords.css?inline';
 import fontsCss from '../styles/fonts.css?inline';
 import hostCss from '../styles/host.css?inline';
@@ -233,7 +234,7 @@ export async function openApp(
   const { workspace } = plugin.app;
   const { frame, root } = boxIn(
     into,
-    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${flowCss}\n${chordsCss}`,
+    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${flowCss}\n${chordsCss}\n${chartsCss}`,
   );
   frame.style.height = '100%';
   root.dataset.testid = 'reprise-app';

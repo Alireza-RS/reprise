@@ -2215,3 +2215,91 @@ those inside Obsidian cover. They were not tried there again.
 - A real hand over a real record, and a real six-minute song learned by a person.
 - A song longer than a quarter of an hour. Nothing forbids one. A flow ends at 480 bars.
 - How fast any of this is on a phone or an old laptop.
+
+## Hits with their chords, and a band to play them with (25 December 2026)
+
+What others have worked out already does not have to be worked out again. So before the app
+learns to write down a recording by itself, it looks up what there is: the chords of 742 hits,
+bar by bar, which a university gave away, and the words of a song, which a free library has.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check, now also for names that nothing uses | clean |
+| Unit tests | all 1,734 pass, in each of four time zones |
+| Browser tests of the web page | all 309 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 52 pass in each |
+
+**What was measured**
+
+- *The book.* 742 songs with up to 376 bars and up to 11 minutes 42 seconds. It opens in 23 ms
+  and is looked through whole, chord by chord, in 0.28 s. On a processor made four times slower
+  it takes 0.07 and 0.83 s. The page can be used meanwhile.
+- *Every song of the book* goes through the same tests: each bar is as long as its beat says, the
+  seconds never go backwards, each chord can be read, the band plays nothing but notes of the
+  chord and never beyond a bar.
+- *What three chords open.* With C, F and G 70 of the 742 can be played, with A minor 115, with
+  D minor and E minor 199. Each of these songs was moved into the key that is named, made plain,
+  and looked through for any other chord. There was none.
+- *The light, picture by picture.* In nine seconds of a fast song, with two chords in some bars,
+  every picture was held against the sound: the bar, the beat, the chord, the one after it and
+  the four bars in front. But for the tenth of a second in which it moves on, all were right.
+- *The longest one* begins at once, goes into another key and speed in the middle at once, and is
+  heard to its last bar. Along with a record of nearly twelve minutes the light is still in the
+  right bar at the end.
+- *The band.* Five songs, recorded from the page: −17.3 to −19.1 LUFS, peaks at most −1.5 dB. In
+  the one with the most chords the bass alone is at −22.9, the drums at −23.3, the piano at −21.1.
+- *Words that were timed for another copy of the record.* The two copies differ by some seconds,
+  because one has more silence at its beginning or is faded out later. For 707 hits texts were
+  made up that begin where the chart says that somebody sings, and moved by 2 to 9 seconds. The
+  app puts 84 to 94 of 100 back to within a second. A text that fits already stays where it is in
+  96 of 100, and always when both copies are equally long. The first rule it had, which only looked
+  at the lines, was right in 1 to 16 of 100.
+
+**What the new tests do**
+
+1. *The book and the band* (`tests/charts.test.ts`, `tests/chart-pages.test.ts`). Charts made up for
+   the test, whose answers were worked out by hand, and then every hit there is.
+2. *The words* (`tests/lyrics.test.ts`). Made-up texts only. No words of a real song are in this
+   repository.
+3. *The pages* (`e2e/hits.spec.ts`). The test hears what the page gives to the sound card, stroke by
+   stroke, with the instrument and the height of each (`e2e/ear.ts`, `e2e/band.ts`), and compares
+   that with the chart and with what is lit.
+4. *Inside Obsidian* (`e2e-obsidian/hits.spec.ts`). The band plays there, the words are asked for
+   through Obsidian, and the chords somebody knows are in the vault.
+
+**Faults put in on purpose**
+
+410 small ones by a die, in the parts that calculate, in three rounds with new tests in between:
+of the first 148 the tests noticed 101. What is left does no harm, such as a list that is one
+longer than it has to be, or is noticed only in the browser. 52 thought-up ones in the pages: 26
+of the first 42 were noticed. The others showed that the tests did not hear the seam of a part
+that goes round and round, and did not look at which of two chords in a bar is lit. Now they do.
+
+**Faults found on the way**
+
+- *A light that never started.* Along with a record it was asked where the record is before that
+  was known.
+- *The names of the chords could not be read* on their hills in four of the seven looks, and lay on
+  each other on small phones with large letters.
+- *What sounds now vanished for a moment* with every change of the key or the speed.
+- *When the band's recordings could not be fetched,* nothing was said.
+- *In a window of its own* in Obsidian the light would have stood still when the main window is
+  hidden.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* The chords somebody can play are kept
+   with the settings. Nothing else is stored: not the words, and not which hits were played.
+2. *How does the learner's own material get in, and get corrected?* Not yet: a chord sheet of
+   one's own comes with the next version. The chords of the book cannot be changed. Words can be
+   moved and another text can be chosen.
+3. *Does every colour come from the list, and does every state have a sign other than colour?* All
+   colours do. Each kind of chord has its numeral beside its colour, what sounds has a frame, and
+   what is borrowed from another key is striped.
+
+**Not proven here**
+
+LRCLIB's real answers inside the app (from GitHub's machine it answers, and lets a web page read
+it), a real record followed by a real finger, and whether the band sounds good to a person.

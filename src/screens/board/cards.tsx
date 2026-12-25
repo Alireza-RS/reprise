@@ -133,6 +133,9 @@ export function SongCard(props: { songId: string | null }) {
           />
         )}
       </div>
+      <a class="card-aside" href={href('hits')} data-testid="card-hits">
+        Or play a hit
+      </a>
     </Card>
   );
 }

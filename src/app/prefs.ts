@@ -170,6 +170,8 @@ export interface Prefs {
   seeTaste: boolean;
   /** The beat that was chosen last in the rap flow lab, and what is left out of it. */
   beat: { id: GrooveId; without: readonly Lane[] };
+  /** The chords the learner says they can play, as "Play a hit" writes them: "0" is C, "9m" is A minor. */
+  knownChords: readonly string[];
 }
 
 export const DEFAULT_PREFS: Readonly<Prefs> = {
@@ -240,11 +242,21 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   soundlessUntil: 0,
   seeTaste: false,
   beat: { id: 'boombap', without: [] },
+  // C, F and G, as after the first lessons.
+  knownChords: ['0', '5', '7'],
 };
 
 /** What is remembered beside the settings: found out by the app, or chosen on another screen. */
 type Beside =
-  'micOk' | 'songId' | 'voice' | 'timing' | 'quietUntil' | 'soundlessUntil' | 'seeTaste' | 'beat';
+  | 'micOk'
+  | 'songId'
+  | 'voice'
+  | 'timing'
+  | 'quietUntil'
+  | 'soundlessUntil'
+  | 'seeTaste'
+  | 'beat'
+  | 'knownChords';
 
 /** Everything that is on the settings page. */
 export type SettingKey = Exclude<keyof Prefs, Beside>;
