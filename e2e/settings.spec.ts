@@ -12,6 +12,7 @@ import { learnerDay } from '../src/engine/schedule/scheduler';
 import { patternTimeline } from '../src/engine/time/timeline';
 import type { OnThePage } from '../tests/helpers/settings';
 import { folderList, folderWrite, installFolder } from './folder';
+import { levelAt } from './hearing';
 import {
   answerNote,
   choose,
@@ -31,9 +32,11 @@ import {
   audioNow,
   installRoom,
   recordedClicks,
+  recordedSamples,
   recordedSound,
   recordStart,
   roomPlay,
+  type Recording,
   type RoomTone,
 } from './room';
 import { openSinging, partOnPage, singNow, singPart, startOf, withRange, yourTurn } from './voice';
@@ -127,17 +130,26 @@ const heard: Check = {
       await recordStart(page);
       await page.getByTestId('answer-C').click();
       await page.waitForTimeout(400);
-      const sound = await recordedSound(page, [880, 1318.5]);
+      const sound = await recordedSamples(page);
       await page.getByTestId('next').click();
       return sound;
+    };
+    // How strong a pitch is where it is strongest. (Over all that was recorded it would depend on
+    // how long the click took, which is another matter and differs from one computer to the next.)
+    const strongest = (sound: Recording, pitch: number) => {
+      let most = 0;
+      for (let at = 0; at + 0.06 <= sound.samples.length / sound.rate; at += 0.02)
+        most = Math.max(most, levelAt(sound, at, 0.06, pitch));
+      return most;
     };
     const chime = await answer();
     await choose(page, { chime: false });
     // (The note that was asked for is still played: it belongs to the answer.)
     const without = await answer();
-    expect(Math.max(...without.levels)).toBeLessThan(0.0005);
-    expect(Math.min(...chime.levels)).toBeGreaterThan(5 * Math.max(...without.levels));
-    expect(Math.min(...chime.levels)).toBeGreaterThan(0.002);
+    for (const pitch of [880, 1318.5]) {
+      expect(strongest(without, pitch)).toBeLessThan(0.001);
+      expect(strongest(chime, pitch)).toBeGreaterThan(0.02);
+    }
 
     // The silent keys still count.
     await page.goto('./#/practise/keys.treble.60');

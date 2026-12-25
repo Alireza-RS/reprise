@@ -2632,6 +2632,11 @@ can be heard, or a number that was fitted and could as well have been its neighb
 - *A silent song came first.* On the web page a piece that cannot be heard there stood before one that
   fits as well and can.
 - *The script that measures the start of the plugin* no longer ran by itself. It does again.
+- *A check that depended on the computer.* How loud the two notes for a right answer are was measured
+  over everything that was recorded, so the result depended on how long a click takes. On GitHub's
+  machine it came out seven times smaller than here, and the version was held back. Each note is now
+  measured where it is strongest, and more is asked: twenty times as strong as without the setting,
+  where five were asked before.
 
 **The three standing questions**
 
