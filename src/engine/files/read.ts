@@ -95,13 +95,17 @@ async function unpacked(data: Uint8Array, hints: MidiHints, depth: number): Prom
   const named = (pattern: RegExp) => zip.names.find((name) => pattern.test(name));
   const container = named(/^META-INF\/container\.xml$/i);
   if (container) {
-    // It names the file that is the page. In some it is damaged, and then the page is easily found.
+    // It names the file that is the page. MuseScore 4 names everything that lies in the zip, its
+    // style sheet first, so only a page counts. In some files the list is damaged, and then the
+    // page is easily found.
+    const isPage = (name: string) =>
+      /\.(musicxml|xml|mscx)$/i.test(name) && !/^META-INF\//i.test(name);
     const list = decodeText(await zip.take(container));
     const page =
       [...list.matchAll(/full-path\s*=\s*["']([^"']+)["']/g)]
         .map((found) => found[1]!)
-        .find((name) => zip.names.includes(name)) ??
-      zip.names.find((name) => /\.(musicxml|xml)$/i.test(name) && !name.startsWith('META-INF'));
+        .find((name) => isPage(name) && zip.names.includes(name)) ??
+      zip.names.find((name) => /\.(musicxml|xml)$/i.test(name) && isPage(name));
     if (page) return songs(fromXml(decodeText(await zip.take(page))));
   }
   // The page itself lies at the top, its separate parts in folders.
@@ -116,6 +120,9 @@ async function unpacked(data: Uint8Array, hints: MidiHints, depth: number): Prom
   if (depth > 0 || inside.length === 0) throw new FileTrouble('There is no song in this zip file.');
   // The parts of a longer work often lie in one file: each of them is a song to choose.
   const list: FileSong[] = [];
+  // The same notes may lie in a zip twice, made for two sizes of paper: nobody should have to
+  // choose between them. (Two that their own files call by different names are two.)
+  const seen = new Set<string>();
   let trouble: unknown;
   for (const name of inside.sort(byNumber).slice(0, MOST_AT_ONCE)) {
     try {
@@ -123,6 +130,9 @@ async function unpacked(data: Uint8Array, hints: MidiHints, depth: number): Prom
       const contents = await open(await zip.take(name), own, depth + 1);
       if (contents.kind === 'pack') return contents;
       for (const song of contents.songs) {
+        const written = JSON.stringify(song.sheet);
+        if (seen.has(written)) continue;
+        seen.add(written);
         const title = song.sheet.title || titleFromName(name);
         list.push({ ...song, sheet: { ...song.sheet, title } });
       }

@@ -22,6 +22,7 @@ import { Sheet as Overlay } from '../../ui/Sheet';
 import { Terms } from '../../ui/Terms';
 import { keyName } from './Head';
 import { usePlayer } from './player';
+import { PlayerBar } from './PlayerBar';
 
 /** Something found or opened that can be added. */
 export interface Offer {
@@ -227,7 +228,8 @@ export function Preview(props: {
   const [bars, setBars] = useState(SOME);
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const { playing, play, stop } = usePlayer();
+  const player = usePlayer();
+  const { playing, play, stop } = player;
 
   const page = useMemo(() => pageOf(song, pick), [song, pick]);
   const nameOf = namesIn(signatureOf(song.sheet.key));
@@ -378,6 +380,7 @@ export function Preview(props: {
           Anything that is not as it should be can be changed afterwards, note by note. The page as
           it arrived is kept beside your own.
         </p>
+        <PlayerBar player={player} />
       </div>
     </Overlay>
   );

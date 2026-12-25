@@ -479,6 +479,101 @@ describe('MuseScore from the wild', () => {
   });
 });
 
+// The shape in which players share a song of today: a piano, horns that are written
+// in another key than they sound, a bass with its strings below, and a drum kit.
+describe('a small band in one file', () => {
+  const SOUNDS = ['0:72 0+4', '1:48 0+4', '2:60 0+4', '3:58 0+4', '4:28 0+4'];
+
+  it('is heard where it sounds: MuseScore 4', () => {
+    const whole = (midi: number, concert: number, written = concert) =>
+      `<Measure><voice><KeySig><concertKey>0</concertKey></KeySig>${common}${chord('whole', `<Note><pitch>${midi}</pitch><tpc>${concert}</tpc><tpc2>${written}</tpc2></Note>`)}</voice></Measure>`;
+    const pitched = '<StaffType group="pitched"><name>stdNormal</name></StaffType>';
+    const parts = [
+      {
+        name: 'Piano',
+        staves: [pitched, `${pitched}<defaultClef>F</defaultClef>`],
+        bars: [whole(72, 14), whole(48, 14)],
+      },
+      {
+        name: 'Alto Saxophone',
+        about:
+          '<transposeDiatonic>-5</transposeDiatonic><transposeChromatic>-9</transposeChromatic>',
+        staves: [pitched],
+        bars: [whole(60, 14, 17)],
+      },
+      {
+        name: 'Tenor Saxophone',
+        about:
+          '<transposeDiatonic>-8</transposeDiatonic><transposeChromatic>-14</transposeChromatic>',
+        staves: [pitched],
+        bars: [whole(58, 12, 14)],
+      },
+      {
+        name: 'Bass Guitar',
+        about:
+          '<transposeDiatonic>-7</transposeDiatonic><transposeChromatic>-12</transposeChromatic>',
+        staves: [
+          `${pitched}<defaultClef>F</defaultClef>`,
+          '<linkedTo>6</linkedTo><StaffType group="tablature"><name>tab4StrCommon</name></StaffType>',
+        ],
+        bars: [whole(28, 18), whole(28, 18)],
+      },
+      {
+        name: 'Drumset',
+        about: '<useDrumset>1</useDrumset><clef>PERC</clef>',
+        staves: ['<StaffType group="percussion"><name>perc5Line</name></StaffType>'],
+        bars: [whole(36, 14)],
+      },
+    ];
+    let staff = 0;
+    const heads = parts.map(
+      ({ name, about = '', staves }) =>
+        `<Part>${staves.map((head) => `<Staff id="${++staff}">${head}</Staff>`).join('')}<trackName>${name}</trackName><Instrument><longName>${name}</longName>${about}</Instrument></Part>`,
+    );
+    const music = parts
+      .flatMap((part) => part.bars)
+      .map((bar, i) => `<Staff id="${i + 1}">${bar}</Staff>`);
+    const song = readMuseScore(
+      parseXml(
+        `<museScore version="4.40"><Score>${heads.join('')}${music.join('')}</Score></museScore>`,
+      ),
+    );
+    expect(song.parts).toEqual([
+      { name: 'Piano', voices: [0, 1] },
+      { name: 'Alto Saxophone', voices: [2] },
+      { name: 'Tenor Saxophone', voices: [3] },
+      { name: 'Bass Guitar', voices: [4] },
+    ]);
+    expect(heard(song, song.sheet)).toEqual(SOUNDS);
+    expect(song.remarks).toContain('The drums are left out.');
+  });
+
+  it('is heard where it sounds: MusicXML', () => {
+    const about = (inside: string) =>
+      `<attributes><divisions>12</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>${inside}</attributes>`;
+    const shifted = (steps: number, semitones: number, octaves: number) =>
+      `<transpose><diatonic>${steps}</diatonic><chromatic>${semitones}</chromatic><octave-change>${octaves}</octave-change></transpose>`;
+    const strings =
+      '<notations><technical><string>4</string><fret>0</fret></technical></notations>';
+    const song = page([
+      [
+        `${about('<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>')}${note('C5', 48, '<staff>1</staff>')}<backup><duration>48</duration></backup>${note('C3', 48, '<staff>2</staff>')}`,
+      ],
+      [`${about(shifted(-5, -9, 0))}${note('A4', 48)}`],
+      [`${about(shifted(-1, -2, -1))}${note('C5', 48)}`],
+      [
+        `${about(`<staves>2</staves><clef number="1"><sign>F</sign><line>4</line></clef><clef number="2"><sign>TAB</sign><line>5</line></clef>${shifted(0, 0, -1)}`)}${note('E2', 48, '<staff>1</staff>')}<backup><duration>48</duration></backup>${note('E2', 48, `<staff>2</staff>${strings}`)}`,
+      ],
+      [
+        `${about('<clef><sign>percussion</sign></clef>')}<note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched><duration>48</duration></note>`,
+      ],
+    ]);
+    expect(song.parts.map((part) => part.voices)).toEqual([[0, 1], [2], [3], [4]]);
+    expect(heard(song, song.sheet)).toEqual(SOUNDS);
+    expect(song.remarks).toContain('The drums are left out.');
+  });
+});
+
 describe('runs with an unusual number of notes', () => {
   const run = (n: number, of: number, base: 16 | 32) =>
     Array.from({ length: n }, (_, i): SheetEvent => ({

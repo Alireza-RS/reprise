@@ -1,0 +1,324 @@
+// What plays is held at the bottom of the page for as long as it plays: its
+// name, a pause, a stop, and how far it has come. And how a learner comes by a
+// piece: every find can be heard, says who plays in it, the list can be
+// narrowed to one kind of player, and the way to a newer song stands on top.
+
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { find, kindsOf, readCatalogue, searchedPiece, type Kind } from '../src/engine/songs/pieces';
+import { installEar, sounded } from './ear';
+import { choose, openFresh } from './helpers';
+import { audioNow, installRoom, recordedSound, recordStart } from './room';
+import { EASY, inKind, installWeb, isFolk, isPrinted, mxl, nothing } from './web';
+
+// Every tune here is made up. A real title is only used to look for it.
+
+/** The white keys from the C below the middle one, three octaves of them. */
+const WHITE = [48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83];
+const LETTERS = 'C, D, E, F, G, A, B, C D E F G A B c d e f g a b'.split(' ');
+const BARS = 64;
+/** Two notes a second, up the white keys and round again: every place in it is told by what sounds there. */
+const WALK = [
+  'X:1',
+  'T:A Long Walk',
+  'M:4/4',
+  'L:1/4',
+  'Q:1/4=120',
+  'K:C',
+  `${Array.from({ length: BARS }, (_, bar) =>
+    [0, 1, 2, 3].map((beat) => LETTERS[(4 * bar + beat) % WHITE.length]).join(' '),
+  ).join(' | ')} |]`,
+  '',
+].join('\n');
+/** The key that is struck so many seconds into it. */
+const keyAt = (seconds: number) => WHITE[Math.round(seconds * 2) % WHITE.length]!;
+
+const CATALOGUE = readCatalogue(readFileSync('src/content/catalogue.txt', 'utf8')).map(
+  searchedPiece,
+);
+const known = (words: string) => find(CATALOGUE, words).items;
+
+/** Every library gives the walk, whatever is asked of it. Folk tunes and printed pages are not there. */
+const walkWeb = (page: Page) =>
+  installWeb(page, (url) => (isPrinted(url) || isFolk(url) ? 'silence' : inKind(url, WALK)));
+
+const secondsOf = (clock: string) => {
+  const [, minutes, seconds] = /^(\d+):(\d\d) /.exec(clock)!;
+  return 60 * Number(minutes) + Number(seconds);
+};
+
+/** Looks for a song that a library of songs has, and has the first find played. */
+async function hearFirst(page: Page) {
+  await installRoom(page, { gain: 0 });
+  await installEar(page);
+  await walkWeb(page);
+  await openFresh(page);
+  await page.goto('./#/add');
+  await page.getByTestId('which-song').fill('clair de lune jaëll');
+  await page.getByTestId('search').click();
+  const first = page.getByTestId('free-pieces').locator('.find').first();
+  await first.getByTestId('find-hear').click();
+  await expect(page.getByTestId('now-playing')).toBeVisible();
+  return first;
+}
+
+test('what plays is held, taken up where it was, moved to another place, and ended', async ({
+  page,
+}) => {
+  const first = await hearFirst(page);
+  const bar = page.getByTestId('now-playing');
+  const clock = page.getByTestId('now-clock');
+  const pause = page.getByTestId('now-pause');
+  const [piece] = known('clair de lune jaëll');
+  await expect(page.getByTestId('now-title')).toHaveText(`${piece!.title}, ${piece!.by}`);
+  // 64 bars of two seconds each, and the last note rings out.
+  await expect(clock).toHaveText(/^0:0\d \/ 2:0[89]$/);
+  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(pause).toHaveAccessibleName('Pause');
+
+  // It is held. The clock stands, and nothing that was still to come is heard.
+  await page.waitForTimeout(2300);
+  await pause.click();
+  const heldAt = await audioNow(page);
+  await expect(pause).toHaveAccessibleName('Go on');
+  const stood = (await clock.textContent())!;
+  await page.waitForTimeout(250);
+  await recordStart(page);
+  await page.waitForTimeout(1000);
+  expect((await recordedSound(page)).peak).toBeLessThan(0.0005);
+  await expect(clock).toHaveText(stood);
+  await expect(bar).toBeVisible();
+  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  const before = (await sounded(page)).tones;
+  const begun = before.filter(({ at }) => at < heldAt);
+  expect(begun.length).toBeGreaterThanOrEqual(4);
+  expect(begun.length).toBeLessThanOrEqual(8);
+  expect(begun.map(({ midi }) => midi)).toEqual(WHITE.slice(0, begun.length));
+  expect(Math.abs(begun[1]!.at - begun[0]!.at - 0.5)).toBeLessThan(0.03);
+  // (Far more had been handed to the sound machine than had begun. None of that was heard.)
+  expect(before.length).toBeGreaterThan(begun.length + 20);
+
+  // It goes on from there, and not from the beginning.
+  await pause.click();
+  await expect(pause).toHaveAccessibleName('Pause');
+  await page.waitForTimeout(1500);
+  expect((await recordedSound(page)).peak).toBeGreaterThan(0.02);
+  const after = (await sounded(page)).tones;
+  const from = WHITE.indexOf(after[0]!.midi);
+  // (The note it was held in is struck again only if most of it was still to come.)
+  expect([begun.length - 1, begun.length]).toContain(from);
+  expect(after.slice(0, 8).map(({ midi }) => midi)).toEqual(
+    Array.from({ length: 8 }, (_, i) => WHITE[(from + i) % WHITE.length]),
+  );
+  const gone = secondsOf((await clock.textContent())!) - secondsOf(stood);
+  expect(gone).toBeGreaterThanOrEqual(1);
+  expect(gone).toBeLessThanOrEqual(3);
+
+  // It is moved to its second minute, and plays what stands there.
+  await page.getByTestId('now-where').fill('60');
+  await page.waitForTimeout(1300);
+  await expect(clock).toHaveText(/^1:0[0-2] \/ 2:0[89]$/);
+  const moved = (await sounded(page)).tones;
+  expect(moved.slice(0, 6).map(({ midi }) => midi)).toEqual(
+    [0, 1, 2, 3, 4, 5].map((i) => keyAt(60 + i / 2)),
+  );
+
+  // And it is ended: the bar goes, and nothing more is heard or handed over.
+  await page.getByTestId('now-stop').click();
+  await expect(bar).toHaveCount(0);
+  await expect(first.getByTestId('find-hear')).toHaveText('Hear it');
+  await page.waitForTimeout(250);
+  await recordStart(page);
+  await sounded(page);
+  await page.waitForTimeout(1000);
+  expect((await recordedSound(page)).peak).toBeLessThan(0.0005);
+  expect((await sounded(page)).tones).toEqual([]);
+});
+
+for (const [name, width, letters] of [
+  ['a phone', 390, 100],
+  ['the narrowest phone with the largest letters', 320, 140],
+] as const)
+  test(`on ${name} the bar holds its buttons, the name, the slider and the clock, all within the screen`, async ({
+    page,
+  }) => {
+    await walkWeb(page);
+    await openFresh(page);
+    await page.setViewportSize({ width, height: 720 });
+    await choose(page, { textSize: letters });
+    await page.goto(`./#/add/${encodeURIComponent('clair de lune jaëll')}`);
+    const first = page.getByTestId('free-pieces').locator('.find').first();
+    await first.getByTestId('find-hear').click();
+    const bar = page.getByTestId('now-playing');
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('now-clock')).toHaveText(/^0:0\d \/ 2:0[89]$/);
+    const boxes = await Promise.all(
+      ['now-playing', 'now-pause', 'now-stop', 'now-title', 'now-where', 'now-clock'].map(
+        async (id) => (await page.getByTestId(id).boundingBox())!,
+      ),
+    );
+    const [whole, pause, stop, title, slider, clockBox] = boxes;
+    // Everything lies inside the bar, and the bar inside the screen.
+    expect(whole!.x).toBeGreaterThanOrEqual(0);
+    expect(whole!.x + whole!.width).toBeLessThanOrEqual(width);
+    for (const box of boxes.slice(1)) {
+      expect(box.x).toBeGreaterThanOrEqual(whole!.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(whole!.x + whole!.width + 0.5);
+      expect(box.y).toBeGreaterThanOrEqual(whole!.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(whole!.y + whole!.height + 0.5);
+    }
+    // A thumb can hit both buttons, and they do not lie on each other.
+    for (const button of [pause!, stop!]) {
+      expect(button.width).toBeGreaterThanOrEqual(40);
+      expect(button.height).toBeGreaterThanOrEqual(40);
+    }
+    expect(pause!.x + pause!.width).toBeLessThanOrEqual(stop!.x);
+    // The name has room to be read, the slider to be moved, and the clock lies on neither.
+    expect(title!.width).toBeGreaterThan(80);
+    expect(slider!.width).toBeGreaterThan(80);
+    const apart = (a: typeof title, b: typeof title) =>
+      a!.x + a!.width <= b!.x ||
+      b!.x + b!.width <= a!.x ||
+      a!.y + a!.height <= b!.y ||
+      b!.y + b!.height <= a!.y;
+    expect(apart(clockBox, title)).toBe(true);
+    expect(apart(clockBox, slider)).toBe(true);
+    await page.getByTestId('now-stop').click();
+    await expect(bar).toHaveCount(0);
+  });
+
+test('a piece plays on when the list it was found in is gone, and can still be ended', async ({
+  page,
+}) => {
+  await hearFirst(page);
+  await page.getByTestId('which-song').fill('');
+  await expect(page.getByTestId('results')).toHaveCount(0);
+  await expect(page.getByTestId('free-pieces')).toHaveCount(0);
+  // It is still heard, and the bar says how far it has come.
+  await recordStart(page);
+  await page.waitForTimeout(1900);
+  await expect(page.getByTestId('now-playing')).toBeVisible();
+  await expect(page.getByTestId('now-clock')).toHaveText(/^0:0[1-5] /);
+  expect((await recordedSound(page)).peak).toBeGreaterThan(0.02);
+  await page.getByTestId('now-stop').click();
+  await expect(page.getByTestId('now-playing')).toHaveCount(0);
+  await page.waitForTimeout(250);
+  await recordStart(page);
+  await page.waitForTimeout(1000);
+  expect((await recordedSound(page)).peak).toBeLessThan(0.0005);
+});
+
+test('every find can be heard, says who plays in it, and the list can be narrowed to one kind of player', async ({
+  page,
+}) => {
+  await installRoom(page, { gain: 0 });
+  await walkWeb(page);
+  await openFresh(page);
+  await page.goto('./#/add/mozart');
+  const all = known('mozart');
+  const of = (kind: Kind) => all.filter((piece) => kindsOf(piece).includes(kind));
+  const finds = page.getByTestId('free-pieces').locator('.find');
+  await expect(finds).toHaveCount(6);
+  // What can be heard on this page stands before what cannot.
+  const orderOf = () =>
+    finds.evaluateAll((items) =>
+      items
+        .map((item) => (item.querySelector('[data-testid=find-silent]') ? 'silent' : 'heard'))
+        .join(' '),
+    );
+  expect(await orderOf()).toBe('heard heard heard heard heard heard');
+  await expect(finds.first().getByTestId('find-plays')).toHaveText(/^For \S+/);
+
+  // Who plays, and in how many of them.
+  await expect(page.getByTestId('kind-all')).toHaveText(`All ${all.length}`);
+  await expect(page.getByTestId('kind-all')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('kind-keys')).toHaveText(`Piano alone ${of('keys').length}`);
+  await expect(page.getByTestId('kind-strings')).toHaveText(`Strings ${of('strings').length}`);
+  expect(of('strings').length).toBeGreaterThan(6);
+  expect(of('strings').length).toBeLessThan(all.length);
+
+  // One that is far down the list has no notes yet. It fetches them when it is asked to play.
+  const later = finds.nth(4);
+  await expect(later.locator('.find-notes')).toHaveCount(0);
+  const title = (await later.getByTestId('look').textContent())!;
+  await later.getByTestId('find-hear').click();
+  await expect(later.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(page.getByTestId('now-title')).toContainText(title);
+  await expect(later.locator('.find-notes svg')).toBeVisible();
+  // Another one takes its place: only one piece plays at a time.
+  const other = (await finds.first().getByTestId('look').textContent())!;
+  expect(other).not.toBe(title);
+  await finds.first().getByTestId('find-hear').click();
+  await expect(finds.first().getByTestId('find-hear')).toHaveText('Stop');
+  await expect(later.getByTestId('find-hear')).toHaveText('Hear it');
+  await expect(page.getByTestId('now-title')).toContainText(other);
+
+  // Narrowed to the violin and its family. What plays goes on.
+  await page.getByTestId('kind-strings').click();
+  await expect(page.getByTestId('kind-strings')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('kind-all')).toHaveAttribute('aria-pressed', 'false');
+  await expect(finds).toHaveCount(6);
+  const plays = await finds.getByTestId('find-plays').allTextContents();
+  expect(plays).toHaveLength(6);
+  for (const text of plays)
+    expect(kindsOf({ forWhat: text.replace(/^For /, '') }), text).toContain('strings');
+  expect(await orderOf()).toMatch(/^(heard ?)*(silent ?)*$/);
+  await expect(page.getByTestId('now-title')).toContainText(other);
+  await expect(page.getByTestId('more-pieces')).toHaveText(`Show more of ${of('strings').length}`);
+  await page.getByTestId('more-pieces').click();
+  await expect(finds).toHaveCount(Math.min(18, of('strings').length));
+  expect(await orderOf()).toMatch(/^(heard ?)*(silent ?)*$/);
+
+  // And wide again.
+  await page.getByTestId('kind-all').click();
+  await expect(finds).toHaveCount(6);
+  await expect(finds.first().getByTestId('look')).toHaveText(other);
+  await page.getByTestId('now-stop').click();
+  await expect(page.getByTestId('now-playing')).toHaveCount(0);
+
+  // With other words the list is wide again by itself.
+  await page.getByTestId('kind-keys').click();
+  await page.getByTestId('which-song').fill('schubert');
+  await expect(page.getByTestId('kind-all')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the way to a newer song stands at the top, before anything is looked for', async ({
+  page,
+}) => {
+  const asked = await installWeb(page, nothing);
+  await openFresh(page);
+  await page.goto('./#/add');
+  const card = page.getByTestId('newer-song');
+  await expect(card).toBeVisible();
+  await expect(card.locator('ol > li')).toHaveCount(3);
+  const link = page.getByTestId('at-musescore');
+  await expect(link).toHaveText('Open MuseScore.com');
+  await expect(link).toHaveAttribute('href', 'https://musescore.com/sheetmusic');
+  await expect(link).toHaveAttribute('target', '_blank');
+  // It stands above the other ways in, and nobody has been asked anything for it.
+  const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+  expect(await top('newer-song')).toBeLessThan(await top('from-paper'));
+  expect(await top('which-song')).toBeLessThan(await top('newer-song'));
+  expect(asked).toEqual([]);
+
+  // It follows the name in the box.
+  await page.getByTestId('which-song').fill('  all caps ');
+  await expect(link).toHaveText('Look for “all caps” at MuseScore.com');
+  await expect(link).toHaveAttribute('href', 'https://musescore.com/sheetmusic?text=all%20caps');
+  await expect(page.getByTestId('results')).toBeVisible();
+  expect(await top('newer-song')).toBeLessThan(await top('results'));
+  expect(asked.filter((url) => /musescore/.test(url))).toEqual([]);
+
+  // Its third step takes the file that was saved there.
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('choose-saved').click();
+  await (
+    await chooser
+  ).setFiles({
+    name: 'All of it.mxl',
+    mimeType: 'application/vnd.recordare.musicxml',
+    buffer: Buffer.from(mxl(EASY)),
+  });
+  await expect(page.getByTestId('offer')).toContainText('G major, 3/4, 8 bars');
+  await expect(page.getByTestId('offer-title')).toHaveValue('A Made-up Tune');
+});

@@ -14,6 +14,8 @@ export interface Piece {
   by: string;
   /** What else tells it apart: the collection it is from, or what it is written for. */
   detail: string;
+  /** Who plays in it, in its library's own words. Empty where the library does not say. */
+  forWhat: string;
   /** Who wrote the words, where the library names them. */
   words?: string;
   terms: SongTerms;
@@ -60,6 +62,50 @@ function worthOf(instrument: string): number {
   return /^(classical )?(guitar|lute)$/i.test(instrument) || isForKeys ? 1 : 0;
 }
 
+/** Who plays in a piece, as a learner would look for it. */
+export type Kind = 'keys' | 'voice' | 'guitar' | 'strings' | 'winds' | 'orchestra';
+
+export const KINDS: readonly { kind: Kind; called: string }[] = [
+  { kind: 'keys', called: 'Piano alone' },
+  { kind: 'voice', called: 'With singing' },
+  { kind: 'guitar', called: 'Guitar or harp' },
+  { kind: 'strings', called: 'Strings' },
+  { kind: 'winds', called: 'Winds and brass' },
+  { kind: 'orchestra', called: 'Orchestra' },
+];
+
+/** The words by which libraries name who plays. A horn that is called tenor is no singer. */
+const PLAYERS: readonly [Kind, RegExp][] = [
+  ['orchestra', /orchestr|ensemble|\bband\b|symphon/i],
+  [
+    'voice',
+    /voice|choir|chorus|satb|vocal|singer|soprano(?! (sax|recorder|cornet))|mezzo|contralto|soprani|tune and chords|baritone(?! (sax|horn))/i,
+  ],
+  [
+    'strings',
+    /violin|viola(?! da)|cello|violoncell|double ?bass|contrabass|string|fiddle|gamba|\bviol\b/i,
+  ],
+  [
+    'winds',
+    /flute|oboe|clarinet|bassoon|horn|trumpet|trombone|tuba|recorder|sax|piccolo|cornet|fife|whistle|pipe(?! organ)|brass|wind|flageolet|euphonium|shakuhachi/i,
+  ],
+  [
+    'guitar',
+    /guitar|\blute|mandolin|banjo|ukulele|vihuela|theorbo|harp(?!si)|koto|shamisen|zither|cittern/i,
+  ],
+];
+const KEYBOARDS =
+  /piano|clavier|harpsi|organ|keyboard|cembalo|klavier|celesta|virginal|clavichord|clavecin|spinet|harmonium/i;
+
+/**
+ * The kinds a piece belongs to: every family that plays in it. A keyboard counts
+ * only where it plays alone: beside a violin it is the violin that is looked for.
+ */
+export function kindsOf({ forWhat }: Pick<Piece, 'forWhat'>): Kind[] {
+  const kinds = PLAYERS.filter(([, words]) => words.test(forWhat)).map(([kind]) => kind);
+  return kinds.length === 0 && KEYBOARDS.test(forWhat) ? ['keys'] : kinds;
+}
+
 /** An address made of folder names that may hold any sign. */
 const path = (text: string) => text.split('/').map(encodeURIComponent).join('/');
 
@@ -91,6 +137,7 @@ export function readCatalogue(text: string): Piece[] {
         title,
         by,
         detail: 'Tune and chords',
+        forWhat: 'Tune and chords',
         terms: {
           library: LIBRARIES.leadsheets.name,
           licence: 'free: whoever wrote it died more than seventy years ago',
@@ -109,6 +156,7 @@ export function readCatalogue(text: string): Piece[] {
         detail: [from && (number ? `no. ${number} of ${from}` : from), 'Voice and piano']
           .filter(Boolean)
           .join('. '),
+        forWhat: 'Voice and piano',
         ...(words ? { words } : {}),
         terms: {
           library: LIBRARIES.lieder.name,
@@ -129,6 +177,7 @@ export function readCatalogue(text: string): Piece[] {
         title,
         by,
         detail: [opus, instrument].filter(Boolean).join('. '),
+        forWhat: instrument,
         terms: {
           library: LIBRARIES.mutopia.name,
           licence: licenceOf(licence),

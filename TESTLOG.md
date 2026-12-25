@@ -2656,3 +2656,170 @@ fetches those from their library. The web page is not let in there, and says so.
 Whether it sounds like music to somebody who knows the piece: that takes ears. Loud and soft are not
 read from the page, nor changes of tempo within a piece, so a pianist will always play it better.
 The loudspeakers of a real laptop or phone.
+
+## What plays can be held, who plays in a piece, and a sound with nothing added (25 December 2026)
+
+A day of use of the version before brought four things to light, and reading real files brought a fifth:
+
+- *What plays could not be held.* A piece goes on when the search is cleared, which is as it should
+  be. But then nothing on the page could pause it or end it.
+- *Other instruments were hard to find.* A search for Mozart showed six pieces, all for piano, and
+  only the first three had a button to hear them.
+- *A haze.* Something like white noise stood before and after the notes.
+- *The way to newer songs was not seen.* It stood at the very end of what a search finds.
+- *Every file saved by MuseScore 4 was refused,* as "saved by a very old MuseScore". Until now the
+  readers had only met files that the tests wrote themselves.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check, also for names that nothing uses | clean |
+| Unit tests | all 1,977 pass. Before anything is published they run again in four time zones, and on Windows |
+| Browser tests of the web page | 368 ran in one pass: 359 passed and 9 did not, for the reasons under "Faults found on the way". Those 9 pass now, and so does every test of a page that was touched since. Two more were written after that, which makes 370, and GitHub's machine runs them all before anything is published |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 57 pass in each. In 1.9.14 one failed once, because the test read the record at the instant the app was writing it: the test's helper reads such a file again now |
+
+**What was measured**
+
+- *Real files.* MuseScore's own test scores and templates, which are under the GPL and are not in
+  this repository: 1,038 files in its own format and 603 in MusicXML. Before the mend 233 of the
+  1,038 opened, and 674 were turned away as "very old". Version 4 lists everything that lies in its
+  packed file, its style sheet first, and the reader took the first name for the page. Now all
+  1,177 files that hold notes open. The other 464 are turned away for a reason that holds: 421
+  hold no notes that can be played (empty templates, drums alone), 42 are not scores, one has no
+  bars.
+- *Note for note.* Each of the 1,177 was held against a plain reading of the same file that knows
+  nothing of the app. 1,120 are the same in every pitch. Of the other 57, 22 have octave lines,
+  which the app plays where they sound, 20 are in a format that is not released yet, 4 have small
+  cue notes, 3 unusual runs of fast notes, 2 hidden notes, 2 notes shorter than a sixty-fourth,
+  and 4 are other things (2 notes longer than a breve, 2 files made to be wrong). Of the files
+  with instruments that are written in another key than they sound, such as clarinet, horn and
+  saxophone, 28 of 28 are right. The slowest file takes 16 ms.
+- *The haze, found.* A piece went through a made-up room and a leveller. The room was built out of
+  noise: for a note of a third of a second, half a second and more after its key is let go the
+  note itself is over 170 dB down, and the room stood 47 to 50 dB under the note. The leveller
+  turned everything quiet up again by what it took from the loud places, so the room and the
+  ends of notes came forward exactly where a piece is quiet. Both are gone.
+- *The piano itself is clean.* Before each stroke its recording lies 96 to 99 dB under the stroke,
+  from the F sharp above middle C upwards. (The low strings begin slowly by themselves.) The
+  hiss at the end of the recordings it was made from is 112 dB under the most a sound card takes.
+- *The packing.* What packing the recording as MP3 changes lay 45 dB under the sound at the
+  stroke and 38 dB under it where a note dies away, in the worst key 29. At the finest setting
+  it is 55 and 47, in the worst key 35. The file has 1.35 MB now, where it had 0.78.
+- *How loud whole pieces get,* before anything guards them. Clair de lune: its loudest moment is
+  at 0.84 of what a sound card takes. The first movement of the Pathétique: 1.10, in one tenth of
+  a second of 9,000. The first movement of Beethoven's third piano concerto, 26 parts and 12,295
+  keys: 1.30, in 15 tenths of a second of 8,172. A movement of a string quartet: 1.03, in 2 of
+  5,270. So the hand that holds a piece down acts in fewer than one moment in a hundred, and by
+  3.8 dB at the most.
+- *In a real browser* (`e2e/loudness.spec.ts`). A pure tone is fed in where everything the app
+  plays goes in. From a fiftieth to four fifths of what a sound card takes it reaches the
+  loudspeaker as it went in, to half a hundredth, and its overtones stay under a ten-thousandth of
+  it. From there up to eight times too much it follows the bend to a hundredth, and never comes to
+  what would be cut off. Fed in where a piece goes in, a quiet tone comes out as it went in but for
+  the room that is left to spare, to a hundredth and a half: what a browser adds by itself to
+  make up for its own hand is taken off exactly. A second and a half of air after a chord:
+  less than a ten-thousandth of the chord.
+- *What the finer piano costs.* A browser unpacks it in 0.22 to 0.31 s, the same as the coarser one:
+  that time goes with the two minutes of sound in it, not with the size of the file.
+- *What it costs in Obsidian* (`e2e-obsidian/measure.ts`, five starts of 1.15.1). The plugin is one
+  file of 5.07 MB now, where it had 4.28: the finer piano is a part of it. Obsidian is ready after
+  0.55 s with the plugin and after 0.43 s without, and by its own stopwatch the plugin takes 0.07 s
+  of that, as in the version before. The first click on the icon shows the app after 0.18 s, as
+  before, a later one after 0.03 s, and on a processor made six times slower the first one takes
+  1.45 s.
+- *Who plays.* Of the 3,616 pieces 842 are for a keyboard alone, 2,031 have singing in them, 426 a
+  guitar, a lute or a harp, 234 a violin or one of its family, 103 winds or brass, and 112 are for
+  an orchestra. A piece is in every kind that takes part in it. 88 are in none, 83 of them because
+  their library does not say who plays.
+
+**What the new tests do**
+
+1. *The bar* (`e2e/nowplaying.spec.ts`, 4 of its 6, and a part of `e2e-obsidian/songs.spec.ts`). A
+   made-up walk of 256 notes, two a second, in which every place is told by its pitch. It is held:
+   the loudspeaker is silent and the clock stands. It is taken up: the next note is the one after
+   the last that had begun. It is moved to its second minute: what sounds is what stands there. It
+   is ended: silence, and nothing more is handed to the sound machine. And a piece plays on, and
+   can still be ended, when the list it was found in is gone. On a phone, and on the narrowest
+   phone with the largest letters, both buttons, the name, the slider and the clock lie inside the
+   bar and the bar inside the screen, a thumb can hit the buttons, and nothing lies on anything.
+2. *Taking a piece up in the middle* (`tests/resume.test.ts`, 8). What comes after is counted from
+   there, a note that is held across the place is struck again softly, and one of which only the
+   end is left is let go.
+3. *Finding* (`e2e/nowplaying.spec.ts`, the other 2, and `tests/pieces.test.ts`, 5 more). A find far
+   down the list fetches its notes when it is asked to play, and takes the place of what played.
+   Each find says who plays in it. The list is narrowed to one kind of player and widened again,
+   and what can be heard on this page stands before what cannot. The way to a newer song stands
+   above what is found, follows the name in the box, and its third step takes a file.
+4. *Nothing added* (`e2e/loudness.spec.ts`, 3, and `tests/loudness.test.ts`, 6). See "In a real
+   browser" above.
+5. *Files as people really save them* (`tests/files.test.ts`, 2 more, `tests/songfile.test.ts`, 1
+   more and one more kind of file in the test of every kind). A made-up band of piano, two
+   saxophones, a bass guitar with its tablature and a drum kit, once as MuseScore 4 saves it and
+   once as MusicXML: each part sounds where it should, the tablature is not a second bass, and the
+   drums are said to be left out. A packed file of MuseScore 4 with its style sheet named first. A
+   zip that holds the same notes twice, as libraries make them for two sizes of paper, offers them
+   once, and two songs that their own files call by different names stay two.
+
+**Faults put in on purpose**
+
+41, each alone: 15 in the parts that calculate, run against the unit tests, and 26 in the pages and
+the sound, each built into the web page and run against the browser tests. Among them: a pause that
+leaves the sound on, going on that begins anew, a slider that moves nothing, a clock that stands, a
+stop that only holds, a list that ends what plays when it is cleared, a find far down that is not
+fetched, what cannot be heard standing first, a list that is not narrowed, a narrowing that stays
+when other words are typed, a library that refuses asked all the same, a piece that comes with the
+app asked of its library, every find fetched unasked, the way to a newer song at the bottom, kinds
+of files named on the first page, a flute taken for a lute, a tenor saxophone for a singer, the
+first name in a packed file taken for its page, the same notes offered twice, what a browser adds
+left in, no room to spare, a hand that comes down early, everything half as loud, the bend left
+out, an echo after every piece, a recording that is too long unpacked before it is turned away, a
+button that does not break on a narrow phone, a clock that does not go under the slider.
+
+40 were noticed at once. One slipped through: a bend that begins at half of what a sound card takes
+instead of four fifths. The test had looked at eight loudnesses, and the fault happened to be right
+at every one of them. It looks at 800 now, and notices. Three of the 26 were first stopped by the
+type check alone, because the fault left a name unused. They were put in again in a form that
+passes it, and the browser tests noticed all three.
+
+**Faults found on the way**
+
+- *Every file of MuseScore 4 was refused.* See above. It had been so since the readers were written.
+- *A library that is known to refuse was asked all the same,* and its two copies after it, at every
+  search on the web page. Now such a piece says at once how it can be had, and nobody is asked.
+- *On the narrowest phone the new card ran off the side* in two of the looks, with the largest
+  letters. The tests of the looks found it before it was published.
+- *The new card named kinds of files on the first page,* where since the first week no kind of file
+  is named. The test of adding a song from paper, which reads that page as a newcomer would, found
+  it. The card now names the one button to press at MuseScore.com, and nothing else.
+- *On a phone the bar showed no clock, and on the narrowest one its buttons pushed it off the
+  side.* Seen on pictures of the pages, which is why the bar has a test on phones now.
+- *A saved file of the library that holds the same notes twice* would have asked which of the two
+  is meant. Only what the app fetched by itself was looked through for twins.
+- *Three older tests had to follow.* Two still expected a library to be asked that the web page no
+  longer asks. One listened for any unpacking of sound, and heard the app unpack its own piano when
+  that happened to come late: it listens for the learner's file alone now.
+- *Two tests of tapping in time failed in the full pass and pass alone.* They measure fractions of a
+  second, and stumble when other browsers run beside them on the same machine.
+- *Found, and not mended yet.* A piece whose speed changes on the way is played at its first speed
+  throughout. Notes shorter than a sixty-fourth and longer than a breve are left out without a
+  word. A file of MuseScore or MusicXML that holds drums alone is told "There are no notes in this
+  file", where a MIDI file is told that there are only drums in it.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* Nothing new is stored. What plays,
+   where it was held and which kind of player was chosen are forgotten when the page is left.
+2. *How does the learner's own material get in, and get corrected?* Files of MuseScore 4 open now.
+   The way to songs that no free library may hold stands at the top of the page, in three steps.
+   Every part with notes comes in. Drum parts are still left out, and the page says so.
+3. *Does every colour come from the list, and does every state have a sign other than colour?* The
+   bar's buttons are shapes with a name each. The chosen kind of player has a tick. A find that
+   cannot be heard on the web page says so in words.
+
+**Not proven here**
+
+A file that somebody saves at MuseScore.com itself: the files that were read are MuseScore's own,
+written by the same program. Whether the piano without a room pleases: that takes ears, and a room
+can come back as a setting, built properly. The loudspeakers of a real laptop or phone. The bar in
+Obsidian on Windows. Pieces whose speed changes on the way are still played wrongly, as said above.

@@ -123,15 +123,26 @@ test('of two that fit as well the one that can be heard here comes first', async
 });
 
 test('a piece that does not come with the app says how it can still be had', async ({ page }) => {
-  await installWeb(page, refuses);
+  const asked = await installWeb(page, refuses);
   await openFresh(page);
   await page.goto('./#/add');
   await page.getByTestId('which-song').fill('minute waltz chopin');
   await page.getByTestId('search').click();
   const first = page.locator('.find').first();
   await expect(first.getByTestId('look')).toContainText('Minute Waltz');
-  await expect(first.getByTestId('find-trouble')).toContainText('save its file');
+  // It is said at once, and the library is not asked for what it will not give.
+  const silent = first.getByTestId('find-silent');
+  await expect(silent).toContainText('Mutopia does not let a web page fetch its files');
+  await expect(silent).toContainText('inside Obsidian');
+  await expect(silent.getByRole('link', { name: 'Save its file' })).toHaveAttribute(
+    'href',
+    /^https:\/\/www\.mutopiaproject\.org\/ftp\/ChopinFF\/\S+(\.mid|-mids\.zip)$/,
+  );
   await expect(first.getByTestId('find-hear')).toHaveCount(0);
+  await expect(first.getByTestId('find-add')).toHaveCount(0);
+  await page.waitForTimeout(1200);
+  await expect(first.getByTestId('find-trouble')).toHaveCount(0);
+  expect(asked.filter((url) => /mutopia/i.test(url))).toEqual([]);
 });
 
 test.describe('while the page itself cannot give it', () => {

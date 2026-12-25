@@ -10,6 +10,7 @@ import { accompanyScore, accompanySheet, type Touch } from '../../engine/score/a
 import type { Place } from '../../engine/score/edit';
 import { heard } from '../../engine/score/pen';
 import { played, type Key, type Part, type Way } from '../../engine/score/playing';
+import { lengthOf, since } from '../../engine/score/resume';
 import {
   beatTicksFor,
   performAllNotes,
@@ -178,37 +179,111 @@ export function playSong(
 /** Something that sounds, or will in a moment. */
 export type Playing = Pick<Sequence, 'stop'>;
 
+/** Something that sounds, and knows how far it has come, in seconds from the beginning of the piece. */
+type Running = Playing & { at: () => number };
+
+/** Plays a whole piece from so many seconds in. */
+function playFrom(events: readonly SequenceEvent[], from: number, onEnd: () => void): Running {
+  const seconds = lengthOf(events);
+  // A browser lets a page sound only from a click on.
+  const ctx = audio();
+  /** On the audio clock, once the first note has really been handed over: the piano may have to be fetched first. */
+  let ends: number | null = null;
+  const playing = withPiano(() => {
+    const sequence = playSequence(since(events, from), { target: stage(), onEnd });
+    ends = sequence.end;
+    return sequence;
+  });
+  return {
+    stop: () => playing.stop(),
+    at: () =>
+      ends === null ? from : Math.min(seconds, Math.max(from, seconds - (ends - ctx.currentTime))),
+  };
+}
+
 export interface Player {
-  /** The name of what is playing, or null. */
+  /** The name of what is playing or waits to go on, or null. */
   playing: string | null;
-  play: (name: string, sheet: Sheet) => void;
+  /** What it is, in words for whoever listens. */
+  title: string;
+  isPaused: boolean;
+  play: (name: string, sheet: Sheet, title?: string) => void;
+  pause: () => void;
+  goOn: () => void;
+  /** Goes on from another place, in seconds from the beginning. */
+  jump: (to: number) => void;
   stop: () => void;
+  /** How far it has come and how long the piece takes, in seconds. */
+  where: () => { at: number; of: number };
 }
 
 /** One thing plays at a time. Whatever is started stops what was playing, and so does leaving the page. */
 export function usePlayer(): Player {
-  const [playing, setPlaying] = useState<string | null>(null);
-  const sequence = useRef<Playing | null>(null);
-  const stop = () => {
-    sequence.current?.stop();
-    sequence.current = null;
-    setPlaying(null);
+  const [now, setNow] = useState<{ name: string; title: string; isPaused: boolean } | null>(null);
+  const events = useRef<readonly SequenceEvent[]>([]);
+  const running = useRef<Running | null>(null);
+  /** Where a piece that is paused will go on. */
+  const held = useRef(0);
+  /** Counts what was begun: the end of something that was stopped long ago must not end what plays now. */
+  const turn = useRef(0);
+  const begin = (from: number) => {
+    const mine = (turn.current += 1);
+    running.current = playFrom(events.current, from, () => {
+      if (turn.current !== mine) return;
+      running.current = null;
+      setNow(null);
+    });
   };
-  useEffect(() => () => sequence.current?.stop(), []);
+  const stop = () => {
+    turn.current += 1;
+    running.current?.stop();
+    running.current = null;
+    setNow(null);
+  };
+  useEffect(
+    () => () => {
+      turn.current += 1;
+      running.current?.stop();
+    },
+    [],
+  );
+  const where = () => ({
+    at: running.current?.at() ?? held.current,
+    of: lengthOf(events.current),
+  });
   return {
-    playing,
+    playing: now?.name ?? null,
+    title: now?.title ?? '',
+    isPaused: now?.isPaused ?? false,
     stop,
-    play: (name, sheet) => {
+    where,
+    play: (name, sheet, title = sheet.title) => {
       stop();
-      setPlaying(name);
-      sequence.current = playPage(
-        sheet,
-        0,
-        (at) => {
-          if (!at) setPlaying(null);
-        },
-        true,
-      );
+      events.current = asPlayed(sheet, 0, true).events;
+      begin(0);
+      setNow({ name, title, isPaused: false });
+    },
+    pause: () => {
+      if (!now || now.isPaused || !running.current) return;
+      held.current = running.current.at();
+      turn.current += 1;
+      running.current.stop();
+      running.current = null;
+      setNow({ ...now, isPaused: true });
+    },
+    goOn: () => {
+      if (!now?.isPaused) return;
+      begin(held.current);
+      setNow({ ...now, isPaused: false });
+    },
+    jump: (to) => {
+      if (!now) return;
+      const place = Math.min(Math.max(0, to), Math.max(0, where().of - 0.5));
+      held.current = place;
+      if (now.isPaused) return;
+      turn.current += 1;
+      running.current?.stop();
+      begin(place);
     },
   };
 }

@@ -95,7 +95,7 @@ whole = 0.9 / np.abs(sound).max()
 sound *= whole
 sf.write("/tmp/piano.wav", sound, RATE, subtype="PCM_24")
 subprocess.run(
-    ["ffmpeg", "-y", "-loglevel", "error", "-i", "/tmp/piano.wav", "-codec:a", "libmp3lame", "-q:a", "3"]
+    ["ffmpeg", "-y", "-loglevel", "error", "-i", "/tmp/piano.wav", "-codec:a", "libmp3lame", "-q:a", "0"]
     + ["-map_metadata", "-1", "-write_xing", "0", "-id3v2_version", "0", f"{DEST}/piano.mp3"],
     check=True,
 )

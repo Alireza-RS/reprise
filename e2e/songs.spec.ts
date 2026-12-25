@@ -3,11 +3,13 @@
 // song can be: worked on now, a goal for later, or taken out again.
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { readAbc } from '../src/engine/score/abc';
 import { TICKS_PER_QUARTER } from '../src/engine/score/score';
 import { sounding } from '../src/engine/score/sheet';
 import type { SongRecord } from '../src/engine/songs/library';
+import { sliceOf } from '../src/engine/songs/pack';
 import { find, readCatalogue, searchedPiece } from '../src/engine/songs/pieces';
 import { midiOf, type Take } from '../tests/helpers/midi';
 import { museScoreOf } from '../tests/helpers/musescore';
@@ -162,17 +164,52 @@ test('an easy one is looked at more closely, given another name, and practised a
   await expect(page.getByTestId('song')).toBeVisible();
 });
 
+/** A slice of pieces as the build packs them: a list of what lies where, then the files. */
+function sliceWith(files: Record<string, Uint8Array>): Buffer {
+  const list: Record<string, [from: number, length: number]> = {};
+  let from = 0;
+  for (const [id, file] of Object.entries(files)) {
+    list[id] = [from, file.length];
+    from += file.length;
+  }
+  const said = Buffer.from(JSON.stringify(list));
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(said.length);
+  return deflateRawSync(Buffer.concat([length, said, ...Object.values(files)]));
+}
+
 test('of a find that holds several pieces, the learner says which one is meant', async ({
   page,
 }) => {
-  const words = 'aguado petites pieces';
-  const [piece, , , fourth] = known(words);
-  expect(piece!.sites[0]![0]).toMatch(/-mids\.zip$/);
-  const asked = await installWeb(page, (url) =>
-    url.endsWith('-mids.zip')
-      ? zipOf({ 'first.mid': midi(EASY), 'second.mid': midi(HARD) })
-      : plenty(url),
-  );
+  // Seven pieces that come with the app, each a file of several, each in a slice of its own.
+  const words = 'gervasio';
+  const all = known(words);
+  const [piece, , , fourth] = all;
+  expect(all.length).toBeGreaterThan(3);
+  for (const one of all.slice(0, 4)) {
+    expect(one.sites[0]![0]).toMatch(/-mids\.zip$/);
+    expect(PACKED.has(one.id!)).toBe(true);
+  }
+  expect(new Set(all.slice(0, 4).map((one) => sliceOf(one.id!))).size).toBe(4);
+  const asked = await installWeb(page);
+  // What comes with the app is made up here: two tunes in the file of each piece.
+  const slices: string[] = [];
+  await page.context().route(/\/pieces\/\d\d\.bin$/, (route) => {
+    const name = route.request().url().split('/').pop()!;
+    slices.push(name);
+    const here = all.filter((one) => sliceOf(one.id!) === name);
+    return route.fulfill({
+      status: 200,
+      body: sliceWith(
+        Object.fromEntries(
+          here.map((one) => [
+            one.id!,
+            zipOf({ 'first.mid': midi(EASY), 'second.mid': midi(HARD) }),
+          ]),
+        ),
+      ),
+    });
+  });
   await openFresh(page);
   await page.goto(`./#/add/${encodeURIComponent(words)}`);
   const found = page.getByTestId(nameOf(piece!));
@@ -182,12 +219,14 @@ test('of a find that holds several pieces, the learner says which one is meant',
   // Three show their notes by themselves. The rest are not fetched until somebody wants them.
   await expect(page.getByTestId('free-pieces').getByTestId('find-about')).toHaveCount(3);
   await page.waitForTimeout(500);
-  const files = () => asked.filter((url) => url.endsWith('-mids.zip'));
-  expect(files()).toHaveLength(3);
+  const sliceOfThe = (n: number) => sliceOf(all[n]!.id!);
+  expect([...new Set(slices)].sort()).toEqual([0, 1, 2].map(sliceOfThe).sort());
   await page.getByTestId(nameOf(fourth!)).getByRole('button', { name: 'Show its notes' }).click();
   await expect(page.getByTestId('offer')).toBeVisible();
-  expect(files()).toHaveLength(4);
+  expect(slices).toContain(sliceOfThe(3));
   await page.getByTestId('sheet-close').click();
+  // Their library, which lets no web page read its files, was not asked for any of them.
+  expect(asked.filter((url) => /mutopia/i.test(url))).toEqual([]);
 
   // Adding it does not take the first one unasked.
   await expect(found.getByTestId('find-add')).toHaveText('Choose and add');
@@ -332,8 +371,17 @@ test('a library that gives nothing is named, with what can be done instead', asy
   await expect.poll(() => asked.filter((url) => url === file).length).toBe(before + 1);
   expect(await songsKept(page)).toEqual([]);
 
+  // A library that is known to keep its files from web pages is not asked at all: the way round
+  // is said at once. (Inside Obsidian it is asked, and its copies after it.)
   await page.goto('./#/add/minute%20waltz');
-  await expect(page.getByTestId(nameOf(waltz!)).getByTestId('find-about')).toContainText('8 bars');
+  const silent = page.getByTestId(nameOf(waltz!)).getByTestId('find-silent');
+  await expect(silent).toContainText('Mutopia does not let a web page fetch its files');
+  await expect(silent.getByRole('link', { name: 'Save its file' })).toHaveAttribute(
+    'href',
+    waltz!.sites[0]![0]!,
+  );
+  await page.waitForTimeout(1200);
+  expect(asked.filter((url) => /mutopia/i.test(url))).toEqual([]);
 });
 
 test('without the internet the list is still there, and it is said why the notes are not', async ({

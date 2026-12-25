@@ -16,7 +16,15 @@ import type { Sheet } from '../../engine/score/sheet';
 import { saysOf } from '../../engine/songs/demands';
 import { vinylKey } from '../../engine/songs/library';
 import { pageOf, readyToAdd, tasteOf, usualPick, wholeOf } from '../../engine/songs/offer';
-import { find, searched, type Found, type Piece } from '../../engine/songs/pieces';
+import {
+  find,
+  KINDS,
+  kindsOf,
+  searched,
+  type Found,
+  type Kind,
+  type Piece,
+} from '../../engine/songs/pieces';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
 import { findHits } from '../charts/book';
@@ -31,6 +39,7 @@ import {
   findFolkTunes,
   findPieces,
   findPrinted,
+  isSilent,
   museScoreSearch,
   SESSION_TERMS,
   whyNoPiece,
@@ -38,6 +47,7 @@ import {
   type PrintedPage,
 } from './libraries';
 import { usePlayer, type Player } from './player';
+import { PlayerBar } from './PlayerBar';
 import { aboutPage, Preview, type Offer } from './Preview';
 import { Unfinished } from './screens';
 
@@ -96,6 +106,10 @@ interface FindProps {
   by: string;
   detail: string;
   library: string;
+  /** Who plays in it, where its library says. */
+  forWhat?: string;
+  /** What is said in place of its buttons, where its library does not let this page fetch it. */
+  silent?: ComponentChildren;
   /** Fetches it from where it is. */
   take: () => Promise<Offer>;
   why: (error: unknown) => ComponentChildren;
@@ -136,7 +150,8 @@ function Find(props: FindProps) {
     }
   };
   useEffect(() => {
-    if (props.isShown) void get();
+    // (A library that is known to keep its files from this page is not asked for them.)
+    if (props.isShown && !props.silent) void get();
   }, [props.isShown]);
 
   const usual = useMemo(() => {
@@ -144,13 +159,27 @@ function Find(props: FindProps) {
     const [song] = offer.songs as [Offer['songs'][number]];
     const page = pageOf(song, usualPick(song));
     const drawn = writeSheet(tasteOf(page, TASTE), { bare: true, open: true }).abc;
-    return { page, drawn, heard: wholeOf(song), ...readyToAdd(page) };
+    return { page, drawn, ...readyToAdd(page) };
   }, [offer]);
+  // Who plays is said once: some libraries say it in the detail as well.
+  const forWhat = props.forWhat ?? '';
+  const about =
+    forWhat && detail.endsWith(forWhat)
+      ? detail.slice(0, -forWhat.length).replace(/[. ]+$/, '')
+      : detail;
 
   const look = async () => {
     player.stop();
     const got = await get();
     if (got) props.onLook(got);
+  };
+  /** Every find can be heard: its notes are fetched when somebody asks for them. */
+  const hear = async () => {
+    if (player.playing === name) return player.stop();
+    const got = await get();
+    if (!got || !isThere.current) return;
+    const [song] = got.songs as [Offer['songs'][number]];
+    player.play(name, wholeOf(song), [title, by].filter(Boolean).join(', '));
   };
   const add = async () => {
     player.stop();
@@ -176,8 +205,13 @@ function Find(props: FindProps) {
           </button>
         </h3>
         <span class="small muted">
-          {[by, detail].filter(Boolean).join('. ')} <span class="pill">{props.library}</span>
+          {[by, about].filter(Boolean).join('. ')} <span class="pill">{props.library}</span>
         </span>
+        {forWhat && (
+          <span class="plays" data-testid="find-plays">
+            <span class="muted">For</span> {forWhat}
+          </span>
+        )}
       </div>
       {usual && (
         <div class="find-notes">
@@ -195,19 +229,20 @@ function Find(props: FindProps) {
       )}
       {added ? (
         <AddedLine added={added} />
+      ) : props.silent ? (
+        <p class="small muted" data-testid="find-silent">
+          {props.silent}
+        </p>
       ) : (
         <div class="row">
-          {usual && (
-            <button
-              type="button"
-              onClick={() =>
-                player.playing === name ? player.stop() : player.play(name, usual.heard)
-              }
-              data-testid="find-hear"
-            >
-              {player.playing === name ? 'Stop' : 'Hear it'}
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={isBusy && player.playing !== name}
+            onClick={() => void hear()}
+            data-testid="find-hear"
+          >
+            {player.playing === name ? 'Stop' : 'Hear it'}
+          </button>
           <button
             type="button"
             class={usual ? 'primary' : ''}
@@ -266,21 +301,80 @@ function whyNot(error: unknown, piece: Piece): ComponentChildren {
   return says;
 }
 
+/** A library that keeps its files from web pages. Said before anybody has waited for nothing. */
+const Silent = ({ piece }: { piece: Piece }) => (
+  <>
+    {piece.terms.library} does not let a web page fetch its files.{' '}
+    <a href={piece.sites[0]![0]!} target="_blank" rel="noreferrer">
+      Save its file
+    </a>{' '}
+    yourself and drop it on this page, or use Reprise inside Obsidian, which fetches it for you.
+  </>
+);
+
 function FreePieces(props: Hand & { found: Found<Piece>; words: string }) {
   const { found, words } = props;
   const [count, setCount] = useState(LISTED);
-  useLayoutEffect(() => setCount(LISTED), [words]);
+  const [kind, setKind] = useState<Kind | null>(null);
+  useLayoutEffect(() => {
+    setCount(LISTED);
+    setKind(null);
+  }, [words]);
   const settled = useSettled(words, NOTES_AFTER);
-  const { items, isWhole } = found;
-  if (items.length === 0)
+  const { isWhole } = found;
+  /** Who plays in what was found, and in how many of them. */
+  const kinds = useMemo(
+    () =>
+      KINDS.map((one) => ({
+        ...one,
+        count: found.items.filter((piece) => kindsOf(piece).includes(one.kind)).length,
+      })).filter((one) => one.count > 0),
+    [found],
+  );
+  const items = useMemo(() => {
+    const wanted = kind
+      ? found.items.filter((piece) => kindsOf(piece).includes(kind))
+      : found.items;
+    // What can be heard here comes first. Among those the order of the search holds.
+    return [...wanted.filter((piece) => !isSilent(piece)), ...wanted.filter(isSilent)];
+  }, [found, kind]);
+  if (found.items.length === 0)
     return (
       <p class="muted" data-testid="nothing-free">
         None of the free libraries that Reprise knows by heart has it.
       </p>
     );
+  const choose = (one: Kind | null) => {
+    setKind(one);
+    setCount(LISTED);
+  };
   return (
     <section data-testid="free-pieces">
       <h2>{isWhole ? 'Free to add' : 'Nothing has all of these words. The nearest are'}</h2>
+      {kinds.length > 1 && (
+        <div class="row left kinds" role="group" aria-label="Who plays" data-testid="kinds">
+          <button
+            type="button"
+            class={`chip ${kind === null ? 'on' : ''}`}
+            aria-pressed={kind === null}
+            onClick={() => choose(null)}
+            data-testid="kind-all"
+          >
+            All {found.items.length}
+          </button>
+          {kinds.map((one) => (
+            <button
+              type="button"
+              class={`chip ${kind === one.kind ? 'on' : ''}`}
+              aria-pressed={kind === one.kind}
+              onClick={() => choose(one.kind)}
+              data-testid={`kind-${one.kind}`}
+            >
+              {one.called} {one.count}
+            </button>
+          ))}
+        </div>
+      )}
       <ul class="finds">
         {items.slice(0, count).map((piece, i) => {
           const name = `piece-${piece.sites[0]![0]}`;
@@ -292,6 +386,8 @@ function FreePieces(props: Hand & { found: Found<Piece>; words: string }) {
               by={piece.by}
               detail={piece.detail}
               library={piece.terms.library}
+              forWhat={piece.forWhat}
+              {...(isSilent(piece) ? { silent: <Silent piece={piece} /> } : {})}
               take={takePiece(piece)}
               why={(error) => whyNot(error, piece)}
               isShown={i < SHOWN && settled === words}
@@ -441,7 +537,85 @@ const Audiveris = () => (
   </a>
 );
 
-/** Pictures of printed pages, and the site where people share what they have typed in themselves. */
+/**
+ * Songs that are still in copyright are in no free library. People share their own versions of
+ * them, often for a whole band, at MuseScore.com, which no program may search. So the way there
+ * is said step by step, where nobody can miss it.
+ */
+function NewerSong({ words, onChoose }: { words: string; onChoose: () => void }) {
+  const named = words.trim();
+  const there = (
+    <a
+      class="button"
+      href={museScoreSearch(named)}
+      target="_blank"
+      rel="noreferrer"
+      data-testid="at-musescore"
+    >
+      {named ? `Look for “${named}” at MuseScore.com` : 'Open MuseScore.com'}
+    </a>
+  );
+  const choose = (
+    <button type="button" onClick={onChoose} data-testid="choose-saved">
+      Choose the saved file
+    </button>
+  );
+  // While something is looked for, what was found should not be pushed off the page.
+  if (named)
+    return (
+      <section class="card newer is-short" data-testid="newer-song">
+        <p class="newer-says">
+          <strong>A newer song?</strong> The free libraries hold music whose writers died long ago.
+          People share their own versions of newer songs at MuseScore.com.
+        </p>
+        <ol class="steps">
+          <li>{there}</li>
+          <li>
+            <p>Save its file there, the kind called MuseScore.</p>
+          </li>
+          <li>{choose}</li>
+        </ol>
+      </section>
+    );
+  return (
+    <section class="card newer" data-testid="newer-song">
+      <h2>A newer song</h2>
+      <p>
+        The free libraries hold music whose writers died long ago. Newer songs, from film tunes to
+        rap, are shared by people who wrote them out, often for a whole band, at MuseScore.com. No
+        app may fetch from there by itself, so it takes three steps.
+      </p>
+      <ol class="steps">
+        <li>
+          {there}
+          <p class="small muted">
+            It opens in your browser. Listen to the versions there and pick the one you like.
+          </p>
+        </li>
+        <li>
+          <p>
+            Save its file there with Download. Of the kinds the site offers, take the one called
+            MuseScore: it keeps the most of what was written.
+          </p>
+          <p class="small muted">
+            Its other kinds with notes in them work as well. A PDF or an MP3 does not: the one is a
+            picture, the other a recording. For many songs the site asks for its paid plan at this
+            step.
+          </p>
+        </li>
+        <li>
+          {choose}
+          <p class="small muted">
+            Or drop it anywhere on this page. Every part with notes comes in, and you see and hear
+            it before it is added. Drum parts are still left out.
+          </p>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+/** Pictures of printed pages, and where the chords of nearly every song are written down. */
 function Elsewhere({ words }: { words: string }) {
   const asked = useAsked<PrintedPage>(words, findPrinted);
   if (!asked) return null;
@@ -449,20 +623,6 @@ function Elsewhere({ words }: { words: string }) {
   return (
     <section data-testid="elsewhere">
       <h2>Elsewhere</h2>
-      <p>
-        <strong>Newer songs</strong> are still in copyright, so no free library has them. People
-        share their own versions of many at MuseScore.com. Look for it there, save the file it gives
-        you, and drop it on this page. (For some songs the site wants a paid account.)
-      </p>
-      <a
-        class="button"
-        href={museScoreSearch(words)}
-        target="_blank"
-        rel="noreferrer"
-        data-testid="at-musescore"
-      >
-        Look for “{words}” at MuseScore.com
-      </a>
       <p>
         <strong>Only the chords</strong> of nearly every song are written down, by people who play
         it, at Ultimate Guitar. Chordify works them out from a recording by itself.
@@ -724,6 +884,8 @@ export function AddScreen({ args }: { args: string[] }) {
         )}
       </section>
 
+      <NewerSong words={words} onChoose={() => picker.current?.click()} />
+
       {settled && (
         <section class="card results" data-testid="results" aria-live="polite">
           <Mine words={settled} />
@@ -810,6 +972,7 @@ export function AddScreen({ args }: { args: string[] }) {
           }}
         />
       )}
+      <PlayerBar player={player} />
     </main>
   );
 }

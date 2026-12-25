@@ -55,6 +55,7 @@ class Card {
     return page.now;
   }
   createGain = () => new Part();
+  createWaveShaper = () => new Part();
   createOscillator = () =>
     Object.assign(new Part(), {
       stop: () => {},

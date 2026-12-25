@@ -380,6 +380,24 @@ describe('any file', () => {
         'score.mscx': museScoreOf(sheet),
         'Thumbnails/thumbnail.png': 'x',
       }),
+      // MuseScore 4 lists everything that lies in its file, and its style sheet comes first.
+      'musescore 4, packed': zipOf({
+        'score_style.mss':
+          '<?xml version="1.0"?><museScore version="4.40"><Style><pageWidth>8.27</pageWidth></Style></museScore>',
+        'score.mscx': museScoreOf(sheet),
+        'Thumbnails/thumbnail.png': 'x',
+        'audiosettings.json': '{}',
+        'viewsettings.json': '{}',
+        'META-INF/container.xml': `<container><rootfiles>${[
+          'score_style.mss',
+          'score.mscx',
+          'Thumbnails/thumbnail.png',
+          'audiosettings.json',
+          'viewsettings.json',
+        ]
+          .map((name) => `<rootfile full-path="${name}"/>`)
+          .join('')}</rootfiles></container>`,
+      }),
       'a zip somebody made': zipOf({
         '__MACOSX/a.mid': 'x',
         'readme.txt': 'hi',
@@ -512,6 +530,26 @@ describe('any file', () => {
     );
     const contents = await readSongFile(zipOf(many), 'many.zip');
     expect(contents.kind === 'songs' && contents.songs.length).toBe(60);
+  });
+
+  it('offers the same notes once where a zip holds them twice, as for two sizes of paper', async () => {
+    const piece = (body: string) => midiOf(readAbc(`X:1\nM:4/4\nL:1/4\nK:C\n${body}\n`));
+    const titles = async (files: Record<string, Uint8Array | string>) => {
+      const contents = await readSongFile(zipOf(files), 'pieces.zip');
+      if (contents.kind !== 'songs') throw new Error('not songs');
+      return contents.songs.map((song) => song.sheet.title);
+    };
+    expect(
+      await titles({
+        'waltz-a4.mid': piece('C D E F | G4 |]'),
+        'waltz-let.mid': piece('C D E F | G4 |]'),
+        'march.mid': piece('G4 | C4 |]'),
+      }),
+    ).toEqual(['March', 'Waltz a4']);
+    // Two that their own files call by different names are two songs, whatever their notes.
+    expect(
+      await titles({ '1.abc': TUNE, '2.abc': TUNE.replace('little', 'second'), '3.abc': TUNE }),
+    ).toEqual(['A little tune', 'A second tune']);
   });
 
   it('gives a song its file name where it has no title', async () => {

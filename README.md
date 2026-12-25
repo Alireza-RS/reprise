@@ -203,14 +203,31 @@ numbers it is a released version, and with something, as in `1.3.0-dev`, it is n
 
 Press "Songs", then "Add a song". The page asks one thing, "Which song?", and
 looks in your own songs first and then in a list of 3,616 pieces that are free
-to have. The list is part of the app, so it answers while you type. For the
-first three that fit it fetches the notes, shows the first bars, plays the piece, and
-says in a sentence what would be hard about it. One press adds a piece. If it
-is far too hard for now it is kept as a goal for later, which sessions leave
-alone until you choose it. Under them stand the hits whose chords the app knows
-(see "Hits to play along with").
+to have. The list is part of the app, so it answers while you type. Each piece
+that fits says who plays in it and has a "Hear it" button, which fetches its notes
+and plays all of them. For the first three the notes are fetched without asking,
+so that their first bars are shown, with a sentence on what would be hard about
+them. A row of buttons narrows what was found to one kind of player: piano alone,
+with singing, guitar or harp, strings, winds and brass, orchestra. One press adds
+a piece. If it is far too hard for now it is kept as a goal for later, which
+sessions leave alone until you choose it. Under them stand the hits whose chords
+the app knows (see "Hits to play along with").
 
-What is not in the list can come in five other ways:
+**What plays is held at the bottom of the page:** its name, a pause, a stop, and a
+slider that shows how far it has come and moves it to another place. A piece goes
+on while the list above it changes or is cleared, and it ends when the page is
+left.
+
+What is not in the list comes in one of these ways:
+
+- **A newer song.** Songs that are still in copyright are in no free library.
+  People who wrote them out share their own versions, often for a whole band, at
+  MuseScore.com, which no program may search or fetch from. So right under the
+  search box stand three steps: a button that opens MuseScore's own search with
+  your words in your browser, what to save there (the kind called MuseScore;
+  MusicXML and MIDI work as well, PDF and MP3 do not; for many songs the site
+  asks for its paid plan), and a button that takes the saved file. Every part with notes comes in. Drum parts are still left
+  out.
 
 - **From paper.** Press each key and tap the shape its note has on the page. The
   app draws the page as you go, counts the beats of each bar, and says when a
@@ -227,9 +244,7 @@ What is not in the list can come in five other ways:
   and choose which part is the tune and which others come along. A MIDI file does
   not say where its bars begin or how its notes are written. Both are worked out,
   and the bar lines can be moved when they stand wrong.
-- **From another site.** Newer songs cannot be given away freely, so the page
-  hands your words over to the search of MuseScore.com. What you get there comes
-  back as a file. Two more links look for the chords of the song at Ultimate
+- **Only its chords.** Two links look for the chords of the song at Ultimate
   Guitar and at Chordify. Each says beforehand what you will find there.
 - **From a recording** that you have, or that you make by playing or singing into the
   microphone. The app listens and writes down what it hears (see "A recording into notes").
@@ -268,9 +283,19 @@ that page. And it plays as somebody plays, not as a machine does:
   was found by [Friberg and Sundberg](https://doi.org/10.1121/1.426687).
 
 What it cannot do is play a piece as a pianist understands it. Loud and soft are not read
-from the page yet, nor is a tempo that changes on the way. Under "Settings", "What the notes
+from the page yet, nor is a tempo that changes on the way. Every part sounds as the grand,
+whatever instrument it was written for. Under "Settings", "What the notes
 sound like", there are plainer sounds as well, and lessons in which the tone itself is the
 subject use their own.
+
+**Nothing is added to the sound.** Between the notes and the loudspeaker stand two guards,
+and both leave alone whatever is not too loud. A hand holds a piece down where its loudest
+places would be more than a sound card takes (`src/audio/stage.ts`), and a bend rounds off
+what is still too much instead of cutting it off, which would crackle
+(`src/audio/engine.ts`). Until version 1.6.1 a piece also went through a made-up room and a
+leveller. The room was built out of noise, and the leveller turned quiet endings up, so a
+haze stood after the notes. Both are gone. The tests feed a pure tone in where the app's own
+sound goes in, and measure what reaches the loudspeaker (`e2e/loudness.spec.ts`).
 
 ### Where the free pieces come from
 
@@ -305,8 +330,10 @@ name of a song and of who sang it, and only when somebody presses "Fetch the wor
 their own search for you.
 
 A site may refuse a web page and still let a browser save the file. Then the page
-says so and gives the link, and the file can be dropped on it. The plugin asks
-through Obsidian, which is not refused in this way. `npm run check:libraries`
+says so and gives the link, and the file can be dropped on it. Of Mutopia this is
+known, so on the web page a piece of its that does not come with the app says so at
+once, stands after the ones that can be heard, and nobody waits for nothing. The
+plugin asks through Obsidian, which is not refused in this way. `npm run check:libraries`
 asks each site for one or two things and prints which of them answer.
 
 The code is in `src/engine/files/` (the readers), `src/engine/score/` (the page,

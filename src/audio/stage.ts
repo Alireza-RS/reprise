@@ -1,59 +1,45 @@
-// Where a whole piece is played: a small room around it, and a hand on the desk
-// that turns it down for a moment where many notes come at once, so that nothing
-// crackles. Single notes do without: they have to come at once.
+// Where a whole piece is played. Many keys struck at once can add up to more
+// than a sound card takes, and what goes over is cut off, which crackles. So a
+// piece passes a hand on the desk that does nothing at all until such a moment
+// comes, and then holds that moment back. Nothing else is done to the sound.
+//
+// Until 1.6.1 there was more here: a room made of noise, which left a haze for
+// a second after every note, and a hand that also turned everything quiet up,
+// the haze with it. A learner heard that as noise, and it is gone.
 
 import { audio, output } from './engine';
 
-/** How long the room rings, in seconds, and how much of it is heard. */
-const RINGS = 1.3;
-const SHARE = 0.2;
+/** How much of its loudness a piece keeps, so that the hand is hardly ever needed. */
+const ROOM_TO_SPARE = 0.85;
+/** From here on, in decibels under the most there is, the hand holds back: twenty parts become one. */
+const HOLDS_FROM = -2;
+const RATIO = 20;
+
+/**
+ * A browser's own hand makes up for what it holds back by turning everything up
+ * a little: by six tenths of what the loudest sound there can be loses. This
+ * takes it off again, so that a quiet note leaves as loud as it came.
+ */
+export const madeUp = (from = HOLDS_FROM, ratio = RATIO): number =>
+  10 ** ((-from * (1 - 1 / ratio) * 0.6) / 20);
 
 let made: { ctx: BaseAudioContext; into: GainNode } | null = null;
-
-/** The answer of a room to a clap: ever fewer echoes, the high ones gone first. The two sides differ, or it would stand in the middle of the head. */
-function roomOf(ctx: BaseAudioContext): AudioBuffer {
-  const length = Math.round(RINGS * ctx.sampleRate);
-  const room = ctx.createBuffer(2, length, ctx.sampleRate);
-  // A simple row of numbers without a pattern, the same each time.
-  let seed = 7;
-  const next = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
-  let power = 0;
-  for (const side of [0, 1]) {
-    const samples = room.getChannelData(side);
-    let dark = 0;
-    for (let i = 0; i < length; i += 1) {
-      const t = i / length;
-      dark += (0.5 - 0.42 * t) * (next() - dark);
-      samples[i] = dark * Math.exp(-5.5 * t) * Math.min(1, i / (0.012 * ctx.sampleRate));
-      power += samples[i]! ** 2;
-    }
-  }
-  const even = 1 / Math.sqrt(power / 2);
-  for (const side of [0, 1]) {
-    const samples = room.getChannelData(side);
-    for (let i = 0; i < length; i += 1) samples[i]! *= even;
-  }
-  return room;
-}
 
 /** Where the notes of a whole piece go. */
 export function stage(): AudioNode {
   const ctx = audio();
   if (made?.ctx === ctx) return made.into;
   const into = ctx.createGain();
+  into.gain.value = ROOM_TO_SPARE;
   const desk = ctx.createDynamicsCompressor();
-  desk.threshold.value = -16;
-  desk.knee.value = 12;
-  desk.ratio.value = 4;
-  desk.attack.value = 0.004;
-  desk.release.value = 0.2;
-  const room = ctx.createConvolver();
-  room.normalize = false;
-  room.buffer = roomOf(ctx);
-  const share = ctx.createGain();
-  share.gain.value = SHARE;
-  into.connect(desk).connect(output());
-  into.connect(room).connect(share).connect(output());
+  desk.threshold.value = HOLDS_FROM;
+  desk.knee.value = 0;
+  desk.ratio.value = RATIO;
+  desk.attack.value = 0.001;
+  desk.release.value = 0.12;
+  const even = ctx.createGain();
+  even.gain.value = 1 / madeUp();
+  into.connect(desk).connect(even).connect(output());
   made = { ctx, into };
   return into;
 }

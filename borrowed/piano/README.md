@@ -9,6 +9,11 @@ like a formula, its lowest notes are lower and its highest ones higher than that
 little faster or slower, by one key at the most, and puts every key exactly in
 tune.
 
+The file is packed as MP3 at the finest setting of its coder (LAME, quality 0).
+What the packing changes lies 47 to 55 dB under the sound, measured against the
+recording before it was packed. No hiss was found in it: before each stroke the
+file is 96 dB and more under the stroke.
+
 It is made by `scripts/piano.py` from the
 [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
 by Alexander Holm, which is shared under the

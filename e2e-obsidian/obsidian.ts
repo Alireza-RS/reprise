@@ -167,8 +167,18 @@ export class Obsidian {
 
   /** The practice record as it stands in a folder of the vault. */
   record(folder = 'Reprise'): VaultRecord | null {
-    const text = this.read(`${folder}/reprise-record.json`);
-    return text === null ? null : (JSON.parse(text) as VaultRecord);
+    // The app may be writing it at this very moment: a file that is seen half written is read
+    // again. One that stays unreadable is broken, and that is said.
+    for (let tries = 1; ; tries += 1) {
+      const text = this.read(`${folder}/reprise-record.json`);
+      if (text === null) return null;
+      try {
+        return JSON.parse(text) as VaultRecord;
+      } catch (error) {
+        if (tries === 6) throw error;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60);
+      }
+    }
   }
 
   /** The settings as the record in a folder has them. */

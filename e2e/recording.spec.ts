@@ -619,13 +619,14 @@ test.describe('a file that cannot be used', () => {
     await start(page);
     // Thirty-one minutes of silence, as small as a file can be made.
     const long = wavOf(new Float32Array(31 * 60 * 3000), 3000);
-    await page.evaluate(() => {
+    await page.evaluate((size) => {
       const unpack = BaseAudioContext.prototype.decodeAudioData;
       BaseAudioContext.prototype.decodeAudioData = function (...all) {
-        document.body.dataset.unpacked = 'yes';
+        // The app unpacks its own piano at some time after it is opened: that is another matter.
+        if (all[0].byteLength === size) document.body.dataset.unpacked = 'yes';
         return unpack.apply(this, all);
       };
-    });
+    }, long.length);
     await page
       .getByTestId('recording-file')
       .setInputFiles({ name: 'evening.wav', mimeType: 'audio/wav', buffer: long });

@@ -85,6 +85,32 @@ export function soundingOwn(audioSeconds: number, pc?: number, tail = OWN_SOUND_
   );
 }
 
+/** Up to this share of the most a sound card takes, sound passes untouched. */
+export const UNBENT = 0.8;
+/** The loudest that may come in, as a multiple of the most a sound card takes. */
+const REACH = 2;
+
+/**
+ * What a sound card does with more than it takes is to cut it off, which
+ * crackles. Several notes struck at once can be that much. So the last thing
+ * before the loudspeaker is a bend: nothing happens to what is quieter than
+ * `UNBENT`, and what is louder is rounded off instead of cut. It takes no time,
+ * which a hand that turns the sound down would.
+ */
+export function bentAt(x: number): number {
+  const over = Math.abs(x) - UNBENT;
+  if (over <= 0) return x;
+  return Math.sign(x) * (UNBENT + (1 - UNBENT) * Math.tanh(over / (1 - UNBENT)));
+}
+
+function bent(): Float32Array<ArrayBuffer> {
+  const points = 8193;
+  const curve = new Float32Array(points);
+  for (let i = 0; i < points; i += 1)
+    curve[i] = bentAt(((2 * i) / (points - 1) - 1) * REACH) / REACH;
+  return curve;
+}
+
 /** The shared audio context. Browsers only let sound start after a tap or key press, so call this from one. */
 export function audio(): AudioContext {
   if (!context) {
@@ -95,7 +121,15 @@ export function audio(): AudioContext {
     master = context.createGain();
     loudness = context.createGain();
     loudness.gain.value = level();
-    master.connect(loudness).connect(context.destination);
+    // Sounds are counted in halves on their way through the bend, which knows nothing above one.
+    const halved = context.createGain();
+    halved.gain.value = 1 / REACH;
+    const bend = context.createWaveShaper();
+    bend.curve = bent();
+    const whole = context.createGain();
+    whole.gain.value = REACH;
+    master.connect(halved).connect(bend).connect(whole).connect(loudness);
+    loudness.connect(context.destination);
   }
   if (context.state === 'suspended') void context.resume();
   return context;

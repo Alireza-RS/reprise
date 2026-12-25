@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   find,
   isNear,
+  KINDS,
+  kindsOf,
   readCatalogue,
   searched,
   searchedPiece,
@@ -56,6 +58,17 @@ describe('the list of free pieces', () => {
     );
     expect(named('Air').terms.licence).toMatch(/source named \(CC BY 3\.0\)/);
     expect(named('Air').terms).not.toHaveProperty('credit');
+  });
+
+  it('says who plays in each piece, in the words of its library', () => {
+    expect(pieces.map(({ forWhat }) => forWhat)).toEqual([
+      'Tune and chords',
+      'Voice and piano',
+      'Voice and piano',
+      'Piano',
+      'Voice, Violin and Piano',
+      'Guitar',
+    ]);
   });
 
   it('gives the address of each file, whatever signs its name has', () => {
@@ -195,6 +208,50 @@ describe('looking for a piece', () => {
       'strasse',
     ]);
     expect(wordsOf('Чайковский')).toEqual(['чаиковскии']);
+  });
+});
+
+describe('who plays in a piece', () => {
+  const kinds = (forWhat: string) => kindsOf({ forWhat });
+
+  it('is every family that takes part', () => {
+    expect(kinds('Voice, Violin and Piano')).toEqual(['voice', 'strings']);
+    expect(kinds('Flute and Harp')).toEqual(['winds', 'guitar']);
+    expect(kinds('2 Violins, Viola, Cello')).toEqual(['strings']);
+    expect(kinds('Orchestra: Flutes, Oboes, Horns, Strings')).toEqual([
+      'orchestra',
+      'strings',
+      'winds',
+    ]);
+    expect(kinds('Choir (SATB)')).toEqual(['voice']);
+    expect(kinds('Guitar')).toEqual(['guitar']);
+    expect(kinds('Tune and chords')).toEqual(['voice']);
+  });
+
+  it('counts a keyboard only where it plays alone', () => {
+    expect(kinds('Piano')).toEqual(['keys']);
+    expect(kinds('Harpsichord, Piano')).toEqual(['keys']);
+    expect(kinds('Organ')).toEqual(['keys']);
+    expect(kinds('Violin and Piano')).toEqual(['strings']);
+    expect(kinds('Voice and piano')).toEqual(['voice']);
+  });
+
+  it('does not take an instrument for a singer, nor a harpsichord for a harp', () => {
+    expect(kinds('Tenor Saxophone and Piano')).toEqual(['winds']);
+    expect(kinds('Baritone Horn')).toEqual(['winds']);
+    expect(kinds('Soprano Recorder')).toEqual(['winds']);
+    expect(kinds('Harpsichord')).toEqual(['keys']);
+    expect(kinds('Viola da Gamba')).toEqual(['strings']);
+    expect(kinds('Flute')).toEqual(['winds']);
+    expect(kinds('Lute')).toEqual(['guitar']);
+    expect(kinds('Pipe Organ')).toEqual(['keys']);
+  });
+
+  it('has no kind where the library does not say, and a name for every kind', () => {
+    expect(kinds('')).toEqual([]);
+    expect(kinds('Carillon')).toEqual([]);
+    expect(new Set(KINDS.map(({ kind }) => kind)).size).toBe(6);
+    expect(KINDS.every(({ called }) => called.length > 3)).toBe(true);
   });
 });
 

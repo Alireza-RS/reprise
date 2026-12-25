@@ -23,7 +23,7 @@ import { fetchPacked, isPacked } from './pack';
  * Mutopia gives its files to a browser and to the plugin, but not to another web page. So there
  * a piece that comes with the app stands before one that fits as well and could not be heard.
  */
-const isSilent = (piece: Piece) => HOST === 'web' && !!piece.id && !isPacked(piece.id);
+export const isSilent = (piece: Piece) => HOST === 'web' && !!piece.id && !isPacked(piece.id);
 
 let catalogue: Promise<Searched<Piece>[]> | null = null;
 
@@ -74,7 +74,7 @@ async function take(piece: Piece): Promise<FileSong[]> {
   const hints = piece.pickup === undefined ? {} : { pickup: piece.pickup };
   const contents = await readSongFile(data, '', hints);
   if (contents.kind !== 'songs') throw new FileTrouble('This library sent something else.');
-  const songs = withoutTwins(contents.songs);
+  const { songs } = contents;
   // What a piece is called and who wrote it is told by the list. Its files say less, or nothing.
   return songs.map((song, i) => ({
     ...song,
@@ -84,16 +84,6 @@ async function take(piece: Piece): Promise<FileSong[]> {
       composer: song.sheet.composer || piece.by,
     },
   }));
-}
-
-/** The same notes may lie in a zip twice, made for two sizes of paper. */
-function withoutTwins(songs: readonly FileSong[]): FileSong[] {
-  const seen = new Map<string, FileSong>();
-  for (const song of songs) {
-    const notes = JSON.stringify({ ...song.sheet, title: '' });
-    if (!seen.has(notes)) seen.set(notes, song);
-  }
-  return [...seen.values()];
 }
 
 /**
@@ -242,8 +232,11 @@ export async function findPrinted(words: string): Promise<PrintedPage[]> {
 }
 
 /** The search of a site where people share what they have typed in, songs in copyright too. */
+/** Its search for a song, or its front door where no song is named yet. */
 export const museScoreSearch = (words: string) =>
-  `https://musescore.com/sheetmusic?text=${encodeURIComponent(words)}`;
+  words.trim()
+    ? `https://musescore.com/sheetmusic?text=${encodeURIComponent(words.trim())}`
+    : 'https://musescore.com/sheetmusic';
 
 /** Where people write down the chords of nearly every song. Both sites are only linked to. */
 export const chordSites = (words: string): { site: string; url: string }[] => [

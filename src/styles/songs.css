@@ -702,3 +702,144 @@ button.tile {
 .abc-signs dd {
   margin: 0;
 }
+
+/*
+ * What plays now: held at the bottom of the screen for as long as it plays,
+ * above what the host or the device draws there, so that a piece can be paused
+ * or ended from wherever the page has been scrolled to.
+ */
+.now-playing {
+  --under: max(var(--view-bottom-spacing, 0px), env(safe-area-inset-bottom, 0px));
+  position: sticky;
+  bottom: calc(0.5rem + var(--under));
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 0.55rem 0.8rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: calc(1px + var(--rule) * 3) solid var(--gilt);
+  border-radius: var(--radius);
+  box-shadow: 0 0.35rem 1.2rem color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.now-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  /* Large letters make them larger, but not so large that a phone has no room left for the name. */
+  width: min(2.75rem, 48px);
+  height: min(2.75rem, 48px);
+  min-width: 0;
+  padding: 0;
+  border-radius: var(--radius-round);
+}
+.now-button svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: currentColor;
+}
+.now-what {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+}
+.now-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* How far it has come: the slider, and the clock beside it. Where a phone with large letters has
+   no room for both in one row, the clock goes under the slider instead of off the screen. */
+.now-far {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.1rem 0.6rem;
+}
+.now-far input[type='range'] {
+  flex: 1 1 6rem;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+}
+.now-clock {
+  flex: none;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+}
+/* Who plays in a find, and the row that narrows the list to one kind of player. */
+.find .plays {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.find .plays .muted {
+  font-weight: 400;
+}
+.kinds {
+  gap: 0.4rem;
+  margin-bottom: 0.2rem;
+}
+.kinds .chip {
+  min-height: 2.2rem;
+  font-size: var(--text-small);
+}
+/* The way to a newer song: three steps, each with what is pressed in it. */
+.newer .steps {
+  margin-bottom: 0;
+}
+.newer .steps > li > .button,
+.newer .steps > li > button {
+  margin-bottom: 0.35rem;
+}
+.newer .steps p {
+  margin: 0;
+}
+.newer.is-short {
+  padding-block: 0.9rem;
+}
+.newer.is-short .newer-says {
+  margin: 0 0 0.7rem;
+  font-size: var(--text-small);
+}
+.newer.is-short .steps {
+  gap: 0.5rem 1.4rem;
+}
+.newer.is-short .steps > li > .button,
+.newer.is-short .steps > li > button {
+  margin-bottom: 0;
+}
+@media (min-width: 760px) {
+  .newer.is-short .steps {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+/* The chosen kind is told by a tick as well, not by its colour alone. */
+.kinds .chip.on::before {
+  content: '✓ ';
+}
+/* On the narrowest phone, with large letters, a long name must break and not push the page wide. */
+.newer .steps > li {
+  min-width: 0;
+}
+.newer .steps > li > .button,
+.newer .steps > li > button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .newer .steps > li {
+    padding-left: 2rem;
+  }
+}

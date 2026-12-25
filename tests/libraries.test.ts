@@ -37,6 +37,7 @@ function pieceAt(...sites: string[][]): Piece {
     title: 'A Made-up Piece',
     by: 'N. N.',
     detail: '',
+    forWhat: '',
     terms: { library: 'The Library', licence: 'free' },
     sites: sites.map((urls) => urls.map((url) => `${url}?${count}`)),
     worth: 0,
