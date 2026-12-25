@@ -886,12 +886,14 @@ test.describe('on a phone', () => {
         return there.every((found) => el.contains(found));
       });
     await expect.poll(() => isInView(4)).toBe(true);
-    await expect(page.getByTestId('flow-tools')).toBeInViewport({ ratio: 1 });
+    // All of it, but for the fraction of a pixel that letters of another width can add.
+    const isWhole = { ratio: 0.99 };
+    await expect(page.getByTestId('flow-tools')).toBeInViewport(isWhole);
     await page.getByTestId('slot-4').evaluate((el) => el.scrollIntoView());
     await page.getByTestId('slot-59').evaluate((el) => (el as HTMLElement).click());
     await expect(page.getByTestId('flow-picked')).toContainText('Bar 4, 3 a');
     await expect.poll(() => isInView(59)).toBe(true);
-    await expect(page.getByTestId('flow-tools')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('flow-tools')).toBeInViewport(isWhole);
     // Half a bar on a line of notes, so that they can be read.
     await expect(page.getByTestId('flow-notes')).toHaveAttribute('data-bars-a-line', '0.5');
     await expect(page.getByTestId('flow-notes').locator('svg')).toBeVisible();
