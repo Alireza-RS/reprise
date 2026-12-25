@@ -574,6 +574,8 @@ interface AbcStaff {
   voices: AbcElement[][];
 }
 interface AbcTune {
+  /** What the library could not read. */
+  warnings?: string[];
   lines?: { staff?: AbcStaff[] }[];
   metaText?: { title?: string; composer?: string; tempo?: { bpm?: number } };
   getMeterFraction?(): { num: number; den: number };
@@ -689,6 +691,36 @@ export function tunesIn(abc: string): string[] {
   return starts.map((start, i) => head + text.slice(start, starts[i + 1]));
 }
 
+const parse = (abc: string): AbcTune | undefined =>
+  (abcjs.parseOnly(abc.replace(/\r\n?/g, '\n')) as unknown as AbcTune[])[0];
+
+/** Something in a text that the library could not read. Lines and columns are counted from 1. */
+export interface Warning {
+  line: number;
+  column: number;
+  /** The character it stopped at. */
+  sign: string;
+  /** What the library calls it. */
+  fault: string;
+}
+
+export function warningsIn(abc: string): Warning[] {
+  return (parse(abc)?.warnings ?? []).flatMap((text) => {
+    // "Music Line:5:17: Unknown character ignored:  C D <span …>?</span> E"
+    const found = /^Music Line:(\d+):(\d+): (.*?): {2}.*?<span[^>]*>(.*?)<\/span>/s.exec(text);
+    if (!found) return [];
+    const [, line, column, fault, sign] = found as unknown as string[];
+    return [
+      {
+        line: Number(line),
+        column: Number(column),
+        fault: fault!,
+        sign: sign === 'SPACE' ? ' ' : sign!,
+      },
+    ];
+  });
+}
+
 /** Reads the first tune of an ABC text. Throws ScoreError when it holds no notes. */
 export function readAbc(abc: string): Sheet {
   return readPlaced(abc).sheet;
@@ -696,7 +728,7 @@ export function readAbc(abc: string): Sheet {
 
 /** The same, and where in the text each event stands, as the drawing library counts: places[voice][bar][event]. */
 export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } {
-  const tune = (abcjs.parseOnly(abc.replace(/\r\n?/g, '\n')) as unknown as AbcTune[])[0];
+  const tune = parse(abc);
   if (!tune) throw new ScoreError('No tune found in the text.');
   const opening = tune.getMeterFraction?.();
   const meter = { num: Number(opening?.num) || 4, den: Number(opening?.den) || 4 };

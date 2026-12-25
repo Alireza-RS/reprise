@@ -205,11 +205,18 @@ says in a sentence what would be hard about them. One press adds a piece. If it
 is far too hard for now it is kept as a goal for later, which sessions leave
 alone until you choose it.
 
-What is not in the list can come in three other ways:
+What is not in the list can come in four other ways:
 
 - **From paper.** Press each key and tap the shape its note has on the page. The
   app draws the page as you go, counts the beats of each bar, and says when a
   bar is full or does not add up. It needs no knowledge of the names of notes.
+  You can also play the notes on a keyboard at the cable or let the microphone
+  listen, and choose each shape with a digit of the computer: 1 for a whole note,
+  2 for a half, 4 for a quarter, 8 for an eighth.
+- **As text.** Under the page stands the same music as ABC, in letters: `C D E F`.
+  What you type there is drawn while you type it, with a mark at the note the
+  cursor is at. What does not add up or means nothing is said at once, and one
+  press leads to the place.
 - **From a file:** MusicXML, MuseScore (version 2 and later), MIDI or ABC, on its
   own or several in a zip. Before anything is added you see what was understood,
   and choose which part is the tune and which others come along. A MIDI file does
@@ -248,7 +255,8 @@ asks nobody. Showing the notes of a piece asks the site that has it:
 to [The Session](https://thesession.org), where folk tunes are, and to
 [IMSLP](https://imslp.org), which has pictures of printed pages. Tunes from The
 Session are under the Open Database License and carry a link to their page there.
-Nothing else is sent: not what you play, not your record, and no name.
+Nothing else is sent: not what you play, not your record, and no name. (Hooktheory
+is asked only by whoever signs in there. See "Chord patterns".)
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. The plugin asks
@@ -468,6 +476,41 @@ that down.
 The taps themselves are kept, so a flow can be read anew: in three slots to a beat, as in a
 shuffle, or counted twice as fast. Up to 32 bars fit into one flow. The sums are in
 `src/engine/flow/`, the pages in `src/features/flow/`.
+
+## Chord patterns
+
+Move a song to another key and every chord gets another letter, but it sounds like the
+same song. What stays is where each chord stands counted from the home note. So
+"Chord patterns", on the first page under "Why it works", counts chords by numbers: I is
+home, V is the chord on the fifth note, a small number is a minor chord.
+
+- **Put a pattern together** by tapping, or take one from a song. The app plays it twice
+  through and then home, and moves it to any key.
+- **Each chord says what it does,** worked out from its three notes: which of them are in
+  the home chord, which one leans on the home note, and how each of them gets home by the
+  shortest way.
+- **What usually comes next** is counted, not looked up in a rule. The app knows the
+  chords of 159 old songs from OpenEWLD (148 in major, 11 in minor), and those of your
+  own songs. It says in how many of them the pattern is, what follows it there, and
+  which songs they are. One tap looks the song up.
+- **A song of your library** shows its own chords as numbers, bar by bar, and what it
+  does most.
+
+`scripts/walk.ts` works the numbers out from the chord letters when the list of free
+pieces is made. The hard part is to know where a song is at home, because in many files
+the sharps and flats at the beginning are missing or say another key. How a song begins
+and ends decides. The rules are in `src/engine/songs/walks.ts`, the pages in
+`src/features/chords/`.
+
+**Newer songs.** Their chords belong to others, so none are in this repository.
+[Hooktheory](https://www.hooktheory.com) has collected many and answers questions about
+them to whoever has an account there, which is free. The page links to its answer for
+every pattern. Or you sign in on the page, and the app asks for you. Your name and
+password then go to Hooktheory, to nobody else, and are kept nowhere. What comes back is
+a pass for about an hour, which is forgotten when the app is closed. The answers are
+shown and not stored. Its guide does not say how it counts the chords of a minor key, so
+the app asks only about major ones. This was built from its guide and tested with a
+made-up site: nobody has signed in with a real account yet.
 
 ## The first page
 

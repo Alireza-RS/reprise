@@ -25,7 +25,7 @@ import { Title } from '../ui/Title';
 import { APP_NAME } from './brand';
 import { HOST, recordPlace } from './host';
 import { styledBox } from './paint';
-import { followLinksIn, href, route } from './router';
+import { followLinksIn, href, route, STAYS } from './router';
 import { boot, bootError, booted, prefs, store } from './state';
 import { isDarkAround, watchLook } from './theme';
 import { endVault, flushFolder, initVault, saveSoon } from './vault';
@@ -95,7 +95,11 @@ function Screen(): ComponentChildren {
       return args[0] ? <WhyScreen key={args[0]} lessonId={args[0]} /> : <WhyListScreen />;
     default: {
       const Extra = SCREENS[name];
-      return Extra ? <Extra key={args.join('/')} args={args} /> : <Missing name={name} />;
+      return Extra ? (
+        <Extra key={STAYS.includes(name) ? name : args.join('/')} args={args} />
+      ) : (
+        <Missing name={name} />
+      );
     }
   }
 }

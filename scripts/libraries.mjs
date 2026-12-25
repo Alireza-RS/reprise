@@ -7,12 +7,16 @@
 //
 // The three are clones of github.com/00sapo/OpenEWLD, OpenScore/Lieder and
 // MutopiaProject/MutopiaProject. The text has one piece to a line, its parts
-// divided by tabs; src/engine/songs/pieces.ts says what they are.
+// divided by tabs; src/engine/songs/pieces.ts says what they are. Of a lead
+// sheet the chords are there as well, as numbers in its key, so that songs can
+// be found by what their chords do.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { rolldown } from 'rolldown';
 
 const [leadSheets, lieder, mutopia] = process.argv.slice(2);
 if (!mutopia) throw new Error('Name the three clones: OpenEWLD, Lieder, MutopiaProject.');
@@ -71,6 +75,14 @@ const LEFT_OUT = {
   'Old Folks at Home': 'words',
 };
 
+// The app's own reader, which is made of many files, as one that runs here.
+const bundle = await rolldown({
+  input: fileURLToPath(new URL('walk.ts', import.meta.url)),
+  platform: 'node',
+});
+const { output } = await bundle.generate({ format: 'esm' });
+const { walkIn } = await import(`data:text/javascript,${encodeURIComponent(output[0].code)}`);
+
 const db = new DatabaseSync(join(leadSheets, 'OpenEWLD.db'), { readOnly: true });
 const year = (date) => Number(/^\d{4}/.exec(String(date ?? ''))?.[0] ?? NaN);
 const deaths = new Map(
@@ -94,7 +106,8 @@ for (const work of works.sort((a, b) => (String(a.title) < String(b.title) ? -1 
   const said = names.map((n) =>
     n === '[Traditional]' ? 'Traditional' : n.replace(/ \[\d\]$/, ''),
   );
-  put(title, said.join(', '), `${writers}/${name}`);
+  const chords = await walkIn(readFileSync(join(leadSheets, path)));
+  put(title, said.join(', '), `${writers}/${name}`, chords);
 }
 counts.leadsheets = seen.size && lines.length - 1;
 

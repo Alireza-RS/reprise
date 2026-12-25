@@ -40,15 +40,21 @@ export const OVER_HOME: readonly string[] = ['today', 'week', 'stuck'];
 
 const atHome = (r: Route) => r.name === '' || OVER_HOME.includes(r.name);
 
-/** Pages on which what an address names besides opens over the page itself. */
-const OPENS_OVER: readonly string[] = ['skills'];
+/**
+ * Pages that stay as they are when the rest of their address changes. It names
+ * something on the page: what is open over it, or what is looked at.
+ */
+export const STAYS: readonly string[] = ['skills', 'chords'];
 
-/** Whether one address only opens or closes something over the page that the other shows. */
+/** Whether two addresses lead to the same page, with something else on it. */
 const isSamePage = (a: Route, b: Route) =>
-  (atHome(a) && atHome(b)) || (a.name === b.name && OPENS_OVER.includes(a.name));
+  (atHome(a) && atHome(b)) || (a.name === b.name && STAYS.includes(a.name));
 
 /** Screens that are over once they have been left. Going back does not lead into them. */
 const LEFT_BEHIND: readonly string[] = ['session', 'flow/record', 'flow/drums'];
+
+/** Pages whose address tells what is asked on them. Another question there is not another page. */
+const CHANGES_IN_PLACE: readonly string[] = ['add', 'chords'];
 
 /** Where a song is added or changed. Once that is done and leads to the song, going back does not lead into them. */
 const UNTIL_DONE: readonly string[] = ['add', 'write', 'draft', 'edit'];
@@ -74,8 +80,8 @@ const LONGEST_TRAIL = 50;
 export function trailTo(next: string, here: string, before: readonly string[]): readonly string[] {
   if (next === '') return [];
   const { name } = parse(here);
-  // One search after another is one page, whatever was looked for.
-  if (name === 'add' && parse(next).name === 'add') return before;
+  // One search after another is one page, whatever was looked for. So is one pattern of chords after another.
+  if (CHANGES_IN_PLACE.includes(name) && parse(next).name === name) return before;
   const isOver = LEFT_BEHIND.some((page) => here === page || here.startsWith(`${page}/`));
   let way = isOver ? before : [...before, here];
   if (UNTIL_DONE.includes(name) && parse(next).name === 'song')

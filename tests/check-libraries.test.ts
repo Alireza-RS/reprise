@@ -6,11 +6,12 @@ import { yearQuestions } from '../src/engine/taste/years';
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 describe('the report on the libraries', () => {
-  it('asks every library, each at all of its sites, and the three that are searched', () => {
+  it('asks every library, each at all of its sites, and the four that are asked at run time', () => {
     const catalogue = readFileSync('src/content/catalogue.txt', 'utf8');
     const all = questions(catalogue, 5);
     const hosts = [...new Set(all.map(({ url }) => new URL(url).host))].sort();
     expect(hosts).toEqual([
+      'api.hooktheory.com',
       'imslp.org',
       'musicbrainz.org',
       'raw.githubusercontent.com',
@@ -43,6 +44,52 @@ describe('the report on the libraries', () => {
     });
     expect(sent.get('user-agent')).toMatch(/^Reprise\/\d+\.\d+\.\d+/);
     expect(sent.get('origin')).toBe('https://a.example');
+  });
+
+  it('asks Hooktheory only what a browser asks beforehand, for nobody is signed in here', async () => {
+    const theirs = questions('', 1).filter(({ who }) => who.startsWith('Hooktheory'));
+    expect(theirs.map(({ url }) => new URL(url).pathname)).toEqual([
+      '/v1/users/auth',
+      '/v1/trends/nodes',
+    ]);
+    expect(theirs.every(({ beforehand }) => beforehand !== undefined)).toBe(true);
+    const page = 'https://somebody.github.io';
+    const asked: { method: string | undefined; headers: Headers }[] = [];
+    const says = (headers: Record<string, string>, status = 204) =>
+      Promise.all(
+        theirs.map((question) =>
+          ask(question, page, (_, init) => {
+            asked.push({ method: init?.method, headers: new Headers(init?.headers) });
+            return Promise.resolve(new Response(null, { status, headers }));
+          }),
+        ),
+      );
+    const may = async (...answer: Parameters<typeof says>) =>
+      (await says(...answer)).map(({ isForPages }) => isForPages);
+    const star = { 'access-control-allow-origin': '*' };
+    const named = { ...star, 'access-control-allow-headers': 'Content-Type, Authorization' };
+    expect(await may(named)).toEqual([true, true]);
+    expect(await may({ ...named, 'access-control-allow-origin': page })).toEqual([true, true]);
+    expect(await may({ ...named, 'access-control-allow-origin': 'https://b.example' })).toEqual([
+      false,
+      false,
+    ]);
+    // A browser does not count the header that says who is signed in among "all of them".
+    expect(await may({ ...star, 'access-control-allow-headers': '*' })).toEqual([true, false]);
+    expect(await may(star)).toEqual([false, false]);
+    expect(await may(named, 405)).toEqual([false, false]);
+    expect(asked[0]!.method).toBe('OPTIONS');
+    expect(asked[0]!.headers.get('access-control-request-method')).toBe('POST');
+    expect(asked[0]!.headers.get('access-control-request-headers')).toBe('content-type');
+    expect(asked[1]!.headers.get('access-control-request-method')).toBe('GET');
+    expect(asked[1]!.headers.get('access-control-request-headers')).toBe('authorization');
+    const [signIn, pattern] = (await says(named)).map(line);
+    expect(signIn).toMatch(
+      /^Hooktheory, signing in: 204, asked beforehand only, in 0\.0 s\. A web page may ask it\.$/,
+    );
+    expect(pattern).toMatch(/^Hooktheory, a pattern: 204, .* A web page may ask it\.$/);
+    const [no] = (await says({})).map(line);
+    expect(no).toMatch(/did not come\. A web page may NOT ask it\.$/);
   });
 
   it('says whether a web page may read the answer, and goes on when none comes', async () => {

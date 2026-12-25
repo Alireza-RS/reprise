@@ -13,7 +13,7 @@ import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Answer } from '../e2e/web';
+import type { Answer, Question } from '../e2e/web';
 
 function certificate(): { key: Buffer; cert: Buffer } {
   const folder = mkdtempSync(join(tmpdir(), 'reprise-certificate-'));
@@ -40,7 +40,7 @@ const isObsidians = (url: string) =>
 
 export class Web {
   /** What is answered, until a test says something else: that there is no such thing. */
-  answer: (url: string) => Answer = () => 404;
+  answer: (url: string, question: Question) => Answer = () => 404;
   /** How whoever asks the plugin's questions calls itself. */
   readonly names = new Set<string>();
   private readonly all: string[] = [];
@@ -53,11 +53,18 @@ export class Web {
 
   async open(): Promise<void> {
     if (this.server) return;
-    this.server = createServer(certificate(), (request, response) => {
+    this.server = createServer(certificate(), async (request, response) => {
       const url = decodeURIComponent(`https://${request.headers.host}${request.url}`);
       this.all.push(url);
       if (!isObsidians(url)) this.names.add(request.headers['user-agent'] ?? '');
-      const it = isObsidians(url) ? 404 : this.answer(url);
+      let body = '';
+      for await (const part of request) body += String(part);
+      const question = {
+        method: request.method ?? '',
+        headers: request.headers as Question['headers'],
+        body,
+      };
+      const it = isObsidians(url) ? 404 : this.answer(url, question);
       if (it === 'silence') return void request.socket.destroy();
       response.statusCode = typeof it === 'number' ? it : 200;
       response.end(typeof it === 'number' || it === 'not for web pages' ? '' : it);

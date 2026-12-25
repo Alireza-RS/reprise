@@ -60,8 +60,25 @@ interface Setup {
   /** Where the app opens, and how to change that. Null where there is only one place. */
   opening: { get: () => OpensIn; set: (value: OpensIn) => Promise<void> } | null;
   /** Fetches an address of another site. Rejects when no answer is to be had. */
-  fetch: (url: string) => Promise<Answer>;
+  fetch: (url: string, sent?: Sent) => Promise<Answer>;
 }
+
+/** What goes to another site along with a question, beside its address. */
+export interface Sent {
+  headers?: Readonly<Record<string, string>>;
+  /** Something to hand over there. It is sent as JSON. */
+  json?: unknown;
+}
+
+/** The same as a request over the web. */
+export const asRequest = ({ headers = {}, json }: Sent) =>
+  json === undefined
+    ? { method: 'GET', headers: { ...headers } }
+    : {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(json),
+      };
 
 interface Answer {
   status: number;
@@ -85,8 +102,12 @@ const setup: Setup = {
   saveText: null,
   opening: null,
   // The address of this page is nobody else's business.
-  fetch: async (url) => {
-    const answer = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+  fetch: async (url, sent = {}) => {
+    const answer = await fetch(url, {
+      ...asRequest(sent),
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    });
     return { status: answer.status, data: await answer.arrayBuffer() };
   },
 };
@@ -252,6 +273,8 @@ export class NoAnswer extends Error {
      * web pages read its files, which to a web page looks the same.
      */
     readonly why: 'offline' | 'missing' | 'refused',
+    /** The number it answered with, if it answered at all. */
+    readonly status?: number,
   ) {
     super(`No answer: ${why}`);
   }
@@ -260,16 +283,16 @@ export class NoAnswer extends Error {
 /** How long another site may take to answer, in milliseconds. */
 const PATIENCE = 20_000;
 
-/** Asks another site for a file. Nothing is sent along but the address itself. */
-export async function askFor(url: string, patience = PATIENCE): Promise<Uint8Array> {
+/** Asks another site for something. Nothing is sent along but the address itself, unless `sent` says so. */
+export async function askFor(url: string, patience = PATIENCE, sent?: Sent): Promise<Uint8Array> {
   let timer = 0;
   const tooLong = new Promise<never>((_, reject) => {
     timer = window.setTimeout(() => reject(new NoAnswer('refused')), patience);
   });
   try {
-    const { status, data } = await Promise.race([setup.fetch(url), tooLong]);
-    if (status === 404 || status === 410) throw new NoAnswer('missing');
-    if (status < 200 || status > 299) throw new NoAnswer('refused');
+    const { status, data } = await Promise.race([setup.fetch(url, sent), tooLong]);
+    if (status === 404 || status === 410) throw new NoAnswer('missing', status);
+    if (status < 200 || status > 299) throw new NoAnswer('refused', status);
     return new Uint8Array(data);
   } catch (error) {
     if (error instanceof NoAnswer) throw error;

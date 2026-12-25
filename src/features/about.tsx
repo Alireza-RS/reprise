@@ -142,6 +142,17 @@ function AboutScreen() {
         </p>
       </section>
 
+      <section class="card" data-testid="about-chords">
+        <h2>What it counts in songs</h2>
+        <p>
+          What the page <a href={href('chords')}>Chord patterns</a> says about songs is counted in
+          old songs whose chord letters volunteers typed in, and in your own. It tells you what
+          those songs do. It is no rule for what a song should do, and newer music has habits of its
+          own. In which key a song is at home the app works out from how it begins and ends. For a
+          song that begins and ends somewhere else it can be wrong.
+        </p>
+      </section>
+
       <section class="card">
         <h2>What it cannot see</h2>
         <p>
@@ -232,7 +243,9 @@ function AboutScreen() {
               </>
             )}{' '}
             Where a feature asks an outside service a question, such as a search for a song, the
-            screen says so first, and only the search text is sent.
+            screen says so first, and only the search text is sent. There is one exception. If you
+            sign in to Hooktheory on the page <a href={href('chords')}>Chord patterns</a>, your name
+            and password there go to Hooktheory, and are kept nowhere.
           </li>
         </ul>
       </section>

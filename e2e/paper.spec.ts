@@ -19,7 +19,7 @@ import {
   withLog,
   type StoredEvent,
 } from './helpers';
-import { installRoom, recordedSound, recordStart } from './room';
+import { audioNow, installRoom, recordedSound, recordStart, roomPlay } from './room';
 
 /** The notes of a page as text: which key, and for how many quarter notes. */
 const heard = (abc: string) =>
@@ -634,8 +634,11 @@ test.describe('what becomes of a song that is changed', () => {
     };
     // Something that is no music is not put on the page, and what was typed is still there to be mended.
     const typed = (await text(page)).replace(/^K:.*$/m, '');
-    await type(typed);
-    await expect(page.getByTestId('fold-text').locator('.note-box.bad')).toBeVisible();
+    await page.getByTestId('abc-text').fill(typed);
+    await expect(page.getByTestId('fold-text').locator('.note-box.bad')).toContainText(
+      'It has no key yet',
+    );
+    await expect(page.getByTestId('abc-read')).toBeDisabled();
     expect(await text(page)).toBe(typed);
 
     await type(
@@ -653,6 +656,122 @@ test.describe('what becomes of a song that is changed', () => {
     await expect(page.getByTestId('song')).toBeVisible();
     expect(heard((await songsKept(page))[0]!.abc)).toEqual(both);
   });
+});
+
+test('what is typed is drawn while it is typed, and what is wrong with it is said at once', async ({
+  page,
+}) => {
+  await page.goto('./#/write');
+  await page.getByTestId('head-close').click();
+  await page.getByTestId('fold-text').locator('summary').first().click();
+  const box = page.getByTestId('abc-text');
+  const seen = page.getByTestId('typed-page');
+  const notes = seen.locator('.abcjs-note');
+  const remarks = page.getByTestId('abc-remarks');
+  // An empty page is no fault. Its text ends where the notes are to begin, and the box says what it is for.
+  await expect(notes).toHaveCount(0);
+  await expect(remarks).toHaveCount(0);
+  await expect(seen).toContainText('The notes are drawn here while you type.');
+  const empty = await box.inputValue();
+  expect(empty).toMatch(/\nK:C\n$/);
+  await box.press('Control+End');
+  await box.pressSequentially('C D E F');
+  await expect(notes).toHaveCount(4);
+  await expect(seen).not.toContainText('drawn here');
+  await page.getByTestId('abc-back').click();
+  await expect(box).toHaveValue(empty);
+  await expect(notes).toHaveCount(0);
+  await expect(seen).toContainText('drawn here');
+  await box.fill('X:1\nM:3/4\nL:1/4\nK:C\n');
+  await expect(remarks).toHaveText('There is no note in it yet.');
+  const before = (await box.boundingBox())!;
+
+  // One key after another, and nothing is pressed besides: the drawing keeps up.
+  await box.press('Control+End');
+  await box.pressSequentially('C E G |');
+  await expect(notes).toHaveCount(3);
+  await expect(remarks).toHaveCount(0);
+  await expect(page.getByTestId('editor')).toHaveAttribute('data-notes', 'no');
+  await expect(page.getByTestId('page').locator('.abcjs-note')).toHaveCount(0);
+  // The mark is on the note that the cursor stands at or behind.
+  const marked = () =>
+    notes.evaluateAll((all) => all.findIndex((note) => note.classList.contains('n-current')));
+  await expect.poll(marked).toBe(2);
+  for (let i = 0; i < 3; i += 1) await box.press('ArrowLeft');
+  await expect.poll(marked).toBe(2);
+  await box.press('ArrowLeft');
+  await expect.poll(marked).toBe(1);
+  await box.press('Control+Home');
+  await expect.poll(marked).toBe(-1);
+
+  // A sign that means nothing, and a bar that does not add up: both are said, and lead to the place.
+  await box.press('Control+End');
+  await box.pressSequentially(' c ? B | c3 |]');
+  await expect(remarks.getByRole('button')).toHaveText([
+    'Line 5: “?” means nothing there and is left out.',
+    'Bar 2 is one beat short.',
+  ]);
+  await remarks.getByRole('button').first().click();
+  await expect(box).toBeFocused();
+  await page.keyboard.type('A');
+  await expect(remarks).toHaveCount(0);
+  await expect(box).toHaveValue('X:1\nM:3/4\nL:1/4\nK:C\nC E G | c A B | c3 |]');
+  await expect(notes).toHaveCount(7);
+  // Nothing moved under the hands meanwhile.
+  expect((await box.boundingBox())!).toEqual(before);
+
+  // Without its key it cannot be read. The last drawing stays, and nothing can be put on the page.
+  const whole = await box.inputValue();
+  await box.fill(whole.replace('K:C', ''));
+  await expect(remarks).toContainText('It has no key yet');
+  await expect(notes).toHaveCount(7);
+  await expect(page.getByTestId('abc-read')).toBeDisabled();
+  // Of many faults the first five are listed.
+  await box.fill('X:1\nM:3/4\nL:1/4\nK:C\n? C ? D ? E ? | ? F ? G ? A |]');
+  await expect(remarks.getByRole('button')).toHaveCount(5);
+  await expect(remarks.locator('li').last()).toHaveText('And 2 more.');
+  await page.getByTestId('abc-back').click();
+  await expect(box).not.toHaveValue(/c A B/);
+  await expect(remarks).toHaveCount(0);
+
+  await box.fill(whole);
+  await page.getByTestId('abc-read').click();
+  await expect
+    .poll(async () => (await onPage(page)).map(([midi]) => midi))
+    .toEqual([60, 64, 67, 72, 69, 71, 72]);
+  await expect(page.getByTestId('page').locator('.abcjs-note')).toHaveCount(7);
+  await expect(page.getByTestId('abc-read')).toBeDisabled();
+  // The page's own way back goes for this as well, and the text follows the page.
+  await page.getByTestId('undo').click();
+  await expect(box).toHaveValue(empty);
+  await expect(notes).toHaveCount(0);
+  await expect(page.getByTestId('editor')).toHaveAttribute('data-notes', 'no');
+});
+
+test('in a long text the place that is meant is brought into view, in the text and in the drawing', async ({
+  page,
+}) => {
+  await page.goto('./#/write');
+  await page.getByTestId('head-close').click();
+  await page.getByTestId('fold-text').locator('summary').first().click();
+  const box = page.getByTestId('abc-text');
+  const line = 'C D E F | G A B c | c B A G | F E D C |';
+  const lines = Array.from({ length: 16 }, () => line);
+  lines[13] = 'C D E F | G A B | c B A G | F E D C |';
+  await box.fill(`X:1\nM:4/4\nL:1/4\nK:C\n${lines.join('\n')}`);
+  await page
+    .getByTestId('abc-remarks')
+    .getByRole('button', { name: 'Bar 54 is one beat short.' })
+    .click();
+  await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
+  const frame = (await page.getByTestId('typed-page').boundingBox())!;
+  const note = page.getByTestId('typed-page').locator('.n-current').first();
+  await expect
+    .poll(async () => {
+      const at = (await note.boundingBox())!;
+      return at.y > frame.y && at.y + at.height < frame.y + frame.height;
+    })
+    .toBe(true);
 });
 
 test('what is typed in the moment a box comes to the page is not lost', async ({ page }) => {
@@ -817,7 +936,141 @@ test.describe('a page that is not finished', () => {
   });
 });
 
+/** Another page made up for this: a flat, notes that come twice running, a leap of eight steps, a rest. */
+const PLAYED = notesOf(`
+  F4 quarter, F4 quarter, A4 quarter
+  C5 half, C5 quarter
+  B♭4 quarter dot, A4 eighth, G4 quarter
+  A4 half dot
+  rest quarter, F4 eighth, F4 eighth, F5 quarter
+  E5 quarter, C5 half
+  B♭4 eighth, B♭4 eighth, A4 quarter, G4 quarter
+  F4 half dot
+`);
+const PLAYED_KEYS: Record<string, number> = {
+  F4: 65,
+  G4: 67,
+  A4: 69,
+  'B♭4': 70,
+  C5: 72,
+  E5: 76,
+  F5: 77,
+};
+const PLAYED_MEANT = notesOf(`
+  65 1, 65 1, 69 1
+  72 2, 72 1
+  70 1.5, 69 0.5, 67 1
+  69 3
+  65 0.5, 65 0.5, 77 1
+  76 1, 72 2
+  70 0.5, 70 0.5, 69 1, 67 1
+  65 3
+`).map((note) => note.map(Number));
+
+/**
+ * Writes that page the way somebody does who sits at an instrument: one hand
+ * plays the note, the other says its shape with a digit of the computer.
+ */
+async function writePlayed(
+  page: Page,
+  play: (midi: number) => Promise<void>,
+  begin?: () => Promise<void>,
+): Promise<void> {
+  await page.getByLabel('Sharps or flats at the beginning').selectOption({ label: '1 flat: B♭' });
+  await page.getByLabel('Time signature').selectOption('3/4');
+  await page.getByTestId('head-close').click();
+  await page.getByTestId('fold-text').locator('summary').click();
+  await begin?.();
+  const written = async () => (await onPage(page)).length;
+  const digit: Record<string, string> = { whole: '1', half: '2', quarter: '4', eighth: '8' };
+  let last = 'quarter';
+  for (const [key, shape, dot] of PLAYED as [string, string, string?][]) {
+    const before = await written();
+    if (key === 'rest') await page.keyboard.press('0');
+    else {
+      await play(PLAYED_KEYS[key]!);
+      // It is there before the next thing is done.
+      await expect.poll(written).toBe(before + 1);
+    }
+    // The app says what it has written.
+    const name = key === 'rest' ? /rest/ : key.replace(/\d/, '');
+    await expect(page.getByTestId('pen-says')).toContainText(name);
+    if (shape !== last) await page.keyboard.press(digit[shape]!);
+    if (dot) await page.keyboard.press('.');
+    last = dot ? `dotted ${shape}` : shape;
+  }
+}
+
+/** The page is what was played, every bar is full, and it can be kept as a song. */
+async function endPlayed(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toContainText('This one ends on F, the home of F major');
+  await expect(sheet).not.toContainText('not add up');
+  await sheet.getByLabel('What is it called?').fill('Played In');
+  await page.getByRole('button', { name: 'Add it and practise it', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Played In' })).toBeVisible();
+  const [song] = await songsKept(page);
+  expect(heard(song!.abc)).toEqual(PLAYED_MEANT);
+  expect(readAbc(song!.abc).bars).toHaveLength(8);
+}
+
 test.describe('writing with an instrument', () => {
+  test('a whole page through a cable, note by note', async ({ page }) => {
+    await installMidi(page);
+    await page.goto('./#/setup');
+    await page.getByTestId('midi-start').click();
+    await expect(page.getByTestId('midi-inputs')).toContainText('Test Keyboard');
+    await page.goto('./#/write');
+    let down: number | null = null;
+    await writePlayed(page, async (midi) => {
+      // Each key is still down when the next one is struck, as in smooth playing. The same key has to come up first.
+      const up = down === null ? [] : [{ bytes: [0x80, down, 0], at: down === midi ? 80 : 160 }];
+      down = midi;
+      await midiSendTimed(
+        page,
+        [{ bytes: [0x90, midi, 70], at: 120 }, ...up].sort((a, b) => a.at - b.at),
+      );
+    });
+    await endPlayed(page);
+  });
+
+  test('a whole page through the microphone, with the speakers on', async ({ page }) => {
+    test.setTimeout(90_000);
+    // What the app plays comes back through the microphone, half as loud and a little later.
+    await installRoom(page, { delayMs: 60, gain: 0.5 });
+    await page.goto('./#/write');
+    const listen = page.getByTestId('pen-listen');
+    let count = 0;
+    await writePlayed(
+      page,
+      async (midi) => {
+        const at = (await audioNow(page)) + 0.05;
+        // Every fourth note is struck so hard that its octave is heard first, for a tenth of a second.
+        const late = (count += 1) % 4 === 0 ? 0.11 : 0;
+        await roomPlay(page, [
+          ...(late > 0 ? [{ at, hz: hz(midi + 12), dur: late, decay: false }] : []),
+          { at: at + late, hz: hz(midi), dur: 0.9, decay: true },
+        ]);
+      },
+      async () => {
+        await listen.click();
+        await expect(listen).toHaveAttribute('aria-pressed', 'true');
+      },
+    );
+    // A note that is picked sounds from the speakers, and so does the whole page. Neither is written down.
+    const before = await onPage(page);
+    const first = await place(page, 0);
+    await page.mouse.click(first.x, first.y);
+    await expect(page.getByTestId('pen-says')).toContainText('F, a quarter note');
+    await page.waitForTimeout(1200);
+    expect(await onPage(page)).toEqual(before);
+    await page.getByTestId('hear').click();
+    await page.waitForTimeout(3000);
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    expect(await onPage(page)).toEqual(before);
+    await endPlayed(page);
+  });
   test('through a cable: keys struck at once are one chord, and one step', async ({ page }) => {
     await installMidi(page);
     await page.goto('./#/setup');

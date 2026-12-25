@@ -540,6 +540,14 @@ test('every screen opens in a tab, every link leads somewhere, and nothing is wi
   const seen = new Set<string>();
   const wide: string[] = [];
   obsidian.web.answer = plenty;
+  // One pattern of chords leads to another, and each of them to songs that have it: a few of each will do.
+  const some = new Map<string, number>();
+  const isEnough = (path: string) => {
+    const [name] = path.split('/') as [string];
+    if (path === name || !['chords', 'walk', 'add'].includes(name)) return false;
+    some.set(name, (some.get(name) ?? 0) + 1);
+    return some.get(name)! > 5;
+  };
   let frontier = [
     ...['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'setup', ...SETTINGS],
     ...['add', 'write', 'edit/stepping-stones'],
@@ -547,7 +555,7 @@ test('every screen opens in a tab, every link leads somewhere, and nothing is wi
   for (let depth = 0; depth < 3; depth += 1) {
     const next: string[] = [];
     for (const path of frontier) {
-      if (seen.has(path)) continue;
+      if (seen.has(path) || isEnough(path)) continue;
       seen.add(path);
       await obsidian.show(path);
       await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();

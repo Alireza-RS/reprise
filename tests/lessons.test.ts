@@ -3,12 +3,22 @@
 // every number they quote is right. A quoted number is worked out here and
 // then looked for in the text, so changing one without the other fails.
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS, LESSONS, lessonById, type Lesson } from '../src/content/lessons';
 import { inNaturalOrder, nextQuestion, optionOrder } from '../src/content/lessons/ask';
 import { PART_SECONDS, lessonMinutes, nextPart, pieceSeconds } from '../src/content/lessons/parts';
 import { median } from '../src/engine/listen/tempo';
-import { SCALE_STEPS, scalePitchClasses } from '../src/engine/music/scales';
+import { parseChord } from '../src/engine/music/chords';
+import {
+  chordIn,
+  degreeOf,
+  jobOf,
+  numeral,
+  ownChords,
+  readNumeral,
+} from '../src/engine/music/degrees';
+import { SCALE_STEPS, scalePitchClasses, type Key } from '../src/engine/music/scales';
 import { noteAtStaffStep, parseNoteName, staffStep } from '../src/engine/music/notes';
 import { shuffled } from '../src/engine/random';
 import { createScheduler } from '../src/engine/schedule/scheduler';
@@ -16,6 +26,8 @@ import { BKT_DEFAULT, bktUpdate, GAP_THRESHOLD } from '../src/engine/skills/bkt'
 import { Catalog } from '../src/engine/skills/catalog';
 import { GAP_DAYS, type Asked } from '../src/engine/skills/learner';
 import { builtInSongs } from '../src/engine/songs/library';
+import { readCatalogue } from '../src/engine/songs/pieces';
+import { lettersOf } from '../src/engine/songs/walks';
 import { chanceOf } from '../src/engine/taste/logistic';
 import { ALL_PLACES } from '../src/screens/Roadmap';
 import { DEMO_NAMES } from '../src/ui/demos';
@@ -68,9 +80,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are thirty-three, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(33);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(33);
+  it('there are thirty-four, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(34);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(34);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {
@@ -272,6 +284,7 @@ describe('the order of the answers', () => {
 });
 
 describe('the numbers the lessons quote', () => {
+  const keyOf = (letter: 'C' | 'G'): Key => ({ tonic: { letter, alter: 0 }, mode: 'major' });
   const octaves = (ratio: number) => Math.log2(ratio);
   const cents = (ratio: number) => 1200 * octaves(ratio);
   const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -452,6 +465,64 @@ describe('the numbers the lessons quote', () => {
     says('transpose', 'spans 12 semitones and you have 17, there are six places');
     expect([60, 64, 67].map((m) => (m + 5) % 12)).toEqual([5, 9, 0]); // F, A and C
     expect(answerTo('transpose', 'The notes C, E and G')).toBe('F, A and C');
+  });
+
+  it('chords as numbers', () => {
+    const { major, minor } = { major: ownChords('major'), minor: ownChords('minor') };
+    const inMajor = (names: string) =>
+      names.split(' ').map((name) => degreeOf(parseChord(name)!, keyOf('C')));
+    // One song in two keys, as the lesson and its demonstration have it.
+    const walk = (names: string, tonic: 'C' | 'G') =>
+      names.split(' ').map((name) => numeral(degreeOf(parseChord(name)!, keyOf(tonic)), 'major'));
+    says('degree', 'In C the song goes C, F, G, C. In G it goes G, C, D, G');
+    expect(walk('C F G C', 'C')).toEqual(['I', 'IV', 'V', 'I']);
+    expect(walk('G C D G', 'G')).toEqual(['I', 'IV', 'V', 'I']);
+    // The seven chords of the white keys.
+    expect(major.filter((d) => d.kind === 'major').map((d) => numeral(d, 'major'))).toEqual([
+      'I',
+      'IV',
+      'V',
+    ]);
+    says('degree', 'Three: C, F and G', 'I, ii, iii, IV, V, vi, vii°');
+    expect(major.map((d) => numeral(d, 'major')).join(', ')).toBe('I, ii, iii, IV, V, vi, vii°');
+    expect(minor).toHaveLength(7);
+    // What each does, from its notes.
+    says('degree', 'Near home: iii and vi. Away: ii and IV. Leaning on home: V and vii°');
+    const doing = (job: string) =>
+      major.filter((d) => jobOf(d, 'major') === job).map((d) => numeral(d, 'major'));
+    expect([doing('near'), doing('away'), doing('leans')]).toEqual([
+      ['iii', 'vi'],
+      ['ii', 'IV'],
+      ['V', 'vii°'],
+    ]);
+    says('degree', 'The V is G B D, and it too shares only one note with home');
+    const atHome = (name: string) =>
+      parseChord(name)!.pitchClasses.filter((pc) => [0, 4, 7].includes(pc)).length;
+    expect(['Am', 'Em', 'F', 'G', 'Bdim'].map(atHome)).toEqual([2, 2, 1, 1, 0]);
+    // Counted in the songs that the app has.
+    const walks = readCatalogue(readFileSync('src/content/catalogue.txt', 'utf8')).flatMap(
+      ({ walk: it }) => (it?.mode === 'major' ? [it.letters] : []),
+    );
+    const go = (names: string) =>
+      walks.filter((letters) => letters.includes(lettersOf(inMajor(names)))).length;
+    says(
+      'degree',
+      `the chords of ${walks.length} old songs in major`,
+      `In all ${go('G C')}. From IV straight to I goes a good half of them, ${go('F C')}.`,
+    );
+    expect(go('G C')).toBe(walks.length);
+    expect(go('F C') / walks.length).toBeGreaterThan(0.5);
+    expect(go('F C') / walks.length).toBeLessThan(0.6);
+    // The questions.
+    expect(answerTo('degree', 'Which chord is V in G major')).toBe(
+      chordIn({ at: 7, kind: 'major' }, keyOf('G')).symbol,
+    );
+    const moved = ['I', 'vi', 'IV', 'V'].map(
+      (n) => chordIn(readNumeral(n, 'major')!, keyOf('G')).symbol,
+    );
+    expect(moved).toEqual(['G', 'Em', 'C', 'D']);
+    expect(answerTo('degree', 'A song in C goes C, A minor, F, G')).toBe('G, E minor, C, D');
+    expect(answerTo('degree', 'Which chord can best stand in')).toBe('vi');
   });
 
   it('colour, strings and tuning', () => {

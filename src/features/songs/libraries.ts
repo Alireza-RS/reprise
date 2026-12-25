@@ -33,6 +33,12 @@ function known(): Promise<Searched<Piece>[]> {
 export const findPieces = async (words: string): Promise<Found<Piece>> =>
   find(await known(), words);
 
+/** Those of which the list also tells the chords. */
+export const piecesWithChords = async () =>
+  (await known())
+    .map(({ item }) => item)
+    .filter((piece): piece is Piece & Required<Pick<Piece, 'walk'>> => piece.walk !== undefined);
+
 const taken = new Map<string, Promise<FileSong[]>>();
 
 /** The notes of a piece, from its library. Kept for as long as the app is open: looking and adding are two steps. */

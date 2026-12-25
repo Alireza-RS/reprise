@@ -1,0 +1,148 @@
+/* Chord patterns: every chord is a tile, with its number in the key large and its letters small. */
+
+.chord {
+  position: relative;
+  display: inline-grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  min-width: 3.7rem;
+  padding: 0.45rem 0.5rem;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  /* A large number is a major chord and a small one a minor one: the looks must not make them all large. */
+  text-transform: none;
+  letter-spacing: normal;
+}
+.chord b {
+  font-family: var(--number-font);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.chord-letters {
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+.pattern,
+.walk,
+.chord-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.9rem 0;
+  padding: 0;
+  list-style: none;
+}
+.pattern {
+  align-items: center;
+  min-height: 4.9rem;
+}
+.pattern .chord {
+  min-width: 3.9rem;
+  min-height: 4.4rem;
+}
+.chord-choice-says {
+  margin: 1.1rem 0 -0.4rem;
+}
+/* The chord that is looked at has a frame. The one that sounds is larger as well. */
+.chord.picked {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.chord.sounds {
+  z-index: 1;
+  outline: 3px solid var(--ink);
+  outline-offset: 0;
+  transform: scale(1.1);
+}
+.next-chords {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+  margin: 0.8rem 0;
+  padding: 0;
+  list-style: none;
+}
+.next-chords li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 0.2rem 0.8rem;
+}
+.next-chords .chord {
+  grid-row: span 2;
+  min-width: 0;
+}
+.next-chords .meter {
+  align-self: end;
+}
+.known-patterns,
+.song-names {
+  margin: 0.7rem 0;
+  padding: 0;
+  list-style: none;
+}
+.known-patterns li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  margin: 0.5rem 0;
+}
+.known-patterns button {
+  font-family: var(--number-font);
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: normal;
+  word-spacing: 0.15em;
+}
+.song-names li {
+  padding: 0.3rem 0;
+}
+.song-names li + li {
+  border-top: 1px solid var(--line);
+}
+.key-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  min-width: 0;
+}
+.key-choice select {
+  min-width: 0;
+  max-width: 100%;
+}
+/* A whole song: small tiles, each with its bar in the corner. */
+a.chord {
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-ctl);
+}
+.walk .chord {
+  min-width: 3.9rem;
+  padding: 0.85rem 0.3rem 0.35rem;
+}
+.walk .chord b {
+  font-size: 1.1rem;
+}
+.walk-bar {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.35rem;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.sign-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+  max-width: 22rem;
+  margin-top: 0.8rem;
+}
+.sign-in label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}

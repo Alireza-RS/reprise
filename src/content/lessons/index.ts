@@ -66,7 +66,7 @@ export const CHAPTERS: readonly Chapter[] = [
     'harmony',
     'Notes that belong together',
     'Scales, keys and chords, and why one note is home.',
-    ['scale', 'key', 'mode', 'chord', 'transpose'],
+    ['scale', 'key', 'mode', 'chord', 'transpose', 'degree'],
   ),
   chapter(
     'instruments',

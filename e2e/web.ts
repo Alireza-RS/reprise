@@ -11,19 +11,31 @@ import { zipOf } from '../tests/helpers/zip';
 /** Its text or its bytes, a number for a status without them, or a site that does not let a web page read its answer. */
 export type Answer = string | Uint8Array | number | 'not for web pages' | 'silence';
 
+/** What a site is sent besides the address. */
+export interface Question {
+  method: string;
+  headers: Record<string, string | undefined>;
+  body: string;
+}
+
 /**
  * Stands in for every site but the app's own. Returns the addresses that are
  * asked, as they come.
  */
 export async function installWeb(
   page: Page,
-  answer: (url: string) => Answer = plenty,
+  answer: (url: string, question: Question) => Answer = plenty,
 ): Promise<string[]> {
   const asked: string[] = [];
   await page.context().route(/^https?:\/\/(?!localhost[:/])/, async (route) => {
-    const url = decodeURIComponent(route.request().url());
+    const request = route.request();
+    const url = decodeURIComponent(request.url());
     asked.push(url);
-    const it = answer(url);
+    const it = answer(url, {
+      method: request.method(),
+      headers: request.headers(),
+      body: request.postData() ?? '',
+    });
     if (it === 'silence') return route.abort('connectionrefused');
     // The browser gives an answer to a page only if the site says in it that this page may have it.
     const headers = {

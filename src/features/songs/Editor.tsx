@@ -47,6 +47,7 @@ import { notes, type NoteEvent } from '../../input/hub';
 import { Dock } from '../../ui/Dock';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
+import { AsText } from './AsText';
 import { dropDraft, keepDraft } from './drafts';
 import { Finish } from './Finish';
 import { Head } from './Head';
@@ -164,48 +165,6 @@ function Fold(props: { title: string; testId: string; children: () => ComponentC
   );
 }
 
-/** The page as text, for whoever would sooner type. */
-function AsText({ sheet, onRead }: { sheet: Sheet; onRead: (sheet: Sheet) => void }) {
-  const text = useMemo(() => writeSheet(sheet).abc, [sheet]);
-  const [typed, setTyped] = useState<string | null>(null);
-  const [problem, setProblem] = useState('');
-  // (Before anything can be typed: a moment later it could be somebody's first letters that go.)
-  useLayoutEffect(() => setTyped(null), [text]);
-  const read = () => {
-    try {
-      onRead(readAbc(typed ?? text));
-      setProblem('');
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error));
-    }
-  };
-  return (
-    <>
-      <p class="small muted">
-        This is ABC, a way of writing music with letters: C D E F for the notes, a number for how
-        many eighths each one lasts, | for a bar line.
-      </p>
-      <textarea
-        rows={10}
-        value={typed ?? text}
-        spellcheck={false}
-        aria-label="The page as ABC text"
-        onInput={(e) => setTyped((e.target as HTMLTextAreaElement).value)}
-        data-testid="abc-text"
-      />
-      {problem && <p class="note-box bad">{problem}</p>}
-      <button
-        type="button"
-        onClick={read}
-        disabled={typed === null || typed === text}
-        data-testid="abc-read"
-      >
-        Put this on the page
-      </button>
-    </>
-  );
-}
-
 export interface EditorProps {
   draftId: string;
   /** The song that is changed, or null for a new one. */
@@ -291,7 +250,8 @@ export function Editor({ draftId, song, start, note }: EditorProps) {
   // What the instrument, the keys on the screen or the microphone play.
   const lastKey = useRef(-Infinity);
   const hear = (event: NoteEvent) => {
-    if (event.confirm || isFinishing || (event.source === 'mic' && !listens)) return;
+    // The microphone's first word on a note may still be taken back. It is written once it has been held.
+    if (isFinishing || (event.source === 'mic' && !(listens && event.confirm))) return;
     const isWithLast = event.source === 'midi' && event.t - lastKey.current < TOGETHER;
     if (event.source === 'midi') lastKey.current = event.t;
     setHeadOpen(false);

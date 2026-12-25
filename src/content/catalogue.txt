@@ -1,165 +1,165 @@
 @leadsheets ec03cbd809ca5296ee708591b970d0423dcbe31c
-A Bird in a Gilded Cage	Arthur Lamb, Harry Von Tilzer	Arthur_Lamb-Harry_Von_Tilzer/A_Bird_in_a_Gilded_Cage
-After the Ball	Charles K. Harris	Charles_K._Harris/After_the_Ball
-Ah! Sweet Mystery of Life	Rida Johnson Young, Victor Herbert	Rida_Johnson_Young-Victor_Herbert/Ah!_Sweet_Mystery_of_Life
-Aloha Oe	Liliuokalani	Liliuokalani/Aloha_Oe
-Alouette	Traditional	[Traditional]/Alouette
-America the Beautiful	Katharine Lee Bates	Katharine_Lee_Bates/America_the_Beautiful
-American Patrol	F. W. Meacham	F._W._Meacham/American_Patrol
-Angels We Have Heard on High	James Chadwick	James_Chadwick/Angels_We_Have_Heard_on_High
-Angels from the Realms of Glory	James Montgomery	James_Montgomery_[1]/Angels_from_the_Realms_of_Glory
-Annie Laurie	Alicia Scott	Alicia_Scott/Annie_Laurie
-At Sundown	Walter Donaldson	Walter_Donaldson/At_Sundown
-Auld Lang Syne	Robert Burns, Traditional	Robert_Burns-[Traditional]/Auld_Lang_Syne
-Ave Maria	Charles Gounod	Charles_Gounod/Ave_Maria
-Banks of the Ohio	Traditional	[Traditional]/Banks_of_the_Ohio
-Battle Hymn of the Republic	Julia Ward Howe	Julia_Ward_Howe/Battle_Hymn_of_the_Republic
-Beautiful Dreamer	Stephen Foster	Stephen_Foster/Beautiful_Dreamer
-Because	Edward Teschemacher, Guy d'Hardelot	Edward_Teschemacher-Guy_d'Hardelot/Because
-Bill Bailey, Won't You Please Come Home?	Hughie Cannon	Hughie_Cannon/Bill_Bailey,_Won't_You_Please_Come_Home?
-Boléro	Maurice Ravel	Maurice_Ravel/Boléro
-Bring a Torch, Jeanette, Isabella	Edward Cuthbert Nunn	Edward_Cuthbert_Nunn/Bring_a_Torch,_Jeanette,_Isabella
-Calon Lân	John Hughes	John_Hughes_[1]/Calon_Lân
-Careless Love	Traditional	[Traditional]/Careless_Love
-Carolina in the Morning	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/Carolina_in_the_Morning
+A Bird in a Gilded Cage	Arthur Lamb, Harry Von Tilzer	Arthur_Lamb-Harry_Von_Tilzer/A_Bird_in_a_Gilded_Cage	MAJcAfcIAQlIcAJcsQlQkIkIAIcAJcAUIAKlIcAJcAUIAIcA
+After the Ball	Charles K. Harris	Charles_K._Harris/After_the_Ball	MAcJcAkJUAIcAlJQUAUAIcAkJUAIcAUAcJkJcAcAkIcAkIcA
+Ah! Sweet Mystery of Life	Rida Johnson Young, Victor Herbert	Rida_Johnson_Young-Victor_Herbert/Ah!_Sweet_Mystery_of_Life	MAJcABcIcAJcAkJVAJRA
+Aloha Oe	Liliuokalani	Liliuokalani/Aloha_Oe	MAcIcAcIcUAcAUAcA
+Alouette	Traditional	[Traditional]/Alouette	MAcAJAcAcAcAcA
+America the Beautiful	Katharine Lee Bates	Katharine_Lee_Bates/America_the_Beautiful	MAlmJcUJcAmcAlmJcqckIcAcUcJcJcAqUJAlcUJcAlc
+American Patrol	F. W. Meacham	F._W._Meacham/American_Patrol	MAcAIcAUJcAcAcAUAclUAcA
+Angels We Have Heard on High	James Chadwick	James_Chadwick/Angels_We_Have_Heard_on_High	MAcAcAcAcAkJcAUcAcAkJcAUcAUAcA
+Angels from the Realms of Glory	James Montgomery	James_Montgomery_[1]/Angels_from_the_Realms_of_Glory	MAUAcAlIcAUJcAUAcAlIcAUJcA
+Annie Laurie	Alicia Scott	Alicia_Scott/Annie_Laurie	MAUAcAUAcAcAcAUAcAcA
+At Sundown	Walter Donaldson	Walter_Donaldson/At_Sundown	MJDcAkJDcAQkIcfAkJDcAkJDcAQkIJDcA
+Auld Lang Syne	Robert Burns, Traditional	Robert_Burns-[Traditional]/Auld_Lang_Syne	MAcAUAcQUcAcAUAcQUcAcAUAcQUcAcAUAcQUcA
+Ave Maria	Charles Gounod	Charles_Gounod/Ave_Maria	MAJcAlIcAlIceJWAUJcAUaBVcAcCAcAUJcA
+Banks of the Ohio	Traditional	[Traditional]/Banks_of_the_Ohio	MAcAUAcAcAUAcAUAcA
+Battle Hymn of the Republic	Julia Ward Howe	Julia_Ward_Howe/Battle_Hymn_of_the_Republic	MAUAUcAUAUcAUAUcAUAUcA
+Beautiful Dreamer	Stephen Foster	Stephen_Foster/Beautiful_Dreamer	MAJcAcAIcAUAcA
+Because	Edward Teschemacher, Guy d'Hardelot	Edward_Teschemacher-Guy_d'Hardelot/Because	MAcAckJcAUIAcAcAUIdQlAVJcARJckJcAUIAcAlVcA
+Bill Bailey, Won't You Please Come Home?	Hughie Cannon	Hughie_Cannon/Bill_Bailey,_Won't_You_Please_Come_Home?	MACcfASJUaAkIcAIcA
+Boléro	Maurice Ravel	Maurice_Ravel/Boléro	MAQcAVA
+Bring a Torch, Jeanette, Isabella	Edward Cuthbert Nunn	Edward_Cuthbert_Nunn/Bring_a_Torch,_Jeanette,_Isabella	MAcAUAcAUAcAUAIJcAcAUAcA
+Calon Lân	John Hughes	John_Hughes_[1]/Calon_Lân	MAcAUclUJAcAcAUAcARAcAUcAUclclVAcA
+Careless Love	Traditional	[Traditional]/Careless_Love	MAcAcAUAcAcAcAcAcAUAcA
+Carolina in the Morning	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/Carolina_in_the_Morning	MAecJcCAUAUkIcJlIcAecJcacAUIcAIcA
 Chicago (That Toddling Town)	Fred Fisher	Fred_Fisher/Chicago_(That_Toddling_Town)
-Chloe	Charles N. Daniels, Gus Kahn	Charles_N._Daniels-Gus_Kahn/Chloe
-Ciribiribin	Alberto Pestalozza, Carlo Tiochet	Alberto_Pestalozza-Carlo_Tiochet/Ciribiribin
-Colonel Bogey March	Frederick Ricketts	Frederick_Ricketts/Colonel_Bogey_March
-Core 'ngrato	Riccardo Cordiferro, Salvatore Cardillo	Riccardo_Cordiferro-Salvatore_Cardillo/Core_'ngrato
-Coventry Carol	Traditional	[Traditional]/Coventry_Carol
-Daddy Wouldn't Buy Me a Bow-Wow	Joseph Tabrar	Joseph_Tabrar/Daddy_Wouldn't_Buy_Me_a_Bow-Wow
-Daisy Bell (Bicycle Built for Two)	Frank Dean	Frank_Dean/Daisy_Bell_(Bicycle_Built_for_Two)
-Danny Boy	Frederic Weatherly	Frederic_Weatherly/Danny_Boy
-Dardanella	Felix Bernard, Fred Fisher, Johnny Black	Felix_Bernard-Fred_Fisher-Johnny_Black_[1]/Dardanella
-Didn't My Lord Deliver Daniel	Traditional	[Traditional]/Didn't_My_Lord_Deliver_Daniel
-Down by the Riverside	Traditional	[Traditional]/Down_by_the_Riverside
-Drink to Me Only with Thine Eyes	Traditional	[Traditional]/Drink_to_Me_Only_with_Thine_Eyes
-For He's a Jolly Good Fellow	Traditional	[Traditional]/For_He's_a_Jolly_Good_Fellow
-Frankie and Johnny	Traditional	[Traditional]/Frankie_and_Johnny
-Funiculì funiculà	Luigi Denza, Peppino Turco	Luigi_Denza-Peppino_Turco/Funiculì_funiculà
-Für Elise	Ludwig van Beethoven	Ludwig_van_Beethoven/Für_Elise
-Give My Regards to Broadway	George M. Cohan	George_M._Cohan/Give_My_Regards_to_Broadway
-Good Christian Men, Rejoice	John Mason Neale	John_Mason_Neale/Good_Christian_Men,_Rejoice
-Good King Wenceslas	John Mason Neale, Thomas Helmore	John_Mason_Neale-Thomas_Helmore/Good_King_Wenceslas
+Chloe	Charles N. Daniels, Gus Kahn	Charles_N._Daniels-Gus_Kahn/Chloe	MlQlKlRUAUAUQlUlKlRUAIceJcJcJdADUJcAlIJcJcJcJdUlIAkJIcA
+Ciribiribin	Alberto Pestalozza, Carlo Tiochet	Alberto_Pestalozza-Carlo_Tiochet/Ciribiribin	McAcAcAkJcAcAcAcAcAUCACAIcA
+Colonel Bogey March	Frederick Ricketts	Frederick_Ricketts/Colonel_Bogey_March	MAcAcIcAcUcAkBUAIBIdABUAcocAIoUAcAoIAUcA
+Core 'ngrato	Riccardo Cordiferro, Salvatore Cardillo	Riccardo_Cordiferro-Salvatore_Cardillo/Core_'ngrato	MRUcAJAcAlRUAJAcARsRUclUAcARUcAJAcA
+Coventry Carol	Traditional	[Traditional]/Coventry_Carol	mBcBoBcBoBVcBMoBcBVcBcBVcA
+Daddy Wouldn't Buy Me a Bow-Wow	Joseph Tabrar	Joseph_Tabrar/Daddy_Wouldn't_Buy_Me_a_Bow-Wow	MAcAcAUIcUcAcAQlIcIcIc
+Daisy Bell (Bicycle Built for Two)	Frank Dean	Frank_Dean/Daisy_Bell_(Bicycle_Built_for_Two)	MAcAcAcAlQlcAlQlIcAUAcAIcAUAcAcAcA
+Danny Boy	Frederic Weatherly	Frederic_Weatherly/Danny_Boy	MAUAlJcAUcAUAUAcAUIcAUAVAJcA
+Dardanella	Felix Bernard, Fred Fisher, Johnny Black	Felix_Bernard-Fred_Fisher-Johnny_Black_[1]/Dardanella	MAcAcAMgMgcIVcAJcAJcAUaAkIcAJcAUQkIOAJcA
+Didn't My Lord Deliver Daniel	Traditional	[Traditional]/Didn't_My_Lord_Deliver_Daniel	MAUAcAlcAUAJlcAcAlcAc
+Down by the Riverside	Traditional	[Traditional]/Down_by_the_Riverside	MAUVAcAcAcAcAcAUAcIAUAcAUAUA
+Drink to Me Only with Thine Eyes	Traditional	[Traditional]/Drink_to_Me_Only_with_Thine_Eyes	MAcAUAcAcAUAcAUcAcAUAcA
+For He's a Jolly Good Fellow	Traditional	[Traditional]/For_He's_a_Jolly_Good_Fellow	MAcAcAUCAJRcAUAUAcAcAcAUACAJRcA
+Frankie and Johnny	Traditional	[Traditional]/Frankie_and_Johnny	MAfAfAfAUaAkIcAcfAfAfAUaAkIcA
+Funiculì funiculà	Luigi Denza, Peppino Turco	Luigi_Denza-Peppino_Turco/Funiculì_funiculà	MAcAcAcAcARsRsRsRsRcIcIcIcIcAQlQlUAcA
+Für Elise	Ludwig van Beethoven	Ludwig_van_Beethoven/Für_Elise	mBcBcBcBcBMoBcBcBcBMoBcBcBcBMgMgEMgBVMoMgoMgocBcBcBMoBcBcBcAUAUaAUMWBcBcBcBMoBcBcBc
+Give My Regards to Broadway	George M. Cohan	George_M._Cohan/Give_My_Regards_to_Broadway	MAVcJcAcAlcIclIcAVcVcAkJkJAJcA
+Good Christian Men, Rejoice	John Mason Neale	John_Mason_Neale/Good_Christian_Men,_Rejoice	MAUAUAUcAlUcAcAUcAlUcAcAlQlcAUcA
+Good King Wenceslas	John Mason Neale, Thomas Helmore	John_Mason_Neale-Thomas_Helmore/Good_King_Wenceslas	MAcAUcAcAUcAUcAcAcAcAUAcAUcAcAUcAUcAcAcAcAUA
 Happy Birthday to You	Mildred Hill, Patty Hill	Mildred_Hill-Patty_Hill/Happy_Birthday_to_You
-Hard Times Come Again No More	Stephen Foster	Stephen_Foster/Hard_Times_Come_Again_No_More
-Hark! The Herald Angels Sing	Charles Wesley, Felix Mendelssohn	Charles_Wesley-Felix_Mendelssohn/Hark!_The_Herald_Angels_Sing
-He's Got the Whole World in His Hands	Traditional	[Traditional]/He's_Got_the_Whole_World_in_His_Hands
-Hjärtats saga	Alfred Hedenstierna, Wilhelm Åström	Alfred_Hedenstierna-Wilhelm_Åström/Hjärtats_saga
-Home Sweet Home	Henry Rowley Bishop, John Howard Payne	Henry_Rowley_Bishop-John_Howard_Payne_[1]/Home_Sweet_Home
-Home on the Range	Brewster M. Higley, Daniel E. Kelley	Brewster_M._Higley-Daniel_E._Kelley/Home_on_the_Range
-How Can I Keep from Singing?	Robert Lowry	Robert_Lowry/How_Can_I_Keep_from_Singing?
-Hungarian Dance No. 5 in F♯ minor	Johannes Brahms	Johannes_Brahms/Hungarian_Dance_No._5_in_F♯_minor
-I Belong to Glasgow	Will Fyffe	Will_Fyffe/I_Belong_to_Glasgow
-I Heard the Bells on Christmas Day	John Baptiste Calkin	John_Baptiste_Calkin/I_Heard_the_Bells_on_Christmas_Day
-I Know That You Know	Anne Caldwell, Vincent Youmans	Anne_Caldwell-Vincent_Youmans/I_Know_That_You_Know
-I Saw Three Ships	Traditional	[Traditional]/I_Saw_Three_Ships
-I Wonder Where My Baby Is Tonight	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/I_Wonder_Where_My_Baby_Is_Tonight
-I'll Take You Home Again, Kathleen	Thomas P. Westendorf	Thomas_P._Westendorf/I'll_Take_You_Home_Again,_Kathleen
-I'm Alone Because I Love You	Ira Schuster, Joe Young	Ira_Schuster-Joe_Young/I'm_Alone_Because_I_Love_You
-I'm Falling in Love with Someone	Rida Johnson Young, Victor Herbert	Rida_Johnson_Young-Victor_Herbert/I'm_Falling_in_Love_with_Someone
-In My Merry Oldsmobile	Gus Edwards, Vincent Bryan	Gus_Edwards-Vincent_Bryan/In_My_Merry_Oldsmobile
-In the Bleak Midwinter	Christina Rossetti	Christina_Rossetti/In_the_Bleak_Midwinter
-In the Garden	Charles Austin Miles	Charles_Austin_Miles/In_the_Garden
-Intermezzo	Pietro Mascagni	Pietro_Mascagni/Intermezzo
-It Came upon the Midnight Clear	Edmund Sears	Edmund_Sears/It_Came_upon_the_Midnight_Clear
-Jeanie with the Light Brown Hair	Stephen Foster	Stephen_Foster/Jeanie_with_the_Light_Brown_Hair
-Jerusalem	Sir Hubert Parry	Sir_Hubert_Parry/Jerusalem
-Jesu, Joy of Man's Desiring	Traditional	[Traditional]/Jesu,_Joy_of_Man's_Desiring
-Jingle Bells	James Pierpont	James_Pierpont/Jingle_Bells
-Joshua Fit the Battle of Jericho	Traditional	[Traditional]/Joshua_Fit_the_Battle_of_Jericho
-Joy to the World	Isaac Watts, Lowell Mason	Isaac_Watts-Lowell_Mason/Joy_to_the_World
-Kiss Me Again	Henry Blossom, Victor Herbert	Henry_Blossom-Victor_Herbert/Kiss_Me_Again
-L'Internationale	Eugène Pottier, Pierre De Geyter	Eugène_Pottier-Pierre_De_Geyter/L'Internationale
-La Marseillaise	Claude Joseph Rouget de Lisle	Claude_Joseph_Rouget_de_Lisle/La_Marseillaise
-La golondrina	Narciso Serradell Sevilla	Narciso_Serradell_Sevilla/La_golondrina
-La paloma	Sebastián Yradier	Sebastián_Yradier/La_paloma
-Le temps des cerises	Antoine Renard	Antoine_Renard/Le_temps_des_cerises
-Let Me Call You Sweetheart	Beth Slater Whitson, Leo Friedman	Beth_Slater_Whitson-Leo_Friedman/Let_Me_Call_You_Sweetheart
-Let Us Break Bread Together	Traditional	[Traditional]/Let_Us_Break_Bread_Together
-Liebestraum Nr. 3	Franz Liszt	Franz_Liszt/Liebestraum_Nr._3
-Lily of Laguna	Leslie Stuart	Leslie_Stuart/Lily_of_Laguna
-Little White Lies	Walter Donaldson	Walter_Donaldson/Little_White_Lies
-Loch Lomond	Traditional	[Traditional]/Loch_Lomond
-Love Me or Leave Me	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/Love_Me_or_Leave_Me
-M-O-T-H-E-R (A Word That Means the World to Me)	Howard Johnson, Theodore Morse	Howard_Johnson-Theodore_Morse/M-O-T-H-E-R_(A_Word_That_Means_the_World_to_Me)
-Mademoiselle from Armentières	Traditional	[Traditional]/Mademoiselle_from_Armentières
-Makin' Whoopee!	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/Makin'_Whoopee!
-Maple Leaf Rag	Scott Joplin	Scott_Joplin/Maple_Leaf_Rag
-Marcheta	Victor Schertzinger	Victor_Schertzinger/Marcheta
-Mary's a Grand Old Name	George M. Cohan	George_M._Cohan/Mary's_a_Grand_Old_Name
-Missouri Waltz	Frederic Knight Logan, James Royce Shannon, John V. Eppel	Frederic_Knight_Logan-James_Royce_Shannon-John_V._Eppel/Missouri_Waltz
-Molly Malone	Traditional	[Traditional]/Molly_Malone
-My Baby Just Cares for Me	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/My_Baby_Just_Cares_for_Me
-My Blue Heaven	George Whiting, Walter Donaldson	George_Whiting-Walter_Donaldson/My_Blue_Heaven
-My Buddy	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/My_Buddy
-My Gal Sal	Paul Dresser	Paul_Dresser/My_Gal_Sal
-My Old Kentucky Home - Good-Night!	Stephen Foster	Stephen_Foster/My_Old_Kentucky_Home_-_Good-Night!
-My Wild Irish Rose	Chauncey Olcott	Chauncey_Olcott/My_Wild_Irish_Rose
-Nearer, My God, to Thee	Eliza Flower, Sarah Flower Adams	Eliza_Flower-Sarah_Flower_Adams/Nearer,_My_God,_to_Thee
-Nobody Knows You When You're down and Out	Jimmie Cox	Jimmie_Cox/Nobody_Knows_You_When_You're_down_and_Out
-O Christmas Tree	Traditional	[Traditional]/O_Christmas_Tree
-O Come, All Ye Faithful	Frederick Oakeley	Frederick_Oakeley/O_Come,_All_Ye_Faithful
-O Little Town of Bethlehem	Lewis Redner, Phillips Brooks	Lewis_Redner-Phillips_Brooks/O_Little_Town_of_Bethlehem
-O Sacred Head, Now Wounded	James Waddel Alexander	James_Waddel_Alexander/O_Sacred_Head,_Now_Wounded
-Oh! Susanna	Stephen Foster	Stephen_Foster/Oh!_Susanna
-On Top of Old Smoky	Traditional	[Traditional]/On_Top_of_Old_Smoky
-On the Banks of the Wabash, Far Away	Paul Dresser	Paul_Dresser/On_the_Banks_of_the_Wabash,_Far_Away
-Over There	George M. Cohan	George_M._Cohan/Over_There
-Polly Wolly Doodle	Traditional	[Traditional]/Polly_Wolly_Doodle
-Radetzky-Marsch	Johann Strauss (Vater)	Johann_Strauss_(Vater)/Radetzky-Marsch
-Red River Valley	Traditional	[Traditional]/Red_River_Valley
-Rock of Ages	Augustus Toplady, Thomas Hastings	Augustus_Toplady-Thomas_Hastings/Rock_of_Ages
-Rose of Washington Square	Ballard MacDonald, James Hanley	Ballard_MacDonald-James_Hanley/Rose_of_Washington_Square
-Row, Row, Row	Jimmy Monaco, William Jerome	Jimmy_Monaco-William_Jerome/Row,_Row,_Row
-Rêverie	Claude Debussy	Claude_Debussy/Rêverie
-Santa Lucia	Traditional	[Traditional]/Santa_Lucia
-Scarborough Fair	Traditional	[Traditional]/Scarborough_Fair
-School Days	Gus Edwards, Will Cobb	Gus_Edwards-Will_Cobb/School_Days
-Second Hand Rose	Grant Clarke, James Hanley	Grant_Clarke-James_Hanley/Second_Hand_Rose
-Shady Grove	Traditional	[Traditional]/Shady_Grove
-She's Funny That Way	Charles N. Daniels, Richard A. Whiting	Charles_N._Daniels-Richard_A._Whiting/She's_Funny_That_Way
-Shenandoah	Traditional	[Traditional]/Shenandoah
-Silver Threads Among the Gold	Eben E. Rexford, H.P. Danks	Eben_E._Rexford-H.P._Danks/Silver_Threads_Among_the_Gold
-Simple Gifts	Joseph Brackett, Jr.	Joseph_Brackett,_Jr./Simple_Gifts
-Smilin' Through	Arthur A. Penn	Arthur_A._Penn/Smilin'_Through
-Soldiers in the Park	Aubrey Hopwood, Lionel Monckton	Aubrey_Hopwood-Lionel_Monckton/Soldiers_in_the_Park
-Sometimes I Feel Like a Motherless Child	Traditional	[Traditional]/Sometimes_I_Feel_Like_a_Motherless_Child
-Sweet Hour of Prayer	William W. Walford	William_W._Walford/Sweet_Hour_of_Prayer
-Swing Low, Sweet Chariot	Traditional	[Traditional]/Swing_Low,_Sweet_Chariot
-That's a Plenty	Lew Pollack	Lew_Pollack/That's_a_Plenty
-The Ash Grove	Thomas Oliphant	Thomas_Oliphant/The_Ash_Grove
-The Battle Cry of Freedom	George F. Root	George_F._Root/The_Battle_Cry_of_Freedom
-The Black Velvet Band	Traditional	[Traditional]/The_Black_Velvet_Band
-The Entertainer	Scott Joplin	Scott_Joplin/The_Entertainer
-The Holly and the Ivy	Traditional	[Traditional]/The_Holly_and_the_Ivy
-The Holy City	Frederic Weatherly, Michael Maybrick	Frederic_Weatherly-Michael_Maybrick/The_Holy_City
-The Little Brown Jug	Joseph Eastburn Winner	Joseph_Eastburn_Winner/The_Little_Brown_Jug
-The Parade of the Wooden Soldiers	Ballard MacDonald	Ballard_MacDonald/The_Parade_of_the_Wooden_Soldiers
-The Stars and Stripes Forever	John Philip Sousa	John_Philip_Sousa/The_Stars_and_Stripes_Forever
-The Wild Colonial Boy	Traditional	[Traditional]/The_Wild_Colonial_Boy
-There Is a Tavern in the Town	Traditional	[Traditional]/There_Is_a_Tavern_in_the_Town
-They Didn't Believe Me	Herbert Reynolds, Jerome Kern	Herbert_Reynolds-Jerome_Kern/They_Didn't_Believe_Me
-Toyland	Glen MacDonough, Victor Herbert	Glen_MacDonough-Victor_Herbert/Toyland
-Trouble in Mind Blues	Richard M. Jones	Richard_M._Jones/Trouble_in_Mind_Blues
-Up on the Housetop	Benjamin Russell Hanby	Benjamin_Russell_Hanby/Up_on_the_Housetop
-We Three Kings	John Henry Hopkins Jr.	John_Henry_Hopkins_Jr./We_Three_Kings
-We Wish You a Merry Christmas	Traditional	[Traditional]/We_Wish_You_a_Merry_Christmas
-Were You There When They Crucified My Lord	Traditional	[Traditional]/Were_You_There_When_They_Crucified_My_Lord
-Wexford Carol	Traditional	[Traditional]/Wexford_Carol
-What Child Is This?	William Chatterton Dix	William_Chatterton_Dix/What_Child_Is_This?
-What Do You Want to Make Those Eyes at Me For?	Howard Johnson, Jimmy Monaco, Joseph McCarthy	Howard_Johnson-Jimmy_Monaco-Joseph_McCarthy/What_Do_You_Want_to_Make_Those_Eyes_at_Me_For?
-What Shall We Do with a Drunken Sailor?	Traditional	[Traditional]/What_Shall_We_Do_with_a_Drunken_Sailor?
-What a Friend We Have in Jesus	Charles C. Converse, Joseph M. Scriven	Charles_C._Converse-Joseph_M._Scriven/What_a_Friend_We_Have_in_Jesus
-When You Were Sweet Sixteen	James Thornton	James_Thornton/When_You_Were_Sweet_Sixteen
-Where the River Shannon Flows	James I. Russell	James_I._Russell/Where_the_River_Shannon_Flows
-Whispering Hope	Septimus Winner	Septimus_Winner/Whispering_Hope
-Yankee Doodle Boy	George M. Cohan	George_M._Cohan/Yankee_Doodle_Boy
-Yes Sir, That's My Baby	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/Yes_Sir,_That's_My_Baby
-You Made Me Love You	Jimmy Monaco, Joseph McCarthy	Jimmy_Monaco-Joseph_McCarthy/You_Made_Me_Love_You
-You're Driving Me Crazy (What Did I Do?)	Walter Donaldson	Walter_Donaldson/You're_Driving_Me_Crazy_(What_Did_I_Do?)
-À la claire fontaine	Traditional	[Traditional]/À_la_claire_fontaine
+Hard Times Come Again No More	Stephen Foster	Stephen_Foster/Hard_Times_Come_Again_No_More	MAUcAcAUcAcAUAUAcAUcAcA
+Hark! The Herald Angels Sing	Charles Wesley, Felix Mendelssohn	Charles_Wesley-Felix_Mendelssohn/Hark!_The_Herald_Angels_Sing	MAcAcARUAcAclAIRIcAIcAcAcAcAcAcAcUkJkJcAcAUkJkJcAcA
+He's Got the Whole World in His Hands	Traditional	[Traditional]/He's_Got_the_Whole_World_in_His_Hands	MAcAcAcAcAcAcAcAcA
+Hjärtats saga	Alfred Hedenstierna, Wilhelm Åström	Alfred_Hedenstierna-Wilhelm_Åström/Hjärtats_saga	MAkJcAIcACAmADUJAGJAcAJQUAcAJcACcA
+Home Sweet Home	Henry Rowley Bishop, John Howard Payne	Henry_Rowley_Bishop-John_Howard_Payne_[1]/Home_Sweet_Home	MAUAcAUAcAUAcAUAcA
+Home on the Range	Brewster M. Higley, Daniel E. Kelley	Brewster_M._Higley-Daniel_E._Kelley/Home_on_the_Range	MAUVAcAUVAcAcAcAUVAcA
+How Can I Keep from Singing?	Robert Lowry	Robert_Lowry/How_Can_I_Keep_from_Singing?	MAUAcAUAcAcAclcAcAUAlcAcA
+Hungarian Dance No. 5 in F♯ minor	Johannes Brahms	Johannes_Brahms/Hungarian_Dance_No._5_in_F♯_minor	mBVBVBcBVBgdVMcBAVoMcgcBVcB
+I Belong to Glasgow	Will Fyffe	Will_Fyffe/I_Belong_to_Glasgow	MIcAcUAUJIcIcAcAcUAIRlIcAcAUAIcAcUAIcAUAIcA
+I Heard the Bells on Christmas Day	John Baptiste Calkin	John_Baptiste_Calkin/I_Heard_the_Bells_on_Christmas_Day	MAcsRcAUDlcAcAUcA
+I Know That You Know	Anne Caldwell, Vincent Youmans	Anne_Caldwell-Vincent_Youmans/I_Know_That_You_Know	MsAEIclsclXlIcAVAclBIclsdkICslXkIVAUcUcA
+I Saw Three Ships	Traditional	[Traditional]/I_Saw_Three_Ships	MAcAcAcAcAcAcA
+I Wonder Where My Baby Is Tonight	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/I_Wonder_Where_My_Baby_Is_Tonight	MAQUkJIcAscAscAIcAQUkJIcAscAokJcAJcAQUkJIcAscAscAkIcfAQUkJIcAscAokJcAJcA
+I'll Take You Home Again, Kathleen	Thomas P. Westendorf	Thomas_P._Westendorf/I'll_Take_You_Home_Again,_Kathleen	McAcOAcAcAcOAcIcJAcAlQkIcAcOAcAUAcA
+I'm Alone Because I Love You	Ira Schuster, Joe Young	Ira_Schuster-Joe_Young/I'm_Alone_Because_I_Love_You	MAnkIcecAnkIcecAJCAUAFUIRKIclqcAnkIcecA
+I'm Falling in Love with Someone	Rida Johnson Young, Victor Herbert	Rida_Johnson_Young-Victor_Herbert/I'm_Falling_in_Love_with_Someone	MQlQlYckIQlcIcAgJcARJcAQlcRlIJcAgJcARJcRkJVAsQkJcA
+In My Merry Oldsmobile	Gus Edwards, Vincent Bryan	Gus_Edwards-Vincent_Bryan/In_My_Merry_Oldsmobile	MAkIcAcAkIcAIcA
+In the Bleak Midwinter	Christina Rossetti	Christina_Rossetti/In_the_Bleak_Midwinter	MAlJlJAlJcAUAUlAUcAlJcA
+In the Garden	Charles Austin Miles	Charles_Austin_Miles/In_the_Garden	MAUAcAcAIcIcAcAQlAUAcAUAcAcAIcIcAcAQlAUAcAUAcAcAIcIcAcAQlAUAcA
+Intermezzo	Pietro Mascagni	Pietro_Mascagni/Intermezzo	MAclRUJcJUAlAcAUJcUclUAJAcAlUJUAcAlUJUAcAlUJA
+It Came upon the Midnight Clear	Edmund Sears	Edmund_Sears/It_Came_upon_the_Midnight_Clear	MAUAUIcAUAUcAQlcIcAUAUcA
+Jeanie with the Light Brown Hair	Stephen Foster	Stephen_Foster/Jeanie_with_the_Light_Brown_Hair	MAUAcAUAIcAUAcAIcAcIcAUAlIcAUAcAUAUAcAcA
+Jerusalem	Sir Hubert Parry	Sir_Hubert_Parry/Jerusalem	MlUAUAlUAlRlRlRIcJAJdJcUAUAJcAclJAUcAUA
+Jesu, Joy of Man's Desiring	Traditional	[Traditional]/Jesu,_Joy_of_Man's_Desiring	MAUAlJAUcAlUAlUacAUcUAcAUAlUcAUAlJAUcAlUAlUacAUcUAcAUcUcAUAlJAUcAlUAlUacAckJdSkJodUodikJUdAUodAUAUAlJAcAUAlUcAUcAlcAUAlJAUcAlUAlUacA
+Jingle Bells	James Pierpont	James_Pierpont/Jingle_Bells	MAUJcAUJAcAcAUAIcAUAcA
+Joshua Fit the Battle of Jericho	Traditional	[Traditional]/Joshua_Fit_the_Battle_of_Jericho	mBcBcBcBcBcBcB
+Joy to the World	Isaac Watts, Lowell Mason	Isaac_Watts-Lowell_Mason/Joy_to_the_World	MAJAcAUcAcAUAJAcA
+Kiss Me Again	Henry Blossom, Victor Herbert	Henry_Blossom-Victor_Herbert/Kiss_Me_Again	MAUkJcfAcAlAUkCsAkIcAIc
+L'Internationale	Eugène Pottier, Pierre De Geyter	Eugène_Pottier-Pierre_De_Geyter/L'Internationale	MAUcAcAUcAcIcIcIcAcIcAUcAcAclQUIcAUcAkJkJkJKAcA
+La Marseillaise	Claude Joseph Rouget de Lisle	Claude_Joseph_Rouget_de_Lisle/La_Marseillaise	MAUcAUcAcAcAUIcIcAcAcAcAUcAcA
+La golondrina	Narciso Serradell Sevilla	Narciso_Serradell_Sevilla/La_golondrina	MAcAcADUAcAcAcADUAcAcAcAUAcA
+La paloma	Sebastián Yradier	Sebastián_Yradier/La_paloma	MAcAcAcAcA
+Le temps des cerises	Antoine Renard	Antoine_Renard/Le_temps_des_cerises	MAcAUAcAUAcAcAcA
+Let Me Call You Sweetheart	Beth Slater Whitson, Leo Friedman	Beth_Slater_Whitson-Leo_Friedman/Let_Me_Call_You_Sweetheart	MAUkIcAcAUkIUAkIcA
+Let Us Break Bread Together	Traditional	[Traditional]/Let_Us_Break_Bread_Together	MAUAcAclIcAdkJKcAlUcAUAcAclIcAdkJKcAlUcAUAcAclIcAdkJKcAlUcA
+Liebestraum Nr. 3	Franz Liszt	Franz_Liszt/Liebestraum_Nr._3	MAQkIcAQkIcAVAlQFgVcVcVcVcMcAUoMCMceAQZsQlQFgANUoMgWgAClCIJIJCIcJcAQkIcAQkelVdNJVcAQkpeCoIcWeEJcAUA
+Lily of Laguna	Leslie Stuart	Leslie_Stuart/Lily_of_Laguna	MAUJYcJcJcJcAcAokIJcA
+Little White Lies	Walter Donaldson	Walter_Donaldson/Little_White_Lies	McAUAUAVAkcAcAUAUAVAkcAlQsQsIcIcIcAUAUAVAkcAcA
+Loch Lomond	Traditional	[Traditional]/Loch_Lomond	MAUAUAlJcAcAUcAUAlJAcA
+Love Me or Leave Me	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/Love_Me_or_Leave_Me	MluQlucAlcAuQluQlucAlcAknkJkJcAuluQlucAlcAuQAVA
+M-O-T-H-E-R (A Word That Means the World to Me)	Howard Johnson, Theodore Morse	Howard_Johnson-Theodore_Morse/M-O-T-H-E-R_(A_Word_That_Means_the_World_to_Me)	MAcmAOJcecAUgAkIAacAcmAOJcecRJQkmgAkJkJkJcAJcACVA
+Mademoiselle from Armentières	Traditional	[Traditional]/Mademoiselle_from_Armentières	MAcAcAIcAkIcA
+Makin' Whoopee!	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/Makin'_Whoopee!	MAGJcdAUoAlgcAlJcASkJVoASkJVoRJcAGJcdAUoAlgcAlJc
+Maple Leaf Rag	Scott Joplin	Scott_Joplin/Maple_Leaf_Rag	MAGcAGcgcgcBGAgAcACAgAcAGcAcAsokJkJIcA
+Marcheta	Victor Schertzinger	Victor_Schertzinger/Marcheta	MAlcAlcAcAcAlcAlRasRcAlcAcA
+Mary's a Grand Old Name	George M. Cohan	George_M._Cohan/Mary's_a_Grand_Old_Name	MlmJclmJcAQlIclmJclmJcAQlIcecAkIclAscIcfAkIclAQkJIcA
+Missouri Waltz	Frederic Knight Logan, James Royce Shannon, John V. Eppel	Frederic_Knight_Logan-James_Royce_Shannon-John_V._Eppel/Missouri_Waltz	MAcAcAUAIcAcAcAUAIcA
+Molly Malone	Traditional	[Traditional]/Molly_Malone	MAlUcAlIcAJcAJcAcAlIcAcAcA
+My Baby Just Cares for Me	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/My_Baby_Just_Cares_for_Me	MAfAfAfAfAUROJuRQlIcAfAfAfAfkQkJUsRkJIcAJfA
+My Blue Heaven	George Whiting, Walter Donaldson	George_Whiting-Walter_Donaldson/My_Blue_Heaven	MAkIcAJcAkIcAdAUkJcAGJcAkIcAUAc
+My Buddy	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/My_Buddy	MAGJcAOJcAokokJIgcfcA
+My Gal Sal	Paul Dresser	Paul_Dresser/My_Gal_Sal	MAUKAUKAQlIcAUKAQlAUAkJIcA
+My Old Kentucky Home - Good-Night!	Stephen Foster	Stephen_Foster/My_Old_Kentucky_Home_-_Good-Night!	MAUAcAUAcAcAUARlUAUAcA
+My Wild Irish Rose	Chauncey Olcott	Chauncey_Olcott/My_Wild_Irish_Rose	MADUAIcADUAcAcAlIcADUAUAcAcAUAcAcAIcAcAUAcAcAUAIcA
+Nearer, My God, to Thee	Eliza Flower, Sarah Flower Adams	Eliza_Flower-Sarah_Flower_Adams/Nearer,_My_God,_to_Thee	MAUAcAUOAcAUAUAcAUOAcA
+Nobody Knows You When You're down and Out	Jimmie Cox	Jimmie_Cox/Nobody_Knows_You_When_You're_down_and_Out	MAQkJkJUsAkIJcAQkJkJUsAkIJcAQkJkJUsAkIJcAQkJkJUsAkIcAkIcA
+O Christmas Tree	Traditional	[Traditional]/O_Christmas_Tree	MAcAJcAcAJcAJcAcAJcAcAJcAcAJcAJcAcADJYA
+O Come, All Ye Faithful	Frederick Oakeley	Frederick_Oakeley/O_Come,_All_Ye_Faithful	MAcAcIcIcAcAcIcAcUcAcA
+O Little Town of Bethlehem	Lewis Redner, Phillips Brooks	Lewis_Redner-Phillips_Brooks/O_Little_Town_of_Bethlehem	MACAJAcAkJAcAGJORQlQAJRQAGAJAUAcA
+O Sacred Head, Now Wounded	James Waddel Alexander	James_Waddel_Alexander/O_Sacred_Head,_Now_Wounded	MAUAUAUAulQlUAJAUAulQlJRUJUAUkJUkIcIAcAcAUAUcA
+Oh! Susanna	Stephen Foster	Stephen_Foster/Oh!_Susanna	MAcAcAcAcAUAcAcA
+On Top of Old Smoky	Traditional	[Traditional]/On_Top_of_Old_Smoky	MAUAcAcAUA
+On the Banks of the Wabash, Far Away	Paul Dresser	Paul_Dresser/On_the_Banks_of_the_Wabash,_Far_Away	MAUAcAUAcATQlIcAUAcAQlIcAQlIAIcA
+Over There	George M. Cohan	George_M._Cohan/Over_There	MAJcAlcIcAcAcAUcAcA
+Polly Wolly Doodle	Traditional	[Traditional]/Polly_Wolly_Doodle	MAcAcA
+Radetzky-Marsch	Johann Strauss (Vater)	Johann_Strauss_(Vater)/Radetzky-Marsch	MAIcAcAcIcIAcAUAcAcAcAlAlAlAlAlAlAcAcIcIcA
+Red River Valley	Traditional	[Traditional]/Red_River_Valley	MAcAcAUAcAcAcAUAc
+Rock of Ages	Augustus Toplady, Thomas Hastings	Augustus_Toplady-Thomas_Hastings/Rock_of_Ages	MAcAcAcAcA
+Rose of Washington Square	Ballard MacDonald, James Hanley	Ballard_MacDonald-James_Hanley/Rose_of_Washington_Square	MAOJcJcAtQlUlIcJcAOJcJcQlIAkIcA
+Row, Row, Row	Jimmy Monaco, William Jerome	Jimmy_Monaco-William_Jerome/Row,_Row,_Row	MAcAIcAkJIcIcAUkJIcAcAcAJkJAIcA
+Rêverie	Claude Debussy	Claude_Debussy/Rêverie	MJAcAlRJlRJcARlJcAUDlDlIcJAcAlRJlRJoAodkJQJQJQJQlJQJQJQJcA
+Santa Lucia	Traditional	[Traditional]/Santa_Lucia	MAcAcAcAcAUAcAUAcA
+Scarborough Fair	Traditional	[Traditional]/Scarborough_Fair	mBVMBUcgBgBUoBVBMUcgBgBUoB
+School Days	Gus Edwards, Will Cobb	Gus_Edwards-Will_Cobb/School_Days	MADJcJcfAecleJcADJcJsAIcIcIcfACJclAkIcACUsuAQAIcA
+Second Hand Rose	Grant Clarke, James Hanley	Grant_Clarke-James_Hanley/Second_Hand_Rose	MAIcAGJcAIdAdDUJdJcJcJcAVAVAVIAIJcAcA
+Shady Grove	Traditional	[Traditional]/Shady_Grove	mBoBdoBoBoBdoBoB
+She's Funny That Way	Charles N. Daniels, Richard A. Whiting	Charles_N._Daniels-Richard_A._Whiting/She's_Funny_That_Way	McAcAcAcSkUVAIJcAcAcAcSkUVAJcAVAcAVAlIJcAcAcAcSkUVAJcAcAJcA
+Shenandoah	Traditional	[Traditional]/Shenandoah	MAUAUcAUAUAlRAlJcA
+Silver Threads Among the Gold	Eben E. Rexford, H.P. Danks	Eben_E._Rexford-H.P._Danks/Silver_Threads_Among_the_Gold	MAcAcAcAcAcAIcAcAcAcAcAcAcAcAIcAcAcA
+Simple Gifts	Joseph Brackett, Jr.	Joseph_Brackett,_Jr./Simple_Gifts	MARJcARJcAUAcARJcARJcAUA
+Smilin' Through	Arthur A. Penn	Arthur_A._Penn/Smilin'_Through	MAUcAKAcAUJAcUcAUJacAOcklWcAIcAJcAcAUJAcUcAUJacAOcklWcAIcAJcAcAc
+Soldiers in the Park	Aubrey Hopwood, Lionel Monckton	Aubrey_Hopwood-Lionel_Monckton/Soldiers_in_the_Park	MAcAdkJUAJcA
+Sometimes I Feel Like a Motherless Child	Traditional	[Traditional]/Sometimes_I_Feel_Like_a_Motherless_Child	mBcBcBcBUBcBcB
+Sweet Hour of Prayer	William W. Walford	William_W._Walford/Sweet_Hour_of_Prayer	MJAcAUAcAcAcAcAUAcAcAcAUAcAUAcAcAUAcAcA
+Swing Low, Sweet Chariot	Traditional	[Traditional]/Swing_Low,_Sweet_Chariot	MAcAlIcAIcAcAUcAIcAcAlIcA
+That's a Plenty	Lew Pollack	Lew_Pollack/That's_a_Plenty	mBcBgcBKcBVoMVoMaWMVoMaMEAVoMgc
+The Ash Grove	Thomas Oliphant	Thomas_Oliphant/The_Ash_Grove	MAJcAUcAJcAUcAcAcJcAJcAUcA
+The Battle Cry of Freedom	George F. Root	George_F._Root/The_Battle_Cry_of_Freedom	MAlQUAcAlQUAcAlcAlQUAcA
+The Black Velvet Band	Traditional	[Traditional]/The_Black_Velvet_Band	McAUAUcAcAcA
+The Entertainer	Scott Joplin	Scott_Joplin/The_Entertainer	MAUAcAUAIcAUAcAUVAcAUVAcAcIcAUVAJAIcAUAcAUAcAcA
+The Holly and the Ivy	Traditional	[Traditional]/The_Holly_and_the_Ivy	MAUAUAcAUAcAUAUAcAlUAcA
+The Holy City	Frederic Weatherly, Michael Maybrick	Frederic_Weatherly-Michael_Maybrick/The_Holy_City	MAJRUclcAIcAcAcUcAUIcAcUAGcIcIcRAcIcJcAcAUAcRlUAcAcAUAlJAcAQZkQFGQsQFhcIcAUcAQlQlUcAGcIcIcIctRAckIcJAcAcAUAcRlJAcAcAcAJAJAcA
+The Little Brown Jug	Joseph Eastburn Winner	Joseph_Eastburn_Winner/The_Little_Brown_Jug	McAIcAIcAIcAIcAUcAUcAUcAUcA
+The Parade of the Wooden Soldiers	Ballard MacDonald	Ballard_MacDonald/The_Parade_of_the_Wooden_Soldiers	MAcAOJcAqcAIcAcARsRcAcAUaAkJcA
+The Stars and Stripes Forever	John Philip Sousa	John_Philip_Sousa/The_Stars_and_Stripes_Forever	MAUAUcAQlVAcA
+The Wild Colonial Boy	Traditional	[Traditional]/The_Wild_Colonial_Boy	MAcJcAUJcAcAJcAUJcA
+There Is a Tavern in the Town	Traditional	[Traditional]/There_Is_a_Tavern_in_the_Town	MAcAUcAcAcoAcAUcA
+They Didn't Believe Me	Herbert Reynolds, Jerome Kern	Herbert_Reynolds-Jerome_Kern/They_Didn't_Believe_Me	MJcASkJcAlJcRlRsRkJcAlJcAkJcAJRkJcA
+Toyland	Glen MacDonough, Victor Herbert	Glen_MacDonough-Victor_Herbert/Toyland	MARkJcCAUVRkJIJcRkJgcA
+Trouble in Mind Blues	Richard M. Jones	Richard_M._Jones/Trouble_in_Mind_Blues	MAcAUaAkIJcAcAUaAlIcA
+Up on the Housetop	Benjamin Russell Hanby	Benjamin_Russell_Hanby/Up_on_the_Housetop	MAUAcAUAcAUAcAUAcAcAUAcAUAcAUAcAUAcA
+We Three Kings	John Henry Hopkins Jr.	John_Henry_Hopkins_Jr./We_Three_Kings	mBoMgMoMgVMBcfcBcfcBoMoMVBcBcAUJAUJAhcAUAcAUJABcfcBcfcBoMoMVBcBcAUJAUJAhcAUAcAUJABcfcBcfcBoMoMVBcBcAUJAUJAhcAUAcAUJABcfcBcfcBoMoMVBcBcAUJAUJAhcAUAcAUJABcfcBcfcBoMoMVBcBcAUJAUJAhcAUAcAUJA
+We Wish You a Merry Christmas	Traditional	[Traditional]/We_Wish_You_a_Merry_Christmas	MAUIcQlJcARIcAcIcAUIcQlJcA
+Were You There When They Crucified My Lord	Traditional	[Traditional]/Were_You_There_When_They_Crucified_My_Lord	MAclcARlcAcAUAUAQlUAUcUAJcAclcARlcAcAUAUAQlUAUcUAJcAclcARlcAcAUAUAQlUAUcUAJcAclcARlcAcAUAUAQlUAUcUAJcA
+Wexford Carol	Traditional	[Traditional]/Wexford_Carol	MAcAlclodAUclUAUoBoMBdoAdA
+What Child Is This?	William Chatterton Dix	William_Chatterton_Dix/What_Child_Is_This?	mBoBdBoBcBModBdModBcB
+What Do You Want to Make Those Eyes at Me For?	Howard Johnson, Jimmy Monaco, Joseph McCarthy	Howard_Johnson-Jimmy_Monaco-Joseph_McCarthy/What_Do_You_Want_to_Make_Those_Eyes_at_Me_For?	McAIcUcUcRUARAcUcA
+What Shall We Do with a Drunken Sailor?	Traditional	[Traditional]/What_Shall_We_Do_with_a_Drunken_Sailor?	mBoBoBoBoB
+What a Friend We Have in Jesus	Charles C. Converse, Joseph M. Scriven	Charles_C._Converse-Joseph_M._Scriven/What_a_Friend_We_Have_in_Jesus	MAoUJRlJcAUaAcUcAcAUJcAUaAJA
+When You Were Sweet Sixteen	James Thornton	James_Thornton/When_You_Were_Sweet_Sixteen	MAQUJcAQUJUcAUAIcA
+Where the River Shannon Flows	James I. Russell	James_I._Russell/Where_the_River_Shannon_Flows	MAcAUAUAIcAcAUAUAcAUAUAUAIcAcAUAUAJcA
+Whispering Hope	Septimus Winner	Septimus_Winner/Whispering_Hope	MUAcAUAcAUAcAcAcIcAUAcAcAcAUAcA
+Yankee Doodle Boy	George M. Cohan	George_M._Cohan/Yankee_Doodle_Boy	MAcAcAcAcAUcAUAUAcA
+Yes Sir, That's My Baby	Gus Kahn, Walter Donaldson	Gus_Kahn-Walter_Donaldson/Yes_Sir,_That's_My_Baby	MAGcAGcAgcAUQMIcAGcAJcA
+You Made Me Love You	Jimmy Monaco, Joseph McCarthy	Jimmy_Monaco-Joseph_McCarthy/You_Made_Me_Love_You	MARNJcJcJcAkIlIJcARNJcJcJvQkIlIAilJUA
+You're Driving Me Crazy (What Did I Do?)	Walter Donaldson	Walter_Donaldson/You're_Driving_Me_Crazy_(What_Did_I_Do?)	MANgJcqJVAvQnIJcAIAoMoMIlIclIJcANgJcqJVAvQnJA
+À la claire fontaine	Traditional	[Traditional]/À_la_claire_fontaine	MAcAcAcAcAcAlUAUARJcAlAIAcA
 @lieder 38c5db510224d9facdc4b08d741fc788cfb58ea8
 Just for Today	Jane Bingham Abbott	Abbott,_Jane_Bingham/_/Just_for_Today	lc6583477.mxl			Samuel Wilberforce
 Think of Today	Jane Bingham Abbott	Abbott,_Jane_Bingham/_/Think_of_Today	lc6583512.mxl			Herbert P. Thomas

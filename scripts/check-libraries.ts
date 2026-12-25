@@ -18,6 +18,12 @@ export interface Question {
   /** Who is asked, and for what. */
   who: string;
   url: string;
+  /**
+   * Set where the app sends more than an address: then a browser asks the site
+   * beforehand whether a page may do that, and this script asks only as far as
+   * that. The way of asking, and the headers that would go along.
+   */
+  beforehand?: { method: 'GET' | 'POST'; headers: readonly string[] };
 }
 
 export interface Result extends Question {
@@ -59,11 +65,27 @@ export function kindOf(data: Uint8Array): string {
   return `something else, ${size}`;
 }
 
+/** Whether the answer lets a page at this address do what it asks for. */
+function allows({ ok, headers }: Response, origin: string, question: Question): boolean {
+  const who = headers.get('access-control-allow-origin');
+  if (who !== '*' && who !== origin) return false;
+  if (!question.beforehand) return true;
+  const named = (headers.get('access-control-allow-headers') ?? '').toLowerCase().split(/[ ,]+/);
+  // A star stands for every header but the one that says who is signed in.
+  return (
+    ok &&
+    question.beforehand.headers.every(
+      (one) => named.includes(one) || (one !== 'authorization' && named.includes('*')),
+    )
+  );
+}
+
 export async function ask(
   question: Question,
   origin: string,
   fetchIt: typeof fetch = fetch,
 ): Promise<Result> {
+  const { beforehand } = question;
   const began = performance.now();
   const told = (rest: Pick<Result, 'status' | 'what' | 'isForPages'>): Result => ({
     ...question,
@@ -72,14 +94,22 @@ export async function ask(
   });
   try {
     const answer = await fetchIt(question.url, {
-      headers: { origin, 'user-agent': NAME },
+      method: beforehand ? 'OPTIONS' : 'GET',
+      headers: {
+        origin,
+        'user-agent': NAME,
+        ...(beforehand && {
+          'access-control-request-method': beforehand.method,
+          'access-control-request-headers': beforehand.headers.join(','),
+        }),
+      },
       signal: AbortSignal.timeout(PATIENCE),
     });
-    const allowed = answer.headers.get('access-control-allow-origin');
+    const data = new Uint8Array(await answer.arrayBuffer());
     return told({
       status: answer.status,
-      what: kindOf(new Uint8Array(await answer.arrayBuffer())),
-      isForPages: allowed === '*' || allowed === origin,
+      what: beforehand ? 'asked beforehand only' : kindOf(data),
+      isForPages: allows(answer, origin, question),
     });
   } catch (error) {
     // "TypeError" alone says little. The reason beneath it, such as a refused connection, has a name of its own.
@@ -116,14 +146,28 @@ export function questions(catalogue: string, day: number): Question[] {
       who: 'MusicBrainz, a year',
       url: 'https://musicbrainz.org/ws/2/recording?query=recording%3A%22greensleeves%22&limit=1&fmt=json',
     },
+    // Hooktheory answers whoever has an account there. Without one there is only this to ask.
+    {
+      who: 'Hooktheory, signing in',
+      url: 'https://api.hooktheory.com/v1/users/auth',
+      beforehand: { method: 'POST', headers: ['content-type'] },
+    },
+    {
+      who: 'Hooktheory, a pattern',
+      url: 'https://api.hooktheory.com/v1/trends/nodes?cp=1',
+      beforehand: { method: 'GET', headers: ['authorization'] },
+    },
   ];
 }
 
 export const line = (it: Result) =>
   [
     `${it.who}: ${it.status ?? 'no answer'}, ${it.what}, in ${it.seconds.toFixed(1)} s.`,
-    it.status !== 200 && 'The app tells the learner that it did not come.',
-    it.status !== null && `A web page ${it.isForPages ? 'may' : 'may NOT'} read it.`,
+    // To the question beforehand, "nothing to say" (204) is as good an answer as any.
+    !(it.beforehand ? it.isForPages : it.status === 200) &&
+      'The app tells the learner that it did not come.',
+    it.status !== null &&
+      `A web page ${it.isForPages ? 'may' : 'may NOT'} ${it.beforehand ? 'ask' : 'read'} it.`,
   ]
     .filter(Boolean)
     .join(' ');

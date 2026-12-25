@@ -669,4 +669,159 @@ export const HARMONY_LESSONS: Lesson[] = [
     ],
     builds: ['interval', 'key'],
   },
+  {
+    id: 'degree',
+    title: 'Chords as numbers',
+    short: 'Numbers',
+    gist: 'What a chord does comes from where it stands in the key, so it is counted and not named.',
+    opening:
+      'Your book has a song in C. It lies too high for you, so you play it in G. Every single chord has changed its name, and yet nobody would call it another song. Something about the chords must have stayed the same. What?',
+    steps: [
+      {
+        title: 'The letters change, the places stay',
+        text: [
+          'In C the song goes C, F, G, C. In G it goes G, C, D, G. Now count each chord from the home note along the scale. In C, F is the fourth note and G the fifth. In G, C is the fourth and D the fifth. Both times the song goes first, fourth, fifth, first.',
+          'It has to be so. Moving a song shifts everything by the same number of semitones, so every distance from home stays as it was. The letter tells you which keys to press. The *number* tells you what the chord does.',
+          'Musicians write these numbers as Roman numerals, large for a major chord and small for a minor one: I, IV, V, I. The chord on the second note of a major key is minor, so it is ii, and the one on the sixth is vi.',
+        ],
+        demo: 'numbers',
+        hint: 'Change the key and watch which of the two rows stays as it is. Then play it: higher or lower, but the same walk.',
+      },
+      {
+        title: 'The scale decides which numbers are large',
+        guess: {
+          prompt:
+            'Build a chord on each of the seven white keys, with nothing but white keys. How many of the seven are major?',
+          options: ['Two', 'Three', 'Four', 'All seven'],
+          answer: 1,
+          inOrder: true,
+        },
+        text: [
+          'Three: C, F and G. A chord is major when its middle note lies four semitones above the root, and minor when it lies three above. The steps of the scale are not all the same size, so from C, F and G two steps make four semitones, and from D, E and A only three. The one on B is small as well, and its fifth is too narrow besides, which the little circle in vii° stands for.',
+          'The scale has the same pattern of steps in every major key. So this row is the same in every major key too: I, ii, iii, IV, V, vi, vii°. You learn it once.',
+        ],
+      },
+      {
+        title: 'What it does comes from its notes',
+        text: [
+          'Hold each chord against home, C E G. The vi is A C E: two of its three notes are at home already. It can stand where home was expected, and the tune hardly notices. The same goes for iii.',
+          'The IV is F A C. Only C is there, so you hear that you have gone somewhere. The V is G B D, and it too shares only one note with home. But it also holds B, a half step below C, and that is the note that leans.',
+          'So a number is short for a job. Near home: iii and vi. Away: ii and IV. Leaning on home: V and vii°, the two that hold the note a half step below it.',
+        ],
+      },
+      {
+        title: 'Half of it is notes, the other half is habit',
+        guess: {
+          prompt:
+            'The app has counted the chords of 148 old songs in major. In how many of them does V go straight home to I at least once?',
+          options: ['In about half', 'In about three quarters', 'In every one'],
+          answer: 2,
+          inOrder: true,
+        },
+        text: [
+          'In all 148. From IV straight to I goes a good half of them, 84. If only the lean of that half step counted, it would be like this in any music.',
+          'It is not. In 100 rock songs from the 1950s to the 1990s, two researchers found that IV was the most common chord after I, and that it was especially common right before home. Same notes, other habits.',
+          'Your ear picks up such habits without being told. A simulated network that did nothing but hear chords and keys came to expect much the same as listeners do. So when V makes you wait for I, part of that is the half step, and part is every song you have ever heard.',
+        ],
+      },
+      {
+        title: 'Numbers let you lay songs side by side',
+        text: [
+          'A song in E flat and one in G have hardly a letter in common. Turn both into numbers and you may see that they walk the same way. Then what your hands and your ear have learned in the first, they already know in the second. Only the starting key is new.',
+          'That is also how musicians talk when a song has to be moved on the spot. Somebody calls out *one, six, two, five*, and everybody plays it in the key of the evening.',
+        ],
+        describes: 'chords',
+      },
+    ],
+    chain: [
+      'Moving a song changes the letters of its chords, but not how far each one stands from home.',
+      'So a chord is counted: a Roman numeral for the note of the key it stands on, large for major, small for minor.',
+      'The pattern of the scale makes I, IV and V large in every major key.',
+      'What a chord does comes from its notes: how many are at home already, and whether one lies a half step below home.',
+      'What the ear expects next is learned as well, from all the songs it has heard.',
+    ],
+    say: {
+      prompt:
+        'Why can C in one song and G in another be the same chord to a musician? And what does V do that IV does not?',
+      points: [
+        'Counted from the home note of their songs, both are the first chord',
+        'Moving a song shifts everything alike, so the places in the key do not change',
+        'The number stands for what the chord does, the letter only for the keys to press',
+        'V holds the note a half step below home, and that note leans up; IV does not have it',
+      ],
+    },
+    questions: [
+      {
+        prompt: 'Which chord is V in G major?',
+        options: ['C', 'D', 'E minor', 'B minor'],
+        answer: 1,
+        explain:
+          'Count from G: G, A, B, C, D. The chord on D is D, F sharp, A, and it is major like every V in a major key.',
+        because: [
+          'C is the fourth note from G. That is IV.',
+          '',
+          'E is the sixth. That is vi.',
+          'B is the third. That is iii.',
+        ],
+      },
+      {
+        prompt:
+          'A song in C goes C, A minor, F, G. A friend plays it in G. What does the friend play?',
+        options: ['G, E minor, C, D', 'G, A minor, C, D', 'G, E minor, F, D', 'D, B minor, G, A'],
+        answer: 0,
+        explain:
+          'As numbers it is I, vi, IV, V. In G the sixth note is E, the fourth is C and the fifth is D.',
+        because: [
+          '',
+          'A is only the second note in G. The song has the sixth chord there.',
+          'F is not even in G major. The fourth note from G is C.',
+          'That is the song in D.',
+        ],
+      },
+      {
+        prompt: 'Which chord can best stand in for I without the tune noticing much?',
+        options: ['IV', 'V', 'vi', 'vii°'],
+        answer: 2,
+        explain:
+          'Two of the three notes of vi are in I as well. In C that is A minor with C and E.',
+        because: [
+          'Only one of its notes is at home.',
+          'It has one note in common with home, and another that leans on it. That is the opposite of rest.',
+          '',
+          'None of its notes is at home, and one of them leans on it.',
+        ],
+      },
+      {
+        prompt: 'Why is the chord on the second note of a major key written small, as ii?',
+        options: [
+          'Because songs use it less',
+          'Because its middle note lies only three semitones above its root',
+          'Because it is played softer',
+          'Because it stands between two others',
+        ],
+        answer: 1,
+        explain:
+          'From the second note of the scale, two steps up are a whole and a half step: three semitones. That makes the chord minor, and minor is written small.',
+        because: [
+          'How often it is used has nothing to do with how it is written.',
+          '',
+          'The numeral says nothing about loudness.',
+          'So does the chord on the fourth note, and it is large.',
+        ],
+      },
+    ],
+    limits:
+      'A song may move its home on the way, and from there on the chords have to be counted from the new one. And sometimes it is open which chord is home. The two researchers numbered their 100 songs separately, and they agreed on more than nine chords in ten, but not on all.',
+    sources: [
+      {
+        text: 'de Clercq and Temperley (2011), A corpus analysis of rock harmony',
+        doi: '10.1017/s026114301000067x',
+      },
+      {
+        text: 'Tillmann, Bharucha and Bigand (2000), Implicit learning of tonality: a self-organizing approach',
+        doi: '10.1037/0033-295x.107.4.885',
+      },
+    ],
+    builds: ['chord', 'transpose'],
+  },
 ];

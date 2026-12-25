@@ -3,6 +3,7 @@
 import './about';
 import './ear';
 import './flow';
+import './chords';
 import './listening';
 import './songs';
 import './taste';

@@ -661,3 +661,43 @@ button.tile {
     grid-column: 1 / -1;
   }
 }
+
+/* ---- The page as text ---- */
+/* The drawing has a height of its own, so that the text under it does not move while it is typed. */
+.typed-page {
+  position: relative;
+  height: 13rem;
+  margin: 0.6rem 0;
+  border: 1px solid var(--line);
+}
+.typed-page > p {
+  padding: 1rem;
+}
+.typed-page .notation.follow {
+  position: absolute;
+  inset: 0;
+  max-height: none;
+}
+.typed-remarks {
+  margin: 0.6rem 0;
+  padding-block: 0.4rem;
+  list-style: none;
+}
+.typed-remarks button {
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.abc-signs {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.6rem 0;
+}
+.abc-signs > div {
+  display: grid;
+  grid-template-columns: clamp(6rem, 30%, 11rem) minmax(0, 1fr);
+  gap: 0 1rem;
+}
+.abc-signs dd {
+  margin: 0;
+}

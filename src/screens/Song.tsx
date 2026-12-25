@@ -220,6 +220,11 @@ export function SongScreen(props: { songId: string }) {
           <a class="button" href={href(`edit/${song.id}`)} data-testid="change-notes">
             Change the notes
           </a>
+          {song.score.chordSymbols.length > 1 && (
+            <a class="button" href={href(`walk/${song.id}`)} data-testid="to-walk">
+              What its chords do
+            </a>
+          )}
         </div>
       </div>
 

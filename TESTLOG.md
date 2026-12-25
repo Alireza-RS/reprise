@@ -1979,3 +1979,97 @@ change nothing at all. For the others there are new or sharper tests now.
 - Real records. The app expects a steady beat. A record that speeds up or slows down will
   drift off its slots.
 - How the drums and the tones sound from real loudspeakers.
+
+## Chord patterns, and writing a score in (25 December 2026)
+
+Two things that belong to getting songs into the app and understanding them. Chords are
+counted from the home note, so that songs in different keys can be laid side by side. And a
+page of music can be typed as text with the notes drawn while one types, or played in note
+by note.
+
+What the plan asks for here: "a text editor with live preview for ABC, and step entry (play
+or click each note, choose its length)", and Hooktheory for "why songs work; find songs that
+share a chord progression", built so that it works without an account of that site.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 1,549 pass, in each of four time zones |
+| Browser tests of the web page | all 273 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 49 pass in each |
+
+**What the new tests do**
+
+1. *Chords as numbers* (`tests/chords.test.ts`). Every chord there can be, in thirty keys: its
+   number is read back, its notes are spelled as a songbook would, and the way home from it
+   is worked out a second time in another manner. The numbers that Hooktheory uses are held
+   against the seven old scales they come from.
+2. *Where a song is at home.* Songs are moved to other keys and the signs at the beginning
+   are taken away. The numbers have to stay the same. For the list of free pieces the
+   numbers are worked out by the app's own reader, so that a song says the same before and
+   after it has been added.
+3. *What the pages say* (`tests/chord-pages.test.ts`). Every sentence about a chord, the
+   addresses that lead to a pattern, and the questions to Hooktheory: one at a time, never
+   more than it allows, and a new sign-in when its hour is over.
+4. *In the browser* (`e2e/chords.spec.ts`). A pattern is put together, and the test's ear
+   hears every chord of it, in one key and moved to another. Everything the page counts is
+   counted again by the test. Hooktheory is a made-up site that knows one password; after
+   that the test looks through everything the browser has kept for the password and the
+   pass, and finds neither.
+5. *Text that is typed* (`tests/typed.test.ts`, `e2e/paper.spec.ts`). The drawing keeps up
+   with the typing, the mark is at the note the cursor is at, what is wrong is said and
+   leads to its place, and nothing moves under the hands.
+6. *A whole page played in* (`e2e/paper.spec.ts`). Eight bars with a flat, repeated notes, a
+   leap, a rest and dotted notes. Once through a pretend cable, each key still down when the
+   next one is struck. Once through the microphone of a pretend room in which the speakers
+   are on. Both times what is saved at the end is what was on the paper, note for note.
+7. *Inside Obsidian* (`e2e-obsidian/chords.spec.ts`). Obsidian asks Hooktheory for the
+   plugin. Afterwards every file of the vault and of Obsidian's own folder is searched for
+   the password and the pass.
+
+**Faults found on the way**
+
+- *A note was written down before the microphone was sure of it.* A key that is struck hard
+  sounds an octave too high for the first tenth of a second. The editor wrote that down as a
+  note of its own. It waits now until a note has been held, as the drills do.
+- *Chords crept up the keyboard and jumped back.* Each was put into the shape nearest to the
+  one before, and at the upper end there was no near one left. Now the whole row is looked at
+  first, and the way with the least travel is taken, in every key.
+- *A second and a third key pressed quickly were lost.* The page was built anew for every
+  chord that was added, and the button lost its focus with it. The page stays now.
+- *The old drawing stayed when a page had been emptied* by a step back.
+- *Bar lines moved the mark.* The library that reads the text counts the space behind a bar
+  line to the note that follows it.
+- *On the narrowest phones with large letters* three rows ran over the side.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* A pattern is stored nowhere.
+   It is part of the address, so a bookmark or a link brings it back. A page that is written
+   is kept as it goes, as before, and a song that is saved is a document of the practice
+   record. The name and the password for Hooktheory are kept nowhere, and its pass only until
+   the app is closed.
+2. *How does the learner's own material get in, and get corrected?* That is what half of this
+   is for: by playing, by clicking, or by typing. Chord letters that are put over a song make
+   it one of the songs that are counted.
+3. *Does every colour come from the list, and does every state have a sign other than
+   colour?* All colours do. The chord that is looked at has a frame, the one that sounds is
+   larger as well, and a remark about the text is a sentence.
+
+**Checked that the tests can fail**
+
+282 small faults were put into the new code, one at a time: 201 at random places and 81
+thought up, most of these in the pages themselves. About one in five slipped through at
+first. Some of those change nothing that anybody could notice. For the others there are new
+or sharper tests now.
+
+**Not proven here**
+
+- What Hooktheory really answers. This was built from its published guide, and no test may
+  ask the real site for its songs. The report that runs with every new version asks it one
+  thing only: whether a web page may ask it at all. The link to a pattern's own page there
+  follows an address that its members use, not the guide.
+- A real keyboard at the cable and a real one before a real microphone.
+- The counts stand on 159 old songs, 148 of them in major. They say what those songs do.

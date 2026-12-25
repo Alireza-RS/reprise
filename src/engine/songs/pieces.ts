@@ -3,6 +3,7 @@
 // scripts/libraries.mjs. The music is fetched from its library when it is wanted.
 
 import type { SongTerms } from './library';
+import { readWalk, type Walk } from './walks';
 
 /** A piece of music that can be had for nothing. */
 export interface Piece {
@@ -23,6 +24,8 @@ export interface Piece {
   pickup?: number;
   /** How close it is to what a learner at a keyboard can use: 0 for an orchestra, 3 for a keyboard alone. */
   worth: number;
+  /** What its chords do, where the list tells it. */
+  walk?: Walk;
 }
 
 export const LIBRARIES = {
@@ -80,6 +83,7 @@ export function readCatalogue(text: string): Piece[] {
     const [title = '', by = '', place = '', ...more] = line.split('\t');
     if (library === 'leadsheets') {
       const name = place.split('/').at(-1)!;
+      const [walk = ''] = more;
       out.push({
         title,
         by,
@@ -91,6 +95,7 @@ export function readCatalogue(text: string): Piece[] {
         },
         sites: [[`${GITHUB}/00sapo/OpenEWLD/${commit}/dataset/${path(`${place}/${name}.mxl`)}`]],
         worth: 3,
+        ...(walk ? { walk: readWalk(walk) } : {}),
       });
     } else if (library === 'lieder') {
       const [file = '', from = '', number = '', words = ''] = more;

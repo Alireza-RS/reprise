@@ -219,9 +219,14 @@ export function WhyCard() {
           share={read / LESSONS.length}
         />
       </div>
-      <a class="card-aside" href={href('why')} data-testid="why-all">
-        All {LESSONS.length} lessons
-      </a>
+      <p class="card-asides">
+        <a class="card-aside" href={href('why')} data-testid="why-all">
+          All {LESSONS.length} lessons
+        </a>
+        <a class="card-aside" href={href('chords')} data-testid="to-chords">
+          Chord patterns
+        </a>
+      </p>
     </Card>
   );
 }

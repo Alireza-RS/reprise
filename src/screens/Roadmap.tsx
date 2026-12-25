@@ -95,6 +95,11 @@ const GROUPS: { title: string; places: Place[] }[] = [
         text: 'Every skill, what it rests on, and how sure the app is that you have it.',
       },
       {
+        path: 'chords',
+        title: 'Chord patterns',
+        text: 'What each chord does in its key, and which songs go the same way.',
+      },
+      {
         path: 'why',
         title: 'Why it works',
         text: 'The lessons behind every skill. Each builds one idea up from the ground, step by step.',

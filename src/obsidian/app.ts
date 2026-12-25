@@ -4,13 +4,14 @@
 
 import { Platform, requestUrl } from 'obsidian';
 import captureCode from '../../public/worklets/capture.js?raw';
-import { configureHost, followKeys, type RecordPlace } from '../app/host';
+import { asRequest, configureHost, followKeys, type RecordPlace } from '../app/host';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
 import boardCss from '../styles/board.css?inline';
 import boxCss from '../styles/box.css?inline';
 import earCss from '../styles/ear.css?inline';
 import flowCss from '../styles/flow.css?inline';
+import chordsCss from '../styles/chords.css?inline';
 import fontsCss from '../styles/fonts.css?inline';
 import hostCss from '../styles/host.css?inline';
 import skillsCss from '../styles/skills.css?inline';
@@ -160,8 +161,8 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       return `${place.folder.name}/${at} in your vault`;
     },
     // Obsidian fetches for its plugins what a web page would not be let read.
-    fetch: async (url) => {
-      const answer = await requestUrl({ url, throw: false });
+    fetch: async (url, sent = {}) => {
+      const answer = await requestUrl({ url, throw: false, ...asRequest(sent) });
       return { status: answer.status, data: answer.arrayBuffer };
     },
     opening: Platform.isDesktop
@@ -232,7 +233,7 @@ export async function openApp(
   const { workspace } = plugin.app;
   const { frame, root } = boxIn(
     into,
-    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${flowCss}`,
+    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${flowCss}\n${chordsCss}`,
   );
   frame.style.height = '100%';
   root.dataset.testid = 'reprise-app';

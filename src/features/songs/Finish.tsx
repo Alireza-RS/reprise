@@ -14,13 +14,7 @@ import { loadSong, type Song } from '../../engine/songs/library';
 import { noteName, type SpelledNote } from '../../engine/music/notes';
 import { Sheet as Over } from '../../ui/Sheet';
 import { keyName, twoKeys } from './Head';
-
-/** "one beat", "half a beat", "2 beats". */
-function beats(n: number): string {
-  if (Math.abs(n - 0.5) < 0.01) return 'half a beat';
-  if (Math.abs(n - 1) < 0.01) return 'one beat';
-  return `${Number(n.toFixed(2))} beats`;
-}
+import { unevenness } from './typed';
 
 const isHome = ({ tonic }: SheetKey, note: SpelledNote) =>
   tonic.letter === note.letter && tonic.alter === note.alter;
@@ -134,7 +128,7 @@ export function Finish(props: {
                   >
                     Bar {bar}
                   </button>{' '}
-                  {by > 0 ? `has ${beats(by)} too many` : `is ${beats(-by)} short`}
+                  {unevenness(by)}
                 </li>
               ))}
             </ul>

@@ -9,8 +9,10 @@ import {
   type Clef,
   type Letter,
 } from '../../engine/music/notes';
+import { chordIn, numeral, type Degree } from '../../engine/music/degrees';
 import { midiToHz } from '../../engine/music/pitch';
-import { SCALE_STEPS, scaleOffsets, spellScale } from '../../engine/music/scales';
+import { SCALE_STEPS, scaleOffsets, spellScale, type Key } from '../../engine/music/scales';
+import { voiced } from '../../engine/music/voices';
 import { pitchToAbc } from '../../engine/score/abc';
 import { notes } from '../../input/hub';
 import { Keyboard } from '../Keyboard';
@@ -291,6 +293,63 @@ export function Chords() {
           </button>
         ))}
       </div>
+    </>
+  );
+}
+
+/** The walk that is played in every key: the first chord, the fourth, the fifth and the first. */
+const WALK: readonly Degree[] = [
+  { at: 0, kind: 'major' },
+  { at: 5, kind: 'major' },
+  { at: 7, kind: 'major' },
+  { at: 0, kind: 'major' },
+];
+const KEYS_OF_WALK = ['C', 'G', 'F', 'D'] as const;
+
+/** The same chords in one key after another: the letters change, and the numbers do not. */
+export function Numbers() {
+  const [home, setHome] = useState<(typeof KEYS_OF_WALK)[number]>('C');
+  const stage = useStage();
+  const key: Key = { tonic: { letter: home, alter: 0 }, mode: 'major' };
+  const letters = WALK.map((degree) => chordIn(degree, key).symbol);
+  const play = () => {
+    const start = audio().currentTime + 0.08;
+    const moments = WALK.map((_, i) => i * 0.9);
+    playSequence(
+      voiced(WALK, key).map(({ bass, hand }, i) => ({
+        at: moments[i]!,
+        dur: 0.85,
+        midi: [bass, ...hand],
+      })),
+      { startAt: start, target: stage.open() },
+    );
+    stage.light(start, moments, moments.length * 0.9);
+  };
+  return (
+    <>
+      <Choice
+        label="The key"
+        options={KEYS_OF_WALK.map((value) => ({ value, label: `in ${value}` }))}
+        value={home}
+        onPick={(next) => {
+          stage.stop();
+          setHome(next);
+        }}
+      />
+      <div class="scale-row" data-testid="demo-numbers">
+        {WALK.map((degree, i) => (
+          <b class={stage.at === i ? 'on' : ''}>{numeral(degree, 'major')}</b>
+        ))}
+      </div>
+      <div class="scale-row" data-testid="demo-letters">
+        {letters.map((letter, i) => (
+          <b class={stage.at === i ? 'on' : ''}>{letter}</b>
+        ))}
+      </div>
+      <Play onClick={play}>Play it</Play>
+      <Readout>
+        In {home} it goes {letters.join(', ')}. Counted from {home}: first, fourth, fifth, first.
+      </Readout>
     </>
   );
 }
