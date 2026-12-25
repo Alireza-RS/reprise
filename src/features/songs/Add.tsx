@@ -5,11 +5,12 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
+import { useSettled } from '../../app/hooks';
 import { NoAnswer } from '../../app/host';
 import { go, href } from '../../app/router';
 import { addSongs, chooseSong, keepSong, putDoc, songs } from '../../app/state';
 import { FileTrouble } from '../../engine/files/filesong';
-import { readSongFile, SONG_FILES } from '../../engine/files/read';
+import { isRecording, readSongFile, SONG_FILES } from '../../engine/files/read';
 import { writeSheet } from '../../engine/score/abc';
 import type { Sheet } from '../../engine/score/sheet';
 import { saysOf } from '../../engine/songs/demands';
@@ -22,6 +23,7 @@ import { findHits } from '../charts/book';
 import { HitList } from '../charts/HitsScreen';
 import { useSheets } from '../charts/own';
 import type { Entry } from '../../engine/charts/book';
+import { openRecording } from '../recording/take';
 import {
   chordSites,
   fetchFolkTune,
@@ -49,16 +51,6 @@ const SHOWN = 3;
 const TASTE = 4;
 
 const EXAMPLES = ['Für Elise', 'Scarborough Fair', 'Clair de lune', 'The Entertainer'];
-
-/** A value that follows another one once that has stood still for a while. */
-function useSettled<T>(value: T, after: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), after);
-    return () => clearTimeout(timer);
-  }, [value, after]);
-  return settled;
-}
 
 // ---- adding -------------------------------------------------------------------------
 
@@ -606,8 +598,9 @@ function WhichFiles() {
       </p>
       <p>
         A PDF or a photo of a page does not work by itself: let <Audiveris /> turn it into MusicXML
-        first. A recording does not work yet. Reprise never asks for a file you do not own, and the
-        file does not leave this device.
+        first. A recording has a <a href={href('recording')}>page of its own</a>, where its notes
+        are taken out of the sound. Reprise never asks for a file you do not own, and the file does
+        not leave this device.
       </p>
     </details>
   );
@@ -645,6 +638,10 @@ export function AddScreen({ args }: { args: string[] }) {
     if (!given) return;
     player.stop();
     setFile(null);
+    if (isRecording(new Uint8Array(await given.slice(0, 64).arrayBuffer()))) {
+      void openRecording(given);
+      return go('recording');
+    }
     try {
       const taken = await takeFile(given);
       if (taken.offer) setOffer({ name: 'file', offer: taken.offer });
@@ -769,6 +766,13 @@ export function AddScreen({ args }: { args: string[] }) {
               see and hear what is in it before it is added.
             </span>
           </button>
+          <a class="tile" href={href('recording')} data-testid="from-recording">
+            <strong>A recording</strong>
+            <span class="small muted">
+              An MP3 and the like, or what you play into the microphone. The app listens and writes
+              a first draft of its notes, which you put right.
+            </span>
+          </a>
         </div>
         <input
           ref={picker}

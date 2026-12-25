@@ -139,17 +139,31 @@ const SAVE_AS = (program: string) =>
 const PICTURE =
   'This is a picture of a page, and Reprise cannot read notes from a picture yet. Look the piece up by its name, or put its notes in from the page, one at a time.';
 const SOUND =
-  'This is a recording. Reprise cannot take the notes out of a recording yet. Look the song up by its name instead.';
+  'This is a recording and not a page of notes. Open it on the page “A recording into notes”.';
+
+const headOf = (data: Uint8Array) => String.fromCharCode(...data.subarray(0, 64));
+
+/** Whether a file is a recording, told by its first letters: sound, or a film with sound in it. */
+export function isRecording(data: Uint8Array): boolean {
+  const head = headOf(data);
+  if (/^[\s\S]{4}ftyp(heic|heix|mif1|avif)/.test(head)) return false;
+  return (
+    /^(ID3|OggS|fLaC|\xff[\xfb\xfa\xf3\xf2\xf1\xf9]|RIFF[\s\S]{4}WAVE|FORM[\s\S]{4}AIF)/.test(
+      head,
+    ) ||
+    /^[\s\S]{4}ftyp/.test(head) ||
+    /^\x1aE\xdf\xa3/.test(head)
+  );
+}
 
 /** Kinds of file that hold no notes Reprise could read, told by their first letters. */
 function otherKind(data: Uint8Array): string | null {
-  const head = String.fromCharCode(...data.subarray(0, 64));
+  const head = headOf(data);
   if (head.startsWith('%PDF')) return PICTURE;
   if (/^(\x89PNG|\xff\xd8\xff|GIF8|BM|II\*\0|MM\0\*)/.test(head)) return PICTURE;
   if (/^RIFF[\s\S]{4}WEBP/.test(head) || /^[\s\S]{4}ftyp(heic|heix|mif1|avif)/.test(head))
     return PICTURE;
-  if (/^(ID3|OggS|fLaC|\xff[\xfb\xf3\xf2\xf1\xf9]|RIFF[\s\S]{4}WAVE|FORM)/.test(head)) return SOUND;
-  if (/^[\s\S]{4}ftyp/.test(head) || /^\x1aE\xdf\xa3/.test(head)) return SOUND;
+  if (isRecording(data)) return SOUND;
   if (head.includes('FICHIER GUITAR PRO') || /^BCF[ZS]/.test(head)) return SAVE_AS('Guitar Pro');
   if (head.includes('SIBELIUS')) return SAVE_AS('Sibelius');
   if (head.includes('ENIGMA BINARY')) return SAVE_AS('Finale');

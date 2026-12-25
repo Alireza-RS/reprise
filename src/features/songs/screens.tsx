@@ -37,18 +37,18 @@ export function WriteScreen({ args }: { args: string[] }) {
 }
 
 /** What was kept of a page under an id. Undefined while it is being looked up. */
-function useDraft(id: string): Pen | null | undefined {
-  const [pen, setPen] = useState<Pen | null | undefined>(undefined);
+function useDraft(id: string): { draft: Draft; pen: Pen } | null | undefined {
+  const [kept, setKept] = useState<{ draft: Draft; pen: Pen } | null | undefined>(undefined);
   useEffect(() => {
     let isWanted = true;
     void openDraft(id).then((found) => {
-      if (isWanted) setPen(found?.pen ?? null);
+      if (isWanted) setKept(found);
     });
     return () => {
       isWanted = false;
     };
   }, [id]);
-  return pen;
+  return kept;
 }
 
 function Loading() {
@@ -70,21 +70,22 @@ function NotThere({ what }: { what: string }) {
 /** A page that was not finished. */
 export function DraftScreen({ args }: { args: string[] }) {
   const id = args[0] ?? '';
-  const pen = useDraft(id);
-  if (pen === undefined) return <Loading />;
-  if (pen === null) return <NotThere what="This page has been finished, or thrown away." />;
-  return <Editor key={id} draftId={id} song={null} start={pen} />;
+  const kept = useDraft(id);
+  if (kept === undefined) return <Loading />;
+  if (kept === null) return <NotThere what="This page has been finished, or thrown away." />;
+  const { draft, pen } = kept;
+  return <Editor key={id} draftId={id} song={null} source={draft.source} start={pen} />;
 }
 
 /** The notes of a song, to be changed. */
 export function EditScreen({ args }: { args: string[] }) {
   const song = catalog.value.song(args[0] ?? '');
   const id = draftOf(args[0] ?? '');
-  const pen = useDraft(id);
+  const kept = useDraft(id);
   /** Counts up when the learner starts again from the song as it is. */
   const [round, setRound] = useState(0);
   if (!song) return <NotThere what="This song is not in your library." />;
-  if (pen === undefined) return <Loading />;
+  if (kept === undefined) return <Loading />;
   const sheet = { ...readAbc(song.abc), title: song.title };
   const fresh = pickAt(penAtEnd(sheet), {
     voice: 0,
@@ -99,9 +100,9 @@ export function EditScreen({ args }: { args: string[] }) {
       key={round}
       draftId={id}
       song={song}
-      start={round === 0 ? (pen ?? fresh) : fresh}
+      start={round === 0 ? (kept?.pen ?? fresh) : fresh}
       note={
-        pen && round === 0 ? (
+        kept && round === 0 ? (
           <div class="note-box row" data-testid="unfinished">
             <span>You had begun to change this song. This is where you were.</span>
             <button

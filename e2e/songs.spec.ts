@@ -551,7 +551,6 @@ test('files of every kind are read, a zip with several gives a choice, and what 
 
   const says = page.getByTestId('import-message');
   for (const [name, contents, reason] of [
-    ['song.mp3', Buffer.concat([Buffer.from('ID3'), Buffer.alloc(400)]), /sound|recording/i],
     ['page.pdf', '%PDF-1.7 and so on', /PDF|picture|pages/i],
     ['photo.jpg', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]), /picture|photo/i],
     ['empty.mid', '', /empty/],
@@ -572,6 +571,13 @@ test('files of every kind are read, a zip with several gives a choice, and what 
   await page.getByTestId('which-files').locator('summary').click();
   for (const kind of ['MusicXML', 'MuseScore', 'MIDI', 'ABC'])
     await expect(page.getByTestId('which-files').getByText(kind, { exact: true })).toBeVisible();
+
+  // A recording has a page of its own, which says what is wrong with this one.
+  await give(page, 'song.mp3', Buffer.concat([Buffer.from('ID3'), Buffer.alloc(400)]));
+  await expect(page.getByTestId('recording')).toBeVisible();
+  await expect(page.getByTestId('take-trouble')).toHaveText(
+    'This file holds no sound that can be read here.',
+  );
 });
 
 test('a song with a flat: the cards ask for B flat, draw it, and name the black keys as the song does', async ({

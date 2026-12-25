@@ -65,6 +65,8 @@ interface Note {
   end: number;
   /** Little notes squeezed in before it. */
   grace?: number[];
+  /** It is known to belong to the tune. */
+  isTune?: boolean;
 }
 
 /** What begins together in one voice. */
@@ -105,14 +107,19 @@ interface Line {
 export interface MidiHints {
   /** How many quarter notes come before the first full bar, where somebody knows it. */
   pickup?: number;
+  /** The key, where it is known better than from what a MIDI file says of it. */
+  key?: SheetKey;
 }
 
 const QUARTER = TICKS_PER_QUARTER;
 /** No rest shorter than this is written between two notes of a line. */
 const BREATH = QUARTER / 8;
 
-export function readMidi(data: Uint8Array, hints: MidiHints = {}): FileSong {
-  const file = parseMidi(data);
+export const readMidi = (data: Uint8Array, hints: MidiHints = {}): FileSong =>
+  onThePage(parseMidi(data), hints);
+
+/** Notes that are only known by their times become a page. */
+export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   const remarks: string[] = [];
   const scale = QUARTER / file.perQuarter;
   const { players, drums } = playersOf(file, scale);
@@ -149,15 +156,22 @@ export function readMidi(data: Uint8Array, hints: MidiHints = {}): FileSong {
     return snap(player.notes, early, slack);
   });
   const bars = trimmed(early, players, hints.pickup === undefined && pickup === 0);
-  const keys = keysOf(file, scale, players, bars, remarks);
+  const { key } = hints;
+  const keys = key ? bars.map(() => key) : keysOf(file, scale, players, bars, remarks);
 
   const alone = players.map((player, i) => linesOf(player, grids[i]!));
-  const first = pageOf(file, players, alone, bars, keys);
-  const sung = players.findIndex((p) => p.words.length > 0);
-  const tune = sung >= 0 ? alone[sung]![0]! : alone.flat()[likelyTune(first.sheet, first.parts)]!;
+  const known = players.findIndex((p) => p.words.length > 0 || p.notes.some((n) => n.isTune));
+  const guessed = () => {
+    const first = pageOf(file, players, alone, bars, keys);
+    return alone.flat()[likelyTune(first.sheet, first.parts)]!;
+  };
+  const tune = known >= 0 ? alone[known]![0]! : guessed();
   // The tune stays a line of its own. Elsewhere two voices that move together are chords.
   const lines = alone.map((some) => asChords(some, bars, tune));
-  const { sheet, parts } = pageOf(file, players, lines, bars, keys);
+  // (A last note that was held a little too long had opened a bar in which nothing happens.)
+  const end = Math.max(...lines.flat().flatMap(({ groups }) => groups.map((group) => group.end)));
+  const used = bars.filter(({ start }, i) => i === 0 || start < end - HAIR);
+  const { sheet, parts } = pageOf(file, players, lines, used, keys);
   const [opening] = bars;
   const full = meterTicks(opening!.meter);
   const barLines = {
@@ -254,7 +268,12 @@ function playersOf(file: MidiFile, scale: number): { players: Player[]; drums: b
         family,
         notes: track.notes
           .filter((n) => n.channel === channel)
-          .map((n) => ({ midi: n.midi, start: n.start * scale, end: n.end * scale })),
+          .map(({ midi, start, end, isTune }) => ({
+            midi,
+            start: start * scale,
+            end: end * scale,
+            ...(isTune ? { isTune } : {}),
+          })),
         words: own.length === 1 ? words : [],
       });
     }
@@ -773,6 +792,16 @@ function linesOf(player: Player, grid: Grid): Line[] {
       }));
   };
   const share = (some: (n: Note) => boolean) => notes.filter(some).length / notes.length;
+  if (notes.some((n) => n.isTune)) {
+    const { tune, right, left } = aroundTune(notes);
+    const upper = { staff: 0, clef: clefFor([...tune, ...right]) };
+    const line = (some: readonly Note[]) => closed(together(some), grid);
+    return [
+      { ...upper, groups: line(tune), isSecond: false },
+      ...(right.length > 0 ? [{ ...upper, groups: line(right), isSecond: true }] : []),
+      ...(left.length > 0 ? onStaff(left, 1, true) : []),
+    ];
+  }
   if (player.hand) return onStaff(notes, 0, player.hand === 'left');
   if (!isGuitar && share((n) => n.midi < 55) > 0.15 && share((n) => n.midi > 64) > 0.15) {
     const { left, right } = isOneLine(notes) ? { left: [], right: [] } : twoHands(notes);
@@ -935,6 +964,22 @@ function twoHands(notes: readonly Note[]): { left: Note[]; right: Note[] } {
   }
   const isLeft = (n: Note) => n.midi < (chosen.get(n.start) ?? 60);
   return { left: notes.filter(isLeft), right: notes.filter((n) => !isLeft(n)) };
+}
+
+/**
+ * The same, where it is known which notes are the tune: the right hand has it,
+ * with whatever lies above it, and the left hand all the rest, as far as it reaches.
+ */
+function aroundTune(notes: readonly Note[]): Record<'tune' | 'right' | 'left', Note[]> {
+  const [tune, rest] = [notes.filter((n) => n.isTune), notes.filter((n) => !n.isTune)];
+  const lowest = new Map(together(rest).map(({ start, midis }) => [start, midis[0]!]));
+  let t = 0;
+  const isRight = (note: Note) => {
+    while (t < tune.length - 1 && tune[t + 1]!.start <= note.start + HAIR) t += 1;
+    return note.midi > tune[t]!.midi || note.midi - (lowest.get(note.start) ?? note.midi) > REACH;
+  };
+  const right = new Set(rest.filter(isRight));
+  return { tune, right: [...right], left: rest.filter((n) => !right.has(n)) };
 }
 
 // ---- names, and paper ------------------------------------------------------------------

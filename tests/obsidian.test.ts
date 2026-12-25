@@ -198,6 +198,7 @@ describe('the app’s stylesheet, fitted to a tab', () => {
       'flow',
       'chords',
       'charts',
+      'recording',
     ].map((name) => read(`../src/styles/${name}.css`));
     const css = fitToBox(sheets.join('\n')).replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toContain('calc(');

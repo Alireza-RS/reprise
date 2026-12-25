@@ -168,12 +168,14 @@ export interface EditorProps {
   draftId: string;
   /** The song that is changed, or null for a new one. */
   song: Song | null;
+  /** Where the notes of a new one come from, in words, if the learner does not write them in. */
+  source?: string;
   start: Pen;
   /** Something to say first: that this is a page that was not finished. */
   note?: ComponentChildren;
 }
 
-export function Editor({ draftId, song, start, note }: EditorProps) {
+export function Editor({ draftId, song, source, start, note }: EditorProps) {
   const [history, setHistory] = useState<History>(() => begun(start));
   const live = useRef(history);
   const pen = history.now;
@@ -304,7 +306,7 @@ export function Editor({ draftId, song, start, note }: EditorProps) {
     const { now } = live.current;
     if (isSaved.current || kept.current === now.sheet) return;
     kept.current = now.sheet;
-    void keepDraft(draftId, now, song?.id);
+    void keepDraft(draftId, now, { song: song?.id, source });
   };
   useEffect(() => {
     const id = window.setTimeout(keep, KEEP_AFTER);
@@ -568,6 +570,7 @@ export function Editor({ draftId, song, start, note }: EditorProps) {
         <Finish
           pen={pen}
           song={song}
+          source={source}
           onClose={() => setFinishing(false)}
           onBar={(bar) => {
             setFinishing(false);

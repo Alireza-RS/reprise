@@ -195,12 +195,21 @@ describe('a page that is not finished', () => {
     expect((await openDraft('new-1'))!.pen).toMatchObject({ at: picked.at, writes: false });
   });
 
+  it('remembers where its notes come from, if nobody wrote them in', async () => {
+    const pen = press(blankPen('One'), 60);
+    await keepDraft('new-1', pen, { source: 'From a recording' });
+    expect((await openDraft('new-1'))!.draft.source).toBe('From a recording');
+    await keepDraft('new-1', pen);
+    expect((await openDraft('new-1'))!.draft).not.toHaveProperty('source');
+    await dropDraft('new-1');
+  });
+
   it('is listed until it is finished or thrown away, but not when it is a change of a song', async () => {
     const pen = press(blankPen('One'), 60);
     await keepDraft('new-1', pen);
     await new Promise((done) => setTimeout(done, 5));
     await keepDraft('new-2', { ...pen, sheet: { ...pen.sheet, title: 'Two' } });
-    await keepDraft(draftOf('little-tune'), pen, 'little-tune');
+    await keepDraft(draftOf('little-tune'), pen, { song: 'little-tune' });
     expect((await newDrafts()).map((draft) => draft.title)).toEqual(['Two', 'One']);
     for (const id of ['new-1', 'new-2', draftOf('little-tune')]) await dropDraft(id);
     expect(await newDrafts()).toEqual([]);

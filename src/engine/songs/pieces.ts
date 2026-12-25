@@ -279,6 +279,28 @@ export interface Found<T> {
   isWhole: boolean;
 }
 
+/**
+ * What the name of a recording may mean, as lines of plain words. "The Somebodies - Some Song (Remastered)"
+ * is Some Song, by the Somebodies: all of it, the same without what stands in brackets, and each of its parts.
+ */
+function titlesIn(name: string): string[] {
+  const plain = name.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' ');
+  return [name, plain, ...plain.split(/\s[-–—|]\s|_-_/)]
+    .map((part) => wordsOf(part).join(' '))
+    .filter((line) => line.length > 2);
+}
+
+/** Those that are called exactly so. Where the name says who it is by, his or hers come first. */
+export function called<T>(all: readonly Searched<T>[], name: string): T[] {
+  const lines = new Set(titlesIn(name));
+  const words = new Set(wordsOf(name));
+  const shared = (one: Searched<T>) => one.by.filter((word) => words.has(word)).length;
+  return all
+    .filter((one) => one.lines.some((line) => lines.has(line)))
+    .sort((a, b) => shared(b) - shared(a) || b.worth - a.worth)
+    .map(({ item }) => item);
+}
+
 /** How much is asked of what is found. */
 interface Rule {
   /** As many of the words may be missing. */

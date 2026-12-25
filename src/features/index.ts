@@ -6,6 +6,7 @@ import './ear';
 import './flow';
 import './chords';
 import './listening';
+import './recording';
 import './songs';
 import './taste';
 import './time';

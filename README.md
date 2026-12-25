@@ -209,7 +209,7 @@ is far too hard for now it is kept as a goal for later, which sessions leave
 alone until you choose it. Under them stand the hits whose chords the app knows
 (see "Hits to play along with").
 
-What is not in the list can come in four other ways:
+What is not in the list can come in five other ways:
 
 - **From paper.** Press each key and tap the shape its note has on the page. The
   app draws the page as you go, counts the beats of each bar, and says when a
@@ -230,6 +230,8 @@ What is not in the list can come in four other ways:
   hands your words over to the search of MuseScore.com. What you get there comes
   back as a file. Two more links look for the chords of the song at Ultimate
   Guitar and at Chordify. Each says beforehand what you will find there.
+- **From a recording** that you have, or that you make by playing or singing into the
+  microphone. The app listens and writes down what it hears (see "A recording into notes").
 
 A photo or a scan of a page is not read by the app itself. It says how to go about
 it: [Audiveris](https://github.com/Audiveris/audiveris), a free program for the
@@ -662,6 +664,72 @@ the same landscape, the same band and any key.
 What you paste is kept in your record and goes nowhere else. The code is in
 `src/engine/charts/` (`sheet.ts` reads the page, `lengths.ts` finds the bars, `own.ts` puts
 it all together) and `src/engine/lyrics/align.ts`.
+
+## A recording into notes
+
+Somebody who listened closely has written down a great many songs already, and a person does
+that better than any program. So the app looks first ("It may be there already"): in your own
+songs, among the hits and in the free libraries. For everything else there is "Add a song",
+"From a recording". Open a file of a recording you have, or play or sing into the microphone.
+What comes out is a page of music, and every part of the way there can be seen, heard and put
+right.
+
+- **You see what it hears.** Time runs from left to right, and the keys of a piano stand at the
+  edge. Behind glows the sound itself, note by note, and on top lie the notes that the app takes
+  from it, the tune in another colour. Pull the picture along, come closer, touch a note.
+- **You hear what it hears.** The recording plays, and over it, whenever you like, the notes and
+  a click on every beat.
+- **The beat is yours to put right.** Whether a song is counted fast or half as fast is not in
+  the sound, and it is what a program gets wrong most often. Tap eight beats along with it, or
+  say how fast it is, how many beats a bar has and with which one it begins.
+- **The page** has the tune with the names of its chords, or everything for two hands. It opens
+  in the editor, where every note can be changed, and from there it becomes one of your songs.
+- **Live** the notes appear about a third of a second after you play them, and put themselves
+  right when more is heard. At the end everything is looked at once more as a whole.
+
+**How it works.** A small network, [Basic Pitch](https://github.com/spotify/basic-pitch) by
+Spotify, says for every key of a piano and 86 times a second how likely it is that this key
+sounds, and that it is struck just then. It has 16,702 numbers, 66 KB. Everything after that was
+written for this app: which of these are notes and which are only overtones of others, which
+of the notes are the tune, where the beats lie, which of them begin a bar, the key, the chords,
+and how all this is written so that it can be read. It runs on your device, on several parts of
+the processor at once, and nothing is sent anywhere. The recording is forgotten when the app is
+closed.
+
+**How good it is** was measured on 90 recordings, about 40 seconds each, that were made from
+printed songs with sampled instruments and played unevenly on purpose, because of these the right
+notes are known:
+
+| So many of 100 are right                    | Notes | Notes of the tune |
+| ------------------------------------------- | ----: | ----------------: |
+| One voice, flute or string by itself        |    91 |                92 |
+| A piano that plays a tune with quiet chords |    92 |                87 |
+| A guitar                                    |    85 |                87 |
+| A song with a full piano beneath it         |    72 |                45 |
+| A band                                      |    59 |                71 |
+
+The beat was right at once in 68 of the 90, and in 87 after eight taps. The chords had the right
+root on 85 of 100 beats, and were rightly major or minor on 81. On the finished page of a piano
+with a tune, 83 of 100 printed notes stood exactly where they belong, and 55 over all kinds
+together. So it does well with clear, sparse recordings, and what it makes of a full band is a
+start and no more. The page says of each recording how well it probably went. No real recording
+has been measured yet: those have a room, a singer and an audience in them, and may go worse.
+
+**How long it takes** in Chromium on a computer with four cores, from the file to the page:
+
+| Length of the song | Time | Most memory | Longest moment in which the page did not answer |
+| ------------------ | ---: | ----------: | ----------------------------------------------: |
+| 6 minutes          |  7 s |      437 MB |                                          0.02 s |
+| 10 minutes         | 14 s |      614 MB |                                          0.03 s |
+| 15 minutes         | 20 s |      793 MB |                                          0.05 s |
+| 25 minutes         | 35 s |      1.3 GB |                                          0.06 s |
+| 60 minutes         | 84 s |      3.1 GB |                                          0.12 s |
+
+Nearly all of the memory is what the browser takes to unpack the file. So files may last half an
+hour; through the microphone, where nothing has to be unpacked, it may be a whole one.
+
+The numbers of Basic Pitch, their licence and the paper about them are in `borrowed/basic-pitch/`,
+the engine in `src/engine/transcribe/`, the page in `src/features/recording/`.
 
 ## The first page
 

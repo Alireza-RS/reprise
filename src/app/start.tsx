@@ -8,6 +8,7 @@ import { render } from 'preact';
 import { endAudio, restAudio } from '../audio/engine';
 import { stopMic } from '../audio/mic';
 import { midiPermission, startMidi, stopMidi } from '../midi/midi';
+import { dropTake } from '../features/recording/take';
 import { HomeScreen } from '../screens/Home';
 import { PractiseScreen } from '../screens/Practise';
 import { SCREENS } from '../screens/registry';
@@ -214,7 +215,9 @@ export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => v
   const stopLook = watchLook();
   return () => {
     here = false;
-    // Nothing goes on listening either, and the cable is free for other programs.
+    // Nothing goes on listening either, and the cable is free for other programs. A recording that was
+    // turned into notes takes a lot of room, which the host may need for something else.
+    dropTake();
     stopMic();
     stopMidi();
     stopLook();

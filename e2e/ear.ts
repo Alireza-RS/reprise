@@ -25,8 +25,9 @@ interface Source {
   rate?: number;
   /** For either of them: how strong it is on the whole. */
   level?: number;
-  /** For a round: how long it takes once and where in it it begins, in seconds. */
+  /** For a round: how long it takes once, in seconds. */
   seconds?: number;
+  /** For either of them: where in it it begins, in seconds. */
   from?: number;
 }
 
@@ -43,13 +44,15 @@ export interface Tone {
 
 export interface Sounded {
   tones: Tone[];
-  /** When a click of the metronome came. */
+  /** When a click of the metronome came, and which of them were the high ones that begin a bar. */
   clicks: number[];
+  firsts: number[];
   /** How long each recording is that was played, in seconds. */
   recordings: number[];
-  /** Each time a recording was played: when, when it was handed over for that, which one, as told by its number of samples and how strong it is on the whole, and how many times as fast. */
+  /** Each time a recording was played: when, from which second of it, when it was handed over for that, which one, as told by its number of samples and how strong it is on the whole, and how many times as fast. */
   strokes: {
     at: number;
+    from: number;
     made: number;
     ended: number | null;
     samples: number;
@@ -131,6 +134,7 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
           ...silent,
           type: 'recording',
           until: at + (this.buffer?.duration ?? 0),
+          from: more[0] ?? 0,
           made: this.context.currentTime,
           samples: this.buffer?.length ?? 0,
           level: this.buffer ? levelOf(this.buffer) : 0,
@@ -181,13 +185,18 @@ export async function sounded(page: Page): Promise<Sounded> {
     .filter(isClick)
     .map(({ at }) => at)
     .sort((a, b) => a - b);
+  const firsts = all
+    .filter((one) => isClick(one) && one.hz === CLICK_ACCENT_HZ)
+    .map(({ at }) => at)
+    .sort((a, b) => a - b);
   const recordings = all
     .filter(({ type }) => type === 'recording')
     .map(({ at, until }) => Math.round(until - at));
   const strokes = all
     .filter(({ type }) => type === 'recording')
-    .map(({ at, made = 0, ended = null, samples = 0, level = 0, rate = 1 }) => ({
+    .map(({ at, from = 0, made = 0, ended = null, samples = 0, level = 0, rate = 1 }) => ({
       at,
+      from,
       made,
       ended,
       samples,
@@ -204,7 +213,7 @@ export async function sounded(page: Page): Promise<Sounded> {
       at,
       until,
     }));
-  return { tones, clicks, recordings, strokes, rounds };
+  return { tones, clicks, firsts, recordings, strokes, rounds };
 }
 
 const gaps = (moments: readonly number[]) => moments.slice(1).map((t, i) => t - moments[i]!);

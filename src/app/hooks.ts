@@ -24,6 +24,16 @@ export function useDocs<T>(kind: string): StoredDoc<T>[] | null {
   return list;
 }
 
+/** A value that follows another one once that has stood still for a while. */
+export function useSettled<T>(value: T, after: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), after);
+    return () => clearTimeout(timer);
+  }, [value, after]);
+  return settled;
+}
+
 /** A clock that redraws the component a few times a second while `running`. Returns seconds since `startMs` on the page's clock. */
 export function useElapsed(startMs: number | null, running: boolean, everyMs = 200): number {
   const [, tick] = useState(0);

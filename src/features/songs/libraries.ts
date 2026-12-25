@@ -8,6 +8,7 @@ import { readSongFile } from '../../engine/files/read';
 import { decodeText } from '../../engine/files/xml';
 import { inflate } from '../../engine/files/zip';
 import {
+  called,
   find,
   readCatalogue,
   searchedPiece,
@@ -32,6 +33,9 @@ function known(): Promise<Searched<Piece>[]> {
 
 export const findPieces = async (words: string): Promise<Found<Piece>> =>
   find(await known(), words);
+
+/** The free pieces that are called like a recording. */
+export const piecesCalled = async (name: string): Promise<Piece[]> => called(await known(), name);
 
 /** Those of which the list also tells the chords. */
 export const piecesWithChords = async () =>

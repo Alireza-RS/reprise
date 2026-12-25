@@ -91,6 +91,7 @@ function buildRoom({ delaySeconds, roomGain }: { delaySeconds: number; roomGain:
     stream: MediaStream;
   }
   let room: Room | null = null;
+  let isAsked = false;
   const theRoom = (): Room => {
     const ctx = contexts[0];
     if (!ctx) throw new Error('The app has not made its sound context yet.');
@@ -109,7 +110,18 @@ function buildRoom({ delaySeconds, roomGain }: { delaySeconds: number; roomGain:
     }
     return room;
   };
-  navigator.mediaDevices.getUserMedia = async () => theRoom().stream;
+  const isLive = (track: MediaStreamTrack) => track.readyState === 'live';
+  navigator.mediaDevices.getUserMedia = async () => {
+    const r = theRoom();
+    if (!r.stream.getTracks().some(isLive)) {
+      // It was let go of before. A real microphone can be had again.
+      const mic = contexts[0]!.createMediaStreamDestination();
+      realConnect.call(r.delay, mic);
+      r.stream = mic.stream;
+    }
+    isAsked = true;
+    return r.stream;
+  };
 
   const w = window as unknown as Record<string, unknown>;
   w.__roomSet = (change: { delaySeconds?: number; gain?: number }) => {
@@ -150,6 +162,13 @@ function buildRoom({ delaySeconds, roomGain }: { delaySeconds: number; roomGain:
     }
   };
   w.__audioNow = () => contexts[0]?.currentTime ?? null;
+  w.__isMicOn = () => isAsked && theRoom().stream.getTracks().some(isLive);
+  w.__pullOutMic = () => {
+    for (const track of theRoom().stream.getTracks()) {
+      track.stop();
+      track.dispatchEvent(new Event('ended'));
+    }
+  };
   /** Any sound at all, as samples of sixteen bits written as text. */
   w.__roomSound = (text: string, rate: number, at: number) => {
     const ctx = contexts[0]!;
@@ -259,6 +278,14 @@ export function roomPlay(page: Page, tones: RoomTone[]): Promise<void> {
     tones,
   );
 }
+
+/** Whether the app holds the microphone just now. */
+export const isMicOn = (page: Page): Promise<boolean> =>
+  page.evaluate(() => (window as unknown as { __isMicOn: () => boolean }).__isMicOn());
+
+/** The microphone is pulled out, or another program takes it. */
+export const pullOutMic = (page: Page): Promise<void> =>
+  page.evaluate(() => (window as unknown as { __pullOutMic: () => void }).__pullOutMic());
 
 /** The app's audio clock, in seconds. The app must have made its sound context first. */
 export function audioNow(page: Page): Promise<number> {

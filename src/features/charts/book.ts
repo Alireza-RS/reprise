@@ -6,7 +6,7 @@ import { asksOf, type Asks } from '../../engine/charts/able';
 import { chartOf, readBook, type Entry } from '../../engine/charts/book';
 import { barsOf, spansOf, type Chart } from '../../engine/charts/chart';
 import { staysOf, walksOf, type KeyedWalk } from '../../engine/charts/journey';
-import { find, searched, type Found, type Searched } from '../../engine/songs/pieces';
+import { called, find, searched, type Found, type Searched } from '../../engine/songs/pieces';
 
 let book: Promise<Entry[]> | null = null;
 
@@ -29,12 +29,17 @@ export async function chartNamed(id: string): Promise<Chart | null> {
 
 let listed: Promise<Searched<Entry>[]> | null = null;
 
-/** The hits that some words fit, as the free pieces are found. */
-export async function findHits(words: string): Promise<Found<Entry>> {
+function list(): Promise<Searched<Entry>[]> {
   listed ??= theBook().then((all) => all.map((entry) => searched(entry, String(entry.year), 0)));
   listed.catch(() => (listed = null));
-  return find(await listed, words);
+  return listed;
 }
+
+/** The hits that some words fit, as the free pieces are found. */
+export const findHits = async (words: string): Promise<Found<Entry>> => find(await list(), words);
+
+/** The hits that are called like a recording. */
+export const hitsCalled = async (name: string): Promise<Entry[]> => called(await list(), name);
 
 /** What the whole book says, song by song. */
 export interface LookedThrough {

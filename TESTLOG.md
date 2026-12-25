@@ -2406,3 +2406,138 @@ in doing so they found a real fault, that of the button for tapping below.
 
 Real pages from real sites, LRCLIB's real answers inside the app, and a real person tapping along
 with a real record.
+
+## A recording into notes (25 December 2026)
+
+What nobody has written down can still be on a record. This version listens to a recording of
+the learner's own, or to the microphone, and makes a page of music from it that can be put right
+in the editor. It asks first whether the song is there already, since people have written down
+many songs better than any program does.
+
+Whether a program hears rightly can only be said where the right notes are known. So the
+recordings here are made up: printed songs that are free by now, and the app's own, played by
+sampled instruments and by a hand that is uneven on purpose. The 90 on which everything was
+measured are of six kinds, 15 of each: a piano with a tune and quiet chords, one voice by itself,
+a guitar, a full piano piece, a song with a full piano beneath it, and a band.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check, also for names that nothing uses | clean |
+| Unit tests | all 1,911 pass, in each of four time zones |
+| Browser tests of the web page | all 351 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 57 pass in each |
+
+**What was measured**
+
+- *The network itself.* It is Basic Pitch by Spotify, but the program that does its sums was
+  written anew, because the original brings the whole of TensorFlow with it. For the same sound its
+  answers differ from those of the original by at most 0.0006, on a scale from 0 to 1. A second
+  version of the sums, about five times as fast, differs from the plain one by at most
+  0.0000005, and all 90 pages come out the same with either.
+- *Notes.* Of 100 (what is missed and what is made up both count against it): 92 with a piano that
+  plays a tune, 91 with one voice, 88 with a full piano, 85 with a guitar, 72 with a song and its
+  piano, 59 with a band.
+- *The tune among them.* 87, 92, 87 for piano, one voice and guitar, 71 for the band, 45 for the
+  song with a full piano. A rule for where a tune ends took the last note from right in 35 of 71
+  songs to 65.
+- *The beat.* Right at once in 68 of 90. The first beat of the bar is right in 60, and in 75 after
+  eight taps. What the learner says is used so (songs with the right beat, of 90):
+
+  | What the learner does | The beats are searched again | The beats found are counted anew, as it is now |
+  | --- | --- | --- |
+  | taps eight beats | 87 | 87 |
+  | taps every second beat, from the first | 52 | 86 |
+  | taps every second beat, from the second | 40 | 84 |
+  | taps twice as fast as the beat | 55 | 83 |
+  | types how fast it is | 83 | 86 |
+
+  Where nothing is wrong with them the beats lie 1.6 to 3.0 ms beside the true ones on average and
+  never more than 8, although single notes were up to 12 ms early or late.
+- *Chords.* Where the beats are right, 85 of 100 beats have the right root, and 81 are rightly
+  major or minor. The app's own songs get the chords that are printed over them, bar by bar.
+- *The page.* Printed notes that stand exactly where they belong, of 100: 83 for a piano with a
+  tune, 62 band, 59 one voice, 55 guitar, 41 song, 34 full piano. Where the first beat of the bar
+  has been put right: 87, 62, 77, 66, 44, 37. The app's own eight songs, by three uneven players
+  each, are right note for note in all 24.
+- *Its own opinion.* The page says how many of ten notes are probably right. That is off by half
+  a note of ten on average. Where it speaks of a clear recording, 91 of 100 notes were right, where
+  it speaks of a thick one, 60.
+- *What is no music.* Silence, a hum, crackle, rushing of three kinds: no notes, or one. Hiss after
+  the last note makes no note.
+- *Whole songs,* from the file to the finished page, in Chromium with three helpers beside the page:
+
+  | Length | Time | Most memory | Longest moment in which the page did not answer |
+  | --- | --- | --- | --- |
+  | 6 minutes | 7.2 s | 437 MB | 21 ms |
+  | 10 minutes | 13.8 s | 614 MB | 32 ms |
+  | 15 minutes | 19.9 s | 793 MB | 45 ms |
+  | 25 minutes | 34.6 s | 1.3 GB | 64 ms |
+  | 60 minutes | 84.3 s | 3.1 GB | 116 ms |
+
+  The first part of the picture is there after half a second. Nearly all of the memory goes into
+  unpacking the file, and that is why files may last half an hour and not a whole one.
+- *Live.* A note is told 0.28 to 0.34 s after it began, and the notes are as right as when the whole
+  is read afterwards. Each piece takes 59 to 92 ms of work.
+
+**What the new tests do**
+
+1. *The ear* (`tests/transcribe-ear.test.ts`, 27). The picture of a sound, the network against
+   answers of the original, a recording that is out of tune, stretches that fit together without a
+   seam, and the same sound live and as a whole.
+2. *The music* (`tests/transcribe-music.test.ts`, 64). Made-up notes and whole played songs in, and
+   out come the tune, the beats, the bars, the key, the chords and the page.
+3. *The page* (`e2e/recording.spec.ts`, 34). Files are opened, and what is shown and heard is held
+   against what was played: the notes, the clicks, the place, the page. The beat is tapped, the bars
+   are moved, a note is touched. A song of six minutes goes all the way into the list of songs. A
+   part of the app cannot be fetched, the microphone is pulled out, the browser has no helpers.
+4. *Inside Obsidian* (`e2e-obsidian/recording.spec.ts`, 3). The helpers run there as well, also in
+   a window of its own, and closing the tab ends the listening.
+
+**Faults put in on purpose**
+
+235 small ones by a die in everything that calculates. In the parts that make music out of notes the
+tests noticed 109 of 189 at first, in the ear 30 of 46. Each one that slipped through was looked
+at. 17 new tests came of it, which notice another 38. What is left changes no answer: a limit that is
+off by one where nothing comes near it, or a number that was fitted and is off by a step.
+
+55 thought-up ones in the page: 38 were noticed at once. For the others the tests were made sharper
+or new ones were written. Six do no harm, such as a list of notes that holds some which lie
+before the place and are never played.
+
+**Faults found on the way**
+
+- *The microphone could stay on.* Whoever left the page while the browser was still asking for it, or
+  had a part of the app missing, was listened to by nobody, but the light was on. Now it is let go.
+- *A second look that failed took the whole recording with it.* Now what was there stays, and the
+  page says what went wrong.
+- *A seventh was written where nobody plays one,* because chords on the fifth step often have one.
+  Now it has to sound. In the same way a pause got a chord of its own; now the last one goes on.
+- *A slow tune in half notes was read as 6/8 at half its speed.* Beats of three are now only believed
+  where the thirds of a beat can be heard.
+- *Tapping on every second beat* put the beats right for a moment, and then they slid back to the
+  strong ones. Now the beats that were found stay, and only the counting changes.
+- *A song in minor became one in major* when it was saved, since the editor guessed the key from the
+  last note, as it has to for songs that are written in by hand.
+- *A low song for two hands* was drawn on one staff in the bass.
+- *An empty bar* stood at the end when the last note was held a little too long.
+- *White rushing became notes.* Now there is one at most.
+- *An hour of music as a file* needed 3 GB before the first note was heard. The length is asked
+  first now, and half an hour is the most.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* The recording is not stored: it
+   stays in the memory of the page until the app is closed, or another one is opened. What is kept is
+   the page of music, as a draft and then as a song like all others, in the folder of the record.
+2. *How does the learner's own material get in, and get corrected?* This is that. The beat, the bars
+   and the page can be put right before it becomes a song, and every note in the editor.
+3. *Does every colour come from the list, and does every state have a sign other than colour?* Yes,
+   checked in all seven looks. The notes of the tune are also outlined, and what is unsure is said in
+   words when a note is touched.
+
+**Not proven here**
+
+Any real recording, with a room, a voice, an audience and the wear of a record in it. A real
+microphone. How a real person gets on with putting the beat right.

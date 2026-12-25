@@ -37,7 +37,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'add',
         title: 'Add a song',
-        text: 'Look it up by name in the free libraries, hear it, and add it. Or bring a file of it.',
+        text: 'Look it up by name in the free libraries, hear it, and add it. Or bring a file of it, or a recording, and the app writes down its notes.',
       },
       {
         path: 'write',

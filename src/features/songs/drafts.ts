@@ -13,6 +13,8 @@ export interface Draft {
   id: string;
   /** The song that is being changed. Absent for a new one. */
   song?: string;
+  /** Where the notes of a new one come from, in words, if the learner did not write them in. */
+  source?: string;
   title: string;
   bars: number;
   /** The page as the editor holds it, and as text, should a later version of the app hold it differently. */
@@ -27,11 +29,16 @@ export interface Draft {
 export const draftOf = (songId: string) => `of-${songId}`;
 export const newDraftId = () => `new-${now().getTime().toString(36)}`;
 
-export async function keepDraft(id: string, pen: Pen, song?: string): Promise<void> {
+export async function keepDraft(
+  id: string,
+  pen: Pen,
+  { song, source }: Pick<Draft, 'song' | 'source'> = {},
+): Promise<void> {
   const { sheet, at, writes } = pen;
   await putDoc<Draft>(KIND, id, {
     id,
     ...(song ? { song } : {}),
+    ...(source ? { source } : {}),
     title: sheet.title,
     bars: sheet.bars.length,
     form: 1,

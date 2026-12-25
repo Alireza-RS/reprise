@@ -45,7 +45,9 @@ function AboutScreen() {
           cannot separate notes that sound together, so it cannot check two hands. Two strikes of
           the same key are heard as two only if the sound dies away in between. Its commonest
           mistake is the right note name in the wrong octave. Talking, a television or the
-          keyboard's own backing band will confuse it.
+          keyboard's own backing band will confuse it. For{' '}
+          <a href={href('recording')}>recordings</a> there is a second ear, which does tell apart
+          what sounds together. It takes a third of a second to do so, and is less sure of it.
         </p>
         <p>
           <strong>The on-screen keys</strong> are exact, but they show only that you know which key
@@ -139,6 +141,30 @@ function AboutScreen() {
           What the <a href={href('taste')}>Taste lab</a> finds is always held against luck, because
           in a short list almost anything looks like a pattern somewhere.{' '}
           <a href={href('why/luck')}>How luck makes a pattern</a>.
+        </p>
+      </section>
+
+      <section class="card" data-testid="about-recordings">
+        <h2>How it turns a recording into notes</h2>
+        <p>
+          A song that nobody has written down the app can try to{' '}
+          <a href={href('recording')}>write down itself</a>, from a recording you have or from what
+          you play into the microphone. A small network made by Spotify, Basic Pitch, tells for
+          every key of a piano how likely it is that this key sounds, 86 times a second. What is
+          made of that is the app’s own guess: which of these are notes, which of the notes are the
+          tune, where the beat lies, and what the chords are.
+        </p>
+        <p>
+          On 90 recordings made for testing, of which every note was known, nine notes of ten were
+          right where one instrument played by itself or a piano played a tune over quiet chords,
+          and six of ten in a whole band. It had the beat right at once in three of four, and in
+          nearly all of them after somebody had tapped eight beats. It has not been tried on real
+          recordings yet. Each page says how well it probably went, and every note on it can be
+          changed.
+        </p>
+        <p>
+          It writes down no words, and it does not say which instrument plays. The recording itself
+          goes nowhere, and is forgotten when you close the app.
         </p>
       </section>
 
@@ -319,6 +345,10 @@ function AboutScreen() {
           Parts of {APP_NAME} were written by other people and shared for anyone to build on.{' '}
           <LicenceLink of="third-party">The list of those parts</LicenceLink> names each one with
           the licence it is shared under.
+        </p>
+        <p>
+          The ear for recordings is Basic Pitch, a network that people at Spotify trained and gave
+          away under the Apache licence.
         </p>
         <p>
           The rap beats are played with recordings that musicians have given away: a Roland TR-808,

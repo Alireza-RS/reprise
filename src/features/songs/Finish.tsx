@@ -22,18 +22,24 @@ const isHome = ({ tonic }: SheetKey, note: SpelledNote) =>
 export function Finish(props: {
   pen: Pen;
   song: Song | null;
+  /** Where the notes of a new one come from, in words, if the learner did not write them in. */
+  source?: string;
   onClose: () => void;
   /** Goes to a bar, by its place in the sheet. */
   onBar: (bar: number) => void;
   /** Called before the page is left for good. */
   onSaved: () => Promise<void>;
 }) {
-  const { pen, song } = props;
+  const { pen, song, source } = props;
   const isNew = song === null;
   const page = useMemo(() => finished(pen.sheet), [pen]);
   const [title, setTitle] = useState(page.title);
   const [composer, setComposer] = useState(page.composer);
-  const guessed = useMemo(() => (isNew ? keyByLastNote(page) : page.key), [page]);
+  // (Whoever writes in a tune gives its signs, and not whether it is major or minor.)
+  const guessed = useMemo(
+    () => (isNew && source === undefined ? keyByLastNote(page) : page.key),
+    [page],
+  );
   const [key, setKey] = useState<SheetKey>(guessed);
   const [problem, setProblem] = useState('');
   const uneven = unevenBars(page);
@@ -90,7 +96,7 @@ export function Finish(props: {
     const { id } = await keepSong({
       title: title.trim(),
       abc,
-      source: 'Written in by you',
+      source: source ?? 'Written in by you',
       ...(then === 'wait' ? { waits: true } : {}),
     });
     if (then === 'practise') await chooseSong(id);
@@ -102,7 +108,7 @@ export function Finish(props: {
     <Over
       id="finish"
       tone="rust"
-      label={isNew ? 'From paper' : 'Change the notes'}
+      label={isNew ? (source ?? 'From paper') : 'Change the notes'}
       title={isNew ? 'All on the page?' : 'Save the changes'}
       closing="Go on writing"
       onClose={props.onClose}
@@ -161,9 +167,11 @@ export function Finish(props: {
             <p class="small muted">
               Two keys share these sharps or flats, a major and a minor one. What tells them apart
               is the note that feels like home, and most tunes end on it. This one ends on {end}
-              {twoKeys(guessed).some((one) => isHome(one, last.pitches.at(-1)!))
-                ? `, the home of ${keyName(guessed)}.`
-                : `, which is the home of neither. Major is the more common of the two.`}
+              {source !== undefined
+                ? `. Going by all its notes and chords together, it is in ${keyName(guessed)}.`
+                : twoKeys(guessed).some((one) => isHome(one, last.pitches.at(-1)!))
+                  ? `, the home of ${keyName(guessed)}.`
+                  : `, which is the home of neither. Major is the more common of the two.`}
             </p>
             <div class="row" role="radiogroup" aria-label="Key">
               {twoKeys(guessed).map((one) => (

@@ -11,6 +11,8 @@ export interface MidiNote {
   /** In the file's own ticks. */
   start: number;
   end: number;
+  /** It belongs to the tune, where somebody knows which notes do. */
+  isTune?: boolean;
 }
 
 export interface MidiTrack {
