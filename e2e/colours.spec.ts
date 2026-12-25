@@ -500,6 +500,7 @@ test('the gear leads to the settings from every page, and a link there works a s
       'chords',
       'hits',
       'chart/hit-3',
+      'sheet',
       'walk/grey-morning',
       'why',
       'why/octave',

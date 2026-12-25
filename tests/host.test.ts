@@ -405,6 +405,15 @@ describe('the address inside another program', () => {
     router.go('edit/the-entertainer');
     router.go('settings');
     expect(router.trail.value.at(-1)).toBe('edit/the-entertainer');
+    // The chords of a hit that a search found are looked at, and the search goes on.
+    for (const page of ['songs', 'add/bad', 'chart/hit-3']) router.go(page);
+    expect(router.trail.value.slice(-2)).toEqual(['songs', 'add/bad']);
+    // What was pasted has become a song: neither the text nor the search before it is a step back.
+    for (const page of ['songs', 'add/bad', 'sheet/new/bad', 'chart/own-1']) router.go(page);
+    expect(router.trail.value.at(-1)).toBe('songs');
+    // On the way to somewhere else the text stays where it was.
+    for (const page of ['sheet', 'hits']) router.go(page);
+    expect(router.trail.value.slice(-2)).toEqual(['chart/own-1', 'sheet']);
   });
 
   it('is not told of a move it asked for itself, which would send it in circles', async () => {

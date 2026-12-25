@@ -33,6 +33,8 @@ export interface ChartLine {
   at?: { from: number; to: number };
   /** Who is in front: "voice", "guitar". */
   leads: readonly string[];
+  /** What is sung, where the chart has the words itself. */
+  words?: string;
 }
 
 export interface ChartPart {
@@ -49,7 +51,8 @@ export interface Chart {
   id: string;
   title: string;
   by: string;
-  year: number;
+  /** When it was a hit. */
+  year?: number;
   meter: Meter;
   key: Key;
   parts: readonly ChartPart[];

@@ -56,8 +56,17 @@ const LEFT_BEHIND: readonly string[] = ['session', 'flow/record', 'flow/drums'];
 /** Pages whose address tells what is asked on them. Another question there is not another page. */
 const CHANGES_IN_PLACE: readonly string[] = ['add', 'chords'];
 
-/** Where a song is added or changed. Once that is done and leads to the song, going back does not lead into them. */
-const UNTIL_DONE: readonly string[] = ['add', 'write', 'draft', 'edit'];
+/**
+ * Where a song is added or changed, each with the page that shows what has come of it. Once it is done and
+ * leads there, going back does not lead into them.
+ */
+const UNTIL_DONE: ReadonlyMap<string, string> = new Map([
+  ['add', 'song'],
+  ['write', 'song'],
+  ['draft', 'song'],
+  ['edit', 'song'],
+  ['sheet', 'chart'],
+]);
 
 /**
  * The pages gone through on the way to the one that is shown, from the home
@@ -84,8 +93,8 @@ export function trailTo(next: string, here: string, before: readonly string[]): 
   if (CHANGES_IN_PLACE.includes(name) && parse(next).name === name) return before;
   const isOver = LEFT_BEHIND.some((page) => here === page || here.startsWith(`${page}/`));
   let way = isOver ? before : [...before, here];
-  if (UNTIL_DONE.includes(name) && parse(next).name === 'song')
-    way = way.slice(0, way.findLastIndex((page) => !UNTIL_DONE.includes(parse(page).name)) + 1);
+  if (parse(next).name === UNTIL_DONE.get(name))
+    way = way.slice(0, way.findLastIndex((page) => !UNTIL_DONE.has(parse(page).name)) + 1);
   // After a session, at the page it was begun from: one step back is what lay before that page.
   return (way.at(-1) === next ? way.slice(0, -1) : way).slice(-LONGEST_TRAIL);
 }

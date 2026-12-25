@@ -2,7 +2,7 @@
 // knows, which chord is worth learning next, and one that is looked for.
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
-import { listed, plural } from '../../app/format';
+import { plural } from '../../app/format';
 import { go, href } from '../../app/router';
 import { prefs, savePrefs } from '../../app/state';
 import { playChord } from '../../audio/engine';
@@ -15,13 +15,15 @@ import {
   type Plain,
 } from '../../engine/charts/able';
 import { chartOf, type Entry } from '../../engine/charts/book';
-import { prettyChord } from '../../engine/music/chords';
+
 import type { Found } from '../../engine/songs/pieces';
 import { PageTop } from '../../ui/PageTop';
 import { findHits, lookedThrough, type LookedThrough } from './book';
 import { ChordKeys, keysOf } from './ChordKeys';
 import { SKY, songHills } from './hills';
 import { toneOf } from './Landscape';
+import { OwnSongs } from './OwnSongs';
+import { called, EVERY, toLearn } from './words';
 
 /** The chords in the order in which a keyboard book has them, and then the rest. */
 const FIRST: readonly Plain[] = ['0', '5', '7', '9m', '2m', '4m', '2', '9', '4', '10'];
@@ -29,13 +31,10 @@ const OTHERS: readonly Plain[] = [
   ...Array.from({ length: 12 }, (_, root) => plainOf(root, false)),
   ...Array.from({ length: 12 }, (_, root) => plainOf(root, true)),
 ].filter((chord) => !FIRST.includes(chord));
-const EVERY: ReadonlySet<Plain> = new Set([...FIRST, ...OTHERS]);
 
 /** So many songs are listed before somebody asks for more. */
 const FEW = 12;
 const DECADES = [1950, 1960, 1970, 1980, 1990];
-
-const called = (chord: Plain) => prettyChord(nameOfPlain(chord));
 
 /** Its address may hold the words of a search. */
 export function HitsScreen({ args: [words = ''] }: { args: string[] }) {
@@ -58,6 +57,21 @@ export function HitsScreen({ args: [words = ''] }: { args: string[] }) {
         at a university wrote them down from the records. There is no tune in them: you play the
         chords and sing, or the record does the singing.
       </p>
+      <section class="card" data-testid="own-card">
+        <h2>Not among them?</h2>
+        <p>
+          The chords of nearly every other song are written down somewhere on the internet. Paste
+          them here, and the band plays that song too.
+        </p>
+        <OwnSongs />
+        <a
+          class="button"
+          href={href(words ? `sheet/new/${encodeURIComponent(words)}` : 'sheet')}
+          data-testid="paste-chords"
+        >
+          Paste the chords of a song
+        </a>
+      </section>
       {book === null && <p>Looking through the songs…</p>}
       {book === 'failed' && (
         <p class="note-box warn">
@@ -300,9 +314,7 @@ function Row({ entry, by, chords = [] }: Hit) {
       </svg>
       {chords.length > 0 && (
         <span class="small" data-testid={`lacks-${id}`}>
-          {chords.length <= 3
-            ? `${listed(chords.map((chord) => (EVERY.has(chord) ? called(chord) : 'a rarer chord')))} to learn first`
-            : `${chords.length} chords to learn first`}
+          {toLearn(chords)}
         </span>
       )}
     </li>

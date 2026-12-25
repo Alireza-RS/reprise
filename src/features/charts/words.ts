@@ -1,6 +1,7 @@
 // How the pages about charts put things.
 
-import { plural } from '../../app/format';
+import { listed, plural } from '../../app/format';
+import { nameOfPlain, plainOf, type Plain } from '../../engine/charts/able';
 import { beatOf, type ChartPart } from '../../engine/charts/chart';
 import type { Stay } from '../../engine/charts/journey';
 import { prettyChord } from '../../engine/music/chords';
@@ -72,3 +73,19 @@ export function barSpoken(bar: number, stays: readonly Stay[]): string {
   );
   return `Bar ${bar + 1}: ${says.join('; then ')}`;
 }
+
+/** What somebody would call a plain chord: "Am". */
+export const called = (chord: Plain): string => prettyChord(nameOfPlain(chord));
+
+/** The major and the minor chord on every note. */
+export const EVERY: ReadonlySet<Plain> = new Set(
+  [false, true].flatMap((isMinor) =>
+    Array.from({ length: 12 }, (_, root) => plainOf(root, isMinor)),
+  ),
+);
+
+/** "F and B♭ to learn first". */
+export const toLearn = (chords: readonly Plain[]): string =>
+  chords.length <= 3
+    ? `${listed(chords.map((chord) => (EVERY.has(chord) ? called(chord) : 'a rarer chord')))} to learn first`
+    : `${chords.length} chords to learn first`;

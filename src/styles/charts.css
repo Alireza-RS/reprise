@@ -38,11 +38,13 @@
 }
 .chart-overview button {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-content: stretch;
   place-items: stretch;
   flex: var(--long, 0) 1 calc(var(--long, 0) * 0.05rem);
   gap: 0.2rem;
-  min-width: max-content;
+  /* (As wide as its name, but never wider than the page: then its name has two rows.) */
+  min-width: fit-content;
   padding: 0.25rem 0.3rem 0.2rem;
   text-align: left;
   text-transform: none;
@@ -59,7 +61,6 @@
   gap: 0.35rem;
   font-size: var(--text-small);
   font-weight: 400;
-  white-space: nowrap;
 }
 .chart-overview svg {
   width: 0;
@@ -593,4 +594,100 @@
 }
 .able-pick {
   margin-top: 0.9rem;
+}
+
+/* ---- a sheet of one's own ---- */
+.sheet-text {
+  width: 100%;
+  min-height: 14rem;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  white-space: pre;
+}
+.sheet-strip {
+  display: block;
+  height: 2.2rem;
+}
+.sheet-chords {
+  gap: 0.4rem;
+  margin: 0.8rem 0 0.6rem;
+}
+.sheet-chords .chord {
+  text-transform: none;
+}
+.sheet-names,
+.sheet-about {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: 0.7rem 1rem;
+  margin: 0.9rem 0;
+}
+.sheet-names input,
+.sheet-about input,
+.sheet-about select {
+  width: 100%;
+  min-width: 0;
+}
+.line-change {
+  min-height: 0;
+  margin: 0.1rem 0 0;
+  padding: 0.15rem 0.5rem;
+  font-size: var(--text-small);
+}
+/* What is being changed is shown larger. */
+.chart-line:has(.line-editor) {
+  flex-basis: 100%;
+}
+.line-editor {
+  margin: 0.4rem 0.4rem 0.8rem 0;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.line-longs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(7rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+.line-longs select {
+  width: 100%;
+  min-width: 0;
+}
+.tap-lines {
+  display: grid;
+  margin: 0.8rem 0;
+}
+.tap-lines > * {
+  grid-area: 1 / 1;
+  align-self: end;
+  min-width: 0;
+  margin: 0;
+}
+.tap-lines > :not(.is) {
+  visibility: hidden;
+}
+.tap-lines .small {
+  margin: 0;
+}
+.tap-now {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.2rem 0 0.4rem;
+  overflow-wrap: anywhere;
+  font-size: clamp(1rem, 7cqi, 1.35rem);
+}
+.tap-now b {
+  white-space: pre-wrap;
+}
+.tap-button {
+  width: 100%;
+  min-height: 6rem;
+  margin: 0.4rem 0 0.9rem;
+  font-size: 1.3rem;
+  touch-action: manipulation;
+  /* In sight also where the lines above it do not fit on the screen. */
+  position: sticky;
+  bottom: 0.5rem;
 }

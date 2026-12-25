@@ -22,7 +22,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'hits',
         title: 'Play a hit',
-        text: 'The chords of 742 songs from the charts, a small band, and a light that runs along with the record.',
+        text: 'The chords of 742 songs from the charts, or of any song whose chords you paste, a small band, and a light that runs along with the record.',
       },
       {
         path: 'time',

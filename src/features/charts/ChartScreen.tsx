@@ -2,6 +2,7 @@
 // runs along with, and what can be learned from it.
 
 import { useComputed } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { clockText, listed, plural } from '../../app/format';
 import { href } from '../../app/router';
@@ -21,13 +22,25 @@ import { ChordKeys, keysOf } from './ChordKeys';
 import { Dock } from './Dock';
 import { hillsOf, SKY } from './hills';
 import { Landscape, placed, toneOf, type Placed } from './Landscape';
+import { isOwn, useSheet, type Kept } from './own';
+import { LineEditor, PutRight } from './PutRight';
 import { useRunner, type Round, type Runner } from './running';
 import { SongMap } from './SongMap';
 import { useWords, WordsPart } from './Words';
 import { chordText, JOBS, meterWords, partName } from './words';
 
 /** Its address: which song, so many half steps from the record, and "plain" for plain chords. */
-export function ChartScreen({ args: [id = '', by = '0', plain] }: { args: string[] }) {
+export function ChartScreen({ args }: { args: string[] }) {
+  return isOwn(args[0] ?? '') ? <OwnChart args={args} /> : <Hit args={args} />;
+}
+
+/** Half steps from the record, and whether only plain chords are wanted, as an address says it. */
+const beginsWith = (by: string | undefined, plain: string | undefined) => ({
+  by: ALL.includes(Number(by)) ? Number(by) : 0,
+  isPlain: plain === 'plain',
+});
+
+function Hit({ args: [id = '', by, plain] }: { args: string[] }) {
   const [chart, setChart] = useState<Chart | null | 'failed' | undefined>(undefined);
   useEffect(() => {
     let isWanted = true;
@@ -40,16 +53,8 @@ export function ChartScreen({ args: [id = '', by = '0', plain] }: { args: string
       isWanted = false;
     };
   }, [id]);
-  if (chart && chart !== 'failed') {
-    const moved = Number(by);
-    return (
-      <Opened
-        chart={chart}
-        begins={{ by: ALL.includes(moved) ? moved : 0, isPlain: plain === 'plain' }}
-        key={id}
-      />
-    );
-  }
+  if (chart && chart !== 'failed')
+    return <Opened chart={chart} begins={beginsWith(by, plain)} key={id} />;
   return (
     <main class="page" data-testid={chart === undefined ? 'loading' : 'chart'}>
       <PageTop
@@ -68,6 +73,27 @@ export function ChartScreen({ args: [id = '', by = '0', plain] }: { args: string
   );
 }
 
+/** A song from a chord sheet that the learner has pasted. */
+function OwnChart({ args: [id = '', by, plain] }: { args: string[] }) {
+  const kept = useSheet(id);
+  if (!kept)
+    return (
+      <main class="page" data-testid={kept === undefined ? 'loading' : 'chart'}>
+        <PageTop
+          title={kept === undefined ? '…' : 'Not here'}
+          label="Chords"
+          tone="slate"
+          above="hits"
+        />
+        {kept === null && <p>There is no such song among yours any more.</p>}
+      </main>
+    );
+  const { chart, capo } = kept.opened;
+  // With a capo the hands play the chords that stand in the text.
+  const begins = beginsWith(by ?? String(-capo), plain);
+  return <Opened chart={chart} begins={begins} kept={kept} key={`${id} ${capo}`} />;
+}
+
 const CALLED: Readonly<Record<Player, string>> = {
   drums: 'Drums',
   bass: 'Bass',
@@ -76,13 +102,21 @@ const CALLED: Readonly<Record<Player, string>> = {
 /** The band can go at half the speed of the record, or a quarter faster. */
 const [SLOWEST, FASTEST] = [50, 125];
 
-function Opened({ chart, begins }: { chart: Chart; begins: { by: number; isPlain: boolean } }) {
+function Opened(props: {
+  chart: Chart;
+  begins: { by: number; isPlain: boolean };
+  /** The sheet that the chart comes from, where it is one of the learner's own. */
+  kept?: Kept;
+}) {
+  const { chart, begins, kept } = props;
   const [by, setBy] = useState(begins.by);
   const [isPlain, setPlain] = useState(begins.isPlain);
   const [pace, setPace] = useState(100);
   const [resting, setResting] = useState<ReadonlySet<Player>>(new Set());
   const [round, setRound] = useState<Round | null>(null);
   const [from, setFrom] = useState(0);
+  /** Which line of a sheet is being put right. */
+  const [editing, setEditing] = useState<number | null>(null);
 
   const shown = useMemo(() => {
     const moved = chartMoved(chart, by);
@@ -108,6 +142,12 @@ function Opened({ chart, begins }: { chart: Chart; begins: { by: number; isPlain
     const isOutside = round && (bar < round.from || bar > round.to);
     play(isOutside ? round.from : bar, round, { eighth, isCounted: false });
   }, [changed]);
+  // Another length of a line is another song to whatever runs through it.
+  useEffect(() => {
+    runner.stop();
+    setRound(null);
+    setFrom(0);
+  }, [chart]);
 
   const onBar = (bar: number) => {
     if (runner.running.value === 'record') return runner.tap(bar);
@@ -121,9 +161,19 @@ function Opened({ chart, begins }: { chart: Chart; begins: { by: number; isPlain
     if (next) setFrom(next.from);
   };
 
+  const under = useMemo(
+    () => (kept ? underLines(kept, editing, setEditing) : undefined),
+    [kept, editing],
+  );
+
   return (
     <main class="page chart-page" data-testid="chart" data-id={chart.id} data-by={by}>
-      <PageTop title={chart.title} label={`${chart.by}, ${chart.year}`} tone="slate" above="hits" />
+      <PageTop
+        title={chart.title}
+        label={[chart.by, chart.year].filter(Boolean).join(', ') || 'Your own'}
+        tone="slate"
+        above="hits"
+      />
       <Facts chart={shown} tempo={tempo} chords={used.length} />
       <Overview chart={shown} bars={bars} runner={runner} onBar={onBar} />
       <section class="card" data-testid="chart-controls">
@@ -134,12 +184,16 @@ function Opened({ chart, begins }: { chart: Chart; begins: { by: number; isPlain
             onRecord={() => runner.tap(0)}
           />
         </div>
-        <KeyRow chart={chart} by={by} onBy={setBy} />
+        <KeyRow chart={chart} by={by} onBy={setBy} capoOfText={kept ? kept.opened.capo : null} />
         <div class="chart-settings">
           <label>
             <span>
               Speed: <strong>{Math.round((tempo * pace) / 100)}</strong> beats a minute
-              {pace === 100 ? ', as on the record' : ''}
+              {pace !== 100
+                ? ''
+                : kept && kept.opened.tempo === null
+                  ? ', which is only a guess'
+                  : ', as on the record'}
             </span>
             <RangeInput
               min={SLOWEST}
@@ -147,7 +201,7 @@ function Opened({ chart, begins }: { chart: Chart; begins: { by: number; isPlain
               step={5}
               value={pace}
               aria-label="Speed of the band"
-              aria-valuetext={`${pace} percent of the record's speed`}
+              aria-valuetext={`${pace} percent of the speed of the song`}
               data-testid="chart-pace"
               onInput={(event) => setPace(Number((event.target as HTMLInputElement).value))}
             />
@@ -182,6 +236,7 @@ function Opened({ chart, begins }: { chart: Chart; begins: { by: number; isPlain
           </label>
         </div>
       </section>
+      {kept && <PutRight kept={kept} />}
       <Chords
         chart={shown}
         used={used}
@@ -202,13 +257,31 @@ function Opened({ chart, begins }: { chart: Chart; begins: { by: number; isPlain
           onRound={onRound}
           onBar={onBar}
           sung={words.sung}
+          under={under}
         />
       </section>
-      <Source chart={chart} />
+      {kept ? <OwnSource kept={kept} /> : <Source chart={chart} />}
       <Dock chart={shown} bars={bars} runner={runner} onBar={onBar} sung={words.sung} />
     </main>
   );
 }
+
+/** Under each line of the learner's own sheet: how to change it. */
+const underLines =
+  (kept: Kept, editing: number | null, onEdit: (line: number | null) => void) =>
+  (line: number): ComponentChildren =>
+    editing === line ? (
+      <LineEditor kept={kept} i={line} onDone={() => onEdit(null)} />
+    ) : (
+      <button
+        type="button"
+        class="quiet line-change"
+        onClick={() => onEdit(line)}
+        data-testid={`change-line-${line}`}
+      >
+        Change
+      </button>
+    );
 
 // ---- what there is to know ------------------------------------------------------------
 
@@ -365,11 +438,23 @@ function PlayButtons(props: { runner: Runner; onPlay: () => void; onRecord: () =
 
 const ALL = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
 
-function KeyRow({ chart, by, onBy }: { chart: Chart; by: number; onBy: (by: number) => void }) {
+function KeyRow(props: {
+  chart: Chart;
+  by: number;
+  onBy: (by: number) => void;
+  /** At which fret the capo is in the learner's own chord sheet. Null for a hit. */
+  capoOfText: number | null;
+}) {
+  const { chart, by, onBy, capoOfText } = props;
   const easy = useMemo(() => easiestOnKeys(chart), [chart]);
   const capo = useMemo(() => capoFor(chart), [chart]);
   const name = (shift: number) => nameOfKey(keyMoved(chart.key, shift));
   const signed = (n: number) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
+  const says = (shift: number) => {
+    if (capoOfText === null) return shift === 0 ? ', as on the record' : '';
+    if (shift === -capoOfText) return ', as in your text';
+    return shift === 0 ? ', as it sounds with the capo' : '';
+  };
   return (
     <div class="chart-key">
       <label>
@@ -382,7 +467,7 @@ function KeyRow({ chart, by, onBy }: { chart: Chart; by: number; onBy: (by: numb
           {ALL.map((shift) => (
             <option value={shift}>
               {name(shift)}
-              {shift === 0 ? ', as on the record' : ''}
+              {says(shift)}
             </option>
           ))}
         </select>
@@ -404,8 +489,9 @@ function KeyRow({ chart, by, onBy }: { chart: Chart; by: number; onBy: (by: numb
       )}
       {by !== 0 && (
         <p class="small muted" data-testid="key-says">
-          You read and play {name(by)}. To sound like the record, set the transpose of your keyboard
-          to {signed(-by)}
+          You read and play {name(by)}. To sound{' '}
+          {capoOfText === null ? 'like the record' : `in ${name(0)}`}, set the transpose of your
+          keyboard to {signed(-by)}
           {by < 0 && by >= -7 ? `, or put a capo on the ${ORDINALS[-by - 1]} fret of a guitar` : ''}
           .
         </p>
@@ -487,6 +573,27 @@ function Chords(props: {
           , {plural(most.times, 'time')}. Tap it to see which other songs do the same.
         </p>
       )}
+    </section>
+  );
+}
+
+function OwnSource({ kept: { own } }: { kept: Kept }) {
+  return (
+    <section class="card" data-testid="chart-source">
+      <h2>Where this comes from</h2>
+      <p>
+        From a text that you put in on{' '}
+        {new Date(`${own.added}T12:00:00`).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })}
+        . It is kept in your own record, and nowhere else.
+        {own.timesFrom === 'LRCLIB' &&
+          ' At which second each line is sung was looked up at LRCLIB.'}
+        {own.timesFrom === 'taps' && ' At which second each line is sung you tapped yourself.'} How
+        long its chords last the app worked out, where the text or you did not say it.
+      </p>
     </section>
   );
 }

@@ -225,8 +225,8 @@ function AboutScreen() {
             <strong>Music in copyright.</strong> The app carries only tunes written for it or old
             enough to be free to share. Of the hits it has the chords and the order of the parts,
             and neither tune nor words. Words are fetched from a library on the web when you ask for
-            them, and are not kept. Your own songs, such as pieces from a book you own, are added on
-            your device and stay there.
+            them, and are not kept. Your own songs, such as pieces from a book you own or chords
+            that you found and pasted, are added on your device and stay there.
           </li>
           <li>
             <strong>Results you have not made yet.</strong> A screen that needs your verdicts, your

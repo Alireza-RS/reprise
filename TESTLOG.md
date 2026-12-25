@@ -2303,3 +2303,106 @@ that goes round and round, and did not look at which of two chords in a bar is l
 
 LRCLIB's real answers inside the app (from GitHub's machine it answers, and lets a web page read
 it), a real record followed by a real finger, and whether the band sounds good to a person.
+
+## The chords of any other song: a page of chords is pasted (25 December 2026)
+
+The book of hits ends in 1991, and whatever is not in it stands on some site as words with
+chords over them. Such a page says which chords, in which order, and over which word each one
+stands. It does not say how long any of them lasts. That is what the band needs, and it is what
+this version works out: from when each line is sung, from the taps of somebody who hears the
+record, or from the words alone.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check, also for names that nothing uses | clean |
+| Unit tests | all 1,810 pass, in each of four time zones |
+| Browser tests of the web page | all 317 pass; one of them, which hears a whole pretend side of a record in real time, only when it ran a second time by itself, because other work had taken the machine |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 54 pass in each |
+
+**What was measured**
+
+No page of chords from any site is in this repository, or was read for it. So the pages were made
+from what is known: 644 of the 742 hits, whose chords and seconds the book has, were written out
+the way people write them, with made-up words, with chords that stand a little beside their
+place, and with parts that are only named the second time. Then the app had to find out again
+what had been left out.
+
+- *Reading.* All 742 hits, written in three ways, come back chord by chord. A page opens in at
+  most 70 ms, the longest song of the book included.
+- *When each line is sung.* Of 18,807 sung lines 18,244 are found in the timed words of the same
+  song (97 of 100), although these were broken into other lines and heard a little differently. For
+  80 of 100 lines the second is right to within half a second.
+- *The speed* that follows from it is right for 79 of 100 songs, twice as fast for 12, half as fast
+  for 4. For these there is a button each.
+- *How long everything lasts,* of 100 each:
+
+  | What is known | Sung lines with the right number of bars | Played lines | Chords that begin on the right beat | within one beat of it | that last as long as they should |
+  | --- | --- | --- | --- | --- | --- |
+  | when each line is sung, and how long a bar is | 94 | 72 | 78 | 83 | 74 |
+  | when each line is sung | 78 | 66 | 69 | 74 | 63 |
+  | nothing but the page itself | 57 | 69 | 60 | 63 | 50 |
+
+- *The key* is right for 592 of the 674 hits that stay in one (88 of 100), and among the three
+  that are offered for 657. Where the app is sure, it is right for 476 of 492.
+- *Words of another song.* The words of 452 songs that are free by now were compared with each
+  other, on this machine only. Two different songs share 14 of 100 words, and 65 of 100 lines
+  have a word in common, because every song has "the" and "you". So what counts is words in rows of
+  three. By that rule 24 of 29,120 pairs would be taken for one song, all of them very short. The
+  right song is still known when every fourth word was heard differently.
+- *Pages that were spoiled.* 3,000 files with something broken in them: none of them stops the app.
+
+**What the new tests do**
+
+1. *Reading* (`tests/sheets.test.ts`). The ways in which people write such pages, each with a
+   made-up example, and the 742 hits there and back.
+2. *Working out* (`tests/own-sheets.test.ts`). Small cases whose answers were worked out by hand,
+   and then the figures above, exactly: whatever changes one of the rules changes them.
+3. *The pages* (`e2e/sheet.spec.ts`). A page is pasted, and then the test hears whether the band
+   plays its chords. A song is tapped along with. A wrong line is put right, and with it all that
+   are like it. LRCLIB does not have the song, or has another one, or does not answer.
+4. *Inside Obsidian* (`e2e-obsidian/sheet.spec.ts`). The song is a file in the vault, and is still
+   there after a restart.
+
+**Faults put in on purpose**
+
+Small ones by a die, in two rounds with new tests in between, in the parts that read and
+calculate: of the first 60 in the reader the tests noticed 38, of the next 60 there 33, of 45 in
+the search for the key 35, of 59 in the lengths and the matching of words 35. Every one that
+slipped through was looked at. Where it changed an answer there is a test for it now. What is
+left changes none, such as a list that is one longer than it has to be, or a number of three
+digits where only two make sense.
+
+43 thought-up ones in the pages: 34 were noticed. For the others the tests were made sharper, and
+in doing so they found a real fault, that of the button for tapping below.
+
+**Faults found on the way**
+
+- *The words of another song were taken for the right ones.* See above: the first rule asked for
+  shared words, and nearly all songs share some.
+- *Two changes shortly after each other lost the first one.* Each had begun with what stood on the
+  page. Now they wait for each other.
+- *One step back after making a song* led into the empty page for pasting.
+- *A pasted page was lost* when somebody looked at another page before making a song of it.
+- *The button for tapping* moved by up to 136 pixels from line to line, away from the finger, and
+  with large letters on a small phone it was below the edge of the screen. Now a thumb that stays
+  where it is taps the whole song.
+- *A long name of a part* ran off the screen of a phone.
+- *A damaged file* in the vault could have stopped the pages. Now what is broken in it is left out.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* The text as it was pasted, and
+   beside it only what somebody has put right, as one document for each song, in the folder of the
+   record like everything else. The words looked up at LRCLIB are not kept, only the seconds at which the
+   lines of the learner's own text are sung.
+2. *How does the learner's own material get in, and get corrected?* This is that. The text can be
+   changed at any time, and the speed, the beat, the key, the capo and the length of each chord.
+3. *Does every colour come from the list, and does every state have a sign other than colour?* Yes,
+   checked in all seven looks. Speed and key say in words whether they are known or guessed.
+
+**Not proven here**
+
+Real pages from real sites, LRCLIB's real answers inside the app, and a real person tapping along
+with a real record.

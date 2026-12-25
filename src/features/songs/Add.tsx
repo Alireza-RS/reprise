@@ -13,13 +13,14 @@ import { readSongFile, SONG_FILES } from '../../engine/files/read';
 import { writeSheet } from '../../engine/score/abc';
 import type { Sheet } from '../../engine/score/sheet';
 import { saysOf } from '../../engine/songs/demands';
-import { vinylKey, type Song } from '../../engine/songs/library';
+import { vinylKey } from '../../engine/songs/library';
 import { pageOf, readyToAdd, tasteOf, usualPick } from '../../engine/songs/offer';
 import { find, searched, type Found, type Piece } from '../../engine/songs/pieces';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
 import { findHits } from '../charts/book';
 import { HitList } from '../charts/HitsScreen';
+import { useSheets } from '../charts/own';
 import type { Entry } from '../../engine/charts/book';
 import {
   chordSites,
@@ -481,6 +482,13 @@ function Elsewhere({ words }: { words: string }) {
             Look at {site}
           </a>
         ))}
+        <a
+          class="button"
+          href={href(`sheet/new/${encodeURIComponent(words)}`)}
+          data-testid="paste-found"
+        >
+          Paste what you found
+        </a>
       </div>
       {asked.is === 'asking' && <p class="muted">Asking IMSLP for printed pages …</p>}
       {(items.length > 0 || asked.is === 'refused') && (
@@ -522,16 +530,33 @@ function Mine({ words }: { words: string }) {
     () => songs.value.map((song) => searched({ ...song, by: '' }, song.source, 0)),
     [songs.value],
   );
-  const { items, isWhole } = find<Song & { by: string }>(all, words);
-  if (!isWhole || items.length === 0) return null;
+  const sheets = useSheets();
+  const charts = useMemo(
+    () =>
+      (sheets ?? []).map(({ id, own }) => searched({ id, title: own.title, by: own.by }, '', 0)),
+    [sheets],
+  );
+  /** The first few in which all of the words are. */
+  const whole = <T,>(found: Found<T>) => (found.isWhole ? found.items.slice(0, 4) : []);
+  const tunes = whole(find(all, words));
+  const chords = whole(find(charts, words));
+  if (tunes.length + chords.length === 0) return null;
   return (
     <section data-testid="mine">
       <h2>In your songs already</h2>
       <ul class="printed">
-        {items.slice(0, 4).map((song) => (
+        {tunes.map((song) => (
           <li>
             <a href={href(`song/${song.id}`)}>{song.title}</a>{' '}
             <span class="small muted">{song.source}</span>
+          </li>
+        ))}
+        {chords.map(({ id, title, by }) => (
+          <li>
+            <a href={href(`chart/${id}`)}>{title}</a>{' '}
+            <span class="small muted">
+              {[by, 'its chords, as you pasted them'].filter(Boolean).join(', ')}
+            </span>
           </li>
         ))}
       </ul>

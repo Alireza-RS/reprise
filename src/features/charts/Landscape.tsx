@@ -3,6 +3,7 @@
 // stands as high as its notes have to go to get there.
 
 import { useComputed } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { useMemo, useRef } from 'preact/hooks';
 import { plural } from '../../app/format';
 import type { BarSpan, Chart, ChartLine, ChartPart } from '../../engine/charts/chart';
@@ -93,19 +94,21 @@ export function Landscape(props: {
   onBar: (bar: number) => void;
   /** The words that are sung in the line that begins with this bar. */
   sung: (bar: number) => readonly string[];
+  /** What else stands under a line, by its number in the song. Another function only when that is something else. */
+  under?: ((line: number) => ComponentChildren) | undefined;
 }) {
-  const { chart, bars, runner, round, sung } = props;
+  const { chart, bars, runner, round, sung, under } = props;
   const usual = barLong(chart.meter);
   const latest = useRef(props);
   latest.current = props;
   /** Each line with its bars, and how many of them fit into a row. */
   const parts = useMemo(() => {
-    let from = 0;
+    let [from, count] = [0, 0];
     return chart.parts.map((part) => {
       const lines = part.lines.map((line) => {
         const its = bars.slice(from, from + line.bars.length);
         from += line.bars.length;
-        return { line, its, level: crowded(its.map(({ stays }) => stays)) };
+        return { line, number: count++, its, level: crowded(its.map(({ stays }) => stays)) };
       });
       // Its bars are all equally wide, as most of them need it. Only a line with still more chords gets more.
       const levels = lines.flatMap(({ its, level }) => its.map(() => level)).sort();
@@ -144,7 +147,7 @@ export function Landscape(props: {
               </button>
             </header>
             <div class="chart-lines">
-              {lines.map(({ line, its, rows }) => {
+              {lines.map(({ line, number, its, rows }) => {
                 const wide = its.reduce((sum, { bar }) => sum + bar.long / usual, 0);
                 const who = leading(line);
                 const isNew = who !== front;
@@ -165,6 +168,7 @@ export function Landscape(props: {
                       ))}
                     </div>
                     <Sung lines={sung(its[0]!.index)} />
+                    {under?.(number)}
                   </div>
                 );
               })}
@@ -174,7 +178,7 @@ export function Landscape(props: {
       })}
     </div>
   );
-  return useMemo(drawn, [parts, runner, round, sung]);
+  return useMemo(drawn, [parts, runner, round, sung, under]);
 }
 
 const Sung = ({ lines }: { lines: readonly string[] }) =>

@@ -17,6 +17,8 @@ export interface HasWords {
   /** By how many seconds the words are moved on this record. */
   late: number;
   isHidden: boolean;
+  /** The chart brings its words along. */
+  isOwn: boolean;
   ask: () => void;
   choose: (id: string) => void;
   move: (by: number) => void;
@@ -27,11 +29,16 @@ export interface HasWords {
 
 /** The lines of a chart as stretches of the record, by the bar each of them begins with. */
 function stretchesOf(chart: Chart, bars: readonly Placed[]) {
-  const out: { bar: number; stretch: Stretch | undefined; isSung: boolean }[] = [];
+  const out: {
+    bar: number;
+    stretch: Stretch | undefined;
+    isSung: boolean;
+    words: string | undefined;
+  }[] = [];
   let bar = 0;
   for (const { lines } of chart.parts)
-    for (const { bars: its, at, leads } of lines) {
-      out.push({ bar: bars[bar]!.index, stretch: at, isSung: leads.includes('voice') });
+    for (const { bars: its, at, leads, words } of lines) {
+      out.push({ bar: bars[bar]!.index, stretch: at, isSung: leads.includes('voice'), words });
       bar += its.length;
     }
   return out;
@@ -44,6 +51,7 @@ export function useWords(chart: Chart, bars: readonly Placed[]): HasWords {
   const [isHidden, setHidden] = useState(false);
 
   const lines = useMemo(() => stretchesOf(chart, bars), [chart, bars]);
+  const isOwn = lines.some(({ words }) => words !== undefined);
 
   const take = (found: FoundWords) => {
     setChosen(found);
@@ -62,7 +70,14 @@ export function useWords(chart: Chart, bars: readonly Placed[]): HasWords {
     );
   };
   const sung = useMemo(() => {
-    if (!chosen || isHidden) return () => [];
+    if (isHidden) return () => [];
+    if (isOwn) {
+      const byBar = new Map(
+        lines.map(({ bar, words }) => [bar, words === undefined ? [] : [words]]),
+      );
+      return (bar: number) => byBar.get(bar) ?? [];
+    }
+    if (!chosen) return () => [];
     const words = wordsIn(
       lines.map(({ stretch }) => stretch),
       chosen.lines,
@@ -76,6 +91,7 @@ export function useWords(chart: Chart, bars: readonly Placed[]): HasWords {
     chosen,
     late,
     isHidden,
+    isOwn,
     ask,
     choose: (id) => {
       const next = Array.isArray(state)
@@ -94,6 +110,22 @@ const atGenius = ({ title, by }: Chart) =>
 
 export function WordsPart({ chart, words }: { chart: Chart; words: HasWords }) {
   const { state, chosen, late } = words;
+  const hide = (
+    <button
+      type="button"
+      aria-pressed={words.isHidden}
+      onClick={() => words.hide(!words.isHidden)}
+      data-testid="words-hide"
+    >
+      {words.isHidden ? 'Show the words' : 'Hide the words and sing from memory'}
+    </button>
+  );
+  if (words.isOwn)
+    return (
+      <div class="chart-words" data-testid="chart-words">
+        {hide}
+      </div>
+    );
   const elsewhere = (
     <a href={atGenius(chart)} target="_blank" rel="noopener noreferrer" data-testid="at-genius">
       Look for them at Genius
@@ -150,14 +182,7 @@ export function WordsPart({ chart, words }: { chart: Chart; words: HasWords }) {
                 <button type="button" onClick={() => words.move(0.5)} data-testid="words-later">
                   Words later
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={words.isHidden}
-                  onClick={() => words.hide(!words.isHidden)}
-                  data-testid="words-hide"
-                >
-                  {words.isHidden ? 'Show them' : 'Hide them and sing from memory'}
-                </button>
+                {hide}
               </>
             )}
             {state.length > 1 && (

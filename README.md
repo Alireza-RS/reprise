@@ -15,8 +15,9 @@ note to the whole of it: reading, playing, keeping time, singing, and finding ou
 what is missing when something keeps going wrong. Since version 1.1 it also
 listens to your records with you, and shows what the ones you like have in
 common, and since version 1.2 it trains your ear. Version 1.3 brought the rap
-flow lab, version 1.4 the chord patterns, and version 1.5 the chords of 742 hits
-with a small band to play them with. The next parts are being built, and are
+flow lab, version 1.4 the chord patterns, and version 1.5 the chords of 742 hits,
+and of any song whose chords you paste, with a small band to play them with. The
+next parts are being built, and are
 marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what has
 been tested, and how.
 
@@ -265,8 +266,10 @@ to [The Session](https://thesession.org), where folk tunes are, and to
 [IMSLP](https://imslp.org), which has pictures of printed pages. Tunes from The
 Session are under the Open Database License and carry a link to their page there.
 Nothing else is sent: not what you play, not your record, and no name. (LRCLIB gets the
-name of a hit and of who sang it, and only when somebody presses "Fetch the words".
-Hooktheory is asked only by whoever signs in there. See "Chord patterns".)
+name of a song and of who sang it, and only when somebody presses "Fetch the words" or
+"Look up when each line is sung". Hooktheory is asked only by whoever signs in there. See
+"Chord patterns".) Sites with chord sheets are not read by the app at all: it only opens
+their own search for you.
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. The plugin asks
@@ -631,6 +634,35 @@ Recognition and Music Analysis", ISMIR 2011. `scripts/charts.ts` makes the book 
 is in `src/engine/charts/`, `src/engine/lyrics/`, `src/audio/band.ts` and
 `src/features/charts/`.
 
+## The chords of any other song
+
+The hits end in 1991, and nobody gives away the chords of everything. But of nearly every
+song somebody has written them over the words, on some page on the internet. Copy such a
+page and paste it ("Songs", "Paste the chords of a song"). The app makes a song of it, with
+the same landscape, the same band and any key.
+
+- **It reads what people write:** chords over the words or in brackets between them, bar
+  lines, "x2", the names of the parts, the capo and the speed. Tablature is left out. While
+  you paste, the page says what it understood, and lists what looks like a chord and is none.
+- **How long a chord lasts** such a page does not say. That can be worked out from the
+  singing. LRCLIB knows of many songs at which second each line begins. The app looks for the
+  length of a bar with which the lines come out as two, four or eight bars, and places each
+  chord by the word it stands over. Where LRCLIB does not have the song, you tap along with
+  the record, once for every line.
+- **What is wrong you put right:** twice or half as fast with one button, one line and all
+  that are like it with another. When you change the text, what you put right stays with its
+  lines.
+- **How good it is** was measured on 644 sheets that were made from the hits, with invented
+  words, because of these the right answer is known. The bar had the right length in 79 of
+  100 songs, and half or twice the right one in 16 more. With the right one, 94 of 100 sung
+  lines have the right number of bars, and 78 of 100 chords begin on the right beat, 83 no
+  more than one beat beside it. How well it does with pages that real people have written
+  nobody knows yet.
+
+What you paste is kept in your record and goes nowhere else. The code is in
+`src/engine/charts/` (`sheet.ts` reads the page, `lengths.ts` finds the bars, `own.ts` puts
+it all together) and `src/engine/lyrics/align.ts`.
+
 ## The first page
 
 One card for each part of the app that has something to say today. The large
@@ -735,4 +767,4 @@ whoever uses the app. They are loaded from files on the user's own device and
 are never committed here. The app itself ships only music that is in the
 public domain or was written for it, and of the free libraries only a list of
 what they have. Of the hits it has the chords, given away by the people who wrote
-them down, and neither the tunes nor the words.
+them down, and neither the tunes nor the words. Chord sheets come from you alone.
