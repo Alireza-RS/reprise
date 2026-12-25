@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { APP_NAME } from '../app/brand';
-import { dayPhrase, plural } from '../app/format';
+import { dayPhrase, plural, timePhrase } from '../app/format';
 import { HOST } from '../app/host';
 import { href } from '../app/router';
 import {
@@ -34,10 +34,6 @@ const BACKUP_STALE_MS = 7 * 86_400_000;
 interface Message {
   ok: boolean;
   text: string;
-}
-
-function timePhrase(ms: number): string {
-  return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
 
 /** The actions both places share, each reporting what happened in words. */

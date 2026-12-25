@@ -163,6 +163,8 @@ export interface Prefs {
   timing: Record<string, TimingCal>;
   /** Until when sessions on this device ask for no singing, because somebody could not sing where they were (the app's clock, in ms). */
   quietUntil: number;
+  /** The same for what can only be done with sound, because somebody could not hear the app where they were. */
+  soundlessUntil: number;
   /** Show the taste lab's findings although songs are still waiting for a verdict. */
   seeTaste: boolean;
 }
@@ -232,11 +234,13 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   voice: null,
   timing: {},
   quietUntil: 0,
+  soundlessUntil: 0,
   seeTaste: false,
 };
 
 /** What is remembered beside the settings: found out by the app, or chosen on another screen. */
-type Beside = 'micOk' | 'songId' | 'voice' | 'timing' | 'quietUntil' | 'seeTaste';
+type Beside =
+  'micOk' | 'songId' | 'voice' | 'timing' | 'quietUntil' | 'soundlessUntil' | 'seeTaste';
 
 /** Everything that is on the settings page. */
 export type SettingKey = Exclude<keyof Prefs, Beside>;
@@ -254,6 +258,7 @@ const DEVICE_KEYS = [
   'micOk',
   'timing',
   'quietUntil',
+  'soundlessUntil',
   'clickVolume',
   'micTaps',
   'areasOff',

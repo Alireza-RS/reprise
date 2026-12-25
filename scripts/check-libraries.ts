@@ -120,10 +120,13 @@ export function questions(catalogue: string, day: number): Question[] {
 }
 
 export const line = (it: Result) =>
-  `${it.who}: ${it.status ?? 'no answer'}, ${it.what}, in ${it.seconds.toFixed(1)} s. ` +
-  (it.status === 200
-    ? `A web page ${it.isForPages ? 'may' : 'may NOT'} read it.`
-    : 'The app tells the learner that it did not come.');
+  [
+    `${it.who}: ${it.status ?? 'no answer'}, ${it.what}, in ${it.seconds.toFixed(1)} s.`,
+    it.status !== 200 && 'The app tells the learner that it did not come.',
+    it.status !== null && `A web page ${it.isForPages ? 'may' : 'may NOT'} read it.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const catalogue = readFileSync(new URL('../src/content/catalogue.txt', import.meta.url), 'utf8');

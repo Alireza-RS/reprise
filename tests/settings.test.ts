@@ -50,7 +50,15 @@ const withThese = (some: Partial<Prefs>): Prefs => ({ ...DEFAULT_PREFS, ...some 
 
 describe('the list of settings', () => {
   it('has a row for everything that can be chosen, and only one', () => {
-    const beside = ['micOk', 'songId', 'voice', 'timing', 'quietUntil', 'seeTaste'];
+    const beside = [
+      'micOk',
+      'songId',
+      'voice',
+      'timing',
+      'quietUntil',
+      'soundlessUntil',
+      'seeTaste',
+    ];
     const onPage = SETTINGS.map((s) => s.key);
     expect(new Set(onPage).size).toBe(onPage.length);
     expect([...onPage, ...beside].sort()).toEqual(Object.keys(DEFAULT_PREFS).sort());
@@ -221,6 +229,7 @@ describe('settings as they are stored', () => {
       'areasOff',
       'micOk',
       'quietUntil',
+      'soundlessUntil',
       'singWith',
     ])
       expect([key, isDeviceKey(key)]).toEqual([key, true]);

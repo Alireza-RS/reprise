@@ -11,6 +11,7 @@ import './styles/board.css';
 import './styles/songs.css';
 import './styles/voice.css';
 import './styles/taste.css';
+import './styles/ear.css';
 import './styles/skills.css';
 
 document.title = APP_NAME;

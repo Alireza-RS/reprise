@@ -8,6 +8,7 @@
 import { LESSONS, lessonById } from '../../content/lessons';
 import { nextPart, type LessonPart } from '../../content/lessons/parts';
 import { RHYTHM_SETS } from '../../content/rhythms';
+import { throughByLuck } from '../ear/round';
 import { noteName, spelledToMidi } from '../music/notes';
 import { chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
 import type { ScoreNote } from '../score/score';
@@ -92,7 +93,11 @@ export const VOICE_SKILLS: readonly FixedSkill[] = [
   },
 ];
 
-const EAR_SKILLS: FixedSkill[] = [
+/**
+ * What the ear learns. The number of answers is that of one question; a round
+ * has several of them (see engine/ear/round).
+ */
+export const EAR_SKILLS: readonly FixedSkill[] = [
   {
     id: 'ear.higher',
     title: 'Hear which of two notes is higher',
@@ -101,7 +106,7 @@ const EAR_SKILLS: FixedSkill[] = [
     params: { game: 'higher' },
     why: 'sound',
     options: 2,
-    seconds: 8,
+    seconds: 30,
     needs: 'none',
   },
   {
@@ -113,7 +118,7 @@ const EAR_SKILLS: FixedSkill[] = [
     prereqs: ['ear.higher'],
     why: 'interval',
     options: 2,
-    seconds: 8,
+    seconds: 30,
     needs: 'none',
   },
   {
@@ -125,7 +130,7 @@ const EAR_SKILLS: FixedSkill[] = [
     prereqs: ['ear.step-jump'],
     why: 'interval',
     options: 4,
-    seconds: 10,
+    seconds: 35,
     needs: 'none',
   },
   {
@@ -137,7 +142,7 @@ const EAR_SKILLS: FixedSkill[] = [
     prereqs: ['ear.interval.1'],
     why: 'interval',
     options: 7,
-    seconds: 10,
+    seconds: 40,
     needs: 'none',
   },
   {
@@ -149,7 +154,7 @@ const EAR_SKILLS: FixedSkill[] = [
     prereqs: ['ear.interval.2'],
     why: 'interval',
     options: 12,
-    seconds: 10,
+    seconds: 40,
     needs: 'none',
   },
   {
@@ -160,7 +165,7 @@ const EAR_SKILLS: FixedSkill[] = [
     params: { game: 'mode' },
     why: 'mode',
     options: 2,
-    seconds: 8,
+    seconds: 35,
     needs: 'none',
   },
   {
@@ -171,7 +176,53 @@ const EAR_SKILLS: FixedSkill[] = [
     params: { game: 'meter' },
     why: 'meter',
     options: 2,
-    seconds: 12,
+    seconds: 45,
+    needs: 'none',
+  },
+  {
+    id: 'ear.pace',
+    title: 'Tell whether a beat is slower or faster than 100',
+    short: '100?',
+    drill: 'ear-choice',
+    params: { game: 'pace' },
+    prereqs: ['ear.tempo'],
+    why: 'beat',
+    options: 2,
+    seconds: 45,
+    needs: 'none',
+  },
+  {
+    id: 'ear.swing',
+    title: 'Hear swung notes from straight ones',
+    short: 'Swing',
+    drill: 'ear-choice',
+    params: { game: 'swing' },
+    prereqs: ['ear.tempo'],
+    why: 'swing',
+    options: 2,
+    seconds: 45,
+    needs: 'none',
+  },
+  {
+    id: 'ear.bright',
+    title: 'Hear which of two sounds is brighter',
+    short: 'Bright',
+    drill: 'ear-choice',
+    params: { game: 'bright' },
+    why: 'brightness',
+    options: 2,
+    seconds: 30,
+    needs: 'none',
+  },
+  {
+    id: 'ear.busy',
+    title: 'Hear in which of two stretches more is going on',
+    short: 'Busy',
+    drill: 'ear-choice',
+    params: { game: 'busy' },
+    why: 'onset',
+    options: 2,
+    seconds: 45,
     needs: 'none',
   },
   {
@@ -180,7 +231,7 @@ const EAR_SKILLS: FixedSkill[] = [
     short: 'Tempo',
     drill: 'ear-tempo',
     why: 'beat',
-    seconds: 15,
+    seconds: 45,
     needs: 'tap',
   },
   {
@@ -190,7 +241,7 @@ const EAR_SKILLS: FixedSkill[] = [
     drill: 'ear-tonic',
     prereqs: ['ear.higher'],
     why: 'key',
-    seconds: 15,
+    seconds: 45,
     needs: 'note',
   },
 ];
@@ -678,7 +729,8 @@ export class Catalog {
         ].includes(def.drill)
       : false;
     return {
-      guess: options > 1 ? 1 / options : 0.05,
+      guess:
+        def?.drill === 'ear-choice' ? throughByLuck(options) : options > 1 ? 1 / options : 0.05,
       slip: long ? 0.15 : 0.1,
       learn: 0.1,
     };

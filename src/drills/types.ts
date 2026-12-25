@@ -16,6 +16,10 @@ export interface DrillResult extends PassageDetail {
   level?: number;
   /** Which question was asked, for a lesson that has several. */
   item?: number;
+  /** Tried at a level beyond what the skill asks for. */
+  beyond?: boolean;
+  /** What was taken for what in a round of questions: the right answer, then the one given. */
+  mixed?: readonly (readonly [string, string])[];
   /** How far a lesson was read, in steps: from how many to how many, of how many. */
   read?: { from: number; to: number; of: number };
   /** Nothing was asked, so there is nothing to log as a try: part of a lesson, read. */

@@ -15,6 +15,11 @@ export function dayPhrase(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 }
 
+/** A time of day, as it is written where the learner lives: "14:05". */
+export function timePhrase(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
 export function minutesPhrase(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60));
   return `${minutes} minute${minutes === 1 ? '' : 's'}`;
@@ -22,6 +27,12 @@ export function minutesPhrase(seconds: number): string {
 
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "one", "one and two", "one, two and three". */
+export function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? '';
+  return names.length < 2 ? last : `${names.slice(0, -1).join(', ')} and ${last}`;
 }
 
 /**

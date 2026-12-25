@@ -1762,3 +1762,122 @@ in once more are noticed now. Writing them brought two of the faults above to li
   the real site. Whether it lets a web page read its answer is asked with every build.
 - Whether anybody's taste lies in these six things at all. The page says so when it finds
   nothing.
+
+
+## Ear games (25 December 2026)
+
+Eleven kinds of question for the ear: which note is higher, a step or a jump, how far
+apart two notes are, major or minor, where a tune is at home, three or four in a bar, the
+beat of music nobody has heard before, slower or faster than 100, straight or swung, which
+sound is brighter, and where more is going on. Every sound is made on the spot, so the app
+knows the right answer and does not have to measure it. The same questions can be asked
+about one's own records. Nobody knows the answer there, so the app sets beside it what it
+measured and marks nothing.
+
+What the plan asks for here: generated sound, "which the app can mark with certainty", and
+one's own record, "where the app compares the answer with its own measurement and says how
+sure it is".
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check | clean |
+| Unit tests | all 1,438 pass, in each of four time zones |
+| Browser tests of the web page | all 242 pass |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 46 pass in each |
+
+**What the new tests do**
+
+1. *Whether a question can be answered at all* (`tests/ear-games.test.ts`). Sixty questions
+   for every answer at every level of every game. The test never reads the answer from the
+   game: it works it out from the notes, the way an ear would, and the two have to agree.
+   So the higher note is the one with more vibrations, a jump leaves out a note of the
+   scale, the beats of a waltz come back every third time, and the busier stretch has more
+   beginnings. Nothing may be too loud, too low, too high or too long.
+2. *Whether a round means anything.* Four thousand rounds played by somebody who guesses:
+   between two answers they get through one in nine, as the sum says it should be. No answer
+   comes four times running, and none comes more often than the others.
+3. *Tunes that stop before their end.* Four hundred of them. The key finder of the Listening
+   lab hears no more than their notes and names the key they were made in. (A tune for which
+   it does not is thrown away when it is made, so this holds for every one that is played.)
+   Each one stops on a note that lies next to home.
+4. *In the browser* (`e2e/ear.spec.ts`). The test puts an ear between the page and the
+   sound machine of the browser, hears every note, and plays from that alone. It wins every
+   game, misses a question on purpose, and hears that what settles the miss is what it says
+   it is. It taps along at the right speed, half of it, twice of it and a wrong one, goes on
+   by itself when the music stops, claps, sings the home note into a pretend room, finds it
+   through a pretend cable, answers with the keys only, holds a key down, answers too early,
+   and leaves in the middle.
+5. *One's own records* (`tests/ear-own.test.ts`, `e2e/ear.spec.ts`). A shelf of twelve
+   measured songs. What is asked, what stands beside the answer, how sure the app says it
+   is, and that none of it counts as a skill that was won or lost.
+6. *In a session.* A lost round comes back before the end. The session asks for no more than
+   music does. Where nobody can listen, the ear games are left out for two hours, and
+   nothing is held against anybody.
+7. *Sessions where something is switched off* (`tests/areas.test.ts`, `e2e/phone.spec.ts`).
+   There are 126 ways of switching kinds of practice off that leave something to practise.
+   Each of them has a first session. In 35 of them a made-up learner practises for three
+   weeks, and a day is empty only where everything is known and rested.
+8. *Inside Obsidian* (`e2e-obsidian/ear.spec.ts`). A round by mouse, one by keys, and the
+   level is still there after Obsidian has been closed and opened again.
+
+**Faults found on the way**
+
+- *"Calm or busy" had questions that nobody could answer.* A stretch with few notes could
+  have a silence in it that was longer than the pause between the two stretches, so an ear
+  could not tell where the second one began. The browser test found it, because it had only
+  its ears. The pause is now always clearly the longest silence.
+- *"Three to two" was not three to two.* The second level of "Straight or swung" was said to
+  be swung three to two and was 1.6 to 1. It is what it says now.
+- *Claps could not count while music plays.* The app does not listen for claps while it
+  makes a sound itself, since it could take its own notes for them. So whoever had asked for
+  claps to count would have clapped along and been told that nobody had tapped. The page now
+  says that claps do not count there, and at the level where the music stops they do.
+- *Without songs or without keys, sessions ran empty after a few days.* Everything new
+  waited for the first song to be learned: the ear games, further rhythms, and the notes of
+  the next song. On a phone, where songs and keys may well be switched off, that day never
+  came. The settings promise that a session can be made of whatever is left on, so it can
+  now. The fault is older than the ear games. It came to light because a browser test about
+  switching things off no longer fitted.
+- *"Nothing is due" where something was only left out.* Whoever had said that they could not
+  listen just then was told that everything was done. The page now says what is left out and
+  until when, and has a button to bring it back.
+- *Two notes of a tune at once.* At one level of "Tap the beat" a note that came early could
+  fall on another one. The tune is a single voice now.
+- *One's own songs were listed by their place on the shelf,* not with the one heard last
+  first, as they were meant to be.
+- *Twelve answers did not fit on a small phone.* They stand closer together now.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* A round is a try like any
+   other, with its level, in the practice record. An answer about one's own record is an
+   entry of its own in the same record. The kept openings stay on the one device. What the
+   record shows about each game is worked out from the record each time.
+2. *How does the learner's own material get in, and get corrected?* Through the Listening
+   lab. A song that is heard again is asked about by its latest measurement, and the speed
+   is always the learner's own taps.
+3. *Does every colour come from the list, and does every state have a sign other than
+   colour?* All colours do. A right answer has a tick and a missed one a cross, each on its
+   bead as well as on its button. How far a game has been taken stands beside its marks in
+   words.
+
+**Checked that the tests can fail**
+
+About 500 small faults were put into the new code and into the planning of sessions, one at
+a time, most of them at random places and 58 thought up. Many of those that slipped through
+change nothing that can be heard or seen. For the others there are new or sharper tests now,
+and writing them brought three of the faults above to light. The planner of sessions was
+tested less sharply than it should have been: that what is nearest to being forgotten comes
+back first had no test of its own.
+
+**Not proven here**
+
+- Real ears. The steps from level to level were chosen by reasoning, and nobody has played
+  them yet. A level may turn out too easy or too hard.
+- Real loudspeakers. The brighter of two sounds differs from the darker one only in its high
+  notes, and a small speaker takes some of them away from both.
+- Real records, as in the Listening lab: how often the app is right was counted on made-up
+  ones.
+- A real microphone for claps and for the home note, and a real cable.

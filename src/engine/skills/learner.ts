@@ -7,6 +7,7 @@
 // logs can be merged and replayed with no special cases.
 
 import type { EventRecord } from '../../store/db';
+import type { OwnAnswer } from '../ear/own';
 import { LETTERS, parseNoteName, spelledToMidi, type SpelledNote } from '../music/notes';
 import { readNoteSkill } from './noteskill';
 import { rules } from '../rules';
@@ -170,6 +171,8 @@ export class Learner {
   readonly passes: Pass[] = [];
   /** The gaps that were found, oldest first. */
   readonly gaps: Gap[] = [];
+  /** What was heard in records of one's own, oldest first, beside what the app measured. */
+  readonly ownEar: OwnAnswer[] = [];
   /** How fast things fade for this learner, once there is enough to go by and it has been asked for. */
   paces: Paces | null = null;
   /** The latest answers about things that had been right before. */
@@ -195,6 +198,7 @@ export class Learner {
     this.answers.length = 0;
     this.passes.length = 0;
     this.gaps.length = 0;
+    this.ownEar.length = 0;
     this.paces = null;
     this.recalled.length = 0;
     this.hasInside = false;
@@ -223,6 +227,10 @@ export class Learner {
       const data = event.data as unknown as GapData;
       if (typeof data?.skill !== 'string' || typeof data.root !== 'string') return;
       this.gaps.push({ ...data, t: event.t, held: [], closedAt: null });
+    } else if (event.type === 'own-ear') {
+      const data = event.data as Partial<OwnAnswer>;
+      if (typeof data?.said === 'string' && typeof data.beside === 'string')
+        this.ownEar.push(data as OwnAnswer);
     }
   }
 
@@ -330,8 +338,9 @@ export class Learner {
     const day = typeof data.day === 'string' ? data.day : learnerDay(new Date(t));
     const today = this.days.get(day) ?? { tries: 0, right: 0, fresh: 0, held: 0 };
     this.days.set(day, today);
-    if (data.part) {
-      // One bar of a passage: practice like any other, and no proof of the whole.
+    if (data.part || (data.beyond && data.correct !== true)) {
+      // One bar of a passage is practice like any other, and no proof of the whole. And who
+      // fails at more than a skill asks for has not lost the skill.
       today.tries += 1;
       if (data.correct === true) today.right += 1;
       this.look(data, t);
@@ -472,11 +481,14 @@ export class Learner {
     return this.gaps.filter((gap) => gap.closedAt === null && gap.day < today);
   }
 
-  /** When the next review falls: the start of its day, or `now` when that day has come. Null without any. */
-  nextReviewAt(now: Date): Date | null {
+  /**
+   * When the next review falls: the start of its day, or `now` when that day
+   * has come. Null without any. Only the skills in question count.
+   */
+  nextReviewAt(now: Date, counts: (id: string) => boolean = () => true): Date | null {
     let first: string | null = null;
     for (const id of this.skills.keys()) {
-      const day = this.dueDay(id);
+      const day = counts(id) ? this.dueDay(id) : null;
       if (day !== null && (first === null || day < first)) first = day;
     }
     if (first === null) return null;

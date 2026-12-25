@@ -32,6 +32,8 @@ export function attemptsOf(
     ...(result.cents !== undefined ? { cents: result.cents } : {}),
     ...(result.level !== undefined ? { level: result.level } : {}),
     ...(result.item !== undefined ? { item: result.item } : {}),
+    ...(result.beyond ? { beyond: true } : {}),
+    ...(result.mixed && result.mixed.length > 0 ? { mixed: result.mixed } : {}),
     ...(more.practice ? { practice: true } : {}),
     ...(more.part ? { part: more.part } : {}),
     ...(inside ? { inside } : {}),

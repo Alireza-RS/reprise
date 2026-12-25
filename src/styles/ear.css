@@ -1,0 +1,169 @@
+/* Ear games: the answers so far, the level, the button that sounds, and what settles a miss. */
+
+.beads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.beads li {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.85rem;
+  line-height: 1;
+  color: var(--muted);
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+}
+.beads li.right {
+  color: var(--good);
+  border-color: var(--good);
+}
+.beads li.wrong {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+.ear-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+}
+.drill.ear > p {
+  margin-block: 0;
+}
+.ear-note {
+  margin-top: 0.9rem;
+}
+/* How far a game has been taken. */
+.reached {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+.pips {
+  display: flex;
+  gap: 0.25rem;
+}
+.pips i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+}
+.pips i.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.ear-hear {
+  display: inline-flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+  /* As wide as the longer of its two words, so that nothing moves when it changes. */
+  min-width: 13rem;
+}
+.ear-hear.on {
+  border-color: var(--accent);
+}
+.ear-hear.on svg path:last-child {
+  animation: ear-sounding 0.9s ease-in-out infinite alternate;
+}
+@keyframes ear-sounding {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ear-hear.on svg path:last-child {
+    animation: none;
+  }
+}
+/* As wide with four answers as with two, before a question and after it: nothing moves under a finger. */
+.drill.ear .answers {
+  width: min(100%, 26rem);
+}
+.drill .answers.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+}
+.drill .answers.many {
+  gap: 0.5rem;
+}
+.drill .answers.many .choice {
+  min-height: 44px;
+  padding-block: 0.3rem;
+}
+/* The keys that a question was made of only have to be recognised. */
+.ear-told .keys {
+  height: 6.5rem;
+}
+.hear-chip {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.hear-chip.on {
+  color: var(--ink);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.drill .answers.two .choice:nth-child(-n + 2):nth-last-child(-n + 2) {
+  min-height: 3.6rem;
+}
+/* Not enough has sounded yet to know: the answers wait without a gap on the page. */
+.choice[aria-disabled='true'] {
+  opacity: 0.6;
+}
+.choice.picked,
+.choice.picked:disabled {
+  color: var(--ink);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  opacity: 1;
+}
+.ear-told,
+.drill.ear > .note-box {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: center;
+  width: 100%;
+  max-width: 34rem;
+  text-align: left;
+}
+.ear-told p,
+.drill.ear > .note-box p {
+  margin: 0;
+  justify-self: start;
+}
+.own-songs {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.own-songs li {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+.own-songs li > div {
+  display: grid;
+  min-width: 0;
+}

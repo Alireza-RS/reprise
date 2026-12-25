@@ -118,6 +118,9 @@ export function List() {
           <a class="button" href={href('taste')} data-testid="to-taste">
             What your likes have in common
           </a>
+          <a class="button" href={href('ear')} data-testid="to-ear">
+            Ear games
+          </a>
           {withListening.length > 0 && (
             <button
               type="button"

@@ -14,8 +14,9 @@ and recordings stay with whoever made them.
 note to the whole of it: reading, playing, keeping time, singing, and finding out
 what is missing when something keeps going wrong. Since version 1.1 it also
 listens to your records with you, and shows what the ones you like have in
-common. The next parts are being built, and are marked "Not built yet" on the
-app's Roadmap page. `TESTLOG.md` records what has been tested, and how.
+common, and since version 1.2 it trains your ear. The next parts are being
+built, and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md`
+records what has been tested, and how.
 
 The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
 shows the latest build that passed every test, and it may move or be switched
@@ -192,7 +193,7 @@ The list under Deployments is tidied after each publish by
 `scripts/tidy-deployments.ts`. It holds one entry for each released version from
 1.0.0 on, plus the build in progress when there is one. The version in
 `package.json` says which of the two a build is: with nothing after the three
-numbers it is a released version, and with something, as in `1.1.0-dev`, it is not.
+numbers it is a released version, and with something, as in `1.2.0-dev`, it is not.
 
 ## Songs
 
@@ -387,14 +388,53 @@ When a song first came out can be looked up with a button. The app then asks
 title and the singer and nothing else.
 
 The sound itself is not kept, only the numbers. A setting keeps the first twenty
-seconds of each song for ear games to come. Those stay on the one device: they are
-in no backup and in no folder.
+seconds of each song for the ear games. Those stay on the one device: they are in
+no backup and in no folder.
 
 All of this was measured on records made up by the tests, of which everything is
 known (`tests/helpers/records.ts`). It has not heard a real one yet. `TESTLOG.md`
 has the figures. The code is in `src/engine/listen/` (`sound.ts` measures, `side.ts`
 finds the gaps), `src/engine/taste/`, `src/features/listening/` and
 `src/features/taste/`.
+
+## Ear games
+
+"Ear games" on the first page trains what the Listening lab asks for. There are
+eleven kinds of question: which note is higher, a step or a jump, how far apart two
+notes are, major or minor, the note a tune wants to end on, three or four beats in a
+bar, the beat itself, slower or faster than 100, straight or swung, which sound is
+brighter, and in which stretch more is going on.
+
+- **The right answer is certain.** Every sound is made on the spot, by dice, from a
+  few rules in `src/engine/ear/`. So no two rounds are alike, and the app does not
+  have to guess what it is asking about.
+- **A round has five or six questions and one slip to spare.** Somebody who only
+  guesses between two answers gets through about one round in nine, and between four
+  answers one in sixty-four. How sure the app is that you can hear something takes
+  this into account.
+- **It begins with sounds that are far apart and brings them closer.** After two lost
+  rounds it takes a step back. Some levels go further than music ever does, down to an
+  eighth of the distance between two keys. They are there for whoever likes them, and
+  losing there is not held against anything you know.
+- **A miss is settled by ear.** You hear what it was and what you took it for, one
+  after the other: a slide from the lower note to the higher one, the same chord in
+  major and in minor, the same beats counted in three and in four.
+- **For the beat you tap,** and half as fast or twice as fast is right as well, because
+  nothing in a sound says which pulse is the beat. At the last level the music stops and
+  you go on alone. Claps count from then on, not before: a microphone that hears the
+  music cannot tell a clap from it.
+
+**The same questions about your own records.** Nobody knows the answer there for
+certain, so nothing is marked right or wrong. You say what you hear, and the app puts
+beside it what it measured, and how often such a measurement was right on the made-up
+records of its tests. For major and minor it gives you both chords on the home note it
+found, and for the speed your own hand decides.
+
+In a session the ear games come once the song you are learning is known, and then when
+they are due again. Where songs are switched off in the settings, or there is nothing to
+play them on, they come from the first day, beside reading and rhythm. If you cannot
+listen just now, one press leaves them out for two hours. The pages are in
+`src/features/ear/`.
 
 ## The first page
 

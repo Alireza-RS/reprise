@@ -11,6 +11,7 @@ import {
   installClock,
   keptSettings,
   openFresh,
+  planned,
   storedDocs,
   storedEvents,
   travelDays,
@@ -1029,20 +1030,11 @@ test('sessions bring singing in once a voice has been heard, and it can be skipp
   await installRoom(page, { gain: 0.4 });
   await openFresh(page);
   await withLog(page, played(), new Date(2027, 2, 31, 12));
-  /** What a session would hold that began now. */
-  const inSession = async () => {
-    await page.goto('./#/roadmap');
-    await page.goto('./#/settings/sessions');
-    await expect(page.getByTestId('next-session')).toBeVisible();
-    return page
-      .locator('[data-testid="next-session"] .strip-item[title]')
-      .evaluateAll((all) => all.map((el) => el.getAttribute('title')!));
-  };
   const [match, part] = ['Match a note and hold it', 'Sing bars 1 to 2 of Stepping Stones'];
   // Nobody has sung yet, so nobody is asked to.
-  expect(await inSession()).not.toContain(match);
+  expect(await planned(page)).not.toContain(match);
   await withPrefs(page, { micOk: true, voice: { low: 43, high: 62, measuredAt: 0 } });
-  expect(await inSession()).toContain(match);
+  expect(await planned(page)).toContain(match);
 
   const drill = page.getByTestId('drill');
   const skill = () => drill.getAttribute('data-skill');
@@ -1096,12 +1088,12 @@ test('sessions bring singing in once a voice has been heard, and it can be skipp
   if (await drill.count()) expect(await skill()).not.toMatch(/^voice\.|\.sing\./);
   // It is not held against anybody: nothing was tried, so nothing is written down.
   expect((await storedEvents(page)).filter((e) => e.type === 'attempt')).toHaveLength(tries);
-  expect(await inSession()).not.toContain(match);
+  expect(await planned(page)).not.toContain(match);
   // For two hours, also when the app is closed in between, and no longer.
   const later = async (minutes: number) => {
     const before = await page.evaluate(() => Number(localStorage.getItem('test.clockOffsetMs')));
     await travelDays(page, before / 86_400_000 + minutes / 1440);
-    return inSession();
+    return planned(page);
   };
   expect(await later(115)).not.toContain(match);
   expect(await later(10)).toContain(match);
@@ -1117,22 +1109,22 @@ test('sessions bring singing in once a voice has been heard, and it can be skipp
     await expect(page.getByTestId('outcome')).toHaveCount(0);
   }
   await page.getByTestId('skip-singing').click();
-  expect(await inSession()).not.toContain(match);
+  expect(await planned(page)).not.toContain(match);
   await page.goto('./#/practise/voice.match');
   const [note] = (await yourTurn(page)) as [number];
   await singNow(page, [{ at: 0, dur: 2.6, midi: note }]);
   await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
   await page.getByTestId('next').click();
-  expect(await inSession()).toContain(part);
+  expect(await planned(page)).toContain(part);
   await choose(page, { areasOff: ['voice'] });
-  expect(await inSession()).not.toContain(part);
+  expect(await planned(page)).not.toContain(part);
 
   // Now that it has been begun, sessions may also be made of singing and of nothing else.
   await page.goto('./#/settings/sessions');
-  for (const area of ['voice', 'keys', 'reading', 'rhythm', 'theory', 'song'])
+  for (const area of ['voice', 'keys', 'reading', 'rhythm', 'ear', 'theory', 'song'])
     await page.getByTestId(`area-${area}`).click();
   await expect(page.getByTestId('area-voice')).toBeDisabled();
   await expect(page.getByTestId('row-areasOff')).toContainText('Voice stays on');
-  const left = await inSession();
+  const left = await planned(page);
   expect(left).toEqual(['Hold one note steady on a single breath']);
 });

@@ -16,6 +16,7 @@ import { learnerDay } from '../schedule/scheduler';
 import type { Catalog, SongPath, SongStep } from '../skills/catalog';
 import { shownBy, type Learner } from '../skills/learner';
 import type { SkillDef } from '../skills/types';
+import type { Song } from '../songs/library';
 
 export interface PlanItem {
   skill: string;
@@ -102,10 +103,17 @@ function kindOfNew(id: string): NewKind {
   return 'extra';
 }
 
-/** Areas the session opens up, one skill at a time, once the first song is learned. */
+/**
+ * Areas the session opens up, one skill at a time, once the first song is
+ * learned. Where no song can be played this is what there is, so it begins
+ * with what a song would have brought along.
+ */
 const WIDEN_ORDER = [
+  'rhythm.pulse',
   'ear.higher',
+  'rhythm.one-two',
   'ear.mode',
+  'rhythm.three-four',
   'ear.step-jump',
   'ear.meter',
   'ear.interval.1',
@@ -113,9 +121,13 @@ const WIDEN_ORDER = [
   'ear.tonic',
   'rhythm.eighths',
   'rhythm.rest',
+  'ear.pace',
+  'ear.bright',
   'rhythm.dotted',
   'ear.interval.2',
+  'ear.busy',
   'rhythm.waltz',
+  'ear.swing',
   'ear.interval.3',
 ];
 
@@ -135,24 +147,55 @@ export function covered(def: SkillDef, learner: Learner, catalog: Catalog): bool
   });
 }
 
-/** The song to work on: the first, in library order, whose notes are not yet all known. Goals for later are left alone. */
-export function currentSong(
-  learner: Learner,
-  catalog: Catalog,
-  preferred: string | null,
-): string | null {
+/** The songs that sessions work through, in order: the learner's own come first. Goals for later are left alone. */
+function songsInTurn(catalog: Catalog): Song[] {
   const songs = catalog.allSongs();
-  const done = (path: SongPath | null) =>
-    !!path && path.steps.length > 0 && path.steps.every((s) => learner.known(s.notes));
-  if (preferred && catalog.song(preferred)) return preferred;
   const mine = songs.filter((s) => s.origin === 'mine' && s.instrument !== 'guitar' && !s.waits);
   const builtIn = songs.filter(
     (s) =>
       s.origin === 'built-in' && (s.instrument ?? 'keys') === 'keys' && s.score.voices.length === 1,
   );
-  for (const song of [...mine, ...builtIn]) if (!done(catalog.path(song.id))) return song.id;
-  return mine[0]?.id ?? builtIn[0]?.id ?? null;
+  return [...mine, ...builtIn];
 }
+
+/** The song to work on: the first whose notes are not yet all known. */
+export function currentSong(
+  learner: Learner,
+  catalog: Catalog,
+  preferred: string | null,
+): string | null {
+  const isDone = ({ id }: Song) => {
+    const steps = catalog.path(id)?.steps ?? [];
+    return steps.length > 0 && steps.every((s) => learner.known(s.notes));
+  };
+  if (preferred && catalog.song(preferred)) return preferred;
+  const songs = songsInTurn(catalog);
+  return (songs.find((song) => !isDone(song)) ?? songs[0])?.id ?? null;
+}
+
+type Here = Pick<PlanInput, 'catalog' | 'can'>;
+
+/** Whether a skill exists and can be practised here. */
+function isHere(id: string | undefined, { catalog, can }: Here): boolean {
+  const def = id ? catalog.get(id) : null;
+  return !!def && can(def);
+}
+
+/**
+ * The songs whose notes are taught: the one that is worked on. Where it cannot
+ * be played, on a phone without keys perhaps, the few notes in it are soon
+ * known, and those of the songs after it follow.
+ */
+function pathsTaught(input: Here & Pick<PlanInput, 'songId'>): SongPath[] {
+  const { catalog, songId } = input;
+  const path = songId ? catalog.path(songId) : null;
+  if (!path || isPlayed(path, input)) return path ? [path] : [];
+  const others = songsInTurn(catalog).filter(({ id }) => id !== songId);
+  return [path, ...others.flatMap(({ id }) => catalog.path(id) ?? [])];
+}
+
+const isPlayed = (path: SongPath, here: Here): boolean =>
+  path.steps.some((step) => isHere(step.notes, here));
 
 /** Whether a skill has been taken in far enough for the next one to rest on it. */
 const isReady = (learner: Learner, id: string) =>
@@ -190,12 +233,10 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
   const { learner, catalog, songId, can } = input;
   const out: string[] = [];
   const push = (id: string | null) => {
-    if (!id || out.includes(id) || learner.introduced(id)) return;
-    const def = catalog.get(id);
-    if (def && can(def)) out.push(id);
+    if (id && !out.includes(id) && !learner.introduced(id) && isHere(id, input)) out.push(id);
   };
   const ready = (id: string) => isReady(learner, id);
-  const path = songId ? catalog.path(songId) : null;
+  const [path, ...others] = pathsTaught(input);
 
   if (path) {
     // What all of it is for comes before anything else: the whole song, once every part of it can be played in time.
@@ -210,25 +251,22 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
           push(n.read);
           push(n.find);
         }
-        if (!learner.introduced(step.notes)) {
-          push(step.notes);
-          open -= 1; // later chunks wait until this one has been met
-        } else if (!ready(step.notes)) {
-          open -= 1;
-        }
+        push(step.notes);
+        // Later chunks wait until this one has been taken in. Where it cannot be played, nothing waits for it.
+        if (!ready(step.notes) && isHere(step.notes, input)) open -= 1;
       }
       if (ready(step.notes)) {
         // In time: the rhythm skills the chunk leans on come first.
         const timeDef = catalog.get(step.time);
         if (timeDef && can(timeDef) && !learner.introduced(step.time)) {
-          const rhythm = timeDef.prereqs.filter((p) => p.startsWith('rhythm.'));
+          const rhythm = timeDef.prereqs.filter((p) => p.startsWith('rhythm.') && isHere(p, input));
           const missing = rhythm.filter((p) => !learner.introduced(p));
           if (missing.length > 0) missing.forEach(push);
           else if (timeDef.prereqs.filter((p) => p.includes('.time.')).every(ready))
             push(step.time);
         }
         const singDef = catalog.get(step.sing);
-        if (singDef && can(singDef) && !learner.introduced(step.sing)) {
+        if (singDef && !learner.introduced(step.sing)) {
           if (!learner.introduced('voice.match')) push('voice.match');
           else if (singDef.prereqs.filter((p) => p.includes('.sing.')).every(ready))
             push(step.sing);
@@ -243,6 +281,12 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
     }
   }
 
+  for (const step of others.flatMap(({ steps }) => steps))
+    for (const n of step.newNotes) {
+      push(n.read);
+      push(n.find);
+    }
+
   // Beside the singing of songs, what singing is made of: one thing at a time.
   if (ready('voice.match')) {
     const next = SINGING.find((id) => {
@@ -252,8 +296,8 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
     push(next ?? null);
   }
 
-  // Once the song is learned, widen: one skill at a time from other areas.
-  if (!songId || songLearned(learner, catalog, songId)) {
+  // Once the song is learned, or where it cannot be played, widen: one skill at a time from other areas.
+  if (!songId || !path || !isPlayed(path, input) || songLearned(learner, catalog, songId)) {
     for (const id of WIDEN_ORDER) if (!learner.introduced(id) && isOpen(id, input)) push(id);
   }
   return out;
@@ -263,7 +307,8 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
  * Picks the lesson a session goes on with. A lesson that has been begun is
  * finished first: it is one argument, and it is best followed without another
  * one in between. Otherwise it is the "why" of something practised in this
- * session that has not been read yet.
+ * session that has not been read yet. Where nothing is practised, it is the
+ * next one of the course.
  */
 function pickLesson(
   items: readonly PlanItem[],
@@ -301,7 +346,13 @@ function pickLesson(
       .find((lesson) => unfinished(lesson) && wanted(lesson));
     if (deeper) return `theory.${deeper}`;
   }
-  return null;
+  if (items.length > 0) return null;
+  const course = catalog.fixedSkills().filter(({ area }) => area === 'theory');
+  const next = course.find(({ id }) => {
+    const lesson = id.replace(/^theory\./, '');
+    return unfinished(lesson) && wanted(lesson);
+  });
+  return next?.id ?? null;
 }
 
 /** For each gap that is still open, one skill that shows whether it holds, unless one has been tried today. */
@@ -394,20 +445,23 @@ export function planSession(input: PlanInput): SessionPlan {
     const used = { note: 0, chunk: 0, extra: 0, why: 0 };
     const usedToday = { note: 0, chunk: 0, extra: 0, why: 0 };
     const isFind = (id: string) => id.startsWith('keys.') || id.startsWith('guitar.note.');
+    // Which reading card each finding card follows, along the songs whose notes are taught.
+    const readFor = new Map<string, string>();
+    for (const { find, read } of pathsTaught(input).flatMap(({ steps }) =>
+      steps.flatMap((step) => step.newNotes),
+    ))
+      if (!readFor.has(find)) readFor.set(find, read);
+    /** Where reading is not practised, a finding card comes by itself. */
+    const isAlone = (id: string) => readFor.has(id) && !isHere(readFor.get(id), input);
     for (const s of learner.skills.values()) {
       // A note is taught as a pair (read it, then find it): the pair counts once, by its reading card.
-      if (s.firstDay === today && !isFind(s.id)) usedToday[kindOfNew(s.id)] += 1;
-    }
-    // Which reading card each finding card follows, along this song's path.
-    const readFor = new Map<string, string>();
-    for (const step of (input.songId ? catalog.path(input.songId) : null)?.steps ?? []) {
-      for (const n of step.newNotes) readFor.set(n.find, n.read);
+      if (s.firstDay === today && (!isFind(s.id) || isAlone(s.id))) usedToday[kindOfNew(s.id)] += 1;
     }
     for (const id of nextNew(input)) {
       const def = catalog.get(id)!;
       const kind = kindOfNew(id);
       if (kind === 'why') continue;
-      const partner = isFind(id) ? readFor.get(id) : undefined;
+      const partner = isFind(id) && !isAlone(id) ? readFor.get(id) : undefined;
       if (partner) {
         // The second half of a pair comes only with, or after, its first half.
         if (perSession.note === 0) continue;
@@ -416,11 +470,12 @@ export function planSession(input: PlanInput): SessionPlan {
         if (used[kind] >= perSession[kind]) continue;
         if (usedToday[kind] + used[kind] >= perSession[kind] * shape.newRounds) continue;
       }
-      // A chunk is only worth starting when its notes have been met.
+      // A chunk is only worth starting when its notes have been met: found, or at least read.
       if (kind === 'chunk') {
-        const missing = def.prereqs.filter(
-          (p) => !p.startsWith('song.') && !learner.introduced(p) && !newSkills.includes(p),
-        );
+        const missing = def.prereqs
+          .filter((p) => !p.startsWith('song.'))
+          .map((p) => [p, readFor.get(p)].find((id) => isHere(id, input)))
+          .filter((p) => p && !learner.introduced(p) && !newSkills.includes(p));
         if (missing.length > 0) continue;
       }
       if (seconds + def.seconds > budget && items.length > 0) continue;
@@ -432,8 +487,10 @@ export function planSession(input: PlanInput): SessionPlan {
 
   // One "why" per session, or as much of one as fits: a lesson is longer than a session has room
   // for, and is read in parts. Its time is set aside here, before the extra tries fill what is left.
-  const lessonSkill =
-    items.length > 0 && !overflow && shape.lessonSeconds > 0 ? pickLesson(items, input) : null;
+  // On a day that has nothing else in it, it is the session.
+  const isDayBegun = [...learner.skills.values()].some((s) => s.lastDay === today);
+  const hasRoom = items.length > 0 ? !overflow : !isDayBegun;
+  const lessonSkill = hasRoom && shape.lessonSeconds > 0 ? pickLesson(items, input) : null;
   const lesson = lessonSkill?.replace(/^theory\./, '') ?? '';
   const part = lessonSkill
     ? catalog.lessonPart(lesson, learner.stepsRead(lesson), shape.lessonSeconds)
@@ -477,6 +534,17 @@ export function planSession(input: PlanInput): SessionPlan {
   return { items, seconds, songId: input.songId, newSkills, reviews };
 }
 
+/** When the next review falls that a session would hold: not of what is left out here, nor of what a larger part covers. */
+export function nextReview(
+  input: Pick<PlanInput, 'learner' | 'catalog' | 'now' | 'can'>,
+): Date | null {
+  const { learner, catalog, now, can } = input;
+  return learner.nextReviewAt(now, (id) => {
+    const def = catalog.get(id);
+    return !!def && can(def) && !covered(def, learner, catalog);
+  });
+}
+
 /**
  * Whether today already holds more review than a long session can carry.
  * Used for the one-line note when the learner starts something new anyway.
@@ -505,4 +573,35 @@ export function easyWin(
     if (!best || state.pKnow > best.p) best = { id: state.id, p: state.pKnow };
   }
   return best?.id ?? null;
+}
+
+/**
+ * What to play next for somebody who has come for the ear alone: what is about
+ * to be forgotten first, then what does not sit yet, then the next new thing,
+ * then what has rested longest. Not the game that was played last, as long as
+ * there is another.
+ */
+export function nextForEar(
+  input: Pick<PlanInput, 'learner' | 'catalog' | 'now' | 'can'>,
+): string | null {
+  const { learner, catalog, now, can } = input;
+  const all = WIDEN_ORDER.filter((id) => {
+    const def = catalog.get(id);
+    return def?.area === 'ear' && can(def);
+  });
+  const met = all
+    .map((id) => learner.get(id))
+    .filter((state) => state !== null)
+    .sort((a, b) => a.lastAt - b.lastAt)
+    .map((state) => state.id);
+  const others = met.slice(0, -1);
+  return (
+    others
+      .filter((id) => learner.isDue(id, now))
+      .sort((a, b) => learner.recall(a, now) - learner.recall(b, now))[0] ??
+    others.find((id) => !isReady(learner, id)) ??
+    all.find((id) => !learner.introduced(id) && isOpen(id, input)) ??
+    met[0] ??
+    null
+  );
 }

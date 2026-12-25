@@ -526,6 +526,8 @@ const DOES: Record<OnThePage, Check> = {
       await page.goto('./#/settings/sessions');
       for (const area of ['reading', 'rhythm', 'theory'])
         await page.getByTestId(`area-${area}`).click();
+      await expect(page.getByTestId('area-song')).toBeEnabled();
+      await page.getByTestId('area-ear').click();
       await expect(page.getByTestId('area-voice')).toBeEnabled();
       await expect(page.getByTestId('area-song')).toBeDisabled();
       await expect(page.getByTestId('row-areasOff')).toContainText('Songs stays on');

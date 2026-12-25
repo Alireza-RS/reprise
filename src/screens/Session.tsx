@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { startMic } from '../audio/mic';
-import { leaveSingingOut, nextSession, sessionCan } from '../app/plan';
+import { elsewhere, leaveOut, nextSession, sessionCan, type Elsewhere } from '../app/plan';
 import {
   askForDurableStorage,
   canRun,
@@ -19,7 +19,7 @@ import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
 import { Sitting, type Step } from '../engine/session/sitting';
 import { partOf } from '../engine/skills/catalog';
-import { isSung, type SkillDef } from '../engine/skills/types';
+import type { SkillDef } from '../engine/skills/types';
 import { SchemeButton } from '../ui/SchemeButton';
 import { Summary, type Done, type Read } from './session/Summary';
 import { TalkCard } from './session/TalkCard';
@@ -109,12 +109,12 @@ export function SessionScreen(props: { look?: string }) {
   /** Shows what comes next, whatever that is. */
   const goOn = () => (sitting.phase === 'over' ? void finish() : redraw());
 
-  /** Goes on without anything sung. What was asked just now is not counted: it was not tried. */
-  const skipSinging = () => {
-    void leaveSingingOut();
+  /** Goes on without anything sung, or anything to be heard. What was asked just now is not counted: it was not tried. */
+  const skip = (what: Elsewhere) => {
+    void leaveOut(what);
     const isLeft = ({ skill }: Step) => {
       const def = catalog.value.get(skill);
-      return !!def && !isSung(def);
+      return !!def && elsewhere(def) !== what;
     };
     // Where there was nothing else in it, a session of other things, if there are any.
     sitting.leaveOut(isLeft, () => (done.current.length === 0 && !look ? nextSession().items : []));
@@ -168,6 +168,7 @@ export function SessionScreen(props: { look?: string }) {
   const { item, talk, position } = sitting;
   const whole = item && catalog.value.get(item.skill);
   const def = whole && item.part ? partOf(whole, item.part) : whole;
+  const place = !talk && !isPaused && def && shownAt !== position ? elsewhere(def) : null;
   if (!talk && !def) {
     // A song that is gone since the session was planned.
     sitting.goOn();
@@ -185,15 +186,15 @@ export function SessionScreen(props: { look?: string }) {
             }}
           />
         </div>
-        {!talk && !isPaused && def && isSung(def) && shownAt !== position && (
+        {place && (
           <button
             type="button"
             class="quiet small"
-            title="Leaves singing out of sessions for the next two hours"
-            onClick={skipSinging}
-            data-testid="skip-singing"
+            title={`Leaves ${place} out of sessions for the next two hours`}
+            onClick={() => skip(place)}
+            data-testid={`skip-${place}`}
           >
-            Skip singing
+            Skip {place}
           </button>
         )}
         <button

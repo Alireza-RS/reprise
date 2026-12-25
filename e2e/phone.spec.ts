@@ -7,12 +7,18 @@ import {
   answerDrill,
   choose,
   chunkNotes,
+  installClock,
   keptSettings,
   openFresh,
   perform,
+  planned,
+  playSession,
   skillTimeline,
+  storedEvents,
+  travelDays,
   type TimedAction,
 } from './helpers';
+import { hearQuestion, installEar } from './ear';
 
 test.use({ isMobile: true, hasTouch: true });
 
@@ -211,7 +217,7 @@ test('the buttons at the top of a page keep to one row and to the size of a fing
   for (const phone of [[320, 568, 100], [320, 568, 140], ...PHONES] as const) {
     await onPhone(page, phone);
     if (phone[0] !== PHONES[0][0]) await page.addStyleTag({ content: WIDE });
-    for (const from of ['setup', 'listen', 'roadmap', 'settings']) {
+    for (const from of ['setup', 'listen', 'ear', 'roadmap', 'settings']) {
       const where = `from ${from} on ${phone.join(' by ')}`;
       for (const [path, name] of [
         ['', 'home'],
@@ -268,6 +274,78 @@ test('every drill opens at its beginning, with what is pressed on the screen', a
         expect(await within(page, id), `${id}, ${where}`).toEqual({ share: 1, met: true });
     }
   }
+});
+
+test('an ear game with twelve answers has them all on the screen, and what settles a miss comes into view', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await installEar(page);
+  for (const phone of PHONES) {
+    const where = phone.join(' by ');
+    await onPhone(page, phone);
+    // A new sound machine for each phone, so that nothing of the one before it is heard.
+    await page.reload();
+    await page.goto('./#/practise/ear.interval.3');
+    await page.getByTestId('try-it').tap();
+    const { right } = await hearQuestion(page);
+    // In the largest letters the last ones are a flick of the finger away.
+    const answers = phone[2] > 100 ? ['hear', 'answer-1'] : ['hear', 'answer-1', 'answer-12'];
+    for (const id of answers)
+      expect(await within(page, id), `${id} on ${where}`).toEqual({ share: 1, met: true });
+    await page.getByTestId(`answer-${right === '7' ? '5' : '7'}`).tap();
+    await expect(page.getByTestId('ear-miss')).toBeVisible();
+    for (const id of [`proof-${right}`, 'go-on'])
+      await expect
+        .poll(() => within(page, id), { message: `${id} on ${where}` })
+        .toEqual({ share: 1, met: true });
+    // While it is settled by ear nothing moves under the finger.
+    const top = () => page.getByTestId('go-on').evaluate((el) => el.getBoundingClientRect().top);
+    // The page has come to rest where it brought the explanation into view.
+    let before = NaN;
+    await expect
+      .poll(async () => {
+        const last = before;
+        before = await top();
+        return before === last;
+      })
+      .toBe(true);
+    await expect(page.getByTestId('ear-miss').locator('.hear-chip.on')).toHaveCount(1);
+    expect(await top(), where).toBe(before);
+  }
+});
+
+test('without songs and keys, as on the way somewhere, sessions go on day after day', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await installClock(page);
+  await installEar(page);
+  await onPhone(page, PHONES[0]);
+  await choose(page, { areasOff: ['song', 'keys'], lessonSeconds: 0 });
+  await page.goto('./#/');
+  const line = page.getByTestId('due-line');
+  await expect(line).toContainText('Your first session: 3 notes, a rhythm and an ear game.');
+  await expect(line).not.toContainText('working on');
+  const kinds = async () => {
+    await page.getByTestId('start-session').click();
+    const shown = await playSession(page);
+    await page.getByTestId('summary-home').click();
+    return new Set(shown.map(({ skill }) => skill.split('.')[0]));
+  };
+  expect(await kinds()).toEqual(new Set(['reading', 'rhythm', 'ear']));
+  await travelDays(page, 1);
+  await expect(line).toContainText('5 things to bring back, then something new.');
+  // All three notes of the first tune can be read by now: those of the next one follow.
+  expect(await planned(page)).toContain('Read G4 on the treble staff');
+  await page.goto('./#/');
+  const before = (await storedEvents(page)).filter((e) => e.type === 'attempt');
+  expect(await kinds()).toEqual(new Set(['reading', 'rhythm', 'ear']));
+  const read = (events: { data: { skill?: string } }[]) =>
+    new Set(events.flatMap(({ data }) => data.skill?.match(/^reading\..*/)?.[0] ?? []));
+  const after = (await storedEvents(page)).filter((e) => e.type === 'attempt');
+  expect(read(before).size).toBe(3);
+  expect(read(after).size).toBe(6);
 });
 
 test('in a session, each new thing begins at its own top, however far down the one before it was read', async ({

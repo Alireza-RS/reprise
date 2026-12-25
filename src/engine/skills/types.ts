@@ -55,6 +55,9 @@ export interface SkillDef {
   needs: InputNeed;
 }
 
+/** Whether a skill lives in the ear alone. Without sound there is nothing left of it. */
+export const isHeard = (def: SkillDef): boolean => def.area === 'ear';
+
 /** Whether a skill is practised by singing, which not everybody can do wherever they are. */
 export const isSung = (def: SkillDef): boolean =>
   def.area === 'voice' || def.drill === 'sing-chunk';
@@ -120,6 +123,13 @@ export interface AttemptData extends PassageDetail {
   practice?: boolean;
   /** Only these bars of the passage were played, first and last. It says nothing about the whole. */
   part?: readonly [number, number];
+  /**
+   * A try at a level beyond what the skill asks for, made by choice. It
+   * counts when it was right. When it went wrong, it says nothing against the skill.
+   */
+  beyond?: boolean;
+  /** What was taken for what in a round of questions: pairs of the right answer and the one given. */
+  mixed?: readonly (readonly [string, string])[];
 }
 
 /**

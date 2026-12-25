@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
-import { leaveSingingOut, sessionCan } from '../app/plan';
+import { elsewhere, leaveOut, sessionCan } from '../app/plan';
 import { href } from '../app/router';
 import { canRun, catalog, learner, now, sittingIsLong, sittingMinutes } from '../app/state';
 import { DrillHost } from '../drills/DrillHost';
@@ -10,7 +10,7 @@ import { alikeText } from '../content/gaps';
 import { heavyDay } from '../engine/session/planner';
 import { diagnose } from '../engine/skills/diagnose';
 import { patternBehind } from '../engine/skills/patterns';
-import { AREA_LABEL, isSung } from '../engine/skills/types';
+import { AREA_LABEL, isHeard, isSung } from '../engine/skills/types';
 import { isBuilt } from './registry';
 import { backTo, PageTop, stepBack, type Tone } from '../ui/PageTop';
 
@@ -42,6 +42,7 @@ export function PractiseScreen(props: { skillId: string }) {
     if (def?.area === 'song') return [`song/${String(def.params.songId)}`, 'rust'];
     if (def?.area === 'rhythm') return ['time', 'slate'];
     if (def?.area === 'voice') return ['voice', 'sage'];
+    if (def?.area === 'ear') return ['ear', 'slate'];
     return isBuilt('skills') ? ['skills', 'sage'] : ['', 'gilt'];
   })();
 
@@ -59,13 +60,19 @@ export function PractiseScreen(props: { skillId: string }) {
   const blocked = !isSung(def) && !canRun(def);
 
   const onDone = async (result: DrillResult) => {
-    // Somebody who sings of their own accord can sing where they are.
-    if (isSung(def)) void leaveSingingOut(false);
+    // Somebody who sings of their own accord can sing where they are, and who plays by ear can hear.
+    const place = elsewhere(def);
+    if (place) void leaveOut(place, false);
     // The note on a miss is written with the miss itself in view.
     await kept.current;
     const isClean = result.correct && !result.wrong;
-    const pattern = isClean ? null : patternBehind(def.id, learner(), now());
-    const diagnosis = result.correct ? null : diagnose(def.id, learner(), catalog.value);
+    // Who fails at more than the skill asks for has no gap.
+    const pattern = isClean || result.beyond ? null : patternBehind(def.id, learner(), now());
+    const diagnosis =
+      result.correct || result.beyond ? null : diagnose(def.id, learner(), catalog.value);
+    // A round of an ear game has said what it came to, and its button has asked for another one.
+    const isSaid = isHeard(def) && !pattern && diagnosis?.kind !== 'gap';
+    if (isSaid && !(result.correct && sittingIsLong())) return setRound(round + 1);
     setLast({
       result,
       isClean,

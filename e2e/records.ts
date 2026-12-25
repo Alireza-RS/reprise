@@ -4,6 +4,8 @@
 // tested in real time, with the room of room.ts.)
 
 import type { Page } from '@playwright/test';
+import type { Sound } from '../src/engine/listen/sound';
+import type { Listening } from '../src/engine/listen/verdicts';
 import { dice } from '../src/engine/random';
 import { madeUp, record, through, type Made } from '../tests/helpers/records';
 import { DATABASE } from './helpers';
@@ -173,3 +175,73 @@ export const clips = (page: Page, database = DATABASE) =>
       }),
     database,
   );
+
+/** What was measured of a song about which nothing is out of the ordinary. */
+const PLAIN: Sound = {
+  seconds: 15,
+  tempo: { bpm: 110, plain: 0.4 },
+  starts: 4,
+  between: null,
+  brightness: 900,
+  range: 8,
+  key: null,
+};
+
+/** A song that the app has listened along with, as it stands in the record. */
+export const heardSong = (key: string, opening: Partial<Sound>, told: Partial<Listening> = {}) => ({
+  kind: 'verdict',
+  id: key,
+  data: {
+    key,
+    title: `Pretend song ${key}`,
+    artist: 'The Lamps',
+    source: 'vinyl',
+    listenings: [
+      {
+        at: 1,
+        gut: null,
+        final: null,
+        instruments: [],
+        note: '',
+        heard: { by: 'mic', opening: { ...PLAIN, ...opening }, whole: null },
+        ...told,
+      },
+    ],
+  },
+});
+
+/** Puts openings into the browser's storage as if they had been kept earlier. A page that is opened after it finds them. */
+export async function withClips(
+  page: Page,
+  clips: readonly { key: string; sound: Float32Array }[],
+  database = DATABASE,
+): Promise<void> {
+  await page.evaluate(
+    ({ list, name }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const work = open.result.transaction('blobs', 'readwrite');
+          for (const { key, wav } of list) {
+            const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0));
+            const mime = 'audio/wav';
+            const meta = { key, title: `Pretend song ${key}`, artist: 'The Lamps' };
+            const blob = new Blob([bytes], { type: mime });
+            work
+              .objectStore('blobs')
+              .put({ id: `kept-${key}`, kind: 'opening', createdAt: Date.now(), mime, blob, meta });
+          }
+          work.onerror = () => reject(work.error);
+          work.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    {
+      list: clips.map(({ key, sound }) => ({ key, wav: wavOf(sound).toString('base64') })),
+      name: database,
+    },
+  );
+}

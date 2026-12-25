@@ -166,10 +166,13 @@ test('one button in the corner of every page changes between light and dark, and
       'time',
       'listen',
       'taste',
+      'ear',
+      'ear/own',
       'why',
       'why/octave',
       'practise/keys.treble.60',
       'practise/song.small-waltz.time.0-4',
+      'practise/ear.higher',
       'skills',
       'session',
     ]) {
@@ -487,6 +490,8 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'time',
       'listen',
       'taste',
+      'ear',
+      'ear/own',
       'voice',
       'why',
       'why/octave',
@@ -508,6 +513,9 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
       'practise/song.small-waltz.sing.0-4',
       'practise/song.small-waltz.through',
       'practise/voice.match',
+      'practise/ear.interval.3',
+      'practise/ear.tempo',
+      'practise/ear.tonic',
     ]) {
       await page.goto(`./#/${path}`);
       await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();

@@ -1,0 +1,248 @@
+// An ear for the tests. It hears what the page really gives to the browser's
+// sound machine, note by note, and answers the ear games from that alone, as a
+// learner would. The page is never asked what is right.
+
+import { expect, type Page } from '@playwright/test';
+import { noteWeights, rankKeys } from '../src/engine/listen/keyfind';
+import { CLICK_ACCENT_HZ, CLICK_HZ } from '../src/engine/time/clicksound';
+
+/** One source of sound, as it was started. */
+interface Source {
+  type: OscillatorType | 'recording';
+  hz: number;
+  /** Where it glides to, or the same as hz. */
+  toHz: number;
+  /** On the page's audio clock, in seconds. */
+  at: number;
+  until: number;
+  /** How strong each of its harmonics is, where the page has said so itself. */
+  levels: number[] | null;
+}
+
+export interface Tone {
+  at: number;
+  dur: number;
+  midi: number;
+  /** Where it ends: another key where the sound glides. */
+  to: number;
+  levels: number[] | null;
+  /** Plucked, as the low notes under a chord are. */
+  isLow: boolean;
+}
+
+export interface Sounded {
+  tones: Tone[];
+  /** When a click of the metronome came. */
+  clicks: number[];
+  /** How long each recording is that was played, in seconds. */
+  recordings: number[];
+}
+
+type EarWindow = Window & { __sources?: Source[] };
+
+/** Listens from now on, or, before a page is opened, from its first moment. */
+export async function installEar(page: Page, when: 'next load' | 'now' = 'next load') {
+  const listen = () => {
+    const w = window as EarWindow;
+    if (w.__sources) return;
+    const all: Source[] = (w.__sources = []);
+    const waves = new WeakMap<PeriodicWave, number[]>();
+    const shaped = new WeakMap<OscillatorNode, number[]>();
+    const open = new WeakMap<AudioScheduledSourceNode, Source>();
+    const make = BaseAudioContext.prototype.createPeriodicWave;
+    BaseAudioContext.prototype.createPeriodicWave = function (real, imag, ...more) {
+      const wave = make.call(this, real, imag, ...more);
+      waves.set(wave, [...imag].slice(1));
+      return wave;
+    };
+    const shape = OscillatorNode.prototype.setPeriodicWave;
+    OscillatorNode.prototype.setPeriodicWave = function (wave) {
+      shaped.set(this, waves.get(wave) ?? []);
+      shape.call(this, wave);
+    };
+    const ends = new WeakMap<AudioParam, number>();
+    const glide = AudioParam.prototype.exponentialRampToValueAtTime;
+    AudioParam.prototype.exponentialRampToValueAtTime = function (value, at) {
+      ends.set(this, value);
+      return glide.call(this, value, at);
+    };
+    const { start, stop } = AudioScheduledSourceNode.prototype;
+    AudioScheduledSourceNode.prototype.start = function (at = 0) {
+      if (this instanceof OscillatorNode) {
+        const { type, frequency } = this;
+        const levels = shaped.get(this) ?? null;
+        const hz = frequency.value;
+        const toHz = ends.get(frequency) ?? hz;
+        const source = { type, hz, toHz, at, until: Infinity, levels };
+        all.push(source);
+        open.set(this, source);
+      }
+      start.call(this, at);
+    };
+    const play = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (at = 0, ...more) {
+      const until = at + (this.buffer?.duration ?? 0);
+      all.push({ type: 'recording', hz: 0, toHz: 0, at, until, levels: null });
+      play.call(this, at, ...more);
+    };
+    AudioScheduledSourceNode.prototype.stop = function (at = 0) {
+      const source = open.get(this);
+      if (source) source.until = Math.min(source.until, at);
+      stop.call(this, at);
+    };
+  };
+  await (when === 'now' ? page.evaluate(listen) : page.addInitScript(listen));
+}
+
+/** The app plays at 440, so whole keys come out as whole numbers but for the last digits. */
+const keyOf = (hz: number) => Math.round((69 + 12 * Math.log2(hz / 440)) * 1000) / 1000;
+
+/** Everything that has been given to the sound machine since the last time, and forgets it. */
+export async function sounded(page: Page): Promise<Sounded> {
+  const all = await page.evaluate(() => (window as EarWindow).__sources!.splice(0));
+  // Twice and three times as fast as something that begins with it: an overtone, and no note of its own.
+  const isOvertone = (one: Source) =>
+    all.some(({ hz, at }) => at === one.at && [2, 3].some((n) => Math.abs(hz * n - one.hz) < 0.01));
+  const isClick = ({ type, hz }: Source) =>
+    type === 'sine' && [CLICK_HZ, CLICK_ACCENT_HZ].includes(hz);
+  const tones = all
+    .filter(({ type }) => type !== 'recording')
+    .filter((one) => one.type !== 'sine' || (!isClick(one) && !isOvertone(one)))
+    .map(({ type, hz, toHz, at, until, levels }): Tone => {
+      return {
+        at,
+        dur: until - at,
+        midi: keyOf(hz),
+        to: keyOf(toHz),
+        levels,
+        isLow: type === 'sawtooth',
+      };
+    })
+    .sort((a, b) => a.at - b.at || a.midi - b.midi);
+  const clicks = all
+    .filter(isClick)
+    .map(({ at }) => at)
+    .sort((a, b) => a - b);
+  const recordings = all
+    .filter(({ type }) => type === 'recording')
+    .map(({ at, until }) => Math.round(until - at));
+  return { tones, clicks, recordings };
+}
+
+const gaps = (moments: readonly number[]) => moments.slice(1).map((t, i) => t - moments[i]!);
+/** The moments at which something begins. What begins together counts once. */
+const onsets = (tones: readonly Tone[]) =>
+  [...new Set(tones.map(({ at }) => Math.round(at * 1e4)))]
+    .sort((a, b) => a - b)
+    .map((t) => t / 1e4);
+const together = (tones: readonly Tone[], at: number) =>
+  tones.filter((one) => Math.abs(one.at - at) < 0.001);
+const middle = (values: readonly number[]) =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+
+/** What somebody with a good ear says to each game. */
+const ANSWERS: Readonly<Record<string, (heard: Sounded) => string>> = {
+  higher: ({ tones }) => (tones.at(-1)!.midi > tones[0]!.midi ? 'second' : 'first'),
+  'step-jump': ({ tones }) =>
+    Math.abs(tones.at(-1)!.midi - tones.at(-2)!.midi) <= 2 ? 'step' : 'jump',
+  interval: ({ tones }) => String(Math.abs(tones[1]!.midi - tones[0]!.midi)),
+  // The key in which these notes are most at home.
+  mode: ({ tones }) =>
+    rankKeys(noteWeights(tones.map(({ midi, dur }) => ({ midi, length: dur }))))[0]!.mode,
+  // How many beats lie between one low note and the next.
+  meter: ({ tones }) => {
+    const beat = middle(gaps(onsets(tones)));
+    const firsts = onsets(tones.filter((one) => one.isLow));
+    return String(Math.round(gaps(firsts)[0]! / beat));
+  },
+  pace: ({ clicks }) => (60 / middle(gaps(clicks)) > 100 ? 'faster' : 'slower'),
+  // Where between two beats the note in between lies.
+  swing: ({ tones, clicks }) => {
+    const beat = middle(gaps(clicks));
+    const places = onsets(tones).map((t) => ((t - clicks[0]!) / beat) % 1);
+    return middle(places.filter((x) => x > 0.1 && x < 0.9)) > 0.53 ? 'swung' : 'straight';
+  },
+  bright: ({ tones }) => {
+    const [first, second] = tones.map(({ levels }) => {
+      const all = levels!.map(Math.abs);
+      return all.reduce((sum, a, i) => sum + a * (i + 1), 0) / all.reduce((sum, a) => sum + a, 0);
+    });
+    return second! > first! ? 'second' : 'first';
+  },
+  // The two stretches have a silence between them.
+  busy: ({ tones }) => {
+    const moments = onsets(tones);
+    const breaks = gaps(moments);
+    const split = breaks.indexOf(Math.max(...breaks)) + 1;
+    return split > moments.length - split ? 'first' : 'second';
+  },
+};
+
+const drill = (page: Page) => page.getByTestId('drill-ear');
+
+/** Waits for the next piece and says what is in it. The page gives a piece to the sound machine whole. */
+export async function nextPiece(page: Page): Promise<Sounded> {
+  await expect
+    .poll(() => page.evaluate(() => (window as EarWindow).__sources!.length))
+    .toBeGreaterThan(0);
+  return sounded(page);
+}
+
+/** A question of which enough has been heard. */
+export const IS_TOLD = '[data-testid=drill-ear][data-phase=ask][data-tell=yes]';
+
+/** Waits until enough of a question has been heard, and says what the answer is. */
+export async function hearQuestion(page: Page): Promise<{ right: string; heard: Sounded }> {
+  await page.locator(IS_TOLD).waitFor();
+  const heard = await nextPiece(page);
+  const game = (await drill(page).getAttribute('data-game'))!;
+  return { right: ANSWERS[game]!(heard), heard };
+}
+
+export interface EarRound {
+  /** Which questions to answer wrongly, counted from 0. */
+  miss?: readonly number[] | 'all';
+  /** Called with every question before it is answered. */
+  onQuestion?: (index: number, question: { right: string; heard: Sounded }) => void | Promise<void>;
+  /** Called while the app says what a missed question was. */
+  onMiss?: (index: number, question: { right: string; said: string }) => void | Promise<void>;
+}
+
+/** Answers a round of questions from the first to the last. */
+export async function answerRound(page: Page, round: EarRound = {}): Promise<void> {
+  const of = await page.getByTestId('beads').locator('li').count();
+  for (let i = 0; i < of; i += 1) {
+    await expect(drill(page)).toHaveAttribute('data-asked', String(i));
+    const question = await hearQuestion(page);
+    await round.onQuestion?.(i, question);
+    const isMiss = round.miss === 'all' || round.miss?.includes(i);
+    const { right } = question;
+    const others = page.locator(`[data-testid^=answer-]:not([data-testid=answer-${right}])`);
+    const picked = isMiss ? others.first() : page.getByTestId(`answer-${right}`);
+    const said = (await picked.getAttribute('data-testid'))!.replace('answer-', '');
+    await picked.click();
+    if (!isMiss) continue;
+    await expect(page.getByTestId('ear-miss')).toBeVisible();
+    await round.onMiss?.(i, { right, said });
+    // What settled the miss has been heard, and is no part of the next question.
+    await sounded(page);
+    await page.getByTestId('go-on').click();
+  }
+  await expect(page.getByTestId('outcome')).toBeVisible();
+}
+
+/**
+ * The beat of music to tap along with, in seconds. At the first level a low
+ * note comes on every beat, at the third a chord on every fourth, and
+ * otherwise a low note on every other one.
+ */
+export function beatOf({ tones }: Sounded, level = 1): number {
+  const marks = tones.filter((one) =>
+    level === 3 ? together(tones, one.at).length > 2 : one.isLow,
+  );
+  return Math.min(...gaps(onsets(marks))) / (level === 3 ? 4 : level === 1 ? 1 : 2);
+}
+
+/** The home note of a tune, 0 for C to 11 for B: the one that its notes lean on. */
+export const homeOf = ({ tones }: Sounded): number =>
+  rankKeys(noteWeights(tones.map(({ midi, dur }) => ({ midi, length: dur }))))[0]!.pc;

@@ -63,9 +63,10 @@ describe('the report on the libraries', () => {
     expect(line(await from(null))).toMatch(
       /^Somewhere: 200, a MIDI file, 1 KB, in 0\.0 s\. A web page may NOT read it\.$/,
     );
-    expect(line(await from('*', 404))).toContain('404');
+    // Also of an answer that says no: MusicBrainz does so to a computer that others have used as well.
+    expect(line(await from('*', 503))).toMatch(/503.* did not come\. A web page may read it\.$/);
     const silent = await ask(question, page, () => Promise.reject(new TypeError('no')));
-    expect(line(silent)).toContain('Somewhere: no answer, nothing (TypeError)');
+    expect(line(silent)).toMatch(/^Somewhere: no answer, nothing \(TypeError\).*did not come\.$/);
     const refused = Object.assign(new TypeError('no'), { cause: { code: 'ECONNREFUSED' } });
     const why = await ask(question, page, () => Promise.reject(refused));
     expect(line(why)).toContain('nothing (TypeError, ECONNREFUSED)');

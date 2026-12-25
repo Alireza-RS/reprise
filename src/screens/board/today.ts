@@ -1,8 +1,11 @@
 // What the session that would start now holds, put into words.
 
-import { plural, whenPhrase } from '../../app/format';
+import { listed, plural, whenPhrase } from '../../app/format';
+import { leftOut, nextReviewHere, sessionCan } from '../../app/plan';
 import { catalog, learner, now } from '../../app/state';
 import type { PlanItem, SessionPlan } from '../../engine/session/planner';
+import type { Area } from '../../engine/skills/types';
+import type { Song } from '../../engine/songs/library';
 
 export interface TodayPart {
   id: 'warmup' | 'review' | 'new' | 'why' | 'again';
@@ -63,21 +66,52 @@ export function shortTime(seconds: number): string {
   return `${Math.max(5, Math.round(seconds / 5) * 5)} s`;
 }
 
+/** The song that sessions work on, or null where songs are not played on this device. */
+export function songOf({ songId }: SessionPlan): Song | null {
+  const path = songId ? catalog.value.path(songId) : null;
+  const isPlayed = path?.steps.some(({ notes }) => {
+    const def = catalog.value.get(notes);
+    return !!def && sessionCan(def);
+  });
+  return songId && isPlayed ? catalog.value.song(songId) : null;
+}
+
+/** What the very first session brings: "3 notes and the opening of a song", "3 notes, a rhythm and an ear game". */
+function firstOnes(plan: SessionPlan): string {
+  const of = (area: Area) => plan.newSkills.filter((id) => catalog.value.get(id)?.area === area);
+  // A note is read and then found on the keys: one note, two cards.
+  const notes = new Set([...of('reading'), ...of('keys')].map((id) => id.replace(/^\w+\./, '')))
+    .size;
+  const some = (n: number, one: string, many: string) =>
+    n === 0 ? [] : [n === 1 ? one : `${n} ${many}`];
+  const song = songOf(plan);
+  return listed([
+    ...some(notes, '1 note', 'notes'),
+    ...(song && of('song').length > 0 ? [`the opening of “${song.title}”`] : []),
+    ...some(of('rhythm').length, 'a rhythm', 'rhythms'),
+    ...some(of('ear').length, 'an ear game', 'ear games'),
+  ]);
+}
+
 /** The one line that says what would happen now. */
 export function todayLine(plan: SessionPlan): string {
   const model = learner();
-  const song = plan.songId ? catalog.value.song(plan.songId) : null;
+  const out = leftOut().map(({ what }) => what);
+  if (plan.items.length === 0 && out.length > 0)
+    return `Without ${listed(out)}, nothing is due right now.`;
   if (model.skills.size === 0) {
-    const notes = plan.newSkills.filter((id) => id.startsWith('reading.')).length;
-    return song
-      ? `Your first session: ${plural(notes, 'note')} and the opening of “${song.title}”.`
-      : 'Your first session is ready.';
+    const what = firstOnes(plan);
+    return what ? `Your first session: ${what}.` : 'Your first session is ready.';
   }
   if (plan.reviews > 0)
     return `${plural(plan.reviews, 'thing')} to bring back${
       plan.newSkills.length > 0 ? ', then something new' : ''
     }.`;
   if (plan.newSkills.length > 0) return 'Nothing is due. Today brings something new.';
-  const next = model.nextReviewAt(now());
+  if (plan.items.length > 0)
+    return plan.items.every((item) => item.reason === 'why')
+      ? 'Nothing is due, so there is time for a lesson.'
+      : 'Nothing is due. What went wrong today comes round once more.';
+  const next = nextReviewHere();
   return `Nothing is due right now.${next ? ` The next review falls ${whenPhrase(next, now())}.` : ''}`;
 }

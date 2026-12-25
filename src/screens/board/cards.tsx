@@ -20,7 +20,7 @@ import {
   weeksBack,
 } from '../../engine/progress';
 import type { SessionPlan } from '../../engine/session/planner';
-import { VOICE_SKILLS } from '../../engine/skills/catalog';
+import { EAR_SKILLS, VOICE_SKILLS } from '../../engine/skills/catalog';
 import { AREA_LABEL } from '../../engine/skills/types';
 import { midiInputs } from '../../midi/midi';
 import { isBuilt } from '../registry';
@@ -28,7 +28,7 @@ import { ALL_PLACES } from '../Roadmap';
 import { IslandMap } from '../skills/IslandMap';
 import { mountainNow } from '../skills/now';
 import { Card, DayBoxes, Gauge } from './parts';
-import { partsOf, shortTime, todayLine } from './today';
+import { partsOf, shortTime, songOf, todayLine } from './today';
 
 /** What the app would hear the learner through now, in words. */
 export function hearingThrough(): string {
@@ -39,7 +39,8 @@ export function hearingThrough(): string {
 export function TodayCard(props: { plan: SessionPlan; onStart: () => void }) {
   const { plan } = props;
   const first = learner().skills.size === 0;
-  const song = plan.songId ? catalog.value.song(plan.songId) : null;
+  const song = songOf(plan);
+  const isHeard = plan.items.some(({ skill }) => catalog.value.get(skill)?.needs !== 'none');
   return (
     <Card
       tone="main"
@@ -57,10 +58,13 @@ export function TodayCard(props: { plan: SessionPlan; onStart: () => void }) {
     >
       <p data-testid="due-line">
         {todayLine(plan)}
-        <span class="aside-line">
-          About {minutesPhrase(Math.max(60, plan.seconds))}
-          {song ? `, working on “${song.title}”` : ''}. Listening through {hearingThrough()}.
-        </span>
+        {plan.items.length > 0 && (
+          <span class="aside-line">
+            About {minutesPhrase(plan.seconds)}
+            {song ? `, working on “${song.title}”` : ''}.
+            {isHeard ? ` Listening through ${hearingThrough()}.` : ''}
+          </span>
+        )}
       </p>
       <div class="gauges">
         {partsOf(plan).map((part) => (
@@ -277,6 +281,7 @@ export function VoiceCard(props: { songId: string | null }) {
 export function ListenCard() {
   const verdicts = useDocs<TrackVerdicts>('verdict');
   const sum = summarise((verdicts ?? []).map((doc) => doc.data));
+  const known = EAR_SKILLS.filter((skill) => learner().known(skill.id)).length;
   return (
     <Card edge="rust" label="Listen" title="Listening lab" to="listen" testId="listen-card">
       <p>
@@ -284,15 +289,23 @@ export function ListenCard() {
           ? 'Judge a song after fifteen seconds and again at its end, and find its tempo and its key by ear.'
           : `${plural(sum.judged, 'song')} judged. Your first impression held for ${sum.gutMatched} of ${sum.judged}.`}
       </p>
-      {sum.judged > 0 && (
-        <div class="gauges">
+      <div class="gauges">
+        {sum.judged > 0 && (
           <Gauge
             name="Liked"
             says={`${sum.liked} of ${sum.judged}`}
             share={sum.liked / sum.judged}
           />
-        </div>
-      )}
+        )}
+        <Gauge
+          name="Ear games"
+          says={`${known} of ${EAR_SKILLS.length}`}
+          share={known / EAR_SKILLS.length}
+        />
+      </div>
+      <a class="card-aside" href={href('ear')} data-testid="to-ear">
+        Ear games
+      </a>
     </Card>
   );
 }

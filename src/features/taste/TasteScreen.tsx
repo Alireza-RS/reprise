@@ -344,8 +344,18 @@ function Tally({ songs }: { songs: readonly JudgedSong[] }) {
   );
 }
 
+/** The game that trains an ear for one of the things compared. */
+const GAMES: Readonly<Record<string, string>> = {
+  tempo: 'ear.pace',
+  starts: 'ear.busy',
+  brightness: 'ear.bright',
+  mode: 'ear.mode',
+  swung: 'ear.swing',
+};
+
 function OneThing({ one, of }: { one: Comparison; of: number }) {
   const weight = weightOf(one.byLuck);
+  const game = GAMES[one.feature.id];
   return (
     <div
       class="finding"
@@ -356,7 +366,14 @@ function OneThing({ one, of }: { one: Comparison; of: number }) {
       <h3>
         {one.feature.name} <Stamp weight={weight} />
       </h3>
-      <p class="small muted">{one.feature.about}</p>
+      <p class="small muted">
+        {one.feature.about}{' '}
+        {game && (
+          <a href={href(`practise/${game}`)} data-testid={`game-${one.feature.id}`}>
+            Train your ear for it
+          </a>
+        )}
+      </p>
       <p>
         {comparisonSays(one)}{' '}
         <span class="small muted">

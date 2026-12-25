@@ -1,29 +1,46 @@
 // The session the app would start now.
 
 import { hasDrill } from '../drills/registry';
-import { currentSong, planSession, type SessionPlan } from '../engine/session/planner';
-import { isSung, type SkillDef } from '../engine/skills/types';
+import { currentSong, nextReview, planSession, type SessionPlan } from '../engine/session/planner';
+import { isHeard, isSung, type SkillDef } from '../engine/skills/types';
 import { shapeFrom, type Prefs } from './prefs';
 import { canRun, catalog, learner, now, prefs, savePrefs } from './state';
 
-/** How long singing stays out of sessions once somebody has said that they cannot sing where they are, in ms. */
-const QUIET_FOR = 2 * 60 * 60 * 1000;
+/** How long something stays out of sessions once somebody has said that it cannot be done where they are, in ms. */
+const OUT_FOR = 2 * 60 * 60 * 1000;
 
-/** Leaves singing out of this device's sessions for the next two hours, or brings it back before they are over. */
-export async function leaveSingingOut(isOut = true): Promise<void> {
-  if (isOut || prefs.value.quietUntil > 0)
-    await savePrefs({ quietUntil: isOut ? now().getTime() + QUIET_FOR : 0 });
+/** What cannot be done everywhere, and where it is kept until when it stays out. */
+const UNTIL = { singing: 'quietUntil', listening: 'soundlessUntil' } as const;
+
+export type Elsewhere = keyof typeof UNTIL;
+
+/** Whether a skill asks for something that cannot be done everywhere, and for what. */
+export const elsewhere = (def: SkillDef): Elsewhere | null =>
+  isSung(def) ? 'singing' : isHeard(def) ? 'listening' : null;
+
+/** Leaves such things out of this device's sessions for the next two hours, or brings them back before they are over. */
+export async function leaveOut(what: Elsewhere, isOut = true): Promise<void> {
+  if (isOut || prefs.value[UNTIL[what]] > 0)
+    await savePrefs({ [UNTIL[what]]: isOut ? now().getTime() + OUT_FOR : 0 });
 }
 
-const isQuiet = ({ quietUntil }: Prefs): boolean => {
-  const left = quietUntil - now().getTime();
+const isOut = (what: Elsewhere, by: Prefs): boolean => {
+  const left = by[UNTIL[what]] - now().getTime();
   // Longer than it can be: the clock of the device was put back meanwhile.
-  return left > 0 && left <= QUIET_FOR;
+  return left > 0 && left <= OUT_FOR;
 };
+
+/** What is left out of this device's sessions for now, and until when. */
+export const leftOut = (): { what: Elsewhere; until: number }[] =>
+  (Object.keys(UNTIL) as Elsewhere[])
+    .filter((what) => isOut(what, prefs.value))
+    .map((what) => ({ what, until: prefs.value[UNTIL[what]] }));
 
 /** Whether sessions on this device may use a drill: it exists, its inputs are there, and its kind of practice is not switched off. */
 export function sessionCan(def: SkillDef, by: Prefs = prefs.value): boolean {
-  if (isSung(def) && (by.areasOff.includes('voice') || isQuiet(by))) return false;
+  if (isSung(def) && by.areasOff.includes('voice')) return false;
+  const place = elsewhere(def);
+  if (place && isOut(place, by)) return false;
   return hasDrill(def.drill) && canRun(def) && !by.areasOff.includes(def.area);
 }
 
@@ -40,3 +57,7 @@ export function nextSession(by: Prefs = prefs.value): SessionPlan {
     shape: shapeFrom(by),
   });
 }
+
+/** When the next review falls on this device, or null where there is none. */
+export const nextReviewHere = (): Date | null =>
+  nextReview({ learner: learner(), catalog: catalog.value, now: now(), can: sessionCan });

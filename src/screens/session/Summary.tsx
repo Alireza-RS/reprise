@@ -1,6 +1,7 @@
 // What a session came to: a few lines, and the way on.
 
-import { minutesPhrase, plural, whenPhrase } from '../../app/format';
+import { listed, minutesPhrase, plural, timePhrase, whenPhrase } from '../../app/format';
+import { leaveOut, leftOut, nextReviewHere, type Elsewhere } from '../../app/plan';
 import { href } from '../../app/router';
 import { catalog, learner, now, today } from '../../app/state';
 import { asKept, gapName } from '../../content/gaps';
@@ -92,14 +93,37 @@ function Gaps(props: { found: readonly Found[]; since: number }) {
   );
 }
 
+const NAMES: Record<Elsewhere, string> = { singing: 'Singing', listening: 'Listening' };
+
+/** What somebody has left out for a while because of where they are, and the way to have it back sooner. */
+function LeftOut() {
+  return (
+    <>
+      {leftOut().map(({ what, until }) => (
+        <p data-testid={`left-out-${what}`}>
+          {NAMES[what]} stays out of your sessions until {timePhrase(until)}, as you asked.{' '}
+          <button
+            type="button"
+            class="quiet small"
+            onClick={() => void leaveOut(what, false)}
+            data-testid={`bring-back-${what}`}
+          >
+            Bring it back now
+          </button>
+        </p>
+      ))}
+    </>
+  );
+}
+
 function Another() {
   return (
     <main class="page" data-testid="summary">
       <Title text="Another time" />
       <p>
-        You stopped before the first answer, so nothing has changed. The same things will be here
-        when you come back.
+        Nothing was tried, so nothing has changed. The same things will be here when you come back.
       </p>
+      <LeftOut />
       <a class="button primary" {...backTo('')} data-testid="summary-home">
         Home
       </a>
@@ -108,14 +132,18 @@ function Another() {
 }
 
 function NothingWaiting() {
-  const next = learner().nextReviewAt(now());
+  const next = nextReviewHere();
+  const out = leftOut().map(({ what }) => what);
   return (
     <main class="page" data-testid="summary">
       <Title text="Nothing is waiting" />
       <p>
-        Nothing is due right now, and today's new material is done.{' '}
+        {out.length > 0
+          ? `Without ${listed(out)}, nothing is due right now, and there is nothing new.`
+          : "Nothing is due right now, and today's new material is done."}{' '}
         {next ? `The next review falls ${whenPhrase(next, now())}.` : ''}
       </p>
+      <LeftOut />
       <p>You can still play anything you like from the song list. Nothing is locked.</p>
       <div class="row">
         <a class="button primary" {...backTo('')}>
@@ -140,7 +168,7 @@ export function Summary(props: SummaryProps) {
   const model = learner();
   const reviews = done.filter((d) => d.reason === 'warmup' || d.reason === 'review');
   const reviewsRight = reviews.filter((d) => d.correct).length;
-  const next = model.nextReviewAt(now());
+  const next = nextReviewHere();
   const thisWeek = model.sessionsInWeek(weekOf(today()));
   const weeks = model.weeksWithThreeSessions();
   const fresh = done

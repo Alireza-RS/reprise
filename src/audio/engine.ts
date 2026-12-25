@@ -170,6 +170,8 @@ export interface PlayOptions {
   voice?: Voice;
   /** Low-pass cutoff in hertz, for the "bright" voice. */
   cutoff?: number;
+  /** The frequency the tone glides to while it lasts, in hertz. It rests a moment on either end. */
+  glideTo?: number;
   /** Where the sound goes. Default: straight to the speakers. */
   target?: AudioNode;
 }
@@ -222,6 +224,10 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
     const osc = ctx.createOscillator();
     osc.type = type;
     osc.frequency.value = hz * multiple;
+    if (options.glideTo) {
+      osc.frequency.setValueAtTime(hz * multiple, when + dur * 0.2);
+      osc.frequency.exponentialRampToValueAtTime(options.glideTo * multiple, when + dur * 0.8);
+    }
     const g = ctx.createGain();
     g.gain.value = level;
     osc.connect(g).connect(target);
@@ -277,7 +283,7 @@ export function playHarmonics(
     waver.start(when);
     waver.stop(when + dur + 0.02);
   }
-  noteOwnSound(hz, when, when + dur);
+  noteOwnSound(hz, when, when + dur, options.target);
   return when + dur;
 }
 
@@ -398,6 +404,18 @@ export interface Sequence {
   end: number;
 }
 
+export interface SequenceEvent {
+  /** Seconds from the beginning. */
+  at: number;
+  dur: number;
+  /** One key or several at once. None at all where only a click is meant. */
+  midi: number | readonly number[];
+  /** How this one sounds, where it is not like the others. */
+  how?: PlayOptions & { harmonics?: readonly number[] };
+  /** A click of the metronome at this moment. */
+  click?: 'first' | 'other';
+}
+
 /**
  * Plays a list of timed notes. Times are in seconds from `startIn` seconds
  * ahead, or from the exact audio-clock time `startAt` when the notes must
@@ -405,7 +423,7 @@ export interface Sequence {
  * note sounds, for moving a cursor.
  */
 export function playSequence(
-  events: readonly { at: number; dur: number; midi: number | readonly number[] }[],
+  events: readonly SequenceEvent[],
   options: PlayOptions & {
     startIn?: number;
     startAt?: number;
@@ -424,8 +442,11 @@ export function playSequence(
   events.forEach((e, index) => {
     const when = start + e.at;
     const midis = typeof e.midi === 'number' ? [e.midi] : e.midi;
-    const how = { ...options, when, dur: e.dur, target: tap };
-    if (midis.length > 1) playChord(midis, how);
+    const how = { ...options, ...e.how, when, dur: e.dur, target: tap };
+    if (e.click) click(when, e.click === 'first', 0.35, tap);
+    if (e.how?.harmonics)
+      for (const midi of midis) playHarmonics(midiToHz(midi), e.how.harmonics, how);
+    else if (midis.length > 1) playChord(midis, how);
     else if (midis.length === 1) playNote(midis[0]!, how);
     end = Math.max(end, when + e.dur);
     if (options.onNote) {

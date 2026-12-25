@@ -1,8 +1,11 @@
 // Listening and taste inside Obsidian. The app hears and counts as it does on
 // the web. What is different is where things go: a verdict lies in the owner's
-// vault, the sound of a record never does, and the question for the year goes
-// through a door that no web page has.
+// vault, the sound of a record never does, not even where it is kept for the
+// ear games, and the question for the year goes through a door that no web
+// page has.
 
+import { installEar, nextPiece } from '../e2e/ear';
+import { tapBeat } from '../e2e/helpers';
 import { clips, groove, installPlayer, joined, play, pressed } from '../e2e/records';
 import { expect, test, VAULT_DATABASE } from './obsidian';
 
@@ -85,4 +88,18 @@ test('a record is heard and judged in a tab: the numbers lie in the vault, the s
   await obsidian.show('listen');
   await expect(page.getByTestId('judged-list')).toContainText('Pretend Harbour');
   expect(await clips(page, VAULT_DATABASE)).toHaveLength(1);
+
+  // The opening that was kept makes an ear game of the record, and the answer lies in the vault.
+  await installEar(page, 'now');
+  await obsidian.show('ear');
+  await page.getByTestId('own-round').click();
+  expect((await nextPiece(page)).recordings).toEqual([20]);
+  const game = page.getByTestId('own-game');
+  const ask = (await game.getAttribute('data-ask'))!;
+  await page.locator('[data-testid^=answer-]').first().click();
+  if (ask === 'pace') await tapBeat(page, 60 / 92, 'own-told');
+  await expect(page.getByTestId('own-told')).toBeVisible();
+  const answers = () =>
+    (obsidian.record()?.events ?? []).filter((e) => e.type === 'own-ear').map((e) => e.data);
+  await expect.poll(answers).toMatchObject([{ ask }]);
 });

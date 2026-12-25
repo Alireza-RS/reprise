@@ -130,6 +130,16 @@ test('a taste that lies in the sound is found, and what it is not', async ({ pag
   );
   await expect(page.getByTestId('compared-brightness')).toContainText(/is warmer \d\d times/);
 
+  // What an ear can learn to tell has a game of its own, one tap away.
+  for (const [id, game] of [
+    ['tempo', 'pace'],
+    ['starts', 'busy'],
+    ['brightness', 'bright'],
+    ['mode', 'mode'],
+  ] as const)
+    await expect(page.getByTestId(`game-${id}`)).toHaveAttribute('href', `#/practise/ear.${game}`);
+  await expect(page.getByTestId('compared-range').getByRole('link')).toHaveCount(0);
+
   // Every song is a mark: a dot or a cross. The one under the pointer says which song it is.
   const strip = page.getByTestId('strip-tempo');
   await expect(strip.locator('.song.liked circle')).toHaveCount(liked);

@@ -3,11 +3,13 @@ import type { OwnColours } from '../src/app/colours';
 import { lookOf } from '../src/app/looks';
 import type { Prefs } from '../src/app/prefs';
 import { GROUPS, isPreset, SETTINGS, shownNumber } from '../src/app/settings';
+import { TAPS } from '../src/engine/ear/groove';
 import { chordVoicing } from '../src/engine/music/chords';
 import { learnerDay } from '../src/engine/schedule/scheduler';
 import { melodyRange } from '../src/engine/score/score';
 import { builtInSongs, type Song } from '../src/engine/songs/library';
 import { passageTimeline, patternTimeline, type Timeline } from '../src/engine/time/timeline';
+import { answerRound, beatOf, homeOf, installEar, IS_TOLD, nextPiece, sounded } from './ear';
 
 const LETTERS = ['C', 'C', 'D', 'D', 'E', 'F', 'F', 'G', 'G', 'A', 'A', 'B'];
 const songs = builtInSongs();
@@ -401,6 +403,65 @@ export async function answerNote(page: Page, letter: string): Promise<void> {
   await page.getByTestId(`answer-${letter}`).click();
 }
 
+/** Taps an even beat on the pad, as often as an ear game wants it, and waits until the app has read it. */
+export async function tapBeat(page: Page, seconds: number, read = 'tap-read'): Promise<void> {
+  await tapTimed(page, 'tap-pad', TAPS, seconds * 1000);
+  await expect(page.getByTestId(read)).toBeVisible();
+}
+
+/**
+ * Answers a drill for the ear that has just come up in a session, all of it
+ * right or all of it wrong. Whatever sounded before is forgotten: the first
+ * question is heard to its end and then asked for once more.
+ */
+async function answerByEar(page: Page, drill: string, isMissed: boolean): Promise<void> {
+  await installEar(page, 'now');
+  const tryIt = page.getByTestId('try-it');
+  if (await tryIt.isVisible()) await tryIt.click();
+  // A session chooses the level. Nobody is asked for it there.
+  await expect(page.getByTestId('level-1')).toHaveCount(0);
+  const again = async () => {
+    await sounded(page);
+    await page.getByTestId('hear').click();
+  };
+  if (drill === 'ear-choice') {
+    await page.locator(IS_TOLD).waitFor();
+    await again();
+    return answerRound(page, isMissed ? { miss: 'all' } : {});
+  }
+  if (drill === 'ear-tempo') {
+    const level = Number(await page.getByTestId('drill-ear-tempo').getAttribute('data-level'));
+    for (let i = 0; i < 3; i += 1) {
+      await sounded(page);
+      await page.getByTestId(i === 0 ? 'start-run' : 'go-on').click();
+      // Neither the beat nor half or twice of it.
+      await tapBeat(page, beatOf(await nextPiece(page), level) * (isMissed ? 1.4 : 1));
+    }
+  } else {
+    await expect(page.getByTestId('hear')).toHaveText('Hear it again');
+    await again();
+    for (let i = 0; i < 3; i += 1) {
+      if (i > 0) {
+        await sounded(page);
+        await page.getByTestId('go-on').click();
+      }
+      const home = homeOf(await nextPiece(page));
+      await pressKey(page, (home + (isMissed ? 1 : 0)) % 12);
+      await page.getByTestId('take').click();
+    }
+  }
+  await page.getByTestId('go-on').click();
+  await expect(page.getByTestId('outcome')).toBeVisible();
+}
+
+/** Presses the first key on the screen with this name, 0 for C to 11 for B. */
+export async function pressKey(page: Page, pc: number): Promise<void> {
+  const keys = await page
+    .locator('[data-testid^=key-]')
+    .evaluateAll((all) => all.map((key) => Number(key.getAttribute('data-testid')!.slice(4))));
+  await page.getByTestId(`key-${keys.find((midi) => midi % 12 === pc)}`).click();
+}
+
 /** Answers one drill of the kinds built so far. Returns false for part of a lesson, where nothing is asked. */
 export async function answerDrill(
   page: Page,
@@ -416,6 +477,10 @@ export async function answerDrill(
       .first()
       .click();
     await expect(page.getByTestId('outcome')).toBeVisible();
+    return true;
+  }
+  if (drill.startsWith('ear-')) {
+    await answerByEar(page, drill, wrong);
     return true;
   }
   const tryIt = page.getByTestId('try-it');
@@ -617,6 +682,8 @@ export interface Shown {
   wrong: boolean;
   /** False for part of a lesson, which is read and not asked about. */
   asked: boolean;
+  /** What the button said that led on from it, where it was asked. */
+  onward?: string;
 }
 
 /** Plays a session from the first drill to the summary. Returns what was shown, in order. */
@@ -661,7 +728,8 @@ export async function playSession(page: Page, options: PlayOptions = {}): Promis
     const asked = await answerDrill(page, skill, drill, wrong, options);
     const isRight =
       !asked || (await page.getByTestId('outcome').getAttribute('data-right')) === 'yes';
-    shown.push({ skill, drill, label, wrong: !isRight, asked });
+    const onward = asked ? { onward: (await page.getByTestId('next').textContent())! } : {};
+    shown.push({ skill, drill, label, wrong: !isRight, asked, ...onward });
     // Wait for this drill to leave the screen before looking for the next thing.
     if (asked) {
       await page.getByTestId('next').click();
@@ -671,6 +739,16 @@ export async function playSession(page: Page, options: PlayOptions = {}): Promis
     }
   }
   throw new Error('The session did not end.');
+}
+
+/** What a session would hold that began now: the title of each thing in it. */
+export async function planned(page: Page): Promise<string[]> {
+  await page.goto('./#/roadmap');
+  await page.goto('./#/settings/sessions');
+  await expect(page.getByTestId('next-session')).toBeVisible();
+  return page
+    .locator('[data-testid="next-session"] .strip-item[title]')
+    .evaluateAll((all) => all.map((el) => el.getAttribute('title')!));
 }
 
 export async function openFresh(page: Page): Promise<void> {
