@@ -16,6 +16,8 @@ export interface OnsetOptions {
   hop: number;
   /** Loudness below which nothing counts (0..1). */
   floor: number;
+  /** The same where it moves with the room: asked for every slice, and used in place of `floor`. */
+  floorNow?: () => number;
   /** How many times louder than just before a slice must be. */
   rise: number;
   /** How far back "just before" reaches, in milliseconds. */
@@ -78,7 +80,7 @@ export class OnsetDetector {
    * in it. Blocks must be fed in order with no gaps.
    */
   push(samples: ArrayLike<number>, endMs: number): DetectedOnset[] {
-    const { hop, floor, rise, refractoryMs } = this.options;
+    const { hop, rise, refractoryMs } = this.options;
     const measure = this.options.level ?? rmsOf;
     const out: DetectedOnset[] = [];
     // Samples left over from the last block come first.
@@ -94,6 +96,7 @@ export class OnsetDetector {
         slice[i] = at < carried ? this.pending[at]! : samples[at - carried]!;
       }
       const level = measure(slice);
+      const floor = this.options.floorNow?.() ?? this.options.floor;
       const t = startMs + position * msPerSample;
       if (this.history.length >= 2) {
         let before = 0;

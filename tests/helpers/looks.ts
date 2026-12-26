@@ -16,6 +16,7 @@ export const looksCss = [
   'chords',
   'charts',
   'recording',
+  'guitar',
 ]
   .map((name) => read(`../../src/styles/${name}.css`))
   .join('\n');

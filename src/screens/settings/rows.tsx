@@ -224,9 +224,14 @@ function areasThereAre(): Area[] {
   );
 }
 
-/** Whether sessions could be made of one kind of practice alone. Singing is part of them only once it has been begun. */
+/**
+ * Whether sessions could be made of one kind of practice alone. Singing is part of them only once
+ * it has been begun, and so is the guitar, which begins on its own page.
+ */
 const canStandAlone = (area: Area): boolean =>
-  area !== 'voice' || learner().introduced('voice.match');
+  area === 'voice'
+    ? learner().introduced('voice.match')
+    : area !== 'guitar' || [...learner().skills.keys()].some((id) => id.startsWith('guitar.'));
 
 function AreasControl({ setting }: { setting: Setting; control: Areas }) {
   const off = shown.value[setting.key] as readonly Area[];

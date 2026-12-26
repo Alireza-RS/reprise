@@ -13,6 +13,7 @@ import { Logo } from '../ui/Logo';
 import { Gear } from '../ui/Gear';
 import { SchemeButton } from '../ui/SchemeButton';
 import {
+  GuitarCard,
   ListenCard,
   RoadmapCard,
   SongCard,
@@ -167,6 +168,7 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
           <ListenCard />
           <div class="board-pair">
             <SongsCard />
+            <GuitarCard />
             <RoadmapCard />
           </div>
         </div>

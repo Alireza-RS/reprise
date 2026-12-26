@@ -483,6 +483,7 @@ const EVERY_KIND = [
   'about',
   'time',
   'instruments',
+  'guitar',
   'listen',
   'taste',
   'ear',
@@ -524,6 +525,8 @@ const EVERY_KIND = [
   'practise/ear.interval.3',
   'practise/ear.tempo',
   'practise/ear.tonic',
+  'practise/guitar.chord.Em',
+  'practise/guitar.strum.d-du-udu',
 ] as const;
 
 /** A name that somebody may well look for, and one that no button has room for. */

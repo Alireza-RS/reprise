@@ -58,6 +58,7 @@ describe('the list of settings', () => {
       'timing',
       'quietUntil',
       'soundlessUntil',
+      'guitarlessUntil',
       'seeTaste',
       'beat',
       'knownChords',
@@ -233,6 +234,7 @@ describe('settings as they are stored', () => {
       'micOk',
       'quietUntil',
       'soundlessUntil',
+      'guitarlessUntil',
       'singWith',
     ])
       expect([key, isDeviceKey(key)]).toEqual([key, true]);

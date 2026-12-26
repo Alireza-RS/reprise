@@ -20,7 +20,7 @@ import {
   weeksBack,
 } from '../../engine/progress';
 import type { SessionPlan } from '../../engine/session/planner';
-import { EAR_SKILLS, VOICE_SKILLS } from '../../engine/skills/catalog';
+import { EAR_SKILLS, GUITAR_CHORDS, VOICE_SKILLS } from '../../engine/skills/catalog';
 import { AREA_LABEL } from '../../engine/skills/types';
 import { midiInputs } from '../../midi/midi';
 import { isBuilt } from '../registry';
@@ -336,6 +336,20 @@ export function SongsCard() {
         <a class="card-aside" href={href('instruments')} data-testid="to-instruments">
           Instruments
         </a>
+      </p>
+    </Card>
+  );
+}
+
+export function GuitarCard() {
+  const model = learner();
+  const known = GUITAR_CHORDS.filter((name) => model.known(`guitar.chord.${name}`)).length;
+  return (
+    <Card size="small" title="Guitar" to="guitar" testId="guitar-card" linkId="link-guitar">
+      <p>
+        {known > 0
+          ? `${known} of ${GUITAR_CHORDS.length} chords from memory.`
+          : 'Tuner, chords, changes against the clock, strumming.'}
       </p>
     </Card>
   );

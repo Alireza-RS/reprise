@@ -16,9 +16,10 @@ what is missing when something keeps going wrong. Since version 1.1 it also
 listens to your records with you, and shows what the ones you like have in
 common, and since version 1.2 it trains your ear. Version 1.3 brought the rap
 flow lab, version 1.4 the chord patterns, and version 1.5 the chords of 742 hits,
-and of any song whose chords you paste, with a small band to play them with. The
-next parts are being built, and are
-marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what has
+and of any song whose chords you paste, with a small band to play them with.
+Version 1.9 brought the guitar: a tuner, the first chords, and changes and
+strumming that the app hears through the microphone. The next parts are being
+built, and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what has
 been tested, and how.
 
 The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
@@ -637,6 +638,162 @@ tested with recordings of people.
 The code is in `src/engine/voice/` (hearing a voice, judging a passage, choosing a
 key) and `src/features/voice/` (the pages). `tests/helpers/voice.ts` makes the
 voices for the tests.
+
+## Guitar
+
+The page "Guitar" is for a six-string guitar in the usual tuning (E A D G B E), heard
+through the microphone: a tuner, the first eight chords with diagrams of our own, changes
+between two chords counted against the clock, strumming against the metronome, and the
+notes of the first frets. A card on the home page leads to it. Nothing of it comes into a
+session before you have tried it from that page; after that it comes back when it is due,
+like everything else (`src/features/guitar/`, `src/engine/guitar/`).
+
+**What a strum is to the ear.** A plucked string does not swing in one way only. It swings
+as a whole and, at the same time, in halves, thirds and quarters, and each of these makes a
+tone of its own: the note, the note an octave above it, a fifth above that, two octaves
+above. Six strings give six such piles of tones at once. No single pitch can be read from
+that, and the app does not try. A chord is not a set of pitches anyway. It is a set of
+names: E minor is E, G and B, on whichever strings. So the app measures how strongly each
+of the twelve notes sounds, between the open fifth string and the third fret of the first,
+and holds that against what a clean strum of each chord would give.
+
+**Telling two chords apart.** E minor and E major share five of their six strings. Held
+against each other as wholes they are nearly the same, and the first version of this ear
+took the one for the other. They differ in one note: the third string gives G in the one
+and G sharp in the other. So between two chords only those notes count that one of them has
+and the other has not, each beside what a clean strum would give there. Where neither is
+heard, the app does not guess.
+
+**What it answers.** One strum of a chord is answered in one of four ways. Yes: every note
+of the chord was heard, and no other chord explains the sound as well. Another chord: it is
+named, with what differs under the fingers ("E minor has the third string open, not at
+fret 1"). Not clear: a note of the chord did not sound, or a note sounded that the chord
+has not got. Then the app says which string to look at, counts nothing, and waits for the
+next strum. No chord at all: a knock, a voice.
+
+**Strums that ring into each other.** When the hand leaves a chord, its open strings go on
+sounding under the next one. Taken as it stands, the second strum would be both chords at
+once. So a strum is read by what it added: the notes in the third of a second after it
+began, less what rang in the fifth of a second before it.
+
+**When a strum begins.** A ringing chord is smooth, and the fingers on the strings are a
+burst of quick change. The app follows how fast the sound changes from one sample to the
+next, in slices of eight thousandths of a second, and a strum is where that jumps by a
+third over its mean of the last eighty.
+
+**How loud a strum has to be.** Not a fixed figure. The app asks the microphone for its
+sound as it is, with nothing levelled, and how much a microphone then gives can differ
+from one device to the next by a hundred times. A fixed figure that suits one would make
+another deaf. So a strum is held against the room: the quietest tenth of a second
+heard so far is the room's own hiss, and a strum has to be eight times as bright as that.
+Hiss alone never comes near eight times its own mean, and a guitar beside the microphone
+is far above it on any device. The price: the app cannot know that a sound is a guitar. A
+film or talk in the same room rises out of the hiss too.
+
+**The click.** The app listens only below 2,000 Hz, and the metronome's click lies at 4,400
+Hz and above. For finding strums the sound goes through that filter twice, after which a
+click is about a thousand times fainter than a strum of the same loudness. So the click
+may come out of the loudspeaker while you strum, and headphones are not needed. The lights
+of the beat are there for whoever wants the click silent.
+
+**What is no strum.** Fingers that slide along a wound string on the way to the next chord
+squeak. That is sudden and bright, and it brings no note with it. So where chords are read,
+a start counts only if it added something to the notes that were ringing: at least a
+twelfth of what sounds after it. In the strumming exercise this is not asked, because a
+light stroke over strings that are ringing already adds little, and is a strum all the
+same.
+
+**The tuner.** One string is one pitch, and here the pitch has to be exact. The lower a
+string, the fewer of its swings fit into a moment of sound, and the fewer swings, the less
+exactly their speed can be told. So the tuner listens to longer stretches than the rest of
+the app, a sixth of a second at a time, and shows the middle one of its last five readings,
+so that the needle stands still. It names the string whose note is nearest, shows how far
+off it is in hundredths of a semitone, and says which way to turn the peg. A string is
+ticked when it has stayed within five hundredths for half a second. A string that is far
+off is nearer to its neighbour's note, and from a semitone and a half on the app says that
+it may be the string beside it: tap the name of the one you plucked, hear how it should
+sound, and the needle keeps to that string. Loud enough for a reading is, here too, no
+fixed figure: three times the quietest stretch heard so far. Hiss has no pitch and gives
+no reading anyway; this is for a hum, which has one. The microphone of a laptop often
+passes little of the lowest string's own tone, at 82 Hz. Once you have tapped a string's
+name, a reading an octave up is taken for that string, and in a chord the low E is heard
+by its second wave.
+
+**One-minute changes.** Two chords, one strum on each in turn, for a minute, and the number
+of changes says how well the hands know the way. The exercise and its two marks, thirty
+changes a minute before going on to the next pair and sixty as the goal, are those of
+JustinGuitar's lesson
+["One Minute Changes"](https://www.justinguitar.com/guitar-lessons/one-minute-changes-exercise-b1-110).
+The minute begins with your first strum. A lower count than last time is not shown as a
+mistake: counts go up and down from day to day. The best count of each pair is kept.
+
+**Strumming.** The hand swings down on every count and up on every "and", like a pendulum,
+and a pattern only says which swings touch the strings. Four bars against the metronome,
+and every strum is held against its place in the bar, as taps are on the Time page. The
+app hears when a strum comes, not whether the hand went down or up: the chart shows that.
+
+**The first frets.** "Find it" shows a note on the staff, written an octave above its
+sound, as guitar music is, and asks for its place. Play it, or tap the drawn fretboard.
+Tapping needs no guitar, so this part works on a phone.
+
+**Without the guitar.** "Skip guitar" in a session leaves out, for two hours, everything
+that needs the guitar in the hands. An exercise in which nothing was played is never
+written down as a failed try, and a minute of changes that was stopped early is not
+counted.
+
+**Measured,** on plucked strings that a computer made up (`tests/helpers/pluck.ts`):
+plucked at different places along the string, strummed down and up, within 10 to 58
+thousandths of a second from the first string to the last, each string up to 15 hundredths
+of a semitone off its note, with the hiss of a room.
+
+- The tuner read every open string to within half a hundredth of a semitone, from 30
+  hundredths under its note to 30 over.
+- Of 128 full strums of the eight chords, all 128 were told as their own chord. Asked for
+  each of the seven other chords instead, 896 questions in all, every strum was answered
+  with "another chord", and with the right name.
+- With one string muted, 64 strums: 50 were still told as the chord, 14 were "not clear",
+  and none was taken for another chord.
+- Changes at the pace of a hand, a strum every 0.5 to 1.3 seconds and each ringing into the
+  next, in all eight pairs, under a click as loud as the guitar: all 106 strums were found
+  and all 98 changes counted. One start was made up: two strings a little out of tune with
+  each other swell and fade as they ring, and one such swell was taken for a strum. It
+  brought no note and changed no count.
+- The same through a microphone that gives a tenth, and a thirtieth, of everything: the
+  same result. At a hundredth, where the loudest moment of a strum is about a
+  three-hundredth of what the microphone can take, 98 of 106 strums and 85 of 98 changes.
+  At a three-hundredth, nothing: the app then says that the microphone gives too little.
+- A quiet guitar in a room that stays as loud, the strum six to twelve times over the hiss:
+  99 of 106 strums, 85 of 98 changes. At two to three times over the hiss, nothing.
+- 88 squeaks about as loud as the strums, one after each of 88 strums: none was read as a strum,
+  and all 80 changes were counted.
+- The click at nine tenths of all that a microphone can take, over a microphone with a
+  hundredth of the usual hiss, and over one with none: no click was taken for a strum.
+- Down on all strings and up on fewer, in eighths at 66 beats a minute, the pace of the
+  strumming exercise: with the up-stroke at two fifths of the down-stroke's strength on
+  three strings, all 104 strums were found. With the up-stroke under a quarter, only 8 of
+  52 up-strokes: a very light stroke over a chord that rings is not heard.
+- A gap of nothing in what the microphone gives, such as a wireless headset drops: the
+  sound coming back was taken for a strum once per gap, and a strum inside the gap is lost.
+- In a real browser, with the made-up guitar played into the page's microphone
+  (`e2e/guitar.spec.ts`): a string 18 hundredths flat was read as such, a string 1.8
+  semitones flat brought the word about the string beside it, a muted third string was
+  named, E major was named where E minor was asked for, 36 strums in a minute were counted
+  as 35 changes, and 16 strums on the beat were all found in time.
+
+The first two, a smaller set of the others and the browser's part are kept by tests
+(`tests/guitar.test.ts`).
+
+**Not there, and not proven.** No real guitar has been heard by any of this, and no real
+microphone. A made-up string is cleaner than a nylon string in a room: it has no body and
+no buzz, and its squeak of fingers is a rush of noise that we made up too. Expect the ear
+to mishear more often than these figures say, and judge it by your own playing. It listens
+to the room, not to the guitar: a film, a voice or a second instrument beside it is heard
+as well, and can be taken for strumming. A strum tells the chord, not every string: a muted string whose note another
+string also gives is not noticed, and there is no check string by string. The app knows the
+eight open chords and nothing else: no barre chords, no capo, no other tuning. It does not
+hear whether the hand went down or up. It does not read or show tablature. On the pages
+"Play a hit" and "Chord patterns" the chords are shown for the keyboard, and the app does
+not listen to a guitar there.
 
 ## When something goes wrong
 

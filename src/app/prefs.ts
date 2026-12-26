@@ -182,6 +182,8 @@ export interface Prefs {
   quietUntil: number;
   /** The same for what can only be done with sound, because somebody could not hear the app where they were. */
   soundlessUntil: number;
+  /** The same for what needs the guitar in the hands, because it was not there. */
+  guitarlessUntil: number;
   /** Show the taste lab's findings although songs are still waiting for a verdict. */
   seeTaste: boolean;
   /** The beat that was chosen last in the rap flow lab, and what is left out of it. */
@@ -262,6 +264,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   timing: {},
   quietUntil: 0,
   soundlessUntil: 0,
+  guitarlessUntil: 0,
   seeTaste: false,
   beat: { id: 'boombap', without: [] },
   // C, F and G, as after the first lessons.
@@ -277,6 +280,7 @@ type Beside =
   | 'timing'
   | 'quietUntil'
   | 'soundlessUntil'
+  | 'guitarlessUntil'
   | 'seeTaste'
   | 'beat'
   | 'knownChords';
@@ -298,6 +302,7 @@ const DEVICE_KEYS = [
   'timing',
   'quietUntil',
   'soundlessUntil',
+  'guitarlessUntil',
   'clickVolume',
   'micTaps',
   'areasOff',

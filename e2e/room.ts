@@ -315,14 +315,27 @@ export function roomSing(
   singer: Singer = {},
 ): Promise<void> {
   const seconds = Math.max(...tones.map((t) => t.at + t.dur)) + 0.1;
-  const samples = Int16Array.from(sing(tones, seconds, singer), (x) => 32767 * x);
+  return roomSound(page, at, sing(tones, seconds, singer));
+}
+
+/**
+ * Any sound in the room, such as a made-up guitar: samples between -1 and 1,
+ * heard from `at`, in seconds on the app's audio clock.
+ */
+export function roomSound(
+  page: Page,
+  at: number,
+  sound: Float32Array,
+  rate: number = RATE,
+): Promise<void> {
+  const samples = Int16Array.from(sound, (x) => 32767 * Math.max(-1, Math.min(1, x)));
   const text = Buffer.from(samples.buffer).toString('base64');
   return page.evaluate(
     ([sound, rate, from]) =>
       (
         window as unknown as { __roomSound: (text: string, rate: number, at: number) => void }
       ).__roomSound(sound, rate, from),
-    [text, RATE, at] as const,
+    [text, rate, at] as const,
   );
 }
 

@@ -121,6 +121,34 @@ function AboutScreen() {
         </p>
       </section>
 
+      <section class="card" data-testid="about-guitar">
+        <h2>How it hears a guitar</h2>
+        <p>
+          A strummed chord is six strings at once, and no single note can be read from that. But a
+          chord is not six notes. It is a set of names: E minor is E, G and B, on whichever strings.
+          So the app measures how strongly each of the twelve notes sounds, and holds that against
+          what a clean strum of each chord would give. Two chords are told apart by the notes that
+          one of them has and the other has not. A chord that you have left rings on under the next
+          one, so a strum is read by what it added to the sound.
+        </p>
+        <p>
+          A strum begins where the sound suddenly changes fast. How loud it has to be is no fixed
+          figure, because one microphone can give a hundred times what another does: it is held
+          against the quietest moment heard so far, the room’s own hiss. So a faint microphone
+          serves as well as a strong one, and for the same reason a film or talk in the room can be
+          taken for strumming. The metronome’s click lies higher than anything the app listens to
+          here, so it may come out of the loudspeaker while you strum.
+        </p>
+        <p>
+          <strong>It tells the chord, not every string.</strong> A muted string whose note another
+          string also gives is not noticed, and the app does not hear whether the hand went down or
+          up. This ear was tested on plucked strings made up by a computer. It has not yet heard a
+          real guitar: where it mishears yours, the fault is its own.{' '}
+          <a href={href('guitar')}>The tuner on the Guitar page</a> shows what it makes of one
+          string.
+        </p>
+      </section>
+
       <section class="card" data-testid="about-records">
         <h2>What it hears of a record</h2>
         <p>

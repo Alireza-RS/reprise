@@ -8,7 +8,7 @@ import {
   planSession,
   type SessionPlan,
 } from '../engine/session/planner';
-import { isHeard, isSung, type SkillDef } from '../engine/skills/types';
+import { isHeard, isStrummed, isSung, type SkillDef } from '../engine/skills/types';
 import { shapeFrom, type Prefs } from './prefs';
 import { canRun, catalog, learner, now, prefs, savePrefs } from './state';
 
@@ -16,13 +16,17 @@ import { canRun, catalog, learner, now, prefs, savePrefs } from './state';
 const OUT_FOR = 2 * 60 * 60 * 1000;
 
 /** What cannot be done everywhere, and where it is kept until when it stays out. */
-const UNTIL = { singing: 'quietUntil', listening: 'soundlessUntil' } as const;
+const UNTIL = {
+  singing: 'quietUntil',
+  listening: 'soundlessUntil',
+  guitar: 'guitarlessUntil',
+} as const;
 
 export type Elsewhere = keyof typeof UNTIL;
 
 /** Whether a skill asks for something that cannot be done everywhere, and for what. */
 export const elsewhere = (def: SkillDef): Elsewhere | null =>
-  isSung(def) ? 'singing' : isHeard(def) ? 'listening' : null;
+  isSung(def) ? 'singing' : isHeard(def) ? 'listening' : isStrummed(def) ? 'guitar' : null;
 
 /** Leaves such things out of this device's sessions for the next two hours, or brings them back before they are over. */
 export async function leaveOut(what: Elsewhere, isOut = true): Promise<void> {

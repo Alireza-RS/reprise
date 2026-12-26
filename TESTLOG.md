@@ -3263,3 +3263,43 @@ line in its own text, so an older version of the app plays such a song without t
 Not proven here: how the kit sounds to ears, files with drums from MuseScore itself (only made-up
 ones in its format were read), Firefox and Safari decoding the kit's file, Obsidian on a phone,
 and drums beside a real microphone.
+
+## The guitar: a tuner, eight chords, changes against the clock, strumming, the first frets (26 December 2026)
+
+Version 1.9.0. The page "Guitar" hears a six-string guitar through the microphone: a tuner, the
+first eight chords with diagrams of our own, one-minute changes between two chords, strumming
+against the metronome, and the notes of the first frets, found by playing or by tapping. How it
+hears, and every figure measured, is in the README under "Guitar".
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,186 passed in 102 files |
+| Browser tests: the guitar's own five (the tuner and the tuning exercise, a chord from memory, one-minute changes in a real minute, strumming and "find it", a chord that is due in a session and "Skip guitar"), the five that walk every kind of page, and the older ones that the guitar's arrival touches (home page, skill map, settings, sessions of one kind of practice) | 33 passed |
+| Inside Obsidian 1.15.1 | 2 passed: every screen opens in a tab and nothing is wider than the tab, and the looks work |
+| The ear on made-up guitars | through a microphone that gives everything, a tenth and a thirtieth: every strum found, every change counted. 88 squeaks of fingers, none read as a strum. The metronome's click, at nine tenths of all a microphone can take, never taken for a strum |
+| Pictures of the Guitar page and its five exercises, wide in the dark look and on the narrowest phone with large letters | looked at; mended as below |
+
+Found by its own tests, and mended: the fretboard ran twelve points off the side of the narrowest
+phone, and the word "open" under it broke in two (the column is now named 0, as tablature names
+it). A chord that had been tried never came back in a session, because the guitar's pages did not
+note that the microphone works. The page fetched the guitar's recordings when it was merely
+opened, which inside Obsidian it must not: they now come with the first sound asked for. And a
+session of guitar alone was offered before the guitar had ever been tried.
+
+Found by reading the ear once more before the release, and mended: a strum had to reach a fixed
+loudness, and so had a string in the tuner. The app asks the microphone for its sound unlevelled,
+so a faint microphone would never have reached either, and both would have been deaf on it. Both
+are now held against the quietest moment that the room has given. A squeak of fingers between two
+chords was read as a strum. And the tuner named the neighbour of a string that is far off its
+note, with advice that then points the wrong way: it now says that it may be the string beside it.
+
+One setting was added: until when "Skip guitar" holds. A record without it reads as before, and
+the shape of the practice record is unchanged. The guitar's skills were in the catalogue from the
+start, so no name of a skill has changed.
+
+Not proven here: a real guitar, a real microphone and a real room. Everything above was heard on
+plucked strings that a computer made up. A film or talk beside the guitar is heard as well and can
+be taken for strumming. A very light up-stroke over a chord that rings is missed (8 of 52 found
+where it had under a quarter of the down-stroke's strength). Firefox and Safari, and Obsidian on a
+phone, have not run it.

@@ -18,6 +18,7 @@ import './styles/flow.css';
 import './styles/charts.css';
 import './styles/recording.css';
 import './styles/chords.css';
+import './styles/guitar.css';
 import './styles/skills.css';
 
 /** Where each of the other instruments lies beside the page (build/instruments.ts). */

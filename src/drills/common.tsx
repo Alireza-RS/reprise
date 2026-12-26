@@ -22,8 +22,14 @@ export function Outcome(props: {
   label?: string;
   /** The drill brings it into view itself, together with something else that is to be seen with it. */
   isPlaced?: boolean;
+  /**
+   * A count that is still growing, such as changes in a minute: a lower one than last time is
+   * not a wrong answer, and is not shown as one.
+   */
+  isCount?: boolean;
 }) {
   const right = props.result.correct;
+  const tone = right ? 'good' : props.isCount ? '' : 'bad';
   const button = useRef<HTMLButtonElement>(null);
   const shown = useContext(ResultShown);
   // Before it is drawn: whoever sees the result and closes the app at once has made that try.
@@ -38,7 +44,7 @@ export function Outcome(props: {
   }, []);
   return (
     <div
-      class={`note-box ${right ? 'good' : 'bad'}`}
+      class={`note-box ${tone}`}
       data-testid="outcome"
       data-right={right ? 'yes' : 'no'}
       style={{ textAlign: 'left', width: '100%', maxWidth: rem(34) }}
@@ -46,7 +52,7 @@ export function Outcome(props: {
       <div class="verdict">
         {/* A tick or a cross, so that right and wrong are not told by the colour of the bar alone. */}
         <span class="verdict-mark" aria-hidden="true">
-          {right ? '✓' : '✗'}
+          {right ? '✓' : props.isCount ? '·' : '✗'}
         </span>
         <div>{props.children}</div>
       </div>

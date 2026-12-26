@@ -10,7 +10,7 @@ import { alikeText } from '../content/gaps';
 import { heavyDay } from '../engine/session/planner';
 import { diagnose } from '../engine/skills/diagnose';
 import { patternBehind } from '../engine/skills/patterns';
-import { AREA_LABEL, isHeard, isSung } from '../engine/skills/types';
+import { AREA_LABEL, isHeard, isStrummed, isSung } from '../engine/skills/types';
 import { isBuilt } from './registry';
 import { backTo, PageTop, stepBack, type Tone } from '../ui/PageTop';
 
@@ -43,6 +43,7 @@ export function PractiseScreen(props: { skillId: string }) {
     if (def?.area === 'rhythm') return ['time', 'slate'];
     if (def?.area === 'voice') return ['voice', 'sage'];
     if (def?.area === 'ear') return ['ear', 'slate'];
+    if (def?.area === 'guitar') return ['guitar', 'rust'];
     return isBuilt('skills') ? ['skills', 'sage'] : ['', 'gilt'];
   })();
 
@@ -56,8 +57,8 @@ export function PractiseScreen(props: { skillId: string }) {
       </main>
     );
   }
-  // What is sung asks for the microphone itself, at the moment it wants it.
-  const blocked = !isSung(def) && !canRun(def);
+  // What is sung or strummed asks for the microphone itself, at the moment it wants it.
+  const blocked = !isSung(def) && !isStrummed(def) && !canRun(def);
 
   const onDone = async (result: DrillResult) => {
     // Somebody who sings of their own accord can sing where they are, and who plays by ear can hear.

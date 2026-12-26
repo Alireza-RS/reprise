@@ -1,0 +1,383 @@
+/* Guitar: the tuner, the chord boxes, the fretboard and the strumming chart. */
+
+.guitar-gate {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  width: 100%;
+  text-align: left;
+}
+.drill > .guitar-gate {
+  justify-items: center;
+  text-align: center;
+}
+
+/* The tuner: six strings, and a needle between too low and too high. */
+.tuner {
+  display: grid;
+  gap: 0.7rem;
+  width: 100%;
+  max-width: 34rem;
+  text-align: left;
+}
+.tuner-strings {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.tuner-string {
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  min-width: 0;
+  min-height: 3.6rem;
+  padding: 0.35rem 0.1rem;
+}
+.tuner-number {
+  font-family: var(--number-font);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.tuner-string strong {
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+.tuner-tick {
+  min-height: 1.2em;
+  line-height: 1.2;
+  color: var(--good);
+  font-weight: var(--strong-weight);
+}
+/* The string that sounds has a ring, the one the needle is kept to is filled, a tuned one has a tick. */
+.tuner-string.sounding {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.tuner-string.on {
+  background: var(--soft);
+}
+.tuner-string.done {
+  border-color: var(--good);
+}
+.tuner-scale {
+  position: relative;
+  height: 2.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctl);
+  background: var(--track);
+  overflow: hidden;
+}
+.tuner-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 45%;
+  width: 10%;
+  background: color-mix(in srgb, var(--good) 38%, var(--card));
+}
+.tuner-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--ink);
+  transition: left 0.08s linear;
+}
+.tuner-dial.idle .tuner-needle {
+  opacity: 0.25;
+}
+.tuner-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.2rem;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.tuner-says {
+  min-height: 3em;
+  margin: 0;
+}
+
+/* A chord as guitarists draw it. */
+.chord-box {
+  display: block;
+  width: 9.5rem;
+  max-width: 100%;
+  height: auto;
+}
+.chord-box.small {
+  width: 6.2rem;
+}
+.chord-nut {
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.chord-fret {
+  stroke: var(--edge);
+  stroke-width: 1.2;
+}
+.chord-string {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.chord-dot {
+  fill: var(--accent);
+}
+.chord-finger {
+  fill: var(--accent-ink);
+  font-family: var(--number-font);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.chord-open {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.chord-out {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+/* A string to look at again is drawn thick, with a question mark under it. */
+.chord-box .flagged .chord-string {
+  stroke: var(--bad);
+  stroke-width: 3.2;
+}
+.chord-flag {
+  fill: var(--bad);
+  font-size: 13px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.chord-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  align-items: center;
+  justify-content: center;
+  text-align: left;
+}
+.chord-lines {
+  max-width: 22rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.chord-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
+  gap: 0.8rem;
+  margin-bottom: 0.9rem;
+}
+.chord-tile {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.7rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.chord-tile strong {
+  font-family: var(--font-title);
+  font-size: 1.2rem;
+}
+.chord-tile .row {
+  justify-content: center;
+  width: 100%;
+  margin-top: 0.3rem;
+}
+/* Side by side where the tile has room for both, one over the other and as wide as the tile where not. */
+.chord-tile .row > * {
+  flex: 1 1 auto;
+}
+.guitar-tiles {
+  margin-bottom: 0.9rem;
+}
+
+/* Two chords against the clock. */
+.change-pair {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 1.6rem;
+}
+.change-chord {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 0.4rem 0.7rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+}
+.change-chord.now {
+  border-color: var(--accent);
+  background: var(--card);
+}
+.change-clock {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1rem;
+}
+.change-count {
+  font-family: var(--number-font);
+  font-size: 3.6rem;
+  line-height: 1;
+}
+.change-left {
+  color: var(--muted);
+}
+.change-bar {
+  width: 100%;
+  max-width: 22rem;
+  height: 0.5rem;
+  border-radius: var(--radius-round);
+  background: var(--track);
+  overflow: hidden;
+}
+.change-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s linear;
+}
+
+/* The first frets as tablature has them: the first string on top, the nut on the left. */
+.fretboard {
+  display: grid;
+  width: 100%;
+  max-width: 30rem;
+  margin-block: 0.5rem;
+}
+.fret-row {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(1.5rem, 0.55fr) repeat(4, minmax(1.5rem, 1fr));
+  align-items: stretch;
+}
+.fret-name {
+  align-self: center;
+  font-family: var(--number-font);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.fret-cell {
+  position: relative;
+  height: auto;
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0;
+  border: 0;
+  border-right: 2px solid var(--edge);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.fret-cell.open {
+  border-right: 5px solid var(--ink);
+}
+.fret-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.fret-cell:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+/* The string itself: thicker the lower it sounds. */
+.fret-cell::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1.4px;
+  background: var(--ink);
+  opacity: 0.75;
+  transform: translateY(-50%);
+}
+.fret-row[data-string='3'] .fret-cell::before {
+  height: 1.8px;
+}
+.fret-row[data-string='4'] .fret-cell::before {
+  height: 2.3px;
+}
+.fret-row[data-string='5'] .fret-cell::before {
+  height: 2.8px;
+}
+.fret-row[data-string='6'] .fret-cell::before {
+  height: 3.4px;
+}
+.fret-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-small);
+  font-weight: var(--strong-weight);
+  transform: translate(-50%, -50%);
+}
+.fret-cell.missed .fret-dot {
+  background: var(--bad);
+  color: var(--card);
+}
+.fret-numbers {
+  margin-top: 0.2rem;
+  font-size: var(--text-small);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* A bar of strumming: the count, and under it the way the hand goes. */
+.strum-chart {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.15rem;
+  width: 100%;
+  max-width: 24rem;
+}
+.strum-swing {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.25rem 0;
+  border-radius: var(--radius-ctl);
+}
+.strum-count {
+  font-family: var(--number-font);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.strum-arrow {
+  width: 1rem;
+  height: 1.9rem;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.strum-swing.up .strum-arrow {
+  transform: rotate(180deg);
+}
+/* A swing past the strings. */
+.strum-swing.miss .strum-arrow {
+  opacity: 0.2;
+}
+.strum-swing.now {
+  background: color-mix(in srgb, var(--accent) 24%, var(--card));
+}
+.tile .strum-chart {
+  margin: 0.3rem 0;
+}

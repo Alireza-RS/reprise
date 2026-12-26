@@ -93,7 +93,11 @@ function Gaps(props: { found: readonly Found[]; since: number }) {
   );
 }
 
-const NAMES: Record<Elsewhere, string> = { singing: 'Singing', listening: 'Listening' };
+const NAMES: Record<Elsewhere, string> = {
+  singing: 'Singing',
+  listening: 'Listening',
+  guitar: 'The guitar',
+};
 
 /** What somebody has left out for a while because of where they are, and the way to have it back sooner. */
 function LeftOut() {

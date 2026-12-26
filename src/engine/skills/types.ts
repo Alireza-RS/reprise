@@ -62,6 +62,9 @@ export const isHeard = (def: SkillDef): boolean => def.area === 'ear';
 export const isSung = (def: SkillDef): boolean =>
   def.area === 'voice' || def.drill === 'sing-chunk';
 
+/** Whether a skill needs the guitar itself in the hands, which is not always there. Finding a note can be tapped. */
+export const isStrummed = (def: SkillDef): boolean => def.area === 'guitar' && def.needs === 'mic';
+
 /** One note of a passage: how often it was asked for, and how often another key was pressed for it. */
 export interface NoteInside {
   /** The skill of finding it, such as "keys.treble.67". */
