@@ -1,2 +1,5 @@
 # Every file keeps the same line endings on every computer, whatever git is set to do there.
 * text=auto eol=lf
+# Recordings and packed pieces are never text. One byte changed, and the fingerprint the app knows them by is another.
+*.mp3 binary
+*.bin binary

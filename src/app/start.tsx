@@ -222,7 +222,11 @@ export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => v
   const takeOut = draw(<App notices={notices} />, box);
   const stopLook = watchLook();
   // Everything that has to be there at once is on its way by then.
-  const piano = window.setTimeout(() => void fetchPiano().catch(() => undefined), PIANO_AFTER_MS);
+  // (Only from where the app itself lies. Another site is asked when somebody wants to hear a note.)
+  const piano = window.setTimeout(
+    () => void fetchPiano(false).catch(() => undefined),
+    PIANO_AFTER_MS,
+  );
   return () => {
     here = false;
     window.clearTimeout(piano);

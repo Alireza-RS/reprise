@@ -372,15 +372,18 @@ a.field:focus-visible .field-edge {
 }
 
 /* On the card of the home page there is room for its shape only, in the card's own colours. */
+/* Words beside a small picture. Where they would get too little of the line, the picture stands
+   below them. */
 .card-beside {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.6rem 1rem;
 }
 
 .card-beside > p {
-  flex: 1 1 0;
+  flex: 1 1 6.5rem;
   margin: 0;
   align-self: flex-start;
 }

@@ -6,14 +6,17 @@
 }
 
 /* ---- the ways in ---- */
+/* The question keeps a width that reads. Where the button has no room beside it, it stands below. */
 .look-first {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 0.6rem;
   margin: 1.2rem 0;
 }
 .look-first .stacked {
+  flex: 1 1 15rem;
+  min-width: 0;
   justify-items: stretch;
 }
 .look-first input {
@@ -65,13 +68,28 @@ button.take-way:hover {
   padding: 0;
   list-style: none;
 }
+/* The words keep a width that reads. Where the bars have no room beside that, they stand below
+   the words, and on the narrowest page the bars themselves give a little. */
 .right-of-ten li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.3rem 0.8rem;
 }
+.right-of-ten li > span:first-child {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.of-ten {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+  max-width: 100%;
+}
 .right-of-ten b {
+  flex: none;
+  width: 1.4rem;
   font-family: var(--number-font);
   font-size: 1.2rem;
   text-align: right;
@@ -79,9 +97,11 @@ button.take-way:hover {
 .ten {
   display: flex;
   gap: 3px;
+  min-width: 0;
 }
 .ten i {
-  width: 0.62rem;
+  flex: 0 1 0.62rem;
+  min-width: 3px;
   height: 1rem;
   border: 1px solid var(--edge);
 }

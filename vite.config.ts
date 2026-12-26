@@ -101,7 +101,8 @@ export default defineConfig({
       },
       workbox: {
         // woff2: the typefaces of the Folio looks, so that they are there without a connection.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest,wasm,bin,woff2,txt}'],
+        // mp3: the piano's recordings, for the same reason.
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest,wasm,bin,woff2,txt,mp3}'],
         globIgnores: ['pieces/**'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,

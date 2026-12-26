@@ -525,13 +525,39 @@ const EVERY_KIND = [
 /** A name that somebody may well look for, and one that no button has room for. */
 const LONG_NAME = 'the girl from ipanema garota de ipanema astrud gilberto and stan getz';
 
+/** Walks every kind of page in each setting and says where words are pressed or broken. */
+async function pressedWords(
+  page: Page,
+  settings: readonly (readonly [look: string, textSize: number, width: number])[],
+): Promise<string[]> {
+  const pressed: string[] = [];
+  for (const [look, textSize, width] of settings) {
+    await page.setViewportSize({ width, height: 720 });
+    await wear(page, look);
+    await choose(page, { textSize });
+    for (const path of [
+      ...EVERY_KIND,
+      // While a song is looked for, the way to a newer one stands in a row with two buttons.
+      'add/all%20caps',
+      `add/${encodeURIComponent(LONG_NAME)}`,
+    ]) {
+      await page.goto(`./#/${path}`);
+      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      expect(await page.locator('main[data-testid^="missing"]').count(), path).toBe(0);
+      await page.evaluate(() => document.fonts.ready);
+      for (const what of await squeezed(page))
+        pressed.push(`${look} ${textSize}, ${width} px, "${path}": ${what}`);
+    }
+  }
+  return pressed;
+}
+
 test('where a page has room, no words are pressed into a narrow column or broken in two: every kind of page, at many widths, in a look with wide letters and in one with narrow ones', async ({
   page,
 }) => {
   test.setTimeout(240_000);
   await installWeb(page);
-  const pressed: string[] = [];
-  for (const [look, textSize, width] of [
+  const pressed = await pressedWords(page, [
     // The Folio looks set their buttons in capitals, widely spaced: nothing asks for more room.
     ['nocturne', 100, 480],
     ['nocturne', 100, 600],
@@ -550,24 +576,34 @@ test('where a page has room, no words are pressed into a narrow column or broken
     ['charcoal', 100, 900],
     ['charcoal', 140, 760],
     ['daylight', 100, 1316],
-  ] as const) {
-    await page.setViewportSize({ width, height: 720 });
-    await wear(page, look);
-    await choose(page, { textSize });
-    for (const path of [
-      ...EVERY_KIND,
-      // While a song is looked for, the way to a newer one stands in a row with two buttons.
-      'add/all%20caps',
-      `add/${encodeURIComponent(LONG_NAME)}`,
-    ]) {
-      await page.goto(`./#/${path}`);
-      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
-      expect(await page.locator('main[data-testid^="missing"]').count(), path).toBe(0);
-      await page.evaluate(() => document.fonts.ready);
-      for (const what of await squeezed(page))
-        pressed.push(`${look} ${textSize}, ${width} px, "${path}": ${what}`);
-    }
-  }
+  ]);
+  expect(pressed).toEqual([]);
+});
+
+test('on a phone, too, no words are pressed into a narrow column or broken in two: every kind of page, from the narrowest phone up, with ordinary letters and with the largest', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await installWeb(page);
+  const pressed = await pressedWords(page, [
+    ['nocturne', 100, 320],
+    ['nocturne', 100, 360],
+    ['nocturne', 100, 390],
+    ['nocturne', 100, 440],
+    // The largest letters on the narrowest phone: a line holds about fourteen of them.
+    ['nocturne', 140, 320],
+    ['nocturne', 140, 360],
+    ['nocturne', 140, 390],
+    ['nocturne', 140, 414],
+    ['nocturne', 140, 440],
+    ['folio', 140, 320],
+    ['charcoal', 100, 320],
+    ['charcoal', 100, 390],
+    ['charcoal', 140, 320],
+    ['charcoal', 140, 360],
+    ['charcoal', 140, 414],
+    ['daylight', 140, 360],
+  ]);
   expect(pressed).toEqual([]);
 });
 

@@ -2,8 +2,9 @@
 // among Obsidian's own. Nothing in this file, or in anything it brings in, is
 // run before the learner opens one of the two.
 
-import { Platform, requestUrl } from 'obsidian';
+import { normalizePath, Notice, Platform, requestUrl } from 'obsidian';
 import captureCode from '../../public/worklets/capture.js?raw';
+import { APP_NAME } from '../app/brand';
 import { asRequest, configureHost, followKeys, type RecordPlace } from '../app/host';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
@@ -24,6 +25,7 @@ import { fitToBox } from './css';
 import { folderInVault } from './folder';
 import type ReprisePlugin from './main';
 import { asSpelled, foldersWithRecord, tidyPath, whyNot } from './paths';
+import { pianoFrom, type PianoFacts } from './pianofile';
 import { RepriseView, VIEW_TYPE } from './view';
 
 /** The app while it is open in a view. */
@@ -40,6 +42,9 @@ interface TabHistory {
   backHistory?: { state?: { type?: string; state?: { path?: string } } }[];
   back?: () => void;
 }
+
+/** What the build knows of the piano's file (build/piano.ts). */
+declare const __PIANO__: PianoFacts;
 
 const FONTS_ID = 'reprise-typefaces';
 
@@ -167,6 +172,21 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       const answer = await requestUrl({ url, throw: false, ...asRequest(sent) });
       return { status: answer.status, data: answer.arrayBuffer };
     },
+    piano: pianoFrom({
+      files: app.vault.adapter,
+      path: normalizePath(
+        `${plugin.manifest.dir ?? `${app.vault.configDir}/plugins/${plugin.manifest.id}`}/piano.mp3`,
+      ),
+      facts: __PIANO__,
+      ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
+      say: (what) =>
+        new Notice(
+          what === 'fetched'
+            ? `${APP_NAME} has fetched the recordings of its piano and keeps them beside the plugin.`
+            : `${APP_NAME} could not fetch the recordings of its piano. Its own plain tones play until there is a connection.`,
+          8000,
+        ),
+    }),
     opening: Platform.isDesktop
       ? {
           get: () => opens,

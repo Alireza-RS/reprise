@@ -2,11 +2,12 @@
 // it (see borrowed/piano). The keys in between are the one beside them, run a
 // little faster or slower: never by more than one key, or it would be heard.
 //
-// All notes lie one after the other in one file. It is unpacked once, early,
-// and until then the app sounds its notes with its own plain tones.
+// All notes lie one after the other in one file. It is read once, early, and
+// until then the app sounds its notes with its own plain tones. Where the file
+// lies is the host's business: beside the web page, or beside the plugin.
 
 import kept from '../../borrowed/piano/notes.json';
-import { inflate } from '../engine/files/zip';
+import { pianoFile } from '../app/host';
 
 interface Recorded {
   /** How high it was measured to be, as a key. Nothing that is recorded is quite in tune. */
@@ -31,19 +32,46 @@ interface Piano {
 }
 let piano: Piano | null = null;
 let coming: Promise<void> | null = null;
+/** Whether what is on its way may ask another site. */
+let isAsking = false;
+/** When an attempt that asked other sites last came to nothing, on the page's clock. */
+let failedAt = -Infinity;
+/** For so long a note that finds no piano leaves it at that, in ms. Whoever starts a piece asks at once. */
+const ASKS_AGAIN_AFTER_MS = 20_000;
 
-/** Fetches the piano, if it is not there or on its way. Rejects where it cannot be had: the next call tries again. */
-export function fetchPiano(): Promise<void> {
-  coming ??= import('../../borrowed/piano/piano.mp3?packed').then(async ({ default: packed }) => {
-    const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
-    const file = await inflate(bytes, 'deflate-raw', 'piano');
-    // This kind of context may work before anybody has touched the page.
-    const track = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(
-      file.slice().buffer as ArrayBuffer,
-    );
-    piano = { track, late: latenessOf(track.getChannelData(0), track.sampleRate) };
+async function load(mayAsk: boolean): Promise<void> {
+  const file = await pianoFile(mayAsk);
+  // This kind of context may work before anybody has touched the page.
+  const track = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(file);
+  piano = { track, late: latenessOf(track.getChannelData(0), track.sampleRate) };
+}
+
+/** Forgets an attempt that failed, so that the next call tries again. */
+function tried(attempt: Promise<void>, hasAsked: boolean): Promise<void> {
+  attempt.catch(() => {
+    if (hasAsked) failedAt = performance.now();
+    if (coming === attempt) coming = null;
   });
-  coming.catch(() => (coming = null));
+  return attempt;
+}
+
+/**
+ * Fetches the piano, if it is not there or on its way. Without `mayAsk` it is
+ * only looked for where the app itself lies: no other site hears of it before
+ * somebody wants to hear a note. Rejects where it cannot be had.
+ */
+export function fetchPiano(mayAsk = true): Promise<void> {
+  if (!coming) {
+    isAsking = mayAsk;
+    coming = tried(load(mayAsk), mayAsk);
+  } else if (mayAsk && !isAsking) {
+    // What is on its way looks only at this device. Where that finds nothing, other sites are asked after all.
+    isAsking = true;
+    coming = tried(
+      coming.catch(() => load(true)),
+      true,
+    );
+  }
   return coming;
 }
 
@@ -51,6 +79,8 @@ export function fetchPiano(): Promise<void> {
 export function dropPiano(): void {
   piano = null;
   coming = null;
+  isAsking = false;
+  failedAt = -Infinity;
 }
 
 /** How long a piece waits for the piano, in ms. It takes a third of a second to be there. */
@@ -112,7 +142,9 @@ const FULL_TONE = 0.24;
 /** Strikes the key that is nearest to a vibration, exactly in tune. Says until when it rings, or nothing if there is no piano yet. */
 export function strikePiano(ctx: BaseAudioContext, hz: number, how: Struck): number | null {
   if (!piano) {
-    void fetchPiano().catch(() => undefined);
+    // (Not with every note of a piece that is played where there is no connection.)
+    if (performance.now() - failedAt > ASKS_AGAIN_AFTER_MS)
+      void fetchPiano().catch(() => undefined);
     return null;
   }
   const { when, dur, gain, target } = how;

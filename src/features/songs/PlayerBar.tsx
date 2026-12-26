@@ -29,7 +29,8 @@ export function PlayerBar({ player }: { player: Player }) {
   if (!player.playing) return null;
 
   const of = player.where().of;
-  const shown = Math.min(held ?? at, of);
+  // While it is held, the clock shows where it stands, from the moment the button changes its name.
+  const shown = Math.min(held ?? (player.isPaused ? player.where().at : at), of);
   const toggle = player.isPaused ? 'Go on' : 'Pause';
   const valueOf = (event: Event) => Number((event.currentTarget as HTMLInputElement).value);
   return (

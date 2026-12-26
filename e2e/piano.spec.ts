@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { readAbc } from '../src/engine/score/abc';
 import { sounding } from '../src/engine/score/sheet';
@@ -45,6 +46,7 @@ async function hear(page: Page, text: string, seconds: number): Promise<Recordin
 test('every part of the keyboard is a piano, and in tune', async ({ page }) => {
   test.setTimeout(60_000);
   await installRoom(page, { gain: 0 });
+  await installEar(page);
   await openFresh(page);
   // From one end to the other, and at each of the three distances from a key that was recorded.
   const keys = [
@@ -89,6 +91,12 @@ test('every part of the keyboard is a piano, and in tune', async ({ page }) => {
   expect(late).toBeLessThan(0.75 * first);
   expect(loudest(recording)).toBeGreaterThan(0.1);
   expect(loudest(recording)).toBeLessThan(0.9);
+  // And it was the recordings of a real one that were played: the app's own tones are in tune as well.
+  const kinds = await page.evaluate(() =>
+    (window as unknown as { __sources: { type: string }[] }).__sources.map((s) => s.type),
+  );
+  expect(kinds.length).toBeGreaterThanOrEqual(keys.length);
+  expect(new Set(kinds)).toEqual(new Set(['recording']));
 });
 
 test('a piece for two hands is heard whole: every key that is printed, when it is due, and no other', async ({
@@ -138,6 +146,48 @@ test('the button says so for as long as a piece is played, and no longer', async
   expect(Date.now() - begun).toBeLessThan(7000);
 });
 
+test('the recordings are one file beside the page: nobody else is asked for it, and it is there with no connection', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await installRoom(page, { gain: 0 });
+  await installEar(page);
+  const asked: string[] = [];
+  const files: { url: string; status: number; bytes: number }[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  page.on('response', async (response) => {
+    if (!/piano/.test(response.url())) return;
+    const bytes = (await response.body().catch(() => Buffer.alloc(0))).length;
+    files.push({ url: response.url(), status: response.status(), bytes });
+  });
+  await openFresh(page);
+  await page.goto('./#/song/small-waltz');
+  // It is fetched without anybody having to press anything, from the page's own address, as it lies in the repository.
+  await expect.poll(() => files.length).toBe(1);
+  const [file] = files;
+  expect(file!.status).toBe(200);
+  expect(new URL(file!.url).pathname).toMatch(/^\/reprise\/assets\/piano-[\w-]+\.mp3$/);
+  expect(file!.bytes).toBe(statSync('borrowed/piano/piano.mp3').size);
+  expect(asked.filter((url) => new URL(url).origin !== new URL(baseURL!).origin)).toEqual([]);
+
+  // The copy of the app that the browser keeps has it too.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByTestId('play-song').click();
+  const types = () =>
+    page.evaluate(() =>
+      (window as unknown as { __sources: { type: string }[] }).__sources.map((s) => s.type),
+    );
+  await expect.poll(async () => (await types()).length).toBeGreaterThan(3);
+  expect(new Set(await types())).toEqual(new Set(['recording']));
+  await page.getByTestId('play-song').click();
+  await context.setOffline(false);
+});
+
 test.describe('without its recordings', () => {
   // (The copy that a browser keeps of the app would have them.)
   test.use({ serviceWorkers: 'block' });
@@ -145,7 +195,7 @@ test.describe('without its recordings', () => {
   test('whoever presses at once hears no bar on another instrument', async ({ page }) => {
     await installRoom(page, { gain: 0 });
     await installEar(page);
-    await page.route(/assets\/piano-.*\.js/, async (route) => {
+    await page.route(/assets\/piano-.*\.mp3/, async (route) => {
       await new Promise((done) => setTimeout(done, 1200));
       return route.continue();
     });
@@ -167,7 +217,7 @@ test.describe('without its recordings', () => {
     await installEar(page);
     let answer: 'later' | 'never' = 'never';
     let asked = 0;
-    await page.route(/assets\/piano-.*\.js/, async (route) => {
+    await page.route(/assets\/piano-.*\.mp3/, async (route) => {
       asked += 1;
       if (answer === 'never') return route.abort();
       await new Promise((done) => setTimeout(done, 900));
@@ -187,6 +237,8 @@ test.describe('without its recordings', () => {
     await expect.poll(async () => (await sounded(page)).tones.length).toBeGreaterThan(5);
     await page.getByTestId('play-song').click();
     await sounded(page);
+    // It was asked for when the app was opened and when the piece was begun, and not with every note.
+    expect(asked).toBeLessThanOrEqual(2);
 
     answer = 'later';
     await page.getByTestId('play-song').click();

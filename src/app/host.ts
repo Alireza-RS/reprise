@@ -61,6 +61,12 @@ interface Setup {
   opening: { get: () => OpensIn; set: (value: OpensIn) => Promise<void> } | null;
   /** Fetches an address of another site. Rejects when no answer is to be had. */
   fetch: (url: string, sent?: Sent) => Promise<Answer>;
+  /**
+   * The piano's recordings, as the file they lie in (see borrowed/piano).
+   * `mayAsk` says whether another site may be asked for it where it is not at
+   * hand. Rejects where it cannot be had.
+   */
+  piano: (mayAsk: boolean) => Promise<ArrayBuffer>;
 }
 
 /** What goes to another site along with a question, beside its address. */
@@ -110,12 +116,17 @@ const setup: Setup = {
     });
     return { status: answer.status, data: await answer.arrayBuffer() };
   },
+  // Each host says where it keeps them: the file itself is no part of the code they share.
+  piano: () => Promise.reject(new Error('No piano')),
 };
 
 /** Tells the app about the place it runs in. Called by the host before the app starts. */
 export function configureHost(next: Partial<Setup>): void {
   Object.assign(setup, next);
 }
+
+/** The file of the piano's recordings. */
+export const pianoFile = (mayAsk: boolean): Promise<ArrayBuffer> => setup.piano(mayAsk);
 
 /** The element that carries the look and does the scrolling: the app's own box, or the whole page. */
 export function appRoot(): HTMLElement {

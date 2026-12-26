@@ -1,4 +1,5 @@
-// Builds the Obsidian plugin: the three files Obsidian reads from a plugin's folder.
+// Builds the Obsidian plugin: the three files Obsidian reads from a plugin's
+// folder, and beside them the piano's recordings, which the plugin reads.
 //
 //   npm run build:obsidian   writes them to dist-obsidian/
 //   npm run build:vault      writes them into the plugin folder of your own vault
@@ -12,16 +13,18 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { overBudget } from './build/budget.ts';
 import { facts, version } from './build/facts.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
 import { packedText } from './build/packed.ts';
+import { PIANO_FILE, PIANO_NAME, pianoFacts } from './build/piano.ts';
 import { pluginDirFrom, refusal } from './build/vaultdir.ts';
 import manifest from './manifest.json' with { type: 'json' };
 
 /** Stands in the app's code where the licence list belongs, until the finished bundle says what is in it. */
 const LIST_GOES_HERE = '%%THIRD-PARTY-LICENCES%%';
 
-/** Writes manifest.json and styles.css beside main.js, and the licence list into it. */
+/** Writes manifest.json, styles.css and the piano beside main.js, and the licence list into it. */
 function pluginFiles(): Plugin {
   return {
     name: 'reprise-obsidian-files',
@@ -36,6 +39,7 @@ function pluginFiles(): Plugin {
         fileName: 'styles.css',
         source: readFileSync('src/obsidian/styles.css', 'utf8'),
       });
+      this.emitFile({ type: 'asset', fileName: PIANO_NAME, source: readFileSync(PIANO_FILE) });
       const chunks = Object.values(bundle).filter((file) => file.type === 'chunk');
       // Obsidian reads one file of code. A second one would never arrive in the learner's vault.
       if (chunks.length !== 1) this.error(`The plugin came out as ${chunks.length} files of code`);
@@ -44,6 +48,8 @@ function pluginFiles(): Plugin {
       if (parts.length !== 2) this.error('The place for the licence list was not found');
       const list = JSON.stringify(thirdPartyText(packageFolders(main.moduleIds)));
       main.code = parts.join(list.slice(1, -1).replaceAll('`', '\\`').replaceAll('${', '\\${'));
+      const tooBig = overBudget(Buffer.byteLength(main.code));
+      if (tooBig) this.error(tooBig);
     },
   };
 }
@@ -66,15 +72,15 @@ function vaultFolder(): string {
 }
 
 export default defineConfig(({ mode }) => ({
-  define: facts('obsidian', version),
+  define: { ...facts('obsidian', version), __PIANO__: JSON.stringify(pianoFacts()) },
   publicDir: false,
   build: {
     target: 'es2022',
     outDir: mode === 'vault' ? vaultFolder() : 'dist-obsidian',
-    // The plugin's folder also holds its settings (data.json): only our own three files are replaced.
+    // The plugin's folder also holds its settings (data.json): only our own four files are replaced.
     emptyOutDir: mode !== 'vault',
     sourcemap: false,
-    // Everything travels in main.js, the typefaces too.
+    // Everything else travels in main.js, the typefaces too.
     assetsInlineLimit: () => true,
     chunkSizeWarningLimit: 4000,
     lib: { entry: 'src/obsidian/main.ts', formats: ['cjs'], fileName: () => 'main.js' },

@@ -56,8 +56,10 @@ computer.
    npm run build:vault
    ```
 
-   This writes three files into that folder and touches nothing else. It
-   stops, and writes nothing, if the folder belongs to another plugin.
+   This writes four files into that folder and touches nothing else: the
+   plugin's code (`main.js`), its description, its style sheet and the
+   recordings of the piano (`piano.mp3`). It stops, and writes nothing, if
+   the folder belongs to another plugin.
 
 4. **Switch it on.** In Obsidian open Settings, Community plugins, press the
    button that reads the list again, and switch on Reprise. Its icon, three
@@ -66,13 +68,34 @@ computer.
 To update, run `git pull`, `npm ci` and `npm run build:vault`, then switch the
 plugin off and on again. A phone gets the plugin the way it gets the rest of
 the vault: if your sync copies the `.obsidian` folder it is there already, and
-otherwise the three files can be copied by hand.
+otherwise the four files can be copied by hand.
+
+A sync may bring a plugin's three usual files and leave the fourth behind.
+(Whether Obsidian's own Sync does is not said in its documentation, and we
+could not try it.) The app is ready for that. Where `piano.mp3` does not lie
+beside the plugin, it is fetched from this repository the first time a note
+is wanted, once, and kept beside the plugin from then on. A line on the
+screen says so. Only the very file this version was built with is taken: the
+build writes the file's length and its fingerprint (SHA-256) into the code,
+and whatever comes with another length or fingerprint is thrown away, be it a
+file cut short on the way or the page of a network that wants a sign-in
+first. Until the piano is there the app's own plain tones play. A piece that
+is begun waits for it, three seconds at most.
 
 Until the icon is clicked the plugin does nothing but show it. On the computer
-the tests run on, that adds about 0.07 seconds to Obsidian's own start, and
-the first click takes about 0.18 seconds to show the app. Obsidian will tell
+the tests run on, that adds about 0.05 seconds to Obsidian's own start, and
+the first click takes about 0.13 seconds to show the app. Obsidian will tell
 you your own figures: Settings, General, the timer button beside the line
 about slow start-ups. `e2e-obsidian/measure.ts` is how ours were taken.
+
+The plugin's code is one file of about 3.3 MB, and the build refuses to write
+it once it weighs more than 4.5 MB (`build/budget.ts`). The limit behind this
+is not ours: on its Standard plan
+[Obsidian's own Sync](https://obsidian.md/help/sync/plans) carries no file of
+more than 5 MB, so a heavier `main.js` would not arrive on a second device.
+Up to version 1.6.3 the piano's recordings travelled inside the code and
+brought it to 5.07 MB. Whatever is not code (recordings, long lists) is a
+file beside the code or is fetched when it is wanted.
 
 The icon opens the app in a tab. In its settings it can be told to use a window
 of its own instead, and there is a command for each, so either can have a
@@ -273,6 +296,11 @@ slower. On 22 keys from one end to the other what comes out of the loudspeakers 
 measured, and none was more than six hundredths of a semitone out of tune
 (`e2e/piano.spec.ts`).
 
+The recordings are one file of 1.35 MB, `borrowed/piano/piano.mp3`. The web page
+has it beside itself and keeps it with the rest of the app, so the piano is there
+without a connection too. The plugin reads it from its own folder (see "In
+Obsidian" for a device on which it is missing).
+
 "Hear it" and "Play it" play all that is on the page and not only its tune: the other
 hand, the piano under a singer, every instrument. Where a page has a tune and chord
 letters and nothing else, the app plays the chords with it as a pianist would who has only
@@ -330,7 +358,9 @@ Nothing else is sent: not what you play, not your record, and no name. (LRCLIB g
 name of a song and of who sang it, and only when somebody presses "Fetch the words" or
 "Look up when each line is sung". Hooktheory is asked only by whoever signs in there. See
 "Chord patterns".) Sites with chord sheets are not read by the app at all: it only opens
-their own search for you.
+their own search for you. The piano asks no other site on the web page. Inside Obsidian it
+asks `raw.githubusercontent.com` once, and only where its recordings do not lie beside the
+plugin, when a note is first wanted.
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. Of Mutopia this is
@@ -873,9 +903,10 @@ A page arranges itself by the room it has, not by the window: inside Obsidian a
 pane can be a third of a wide window. `e2e/look.spec.ts` walks one page of every
 kind at many widths from 480 px up, in a look with wide letters and in one with
 narrow ones, and reports every sentence that stands in a column of a few
-letters and every short word that is broken in two. The same is looked for
-inside Obsidian, in a pane beside a note. (On the narrowest phones with the
-largest letters a few rows are still tight. `TESTLOG.md` lists them.)
+letters and every short word that is broken in two. A second walk does the
+same on phones, from 320 px wide up, with ordinary letters and with the
+largest. Both are looked for inside Obsidian too, in a pane beside a note and
+in its phone form.
 
 Colour is never the only sign. A right answer carries a tick and a wrong one
 a cross, a key shown as right carries a dot, the note to play has a pointer

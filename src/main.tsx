@@ -1,6 +1,8 @@
 // The app as a web page of its own.
 
+import pianoAt from '../borrowed/piano/piano.mp3?url';
 import { APP_NAME } from './app/brand';
+import { configureHost } from './app/host';
 import { WebNotices } from './app/Notices';
 import { initPwa } from './app/pwa';
 import { mountApp } from './app/start';
@@ -18,6 +20,10 @@ import './styles/recording.css';
 import './styles/chords.css';
 import './styles/skills.css';
 
+configureHost({
+  // The piano's recordings lie beside the page, and in the copy of the page that a browser keeps.
+  piano: async () => (await fetch(pianoAt)).arrayBuffer(),
+});
 document.title = APP_NAME;
 initPwa();
 mountApp(document.getElementById('app')!, <WebNotices />);

@@ -135,6 +135,30 @@ test('what plays is held, taken up where it was, moved to another place, and end
   expect((await sounded(page)).tones).toEqual([]);
 });
 
+test('held, the clock shows at once where the piece stands, however long ago the page last looked', async ({
+  page,
+}) => {
+  // The page's own timers are in the hand of this test. The clock of the sound is not: it runs on.
+  await page.clock.install();
+  await hearFirst(page);
+  const clock = page.getByTestId('now-clock');
+  const pause = page.getByTestId('now-pause');
+  await expect(clock).toHaveText(/^0:0\d \/ 2:0[89]$/);
+  await page.waitForTimeout(600);
+  // From here the page is given no time to look how far the piece has come, while it plays on.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 20);
+  const last = secondsOf((await clock.textContent())!);
+  await page.waitForTimeout(1700);
+  await pause.click();
+  await expect(pause).toHaveAccessibleName('Go on');
+  const held = (await clock.textContent())!;
+  expect(secondsOf(held) - last).toBeGreaterThanOrEqual(1);
+  expect(secondsOf(held) - last).toBeLessThanOrEqual(3);
+  // And there it stands when the page has its time again.
+  await page.clock.runFor(1000);
+  await expect(clock).toHaveText(held);
+});
+
 for (const [name, width, letters] of [
   ['a phone', 390, 100],
   ['the narrowest phone with the largest letters', 320, 140],
@@ -378,4 +402,26 @@ test('the steps to a newer song keep the width they need: at every width of the 
     'href',
     `https://musescore.com/sheetmusic?text=${encodeURIComponent(LONG_NAME)}`,
   );
+
+  // On the narrowest phone, with the largest letters of the widest look, a button gives some of its
+  // margin to its words: the address on it still stands in one piece.
+  await wear(page, 'nocturne');
+  await choose(page, { textSize: 140 });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('./#/add/all%20caps');
+  await expect(link).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const lines = await link.evaluate((button, word) => {
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      const from = text.textContent!.indexOf(word);
+      if (from < 0) continue;
+      const range = document.createRange();
+      range.setStart(text, from);
+      range.setEnd(text, from + word.length);
+      return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+    }
+    return 0;
+  }, 'MuseScore.com');
+  expect(lines).toBe(1);
 });

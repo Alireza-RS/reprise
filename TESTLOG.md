@@ -2948,3 +2948,204 @@ A real Obsidian on Windows with a real pane dragged narrow: the pane here was ma
 note beside the app, in Obsidian for Linux. Letters of a typeface that is not the app's own, where
 a device swaps one in: the walk uses the app's typefaces. And the rows on the narrowest phones
 that are listed above are still tight.
+
+## A lighter plugin: the piano is a file of its own. And the tight rows on phones (26 December 2026)
+
+Two things were owed from the versions before. The plugin's one file of code had grown past what
+Obsidian's own sync carries, and the walk that looks for pressed words had found tight rows on
+the narrowest phones.
+
+**Why the piano had to move**
+
+Obsidian reads a plugin's code from one file, `main.js`. Since the recorded piano came, its
+recordings travelled inside that file, written out as letters, and the file weighed 5.07 MB. On
+its Standard plan [Obsidian's own Sync](https://obsidian.md/help/sync/plans) carries no file of
+more than 5 MB. A vault that is kept alike on two devices by that plan would not have got the
+plugin's code on the second one. Whether the vault this app is built for is kept that way is not
+known. The limit is reason enough: a plugin should arrive wherever its vault arrives.
+
+Written out as letters the recordings also weighed a third more than they are. Three bytes become
+four letters, so 1.35 MB of sound took 1.77 MB of the file.
+
+**How it is now**
+
+- *Four files instead of three.* The build writes the recordings as `piano.mp3` beside `main.js`.
+  `main.js` weighs 3.30 MB.
+- *A limit that the build keeps.* The build of the plugin stops when `main.js` is more than
+  4.5 MB, and says the weight, the limit and the way out (`build/budget.ts`). That is well under
+  5 MB, so that the limit is seen coming, and under it whichever way a megabyte is counted there.
+- *The code knows its file.* Where each key lies in the file is a list inside the code. A file
+  that is not the very one the code was built with would play wrong notes. So the build writes
+  the file's length and its fingerprint (SHA-256) into the code, and nothing is played from a
+  file with another: not from one that lies beside the plugin (an older one, or one cut short),
+  and not from what a site sends (`src/obsidian/pianofile.ts`).
+- *Where the file is missing.* Whoever builds the plugin into a vault has the file. Obsidian's
+  installer carries three files, and a sync may do the same. Then the file is fetched from the
+  repository: first at the very state the plugin was built from, an address whose content never
+  changes, then at the newest state. It is written beside the plugin and a line on the screen
+  says so. Where it cannot be had, a line says that once in a sitting, and the app's own plain
+  tones play.
+- *Nobody is asked before a note is wanted.* The app asks no other site of its own accord.
+  Opening it looks only beside the plugin. The repository is asked when a note is first wanted.
+- *On the web page* the recordings are one file beside the page instead of letters inside the
+  script. The browser keeps it with the rest of the app, so the piano is there without a
+  connection, as it was.
+
+**What it does to the start**
+
+Measured in Obsidian 1.15.1 with `e2e-obsidian/measure.ts`: the plugin of the version before and
+this one, in turn, in three rounds. The last round had twelve starts of each.
+
+| | 1.6.3 | 1.6.4 |
+| --- | --- | --- |
+| `main.js` | 5.07 MB | 3.30 MB |
+| The plugin's share of Obsidian's start, by Obsidian's own count: middle of 12 starts | 60 ms (55 to 146) | 50 ms (34 to 110) |
+| The same in the two rounds of 5 starts before | 65 and 61 ms | 53 and 45 ms |
+| The first click on the icon until the first screen: middle of 6 | 149 ms | 126 ms |
+| The same in the two rounds before, 3 each | 147 and 149 ms | 147 and 130 ms |
+| The same on a processor made six times slower: 6 times, and before 2 each | 977, and 915 and 941 ms | 864, and 1,063 and 1,018 ms |
+
+What can be said: the plugin's share of the start is smaller by about a hundredth of a second, in
+all three rounds. Obsidian reads the whole file and goes through it when it starts, although
+nothing of the app runs before the icon is clicked, so a lighter file is a quicker start. The
+first click is the same or a little quicker. On the slowed processor the rounds do not agree, and
+nothing can be said.
+
+**The tight rows on phones**
+
+Eight places, all older than the version before, which had listed them:
+
+- *The kinds of a recording.* The words of a kind stood beside the bars that say how many of its
+  notes come out right, in columns of fixed width. Now the bars go below the words where the two
+  have no room side by side.
+- *The question above them and its button,* the same way.
+- *Rows of the settings that end in a switch.* The switch was held beside its words however
+  narrow the page. Now it goes below them, to the right.
+- *The line of the first card beside its picture.* The picture goes below, and only where the
+  line would otherwise stand in a sliver: with the largest letters on a phone.
+- *The rows of the hits.* Every row breaks the same way, so the bars stay comparable.
+- *The three buttons for the clef* are columns of equal width, as many as fit.
+- *The tiles of the first page* in the two Folio looks kept their full margins however narrow
+  the tile, and a line of words stood in what was left. Now the two side margins together are
+  never more than a sixth of the tile.
+- *The steps to a newer song* on the narrowest phone with the largest letters: the number of a
+  step stands above it there, and a button gives some of its margin to its words, so that
+  "MuseScore.com" stays in one piece.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check, also for names that nothing uses | clean |
+| Unit tests | all 1,999 pass: the 1,978 of the version before and 21 new ones. Before anything is published they run again in four time zones, and on Windows |
+| Browser tests of the web page | all 375 pass, in one pass: the 372 of the version before and three new ones |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 62 pass in each: the 58 of the version before and four new ones |
+| The file at its real address | fetched by hand from the repository, at the newest state and at the state of the version before: 1,347,408 bytes, and the fingerprint is the one in the code |
+
+**What the new tests do**
+
+1. *Pressed words on phones* (`e2e/look.spec.ts`, 1 more). The walk of the version before, on 16
+   settings of a phone: the dark Folio look with ordinary letters at 320, 360, 390 and 440 px and
+   with the largest at 320, 360, 390, 414 and 440, its light sibling with the largest at 320, and
+   two looks with narrow buttons at six more. That is 928 pages in 55 seconds. Before the mends
+   it reported 116 places. Now it reports none.
+2. *The same inside Obsidian* (`e2e-obsidian/plugin.spec.ts`, two tests look at more). The pane
+   beside a note also shows the page of a recording, the hits, the page for writing a tune and a
+   page of the settings. And the test of Obsidian's phone form looks for pressed words on each of
+   its pages.
+3. *The address on the button* (`e2e/nowplaying.spec.ts`, in the test of the steps). On a phone
+   of 320 px with the largest letters in the dark Folio look, "MuseScore.com" stands on one line.
+4. *The clock while a piece is held* (`e2e/nowplaying.spec.ts`, 1 more). See the faults found on
+   the way. The page's timers are in the test's hand, so it does not depend on luck.
+5. *The piano's file on the web page* (`e2e/piano.spec.ts`, 1 more). The recordings come as one
+   file from the page's own place, no other site is asked, and with the connection cut and the
+   page loaded again a key is still a recording. The test that measures 22 keys now also says
+   that each of them was a recording and not one of the app's own tones.
+6. *The piano's file inside Obsidian* (`e2e-obsidian/piano.spec.ts`, 4 new). (a) As the build
+   leaves it: `main.js` under 4.5 MB, four files, a key is a recording, no site was asked and
+   nothing was said. (b) Where only three files arrived: nothing is asked for two and a half
+   seconds after the app is opened; the first note asks one address, the one of the state the
+   plugin was built from; the file is written beside the plugin; a line says so; and after the
+   app is closed and opened again it is read from there and nobody is asked. (c) A file cut
+   short, a page that wants a sign-in, and no answer at all: nothing is played from any of them,
+   that is said once, and the first press after the right file can be had brings the piano.
+   (d) A place that keeps another piano is asked once in a sitting, and again after the plugin is
+   switched off and on.
+7. *The parts by themselves* (`tests/piano-file.test.ts`, 14, and `tests/piano-fetch.test.ts`, 7).
+   Which file passes for the piano: not a shorter one, not a longer one, not one of the same
+   length with one byte changed. Who is asked, in which order, and what is kept. What is said,
+   and how often. The addresses for a copy of the repository under another name, for one built
+   without its history, and for one that is kept somewhere that hands out no single files. The
+   limit of the build. And who asks when: once however many notes want it, only beside the app
+   until a note is wanted, not again with every note where it cannot be had.
+
+**Faults put in on purpose**
+
+47, each alone.
+
+*For the rows on phones, 12:* the kinds of a recording in fixed columns again; their words as
+narrow as they come; the question beside its button; a switch that stays beside its words; the
+card's line beside its picture; the hits in a fixed column; three clef buttons on one line; a
+clef button narrower than its name; a tile's full margins; the number of a step beside it; a
+button's full margins; and the clock of a held piece from the last look. Eleven were noticed by
+the test that was written for them. The twelfth, the number beside its step, was not seen by the
+walk, because the second rule of the same block covered for it. The check of the address on the
+button saw it.
+
+*For the piano's file, 35:* 22 against the unit tests, 5 built into the web page, 8 built into
+the plugin and run in the real Obsidian. Among them: a file of the right length passes for the
+piano; whatever a site sends is taken; other sites are asked before a note is wanted; what is
+fetched is not kept; a file that is there is not read; the newest state is asked before the one
+the plugin was built from; every note asks again; no note ever asks again; the build does not put
+the file beside the plugin; the plugin looks in the wrong folder; nothing is said; the browser
+does not keep the file for a time without a connection; and the recordings travel inside the code
+again.
+
+In the first round 28 were noticed by the tests and one by the build, as it was meant to be: with
+the recordings inside the code again the build stops at 5.07 MB. Three were stopped only by the
+type check, because the fault left a name that nothing used. They were put in another way until
+the tests had to notice, and they did. Three slipped through:
+
+- *Two showed checks that changed nothing.* The plugin looked at the answer's number before it
+  looked at the fingerprint, and the web page looked at whether the answer called itself good
+  before the sound was decoded. Take either check away and nothing behaves differently, because
+  the fingerprint and the decoder judge what came anyway. Both were taken out.
+- *One showed a test that could not see what it was written for.* With the web page's piano taken
+  away, the test that measures 22 keys still passed: the app's own tones are in tune as well. It
+  now says of every key that it was a recording.
+
+**Faults found on the way**
+
+- *With the piano out of reach, every note asked for it again.* The new test inside Obsidian
+  showed it: a place that sent the wrong file was asked with each key that was pressed, two
+  addresses each time, 1.35 MB each. Now a note that finds no piano asks again after twenty
+  seconds at the earliest, whoever starts a piece asks at once, and a place that keeps another
+  piano is not asked twice in a sitting.
+- *After "Pause" the clock of the player could show the second before.* The bar showed where it
+  had last looked and put that right a moment later. On a busy computer the moment was long
+  enough for a test to read "0:01" where the piece stood at "0:02". The bar now reads the place
+  from the player in the same drawing in which it says "Go on".
+- *On the narrowest phone with the largest letters "MUSESCORE.COM" was broken in two* on its
+  button. Seen in a picture, mended with the rows above, and kept by the check named above.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* One file more is kept, and it is
+   not the learner's: `piano.mp3` in the plugin's own folder. It can be deleted at any time. The
+   next note fetches it again. The practice record and the plugin's settings are not touched. On
+   the web page the file lies in the browser's store of the app, where the script that held it
+   before lay as well.
+2. *How does the learner's own material get in, and get corrected?* As before.
+3. *Does every colour come from the list, and does every state have a sign other than colour?*
+   Nothing was added that carries a colour. That the piano was fetched, or could not be, is said
+   in words.
+
+**Not proven here**
+
+Whether Obsidian's own Sync carries the fourth file or leaves it behind: its documentation does
+not say, and no vault here is kept by it. The app is ready for both. The fetching itself ran
+against a pretend repository in the tests. The real address was asked by hand and gave the very
+file, but no real second device has fetched it yet. A phone: the fingerprint is taken by a part of
+the browser that all three versions of Obsidian for computers have, and Obsidian for phones was
+not tried. And the vault build on Windows writing four files is first seen when this version is
+built into a real vault.

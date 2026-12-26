@@ -437,12 +437,15 @@ button.sign-button {
 input[type='text'].head-title {
   width: min(26rem, 100%);
 }
+/* Three buttons of one width, as wide as there is room for and no narrower than the longest of
+   their names: where the three have no room in one line, the last stands below. */
 .clefs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.8rem, 1fr));
   gap: 0.5rem;
+  max-width: 22rem;
 }
 button.clef-button {
-  flex: 0 1 7rem;
   min-width: 0;
   display: grid;
   grid-template: 1fr auto / minmax(0, 1fr);
@@ -850,5 +853,17 @@ button.tile {
 @container (max-width: 24em) {
   .newer .steps > li {
     padding-left: 2rem;
+  }
+}
+/* On the narrowest phone with the largest letters the number stands above its step, so that the
+   step has the whole width. */
+@container (max-width: 11em) {
+  .newer .steps > li {
+    padding: 1.7rem 0 0;
+  }
+  /* And a button gives some of its margin to its words, so that an address stays in one piece. */
+  .newer .steps > li > .button,
+  .newer .steps > li > button {
+    padding-inline: 0.6rem;
   }
 }

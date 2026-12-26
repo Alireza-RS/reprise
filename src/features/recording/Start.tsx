@@ -108,12 +108,14 @@ export function Start(props: { onListen: () => void }) {
           {RIGHT.map(([what, right]) => (
             <li>
               <span>{what}</span>
-              <span class="ten" role="img" aria-label={`${right} of 10`}>
-                {Array.from({ length: 10 }, (_, i) => (
-                  <i class={i < right ? 'is-right' : ''} />
-                ))}
+              <span class="of-ten">
+                <span class="ten" role="img" aria-label={`${right} of 10`}>
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <i class={i < right ? 'is-right' : ''} />
+                  ))}
+                </span>
+                <b aria-hidden="true">{right}</b>
               </span>
-              <b aria-hidden="true">{right}</b>
             </li>
           ))}
         </ul>

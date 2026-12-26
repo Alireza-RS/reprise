@@ -2244,21 +2244,18 @@ details > summary {
   min-width: 0;
   max-width: 22rem;
 }
-/* A switch or a single number stays beside its words, however narrow the page: a word that is too
-   long for what is left of the line is broken. */
-.set-row.short {
-  flex-wrap: nowrap;
-}
+/* A switch or a single number stays beside its words for as long as the words keep a width that
+   reads. On a narrower page it stands below them, at the right. */
 .set-row.short .set-words {
-  flex-basis: 0;
+  flex-basis: 9rem;
   min-width: 0;
-  hyphens: auto;
   overflow-wrap: anywhere;
 }
 .set-row.short .set-control {
   flex: 0 0 auto;
   display: grid;
   justify-items: end;
+  margin-left: auto;
 }
 .set-row.tall .set-control {
   flex-basis: 100%;
@@ -2873,8 +2870,10 @@ button.paint-back {
   .card > h2:first-child {
     margin-bottom: 0.55em;
   }
+  /* Its side margins never take more than a sixth of a narrow tile from its words: with the
+     largest letters on the narrowest phone, a tile inside a card has little width to give. */
   .tile {
-    padding: 1.1rem 1.2rem 1.2rem;
+    padding: 1.1rem min(1.2rem, 8%) 1.2rem;
   }
   .pill {
     background: var(--paper);

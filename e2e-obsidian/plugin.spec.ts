@@ -597,7 +597,19 @@ test('in a pane that is narrower than its window nothing is pressed together: th
     const pane = (await app.boundingBox())!.width;
     expect(pane, `${wide}`).toBeLessThan(0.62 * wide);
     expect(pane, `${wide}`).toBeGreaterThan(280);
-    for (const path of ['add', 'add/all caps', `add/${longName}`, '', 'songs', 'roadmap']) {
+    for (const path of [
+      'add',
+      'add/all caps',
+      `add/${longName}`,
+      '',
+      'songs',
+      'roadmap',
+      // Rows of words beside a picture, a switch, a bar or a button.
+      'recording',
+      'hits',
+      'write',
+      'settings/sessions',
+    ]) {
       await obsidian.show(path);
       await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -671,6 +683,8 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
     expect(wide, path).toBeLessThanOrEqual(0);
     expect(gap, path).not.toBeNull();
     expect(gap!, path).toBeGreaterThanOrEqual(44);
+    // And no words are pressed into a narrow column or broken in two.
+    expect(await squeezed(page, app), path).toEqual([]);
   }
 
   // In a drill, what is pressed stands above that bar from the start, and stays there while the beat runs.
