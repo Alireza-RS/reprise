@@ -23,7 +23,8 @@ the app follows through a cable, on the keys of the screen, or by ear through th
 microphone. Since version 1.14 everything that plays is held in one player, with a switch
 for each instrument, and any song with words lights them up on the beat, sung or spoken.
 Since version 1.17 you can play your own part into any of it, over the song or in a gap that
-is opened between two of its bars.
+is opened between two of its bars. Version 1.18 brought the lines of a song: said, sung with a
+band, sung alone, and in the end sung as early or as late as you like.
 The next parts are being built, and are marked "Not built yet" on the app's Roadmap page.
 `TESTLOG.md` records what has been tested, and how.
 
@@ -728,6 +729,7 @@ sing. Nothing you sing is sent anywhere.
   notes sank because the air ran out.
 - **Six exercises:** match a note, hold one on one breath, slide up and land, join
   three notes, jump, and come in on the beat.
+- **One line of a song**, as if you told it to somebody. More on that below.
 - **Then and now.** The first recording of every part you sing is kept, and the
   latest one beside it. Both can be heard, with the mark running along the line.
   They stay with your record. Each can be deleted, and the settings can switch
@@ -742,12 +744,69 @@ the microphone hears the app as well. It checks for that first, and says so.
 
 **It measures height and time, and nothing else.** It cannot tell which words you
 sing, whether it is beautiful, or whether your throat is tight. If something hurts,
-stop. The app was tested with made-up voices in a pretend room and has not been
-tested with recordings of people.
+stop. The app was tested with made-up voices in a pretend room. Of recordings of
+people it has only been tried whether it finds their syllables (see below).
 
-The code is in `src/engine/voice/` (hearing a voice, judging a passage, choosing a
-key) and `src/features/voice/` (the pages). `tests/helpers/voice.ts` makes the
-voices for the tests.
+### A line as if you told it to somebody
+
+The singers who grew up with swing bands and microphones sang much as one speaks, and took
+liberties with the time. The band kept it strictly under them, and because it did, they
+could leave the beat and come back to it. The app takes that apart into five steps, one
+line of a song at a time:
+
+1. **Say it.** Only the words, in the rhythm of the tune.
+2. **One breath.** The line is one thought, and a breath in its middle cuts it in two.
+3. **With the band.** Everybody in the song plays except the singer. A band that plays
+   too high or too low for you can be moved to where you sang.
+4. **Alone.** The app counts in and falls silent. Do you still have the pace at the end?
+5. **Early or late.** Come in after the beat, or hurry ahead of it, and be back on the
+   word that the line leads to. "Hear how it could go" gives three ways of doing that.
+
+The words of the line stand on the beat, as they do in the player. Under them your voice
+is drawn as a hill, and from every word a thread goes to where you gave it. "Hear
+yourself" plays it back, together with the clicks or the band.
+
+The ways are on the page of every song with words ("Sing it line by line") and on the
+page "Voice". One slow song was written for this and comes with the app: eight lines of
+six seconds each, with piano, plucked bass and drums. In the sessions the five steps
+come one at a time, and only once the app has heard you match a note. Two lessons say
+why a line breathes where it does, and why some singers come in late.
+
+**Where a line ends** no page of music says. The app weighs what a singer looks at: rests,
+long notes, the end of a sentence, capital letters, and how many bars have gone by. It
+does not end a line on a word that leans on the next one, such as "the" or "my". A song
+that goes back and ends in another way the second time has a line for each of its endings.
+464 lead sheets of older songs with words became 5,696 lines, and nine in ten of them last
+between 2.4 and 9.3 seconds.
+
+**When a syllable happens.** Not when its first letter begins, but about when its vowel
+does: "street" starts well before the beat that it is on. A mouth that opens lets through
+what lies between about 500 and 1,500 vibrations a second, and the app takes the middle
+of the rise in there. On short recordings of people, 287 spoken syllables and 60 sung
+notes, about 8 in 10 were found where a listener had put them. In very fast talk it was 6
+in 10. So a line counts as said in time when seven in ten of its syllables were.
+
+**With a record.** The app cannot hear what plays on Tidal, or on a record player. Put
+the record on your headphones and tap its beat while you sing. The app evens the taps out,
+finds in which of the tapped bars your line began, and measures against that. Without
+headphones the microphone hears the record as well, and then nothing can be told.
+
+How late the microphone hands on what it hears is found from the clicks that count you in,
+when they come from a loudspeaker. Until that has happened once, a line is measured from
+its own middle, and the page says so.
+
+What stands behind it: Ashley (2002), who measured five recordings of two ballads: the
+soloists begin a phrase late, speed up, and tend to be with the band again where it closes
+([doi](https://doi.org/10.1525/mp.2002.19.3.311)); Friberg and Sundström (2002), whose
+soloists came after the cymbal on the beat, at slow tempi, and together with it off the beat
+([doi](https://doi.org/10.1525/mp.2002.19.3.333)); Morton, Marcus and Frankish (1976) on
+when a word happens ([doi](https://doi.org/10.1037/0033-295X.83.5.405)); Winkworth and
+others (1995) on where people breathe when they talk
+([doi](https://doi.org/10.1044/jshr.3801.124)).
+
+The code is in `src/engine/voice/` (hearing a voice, judging a passage, choosing a key,
+finding lines and syllables) and `src/features/voice/` (the pages). `tests/helpers/voice.ts`
+makes the voices for the tests.
 
 ## Guitar
 

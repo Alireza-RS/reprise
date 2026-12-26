@@ -861,7 +861,8 @@ describe('a whole song, played by a hand that is not quite even, and written dow
     return { score, reading, cents, got, want, placed, long };
   };
 
-  for (const { id, score } of builtInSongs())
+  // (The one that comes with a band is not played by a hand.)
+  for (const { id, score } of builtInSongs().filter(({ others }) => !others))
     it(`${id}: every note at its place, in the right key and meter`, async () => {
       const { reading, got, want, placed, long } = await one(id, { seed: 2 });
       expect(placed).toHaveLength(want.length);

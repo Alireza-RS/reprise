@@ -62,7 +62,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'voice',
         title: 'Voice',
-        text: 'Find your range, match a note, sing a tune in a key that fits, and voice drills.',
+        text: 'Find your range, match a note, sing a tune in a key that fits, and phrase a line as if you told it.',
       },
       {
         path: 'avaz',

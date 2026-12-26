@@ -312,6 +312,13 @@ export function SongScreen(props: { songId: string }) {
             lights up when it is due. Press a line to hear the song from there.
           </p>
           <WordsPicture piece={piece} />
+          {song.instrument !== 'guitar' && (
+            <div class="row left">
+              <a class="button" href={href(`line/${song.id}`)} data-testid="to-lines">
+                Sing it line by line
+              </a>
+            </div>
+          )}
         </section>
       )}
 

@@ -536,6 +536,11 @@ describe('session planner', () => {
     met('rhythm.pulse');
     expect(next()).toEqual(['voice.onset']);
     met('voice.onset');
+    // Then a line of a song, in each of the ways after the one before.
+    for (const way of ['say', 'breath', 'band', 'alone', 'late']) {
+      expect(next()).toEqual([`voice.${way}`]);
+      met(`voice.${way}`);
+    }
     // Not by a round that was lost, only by one that was got through.
     met('ear.step-jump', false);
     expect(next()).toEqual([]);

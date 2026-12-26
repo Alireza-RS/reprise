@@ -455,6 +455,13 @@ export async function playRecording(recording: Blob, onEnd: () => void): Promise
   makeWay();
   const ctx = await audioReady();
   const buffer = await ctx.decodeAudioData(await recording.arrayBuffer());
+  return playRecorded(buffer, ctx.currentTime + 0.05, onEnd);
+}
+
+/** The same from a moment of the sound card's clock on, for what is there already. */
+export function playRecorded(buffer: AudioBuffer, from: number, onEnd: () => void): Playing {
+  makeWay();
+  const ctx = audio();
   let peak = 0;
   for (const sample of buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(sample));
   const source = ctx.createBufferSource();
@@ -462,7 +469,6 @@ export async function playRecording(recording: Blob, onEnd: () => void): Promise
   source.buffer = buffer;
   level.gain.value = Math.min(MOST_GAIN, 0.7 / Math.max(peak, 1e-4));
   source.connect(level).connect(output());
-  const from = ctx.currentTime + 0.05;
   source.onended = onEnd;
   source.start(from);
   return {

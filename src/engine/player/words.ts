@@ -24,15 +24,19 @@ export interface Laid {
 
 type Sung = Pick<Piece, 'bars' | 'seconds' | 'words'>;
 
-/** The rows, with so many bars in each, or half a bar. */
-export function rowsOf({ bars, seconds, words = [] }: Sung, count: number): Laid {
+/**
+ * The rows, with so many bars in each, or half a bar. Of a single line of a song what leads into its
+ * first full bar stands in the row of that bar, and not in one of its own.
+ */
+export function rowsOf({ bars, seconds, words = [] }: Sung, count: number, isLine = false): Laid {
   const cells = bars.flatMap(({ at, number, beats }, b) => {
     const each = ((bars[b + 1]?.at ?? seconds) - at) / beats;
-    // The notes before the first full bar are counted as the end of one.
-    const before = b === 0 ? Math.max(0, Math.round((bars[1]?.beats ?? 0) - beats)) : 0;
-    const counted = Array.from({ length: Math.ceil(beats - 0.01) }, (_, i) => ({
-      at: at + i * each,
-      count: before + i + 1,
+    // The notes before the first full bar are counted as the end of one. They need not begin on a beat.
+    const before = b === 0 ? Math.max(0, (bars[1]?.beats ?? 0) - beats) : 0;
+    const first = Math.ceil(before - 0.01);
+    const counted = Array.from({ length: Math.ceil(before + beats - 0.01) - first }, (_, i) => ({
+      at: at + (first + i - before) * each,
+      count: first + i + 1,
     }));
     const whole = { from: at, number: number as number | null, bar: [at], beats: counted };
     const half = beats / 2;
@@ -43,6 +47,13 @@ export function rowsOf({ bars, seconds, words = [] }: Sung, count: number): Laid
       { from: at + half * each, number: null, bar: [], beats: counted.slice(half) },
     ];
   });
+  const [lead, next] = cells;
+  if (isLine && lead && next && lead.beats.length <= next.beats.length / 2)
+    cells.splice(0, 2, {
+      ...lead,
+      bar: [...lead.bar, ...next.bar],
+      beats: [...lead.beats, ...next.beats],
+    });
   const many = Math.max(1, count);
   const rows = Array.from({ length: Math.ceil(cells.length / many) }, (_, r): WordRow => {
     const its = cells.slice(r * many, (r + 1) * many);
@@ -104,13 +115,13 @@ const SMALLER = 0.12;
 const NEARLY = 0.88;
 
 /** As many bars in a row as can be read there: four, two, one, or half of one. */
-export function laidFor(piece: Sung, letters: number): Laid {
+export function laidFor(piece: Sung, letters: number, isLine = false): Laid {
   for (const count of [4, 2, 1]) {
-    const laid = rowsOf(piece, count);
+    const laid = rowsOf(piece, count, isLine);
     const sizes = laid.rows.flatMap((row) => sizesIn(row, laid.long, letters));
     if (sizes.filter((size) => size < NEARLY).length <= SMALLER * sizes.length) return laid;
   }
-  return rowsOf(piece, 0.5);
+  return rowsOf(piece, 0.5, isLine);
 }
 
 /** Which row a moment falls into. */

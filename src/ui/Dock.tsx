@@ -13,7 +13,7 @@ export function Dock(props: { playing: boolean; children: ComponentChildren }) {
   const dock = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const notes = dock.current?.parentElement?.querySelector<HTMLElement>(
-      '.voice-graph, .hands-view, .notation',
+      '.words.is-line, .voice-graph, .hands-view, .notation',
     );
     if (props.playing && notes) showAbove(notes, dock.current!);
   }, [props.playing]);

@@ -123,6 +123,8 @@ export interface AttemptData extends PassageDetail {
   level?: number;
   /** Which question was asked, where a skill has several: its place in the lesson's list. */
   item?: number;
+  /** On what it was tried, where one skill is practised on many things: a line, by the name of its song and the tick it begins on. */
+  on?: string;
   /** True for extra tries inside a session after a miss. They never move the schedule. */
   practice?: boolean;
   /** Only these bars of the passage were played, first and last. It says nothing about the whole. */

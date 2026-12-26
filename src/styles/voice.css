@@ -208,3 +208,101 @@
 .row + .unhurt {
   margin-top: 0.9rem;
 }
+
+/* ---- One line of a song ---- */
+.line-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+}
+.line-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.line-picker select {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.line-try > .fold {
+  width: 100%;
+}
+/* Under the words the voice that sings them, over the numbers of the beats. */
+.words.is-line {
+  width: 100%;
+  --row: 5.3rem;
+  --under: 2.4rem;
+}
+.words.is-line.is-sung {
+  --row: 5.9rem;
+}
+.words.is-line.is-judged {
+  --row: 6.9rem;
+  --under: 4rem;
+}
+.words.is-line.is-judged.is-sung {
+  --row: 7.5rem;
+}
+.line-voice {
+  position: absolute;
+  inset: auto 0 0.95rem;
+  height: calc(var(--under) - 1rem);
+}
+.line-voice svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.line-hill {
+  bottom: 0;
+  height: 1.4rem;
+}
+.is-judged .line-hill {
+  bottom: 0.85rem;
+}
+.line-hill path {
+  fill: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+/* From where a syllable is written to where it was heard. */
+.line-threads {
+  top: 0;
+  height: 0.75rem;
+}
+.line-threads path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.line-threads path.off {
+  stroke: var(--link);
+  stroke-width: 3px;
+}
+.line-numbers {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.85rem;
+}
+.line-numbers i {
+  position: absolute;
+  translate: -50%;
+  color: var(--ink);
+  font-family: var(--number-font);
+  font-size: 0.65rem;
+  font-style: normal;
+  line-height: 0.85rem;
+}
+.line-numbers i.off {
+  font-weight: 700;
+}
+.line-breath {
+  position: absolute;
+  bottom: 1.1rem;
+  translate: -50%;
+  color: var(--link);
+  font-size: 1.6rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}

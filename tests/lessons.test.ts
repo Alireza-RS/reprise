@@ -30,9 +30,12 @@ import { builtInSongs } from '../src/engine/songs/library';
 import { readCatalogue } from '../src/engine/songs/pieces';
 import { lettersOf } from '../src/engine/songs/walks';
 import { chanceOf } from '../src/engine/taste/logistic';
+import { wordAt } from '../src/engine/voice/lines';
+import { homeOf } from '../src/engine/voice/phrasing';
 import { ALL_PLACES } from '../src/screens/Roadmap';
 import { DEMO_NAMES } from '../src/ui/demos';
 import { beliefsAfter, crowdOf } from '../src/ui/demos/belief';
+import { BREATH_MS, breathing, freely, someOf } from '../src/ui/demos/line';
 import { coinTossTrial, forecast, makeSound } from '../src/ui/demos/machine';
 import {
   BEFORE_VOWEL,
@@ -81,9 +84,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are thirty-six, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(36);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(36);
+  it('there are thirty-eight, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(38);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(38);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {
@@ -616,6 +619,65 @@ describe('the numbers the lessons quote', () => {
     expect(loud('star', 0.03, 0.1)).toBeGreaterThan(0.05);
     expect(loud('key', 0, 0.02)).toBeGreaterThan(2 * loud('key', 0.12, 0.14));
     expect(answerTo('sung-start', 'Four words')).toBe('“street”');
+  });
+
+  it('a breath between two lines, and a line that leaves the beat', () => {
+    // "I walked the long way home tonight / to hear the rain come down the street"
+    const two = someOf(0, 2);
+    const { due } = two.timed;
+    const between = someOf(0, 1).timed.due.length;
+    const [night, to] = [due[between - 1]!, due[between]!];
+    const rest = to.ms - night.ms - night.lengthMs;
+    expect([(rest / 1000).toFixed(2), BREATH_MS]).toEqual(['0.42', 700]);
+    expect(((BREATH_MS - rest) / 1000).toFixed(2)).toBe('0.28');
+    expect(Math.round((night.ms + night.lengthMs - due[0]!.ms) / 1000)).toBe(6);
+    expect(two.timed.timeline.bpm).toBe(72);
+    says(
+      'one-breath',
+      'takes six to sing',
+      'took them 0.7 seconds',
+      'a song at 72 beats a minute',
+      'lasts 0.42 seconds',
+      'So 0.28 seconds are missing',
+    );
+    const [inside, next, note] = breathing(two.timed, between, 3);
+    const lateBy = (way: typeof next, i: number) => way!.sung[i]!.from - due[i]!.ms;
+    expect(lateBy(next, between)).toBeCloseTo(BREATH_MS - rest);
+    expect(lateBy(note, between)).toBe(0);
+    expect(lateBy(inside, 4)).toBeGreaterThan(400);
+    for (const { sung, breath } of [inside!, next!, note!]) {
+      // Nobody sings while they breathe, and no syllable begins before the last one has ended.
+      const isSilent = sung.map(
+        ({ from, to: end }) => end <= breath!.from + 1 || from >= breath!.to - 1,
+      );
+      expect(isSilent).not.toContain(false);
+      const isInTurn = sung.map(
+        ({ from, to: end }, i) => end > from && from >= (sung[i - 1]?.to ?? -1e9) - 1,
+      );
+      expect(isInTurn).not.toContain(false);
+    }
+    expect(114 / 52).toBeGreaterThan(2);
+    expect(answerTo('one-breath', 'At 60 beats a minute')).toBe(
+      `${(0.7 - 0.5).toFixed(1)} seconds`,
+    );
+
+    // One line, and the word that it leads to.
+    const { line, timed } = someOf(1, 1);
+    const home = homeOf(timed.due);
+    expect(wordAt(line, home)).toBe('street');
+    const late = Object.fromEntries(
+      freely(timed).map(({ name, sung }) => [
+        name,
+        sung.map(({ from }, i) => Math.round(from - timed.due[i]!.ms)),
+      ]),
+    );
+    expect(late.written!.every((ms) => ms === 0)).toBe(true);
+    expect([late.back![0]! > 300, late.back![home]]).toEqual([true, 0]);
+    expect(new Set(late.behind)).toEqual(new Set([late.back![0]]));
+    expect(late.slower![home]).toBe(Math.round(timed.timeline.beatMs));
+    const steps = (its: number[]) => its.slice(1, home + 1).map((ms, i) => Math.sign(ms - its[i]!));
+    expect(new Set(steps(late.back!))).toEqual(new Set([-1]));
+    expect(new Set(steps(late.slower!))).toEqual(new Set([1]));
   });
 
   it('how the app decides: chances, coin tosses and starts of notes', () => {

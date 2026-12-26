@@ -3,7 +3,8 @@
 // tune. It lights up when it is due. The rows move up as the piece goes on, so
 // that what is said now is always read at the same place.
 
-import { useComputed, useSignalEffect } from '@preact/signals';
+import { computed, useComputed, useSignalEffect, type ReadonlySignal } from '@preact/signals';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isOn, jump, lightOf, play, position, silent, syllable, useLights } from '../app/player';
 import { reachOfSpots, type Piece, type PiecePart } from '../engine/player/piece';
@@ -16,7 +17,7 @@ const TYPICAL = 'eachsyllablestandswhereitbegins';
 /** The strokes that a rap leans on, where the beat has them as parts of their own. */
 const LEANS_ON = ['snare', 'clap', 'kick'];
 
-const share = (part: number) => `${(100 * part).toFixed(2)}%`;
+export const share = (part: number): string => `${(100 * part).toFixed(2)}%`;
 
 /** The strokes of one drum under a row. */
 function Strokes({ part, place }: { part: PiecePart; place: (at: number) => number | null }) {
@@ -35,48 +36,51 @@ function Strokes({ part, place }: { part: PiecePart; place: (at: number) => numb
   );
 }
 
-function Row(props: {
+/** One row of it: the beats, and the syllables over them. */
+export function Row(props: {
   row: WordRow;
   /** How many seconds a row stands for, how much of its width they take up, and how many letters it is wide. */
   long: number;
   filled: number;
   letters: number;
   reach: { low: number; high: number };
-  drums: readonly PiecePart[];
   /** Whether it is the one that is said now. */
   isNow: boolean;
+  /** How far the piece has come, in its seconds, and at which moment the syllable begins that is due. */
+  at: ReadonlySignal<number>;
+  due: ReadonlySignal<number | null>;
   /** How far down it stands among those that are seen, from 0 to 1. */
   down: number;
-  onHear: () => void;
+  /** What a press does, where a row can be pressed. */
+  onHear?: () => void;
+  /** What stands under the words, told how far to the right a moment is: from 0 to 1 within the row. */
+  below?: (x: (at: number) => number) => ComponentChildren;
 }) {
-  const { row, long, letters, reach, drums, isNow } = props;
+  const { row, long, letters, reach, isNow, onHear } = props;
   const { from, to, words } = row;
   const wide = Math.max(long, to - from) / props.filled;
   const sizes = useMemo(() => sizesIn(row, long, letters), [row, long, letters]);
   const x = (at: number) => (at - from) / wide;
-  const inside = (at: number) => (at >= from - 1e-3 && at < to - 1e-3 ? Math.max(0, x(at)) : null);
   // (What plays may have been made anew out of the same song: so a syllable is known by its moment.)
-  const lit = useComputed(() => {
-    const now = syllable.value.at(-1);
-    return now ? words.findIndex(({ at }) => at === now.at) : -1;
-  }).value;
+  const lit = useMemo(
+    () => computed(() => words.findIndex(({ at }) => at === props.due.value)),
+    [words, props.due],
+  ).value;
   const line = useRef<HTMLElement>(null);
   useSignalEffect(() => {
-    const at = x(position.value);
+    const at = x(props.at.value);
     if (line.current) line.current.style.left = share(Math.min(1, Math.max(0, at)));
   });
   const range = reach.high - reach.low;
   const under = (high: number) => (range === 0 ? 0.5 : (reach.high - high) / range);
-  return (
-    <button
-      type="button"
-      class={`words-row${isNow ? ' is-now' : ''}`}
-      style={{ top: share(props.down) }}
-      onClick={props.onHear}
-      title="Hear it from here"
-      data-testid="words-row"
-    >
-      <span class="words-number">{row.number}</span>
+  const how = {
+    class: `words-row${isNow ? ' is-now' : ''}`,
+    style: { top: share(props.down) },
+    'data-testid': 'words-row',
+  };
+  const its = (
+    <>
+      <span class="words-number">{row.number || ''}</span>
       <span class="words-in">
         {row.beats.map(({ at, count }) => (
           <span
@@ -114,19 +118,22 @@ function Row(props: {
             </span>
           ))}
         </span>
-        {drums.map((part) => (
-          <Strokes key={part.id} part={part} place={inside} />
-        ))}
+        {props.below?.(x)}
         {isNow && <i class="words-now" ref={line} aria-hidden="true" />}
       </span>
+    </>
+  );
+  return onHear ? (
+    <button type="button" {...how} onClick={onHear} title="Hear it from here">
+      {its}
     </button>
+  ) : (
+    <div {...how}>{its}</div>
   );
 }
 
-export function WordsPicture({ piece }: { piece: Piece }) {
-  const isLive = isOn(piece.name);
-  useLights();
-  const box = useRef<HTMLDivElement>(null);
+/** How many letters fit into a row, in the look that is worn. */
+export function useLetters(box: RefObject<HTMLElement | null>): number {
   const [letters, setLetters] = useState(0);
   useLayoutEffect(() => {
     const row = box.current!;
@@ -146,6 +153,17 @@ export function WordsPicture({ piece }: { piece: Piece }) {
     observer.observe(row);
     return () => observer.disconnect();
   }, []);
+  return letters;
+}
+
+/** The moment of the syllable that is due in the piece that plays. */
+const dueNow = computed(() => syllable.value.at(-1)?.at ?? null);
+
+export function WordsPicture({ piece }: { piece: Piece }) {
+  const isLive = isOn(piece.name);
+  useLights();
+  const box = useRef<HTMLDivElement>(null);
+  const letters = useLetters(box);
   const laid = useMemo(() => laidFor(piece, letters), [piece, letters]);
   const filled = useMemo(() => filledBy(laid, letters), [laid, letters]);
   const { rows, long } = laid;
@@ -177,10 +195,24 @@ export function WordsPicture({ piece }: { piece: Piece }) {
           filled={filled}
           letters={letters}
           reach={reach}
-          drums={drums}
+          at={position}
+          due={dueNow}
           isNow={isLive && first + i === at}
           down={i / seen}
           onHear={() => (isLive ? jump(one.from) : play(piece, one.from))}
+          below={(x) =>
+            drums.map((part) => (
+              <Strokes
+                key={part.id}
+                part={part}
+                place={(moment) =>
+                  moment >= one.from - 1e-3 && moment < one.to - 1e-3
+                    ? Math.max(0, x(moment))
+                    : null
+                }
+              />
+            ))
+          }
         />
       ))}
     </div>

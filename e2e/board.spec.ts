@@ -114,7 +114,7 @@ test('the cards say what the record says', async ({ page }) => {
   // Nothing has been sung yet, and there is the way to begin.
   const voice = card(page, 'voice');
   await expect(voice).toContainText('Find your range');
-  await expect(voice.locator('.gauge')).toHaveText([/Exercises 0 of 6/, /Your song, sung 0 of 5/]);
+  await expect(voice.locator('.gauge')).toHaveText([/Exercises 0 of 11/, /Your song, sung 0 of 5/]);
 
   // Today: what is due comes back first. The rhythm of yesterday and the two keys are due.
   await expect(page.getByTestId('due-line')).toContainText('3 things to bring back');

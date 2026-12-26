@@ -544,6 +544,355 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
     builds: ['voice', 'beat', 'latency'],
   },
   {
+    id: 'one-breath',
+    title: 'Where a line breathes',
+    short: 'Breath',
+    gist: 'A breath says that a thought is over. Its time comes out of the note before.',
+    opening:
+      'Say aloud: “I walked the long way home tonight.” Now say it again, and breathe in after “long”. Not one word has changed. Why does the second one sound as if something had startled you?',
+    steps: [
+      {
+        title: 'The body knows how long a sentence will be',
+        guess: {
+          prompt:
+            'Somebody is about to say a long sentence. How do they breathe in before it, compared with a short one?',
+          options: [
+            'Deeper',
+            'Just as deep',
+            'Less deep, because there is no time',
+            'That is different every time, without any rule',
+          ],
+          answer: 0,
+        },
+        text: [
+          'Deeper. In one study six young women talked freely, each of them on several days, and every breath was measured. Before a longer stretch of talk all six took in more air. So the plan for a sentence is there before its first word is out.',
+          'The place was no accident either. Most of their breaths came at the border between two clauses, where in writing there is often a comma.',
+        ],
+      },
+      {
+        title: 'So a breath tells the listener that a thought is over',
+        text: [
+          'Whoever listens has heard this all their life. A breath is a short silence. At the border of a thought it works like a comma. In the middle of a thought it says that something went wrong: you forgot, you were startled, or you ran out of air.',
+          'A song tempts you to do it wrong, because notes are slower than talk. The line that you say in about two seconds takes six to sing. The listener still hears one sentence. So the words decide where you breathe, and not the notes. Sing on to the end of the thought.',
+        ],
+      },
+      {
+        title: 'A breath takes time, and some note has to pay for it',
+        text: [
+          'When singers were measured, breathing in took them 0.7 seconds. That is quick already: at rest people take longer over it.',
+          'Now take a song at 72 beats a minute, with a rest of half a beat between two of its lines. That rest lasts 0.42 seconds, and the breath needs 0.7. So 0.28 seconds are missing, and they have to come from somewhere.',
+        ],
+        demo: 'breath-room',
+        hint: 'Three places for the same breath. The hill shows when the tune sounds, and the mark shows where it breathes. Listen for the word after it: is it with the band?',
+        after: [
+          'Taken out of the next word, everybody hears it: the band is on the beat, and you are not. Taken out of the long note, nobody does. That note has been heard already, and only its end is missing. So let it go early, by as much as the breath needs, and the new line begins in time.',
+        ],
+      },
+      {
+        title: 'Where the air goes',
+        guess: {
+          prompt:
+            'Trained singers and people who had never learned it sang the same song. Who let more air through in every second of singing?',
+          options: ['Those who had never learned it', 'The trained singers', 'Both the same'],
+          answer: 0,
+        },
+        text: [
+          'Those who had never learned it, and by a good deal: 114 thousandths of a litre a second. The two men among the trained singers let through 52. With less than half of the air, the same breath lasts more than twice as long.',
+          'A tone is made by two folds that open and shut. Where they do not quite shut, some of the air slips past and makes no tone. You hear it as a hiss, like an h inside the vowel. So when a line is too long for you, the lungs need not be too small. Perhaps the air is lost on the way.',
+          'You can try it with a clock. Hold “hah” with as much h in it as you can, and then a clear “ah”, as loud as the first. Do not force it. If it feels tight, stop.',
+        ],
+      },
+      {
+        title: 'Say it first, and then sing it',
+        text: [
+          'That is why the first way to practise a line is to say it. Say it to somebody, as if it had happened to you. You will not breathe in the middle of it, and you will lean on the words that matter. Then sing it the same way.',
+          'Once that is easy, try it across a comma. Some singers go on where everybody expects a breath, so that two lines become one sentence, and they breathe a little later. It takes a deeper breath before it, as in talk, and a tone that wastes little of it.',
+        ],
+      },
+      {
+        title: 'What the app can hear of it',
+        text: [
+          'It cannot hear the breath itself. It hears when your voice is silent. A consonant shuts the mouth for less than a quarter of a second or so. A longer silence inside a line is therefore taken for a breath. The app shows you where it was, and how many seconds you sang without one.',
+        ],
+      },
+    ],
+    chain: [
+      'People breathe where a thought ends, and deeper before a long one.',
+      'So a breath tells the listener that a thought is over.',
+      'Breathing in takes time, and some note has to pay for it.',
+      'Paid by the end of the long note, nobody misses it. Paid by the next word, that word comes late.',
+      'A clear tone wastes less air, so the thought can be sung to its end.',
+    ],
+    say: {
+      prompt:
+        'A friend runs out of air in the middle of every line, and begins the next one late. What do you tell them?',
+      points: [
+        'Say the line first and find where the thought ends: there the breath belongs',
+        'Breathe in before the line, and deeper for a long one',
+        'Let go of the last note early, so that the breath takes no time from the next word',
+        'Air that hisses makes no tone, so a clear tone makes the breath last longer',
+      ],
+    },
+    questions: [
+      {
+        prompt:
+          'Where would you breathe in “When the rain had stopped we walked home along the river”?',
+        options: [
+          'After “the rain”',
+          'After “stopped”',
+          'After “along”',
+          'Wherever the air runs out',
+        ],
+        answer: 1,
+        explain: 'There one thought ends and the next begins.',
+        because: [
+          'Then nobody knows yet what the rain did.',
+          '',
+          '“along” leans on “the river”. There is no border between the two.',
+          'Then your lungs decide what the sentence means.',
+        ],
+      },
+      {
+        prompt:
+          'At 60 beats a minute there is a rest of half a beat between two lines, and the breath takes 0.7 seconds. How much of the note before it has to go?',
+        options: ['None of it', '0.2 seconds', '0.5 seconds', '0.7 seconds'],
+        answer: 1,
+        explain:
+          'A beat lasts one second there, so the rest gives you 0.5. Taken from 0.7 it leaves 0.2.',
+        because: [
+          'The rest gives you 0.5 seconds, and the breath needs more than that.',
+          '',
+          'That much the rest gives you already.',
+          'A part of the breath fits into the rest.',
+        ],
+      },
+      {
+        prompt:
+          'You have no air left two words before the end of a line. What do you look at first?',
+        options: [
+          'Whether you can press harder at the end',
+          'Whether air hisses past in your tone',
+          'Whether there is room for a breath inside the last word',
+          'Whether the band can play softer',
+        ],
+        answer: 1,
+        explain:
+          'That air is spent and makes no tone. What you save there carries the last two words.',
+        because: [
+          'With no air left there is nothing to press with.',
+          '',
+          'Then the word is torn in two, and the thought with it.',
+          'You would hear yourself better. It would not give you any air.',
+        ],
+      },
+      {
+        prompt:
+          'Why does a breath in the middle of a thought sound wrong, although the words are the same?',
+        options: [
+          'It takes longer than a breath at the end',
+          'It is louder than other breaths',
+          'The silence says that the thought is over, and it is not',
+          'The word after it comes out of tune',
+        ],
+        answer: 2,
+        explain:
+          'In talk people mostly breathe at the borders of their thoughts, and that is what listeners are used to.',
+        because: [
+          'It takes about as long as any other.',
+          'It may be just as quiet. It is the place that you notice.',
+          '',
+          'It can be right on its note, and the line is broken all the same.',
+        ],
+      },
+    ],
+    limits:
+      'The study of talk had six people in it, all of them young women. The one of singing had eleven: seven singers of classical music, and four men who had never learned it. So take its numbers for a size and not for yours. How much air a line needs depends on the voice, on the notes and on how loud it is. And the app hears silence, not breath: if you only stop for a moment, that looks the same to it.',
+    sources: [
+      {
+        text: 'Winkworth, Davis, Adams and Ellis (1995), Breathing patterns during spontaneous speech',
+        doi: '10.1044/jshr.3801.124',
+      },
+      {
+        text: 'Salomoni, van den Hoorn and Hodges (2016), Breathing and singing: objective characterization of breathing patterns in classical singers',
+        doi: '10.1371/journal.pone.0155084',
+      },
+    ],
+    builds: ['voice', 'steady', 'beat'],
+  },
+  {
+    id: 'late',
+    title: 'Late on purpose',
+    short: 'Late',
+    gist: 'The band keeps the beat, so a singer may leave it, and is back where the line ends.',
+    opening:
+      'On many old records the singer comes in after the beat, line after line. Do the same in the exercise “On the beat”, and the app tells you that you are late. Why is the one a mistake, and the other one beautiful?',
+    steps: [
+      {
+        title: 'Nobody is late alone',
+        text: [
+          'Late is a distance, and a distance has two ends. If the whole band waited for the singer, nobody would be late. The music would have become slower, and that would be all.',
+          'So it takes two who keep time differently. The bass and the drums go on evenly, as if nobody were singing. They show where the beat is, so the voice does not have to. That is what sets the voice free.',
+        ],
+      },
+      {
+        title: 'It is called stolen time, and it is old',
+        text: [
+          'In 1723 an Italian singer and teacher wrote down what a good voice should be able to do. In the English translation of that time, one thing on the list is “stealing the Time exactly on the true Motion of the Bass”.',
+          'Look at the two halves of it. The bass keeps its true motion. And the time is stolen: one note takes it from another. Whoever takes longer here has to be quicker there, or the two will not meet again. In Italian stolen time is *tempo rubato*.',
+        ],
+      },
+      {
+        title: 'Late at the beginning, together at the end',
+        guess: {
+          prompt:
+            'Somebody took five recordings of slow jazz songs by masters, and measured the soloist against the beat of the band. How did a phrase usually go?',
+          options: [
+            'It began in time and got slower and slower',
+            'It began late and sped up',
+            'Every note was late by the same amount',
+            'It was ahead from beginning to end',
+          ],
+          answer: 1,
+        },
+        text: [
+          'It began late, and then it sped up. The two tended to meet again where the phrase came to rest. There the harmony arrives, and there a listener finds out that the soloist had known all along where the beat was.',
+          'It was not bent without any limit either. The small groups of notes that a tune is made of were changed only so far that one still knew them by their rhythm.',
+        ],
+        demo: 'free-line',
+        hint: 'The band plays the same four times. Only the tune moves. The threads lead from where each word is written to where it comes. Three of the four are late. Which of these sounds meant?',
+        after: [
+          'Look at the threads. In “Late, and back” they get shorter from word to word, until there is none. In “Slower and slower” they get longer. Both singers are late. But one of them is coming back, and the other one is losing the band.',
+        ],
+      },
+      {
+        title: 'On the way there are places where they meet as well',
+        text: [
+          'Two other researchers measured soloists against the cymbal of the drummer. In slow pieces the soloists mostly came after the cymbal on the beat. On the short notes between the beats they were together with it.',
+          'So somebody who plays behind the beat is not away from it all the time. They lean back on the beat, and touch the band in between.',
+        ],
+      },
+      {
+        title: 'What it takes',
+        text: [
+          'First the line has to sit on the beat, or you do not know what you are leaving. Then you have to keep the pace with nobody to help you. While you are away from the beat, it goes on only inside you. That is why the band and being alone both come before this in the list.',
+          'Then let the beat go by before you begin. Say the small words closer together: in talk “to” and “the” are short anyway. And keep the word that the line leads to in its place.',
+          'Where to wait, the words will tell you. Wait where you would wait if you told it to somebody. The same delay in every line soon sounds like a habit.',
+        ],
+      },
+      {
+        title: 'What the app looks at',
+        text: [
+          'In the exercise “Early or late” it does not count how far you stray. It asks two things. Did you leave the beat at all? And were you with the band again on the word that the line leads to? For that it takes the last long one. To be early is as good as to be late.',
+        ],
+      },
+    ],
+    chain: [
+      'Late is a distance between two who keep time differently.',
+      'The band shows the beat, so the voice does not have to.',
+      'What the voice takes on one word, it gives back on others.',
+      'They meet again where the line comes to rest, and so one hears that it was meant.',
+    ],
+    say: {
+      prompt:
+        'Two people sing the same line with a band, and both begin late. One sounds free, and the other one lost. What is the difference?',
+      points: [
+        'The free one says the small words closer together, and is with the band again where the line ends',
+        'The lost one is later with every word: they have become slower, and the band has not',
+        'It only works because the band goes on evenly',
+        'To come back, one has to know all the time where the beat is',
+      ],
+    },
+    questions: [
+      {
+        prompt:
+          'A singer slows down, and the whole band slows down with them. Is the singer behind the beat?',
+        options: [
+          'Yes, because every note comes later than before',
+          'No, the beat itself has become slower',
+          'Yes, but only at the end',
+          'That depends on how loud the band is',
+        ],
+        answer: 1,
+        explain: 'Behind the beat is a distance between two. If both wait, there is none.',
+        because: [
+          'Later than before, yes. But not later than the band.',
+          '',
+          'At the end they are still together.',
+          'It is easier to hear the beat of a loud band. The beat stays where it is.',
+        ],
+      },
+      {
+        prompt: 'The first word of a line comes 0.4 seconds late. What makes that sound meant?',
+        options: [
+          'The band waits for it',
+          'All the other words are later still',
+          'The word that the line leads to is with the band',
+          'The first word is the loudest',
+        ],
+        answer: 2,
+        explain:
+          'Then the time has been given back, and one hears that you knew where the beat was.',
+        because: [
+          'Then nobody is late, and there is nothing to hear.',
+          'Then you are losing the band.',
+          '',
+          'That draws the ear to it, and says nothing about the time.',
+        ],
+      },
+      {
+        prompt:
+          'You come later with every word, and at the end by a whole beat. What has happened?',
+        options: [
+          'You have become slower than the band',
+          'You have taken great liberties',
+          'The band has become faster',
+          'You have begun too early',
+        ],
+        answer: 0,
+        explain: 'Whoever takes liberties gives the time back. Here nothing was given back.',
+        because: [
+          '',
+          'You took the time, but you never gave it back.',
+          'In these exercises it plays as evenly as a clock.',
+          'Then the first words would be early, and not the last ones late.',
+        ],
+      },
+      {
+        prompt: 'Why do you sing a line alone before you are asked to be late with it?',
+        options: [
+          'Because the voice has to be warm first',
+          'Because the microphone hears you better alone',
+          'Because everybody sings more in tune alone',
+          'Because whoever leaves the beat has to keep it in mind without help',
+        ],
+        answer: 3,
+        explain: 'If the pace is only in the band, you do not find back to it.',
+        because: [
+          'That is good for the voice, and has nothing to do with being late.',
+          'With headphones on it hears you as well beside the band.',
+          'Many find it easier with somebody who plays.',
+          '',
+        ],
+      },
+    ],
+    limits:
+      'Five recordings are few, and all of them were slow. Others do it differently: some run ahead and then wait, and some hang back only in the middle. In the exercise you can hear these two as well, and each of them counts. How much is too much, no measurement can tell you. That is for your ears.',
+    sources: [
+      {
+        text: 'Ashley (2002), Do[n’t] change a hair for me: the art of jazz rubato',
+        doi: '10.1525/mp.2002.19.3.311',
+      },
+      {
+        text: 'Friberg and Sundström (2002), Swing ratios and ensemble timing in jazz performance: evidence for a common rhythmic pattern',
+        doi: '10.1525/mp.2002.19.3.333',
+      },
+      {
+        text: 'Tosi (1723), Opinioni de’ cantori antichi e moderni, chapter 8. In English by Galliard as Observations on the Florid Song',
+      },
+    ],
+    builds: ['beat', 'sung-start', 'one-breath'],
+  },
+  {
     id: 'brightness',
     title: 'Bright and dark sound',
     short: 'Bright',

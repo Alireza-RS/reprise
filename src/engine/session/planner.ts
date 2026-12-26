@@ -148,7 +148,18 @@ const WIDEN_ORDER = [
 ];
 
 /** What singing is made of, in the order in which sessions bring it in once a note can be matched. */
-const SINGING = ['voice.steady', 'voice.slide', 'voice.legato', 'voice.interval', 'voice.onset'];
+const SINGING = [
+  'voice.steady',
+  'voice.slide',
+  'voice.legato',
+  'voice.interval',
+  'voice.onset',
+  'voice.say',
+  'voice.breath',
+  'voice.band',
+  'voice.alone',
+  'voice.late',
+];
 
 /**
  * Whether a song skill is covered by a larger one the learner already knows,

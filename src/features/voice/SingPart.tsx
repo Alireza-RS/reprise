@@ -4,10 +4,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { dayPhrase } from '../../app/format';
-import { useDocs } from '../../app/hooks';
-import { catalog, learner, prefs, putDoc } from '../../app/state';
+import { catalog, learner, prefs } from '../../app/state';
 import {
-  audio,
   audioTimeOf,
   feedbackSound,
   perfTimeOf,
@@ -15,7 +13,6 @@ import {
   playSequence,
   type Sequence,
 } from '../../audio/engine';
-import { micSampleRate, onMicFrame } from '../../audio/mic';
 import { Outcome } from '../../drills/common';
 import type { DrillProps, DrillResult } from '../../drills/types';
 import { readAbc, writeSheet } from '../../engine/score/abc';
@@ -25,9 +22,7 @@ import { transposed } from '../../engine/score/transpose';
 import type { Song } from '../../engine/songs/library';
 import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { barStarts, passageTimeline } from '../../engine/time/timeline';
-import { VoiceEar } from '../../engine/voice/ear';
 import { sungFindings, type SungFinding } from '../../engine/voice/findings';
-import { fitTune, movedBy } from '../../engine/voice/fit';
 import type { VoicePoint } from '../../engine/voice/line';
 import type { VoiceRange } from '../../engine/voice/range';
 import { judgeSung, type Sung } from '../../engine/voice/sung';
@@ -39,8 +34,10 @@ import { WithRange } from './Exercise';
 import { Finding, OtherFindings } from './findingWords';
 import { VoiceGraph, type Bar, type Mark } from './Graph';
 import { useHearing } from './hearing';
+import { ALONG, hearsItself } from './itself';
+import { KeyRow, useChosenKey, useSungKey, writtenShift } from './key';
 import { useResultInView } from './parts';
-import { askedIn, noteWords, resultOf, whereWords } from './passage';
+import { askedIn, noteWords, resultOf } from './passage';
 import { useRecording } from './TakeList';
 import {
   allTakes,
@@ -55,51 +52,16 @@ import {
 import { Unhurt } from './Unhurt';
 import { awayWords } from './words';
 
-/** Where a song is sung, as the learner has it: semitones from where it is written. */
-const KEY_DOC = 'sing-key';
-interface KeyChoice {
-  shift: number;
-}
-
-/** How loud the tune is played along with the singer. */
-const ALONG = 0.22;
 /** How long before the first beat the recording begins, in ms. */
 const RUN_UP = 700;
 
 /** The length of the first note as it is given during the count-in: two beats, and never longer than this, in seconds. */
 const GIVEN = 1.6;
 
-/**
- * Whether the microphone hears what the app plays. A short note is sounded and
- * looked for. While it does, the tune may not be played along: the app would
- * hear itself and take that for good singing.
- */
-function hearsItself(midi: number): Promise<boolean> {
-  const ear = new VoiceEar(micSampleRate());
-  const from = audio().currentTime + 0.3;
-  const until = playNote(midi, { when: from, dur: 0.4, voice: 'hum', gain: ALONG });
-  let [before, during] = [0, 0];
-  return new Promise((tell) => {
-    const end = (answer: boolean) => {
-      stop();
-      window.clearTimeout(patience);
-      tell(answer);
-    };
-    const stop = onMicFrame(({ samples, t, audioTime }) => {
-      const isThere = ear.hear(samples, t).fits.some((fit) => Math.abs(fit.midi - midi) < 0.4);
-      if (audioTime < from) before += Number(isThere);
-      else if (audioTime < until + 0.4) during += Number(isThere);
-      else end(before < 3 && during >= 12);
-    });
-    const patience = window.setTimeout(() => end(false), 3000);
-  });
-}
-
 /** The tune on the staff, in the key it is sung in, as near as can be to where it is written. */
 function OnTheStaff(props: { song: Song; fromBar: number; toBar: number; shift: number }) {
   const { song, fromBar, toBar, shift } = props;
-  // Whole octaves are left where they are: a deep voice reads the same notes and sings them lower.
-  const written = ((((shift + 6) % 12) + 12) % 12) - 6;
+  const written = writtenShift(shift);
   const octaves = (shift - written) / 12;
   const cut = useMemo(() => {
     const score =
@@ -134,7 +96,7 @@ interface Sang {
   marks: Mark[];
 }
 
-function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: KeyChoice | null }) {
+function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: number | null }) {
   const { def, fresh, onDone, song, range, chosen } = props;
   const fromBar = def.params.fromBar as number;
   const toBar = def.params.toBar as number;
@@ -146,17 +108,8 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: Ke
   const [bpm, setBpm] = useState(() => nextTempo(best, target, state?.missesInARow ?? 0));
 
   // The whole song is moved, and not this part by itself: the parts have to fit together again.
-  const whole = useMemo(
-    () => score.melody.map((n) => ({ midi: Math.round(n.midi), length: n.durTicks })),
-    [score],
-  );
-  const fitting = useMemo(() => fitTune(whole, score.signature, range), [whole, range]);
-  const [shift, setShift] = useState(chosen?.shift ?? fitting.shift);
-  const place = movedBy(whole, range, shift);
-  const moveTo = (next: number) => {
-    setShift(next);
-    void putDoc<KeyChoice>(KEY_DOC, song.id, { shift: next });
-  };
+  const at = useSungKey(song, score.melody, range, chosen);
+  const { shift, moveTo } = at;
 
   const timeline = useMemo(
     () => passageTimeline(score, fromBar, toBar, bpm),
@@ -389,34 +342,10 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: Ke
         {...(sang ? { marks: sang.marks } : {})}
       />
       {!sang && !isActive && (
-        <>
-          <div class="row" role="group" aria-label="The key it is sung in">
-            <button
-              type="button"
-              class="chip"
-              onClick={() => moveTo(shift - 1)}
-              data-testid="key-lower"
-            >
-              Lower
-            </button>
-            <button
-              type="button"
-              class="chip"
-              onClick={() => moveTo(shift + 1)}
-              data-testid="key-higher"
-            >
-              Higher
-            </button>
-            {shift !== fitting.shift && (
-              <button
-                type="button"
-                class="chip"
-                onClick={() => moveTo(fitting.shift)}
-                data-testid="key-fitting"
-              >
-                Where it fits best
-              </button>
-            )}
+        <KeyRow
+          song={song}
+          at={at}
+          more={
             <button
               type="button"
               class={`chip${showsStaff ? ' on' : ''}`}
@@ -426,11 +355,8 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: Ke
             >
               On the staff
             </button>
-          </div>
-          <p class="small muted" data-testid="key-words" aria-live="polite">
-            {whereWords(score, place)}
-          </p>
-        </>
+          }
+        />
       )}
       {showsStaff && <OnTheStaff song={song} fromBar={fromBar} toBar={toBar} shift={shift} />}
       {!sang && !isActive && (
@@ -552,10 +478,9 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: Ke
 export function SingPart(props: DrillProps) {
   const songId = props.def.params.songId as string;
   const song = catalog.value.song(songId);
-  const keys = useDocs<KeyChoice>(KEY_DOC);
+  const chosen = useChosenKey(songId);
   if (!song) return <p>This song is no longer in your library.</p>;
-  if (!keys) return null;
-  const chosen = keys.find((k) => k.id === songId)?.data ?? null;
+  if (chosen === undefined) return null;
   return (
     <WithRange>
       {(range) => <Passage {...props} song={song} range={range} chosen={chosen} />}

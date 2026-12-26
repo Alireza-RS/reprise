@@ -45,7 +45,7 @@ export function MicGate(props: { children: ComponentChildren }) {
  */
 export function useResultInView(isJudged: boolean) {
   const drill = useRef<HTMLDivElement>(null);
-  const picture = () => drill.current?.querySelector<HTMLElement>('.voice-graph');
+  const picture = () => drill.current?.querySelector<HTMLElement>('.words.is-line, .voice-graph');
   useEffect(() => {
     const result = drill.current?.querySelector<HTMLElement>('.verdict')?.parentElement;
     const seen = picture();

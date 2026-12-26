@@ -4,13 +4,17 @@ import { filledBy, laidFor, rowAt, rowsOf, sizesIn } from '../src/engine/player/
 
 const word = (at: number, text = 'la'): SungSpot => ({ at, dur: 0.5, high: 60, word: text });
 /** A bar of one beat before the first full one, then bars of four, half a second to a beat. */
-const piece = (words: SungSpot[], bars = 8): Pick<Piece, 'bars' | 'seconds' | 'words'> => ({
+const piece = (
+  words: SungSpot[],
+  bars = 8,
+  lead = 1,
+): Pick<Piece, 'bars' | 'seconds' | 'words'> => ({
   bars: Array.from({ length: bars }, (_, b) => ({
-    at: b === 0 ? 0 : 0.5 + (b - 1) * 2,
+    at: b === 0 ? 0 : (lead + 4 * (b - 1)) / 2,
     number: b,
-    beats: b === 0 ? 1 : 4,
+    beats: b === 0 ? lead : 4,
   })),
-  seconds: 0.5 + (bars - 1) * 2,
+  seconds: (lead + 4 * (bars - 1)) / 2,
   words,
 });
 
@@ -21,7 +25,14 @@ describe('the picture of the words', () => {
     expect(rows.map(({ words }) => words.length)).toEqual([2, 1, 0, 1]);
     expect(long).toBe(4);
     // The one note before the first full bar is its fourth beat.
-    expect(rows[0]!.beats.map(({ count }) => count)).toEqual([4, 1, 2, 3, 4]);
+    const beats = (lead: number) =>
+      rowsOf(piece([word(0)], 3, lead), 1).rows[0]!.beats.map(({ at, count }) => [at, count]);
+    expect(beats(1)).toEqual([[0, 4]]);
+    // It may begin beside the beat.
+    expect([beats(0.5), beats(1.5)]).toEqual([[], [[0.25, 4]]]);
+    // Of a line by itself it stands in the row of the bar that it leads into.
+    const line = rowsOf(piece([word(0), word(0.5)], 3), 2, true).rows;
+    expect(line.map(({ from, to, bars }) => [from, to, bars])).toEqual([[0, 4.5, [0, 0.5, 2.5]]]);
     expect(rowAt(rows, 2.5)).toBe(1);
     expect(rowAt(rows, 99)).toBe(3);
   });

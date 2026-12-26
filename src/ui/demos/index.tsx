@@ -16,6 +16,7 @@ import {
   TwoHomes,
 } from './harmony';
 import { Together, TwoHands } from './hands';
+import { BreathRoom, FreeLine } from './line';
 import { Ladder, OneNote } from './loud';
 import { Flux, Forgetting, HiddenTest, KeyBars, Squeeze } from './machine';
 import {
@@ -55,6 +56,7 @@ const DEMOS: Record<string, ComponentType> = {
   beating: Beating,
   belief: Belief,
   'breath-push': BreathPush,
+  'breath-room': BreathRoom,
   brightness: Brightness,
   cents: Cents,
   chain: Chain,
@@ -70,6 +72,7 @@ const DEMOS: Record<string, ComponentType> = {
   flux: Flux,
   forgetting: Forgetting,
   formants: Formants,
+  'free-line': FreeLine,
   grid16: Grid16,
   groups: Groups,
   'hidden-test': HiddenTest,

@@ -9,9 +9,14 @@ export interface BuiltInTune {
   purpose: string;
   instrument: 'keys' | 'guitar' | 'voice';
   abc: string;
+  /** Who plays along, bar for bar, where the tune is not alone. */
+  others?: string;
 }
 
 export const TUNE_CREDIT = 'Written for Reprise';
+
+/** The song on whose lines singing is practised as long as the learner has none in hand that has words. */
+export const TO_PRACTISE_ON = 'no-reason-to-be-fast';
 
 export const BUILT_IN_TUNES: BuiltInTune[] = [
   {
@@ -105,6 +110,49 @@ Q:1/4=84
 K:C
 C D E C | E F G2 | G F E D | C4 |]
 w: Morn-ing comes and light re-turns, steps be-gin a-gain.
+`,
+  },
+  {
+    id: TO_PRACTISE_ON,
+    purpose:
+      'A slow song with words and a small band: eight lines to say, to sing on one breath, and to sing late on purpose.',
+    instrument: 'voice',
+    abc: `X:1
+T:No Reason to Be Fast
+C:Words and music written for Reprise
+% reprise-parts [["Voice"]]
+% reprise-drums {"kinds":[[0,51,46,20160,44,58,20160,51,40,40320,51,44,60480,44,58,60480,51,40],[0,51,46]],"bars":[null,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1]}
+M:4/4
+L:1/8
+Q:1/4=72
+K:C
+E | "C"G3 A GE DE | "Am7"C6 z D | "Dm7"F3 G FD CD | "G7"B,6 z G |
+w: I walked the long way home to-night to hear the rain come down the street, and
+"Em7"B3 c BG EG | "A7"A6 z A | "Dm7"c3 B AG FE | "G7"D6 z G |
+w: ev-'ry win-dow had a light, and ev-'ry pud-dle had a beat. The
+"Fmaj7"A3 A cc BA | "Fm6"c6 z c | "Em7"B3 G EG BA | "A7"G6 z E |
+w: last bus passed, I let it go, I had no rea-son to be fast. The
+"Dm7"F3 G Ac BA | "G7"B6 z G | "Dm7"c3 B "G7"AG ED | "C6"C6 z |]
+w: slow-est roads are good to know: they make a qui-et eve-ning last.
+`,
+    others: `X:1
+T:No Reason to Be Fast
+% reprise-parts [["Piano",0],["Plucked bass",32]]
+M:4/4
+L:1/8
+Q:1/4=72
+%%score 1 2
+K:C
+V:1 clef=bass
+V:2 clef=bass
+[V:1] z | [E,G,D]4 [E,G,D]4 | [E,G,C]4 [E,G,C]4 | [F,A,C]4 [F,A,C]4 | [F,B,D]4 [F,B,D]4 |
+[V:2] z | C,,4 G,,4 | A,,4 E,,4 | D,,4 A,,4 | G,,4 D,,4 |
+[V:1] [D,G,B,]4 [D,G,B,]4 | [^C,G,B,]4 [C,G,B,]4 | [C,F,A,]4 [C,F,A,]4 | [B,,F,A,]4 [B,,F,A,]4 |
+[V:2] E,,4 B,,,4 | A,,,4 ^C,,4 | D,,4 A,,,4 | G,,4 G,,2 ^F,,2 |
+[V:1] [E,A,C]4 [E,A,C]4 | [F,_A,D]4 [F,A,D]4 | [G,B,D]4 [G,B,D]4 | [G,^CE]4 [G,CE]4 |
+[V:2] F,,4 C,,4 | F,,4 D,,4 | E,,4 B,,,4 | A,,,4 ^C,,4 |
+[V:1] [F,CE]4 [F,CE]4 | [F,B,E]4 [F,B,D]4 | [F,A,C]4 [F,B,D]4 | [E,A,D]7 |]
+[V:2] D,,4 F,,4 | G,,4 G,,,4 | D,,4 G,,,4 | C,,7 |]
 `,
   },
   {

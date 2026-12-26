@@ -376,6 +376,7 @@ test('the gear leads to the settings from every page, and a link there works a s
       'sheet',
       'recording',
       'walk/grey-morning',
+      'line/no-reason-to-be-fast/1/say',
       'why',
       'why/octave',
       'practise/keys.treble.60',

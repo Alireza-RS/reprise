@@ -67,7 +67,7 @@ const barsBetween = (score: Score, fromBar: number, toBar: number) =>
  * The tick a passage is counted from. A short opening bar is a pickup: its
  * notes lead into bar 1, and stand at the end of a bar that is a full one.
  */
-const originOf = (first: ScoreBar) =>
+export const originOf = (first: ScoreBar): number =>
   first.startTick - Math.max(0, first.nominalTicks - first.lengthTicks);
 
 /** The strokes on the drums in the written bars `fromBar` to `toBar`, in milliseconds from where the passage is counted from. */

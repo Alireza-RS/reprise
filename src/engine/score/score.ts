@@ -782,7 +782,8 @@ export function performAllNotes(score: Score, voiceIndex: number): PerformedNote
   return voice ? performNotes(score, voice.notes) : [];
 }
 
-function performNotes(score: Score, source: readonly ScoreNote[]): PerformedNote[] {
+/** Some of the notes of a score in playing order. */
+export function performNotes(score: Score, source: readonly ScoreNote[]): PerformedNote[] {
   const byBar = new Map<number, ScoreNote[]>();
   for (const note of source) {
     const barIndex = barIndexAt(score, note.startTick);

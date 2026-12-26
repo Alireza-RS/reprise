@@ -16,6 +16,8 @@ export interface DrillResult extends PassageDetail {
   level?: number;
   /** Which question was asked, for a lesson that has several. */
   item?: number;
+  /** On what it was tried, for a skill that is practised on many things: a line of a song. */
+  on?: string;
   /** Tried at a level beyond what the skill asks for. */
   beyond?: boolean;
   /** What was taken for what in a round of questions: the right answer, then the one given. */

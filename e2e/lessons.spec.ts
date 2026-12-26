@@ -96,7 +96,8 @@ function exercise(page: Page): Promise<string[]> {
         for (let t = 0; t < 40 && loud() > 0.0005; t += 1) await wait(10);
         plays.click();
         let heard = 0;
-        for (let t = 0; t < 40 && heard < 0.005; t += 1) {
+        // (A button that fetches the instruments first cannot be pressed until they are there.)
+        for (let t = 0; t < (plays.disabled ? 400 : 40) && heard < 0.005; t += 1) {
           await wait(25);
           heard = Math.max(heard, loud());
         }

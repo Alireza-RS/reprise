@@ -160,10 +160,12 @@ describe('a song with drums that is played', () => {
 });
 
 describe('a song of the library that is played', () => {
+  /** Those of which all that sounds is on the page. (One is played by a band that is not.) */
+  const printedWhole = builtInSongs().filter(({ others }) => !others);
+
   it('has every note of all its voices, repeats and all', () => {
-    const songs = builtInSongs();
-    expect(songs.length).toBeGreaterThan(5);
-    for (const song of songs) {
+    expect(printedWhole.length).toBeGreaterThan(5);
+    for (const song of printedWhole) {
       const { id, score } = song;
       const { events, marks } = songAsPlayed(knownOf(song));
       const printed = score.voices.flatMap((_, voice) => performAllNotes(score, voice));
@@ -193,7 +195,7 @@ describe('a song of the library that is played', () => {
   });
 
   it('has its tune in front, and a guitar and a tune by itself ring only as long as they are held', () => {
-    for (const song of builtInSongs()) {
+    for (const song of printedWhole) {
       const { id, score } = song;
       const { events, marks } = songAsPlayed(knownOf(song));
       const isAlone = events.length === marks.length && score.voices.length === 1;

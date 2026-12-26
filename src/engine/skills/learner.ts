@@ -55,6 +55,8 @@ export interface SkillState {
   lastExpected?: string | number;
   /** For a skill with several questions: how each has gone so far, by its number. */
   asked?: Map<number, Asked>;
+  /** For one that is practised on many things: those on which it has gone right. */
+  on?: Set<string>;
   /** The latest tries, oldest first, and what was believed after each. */
   trail: Tried[];
 }
@@ -391,6 +393,7 @@ export class Learner {
       const times = (state.asked.get(data.item)?.times ?? 0) + 1;
       state.asked.set(data.item, { times, lastAt: t, lastCorrect: correct });
     }
+    if (correct && typeof data.on === 'string') (state.on ??= new Set()).add(data.on);
     if (correct && typeof data.level === 'number' && data.level > state.level)
       state.level = data.level;
     if (state.knownAt === null && state.pKnow >= KNOWN_THRESHOLD) state.knownAt = t;

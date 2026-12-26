@@ -74,7 +74,7 @@ export const CHAPTERS: readonly Chapter[] = [
     'instruments',
     'Voice, colour and strings',
     'What makes a sound, and what gives it its character.',
-    ['voice', 'steady', 'sung-start', 'brightness', 'string', 'tuning'],
+    ['voice', 'steady', 'sung-start', 'one-breath', 'late', 'brightness', 'string', 'tuning'],
   ),
   chapter('app', 'How this app works', 'What it hears, what it guesses, and when it asks again.', [
     'onset',

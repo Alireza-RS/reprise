@@ -113,6 +113,7 @@ export function builtInSongs(): Song[] {
       origin: 'built-in',
       instrument: t.instrument,
       purpose: t.purpose,
+      ...(t.others ? { others: { abc: t.others, before: 0, after: 0 } } : {}),
     });
   });
 }

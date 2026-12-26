@@ -13,10 +13,12 @@ import { KNOWN_THRESHOLD } from '../../engine/skills/bkt';
 import type { Song } from '../../engine/songs/library';
 import { fitTune } from '../../engine/voice/fit';
 import { middle } from '../../engine/voice/line';
+import type { Way } from '../../engine/voice/phrasing';
 import type { VoiceRange } from '../../engine/voice/range';
 import { PageTop } from '../../ui/PageTop';
 import { VoiceGraph } from './Graph';
 import { useHearing } from './hearing';
+import { WAY_NAMES } from './lineWords';
 import { MicGate, rangeOf, RangeStrip } from './parts';
 import { RangeFinder } from './RangeFinder';
 import { ThenAndNow, usePairs } from './TakeList';
@@ -28,8 +30,8 @@ const EXERCISES: readonly { skill: string; name: string; text: string }[] = [
   { skill: 'voice.match', name: 'Match a note', text: 'Hear one, find it, and hold it.' },
   {
     skill: 'voice.steady',
-    name: 'One breath',
-    text: 'A single note, as long and as even as your air lasts.',
+    name: 'One long note',
+    text: 'As long and as even as your air lasts.',
   },
   {
     skill: 'voice.slide',
@@ -45,7 +47,16 @@ const EXERCISES: readonly { skill: string; name: string; text: string }[] = [
   { skill: 'voice.onset', name: 'On the beat', text: 'Come in exactly when the click does.' },
 ];
 
-const LESSONS_OF_SINGING = ['voice', 'steady', 'sung-start'] as const;
+/** The ways to practise a line of a song, one after the other. */
+const LINE_BY_LINE: readonly { way: Way; text: string }[] = [
+  { way: 'say', text: 'Only the words, in the rhythm of the tune.' },
+  { way: 'breath', text: 'To the end of the thought, without a gap.' },
+  { way: 'band', text: 'They play everything but the tune.' },
+  { way: 'alone', text: 'The app counts and falls silent. Keep its pace.' },
+  { way: 'late', text: 'Leave the beat on purpose, and be back in time.' },
+];
+
+const LESSONS_OF_SINGING = ['voice', 'steady', 'sung-start', 'one-breath', 'late'] as const;
 
 /** Songs shown before the others are asked for. */
 const SOME = 4;
@@ -109,9 +120,16 @@ function SongRow(props: { song: Song; range: VoiceRange | null }) {
           )}
         </span>
       </div>
-      <a class="button" href={href(`practise/${next.sing}`)} data-testid={`sing-${song.id}`}>
-        Sing {chunkLabel(next.chunk)}
-      </a>
+      <span class="row">
+        <a class="button" href={href(`practise/${next.sing}`)} data-testid={`sing-${song.id}`}>
+          Sing {chunkLabel(next.chunk)}
+        </a>
+        {song.score.hasLyrics && (
+          <a class="button" href={href(`line/${song.id}`)} data-testid={`lines-${song.id}`}>
+            Line by line
+          </a>
+        )}
+      </span>
     </li>
   );
 }
@@ -243,6 +261,29 @@ export function VoiceScreen() {
         </div>
       </section>
 
+      <section class="voice-parts" data-testid="voice-lines">
+        <h2>A line as if you told it to somebody</h2>
+        <p class="small muted">
+          The words of a song, on the beat, with your voice drawn under them: first said, then sung,
+          and in the end as early or as late as you like.
+        </p>
+        <div class="tiles">
+          {LINE_BY_LINE.map(({ way, text }) => (
+            <a
+              class="tile"
+              href={href(`practise/voice.${way}`)}
+              data-testid={`exercise-voice.${way}`}
+            >
+              <strong>
+                {WAY_NAMES[way]}
+                <Mark skill={`voice.${way}`} />
+              </strong>
+              <span class="small muted">{text}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
       <section class="card" data-testid="only-looking">
         <h2>Just look</h2>
         {isLooking ? (
@@ -276,9 +317,10 @@ export function VoiceScreen() {
       <section class="card">
         <h2>How it works</h2>
         <p>
-          A voice is steered by ear, and that can be trained. Three lessons explain it from the
+          A voice is steered by ear, and that can be trained. Five lessons explain it from the
           beginning: what vibrates in your throat, what moves the pitch when you did not mean to,
-          and which part of a word belongs on the beat.
+          which part of a word belongs on the beat, where a line breathes, and why some singers are
+          late on purpose.
         </p>
         <div class="row left">
           {LESSONS_OF_SINGING.map((id) => (

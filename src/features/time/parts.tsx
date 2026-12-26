@@ -54,7 +54,7 @@ export function BeatLights(props: {
 export function RunStatus(props: {
   demo: boolean;
   phase: RunPhase;
-  doing: 'Play' | 'Tap' | 'Sing' | 'Strum';
+  doing: 'Play' | 'Tap' | 'Sing' | 'Speak' | 'Strum';
 }) {
   const { demo, phase, doing } = props;
   return (

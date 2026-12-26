@@ -54,7 +54,7 @@ const atHome = (r: Route) => r.name === '' || OVER_HOME.includes(r.name);
  * Pages that stay as they are when the rest of their address changes. It names
  * something on the page: what is open over it, or what is looked at.
  */
-export const STAYS: readonly string[] = ['skills', 'chords'];
+export const STAYS: readonly string[] = ['skills', 'chords', 'line'];
 
 /** Whether two addresses lead to the same page, with something else on it. */
 const isSamePage = (a: Route, b: Route) =>
@@ -64,7 +64,7 @@ const isSamePage = (a: Route, b: Route) =>
 const LEFT_BEHIND: readonly string[] = ['session'];
 
 /** Pages whose address tells what is asked on them. Another question there is not another page. */
-const CHANGES_IN_PLACE: readonly string[] = ['add', 'chords'];
+const CHANGES_IN_PLACE: readonly string[] = ['add', 'chords', 'line'];
 
 /**
  * Where a song is added or changed, each with the page that shows what has come of it. Once it is done and

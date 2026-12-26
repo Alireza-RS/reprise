@@ -8,7 +8,8 @@
 // The filter is three standard two-pole sections in a row (a sixth-order
 // Butterworth design): flat below the cutoff, falling by 36 decibels for
 // every doubling of frequency above it. The section formulas are the widely
-// used ones from Robert Bristow-Johnson's "Audio EQ Cookbook".
+// used ones from Robert Bristow-Johnson's "Audio EQ Cookbook". Its counterpart
+// holds slow vibrations back and lets fast ones through.
 
 interface Section {
   b0: number;
@@ -36,17 +37,20 @@ export class LowPass {
     readonly sampleRate: number,
     readonly cutoffHz: number,
     readonly order: 2 | 4 | 6 = 6,
+    lets: 'low' | 'high' = 'low',
   ) {
     const w0 = (2 * Math.PI * cutoffHz) / sampleRate;
     const cos = Math.cos(w0);
     const sin = Math.sin(w0);
+    // What the two kinds differ in: which end of the scale the three samples add up to.
+    const side = lets === 'low' ? 1 - cos : 1 + cos;
     this.sections = butterworthQs(order).map((q) => {
       const alpha = sin / (2 * q);
       const a0 = 1 + alpha;
       return {
-        b0: (1 - cos) / 2 / a0,
-        b1: (1 - cos) / a0,
-        b2: (1 - cos) / 2 / a0,
+        b0: side / 2 / a0,
+        b1: (lets === 'low' ? side : -side) / a0,
+        b2: side / 2 / a0,
         a1: (-2 * cos) / a0,
         a2: (1 - alpha) / a0,
         z1: 0,
@@ -92,6 +96,13 @@ export class LowPass {
       gain *= Math.hypot(numRe, numIm) / Math.hypot(denRe, denIm);
     }
     return gain;
+  }
+}
+
+/** Lets fast vibrations through and holds slow ones back. */
+export class HighPass extends LowPass {
+  constructor(sampleRate: number, cutoffHz: number, order: 2 | 4 | 6 = 6) {
+    super(sampleRate, cutoffHz, order, 'high');
   }
 }
 

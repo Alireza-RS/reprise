@@ -53,9 +53,18 @@ export function Choice<T extends string | number>(props: {
 }
 
 /** The one button that makes the sound. */
-export function Play(props: { onClick: () => void; children: ComponentChildren }) {
+export function Play(props: {
+  onClick: () => void;
+  disabled?: boolean;
+  children: ComponentChildren;
+}) {
   return (
-    <button type="button" onClick={props.onClick} data-testid="demo-play">
+    <button
+      type="button"
+      disabled={!!props.disabled}
+      onClick={props.onClick}
+      data-testid="demo-play"
+    >
       {props.children}
     </button>
   );
@@ -152,14 +161,14 @@ export function useStage(): Stage {
 }
 
 /** For a sound that is held: on until it is switched off, or until another demonstration sounds. */
-export function useSwitch(): [on: boolean, turn: () => void] {
+export function useSwitch(): [on: boolean, turn: () => void, off: () => void] {
   const [on, setOn] = useState(false);
   const [off] = useState(() => () => setOn(false));
   const turn = () => {
     if (!on) takeOver(off);
     setOn(!on);
   };
-  return [on, turn];
+  return [on, turn, off];
 }
 
 /** Schedules metronome clicks and returns the audio time of the first one. */

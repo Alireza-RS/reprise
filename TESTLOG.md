@@ -3523,3 +3523,27 @@ be. While the record was read anew, what was played was not written down.
 Not proven here: the saxophone's sway and its joined notes by anybody's ear, the delay from key to
 sound on a real computer (30 thousandths of a second on this one, without a loudspeaker), a real
 keyboard at the cable.
+
+## A line as if you told it to somebody (26 December 2026)
+
+Version 1.18.0. One line of a song in five ways: said, sung on one breath, with the band, alone,
+and early or late. Two lessons with something to hear, one slow song written for it, and the ways
+to it from the page of every song with words, the page "Voice" and the sessions.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,871 passed in 108 files |
+| Browser tests: four new ones, with a made-up singer in a pretend room | passed |
+| Lines found in 464 lead sheets with words | 5,696, nine in ten of them between 2.4 and 9.3 seconds; no syllable is left out but where the song goes back to the same words and notes |
+| Syllables found in recordings of people, against where a listener had put them | 287 spoken: 83 % right, 5 % wrong, 11 % not heard; 60 sung: 79, 13 and 8 %; very fast talk: 60, 17 and 23 % |
+| The same recordings, bent in time as a singer does who takes liberties | sung 76, 15 and 9 %; spoken 79, 9 and 12 % |
+| The new song against 502 older ones | no melody shared: at most eight notes in a row, in another rhythm |
+| The band behind a line of the largest pieces that come with the app (up to 23,133 notes) | ready after 0.14 seconds at most |
+
+Found on the way, and mended: where a song goes back and ends in another way the second time, a
+line ran from the first ending into the second, in 101 of 206 songs that go back. In the picture of
+the words a pickup of half a beat was counted as a fifth beat.
+
+Not proven here: anybody's real singing with the band in real headphones, and a real record with
+taps. The finder of syllables is the only part that has heard people.

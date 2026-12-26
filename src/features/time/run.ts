@@ -11,6 +11,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { viewWindow } from '../../app/host';
+import { pause } from '../../app/player';
 import { prefs } from '../../app/state';
 import { audioReady, audioTimeOf, perfTimeOf } from '../../audio/engine';
 import { micState, setMicTaps } from '../../audio/mic';
@@ -190,6 +191,7 @@ export function useTimedRun(options: TimedRunOptions) {
   /** Starts the count-in. Call from a tap or key press: a browser lets sound begin only then. */
   const start = async (timeline: Timeline, startOptions: StartOptions = {}) => {
     if (live.current || starting.current || timeline.onsets.length === 0) return;
+    pause();
     starting.current = true;
     try {
       await audioReady();

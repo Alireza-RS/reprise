@@ -44,6 +44,9 @@ export class Hearing {
 
 /** How long after one of the app's own notes the room may still ring with it, in seconds. */
 const ECHO = 0.35;
+/** Whether what the microphone gives at a moment of the sound card's clock is most likely the app. */
+export const isOwn = (audioTime: number): boolean => soundingOwn(audioTime, undefined, ECHO);
+
 /** So many points of a line are a voice, and no accident. */
 const SURELY = 20;
 
@@ -67,7 +70,7 @@ export function useHearing(
     const release = holdNotes();
     const stop = onMicFrame(({ samples, t, audioTime }) => {
       const { options: now, onHeard: tell } = latest.current;
-      hearing.hear(samples, t, !now.besideApp && soundingOwn(audioTime, undefined, ECHO));
+      hearing.hear(samples, t, !now.besideApp && isOwn(audioTime));
       // From now on sessions may ask for singing: here is a microphone that works.
       if (!prefs.value.micOk && hearing.points.length > SURELY) void savePrefs({ micOk: true });
       tell(hearing, t);

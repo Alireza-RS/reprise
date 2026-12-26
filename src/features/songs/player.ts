@@ -174,6 +174,8 @@ export interface Performance<M> {
   marks: (M | undefined)[];
   /** What each lane of the events is. */
   parts: PiecePart[];
+  /** In which lane each voice of the page is. */
+  lanes: readonly number[];
   /** Who plays each of those parts: an instrument of which there are recordings, or nobody but the piano. */
   players: (Instrument | null)[];
   hasDrums: boolean;
@@ -299,6 +301,7 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
       ...(under.length > 0 ? [partAt(chords, CHORDS, 'Chords')] : []),
       ...(strokes.length > 0 ? [partAt(drums, DRUMS, 'Drums', 'drums')] : []),
     ],
+    lanes,
     players: under.length > 0 ? [...cast, under[0]!.as ?? null] : cast,
     hasDrums: strokes.length > 0,
     bars: bars.map((bar) => ({ ...bar, at: paced(bar.at) })),
@@ -479,8 +482,11 @@ export function atPace<M extends Mark>(its: Performance<M>, pace: number): Perfo
   };
 }
 
-/** The same for a song of the library, in the order in which its bars are played. */
-export function songAsPlayed(known: Known): Performance<number> {
+/**
+ * The same for a song of the library, in the order in which its bars are played. Behind somebody who
+ * sings a part of it the others keep it steady to the end.
+ */
+export function songAsPlayed(known: Known, isSteady = false): Performance<number> {
   const { score, said, isGuitar } = known;
   const pace = ticksToSeconds(score, 1);
   const players = asWritten() ? playersOfSong(known) : score.voices.map(() => null);
@@ -533,7 +539,7 @@ export function songAsPlayed(known: Known): Performance<number> {
     players,
     hasPedal: !isGuitar,
     // (A drummer keeps the time to the last stroke: with drums nothing slows down.)
-    slowsOver: strokes.length === 0 ? LAST_STRETCH * TICKS_PER_QUARTER * pace : 0,
+    slowsOver: strokes.length === 0 && !isSteady ? LAST_STRETCH * TICKS_PER_QUARTER * pace : 0,
   });
 }
 
