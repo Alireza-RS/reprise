@@ -1,0 +1,102 @@
+# Looks every day whether one of the three free libraries has changed. If one
+# has, the list of their pieces is made anew and put on the branch "lists",
+# where the app looks for a newer list than the one it was built with
+# (src/features/songs/fresh.ts). No release is made and the main branch is not
+# touched: the branch "lists" holds the list and nothing else.
+#
+# Two jobs. The first reads the libraries, which are other people's files, and
+# may write nothing. The second takes the one text that the first has made,
+# checks it again from the first letter to the last, and only then writes.
+
+name: The list of free pieces
+
+on:
+  schedule:
+    # Every day at 04:23 UTC. Not on the hour, when everybody's jobs begin at once.
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: list
+  cancel-in-progress: false
+
+jobs:
+  make:
+    name: Look at the libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      moved: ${{ steps.moved.outputs.moved }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: The list that is out
+        run: |
+          if git fetch --quiet --depth 1 origin lists 2>/dev/null; then
+            git show FETCH_HEAD:catalogue-1.txt > "$RUNNER_TEMP/out.txt" || rm -f "$RUNNER_TEMP/out.txt"
+          else
+            echo 'There is no list on the branch yet. The one that travels with the app is the one that is out.'
+          fi
+      - name: Has a library changed?
+        id: moved
+        run: node --import ./scripts/as-ts.mjs scripts/list.ts moved "$RUNNER_TEMP/out.txt"
+      - name: Fetch the three libraries
+        if: steps.moved.outputs.moved == 'true'
+        run: |
+          git clone --quiet --depth 1 https://github.com/00sapo/OpenEWLD "$RUNNER_TEMP/OpenEWLD"
+          git clone --quiet --depth 1 https://github.com/OpenScore/Lieder "$RUNNER_TEMP/Lieder"
+          git clone --quiet --depth 1 https://github.com/MutopiaProject/MutopiaProject "$RUNNER_TEMP/MutopiaProject"
+      - name: Make the list anew
+        if: steps.moved.outputs.moved == 'true'
+        run: |
+          npm ci
+          node scripts/libraries.mjs "$RUNNER_TEMP/OpenEWLD" "$RUNNER_TEMP/Lieder" "$RUNNER_TEMP/MutopiaProject" "$RUNNER_TEMP/new.txt"
+      - uses: actions/upload-artifact@v4
+        if: steps.moved.outputs.moved == 'true'
+        with:
+          name: list
+          path: ${{ runner.temp }}/new.txt
+          retention-days: 3
+
+  publish:
+    name: Put the new list on its branch
+    needs: make
+    if: needs.make.outputs.moved == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: list
+          path: ${{ runner.temp }}/new
+      - name: The list that is out
+        id: out
+        run: |
+          if git fetch --quiet --depth 1 origin lists 2>/dev/null; then
+            echo "parent=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+            git show FETCH_HEAD:catalogue-1.txt > "$RUNNER_TEMP/out.txt" || rm -f "$RUNNER_TEMP/out.txt"
+          fi
+      - name: Check it, from the first letter to the last
+        id: checked
+        run: node --import ./scripts/as-ts.mjs scripts/list.ts publish "$RUNNER_TEMP/new/new.txt" "$RUNNER_TEMP/branch" "$RUNNER_TEMP/out.txt"
+      - name: Put it on the branch
+        env:
+          MADE: ${{ steps.checked.outputs.made }}
+          PARENT: ${{ steps.out.outputs.parent }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: scripts/put-list.sh "$RUNNER_TEMP/branch"

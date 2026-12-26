@@ -9,7 +9,7 @@ import { find, kindsOf, readCatalogue, searchedPiece, type Kind } from '../src/e
 import { installEar, sounded } from './ear';
 import { choose, openFresh, stepsAmiss, wear } from './helpers';
 import { audioNow, installRoom, recordedSound, recordStart } from './room';
-import { EASY, inKind, installWeb, isFolk, isPrinted, mxl, nothing } from './web';
+import { butTheList, EASY, inKind, installWeb, isFolk, isPrinted, mxl, nothing } from './web';
 
 // Every tune here is made up. A real title is only used to look for it.
 
@@ -323,7 +323,7 @@ test('the way to a newer song stands at the top, before anything is looked for',
   const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
   expect(await top('newer-song')).toBeLessThan(await top('from-paper'));
   expect(await top('which-song')).toBeLessThan(await top('newer-song'));
-  expect(asked).toEqual([]);
+  expect(butTheList(asked)).toEqual([]);
 
   // It follows the name in the box.
   await page.getByTestId('which-song').fill('  all caps ');

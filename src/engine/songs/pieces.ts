@@ -117,7 +117,11 @@ const MUTOPIA = [
   'https://sca.uwaterloo.ca/Mutopia/ftp',
 ];
 
-/** Reads the list. Every library begins with a line that names it and the state it was in. */
+/**
+ * Reads the list. Every library begins with a line that names it and the state it was in. (The
+ * first line of all says when the list was made and the last how much it has: freshlist.ts reads
+ * those, and here they are lines of no library.)
+ */
 export function readCatalogue(text: string): Piece[] {
   const out: Piece[] = [];
   const numbers = new Set<string>();

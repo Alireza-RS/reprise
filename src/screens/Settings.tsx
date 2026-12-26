@@ -86,7 +86,13 @@ function Rows({ group }: { group: Group }) {
 
 function OneGroup({ id }: { id: GroupId }) {
   if (id === 'record') return <RecordGroup />;
-  if (id === 'app') return <ThisApp />;
+  if (id === 'app')
+    return (
+      <>
+        <Rows group={groupOf('app')!} />
+        <ThisApp />
+      </>
+    );
   return <Rows group={groupOf(id)!} />;
 }
 

@@ -409,6 +409,26 @@ button.sign-button {
   font-size: var(--text);
 }
 
+/* ---- Under the search box: how many free pieces the device knows, and of which day ---- */
+.list-line {
+  margin-top: 0.9rem;
+}
+.list-line > p {
+  margin: 0;
+  /* (The button's own inset: the words of both lines begin at the same place.) */
+  column-gap: 0.2rem;
+  row-gap: 0.15rem;
+}
+.list-line > p + p {
+  margin-top: 0.35rem;
+  column-gap: 0.6rem;
+}
+.list-line button.quiet {
+  margin-inline-start: -0.4rem;
+  /* (On a narrow phone its words take two lines: they begin where the sentence above begins.) */
+  text-align: start;
+}
+
 /* ---- How the page begins ---- */
 .head-line {
   display: flex;

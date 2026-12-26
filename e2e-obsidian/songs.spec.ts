@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { storedDocs } from '../e2e/helpers';
-import { EASY, isFolk, isPrinted, mxl, plenty } from '../e2e/web';
+import { butTheList, EASY, isFolk, isPrinted, mxl, plenty } from '../e2e/web';
 import { readAbc } from '../src/engine/score/abc';
 import { sounding } from '../src/engine/score/sheet';
 import type { SongRecord } from '../src/engine/songs/library';
@@ -35,9 +35,9 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   await page.getByTestId('add-song').click();
   const where = page.getByTestId('which-song');
   await expect(where).toBeVisible();
-  // So far the app has asked no other site for anything.
+  // So far the app has asked no other site for anything, but for the place its code is kept at: whether a newer list has come.
   await page.waitForTimeout(500);
-  expect(web.asked).toEqual([]);
+  expect(butTheList(web.asked)).toEqual([]);
 
   await where.fill('clair de lune');
   const first = page.getByTestId('free-pieces').locator('.find').first();

@@ -151,6 +151,10 @@ To make the copy your own:
   files from the two SVG files.
 - `index.html` asks search engines to leave the page out (the line with
   `noindex`). Remove that line if your copy should be found.
+- The list of free pieces renews itself in your copy as well, once its workflows
+  are switched on: "The list of free pieces" in the Actions tab runs every day,
+  and "Run workflow" there runs it at once. Until it has run, your copy uses the
+  list it was built with. "Where the free pieces come from" below says how it works.
 - Step 3 has to come before step 4. A run in a repository that has no site
   switched on stops at its "configure pages" step, after the tests.
 
@@ -345,8 +349,47 @@ the web page and are fetched one at a time. OpenEWLD holds 502 songs and calls a
 free. We looked at who wrote each of them and left out the ones for which that
 is not certain: `scripts/libraries.mjs` makes the list and says why for each.
 
+**The list renews itself.** The libraries grow, and a list that travels with the app is
+as old as the app. So a job in this repository (`.github/workflows/list.yml`) looks every
+day at 04:23 UTC whether one of the three libraries has changed. If one has, it makes the
+list anew and puts it on a branch of its own, `lists`, with one line beside it that names
+the list: when it was made, how many pieces it has, how long it is, and its fingerprint.
+No release is made for that, and the main branch is not touched. The app looks at that
+branch when "Add a song" is opened, once a day at most. It fetches the line, which is
+about 110 letters, and the list, which is 0.44 MB, only when the line names a newer one
+than it has.
+Under the search box it says how many pieces its list has and of which day, and "Look for
+new ones" there looks at once. New pieces are named, and one press looks one up.
+
+The app takes only the very list that the line names, by its length and its fingerprint,
+and only if it is a list from the first letter to the last
+(`src/engine/songs/freshlist.ts`): three libraries in their order, every piece at a place
+inside its library, nothing in it that is not written out. A list that has lost a tenth of
+its pieces is a broken one and is not taken. Whatever else comes, such as the page of a
+network that wants a sign-in, or half a list, changes nothing, and the app looks again an
+hour later. A fetched list is kept in a store of the app's own (`reprise-lists-v1`). It is
+no part of the practice record: where it is lost, the list the app was built with serves,
+and the next look fetches the newer one again.
+
+The job is two jobs. The first reads the libraries, which are other people's files, and
+may write nothing. The second takes the one text that the first has made, checks it
+again by the same rules as the app, refuses a list that is no newer than the one that is
+out or in which a library has lost more than a fiftieth of its pieces, and only then
+writes (`scripts/list.ts`, `scripts/put-list.sh`). What GitHub says of such jobs holds for
+this one: it runs from the main branch only, it can start late or be left out when
+GitHub is busy, and in a public repository GitHub switches it off after sixty days in
+which nothing happened in the repository, and says so by mail. A failed run is also
+reported by mail to whoever owns the repository. Until the job has run for the first time
+there is no such branch, and every copy of the app keeps the list it was built with. A copy
+built in a fork looks at the fork's own branch, which exists once the fork's own job has run.
+
 **What the app asks of other sites, and when.** Looking up a piece in the list
-asks nobody. Showing the notes of a piece asks the site that has it:
+asks nobody. Opening "Add a song" asks `raw.githubusercontent.com`, once a day at most,
+for the one line that says whether a newer list of the free pieces has come, and for the
+list when one has. Nothing is sent with that question, not even the address of the page
+it comes from. It is the one thing the app asks for without having been asked to, and
+"Look for new free pieces" under "This app" in the settings switches it off. Showing the
+notes of a piece asks the site that has it:
 `raw.githubusercontent.com` for the first and the third library, the page's own site for
 the pieces of Mutopia that come with it (the plugin fetches them from this repository), and
 `www.mutopiaproject.org` or one of its two copies (`www.ibiblio.org`,

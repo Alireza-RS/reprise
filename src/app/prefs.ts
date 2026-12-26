@@ -149,6 +149,10 @@ export interface Prefs {
   /** Let claps and taps heard by the microphone count in rhythm tapping. */
   micTaps: boolean;
 
+  // This app
+  /** Look once a day, when a song is to be added, whether the free libraries have anything new. */
+  newPieces: boolean;
+
   // The record
   /** How many daily copies of the record are kept. */
   historyDays: number;
@@ -231,6 +235,8 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   keySound: true,
   midiChannel: 1,
   micTaps: false,
+
+  newPieces: true,
 
   historyDays: 14,
 

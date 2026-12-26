@@ -281,7 +281,13 @@ function AboutScreen() {
             Where a feature asks an outside service a question, such as a search for a song, the
             screen says so first, and only the search text is sent. There is one exception. If you
             sign in to Hooktheory on the page <a href={href('chords')}>Chord patterns</a>, your name
-            and password there go to Hooktheory, and are kept nowhere.
+            and password there go to Hooktheory, and are kept nowhere. And one thing the app fetches
+            without being asked: once a day, when you open “Add a song”, it asks the place its code
+            is kept at whether a newer list of the free pieces has come. Nothing is sent with that
+            question, and “Look for new free pieces” in <a href={href('settings/app')}>Settings</a>{' '}
+            switches it off.
+            {HOST === 'obsidian' &&
+              ' Where the recordings of its piano do not lie beside the plugin, it fetches those from the same place, once, when a note is first wanted.'}
           </li>
         </ul>
       </section>

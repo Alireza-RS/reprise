@@ -3,13 +3,21 @@
 // addresses are taken over. The music itself stays where it is, and is fetched
 // from there when somebody adds it.
 //
-//   node scripts/libraries.mjs <OpenEWLD> <Lieder> <MutopiaProject>
+//   node scripts/libraries.mjs <OpenEWLD> <Lieder> <MutopiaProject> [where to write it]
 //
 // The three are clones of github.com/00sapo/OpenEWLD, OpenScore/Lieder and
 // MutopiaProject/MutopiaProject. The text has one piece to a line, its parts
 // divided by tabs; src/engine/songs/pieces.ts says what they are. Of a lead
 // sheet the chords are there as well, as numbers in its key, so that songs can
 // be found by what their chords do.
+//
+// The first line says when the libraries were looked at, and the last how
+// many pieces there are: a job makes this list anew every day on which a
+// library has changed (.github/workflows/list.yml), the app fetches it, and
+// by these two lines it tells a newer list from an older one and a whole one
+// from one that was cut short (src/engine/songs/freshlist.ts). Where the
+// clones were fetched earlier than this runs, REPRISE_LIST_MADE says when:
+// a day (2026-12-24), or a day and a time (2026-12-24T04:23:00Z).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +26,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 
-const [leadSheets, lieder, mutopia] = process.argv.slice(2);
+const [leadSheets, lieder, mutopia, elsewhere] = process.argv.slice(2);
 if (!mutopia) throw new Error('Name the three clones: OpenEWLD, Lieder, MutopiaProject.');
 
 /** Whoever died in this year or before is in the public domain where that takes seventy years. */
@@ -28,9 +36,17 @@ const PUBLISHED_BEFORE = 1931;
 
 const commitOf = (folder) =>
   execFileSync('git', ['-C', folder, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+// Signs that write nothing, and the sign that stands where a letter was lost. The app takes no
+// list that has one (src/engine/songs/freshlist.ts has the same), so none gets in.
+const UNSEEN =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff\ufffd]/g;
 // Only what would break the list: two folders have an unusual space in their name.
 const clean = (text) =>
   String(text ?? '')
+    // In two French titles the sign of "numéro" was lost on its way into the library.
+    .replace(/n\ufffd(?=\d)/g, 'n°')
+    .replace(UNSEEN, '')
     .replace(/[ \t\r\n]+/g, ' ')
     .trim();
 const spaced = (name) => clean(name.replace(/_/g, ' '));
@@ -91,6 +107,9 @@ const deaths = new Map(
     .all()
     .map((a) => [String(a.common_name), year(a.death)]),
 );
+lines.push(
+  `@made ${process.env.REPRISE_LIST_MADE ?? new Date().toISOString().replace(/\.\d+Z$/, 'Z')}`,
+);
 lines.push(`@leadsheets ${commitOf(leadSheets)}`);
 const seen = new Set();
 const works = db.prepare('select title, first_performance_date, path_leadsheet from works').all();
@@ -109,7 +128,7 @@ for (const work of works.sort((a, b) => (String(a.title) < String(b.title) ? -1 
   const chords = await walkIn(readFileSync(join(leadSheets, path)));
   put(title, said.join(', '), `${writers}/${name}`, chords);
 }
-counts.leadsheets = seen.size && lines.length - 1;
+counts.leadsheets = lines.filter((line) => !line.startsWith('@')).length;
 
 // ---- songs with piano ---------------------------------------------------------------
 
@@ -271,6 +290,7 @@ for (const [folder, files] of [...pieces].sort((a, b) => (a[0] < b[0] ? -1 : 1))
   counts.mutopia += 1;
 }
 
-const out = new URL('../src/content/catalogue.txt', import.meta.url);
+lines.push(`@end ${lines.filter((line) => !line.startsWith('@')).length}`);
+const out = elsewhere ?? new URL('../src/content/catalogue.txt', import.meta.url);
 writeFileSync(out, `${lines.join('\n')}\n`);
 console.log(counts, 'left out of the last:', left);

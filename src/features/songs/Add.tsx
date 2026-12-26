@@ -47,6 +47,8 @@ import {
   type FolkTune,
   type PrintedPage,
 } from './libraries';
+import { listChanged } from './fresh';
+import { ListLine } from './ListLine';
 import { usePlayer, type Player } from './player';
 import { PlayerBar } from './PlayerBar';
 import { aboutPage, Preview, type Offer } from './Preview';
@@ -775,6 +777,8 @@ export function AddScreen({ args }: { args: string[] }) {
   useLayoutEffect(() => setWords(asked), [asked]);
   const settled = useSettled(words.trim(), LIST_AFTER);
   const [found, setFound] = useState<{ words: string; found: Found<Piece> } | null>(null);
+  // (After a newer list has come, what was looked for is looked for in that one.)
+  const list = listChanged.value;
   useEffect(() => {
     if (!settled) return setFound(null);
     let isWanted = true;
@@ -784,7 +788,7 @@ export function AddScreen({ args }: { args: string[] }) {
     return () => {
       isWanted = false;
     };
-  }, [settled]);
+  }, [settled, list]);
 
   const player = usePlayer();
   const [offer, setOffer] = useState<{ name: string; offer: Offer } | null>(null);
@@ -883,12 +887,19 @@ export function AddScreen({ args }: { args: string[] }) {
             Session and to IMSLP.
           </p>
         )}
+        <ListLine />
       </section>
 
       <NewerSong words={words} onChoose={() => picker.current?.click()} />
 
       {settled && (
-        <section class="card results" data-testid="results" aria-live="polite">
+        <section
+          class="card results"
+          data-testid="results"
+          // (The words that the free pieces below were found for: they follow the typing a moment later.)
+          data-for={found?.words ?? ''}
+          aria-live="polite"
+        >
           <Mine words={settled} />
           {found && !found.found.isWhole && <Hits words={found.words} />}
           {found && <FreePieces {...hand} found={found.found} words={found.words} />}

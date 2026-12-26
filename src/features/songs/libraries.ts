@@ -6,7 +6,7 @@ import { askFor, HOST, NoAnswer } from '../../app/host';
 import { FileTrouble, type FileSong } from '../../engine/files/filesong';
 import { readSongFile } from '../../engine/files/read';
 import { decodeText } from '../../engine/files/xml';
-import { inflate } from '../../engine/files/zip';
+
 import {
   called,
   find,
@@ -17,6 +17,7 @@ import {
   type Searched,
 } from '../../engine/songs/pieces';
 
+import { freeList, listChanged } from './fresh';
 import { fetchPacked, isPacked } from './pack';
 
 /**
@@ -26,19 +27,28 @@ import { fetchPacked, isPacked } from './pack';
 export const isSilent = (piece: Piece) => HOST === 'web' && !!piece.id && !isPacked(piece.id);
 
 let catalogue: Promise<Searched<Piece>[]> | null = null;
+/** Which list the pieces were read from: fresh.ts counts them. */
+let readFrom = -1;
 
-/** The free pieces the app knows by heart. They are unpacked when the first search is made. */
+/**
+ * The free pieces the app knows by heart. Their list is read when the first
+ * search is made, and read anew after a newer list has come.
+ */
 function known(): Promise<Searched<Piece>[]> {
-  catalogue ??= import('../../content/catalogue.txt?packed').then(async ({ default: packed }) => {
-    const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
-    const text = new TextDecoder().decode(await inflate(bytes, 'deflate-raw', 'catalogue'));
-    return readCatalogue(text).map((piece) =>
+  if (readFrom !== listChanged.peek()) catalogue = null;
+  readFrom = listChanged.peek();
+  if (catalogue) return catalogue;
+  const reading = freeList().then(({ text }) =>
+    readCatalogue(text).map((piece) =>
       searchedPiece(isSilent(piece) ? { ...piece, worth: piece.worth - 1 } : piece),
-    );
+    ),
+  );
+  catalogue = reading;
+  // (A web page fetches the list from its own site, which can fail. Then the next search tries again.)
+  reading.catch(() => {
+    if (catalogue === reading) catalogue = null;
   });
-  // (A web page fetches it from its own site, which can fail. Then the next search tries again.)
-  catalogue.catch(() => (catalogue = null));
-  return catalogue;
+  return reading;
 }
 
 export const findPieces = async (words: string): Promise<Found<Piece>> =>

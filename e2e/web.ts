@@ -1,8 +1,11 @@
 // Other sites, as the tests have them. No test asks a real one: what a library
 // answers is made up here, and so is every tune in it.
 
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { readAbc } from '../src/engine/score/abc';
+import { factsOf, writeStamp } from '../src/engine/songs/freshlist';
 import { midiOf } from '../tests/helpers/midi';
 import { museScoreOf } from '../tests/helpers/musescore';
 import { musicXmlOf } from '../tests/helpers/musicxml';
@@ -116,3 +119,85 @@ export function nothing(url: string): Answer {
   if (isPrinted(url)) return JSON.stringify({ query: { search: [] } });
   return 404;
 }
+
+// ---- the list of free pieces, where the app's code is kept ------------------------------
+
+/**
+ * Where the code of the copy under test is kept, as its build was told
+ * (build/facts.ts): a copy built in somebody's fork names the fork.
+ */
+const SOURCE =
+  process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY
+    ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}`
+    : (JSON.parse(readFileSync('brand.json', 'utf8')) as { source: string }).source;
+/**
+ * The folder the daily job puts the list in (.github/workflows/list.yml): the
+ * branch "lists" of that repository, as a site that hands out single files
+ * has it. Written out here, apart from the app's code: the app and the job
+ * must mean the same place.
+ */
+export const LIST_HOME = `${SOURCE.replace('https://github.com/', 'https://raw.githubusercontent.com/')}/lists`;
+
+/** Whether an address asks the place the app's code is kept at for the list of free pieces, or for the line that names it. */
+export const isForTheList = (url: string) =>
+  /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/lists\/catalogue-1\.(txt|stamp)$/.test(
+    url,
+  );
+export const isTheStamp = (url: string) => isForTheList(url) && url.endsWith('.stamp');
+/**
+ * What was asked besides that. Whoever opens "Add a song" has the app look for
+ * a newer list once a day (e2e/newlist.spec.ts says what it asks and when), so
+ * a test that counts what a search asks sets that one question aside.
+ */
+export const butTheList = (asked: readonly string[]) => asked.filter((url) => !isForTheList(url));
+
+/** Two pieces that no library has: a song with piano, which a web page can fetch, and a piece for the piano. */
+export const NEW_SONG =
+  'Lied von Niemand\tN. Niemand\tNiemand,_N/_/Lied_von_Niemand\tlc9900001.mxl';
+export const NEW_PIECE =
+  'A Waltz That Nobody Wrote\tN. Nobody\tNobodyN/waltz-nobody\t9901\t0\t\tPiano\tA Typist\t0';
+
+/** The day and hour of a list that is newer than the app's own, whenever the app was built. */
+export const LATER = '2031-03-01T04:23:00Z';
+
+/**
+ * The list the app was built with as it could be a while later: made on
+ * another day, with songs and pieces more.
+ */
+export function laterList(
+  made = LATER,
+  songs: readonly string[] = [NEW_SONG],
+  pieces: readonly string[] = [NEW_PIECE],
+): string {
+  const lines = readFileSync('src/content/catalogue.txt', 'utf8').trimEnd().split('\n');
+  lines[0] = `@made ${made}`;
+  const before = Number(lines.pop()!.slice(5));
+  lines.splice(
+    lines.findIndex((line) => line.startsWith('@mutopia ')),
+    0,
+    ...songs,
+  );
+  lines.push(...pieces, `@end ${before + songs.length + pieces.length}`);
+  return `${lines.join('\n')}\n`;
+}
+
+/** The line that names a list, as the daily job writes it beside the list. */
+export function stampOf(list: string): string {
+  const bytes = new TextEncoder().encode(list);
+  const { made, pieces } = factsOf(list);
+  return writeStamp({
+    made,
+    pieces,
+    bytes: bytes.byteLength,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  });
+}
+
+/**
+ * What the place the app's code is kept at answers when this list lies there,
+ * with this line beside it. Everything else is answered as `otherwise` says.
+ */
+export const withList =
+  (list: string, stamp = stampOf(list), otherwise: (url: string) => Answer = nothing) =>
+  (url: string): Answer =>
+    isTheStamp(url) ? stamp : isForTheList(url) ? list : otherwise(url);

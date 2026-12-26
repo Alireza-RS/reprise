@@ -3149,3 +3149,31 @@ file, but no real second device has fetched it yet. A phone: the fingerprint is 
 the browser that all three versions of Obsidian for computers have, and Obsidian for phones was
 not tried. And the vault build on Windows writing four files is first seen when this version is
 built into a real vault.
+
+## The list of free pieces renews itself (26 December 2026)
+
+A job (`.github/workflows/list.yml`) makes the list of free pieces anew on every day on which one
+of the three libraries has changed, and puts it on a branch of its own, `lists`. The app looks
+there once a day when "Add a song" is opened. It takes only a list whose length, fingerprint and
+every line pass (`src/engine/songs/freshlist.ts`), and says under the search box what the device
+has. "Look for new free pieces" in the settings switches the look off.
+
+From this entry on the log is short, and the whole suite is run by GitHub on each push, which
+publishes nothing if a test fails. Here only what touches the change is run.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,147 passed in 99 files (148 on the list), the same in four time zones |
+| Browser tests on the list, its switch and the pages it touches | 21 new ones passed |
+| The full browser pass | stopped after 224 of 396, none failed |
+| Inside Obsidian 1.15.1 | the 2 new tests and the 4 on adding songs passed |
+| The job, each step by hand against a pretend GitHub, with the real libraries | works, also on a machine with nothing installed |
+| Faults put in on purpose | 111, one at a time. 110 are noticed. The one left changes nothing on the screen |
+
+A fetched list is a copy of what lies at GitHub, in a store of its own (`reprise-lists-v1`). It
+is no part of the practice record, whose shape is unchanged. One setting was added, and a record
+without it reads as switched on.
+
+Not proven here: the job on GitHub itself (its first run comes once this version is on the main
+branch), Obsidian on a phone, and a connection so slow that the list takes over twenty seconds.

@@ -24,6 +24,7 @@ import {
   openFresh,
   playSession,
   storedDocs,
+  travelDays,
   wear,
   withLog,
 } from './helpers';
@@ -40,6 +41,7 @@ import {
   type RoomTone,
 } from './room';
 import { openSinging, partOnPage, singNow, singPart, startOf, withRange, yourTurn } from './voice';
+import { installWeb, isForTheList, nothing } from './web';
 
 const look = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
 
@@ -734,6 +736,38 @@ const DOES: Record<OnThePage, Check> = {
       await choose(page, { keepTakes: false });
       await page.goto('./#/voice');
       await expect(page.getByTestId('take')).toBeVisible();
+    },
+  },
+
+  newPieces: {
+    title:
+      'switched off, "Add a song" asks nobody for a newer list of free pieces, and its button still does',
+    run: async (page) => {
+      await installClock(page);
+      const asked = await installWeb(page, nothing);
+      const forTheList = () => asked.filter(isForTheList).length;
+      await openFresh(page);
+      // As it comes, the page looks by itself.
+      await page.goto('./#/add');
+      await expect.poll(forTheList).toBe(1);
+      // A day later it would look again. Switched off, it does not.
+      await page.goto('./#/');
+      await travelDays(page, 1);
+      await choose(page, { newPieces: false });
+      await page.goto('./#/add');
+      await expect(page.getByTestId('list-line')).toBeVisible();
+      // (Long enough for a look to have gone out: switched on, it is out in a tenth of that.)
+      await page.waitForTimeout(1500);
+      expect(forTheList()).toBe(1);
+      await page.getByTestId('list-look').click();
+      await expect(page.getByTestId('list-said')).toHaveAttribute('data-found', 'nothing');
+      expect(forTheList()).toBe(2);
+      // Switched on again, it looks by itself on the next day.
+      await page.goto('./#/');
+      await travelDays(page, 2);
+      await choose(page, { newPieces: true });
+      await page.goto('./#/add');
+      await expect.poll(forTheList).toBe(3);
     },
   },
 

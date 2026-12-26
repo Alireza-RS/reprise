@@ -678,7 +678,18 @@ export const GROUPS: readonly Group[] = [
       },
     ],
   },
-  { id: 'app', name: 'This app', rows: [] },
+  {
+    id: 'app',
+    name: 'This app',
+    rows: [
+      {
+        key: 'newPieces',
+        name: 'Look for new free pieces',
+        text: 'Once a day, when you open "Add a song", the app asks the place its code is kept at whether the free libraries have new pieces, and fetches their list if they have. Nothing of yours is sent. Switched off, it looks only when you press "Look for new ones" there.',
+        control: { kind: 'switch' },
+      },
+    ],
+  },
 ];
 
 const isSetting = (row: Setting | Preset): row is Setting => !isPreset(row);

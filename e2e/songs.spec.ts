@@ -17,7 +17,18 @@ import { musicXmlOf } from '../tests/helpers/musicxml';
 import { zipOf } from '../tests/helpers/zip';
 import { hz, openFresh, storedDocs, storedEvents } from './helpers';
 import { installRoom, recordedSound, recordStart } from './room';
-import { EASY, FOLK, inKind, installWeb, isFolk, isPrinted, mxl, nothing, plenty } from './web';
+import {
+  butTheList,
+  EASY,
+  FOLK,
+  inKind,
+  installWeb,
+  isFolk,
+  isPrinted,
+  mxl,
+  nothing,
+  plenty,
+} from './web';
 
 // Every tune here is made up. A real title is only used to look for it: what
 // comes back under it is one of these.
@@ -63,7 +74,8 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
   await openFresh(page);
   await page.goto('./#/add');
   await expect(page.getByTestId('add')).toBeVisible();
-  expect(asked).toEqual([]);
+  // (Nobody but the place the app's code is kept at, which is asked once a day whether a newer list has come.)
+  expect(butTheList(asked)).toEqual([]);
 
   // While it is typed the list follows, from this device alone. Then the notes of the first three come.
   await page.getByTestId('which-song').fill('clair de lune');
@@ -78,7 +90,7 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
     .filter(({ id }) => !id || !PACKED.has(id))
     .map((piece) => decodeURIComponent(piece.sites[0]![0]!));
   expect(fetched).toHaveLength(1);
-  expect(asked).toEqual(fetched);
+  expect(butTheList(asked)).toEqual(fetched);
 
   const first = page.getByTestId(nameOf(debussy!));
   await expect(first.locator('.abcjs-note').first()).toBeVisible();
@@ -122,7 +134,7 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
   await expect(terms).toContainText(`From Mutopia, ${debussy!.terms.licence}.`);
   await expect(terms.getByRole('link')).toHaveAttribute('href', debussy!.terms.url!);
   // Nobody has been asked for more than what was shown.
-  expect(asked).toHaveLength(1);
+  expect(butTheList(asked)).toHaveLength(1);
 
   // Started on, it is what the sessions work on.
   await page.getByTestId('make-session-song').click();

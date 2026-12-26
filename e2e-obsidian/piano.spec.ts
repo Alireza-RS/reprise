@@ -1,9 +1,9 @@
 // The piano inside Obsidian. Its recordings are a file beside the plugin's
-// code, which is light enough for Obsidian's own sync that way. That sync and
-// Obsidian's installer carry three files only: on a device that got the
-// plugin through them, the recordings are fetched once, when a note is first
-// to be heard, and never played from a file that is not the very one the code
-// was built with.
+// code, which is light enough for Obsidian's own sync that way. Obsidian's
+// installer carries three files only, and a sync may do the same: on a device
+// that got the plugin without the fourth, the recordings are fetched once,
+// when a note is first to be heard, and never played from a file that is not
+// the very one the code was built with.
 
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

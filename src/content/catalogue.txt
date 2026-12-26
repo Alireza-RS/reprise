@@ -1,3 +1,4 @@
+@made 2026-12-24
 @leadsheets ec03cbd809ca5296ee708591b970d0423dcbe31c
 A Bird in a Gilded Cage	Arthur Lamb, Harry Von Tilzer	Arthur_Lamb-Harry_Von_Tilzer/A_Bird_in_a_Gilded_Cage	MAJcAfcIAQlIcAJcsQlQkIkIAIcAJcAUIAKlIcAJcAUIAIcA
 After the Ball	Charles K. Harris	Charles_K._Harris/After_the_Ball	MAcJcAkJUAIcAlJQUAUAIcAkJUAIcAUAcJkJcAcAkIcAkIcA
@@ -3289,8 +3290,8 @@ Six divertissements pour la guitarre, n°1 Minuetto	F. Sor	SorF/O2/sor_op2_1	513
 Six divertissements pour la guitarre, n°2 Waltz	F. Sor	SorF/O2/sor_op2_2	514	sa4.0	O 2.2	Guitar	Mark Van den Borre	0
 Six divertissements pour la guitarre, n°3 Andantino	F. Sor	SorF/O2/sor_op2_3	515	sa4.0	O 2.3	Guitar	Mark Van den Borre	0.5
 Menuetto	F. Sor	SorF/O2/sor_op2_nr4	243	sa4.0	Op. 2 No. 4	Guitar	Mark Van den Borre	0
-Six Divertissements op. 2 n�5 Valse	F. Sor	SorF/O2/sor_op2_nr5	590	sa4.0	O 2	Guitar	Mark Van den Borre	0
-Six Divertissements op. 2 n�6 Siciliana	F. Sor	SorF/O2/sor_op2_nr6	591	sa4.0	O 2	Guitar	Mark Van den Borre	0.5
+Six Divertissements op. 2 n°5 Valse	F. Sor	SorF/O2/sor_op2_nr5	590	sa4.0	O 2	Guitar	Mark Van den Borre	0
+Six Divertissements op. 2 n°6 Siciliana	F. Sor	SorF/O2/sor_op2_nr6	591	sa4.0	O 2	Guitar	Mark Van den Borre	0.5
 Opus 29, No. 13	F. Sor	SorF/O29/o29-13	450	sa4.0	O 29, No 13	Guitar	Steve Shorter	0
 No. 14: Etude	F. Sor	SorF/O35/Sor_Etude_Opus35_14	64	0		Guitar	Jakob Bagterp	1
 Op. 35, Study No. 1	F. Sor	SorF/O35/sorf_op35_no1	1849	sa4.0		Guitar	Glen Larsen	0
@@ -3617,3 +3618,4 @@ Stuttgart (hymntune)	C. F. Witt	WittCF/stuttgart	1296	0		Voice (SATB)	Steve Dunl
 Spanish Fandango	H. Worrall	WorrallH/SpanishFandango1882	2036	0		Guitar	David McNamara	0
 Netteton (hymntune)	J. Wyeth	WyethJ/nettleton	1282	0		Voice (SATB)	Steve Dunlop	1
 Les Lanciers	Yaniewicz	Yaniewicz/leslanciers	681	0		Piano	Martin Usher	0
+@end 3616
