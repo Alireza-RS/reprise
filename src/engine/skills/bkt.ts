@@ -45,17 +45,6 @@ export function bktUpdate(
   return clamp01(posterior + (1 - posterior) * params.learn);
 }
 
-/** The chance the next answer will be right, given the current belief. */
-export function bktPredictCorrect(pKnow: number, params: BktParams = BKT_DEFAULT): number {
-  const p = clamp01(pKnow);
-  return p * (1 - params.slip) + (1 - p) * params.guess;
-}
-
-/** Guess rate for a question with a number of equally likely answers. */
-export function guessForOptions(options: number): number {
-  return options <= 1 ? 0.5 : 1 / options;
-}
-
 /** Below this belief, after two misses in a row, the app looks for the gap underneath. */
 export const GAP_THRESHOLD = 0.5;
 /** At or above this belief a skill counts as known for unlocking what rests on it. */

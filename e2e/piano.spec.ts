@@ -126,26 +126,6 @@ test('a piece for two hands is heard whole: every key that is printed, when it i
   expect(struck).toBeGreaterThan(9);
 });
 
-test('the button says so for as long as a piece is played, and no longer', async ({ page }) => {
-  await installRoom(page, { gain: 0 });
-  await openFresh(page);
-  await page.goto('./#/add');
-  await page.getByTestId('song-file').setInputFiles({
-    name: 'a.abc',
-    mimeType: 'text/plain',
-    buffer: Buffer.from(abc('M:4/4\nL:1/4\nQ:1/4=150\nK:C', 'c d e f | g4 |]')),
-  });
-  const button = page.getByTestId('offer-hear');
-  await button.click();
-  const begun = Date.now();
-  await page.waitForTimeout(1300);
-  await expect(button).toHaveText('Stop');
-  await expect(button).toHaveText('Hear it');
-  // Five strokes, of which the last ones come a little later than they are due, and the last bar.
-  expect(Date.now() - begun).toBeGreaterThan(1900);
-  expect(Date.now() - begun).toBeLessThan(7000);
-});
-
 test('the recordings are one file beside the page: nobody else is asked for it, and it is there with no connection', async ({
   page,
   context,

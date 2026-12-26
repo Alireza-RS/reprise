@@ -7,14 +7,13 @@ import captureCode from '../../public/worklets/capture.js?raw';
 import { APP_NAME } from '../app/brand';
 import { asRequest, configureHost, followKeys, type RecordPlace } from '../app/host';
 import { DRUMS_FILE } from '../engine/drums/kit';
-import { loopOfFile } from '../engine/flow/loops';
+import { beatOfFile } from '../engine/beats/beats';
 import { CALLED, type Instrument } from '../engine/score/players';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
 import boardCss from '../styles/board.css?inline';
 import boxCss from '../styles/box.css?inline';
 import earCss from '../styles/ear.css?inline';
-import flowCss from '../styles/flow.css?inline';
 import chartsCss from '../styles/charts.css?inline';
 import handsCss from '../styles/hands.css?inline';
 import recordingCss from '../styles/recording.css?inline';
@@ -173,8 +172,8 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
     told.soon = window.setTimeout(() => {
       for (const kind of ['fetched', 'missing'] as const) {
         const files = told[kind].splice(0);
-        // A recorded beat is one recording, and nothing can stand in for it.
-        const beats = files.flatMap((one) => loopOfFile(one)?.title ?? []);
+        // Every instrument of a beat is a file of its own. The beat is named once, and nothing can stand in for it.
+        const beats = [...new Set(files.flatMap((one) => beatOfFile(one)?.title ?? []))];
         if (beats.length > 0) {
           const those = listed(beats.map((title) => `the beat “${title}”`));
           new Notice(
@@ -185,7 +184,7 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
           );
         }
         const names = files
-          .filter((one) => !loopOfFile(one))
+          .filter((one) => !beatOfFile(one))
           .map((one) => `the ${CALLED[one as Instrument] ?? one}`);
         if (names.length === 0) continue;
         const list = listed(names);
@@ -321,7 +320,7 @@ export async function openApp(
   const { workspace } = plugin.app;
   const { frame, root } = boxIn(
     into,
-    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${flowCss}\n${chordsCss}\n${chartsCss}\n${recordingCss}\n${guitarCss}\n${handsCss}`,
+    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${chordsCss}\n${chartsCss}\n${recordingCss}\n${guitarCss}\n${handsCss}`,
   );
   frame.style.height = '100%';
   root.dataset.testid = 'reprise-app';

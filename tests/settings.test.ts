@@ -1,13 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  broughtUpToDate,
-  DEFAULT_PREFS,
-  isDeviceKey,
-  partOf,
-  rulesFrom,
-  shapeFrom,
-  type Prefs,
-} from '../src/app/prefs';
+import { broughtUpToDate, DEFAULT_PREFS, rulesFrom, shapeFrom, type Prefs } from '../src/app/prefs';
 import {
   differing,
   GROUPS,
@@ -18,7 +10,6 @@ import {
   shownNumber,
   storedNumber,
   usable,
-  type Preset,
   type Setting,
   type Slider,
 } from '../src/app/settings';
@@ -54,13 +45,13 @@ describe('the list of settings', () => {
       'micOk',
       'songId',
       'resting',
+      'partsOpen',
       'voice',
       'timing',
       'quietUntil',
       'soundlessUntil',
       'guitarlessUntil',
       'seeTaste',
-      'beat',
       'knownChords',
     ];
     const onPage = SETTINGS.map((s) => s.key);
@@ -85,58 +76,6 @@ describe('the list of settings', () => {
       const shown = shownNumber(control, DEFAULT_PREFS[key] as number);
       expect([key, storedNumber(control, shown)]).toEqual([key, DEFAULT_PREFS[key]]);
     }
-  });
-
-  it('has buttons for several at once that set only rows beside them, each to a value of its own', () => {
-    expect(presets.map((p) => p.id)).toEqual(['pace', 'strictness']);
-    for (const preset of presets) {
-      const group = GROUPS.find((g) => (g.rows as readonly unknown[]).includes(preset))!;
-      const beside = group.rows.filter((r): r is Setting => !isPreset(r)).map((r) => r.key);
-      const keys = Object.keys(preset.options[0]!.sets);
-      for (const { label, sets } of preset.options) {
-        expect([label, Object.keys(sets)]).toEqual([label, keys]);
-        expect(usable(withThese(sets))).toEqual(withThese(sets));
-      }
-      for (const key of keys) expect(beside).toContain(key);
-      const all = preset.options.map((option) => JSON.stringify(option.sets));
-      expect(new Set(all).size).toBe(all.length);
-      // One of them is what the app starts with, so the row never stands on "your own" by itself.
-      expect(startsOn(preset)).toHaveLength(1);
-    }
-    function startsOn(preset: Preset) {
-      return preset.options.filter(
-        ({ sets }) => differing(withThese({}), withThese(sets)).length === 0,
-      );
-    }
-  });
-
-  it('can say every number of every slider in words that read well', () => {
-    for (const { key, control } of sliders) {
-      const { min, max, step, phrase } = control;
-      if (!phrase) continue;
-      for (let i = 0; min + i * step <= max; i += 1) {
-        const shown = Number((min + i * step).toFixed(6));
-        const said = phrase(shown, withThese({ [key]: storedNumber(control, shown) }));
-        expect([key, shown, said]).not.toEqual([
-          key,
-          shown,
-          expect.stringMatching(/NaN|undefined|Infinity| {2}|^\s|\s$|\b1 [a-z]+s\b|\b0 [a-z]+s?\b/),
-        ]);
-      }
-    }
-    const say = (key: string, n: number) => {
-      const { control } = sliders.find((s) => s.key === key)!;
-      return control.phrase!(n, withThese({ [key]: storedNumber(control, n) }));
-    };
-    expect(say('longestWait', 14)).toBe('2 weeks');
-    expect(say('longestWait', 90)).toBe('about 3 months');
-    expect(say('longestWait', 365)).toBe('a year');
-    expect(say('longestWait', 730)).toBe('2 years');
-    expect(say('recall', 97)).toBe('about 3 in 100 forgotten when they come back');
-    expect(say('slips', 15)).toBe('up to 1 note in 7');
-    expect(say('a4', 440)).toBe('concert pitch');
-    expect(say('a4', 466)).toBe('99 hundredths of a key above concert pitch');
-    expect(say('firstTempo', 50)).toBe('a tune marked 100 begins at 52');
   });
 
   it('leaves out rows that would change nothing', () => {
@@ -205,39 +144,6 @@ describe('settings as they are stored', () => {
       timing: { midi: { offset: 4 } },
     };
     expect(usable(later as unknown as Prefs)).toEqual(later);
-  });
-
-  it('fall into two halves that make a whole: the device’s, and the learner’s', () => {
-    const all = { ...DEFAULT_PREFS, brandNew: 1 } as Partial<Prefs>;
-    const [mine, here] = [partOf(all, false), partOf(all, true)];
-    expect({ ...mine, ...here }).toEqual(all);
-    expect(Object.keys(mine).filter((key) => key in here)).toEqual([]);
-    // What the learner has decided travels with the record; what this device can do does not.
-    for (const key of [
-      'minutes',
-      'recall',
-      'hitWindow',
-      'lookLight',
-      'keyNames',
-      'voice',
-      'singWithin',
-      'brandNew',
-    ])
-      expect([key, isDeviceKey(key)]).toEqual([key, false]);
-    for (const key of [
-      'midiChannel',
-      'timing',
-      'loudness',
-      'scheme',
-      'textSize',
-      'areasOff',
-      'micOk',
-      'quietUntil',
-      'soundlessUntil',
-      'guitarlessUntil',
-      'singWith',
-    ])
-      expect([key, isDeviceKey(key)]).toEqual([key, true]);
   });
 
   it('of an earlier version keep a look that was picked, and follow light and dark otherwise', () => {

@@ -14,7 +14,6 @@ import './styles/songs.css';
 import './styles/voice.css';
 import './styles/taste.css';
 import './styles/ear.css';
-import './styles/flow.css';
 import './styles/charts.css';
 import './styles/recording.css';
 import './styles/hands.css';

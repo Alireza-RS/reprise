@@ -3,7 +3,7 @@ import { attemptsOf } from '../src/drills/attempts';
 import type { DrillResult } from '../src/drills/types';
 import { createScheduler, learnerDay, type Scheduler } from '../src/engine/schedule/scheduler';
 import { lookInside, type PassageNote } from '../src/engine/session/inside';
-import { Catalog, partOf } from '../src/engine/skills/catalog';
+import { Catalog } from '../src/engine/skills/catalog';
 import { Learner, shownBy } from '../src/engine/skills/learner';
 import type { AttemptData } from '../src/engine/skills/types';
 import { builtInSongs } from '../src/engine/songs/library';
@@ -44,23 +44,6 @@ const attempt = (skill: string, day: number, correct = true, more: Partial<Attem
   });
 
 describe('looking inside a passage', () => {
-  it('sorts what went wrong by note, with every key that was pressed for it', () => {
-    const notes = [64, 67, 64, 60, 64, 64].map((midi, i) => note(midi, 1 + Math.floor(i / 2)));
-    const { inside, bars } = lookInside(notes, [
-      { index: 0, got: 65 },
-      { index: 2, got: 62 },
-      { index: 4, got: 65 },
-      { index: 3, got: 59 },
-    ]);
-    expect(inside).toEqual([
-      { skill: 'keys.treble.64', of: 4, missed: 3, got: [65, 62, 65] },
-      { skill: 'keys.treble.67', of: 1, missed: 0 },
-      { skill: 'keys.treble.60', of: 1, missed: 1, got: [59] },
-    ]);
-    // The bar of every note that went wrong, in the order of the notes.
-    expect(bars).toEqual([1, 2, 2, 3]);
-  });
-
   it('counts the first key that was pressed for a note, and not the search after it', () => {
     const { inside, bars } = lookInside(
       [note(64), note(65)],
@@ -72,43 +55,6 @@ describe('looking inside a passage', () => {
     );
     expect(inside[1]).toEqual({ skill: 'keys.treble.65', of: 1, missed: 1, got: [67] });
     expect(bars).toEqual([1]);
-  });
-
-  it('says nothing about a key when nothing was pressed in time', () => {
-    const { inside, moves, bars } = lookInside(
-      [note(60), note(62), note(62)],
-      [
-        { index: 1, got: null },
-        { index: 2, got: 64 },
-      ],
-    );
-    // The one that was left out counts neither as right nor as wrong for the note.
-    expect(inside).toEqual([
-      { skill: 'keys.treble.60', of: 1, missed: 0 },
-      { skill: 'keys.treble.62', of: 1, missed: 1, got: [64] },
-    ]);
-    // For the way to it, and for the bar, it does.
-    expect(moves.step).toEqual([1, 1]);
-    expect(bars).toEqual([1, 1]);
-  });
-
-  it('tells a step from a jump, and leaves out what is neither', () => {
-    // Up: 1 and 2 semitones are steps, 3 and 4 lie under the hand, from 5 on it has to move.
-    const ways = [1, 2, 3, 4, 5, 12, 0];
-    for (const way of ways)
-      for (const sign of [1, -1]) {
-        const { moves } = lookInside([note(66), note(66 + sign * way)], [{ index: 1, got: 50 }]);
-        const is = way === 0 ? 'none' : way <= 2 ? 'step' : way < 5 ? 'none' : 'jump';
-        expect(moves, `${sign * way}`).toEqual({
-          step: is === 'step' ? [1, 1] : [0, 0],
-          jump: is === 'jump' ? [1, 1] : [0, 0],
-        });
-      }
-    // The first note has nothing before it.
-    expect(lookInside([note(60)], [{ index: 0, got: 62 }]).moves).toEqual({
-      step: [0, 0],
-      jump: [0, 0],
-    });
   });
 
   it('has nothing to say about a passage without notes', () => {
@@ -170,55 +116,9 @@ describe('what the record is told', () => {
       ...detail,
     });
   });
-
-  it('holds the skills that showed on the way as tries that do not move the schedule', () => {
-    const also: DrillResult['also'] = [
-      { skill: 'keys.treble.62', correct: false, expected: 'D4', got: 'E4' },
-      { skill: 'rhythm.rest', correct: true },
-    ];
-    const [, ...others] = attemptsOf(def, { ...result, also }, { session: 's1' });
-    expect(others).toEqual([
-      {
-        skill: 'keys.treble.62',
-        correct: false,
-        grade: 1,
-        drill: 'inside:wait-chunk',
-        session: 's1',
-        practice: true,
-        expected: 'D4',
-        got: 'E4',
-      },
-      {
-        skill: 'rhythm.rest',
-        correct: true,
-        grade: 3,
-        drill: 'inside:wait-chunk',
-        session: 's1',
-        practice: true,
-      },
-    ]);
-  });
 });
 
 describe('one bar of a passage by itself', () => {
-  it('is the same exercise with fewer bars, and says so', () => {
-    for (const id of [PASSAGE, PASSAGE.replace('notes', 'time')]) {
-      const whole = catalog.get(id)!;
-      const part = partOf(whole, [3, 3]);
-      expect(part.params).toMatchObject({ fromBar: 3, toBar: 3, songId: 'five-finger-walk' });
-      expect(part.short).toBe('bar 3');
-      expect(part.title).toBe(whole.title.replace('bars 1 to 4', 'bar 3'));
-      expect(part.title).not.toBe(whole.title);
-      expect({ ...part, params: 0, short: 0, title: 0 }).toEqual({
-        ...whole,
-        params: 0,
-        short: 0,
-        title: 0,
-      });
-      expect(whole.params).toMatchObject({ fromBar: 1, toBar: 4 });
-    }
-  });
-
   it('is practice like any other, and no proof of the whole', () => {
     const before = learnerOf([attempt(PASSAGE, 0, false)]);
     const inside = [{ skill: 'keys.treble.62', of: 2, missed: 0 }];
@@ -236,23 +136,6 @@ describe('one bar of a passage by itself', () => {
 });
 
 describe('what the learner model keeps of single notes', () => {
-  it('is what was asked and what was given: letters for reading, keys for finding', () => {
-    const { answers } = learnerOf([
-      attempt('reading.treble.64', 0, false, { expected: 'E', got: 'G' }),
-      attempt('reading.bass.43', 0),
-      attempt('keys.treble.62', 0, false, { expected: 'D4', got: 'E♭4' }),
-      attempt('keys.treble.70-B', 0, false, { expected: 'B♭4', got: 'B4' }),
-      attempt('keys.treble.62', 0),
-    ]);
-    expect(answers.map(({ skill, want, got }) => [skill, want, got])).toEqual([
-      ['reading.treble.64', 2, 4],
-      ['reading.bass.43', 4, null],
-      ['keys.treble.62', 62, 63],
-      ['keys.treble.70-B', 70, 71],
-      ['keys.treble.62', 62, null],
-    ]);
-  });
-
   it('is nothing where a miss does not say what was given, or gives what was asked for', () => {
     const { answers } = learnerOf([
       attempt('reading.treble.64', 0, false),

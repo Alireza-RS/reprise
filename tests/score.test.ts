@@ -7,13 +7,10 @@ import {
   barIndexAt,
   beatTicksFor,
   chordAt,
-  melodyInBars,
   melodyRange,
   parseScore,
   performAllNotes,
   performVoice,
-  performanceTicks,
-  ticksToBeats,
   ticksToSeconds,
   unrollRepeats,
   type ScoreBar,
@@ -150,12 +147,9 @@ describe('parseScore: the basics', () => {
   });
 
   it('converts time', () => {
-    expect(ticksToBeats(score, 6 * Q)).toBe(6);
     expect(ticksToSeconds(score, 4 * Q)).toBeCloseTo((4 * 60) / 116, 9);
     expect(ticksToSeconds(score, 4 * Q, 60)).toBeCloseTo(4, 9);
-    expect(performanceTicks(score)).toBe(32 * Q);
     expect(melodyRange(score)).toEqual({ low: 60, high: 67 });
-    expect(melodyInBars(score, 5, 6).map((n) => n.midi)).toEqual([67, 65, 64, 62]);
     expect(barIndexAt(score, 0)).toBe(0);
     expect(barIndexAt(score, 4 * Q)).toBe(1);
     expect(barIndexAt(score, 4 * Q - 1)).toBe(0);
@@ -346,7 +340,6 @@ describe('parseScore: repeats and endings', () => {
     expect(played[8]!.pass).toBe(2);
     expect(played[8]!.startTick).toBe(8 * Q);
     expect(played[16]!.startTick).toBe(16 * Q);
-    expect(performanceTicks(s)).toBe(20 * Q);
     expect(s.totalTicks).toBe(12 * Q);
   });
 });

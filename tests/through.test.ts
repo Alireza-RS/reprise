@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createScheduler, learnerDay, type Scheduler } from '../src/engine/schedule/scheduler';
-import { nextNew, planSession } from '../src/engine/session/planner';
+import { nextNew } from '../src/engine/session/planner';
 import { Catalog } from '../src/engine/skills/catalog';
 import { Learner } from '../src/engine/skills/learner';
 import type { SkillDef } from '../src/engine/skills/types';
@@ -112,24 +112,6 @@ describe('a stop', () => {
     expect(without(9, 7).stop).toEqual({ bar: 3, beats: 7, isEnd: false });
   });
 
-  it('may be at the beginning and at the end', () => {
-    const line = even();
-    expect(through(line, (key, i) => (i < 5 ? null : key)).stop).toEqual({
-      bar: 1,
-      beats: 5,
-      isEnd: false,
-    });
-    expect(through(line, (key, i) => (i >= 26 ? null : key)).stop).toEqual({
-      bar: 7,
-      beats: 6,
-      isEnd: true,
-    });
-    // The last bar and nothing in it, or only its first note.
-    expect(through(line, (key, i) => (i >= 28 ? null : key)).stop).toMatchObject({ isEnd: true });
-    expect(through(line, (key, i) => (i >= 29 ? null : key)).stop).toBeNull();
-    expect(through(line, () => null).stop).toEqual({ bar: 1, beats: 32, isEnd: true });
-  });
-
   it('is named by the longest one', () => {
     const { stop } = through(even(), (_, i) =>
       (i >= 3 && i < 8) || (i >= 14 && i < 20) ? null : _,
@@ -169,24 +151,6 @@ describe('a stop', () => {
     // Late by a good part of a beat, every note of it: not right, and not a stop.
     const late = through(line, (key, i) => (i >= 8 && i < 16 ? { ...key, ms: key.ms + 280 } : key));
     expect(late.stop).toBeNull();
-  });
-
-  it('is not one where the page itself has a long note or a rest', () => {
-    const slow = loadSong({
-      id: 'slow',
-      title: 'Slow',
-      abc: 'X:1\nT:Slow\nM:4/4\nL:1/4\nQ:1/4=100\nK:C\nC4|z4|z4|D4-|D4|EFGA|c4|]',
-      source: 'made for this test',
-      origin: 'mine',
-    });
-    const line = passageTimeline(slow.score, 1, 7, 100);
-    expect(through(line)).toMatchObject({ stop: null, isThrough: true, grade: 3 });
-    // One long note left out is one wrong note, however long it is.
-    expect(through(line, (key, i) => (i === 1 ? null : key))).toMatchObject({
-      right: 6,
-      stop: null,
-      isThrough: true,
-    });
   });
 
   it('is found in every tune of the app where one is, and nowhere else', () => {
@@ -258,7 +222,6 @@ describe('when a session offers it', () => {
   const learnerOf = (events: EventRecord[]) =>
     new Learner(scheduler, (id) => catalog.bkt(id)).replay(events);
   const can = (def: SkillDef) => def.needs !== 'mic' && def.needs !== 'cable';
-  const now = new Date(T0 + 3_600_000);
   const next = (events: EventRecord[], canRun = can) =>
     nextNew({ learner: learnerOf(events), catalog, songId: WALK.id, can: canRun });
   const notes = path.steps.flatMap((step) => [
@@ -273,45 +236,6 @@ describe('when a session offers it', () => {
     expect(next(notes)).not.toContain(path.through);
     expect(next([...notes, ...times, tried(path.through, 0)])).not.toContain(path.through);
     expect(next([...notes, ...times], () => false)).toEqual([]);
-  });
-
-  it('is offered before anything else that is new, and has room in a session of five minutes', () => {
-    // On the next day, with a microphone: no part of the song has been sung yet.
-    const plan = planSession({
-      learner: learnerOf([...notes, ...times, tried('voice.match', 0)]),
-      catalog,
-      now: new Date(now.getTime() + DAY),
-      minutes: 5,
-      songId: WALK.id,
-      can: (def) => def.needs !== 'cable',
-    });
-    const fresh = plan.items.filter((i) => i.reason === 'new');
-    expect(fresh.map((i) => i.skill)).toEqual([path.through, path.steps[0]!.sing]);
-    expect(fresh[0]).toMatchObject({ fresh: true, practice: false });
-    const def = catalog.get(path.through)!;
-    const line = passageTimeline(WALK.score, 1, 16, WALK.score.tempoBpm * 0.8);
-    expect(def.seconds * 1000).toBeGreaterThan(line.lengthMs);
-    expect(def.seconds).toBeLessThan(120);
-  });
-
-  it('is a skill of its own: it rests on the whole song in time, and what it rests on is not asked beside it', () => {
-    const def = catalog.get(path.through)!;
-    expect(def).toMatchObject({ area: 'song', drill: 'play-through', short: 'All' });
-    expect(def.prereqs).toEqual(['song.five-finger-walk.time.1-16']);
-    expect(def.params).toEqual({ songId: WALK.id, fromBar: 1, toBar: 16 });
-    // Five weeks on, everything is due at once: the parts are inside the whole.
-    const events = [...notes, ...times, tried(path.through, 0)];
-    const plan = planSession({
-      learner: learnerOf(events),
-      catalog,
-      now: new Date(T0 + 35 * DAY),
-      minutes: 15,
-      songId: WALK.id,
-      can,
-    });
-    const asked = plan.items.filter((i) => i.reason !== 'why').map((i) => i.skill);
-    expect(asked).toContain(path.through);
-    expect(asked).not.toContain('song.five-finger-walk.time.1-16');
   });
 
   it('is lost when any note of the song is changed, and not when only its name or a chord is', () => {

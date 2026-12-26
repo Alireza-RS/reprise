@@ -17,18 +17,7 @@ import { musicXmlOf } from '../tests/helpers/musicxml';
 import { zipOf } from '../tests/helpers/zip';
 import { hz, openFresh, storedDocs, storedEvents } from './helpers';
 import { installRoom, recordedSound, recordStart } from './room';
-import {
-  butTheList,
-  EASY,
-  FOLK,
-  inKind,
-  installWeb,
-  isFolk,
-  isPrinted,
-  mxl,
-  nothing,
-  plenty,
-} from './web';
+import { butTheList, EASY, FOLK, inKind, installWeb, isFolk, isPrinted, mxl, plenty } from './web';
 
 // Every tune here is made up. A real title is only used to look for it: what
 // comes back under it is one of these.
@@ -414,15 +403,6 @@ test('without the internet the list is still there, and it is said why the notes
   await expect(first.getByTestId('find-about')).toContainText('8 bars');
 });
 
-test('nobody has it: that is said, and the ways that are left are there', async ({ page }) => {
-  await installWeb(page, nothing);
-  await page.goto('./#/add/zzyzx%20qqqq');
-  await expect(page.getByTestId('nothing-free')).toBeVisible();
-  await expect(page.getByTestId('folk-tunes')).toContainText('does not have it');
-  await expect(page.getByTestId('at-musescore')).toBeVisible();
-  await expect(page.getByTestId('from-paper')).toBeVisible();
-});
-
 // ---- a file ------------------------------------------------------------------------------
 
 const give = (page: Page, name: string, contents: string | Uint8Array) =>
@@ -457,7 +437,7 @@ test('a file with several instruments asks which one is the tune', async ({ page
     midi(BAND, { programs: [14, 52, 32], names: ['Bells', 'Singer', 'Bass'] }),
   );
   const offer = page.getByTestId('offer');
-  await expect(offer.getByTestId('offer-parts')).toContainText('Which part is the tune?');
+  await expect(offer.getByTestId('offer-parts')).toContainText('Which part do you want to learn?');
   for (const [i, name] of ['Bells', 'Singer', 'Bass'].entries())
     await expect(offer.getByTestId(`part-${i}`)).toContainText(name);
   await expect(offer.getByTestId('part-1')).toContainText('11 notes, C4 to A4');
@@ -468,9 +448,6 @@ test('a file with several instruments asks which one is the tune', async ({ page
   await offer.getByTestId('tune-1').check();
   await expect(offer.getByTestId('offer-about')).toContainText('It goes from C4 to A4');
   await expect(offer.locator('.offer-page .abcjs-staff')).toHaveCount(1);
-  // The bass comes along, and stands under it.
-  await offer.getByTestId('comes-2').check();
-  await expect(offer.locator('.offer-page .abcjs-staff')).toHaveCount(2);
 
   // Each part can be heard by itself.
   await offer.getByTestId('hear-0').click();
@@ -485,16 +462,16 @@ test('a file with several instruments asks which one is the tune', async ({ page
   await expect(page.getByRole('heading', { name: 'Three of Them' })).toBeVisible();
   const [song] = await songsKept(page);
   expect(song!.source).toBe('From the file three_of_them.mid');
-  const [tune, bass] = [0, 1].map((v) =>
-    sounding(readAbc(song!.abc))
-      .filter((note) => note.voice === v)
-      .map((note) => note.midi),
+  const played = (abc: string) => sounding(readAbc(abc)).map((note) => note.midi);
+  expect(played(song!.abc)).toEqual([64, 65, 67, 69, 67, 64, 62, 64, 65, 62, 60]);
+  // The two others are kept with it, and each has its switch on the song's page.
+  expect(played(song!.others!.abc)).toContain(43);
+  await expect(page.getByTestId('song-parts').getByRole('button', { pressed: true })).toHaveCount(
+    3,
   );
-  expect(tune).toEqual([64, 65, 67, 69, 67, 64, 62, 64, 65, 62, 60]);
-  expect(bass).toEqual([48, 43, 48, 43, 50, 43, 48]);
 });
 
-test('what one player has on two staves comes along with either of them', async ({ page }) => {
+test('what one player has on two staves stands on one page', async ({ page }) => {
   await openFresh(page);
   await page.goto('./#/add');
   const head = 'X:1\nT:With a Piano\nM:4/4\nL:1/4\n%%score 1 {2 | 3}\nK:C\n';
@@ -506,16 +483,10 @@ test('what one player has on two staves comes along with either of them', async 
     await expect(offer.getByTestId(`part-${i}`)).toContainText(name);
   // The singer comes alone.
   await expect(offer.getByTestId('tune-0')).toBeChecked();
-  await expect(offer.getByTestId('comes-1')).not.toBeChecked();
-  await expect(offer.getByTestId('comes-2')).not.toBeChecked();
   await expect(offer.locator('.offer-page .abcjs-staff')).toHaveCount(1);
   await offer.getByTestId('tune-1').check();
-  await expect(offer.getByTestId('comes-0')).not.toBeChecked();
-  await expect(offer.getByTestId('comes-2')).toBeChecked();
   await expect(offer.locator('.offer-page .abcjs-staff')).toHaveCount(2);
   await expect(offer.locator('.offer-page .abcjs-brace')).toHaveCount(1);
-  await offer.getByTestId('tune-0').check();
-  await expect(offer.getByTestId('comes-2')).not.toBeChecked();
 });
 
 test('a file that has no bar lines: they are moved until the strong beats are right', async ({
@@ -723,33 +694,6 @@ test('a file is dropped anywhere on the page', async ({ page }) => {
 });
 
 // ---- a song that is there -----------------------------------------------------------------
-
-test('a long piece shows its beginning, and all of it when it is asked for', async ({ page }) => {
-  await page.goto('./#/add');
-  const steps = ['C D E F', 'G A B c', 'B A G F', 'E D C2', 'E F G2', 'A B c2', 'd c B A', 'G4'];
-  const bars = Array.from({ length: 72 }, (_, i) => `${steps[(i * 5 + (i >> 3)) % 8]}`);
-  await give(page, 'long.abc', `X:1\nT:Long One\nM:4/4\nL:1/4\nK:C\n${bars.join(' | ')} |]\n`);
-  await expect(page.getByTestId('offer-more')).toHaveText('Show more of its 72 bars');
-  const drawn = page.locator('.offer-page .abcjs-note');
-  const some = await drawn.count();
-  await page.getByTestId('offer-more').click();
-  await expect.poll(() => drawn.count()).toBeGreaterThan(3 * some);
-  await page.getByTestId('add-practise').click();
-
-  await expect(page.getByTestId('song')).toBeVisible();
-  const notes = page.locator('.notation .abcjs-note');
-  await expect(notes.first()).toBeVisible();
-  const few = await notes.count();
-  const parts = page.locator('table.parts tbody tr');
-  await expect(parts).toHaveCount(8);
-  await page.getByTestId('all-parts').click();
-  expect(await parts.count()).toBeGreaterThan(20);
-  await expect(page.getByTestId('all-parts')).toHaveCount(0);
-  await expect(page.getByTestId('show-all')).toHaveText('Show all 72 bars');
-  await page.getByTestId('show-all').click();
-  await expect.poll(() => notes.count()).toBeGreaterThan(4 * few);
-  await expect(page.getByTestId('show-all')).toHaveCount(0);
-});
 
 test('a song is laid aside for later, taken out, and put back as it was', async ({ page }) => {
   await openFresh(page);

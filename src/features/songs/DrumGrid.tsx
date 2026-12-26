@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { listed, plural } from '../../app/format';
+import { isOn, play, stop } from '../../app/player';
 import { href } from '../../app/router';
 import { catalog, changeSong, prefs } from '../../app/state';
 import { DRUM_KIT, hitDrum } from '../../audio/drums';
@@ -26,11 +27,12 @@ import {
   withStep,
   type DrumHit,
 } from '../../engine/drums/kit';
+import { timeOfBar } from '../../engine/player/piece';
 import { barIndexAt, ticksToSeconds, type Score } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { PageTop } from '../../ui/PageTop';
 import { SoundsLine } from '../../ui/SoundsLine';
-import { songAsPlayed } from './player';
+import { pieceNameOf, pieceOfSong } from './player';
 
 type Bars = readonly (readonly DrumHit[] | undefined)[];
 
@@ -106,16 +108,21 @@ function Grid({ song }: { song: Song }) {
   const [alike, setAlike] = useState(true);
   const [state, setState] = useState<'same' | 'changed' | 'saving' | 'saved'>('same');
   const [problem, setProblem] = useState('');
-  const [sounds, setSounds] = useState<'bar' | 'on' | null>(null);
+  /** One bar is played by itself. From there on it is a piece like any other, and the page's bar holds it. */
+  const [isBarOn, setIsBarOn] = useState(false);
   const playing = useRef<{ stop: () => void } | null>(null);
   const turn = useRef(0);
-  const stop = () => {
+  const name = pieceNameOf(song.id);
+  const stopAll = () => {
     turn.current += 1;
     playing.current?.stop();
     playing.current = null;
-    setSounds(null);
+    setIsBarOn(false);
+    if (isOn(name)) stop();
   };
-  useEffect(() => () => playing.current?.stop(), []);
+  const leave = useRef(stopAll);
+  leave.current = stopAll;
+  useEffect(() => () => leave.current(), []);
 
   const bar = score.bars[at]!;
   const hits = bars[at] ?? [];
@@ -163,42 +170,35 @@ function Grid({ song }: { song: Song }) {
     setState('changed');
   };
 
-  const hear = (what: 'bar' | 'on') => {
-    stop();
+  const hearBar = () => {
+    stopAll();
     const mine = turn.current;
-    const end = () => {
-      if (turn.current !== mine) return;
-      playing.current = null;
-      setSounds(null);
-    };
+    const events = barAsPlayed(score, at, hits);
+    if (events.length === 0) return;
     audio();
-    if (what === 'bar') {
-      const events = barAsPlayed(score, at, hits);
-      if (events.length === 0) return;
-      playing.current = withInstruments(
-        [null],
-        () => playSequence(events, { target: stageWithDrums(), onEnd: end }),
-        DRUM_KIT,
-      );
-    } else {
-      const isGuitar = song.instrument === 'guitar';
-      const whole = songAsPlayed({ ...score, drums: [...bars] }, bar.number, isGuitar);
-      playing.current = withInstruments(
-        whole.players,
-        () =>
-          playSequence(whole.events, {
-            target: stageWithDrums(),
-            voice: isGuitar ? 'pluck' : 'keys',
-            onEnd: end,
-          }),
-        DRUM_KIT,
-      );
-    }
-    setSounds(what);
+    playing.current = withInstruments(
+      [null],
+      () =>
+        playSequence(events, {
+          target: stageWithDrums(),
+          onEnd: () => {
+            if (turn.current !== mine) return;
+            playing.current = null;
+            setIsBarOn(false);
+          },
+        }),
+      DRUM_KIT,
+    );
+    setIsBarOn(true);
+  };
+  const hearOn = () => {
+    stopAll();
+    const piece = pieceOfSong({ ...song, score: { ...score, drums: [...bars] } });
+    play(piece, timeOfBar(piece.bars, bar.number));
   };
 
   const save = async () => {
-    stop();
+    stopAll();
     setState('saving');
     try {
       await changeSong(song.id, { abc: withDrums(song.abc, bars) });
@@ -376,21 +376,21 @@ function Grid({ song }: { song: Song }) {
         )}
       </div>
 
-      {sounds && <SoundsLine />}
+      {isBarOn && <SoundsLine />}
       <div class="row">
         <button
           type="button"
-          onClick={() => (sounds === 'bar' ? stop() : hear('bar'))}
+          onClick={() => (isBarOn ? stopAll() : hearBar())}
           data-testid="drum-hear-bar"
         >
-          {sounds === 'bar' ? 'Stop' : 'Hear this bar'}
+          {isBarOn ? 'Stop' : 'Hear this bar'}
         </button>
         <button
           type="button"
-          onClick={() => (sounds === 'on' ? stop() : hear('on'))}
+          onClick={() => (isOn(name) ? stop() : hearOn())}
           data-testid="drum-hear-on"
         >
-          {sounds === 'on' ? 'Stop' : 'Hear it from here'}
+          {isOn(name) ? 'Stop' : 'Hear it from here'}
         </button>
         <button
           type="button"

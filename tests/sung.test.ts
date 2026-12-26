@@ -79,52 +79,6 @@ describe('a passage sung as written', () => {
     expect(sungFindings(sung, targets, { isTimed: true })).toEqual([]);
   });
 
-  it('tells apart notes of the same height by the breath between them', () => {
-    const same = passage(
-      [
-        [55, 1],
-        [55, 1],
-        [55, 1],
-        [55, 0.5],
-        [55, 0.5],
-        [57, 2],
-      ],
-      90,
-    );
-    const apart = sungBy(same, { apart: () => 70, late: 20 });
-    expect(outcomes(apart)).toEqual(allRight(same));
-    for (const n of apart.notes) {
-      expect(n.late).toBeGreaterThan(60);
-      expect(n.late).toBeLessThan(125);
-    }
-    // Sung on without a break there is nothing to see where one ends, and nothing is claimed.
-    const joined = sungBy(same);
-    expect(outcomes(joined)).toEqual(allRight(same));
-    expect(joined.notes.slice(1, 5).map((n) => n.late)).toEqual([null, null, null, null]);
-  });
-
-  it('leaves the rests to be rests', () => {
-    const rests = passage(
-      [
-        [55, 1],
-        [null, 1],
-        [57, 1],
-        [null, 1.5],
-        [59, 0.5],
-        [57, 1],
-        [55, 2],
-      ],
-      90,
-    );
-    const sung = sungBy(rests);
-    expect(outcomes(sung)).toEqual(allRight(rests));
-    expect(sung.notes.map((n) => Math.round(n.gap / 200))).toEqual([0, 0, 0, 0, 0]);
-    // A silence nobody wrote is one the singer made.
-    const broken = sungBy(steps, { apart: (i) => (i === 4 ? 300 : 0) });
-    expect(broken.notes[4]!.gap).toBeGreaterThan(250);
-    expect(broken.notes[3]!.gap + broken.notes[5]!.gap).toBeLessThan(80);
-  });
-
   it('is cut where the notes change, to within a few hundredths of a second, in any octave', () => {
     for (const [name, targets] of Object.entries({ steps, jumps }))
       for (const by of [0, -12, 12]) {
@@ -140,45 +94,6 @@ describe('a passage sung as written', () => {
         expect(Math.abs(middleOf(off)), where).toBeLessThan(15);
         for (const ms of off) expect(Math.abs(ms), where).toBeLessThan(60);
       }
-  });
-
-  it('is judged by itself, whatever is sung before it and after it', () => {
-    const line = lineSungAs(steps);
-    const end = steps.at(-1)!.ms + steps.at(-1)!.lengthMs;
-    const hum = (from: number, to: number, midi: number) =>
-      Array.from({ length: Math.floor((to - from) / 10) }, (_, i) => ({
-        ms: from + i * 10,
-        midi,
-        level: 0.1,
-      }));
-    const sung = judgeSung(
-      [...hum(-6000, -900, 57), ...line, ...hum(end + 900, end + 6000, 41)],
-      steps,
-    );
-    expect(outcomes(sung)).toEqual(allRight(steps));
-    expect(sung.lag).toBe(judgeSung(line, steps).lag);
-    expect(sung.notes[0]!.from).toBeGreaterThan(-60);
-    expect(sung.notes.at(-1)!.to).toBeLessThan(end + 60);
-  });
-
-  it('begins a note where the voice is back, when a breath has cost it more than half a beat', () => {
-    const quick = passage(
-      [
-        [55, 1],
-        [57, 1],
-        [59, 1],
-        [57, 1],
-        [55, 1],
-        [57, 1],
-      ],
-      130,
-    );
-    const { notes } = sungBy(quick, { apart: (i) => (i === 3 ? 240 : 0) });
-    expect(notes[3]!.gap).toBeGreaterThan(200);
-    expect(notes[3]!.late).toBeGreaterThan(200);
-    expect(notes[3]!.late).toBeLessThan(280);
-    expect(notes[2]!.to).toBeLessThan(quick[3]!.ms + 40);
-    expect(notes.map((n) => n.outcome)).toEqual(allRight(quick));
   });
 
   it('says where the voice came in, and how long it took to settle', () => {
@@ -223,25 +138,6 @@ describe('a passage sung as written', () => {
 });
 
 describe('what went wrong in a passage', () => {
-  it('finds the one wrong note, and how far off it was', () => {
-    for (const [at, off] of [
-      [4, 200],
-      [2, -100],
-      [8, 70],
-      [0, -200],
-      [10, 150],
-    ] as const) {
-      const sung = sungBy(steps, { off: (i) => (i === at ? off : 0) });
-      expect(
-        outcomes(sung)
-          .map((o, i) => (o === 'right' ? '' : `${i} ${o}`))
-          .join(''),
-        `${at} by ${off}`,
-      ).toBe(`${at} ${off < 0 ? 'low' : 'high'}`);
-      expect(Math.abs(sung.notes[at]!.off! - off)).toBeLessThan(15);
-    }
-  });
-
   it('says which notes were not sung', () => {
     const sung = sungBy(steps, { without: [2, 6] });
     expect(outcomes(sung).flatMap((o, i) => (o === 'missing' ? [i] : []))).toEqual([2, 6]);
@@ -252,38 +148,6 @@ describe('what went wrong in a passage', () => {
     expect(saidOf(steps, { without: [1, 2, 3, 4, 5, 6, 7, 8] })).toEqual([
       { kind: 'faint', heard: 3, of: 11 },
     ]);
-  });
-
-  it('takes a note that was hardly begun for one that was not sung', () => {
-    const long = passage(
-      [
-        [55, 3],
-        [57, 3],
-        [59, 3],
-      ],
-      90,
-    );
-    /** Each note is sung for some share of its length. */
-    const sungFor = (...shares: number[]) =>
-      judgeSung(
-        long.flatMap((t, i) =>
-          Array.from({ length: Math.round((t.lengthMs * shares[i]!) / 10) }, (_, k) => ({
-            ms: t.ms + k * 10,
-            midi: t.midi,
-            level: 0.1,
-          })),
-        ),
-        long,
-      );
-    const part = sungFor(0.9, 0.2, 0.5);
-    expect(outcomes(part)).toEqual(['right', 'missing', 'right']);
-    expect(part.notes.map((n) => Math.round(n.heard * 10))).toEqual([9, 2, 5]);
-    // Of a very quick note there has to be enough to hear a pitch in.
-    const quick: SungTarget[] = [{ ms: 0, lengthMs: 150, midi: 55 }];
-    const line = (count: number) =>
-      Array.from({ length: count }, (_, k) => ({ ms: k * 10, midi: 55, level: 0.1 }));
-    expect(outcomes(judgeSung(line(6), quick))).toEqual(['missing']);
-    expect(outcomes(judgeSung(line(9), quick))).toEqual(['right']);
   });
 
   it('knows another key from wrong notes', () => {

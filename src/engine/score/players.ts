@@ -360,7 +360,12 @@ function reaching(name: Instrument, span: Span): Instrument {
   if (beyond(name, span) <= LET_PASS) return name;
   const sizes = SIZES.find((all) => all[0] === name) ?? SIZES.find((all) => all.includes(name));
   if (!sizes) return name;
-  return sizes.reduce((best, one) => (beyond(one, span) < beyond(best, span) ? one : best), name);
+  const other = sizes.reduce(
+    (best, one) => (beyond(one, span) < beyond(best, span) ? one : best),
+    name,
+  );
+  // (For a key or two that it lacks nobody hands the horn's part to a trombone.)
+  return beyond(name, span) - beyond(other, span) > LET_PASS ? other : name;
 }
 
 /**

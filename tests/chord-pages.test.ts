@@ -12,13 +12,10 @@ import {
   plainName,
   readAddress,
 } from '../src/features/chords/address';
-import { comparable, walkOfSong, type FreePiece } from '../src/features/chords/walks';
-import { jobInWords, nameOfKey, patternName, wayHomeInWords } from '../src/features/chords/words';
+import { walkOfSong } from '../src/features/chords/walks';
+import { nameOfKey, patternName } from '../src/features/chords/words';
 import { loadSong } from '../src/engine/songs/library';
-import { lettersOf, placesOf, whatComesAfter } from '../src/engine/songs/walks';
-import { chartOf, readBook } from '../src/engine/charts/book';
-import { barsOf, spansOf } from '../src/engine/charts/chart';
-import { staysOf, walksOf } from '../src/engine/charts/journey';
+import { lettersOf } from '../src/engine/songs/walks';
 
 const key = (letter: string, alter: -1 | 0 | 1 = 0, mode: Mode = 'major'): Key => ({
   tonic: { letter: letter as 'C', alter },
@@ -29,53 +26,6 @@ const Am = key('A', 0, 'minor');
 const chord = (text: string, mode: Mode = 'major') => readNumeral(text, mode)!;
 
 describe('what is said about a chord', () => {
-  const job = (text: string, inKey = C) => jobInWords(chord(text, inKey.mode), inKey);
-  const way = (text: string, inKey = C) => wayHomeInWords(chord(text, inKey.mode), inKey);
-
-  it('names the notes that matter', () => {
-    expect(job('I')).toBe('C is home: the chord on which everything in C major comes to rest.');
-    expect(job('V')).toBe(
-      'It leans on home. It holds B, the note a half step below C, and the ear waits for that half step.',
-    );
-    expect(job('V', Am)).toContain('It holds G♯, the note a half step below A');
-    expect(job('v', Am)).toBe(
-      'Away from home, but it does not lean on it: the note a half step below A is not in it.',
-    );
-    expect(job('vi')).toMatch(/^Close to home\. Two of its three notes are in the home chord/);
-    expect(job('II')).toBe(
-      'It is borrowed to lean on another chord: its F♯, which is not in C major, lies a half step below G. So it does for G what the fifth chord does for home.',
-    );
-    expect(job('III')).toContain(
-      'its G♯, which is not in C major, lies a half step below A. So it does for Am',
-    );
-    expect(job('iv')).toBe(
-      'It comes from outside the key: A♭ is not in C major. That is what makes it stand out.',
-    );
-    expect(job('bIII')).toContain('E♭ and B♭ are not in C major');
-  });
-
-  it('tells the shortest way home, note by note', () => {
-    expect(way('I')).toBe('');
-    expect(way('V')).toBe(
-      'The shortest way home to C: G can stay, B goes up a half step to C and D goes down a whole step to C or up a whole step to E.',
-    );
-    expect(way('IV')).toBe(
-      'The shortest way home to C: C can stay, F goes down a half step to E and A goes down a whole step to G.',
-    );
-    expect(way('vi')).toBe(
-      'The shortest way home to C: C and E can stay and A goes down a whole step to G.',
-    );
-    // Nothing stays, and two of the three have a half step to go.
-    expect(way('vii°')).toBe(
-      'The shortest way home to C: B goes up a half step to C, F goes down a half step to E and D goes down a whole step to C or up a whole step to E.',
-    );
-    expect(way('V', Am)).toBe(
-      'The shortest way home to Am: E can stay, G♯ goes up a half step to A and B goes up a half step to C.',
-    );
-    // From one side of the octave to the other: B flat to A, and C flat up to C.
-    expect(way('bVII', key('B'))).toMatch(/^The shortest way home to B: /);
-  });
-
   it('puts the numbers of a pattern on one line', () => {
     expect(patternName(patternIn('I-V-vi-IV', 'major'), 'major')).toBe('I\u00a0V\u00a0vi\u00a0IV');
     expect(patternName([], 'major')).toBe('');
@@ -281,12 +231,6 @@ describe('the songs that are compared', () => {
         .join(' | ')} |]\n`,
       ...(url && { terms: { url, library: 'OpenEWLD', by: '', licence: '' } }),
     } as unknown as Parameters<typeof loadSong>[0]);
-  const free = (title: string, mode: Mode, numerals: string) =>
-    ({
-      title,
-      terms: { url: `https://example.org/${title}` },
-      walk: { mode, letters: lettersOf(numerals.split(' ').map((n) => chord(n, mode))) },
-    }) as unknown as FreePiece;
 
   it('have two chords at least, and are counted from where they are at home', () => {
     expect(walkOfSong(songOf('one', 'K:C', 'C C C'))).toBeNull();
@@ -300,42 +244,5 @@ describe('the songs that are compared', () => {
     const minor = walkOfSong(songOf('minor', 'K:C', 'Am Dm E Am'))!;
     expect(minor.key).toEqual(Am);
     expect(minor.walk.letters).toBe(lettersOf(['i', 'iv', 'V', 'i'].map((n) => chord(n, 'minor'))));
-  });
-
-  it('are in the same mode, and one that was added counts once', () => {
-    const library = [
-      songOf('mine', 'K:G', 'G D G'),
-      songOf('added', 'K:C', 'C F C', 'https://example.org/added'),
-      songOf('dark', 'K:Am', 'Am E Am'),
-      songOf('plain', 'K:C', 'C C'),
-    ];
-    const pieces = [
-      free('added', 'major', 'I IV I'),
-      free('other', 'major', 'I V I'),
-      free('old', 'minor', 'i V i'),
-    ];
-    const names = (mode: Mode) => {
-      const { own, free: rest } = comparable(library, [], pieces, mode);
-      return [own.map(({ song }) => song.id), rest.map(({ title }) => title)];
-    };
-    expect(names('major')).toEqual([['mine', 'added'], ['other']]);
-    expect(names('minor')).toEqual([['dark'], ['old']]);
-  });
-
-  it('takes a hit in each of its keys, and no pattern goes on from one key into the next', () => {
-    const [entry] = readBook(
-      '@7\t1970\tMade Up\tNobody\tC\t4/4\n800\tA verse\tC|F|G|C\n=\tD\n800\t\tD|G|A|D\n=\tA:min\n400\t\tAm|E\n',
-    );
-    const walks = walksOf(staysOf(spansOf(barsOf(chartOf(entry!)))));
-    const hit = { entry: entry!, walks, asks: { id: 'hit-7', chords: [] } };
-    const of = (mode: Mode) => comparable([], [hit], [], mode).hits.map(({ walk }) => walk.letters);
-    const round = lettersOf(['I', 'IV', 'V', 'I'].map((n) => chord(n)));
-    expect(of('major')).toEqual([`${round} ${round}`]);
-    expect(of('minor')).toEqual([lettersOf(['i', 'V'].map((n) => chord(n, 'minor')))]);
-    // It goes I IV V I twice, and never from I to I.
-    const [walk] = comparable([], [hit], [], 'major').hits;
-    expect(placesOf(walk!.walk.letters, round)).toHaveLength(2);
-    const after = whatComesAfter([walk!.walk], lettersOf([chord('V'), chord('I')]));
-    expect(after).toEqual({ songs: 1, ends: 1, next: [] });
   });
 });

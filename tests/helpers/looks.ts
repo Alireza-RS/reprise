@@ -12,7 +12,6 @@ export const looksCss = [
   'skills',
   'taste',
   'ear',
-  'flow',
   'chords',
   'charts',
   'recording',

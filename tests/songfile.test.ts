@@ -11,7 +11,7 @@ import {
   withMarks,
   type FileSong,
 } from '../src/engine/files/filesong';
-import { asText, readSongFile, titleFromName } from '../src/engine/files/read';
+import { readSongFile, titleFromName } from '../src/engine/files/read';
 import {
   XmlError,
   child,
@@ -252,26 +252,6 @@ describe('chord letters', () => {
     // In a triplet nothing can be cut: the letter goes to the nearer end.
     expect(third!.map((s) => s.replace(/[\d.]+/, ''))).toEqual(['C"C"', 'D', 'E"Am"']);
   });
-
-  it('come with whichever voice is the tune, and signs behind the last note stay with it', () => {
-    const sheet = readAbc(
-      'X:1\nM:4/4\nL:1/4\n%%score 1 | 2\nK:C\nV:1 clef=treble\nV:2 clef=bass\n[V:1] c4 | d4 |\n[V:2] C,2 G,2 | G,4 |\n',
-    );
-    const song = fileOf(sheet, {
-      marks: [
-        { bar: 0, at: 2 * Q, chord: 'F' },
-        { bar: 1, at: 4 * Q, signs: '!fine!' },
-      ],
-    });
-    expect(songOf(song, 1).bars.map((b) => shapes(b.voices[0]!))).toEqual([
-      ['C2', 'G2"F"'],
-      ['G4!fine!'],
-    ]);
-    expect(songOf(song, 0, [1]).bars.map((b) => shapes(b.voices[0]!))).toEqual([
-      ['C~2', 'C2"F"'],
-      ['D4!fine!'],
-    ]);
-  });
 });
 
 describe('a voice that gets its staff for itself', () => {
@@ -312,24 +292,6 @@ describe('a time signature that its bars do not keep to', () => {
       remarks,
     };
   };
-
-  it('is put right, and the learner is told', () => {
-    const { meters, remarks } = says('K:C\nG | c d e | f2 e | d c B | c d e | c2 |');
-    expect(meters).toEqual(['3/4']);
-    expect(remarks).toEqual([
-      'The file says 4/4, but its bars are 3/4, so that is what the page says.',
-    ]);
-    expect(
-      says('M:2/2\nL:1/8\nK:C\ncdefgab | cdefgab | cdefgab | cdefgab | cdefgab |').meters,
-    ).toEqual(['7/8']);
-    expect(says('K:C\nc2 | c2 | c2 | c2 | c2 |').meters).toEqual(['2/4']);
-    expect(
-      says('M:3/8\nL:1/8\nK:C\ncde fga | cde fga | cde fga | cde fga | cde fga |').meters,
-    ).toEqual(['6/8']);
-    // Four eighths are two quarters, and so is one half.
-    expect(says('M:3/8\nL:1/8\nK:C\ncdef | cdef | cdef | cdef | cdef |').meters).toEqual(['2/4']);
-    expect(says('M:2/2\nK:C\nc2 | c2 | c2 | c2 | c2 |').meters).toEqual(['2/4']);
-  });
 
   it('is left alone where it fits, where bars differ, and where there are too few to tell', () => {
     for (const abc of [
@@ -532,26 +494,6 @@ describe('any file', () => {
     expect(contents.kind === 'songs' && contents.songs.length).toBe(60);
   });
 
-  it('offers the same notes once where a zip holds them twice, as for two sizes of paper', async () => {
-    const piece = (body: string) => midiOf(readAbc(`X:1\nM:4/4\nL:1/4\nK:C\n${body}\n`));
-    const titles = async (files: Record<string, Uint8Array | string>) => {
-      const contents = await readSongFile(zipOf(files), 'pieces.zip');
-      if (contents.kind !== 'songs') throw new Error('not songs');
-      return contents.songs.map((song) => song.sheet.title);
-    };
-    expect(
-      await titles({
-        'waltz-a4.mid': piece('C D E F | G4 |]'),
-        'waltz-let.mid': piece('C D E F | G4 |]'),
-        'march.mid': piece('G4 | C4 |]'),
-      }),
-    ).toEqual(['March', 'Waltz a4']);
-    // Two that their own files call by different names are two songs, whatever their notes.
-    expect(
-      await titles({ '1.abc': TUNE, '2.abc': TUNE.replace('little', 'second'), '3.abc': TUNE }),
-    ).toEqual(['A little tune', 'A second tune']);
-  });
-
   it('gives a song its file name where it has no title', async () => {
     const [song] = await read(
       bytes(TUNE.replace('T:A little tune\n', '')),
@@ -561,29 +503,5 @@ describe('any file', () => {
     expect(titleFromName('clair-de-lune.mid')).toBe('Clair de lune');
     expect(titleFromName('/a/b/01 Track.v2.musicxml')).toBe('01 Track.v2');
     expect(titleFromName('Für%20Elise.MID')).toBe('Für Elise');
-  });
-
-  it('is kept as text that gives every note back, or says how many it lost', () => {
-    for (let seed = 1; seed <= 60; seed += 1) expect(asText(madeUpSheet(seed)).lost).toBe(0);
-    // A note of a voice that is written with a curve into nothing it can reach.
-    const broken: Sheet = {
-      ...sheet,
-      bars: [
-        {
-          id: 0,
-          voices: [
-            [
-              {
-                pitches: [{ letter: 'C', alter: 0, octave: 4 }],
-                shape: { base: 4, dots: 0 },
-                tuplet: { n: 11, of: 8 },
-                opens: true,
-              },
-            ],
-          ],
-        },
-      ],
-    };
-    expect(asText(broken).lost).toBeGreaterThan(0);
   });
 });

@@ -21,18 +21,28 @@ function decode(part: string): string {
   }
 }
 
-/** Pages that were given a new address. An old link or bookmark still arrives. */
-const MOVED: Record<string, string> = { explore: 'roadmap' };
+/** Pages that were given a new address, or whose place another one has taken. An old link or bookmark still arrives. */
+const MOVED: readonly [old: RegExp, now: string][] = [
+  [/^explore\b/, 'roadmap'],
+  // Verses and beats had pages of their own, up to version 1.13. They are among the songs now.
+  [/^flow\/on\/(?=.)/, 'song/flow-'],
+  [/^flow\/over\/(?=.)/, 'beat/'],
+  [/^beats\/(?=.)/, 'beat/own-'],
+  [/^(flow|beats)\b.*/, 'songs'],
+];
+
+/** The path as it is written today. */
+function moved(path: string): string {
+  const [old, now] = MOVED.find(([one]) => one.test(path)) ?? [];
+  return old ? path.replace(old, now!) : path;
+}
+
+const bare = (hash: string): string => hash.replace(/^#?\/?/, '');
 
 /** Reads a path such as "#/song/twinkle", "/song/twinkle" or "song/twinkle". */
 export function parse(hash: string): Route {
-  const parts = hash
-    .replace(/^#?\/?/, '')
-    .split('/')
-    .filter(Boolean)
-    .map(decode);
-  const name = parts[0] ?? '';
-  return { name: MOVED[name] ?? name, args: parts.slice(1) };
+  const parts = moved(bare(hash)).split('/').filter(Boolean).map(decode);
+  return { name: parts[0] ?? '', args: parts.slice(1) };
 }
 
 /** Pages that open over the home page, which stays where it is beneath them. */
@@ -51,7 +61,7 @@ const isSamePage = (a: Route, b: Route) =>
   (atHome(a) && atHome(b)) || (a.name === b.name && STAYS.includes(a.name));
 
 /** Screens that are over once they have been left. Going back does not lead into them. */
-const LEFT_BEHIND: readonly string[] = ['session', 'flow/record', 'flow/drums'];
+const LEFT_BEHIND: readonly string[] = ['session'];
 
 /** Pages whose address tells what is asked on them. Another question there is not another page. */
 const CHANGES_IN_PLACE: readonly string[] = ['add', 'chords'];
@@ -139,9 +149,9 @@ const ownAddress = HOST === 'web' && typeof location !== 'undefined';
 
 /** Shows the new address in the address bar when the page was reached by an old one. */
 function showNewAddress(): void {
-  const old = /^#\/?([^/]*)/.exec(location.hash)?.[1] ?? '';
-  const now = MOVED[decode(old)];
-  if (now) history.replaceState(history.state, '', location.hash.replace(/^#\/?[^/]*/, `#/${now}`));
+  const old = bare(location.hash);
+  const now = moved(old);
+  if (now !== old) history.replaceState(history.state, '', href(now));
 }
 
 if (ownAddress) showNewAddress();

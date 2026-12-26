@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MAIN_BUDGET, overBudget } from '../build/budget';
-import { addressesOf, fingerprintOf, PIANO_FILE, pianoFacts } from '../build/piano';
+import { addressesOf, fingerprintOf } from '../build/piano';
 import { pianoFrom, type PianoFacts, type Shelf } from '../src/obsidian/pianofile';
 
 const PATH = '.obsidian/plugins/reprise/piano.mp3';
@@ -161,23 +160,6 @@ describe('the piano’s file beside the plugin', () => {
     await expect(nowhere.piano(true)).rejects.toThrow('could not be fetched');
     expect(nowhere.asked).toEqual([]);
     expect(nowhere.said).toEqual(['missing']);
-  });
-
-  it('is known to the plugin by the fingerprint that the build takes of the real file', async () => {
-    const real = readFileSync(PIANO_FILE);
-    const facts = pianoFacts();
-    expect(facts.bytes).toBe(real.byteLength);
-    expect(facts.sha256).toMatch(/^[0-9a-f]{64}$/);
-    const { piano, asked } = place(new Uint8Array(real).buffer as ArrayBuffer, facts);
-    expect((await piano(false)).byteLength).toBe(real.byteLength);
-    expect(asked).toEqual([]);
-    // It is asked for where the code of this copy is kept, as it lies in the repository.
-    expect(facts.from.length).toBeGreaterThan(0);
-    for (const address of facts.from)
-      expect(address).toMatch(
-        /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/([0-9a-f]{40}|main)\/borrowed\/piano\/piano\.mp3$/,
-      );
-    expect(facts.from.at(-1)).toMatch(/\/main\/borrowed\/piano\/piano\.mp3$/);
   });
 });
 

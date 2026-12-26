@@ -3,10 +3,8 @@
 // or for a yes/no check. That keeps notes that sit between the piano keys
 // (Persian koron and sori, a singer sliding into a note) measurable.
 
-import { rules, STANDARD_RULES } from '../rules';
+import { rules } from '../rules';
 
-/** Concert pitch: the A above middle C. The learner can set another one, for an instrument tuned to it. */
-export const A4_HZ = STANDARD_RULES.a4;
 /** MIDI number of that A. Middle C is 60. */
 export const A4_MIDI = 69;
 
@@ -37,11 +35,6 @@ export function nearestNote(hz: number, a4 = rules().a4): NearestNote {
   const exact = hzToMidi(hz, a4);
   const midi = Math.round(exact);
   return { midi, cents: (exact - midi) * 100 };
-}
-
-/** Signed distance in cents from `hz` to a target MIDI note (which may be fractional). */
-export function centsFromMidi(hz: number, targetMidi: number, a4 = rules().a4): number {
-  return (hzToMidi(hz, a4) - targetMidi) * 100;
 }
 
 /** The pitch class 0..11 of a MIDI note (C = 0). */

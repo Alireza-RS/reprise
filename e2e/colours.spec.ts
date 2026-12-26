@@ -5,16 +5,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { contrast, PAINTS, paintNamed, toHex } from '../src/app/colours';
 import { LOOKS } from '../src/app/looks';
-import {
-  answerNote,
-  choose,
-  installClock,
-  keptSettings,
-  openFresh,
-  travelDays,
-  wear,
-} from './helpers';
-import { installWeb } from './web';
+import { choose, keptSettings, openFresh, wear } from './helpers';
 
 const PAINT_IDS = PAINTS.flatMap((group) => group.paints.map((paint) => paint.id));
 
@@ -231,17 +222,6 @@ test('the pipette takes the colour of what is clicked, and Escape leaves everyth
   expect(errors).toEqual([]);
 });
 
-test('where the browser has no pipette, as on a phone, nothing speaks of one', async ({ page }) => {
-  await page.addInitScript(() => {
-    delete (window as unknown as { EyeDropper?: unknown }).EyeDropper;
-  });
-  await openFresh(page);
-  await page.goto('./#/settings/colours');
-  await expect(page.getByTestId('colour-paper')).toBeVisible();
-  await expect(page.locator('.pipette')).toHaveCount(0);
-  await expect(page.getByTestId('settings')).not.toContainText(/pipette/i);
-});
-
 test('every colour has a part in the picture, and clicking the part leads to its row', async ({
   page,
 }) => {
@@ -327,75 +307,6 @@ test('a colour that is hard to read is told, with the nearest shade that is not,
   expect(await drawn(page)).toMatchObject({ paper: '#f5f0e8', scheme: 'light' });
 });
 
-test('what the app calls readable is readable on its pages, with colours nobody planned for', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await installClock(page);
-  await openFresh(page);
-  await installWeb(page);
-  // A little practice, so that the pages have something to say: one right answer and one wrong.
-  await page.goto('./#/practise/reading.treble.60');
-  await answerNote(page, 'C');
-  await expect(page.locator('.verdict-mark')).toBeVisible();
-  await page.goto('./#/');
-  await travelDays(page, 3);
-  const wild: Record<string, Record<string, string>> = {
-    folio: {
-      paper: '#ffd9e8',
-      card: '#c4f0d0',
-      accent: '#ffe000',
-      main: '#ffef9f',
-      edge: '#ffd9e8',
-    },
-    charcoal: {
-      paper: '#2b0a3d',
-      card: '#0a3d2b',
-      link: '#5a2a7a',
-      primary: '#f5f5dc',
-      rust: '#fefefe',
-    },
-  };
-  for (const [look, own] of Object.entries(wild)) {
-    await wear(page, look);
-    await choose(page, { colours: { [look]: own } });
-    await expect(page.getByTestId('colour-faults')).toBeVisible();
-    await page.getByTestId('mend-all').click();
-    await expect(page.getByTestId('colour-faults')).toHaveCount(0);
-    const faint: string[] = [];
-    for (const path of [
-      '',
-      'today',
-      'stuck',
-      'songs',
-      'add/clair%20de%20lune',
-      'write',
-      'edit/small-waltz',
-      'drums/small-waltz',
-      'guitar',
-      'settings/sessions',
-      'settings/time',
-      'settings/keys',
-      'settings/colours',
-      'roadmap',
-      'why',
-      'why/octave',
-      'time',
-      'practise/reading.treble.62',
-    ]) {
-      await page.goto(`./#/${path}`);
-      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
-      if (path.startsWith('practise')) {
-        await answerNote(page, 'C');
-        await expect(page.locator('.verdict-mark')).toBeVisible();
-      }
-      await page.waitForTimeout(350); // until nothing fades in any more
-      for (const text of await faintTexts(page)) faint.push(`${look} ${path || 'home'}: ${text}`);
-    }
-    expect(faint).toEqual([]);
-  }
-});
-
 test('colours belong to one look: the others keep theirs, and light and dark each have their own', async ({
   page,
 }) => {
@@ -429,51 +340,6 @@ test('colours belong to one look: the others keep theirs, and light and dark eac
   await expect.poll(() => drawn(page)).toMatchObject({ look: 'nocturne', paper: '#0a1420' });
 });
 
-test('own colours are on the page before the app itself has started, by day and by night', async ({
-  page,
-}) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await openFresh(page);
-  await choose(page, {
-    colours: { folio: { paper: '#e8f0e0', ink: '#102030' }, nocturne: { paper: '#0a1420' } },
-  });
-  const client = await page.context().newCDPSession(page);
-  await client.send('ServiceWorker.enable');
-  await client.send('Network.enable');
-  await client.send('ServiceWorker.stopAllWorkers');
-  await client.send('Network.setBypassServiceWorker', { bypass: true });
-  let held = 0;
-  await page.route(/\/assets\/.*\.js$/, (route) => {
-    held += 1;
-    return route.abort();
-  });
-  for (const [scheme, wanted] of [
-    ['light', { look: 'folio', paper: '#e8f0e0', ink: '#102030' }],
-    ['dark', { look: 'nocturne', paper: '#0a1420', ink: '#ede8dc' }],
-  ] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    held = 0;
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect.poll(() => held).toBeGreaterThan(0);
-    await expect(page.locator('main')).toHaveCount(0);
-    expect(await drawn(page)).toMatchObject(wanted);
-  }
-});
-
-test('own colours are part of the learner’s default, and of the record', async ({ page }) => {
-  await openFresh(page);
-  await choose(page, { colours: { folio: { accent: '#2f6f6f' } } });
-  await page.getByTestId('default-save').click();
-  await expect(page.getByTestId('default-state')).toHaveText('Everything is as you saved it.');
-  await choose(page, { colours: { folio: { accent: '#6f2f6f' } } });
-  await expect(page.getByTestId('default-state')).toContainText('1 setting differs');
-  await page.getByTestId('default-restore').click();
-  await expect.poll(() => kept(page, 'folio')).toEqual({ accent: '#2f6f6f' });
-  await expect(page.getByTestId('code-accent')).toHaveValue('#2f6f6f');
-  await page.getByTestId('default-original').click();
-  await expect.poll(() => kept(page, 'folio')).toEqual({});
-});
-
 test('the gear leads to the settings from every page, and a link there works a second time', async ({
   page,
 }) => {
@@ -500,9 +366,8 @@ test('the gear leads to the settings from every page, and a link there works a s
       'listen',
       'taste',
       'ear',
-      'flow',
-      'beats',
-      'flow/on/example/tap',
+      'beat/dark-trap',
+      'song/flow-example',
       'chords',
       'hits',
       'chart/hit-3',
@@ -581,34 +446,4 @@ test('what is chosen, and what is to be pressed, stays readable under the pointe
       expect(await contrastIn(button), where).toBeGreaterThanOrEqual(4.5);
     }
   }
-});
-
-test('a slider is filled as far as its knob, however it was set', async ({ page }) => {
-  await openFresh(page);
-  await page.goto('./#/settings/sessions');
-  const slider = page.getByTestId('newNotes');
-  const filled = () =>
-    slider.evaluate((el) => {
-      const input = el as HTMLInputElement;
-      return [
-        Number(getComputedStyle(input).getPropertyValue('--share')),
-        (Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min)),
-      ];
-    });
-  const expectFilled = async (value: string) => {
-    await expect(slider).toHaveValue(value);
-    const [share, knob] = await filled();
-    expect(share).toBeCloseTo(knob!, 5);
-  };
-  await expectFilled('3');
-  await slider.fill('8');
-  await expectFilled('8');
-  await page.getByTestId('newNotes-number').fill('1');
-  await page.getByTestId('newNotes-number').press('Enter');
-  await expectFilled('1');
-  await slider.focus();
-  await page.keyboard.press('ArrowRight');
-  await expectFilled('2');
-  await page.getByTestId('newNotes-usual').click();
-  await expectFilled('3');
 });

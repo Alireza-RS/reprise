@@ -2,10 +2,12 @@
 // those that are just being looked at, and the way into the editor.
 
 import { useMemo, useState } from 'preact/hooks';
+import { isOn, play, stop } from '../../app/player';
 import { go } from '../../app/router';
+import type { Mark } from '../../engine/player/piece';
 import { signatureOf, someBars, type Sheet } from '../../engine/score/sheet';
 import { namesIn } from '../../engine/music/notes';
-import { writeSheet } from '../../engine/score/abc';
+import { charIn, writeSheet } from '../../engine/score/abc';
 import { penAtEnd } from '../../engine/score/pen';
 import { partnersOf, songOf } from '../../engine/files/filesong';
 import { barAt, pageFor, type Wanted } from '../../engine/transcribe/draft';
@@ -13,10 +15,12 @@ import type { Reading } from '../../engine/transcribe/reading';
 import { Notation } from '../../ui/Notation';
 import { keepDraft, newDraftId } from '../songs/drafts';
 import { aboutPage } from '../songs/Preview';
-import type { Player } from '../songs/player';
+import { pieceOfSheet } from '../songs/player';
 
 /** So many bars are shown at once. */
 const SHOWN = 8;
+/** What they are called while they play. */
+const CALLED = 'recording page';
 
 /** The page, and how its notes are called. */
 export function usePage(reading: Reading, wanted: Wanted, title: string) {
@@ -38,26 +42,26 @@ export function PageCard(props: {
   onWanted: (wanted: Wanted) => void;
   /** The second that is being looked at. */
   at: number;
-  player: Player;
   /** Whatever else is playing falls silent. */
   onQuiet: () => void;
 }) {
-  const { reading, page, wanted, player } = props;
+  const { reading, page, wanted } = props;
   const [isBusy, setIsBusy] = useState(false);
   const [trouble, setTrouble] = useState('');
   const bar = Math.min(page.bars.length - 1, barAt(reading, props.at, wanted));
   const from = Math.floor(bar / SHOWN) * SHOWN;
   const to = Math.min(page.bars.length, from + SHOWN) - 1;
   const shown = useMemo(() => someBars(page, from, to), [page, from, to]);
-  const abc = useMemo(
-    () => writeSheet(shown, { bare: true, open: to < page.bars.length - 1 }).abc,
-    [shown],
-  );
-  const isPlaying = player.playing === 'page';
+  const [abc, charOf] = useMemo(() => {
+    const written = writeSheet(shown, { bare: true, open: to < page.bars.length - 1 });
+    const char = charIn(written);
+    return [written.abc, (mark: Mark) => (typeof mark === 'number' ? null : char(mark))] as const;
+  }, [shown]);
+  const isPlaying = isOn(CALLED);
 
   const open = async () => {
     props.onQuiet();
-    player.stop();
+    stop();
     setIsBusy(true);
     try {
       const id = newDraftId();
@@ -89,14 +93,18 @@ export function PageCard(props: {
         {aboutPage(page)}. These are bars {from + 1} to {to + 1}. Move the picture, and the page
         turns with it.
       </p>
-      <Notation abc={abc} label={`Bars ${from + 1} to ${to + 1} of the page`} />
+      <Notation
+        abc={abc}
+        label={`Bars ${from + 1} to ${to + 1} of the page`}
+        lit={{ piece: CALLED, charOf }}
+      />
       <div class="row">
         <button
           type="button"
           onClick={() => {
             props.onQuiet();
-            if (isPlaying) player.stop();
-            else player.play('page', shown);
+            if (isPlaying) stop();
+            else play(pieceOfSheet(shown, { name: CALLED, title: page.title || 'The page' }));
           }}
           data-testid="hear-page"
         >

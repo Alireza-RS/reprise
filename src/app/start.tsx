@@ -9,9 +9,11 @@ import { endAudio, restAudio } from '../audio/engine';
 import { stopMic } from '../audio/mic';
 import { dropDrums } from '../audio/drums';
 import { dropInstruments } from '../audio/instruments';
+import { dropLayers } from '../audio/layers';
 import { dropPiano, fetchPiano } from '../audio/piano';
 import { midiPermission, startMidi, stopMidi } from '../midi/midi';
 import { dropTake } from '../features/recording/take';
+import { VersePage } from '../features/songs/BeatPage';
 import { HomeScreen } from '../screens/Home';
 import { PractiseScreen } from '../screens/Practise';
 import { SCREENS } from '../screens/registry';
@@ -25,12 +27,14 @@ import { SongsScreen } from '../screens/Songs';
 import { WhyListScreen, WhyScreen } from '../screens/WhyScreens';
 import { Logo } from '../ui/Logo';
 import { backTo } from '../ui/PageTop';
+import { PageBar } from '../ui/PlayerBar';
 import { Title } from '../ui/Title';
 import { APP_NAME } from './brand';
 import { HOST, recordPlace } from './host';
+import { followPages, stop } from './player';
 import { styledBox } from './paint';
 import { followLinksIn, href, route, STAYS } from './router';
-import { boot, bootError, booted, prefs, store } from './state';
+import { boot, bootError, booted, prefs, store, verses } from './state';
 import { isDarkAround, watchLook } from './theme';
 import { endVault, flushFolder, initVault, saveSoon } from './vault';
 import '../features';
@@ -63,6 +67,12 @@ function Missing({ name }: { name: string }) {
   );
 }
 
+/** A song that is played, or one that is spoken. */
+function SongPage({ id }: { id: string }) {
+  const verse = verses.value.find((song) => song.id === id);
+  return verse ? <VersePage song={verse} /> : <SongScreen songId={id} />;
+}
+
 function Screen(): ComponentChildren {
   const { name, args } = route.value;
   switch (name) {
@@ -85,7 +95,7 @@ function Screen(): ComponentChildren {
     case 'songs':
       return <SongsScreen />;
     case 'song':
-      return <SongScreen key={args[0]} songId={args[0] ?? ''} />;
+      return <SongPage key={args[0]} id={args[0] ?? ''} />;
     case 'practise':
       return <PractiseScreen key={args[0]} skillId={args[0] ?? ''} />;
     case 'skills':
@@ -141,6 +151,7 @@ function App({ notices }: { notices?: ComponentChildren }) {
   return (
     <>
       <Screen />
+      <PageBar />
       {notices}
     </>
   );
@@ -202,10 +213,12 @@ function draw(what: ComponentChildren, box: HTMLElement): () => void {
     stopBox();
     // Nothing goes on sounding behind a closed tab.
     if (boxes === 0) {
+      stop();
       restAudio();
       dropPiano();
       dropInstruments();
       dropDrums();
+      dropLayers();
     }
     void flushFolder();
   };
@@ -225,6 +238,7 @@ export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => v
   });
   const takeOut = draw(<App notices={notices} />, box);
   const stopLook = watchLook();
+  const stopFollowing = followPages();
   // Everything that has to be there at once is on its way by then.
   // (Only from where the app itself lies. Another site is asked when somebody wants to hear a note.)
   const piano = window.setTimeout(
@@ -240,6 +254,7 @@ export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => v
     stopMic();
     stopMidi();
     stopLook();
+    stopFollowing();
     stopLinks?.();
     takeOut();
   };

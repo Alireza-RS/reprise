@@ -221,13 +221,3 @@ export function stopMic(resetState = true): void {
 export function micStream(): MediaStream | null {
   return stream;
 }
-
-/** Whether the browser already holds permission for the microphone, without asking. */
-export async function micPermission(): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
-  try {
-    const status = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-    return status.state;
-  } catch {
-    return 'unknown';
-  }
-}

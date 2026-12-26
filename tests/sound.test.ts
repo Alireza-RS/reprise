@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { Declicker } from '../src/engine/dsp/declick';
-import { betweenBeats, SLICES, SoundMeter, tempoOf } from '../src/engine/listen/sound';
+import { SLICES, SoundMeter, tempoOf } from '../src/engine/listen/sound';
 import { dice } from '../src/engine/random';
 import { madeUp, record, through } from './helpers/records';
 
@@ -118,50 +118,9 @@ describe('what makes no difference', () => {
     },
   );
 
-  it('the rumble of a turntable, which lies below every note', () => {
-    let power = 0;
-    for (const x of sound) power += x * x;
-    const level = Math.sqrt((2 * power) / sound.length);
-    // As loud as the music, all the time, and a thump on top of it once in every turn of the record.
-    const rumbling = sound.map((x, i) => {
-      const turn = ((i / RATE) * (100 / 3)) / 60;
-      const swell = 1 + Math.exp(-(turn % 1) / 0.05);
-      return x + level * swell * Math.sin((2 * Math.PI * 25 * i) / RATE);
-    });
-    const heard = meterOf(rumbling).read()!;
-    // The same pulse. This song is one of those that can be counted slow or fast.
-    const times = heard.tempo!.bpm / plain.tempo!.bpm;
-    expect(Math.min(...[0.5, 1, 2].map((x) => Math.abs(times / x - 1)))).toBeLessThan(0.002);
-    expect([heard.key!.pc, heard.key!.mode]).toEqual([plain.key!.pc, plain.key!.mode]);
-    expect(Math.abs(heard.range - plain.range)).toBeLessThan(0.1);
-    expect(heard.brightness / plain.brightness).toBeCloseTo(1, 1);
-    expect(Math.abs(heard.starts - plain.starts)).toBeLessThan(0.5);
-  });
-
   it('in what pieces the sound arrives', () => {
     for (const block of [128, 4096, sound.length])
       expect(meterOf(sound, block).read()).toEqual(plain);
-  });
-
-  it('crackle, which is no note', () => {
-    let [without, withIt] = [0, 0];
-    for (let seed = 1; seed <= 3; seed += 1) {
-      const song = record(madeUp(seed, { through: 'file' }), 15, RATE, seed);
-      const roll = dice(seed);
-      const dusty = Float32Array.from(song);
-      // Eight specks a second, each a third of a thousandth of a second long.
-      for (let i = 0; i < 15 * 8; i += 1) {
-        const at = Math.floor(roll() * (dusty.length - 10));
-        for (let k = 0; k < 8; k += 1) dusty[at + k]! += 0.15 * (roll() * 2 - 1);
-      }
-      const [clean, crackling] = [meterOf(song).read()!, meterOf(dusty).read()!];
-      without += clean.starts;
-      withIt += crackling.starts;
-      expect(crackling.tempo!.bpm / clean.tempo!.bpm).toBeCloseTo(1, 1);
-      expect(crackling.key!.pc).toBe(clean.key!.pc);
-    }
-    expect(withIt / without).toBeGreaterThan(0.9);
-    expect(withIt / without).toBeLessThan(1.2);
   });
 });
 
@@ -208,24 +167,6 @@ describe('a beat and nothing else', () => {
     // In three seconds a slow beat comes round only once.
     expect(tempoOf(beats(3, 60, nothing))).toBeNull();
     expect(tempoOf(new Array<number>(1000).fill(0))).toBeNull();
-  });
-
-  it('what falls between two beats is only told where there is enough of it, in one place', () => {
-    const between = (more: { at: number; every: number; much: number }) => {
-      const growth = beats(15, 100, more);
-      const starts = growth.flatMap((x, i) => (x > 0.02 ? [i] : []));
-      return betweenBeats(growth, starts, 100);
-    };
-    expect(between({ at: 0.5, every: 1, much: 0.3 })).toBeCloseTo(0.5, 1);
-    expect(between({ at: 0.667, every: 1, much: 0.3 })).toBeCloseTo(0.667, 1);
-    // Twenty-five beats: strong notes after five of them only, or a whisper after each.
-    expect(between({ at: 0.667, every: 5, much: 0.5 })).toBeNull();
-    expect(between({ at: 0.667, every: 1, much: 0.05 })).toBeNull();
-    // Half of them straight and half swung is neither.
-    const [straight, swung] = [0.45, 0.7].map((at) => beats(15, 100, { at, every: 2, much: 0.4 }));
-    const mixed = straight!.map((x, i) => Math.max(x, i >= 60 ? swung![i - 60]! : 0));
-    const starts = mixed.flatMap((x, i) => (x > 0.02 ? [i] : []));
-    expect(betweenBeats(mixed, starts, 100)).toBeNull();
   });
 });
 

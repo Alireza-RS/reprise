@@ -1,19 +1,29 @@
-// Plays a page of music as somebody at a piano would, for whoever wants to hear
-// what it is, or whether it is right: all that stands on it, with the tune in
-// front. Under a tune that has only chord letters the left hand plays those.
+// A page of music as somebody at a piano would play it, for whoever wants to
+// hear what it is, or whether it is right: all that stands on it, with the
+// tune in front. Under a tune that has only chord letters the left hand plays
+// those. What comes of it is a piece (see engine/player/piece), which the bar
+// at the bottom of the page plays, part by part.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
 import { listed } from '../../app/format';
-import { prefs } from '../../app/state';
+import { prefs, savePrefs } from '../../app/state';
 import { DRUM_KIT, hitDrum } from '../../audio/drums';
-import { audio, playSequence, type Sequence, type SequenceEvent } from '../../audio/engine';
-import { withInstruments } from '../../audio/instruments';
+import { audio, playSequence, type SequenceEvent } from '../../audio/engine';
+import { fetchInstrument, wantNow, withInstruments } from '../../audio/instruments';
 import { BESIDE_DRUMS, stage, stageWithDrums } from '../../audio/stage';
-import { partsIn } from '../../engine/score/abc';
+import { drumsUsed, type DrumHit } from '../../engine/drums/kit';
+import type {
+  Mark,
+  Piece,
+  PieceBar,
+  PiecePart,
+  Running,
+  Spot,
+  SungSpot,
+} from '../../engine/player/piece';
 import { accompanyScore, accompanySheet, type Touch } from '../../engine/score/accompany';
 import type { Place } from '../../engine/score/edit';
 import { heard } from '../../engine/score/pen';
-import { played, type Key, type Part, type Way } from '../../engine/score/playing';
+import { pacing, played, type Key, type Part } from '../../engine/score/playing';
 import {
   CALLED,
   isSung,
@@ -25,16 +35,16 @@ import {
 import { lengthOf, since } from '../../engine/score/resume';
 import {
   beatTicksFor,
+  parseScore,
   performAllNotes,
   performDrums,
   TICKS_PER_QUARTER,
   ticksToSeconds,
-  type PerformedNote,
   type Score,
-  type ScoreNote,
 } from '../../engine/score/score';
-import { barLength, type Sheet } from '../../engine/score/sheet';
+import { barLength, barNumber, inForce, type Sheet } from '../../engine/score/sheet';
 import type { Song } from '../../engine/songs/library';
+import { saidOf, together, UNPRINTED } from '../../engine/songs/whole';
 
 /** Beats a minute for a page that does not say. */
 const USUAL_TEMPO = 96;
@@ -48,47 +58,40 @@ export function secondsPerQuarter(sheet: Sheet): number {
 /** How long a piece takes to come to its end, in quarter notes. */
 const LAST_STRETCH = 5;
 
-export interface Performance<Mark> {
-  events: SequenceEvent[];
-  /** What the first events stand for on the page. The ones after them are the chords that go with it, and the drums. */
-  marks: Mark[];
-  /** Who plays each voice: an instrument of which there are recordings, or nobody but the piano. */
-  players: (Instrument | null)[];
-  /** Drums are heard in it. */
-  hasDrums: boolean;
-}
-
-/** Who is silent while a piece plays: voices by their numbers, and the drums. */
-export interface Resting {
-  voices?: readonly number[];
-  drums?: boolean;
-}
+/** What the parts are called that stand on no staff. */
+export const CHORDS = 'chords';
+export const DRUMS = 'drums';
 
 /** What is asked of the sound card for a stroke on a drum: its place in time is all that it has. */
 const STROKE = 0.2;
 
+/** How long a drum stays lit, in seconds. */
+const LIT = 0.12;
+
+/** What there is to know of a voice for the row that it gets among the parts. */
+export interface VoiceSeen {
+  staff: number;
+  clef: string;
+  /** What its file calls it, and whether that is somebody who sings. */
+  name?: string;
+  isSung?: boolean;
+}
+
+interface Beaten {
+  at: number;
+  hit: DrumHit;
+}
+
 /** The strokes on the drums, as things to be played: `at` in seconds from the beginning. */
-const drumEvents = (
-  strokes: readonly { at: number; hit: { key: number; loud: number } }[],
-): SequenceEvent[] =>
+const drumEvents = (strokes: readonly Beaten[], lane: number): SequenceEvent[] =>
   strokes.map(({ at, hit }) => ({
     at,
     dur: STROKE,
     midi: [],
+    lane,
     // (They pass the same desk as everybody else, and are not the ones who step back there.)
     play: (when, into) =>
       void hitDrum(audio(), hit, when, into, prefs.value.drumVolume / BESIDE_DRUMS),
-  }));
-
-/** Where a piece is sent: one with drums leaves them room. */
-const stageFor = (hasDrums: boolean): AudioNode => (hasDrums ? stageWithDrums() : stage());
-
-const eventsOf = (keys: readonly Key[], way: Way): SequenceEvent[] =>
-  played(keys, way).map(({ at, dur, midi, gain, as }) => ({
-    at,
-    dur,
-    midi,
-    how: as ? { gain, as } : { gain },
   }));
 
 /** Whether each part is to sound as its own instrument: the learner may want everything on the piano. */
@@ -129,193 +132,332 @@ export function heardIn(players: readonly (Instrument | null)[], hasDrums = fals
   ]);
 }
 
-/**
- * Everything that sounds when a page is played from a bar on: the notes on it,
- * and chords under a tune that has nothing else but letters. `cast` says who
- * plays each voice, where the page is a part of something larger and cannot
- * know by itself.
- */
-export function asPlayed(
-  sheet: Sheet,
-  fromBar = 0,
-  isWhole = true,
-  cast?: readonly (Instrument | null)[],
-  resting: Resting = {},
-): Performance<Place> {
-  const pace = secondsPerQuarter(sheet);
-  const before = sheet.bars.slice(0, fromBar).reduce((sum, bar) => sum + barLength(bar), 0);
-  const under =
-    sheet.voices.length > 1 ? [] : accompanySheet(sheet).filter(({ at }) => at >= before - 1);
-  const isAlone = sheet.voices.length === 1 && under.length === 0;
-  const players = asWritten() ? [...(cast ?? playersOfSheet(sheet))] : sheet.voices.map(() => null);
-  const rests = new Set(resting.voices ?? []);
-  const all = heard(sheet, fromBar).flatMap(({ midi, at, dur, place }) => {
-    const top = Math.max(...midi);
-    const as = players[place.voice];
-    return midi.map((one) => ({
-      place,
-      key: {
-        at: at * pace,
-        dur: dur * pace * HELD,
-        midi: one,
-        part: partOf(place.voice, one === top, isAlone),
-        ...(as ? { as } : {}),
-      },
-    }));
+/** One note that stands on a page, in seconds. */
+interface Line<M> {
+  /** Where it stands on the page. A part that is not on the page has none. */
+  mark?: M;
+  voice: number;
+  at: number;
+  dur: number;
+  midi: number;
+  /** The highest of those that begin with it in its voice. */
+  isTop: boolean;
+  word?: string;
+  joined?: boolean;
+}
+
+/** All that a page asks for, before anybody plays it. */
+interface Asked<M> {
+  lines: Line<M>[];
+  /** The chords that go under a tune. */
+  under: Key[];
+  strokes: Beaten[];
+  bars: PieceBar[];
+  /** Each voice, and who plays it. */
+  voices: readonly VoiceSeen[];
+  players: (Instrument | null)[];
+  hasPedal: boolean;
+  /** Over how many seconds it slows down at its end. */
+  slowsOver: number;
+}
+
+export interface Performance<M> {
+  /** The notes come first, in the order of `marks`, then the chords under them, then the drums. */
+  events: SequenceEvent[];
+  marks: (M | undefined)[];
+  /** What each lane of the events is. */
+  parts: PiecePart[];
+  /** Who plays each of those parts: an instrument of which there are recordings, or nobody but the piano. */
+  players: (Instrument | null)[];
+  hasDrums: boolean;
+  bars: PieceBar[];
+  words: SungSpot[];
+}
+
+const byTime = (a: Spot, b: Spot) => a.at - b.at;
+
+/** The syllables of the first voice that has any. One that is held over several notes lasts until the next one, or a rest. */
+function wordsOf<M extends Mark>(lines: readonly Line<M>[], at: (i: number) => number): SungSpot[] {
+  const voice = Math.min(...lines.map((line) => (line.word ? line.voice : Infinity)));
+  const its = lines
+    .map((line, i) => ({ ...line, at: at(i) }))
+    .filter((line) => line.voice === voice && line.isTop)
+    .sort(byLine);
+  const out: SungSpot[] = [];
+  for (const { mark, at: from, dur, midi, word, joined } of its) {
+    const last = out.at(-1);
+    if (word)
+      out.push({
+        ...(mark === undefined ? {} : { mark }),
+        at: from,
+        dur,
+        high: midi,
+        word,
+        ...(joined ? { joined } : {}),
+      });
+    else if (last && from - (last.at + last.dur) < REST) last.dur = from + dur - last.at;
+  }
+  return out;
+}
+const byLine = (a: { at: number }, b: { at: number }) => a.at - b.at;
+/** A gap this long between two notes is a rest, in seconds. Fingers let go a little earlier than that anyway. */
+const REST = 0.3;
+
+/** Has a page played: everything that sounds, and what each part of it does. */
+function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
+  const { lines, under, strokes, bars, voices, players, hasPedal, slowsOver } = asked;
+  const isAlone = players.length === 1 && under.length === 0;
+  const keys: Key[] = [
+    ...lines.map(({ at, dur, midi, voice, isTop }) => ({
+      at,
+      dur: dur * HELD,
+      midi,
+      part: partOf(voice, isTop, isAlone),
+      ...(players[voice] ? { as: players[voice] } : {}),
+    })),
+    ...under,
+  ];
+  const struck = played(keys, { hasPedal: hasPedal && !isAlone, slowsOver });
+  const paced = pacing(keys, slowsOver);
+  // Two voices on one staff that the same player plays are one part: nobody switches off half a hand.
+  const heads: number[] = [];
+  const lanes = voices.map(({ staff }, v) => {
+    const lane = heads.findIndex(
+      (head) => voices[head]!.staff === staff && players[head] === players[v],
+    );
+    return lane >= 0 ? lane : heads.push(v) - 1;
   });
-  const notes = all.filter(({ place }) => !rests.has(place.voice));
-  const quiet = all.filter(({ place }) => rests.has(place.voice));
-  const strokes = resting.drums ? [] : strokesOfSheet(sheet, fromBar, pace);
-  const struck = eventsOf(
-    [...notes.map(({ key }) => key), ...keysOf(under, before, pace / TICKS_PER_QUARTER)],
-    {
-      hasPedal: isWhole && !isAlone,
-      // (A drummer keeps the time to the last stroke: with drums nothing slows down.)
-      slowsOver: isWhole && strokes.length === 0 ? LAST_STRETCH * pace : 0,
-    },
+  const cast = heads.map((head) => players[head] ?? null);
+  const names = namesFor(
+    heads.map((head) => voices[head]!),
+    cast,
   );
+  /** The chords under a tune have a lane behind those, and the drums the last one. */
+  const chords = heads.length;
+  const drums = chords + (under.length > 0 ? 1 : 0);
+  const laneAt = (i: number) => (lines[i] ? lanes[lines[i].voice]! : chords);
+  const events: SequenceEvent[] = struck.map(({ at, dur, midi, gain, as }, i) => ({
+    at,
+    dur,
+    midi,
+    how: as ? { gain, as } : { gain },
+    lane: laneAt(i),
+  }));
+  // A light goes out when the note is over that is written, however long the pedal lets it ring.
+  const spots: Spot[][] = Array.from({ length: drums + 1 }, () => []);
+  keys.forEach(({ at, dur, midi }, i) => {
+    const mark = lines[i]?.mark;
+    spots[laneAt(i)]!.push({
+      at: struck[i]!.at,
+      dur: Math.max(0.05, paced(at + dur) - struck[i]!.at),
+      high: midi,
+      ...(mark === undefined ? {} : { mark }),
+    });
+  });
+  const used = drumsUsed([strokes.map(({ hit }) => hit)]);
+  for (const { at, hit } of strokes)
+    spots[drums]!.push({ at, dur: LIT, high: used.indexOf(hit.key) });
+  const partAt = (lane: number, id: string, name: string): PiecePart => ({
+    id,
+    name,
+    spots: spots[lane]!.sort(byTime),
+  });
   return {
-    events: [
-      ...struck.slice(0, notes.length),
-      ...quiet.map(({ key }) => unheard(key)),
-      ...struck.slice(notes.length),
-      ...drumEvents(strokes),
+    events: [...events, ...drumEvents(strokes, drums)],
+    marks: lines.map(({ mark }) => mark),
+    parts: [
+      ...names.map((name, lane) => partAt(lane, String(heads[lane]), name)),
+      ...(under.length > 0 ? [partAt(chords, CHORDS, 'Chords')] : []),
+      ...(strokes.length > 0 ? [partAt(drums, DRUMS, 'Drums')] : []),
     ],
-    marks: [...notes, ...quiet].map(({ place }) => place),
-    // (The chords under a tune are the piano's.)
-    players: under.length > 0 ? [...players, null] : players,
+    players: under.length > 0 ? [...cast, under[0]!.as ?? null] : cast,
     hasDrums: strokes.length > 0,
+    bars: bars.map((bar) => ({ ...bar, at: paced(bar.at) })),
+    words: wordsOf(lines, (i) => struck[i]!.at),
   };
 }
 
-/** A note of a part that rests: it is not heard, and the page still shows where the piece is. */
-const unheard = ({ at }: { at: number }): SequenceEvent => ({ at, dur: 0.01, midi: [] });
-
-/** The strokes on the drums of a page from a bar on, straight through, in seconds. */
-function strokesOfSheet(sheet: Sheet, fromBar: number, pace: number) {
-  const out: { at: number; hit: { key: number; loud: number } }[] = [];
+/**
+ * Everything that sounds when a page is played: the notes on it, and chords
+ * under a tune that has nothing else but letters. `cast` says who plays each
+ * voice, where the page is a part of something larger and cannot know by
+ * itself. What is only listened to for its mistakes is not played as a whole
+ * piece is: no pedal then, and no end that slows down.
+ */
+export function asPlayed(
+  sheet: Sheet,
+  isWhole = true,
+  cast?: readonly (Instrument | null)[],
+): Performance<Place> {
+  const pace = secondsPerQuarter(sheet);
+  const under = sheet.voices.length > 1 ? [] : accompanySheet(sheet);
+  const players = asWritten() ? [...(cast ?? playersOfSheet(sheet))] : sheet.voices.map(() => null);
+  const sung = sungIn(sheet);
+  const lines = heard(sheet, 0).flatMap(({ midi, at, dur, place }): Line<Place>[] => {
+    const top = Math.max(...midi);
+    const { word, joined } = sheet.bars[place.bar]?.voices[place.voice]?.[place.event] ?? {};
+    return midi.map((one) => ({
+      mark: place,
+      voice: place.voice,
+      at: at * pace,
+      dur: dur * pace,
+      midi: one,
+      isTop: one === top,
+      ...(word ? { word } : {}),
+      ...(joined ? { joined } : {}),
+    }));
+  });
+  const strokes: Beaten[] = [];
+  const bars: PieceBar[] = [];
+  const holds = inForce(sheet);
   let clock = 0;
-  for (const bar of sheet.bars.slice(fromBar)) {
+  sheet.bars.forEach((bar, b) => {
     const length = barLength(bar);
+    const at = (clock / TICKS_PER_QUARTER) * pace;
+    bars.push({ at, number: barNumber(sheet, b), beats: length / beatTicksFor(holds[b]!.meter) });
     for (const hit of bar.drums ?? [])
-      if (hit.at < length) out.push({ at: ((clock + hit.at) / TICKS_PER_QUARTER) * pace, hit });
+      if (hit.at < length) strokes.push({ at: at + (hit.at / TICKS_PER_QUARTER) * pace, hit });
     clock += length;
-  }
-  return out;
+  });
+  return performed({
+    lines,
+    under: keysOf(under, pace / TICKS_PER_QUARTER),
+    strokes,
+    bars,
+    voices: sheet.voices.map((voice, v) => ({ ...voice, isSung: sung[v]! })),
+    players,
+    hasPedal: isWhole,
+    // (A drummer keeps the time to the last stroke: with drums nothing slows down.)
+    slowsOver: isWhole && strokes.length === 0 ? LAST_STRETCH * pace : 0,
+  });
 }
 
 /** Whether a page has drums at all. */
 export const hasDrumsIn = (sheet: Sheet): boolean => sheet.bars.some((bar) => bar.drums?.length);
 
-/** Who plays each voice of a song of the library: its text says what its file said. A song for the guitar is plucked. */
-export function playersOfSong(score: Score, isGuitar: boolean): (Instrument | null)[] {
-  const said = partsIn(score.abc);
-  const named =
-    said.length === score.voices.length
-      ? playersOf(
-          said,
-          score.voices.map(({ notes }) => spanOf(notes.map(({ midi }) => Math.round(midi)))),
-        )
-      : score.voices.map(() => null);
+/** Where the notes of a voice of a song lie. */
+const spanIn = (score: Score, voice: number): Span =>
+  spanOf(score.voices[voice]!.notes.map(({ midi }) => Math.round(midi)));
+
+/** Everything that is known of a song before it is played: its score, and what its text says of each voice. */
+export interface Known {
+  score: Score;
+  said: readonly { name: string; program?: number }[];
+  isGuitar: boolean;
+  /** The song has other bars than the parts that were kept with it, so that those cannot play. */
+  isAlone?: boolean;
+}
+
+/** What is known of a song of the library, with everybody who plays in it. */
+export function knownOf({
+  score,
+  instrument,
+  others,
+}: Pick<Song, 'score' | 'instrument' | 'others'>): Known {
+  const isGuitar = instrument === 'guitar';
+  const own = { score, said: saidOf(score), isGuitar };
+  if (!others) return own;
+  const rest = parseScore(others.abc);
+  const all = together(score, rest, others);
+  return all
+    ? { score: all, said: [...own.said, ...saidOf(rest)], isGuitar }
+    : { ...own, isAlone: true };
+}
+
+/** Who plays each voice of a song: its text says what its file said. A song for the guitar is plucked. */
+export function playersOfSong({ score, said, isGuitar }: Known): (Instrument | null)[] {
+  const isSaid = said.some(({ name, program }) => name || program !== undefined);
+  const named = isSaid
+    ? playersOf(
+        said,
+        score.voices.map((_, v) => spanIn(score, v)),
+      )
+    : score.voices.map(() => null);
   return named.map((one) => one ?? (isGuitar ? 'guitar' : null));
 }
 
 /**
- * What each voice of a song is called, where somebody chooses who plays: by
- * what its file said, or else by who plays it. Two staves of one instrument are
- * told apart by where they lie.
+ * What each part is called, where somebody chooses who plays. Files name their
+ * parts in the language of whoever typed them, "fagotti" or "corni_first", so
+ * where it is known who plays the app says it in its own word, unless the name
+ * has that word in it, "Violin II", or is a singer's. Two staves of one
+ * instrument are told apart by where they lie.
  */
-export function namesOfSong(score: Score, isGuitar: boolean): string[] {
-  const said = partsIn(score.abc);
-  const players = playersOfSong(score, isGuitar);
-  const plain = score.voices.map((_, v) => {
-    const name = said.length === score.voices.length ? said[v]!.name.trim() : '';
+function namesFor(voices: readonly VoiceSeen[], players: readonly (Instrument | null)[]): string[] {
+  const plain = voices.map(({ name, isSung: sings }, v) => {
+    // ("ViolinI", "TenorStaff": a file's names are often written for a program.)
+    const own = (name ?? '')
+      .replaceAll('_', ' ')
+      .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+      .replace(/ ?staff$/i, '')
+      .trim();
     const sound = players[v] ? CALLED[players[v]] : 'piano';
-    return name || sound.charAt(0).toUpperCase() + sound.slice(1);
+    const isKept = own && (!players[v] || sings || own.toLowerCase().includes(sound));
+    const called = isKept ? own : sound;
+    return called.charAt(0).toUpperCase() + called.slice(1);
   });
   return plain.map((name, v) => {
     const same = plain.flatMap((other, at) => (other === name ? [at] : []));
     if (same.length === 1) return name;
     if (same.length > 2) return `${name} ${same.indexOf(v) + 1}`;
-    const low = same.filter((at) => score.voices[at]!.clef === 'bass');
+    const low = same.filter((at) => voices[at]!.clef === 'bass');
+    // (Of two guitars, which both stand in the treble, neither is the upper one.)
+    if (low.length !== 1 && players[v]) return `${name} ${same.indexOf(v) + 1}`;
     const isLower = low.length === 1 ? low[0] === v : same[1] === v;
     return `${name}, ${isLower ? 'lower' : 'upper'} staff`;
   });
 }
 
-/** Who rests in a song, as the learner left it (see `resting` among the preferences). */
-export function restingIn(songId: string): Resting & { voices: number[]; drums: boolean } {
-  const kept: unknown = prefs.value.resting?.[songId];
-  const list: unknown[] = Array.isArray(kept) ? kept : [];
-  return {
-    voices: list.filter((one) => typeof one === 'number'),
-    drums: list.includes('drums'),
-  };
-}
-
 /** The same for a song of the library, in the order in which its bars are played. */
-export function songAsPlayed(
-  score: Score,
-  fromBar: number,
-  isGuitar: boolean,
-  resting: Resting = {},
-): Performance<PerformedNote & { voice: number }> {
+export function songAsPlayed(known: Known): Performance<number> {
+  const { score, said, isGuitar } = known;
+  const pace = ticksToSeconds(score, 1);
+  const players = asWritten() ? playersOfSong(known) : score.voices.map(() => null);
   const all = score.voices.flatMap((_, voice) =>
     performAllNotes(score, voice).map((one) => ({ ...one, voice })),
   );
-  const beaten = resting.drums ? [] : performDrums(score);
-  // It begins where the first thing is heard from that bar on: a note, or a stroke on a drum.
-  const zero = Math.min(
-    ...all.map(({ note, startTick }) => (note.bar >= fromBar ? startTick : Infinity)),
-    ...beaten.map(({ bar, startTick }) => (bar >= fromBar ? startTick : Infinity)),
-  );
-  const from = Number.isFinite(zero) ? zero : 0;
-  const rests = new Set(resting.voices ?? []);
-  const inTime = all.filter(({ startTick }) => startTick >= from);
-  const marks = inTime.filter(({ voice }) => !rests.has(voice));
-  const quiet = inTime.filter(({ voice }) => rests.has(voice));
-  const strokes = beaten.filter(({ startTick }) => startTick >= from);
-  const under =
-    score.voices.length > 1 ? [] : accompanyScore(score).filter(({ at }) => at >= from - 1);
-  const isAlone = score.voices.length === 1 && under.length === 0;
-  const pace = ticksToSeconds(score, 1);
-  const players = asWritten() ? playersOfSong(score, isGuitar) : score.voices.map(() => null);
   const tops = new Map<string, number>();
-  for (const { startTick, voice, note } of marks) {
+  for (const { startTick, voice, note } of all) {
     const name = `${voice}@${startTick}`;
     tops.set(name, Math.max(tops.get(name) ?? 0, note.midi));
   }
-  const struck = eventsOf(
-    [
-      ...marks.map(({ startTick, voice, note }) => ({
-        at: (startTick - from) * pace,
-        dur: note.durTicks * pace * HELD,
-        midi: Math.round(note.midi),
-        part: partOf(voice, tops.get(`${voice}@${startTick}`) === note.midi, isAlone),
-        ...(players[voice] ? { as: players[voice] } : {}),
-      })),
-      // (The chords under a tune for the guitar are the same guitar's.)
-      ...keysOf(under, from, pace).map((key) =>
-        isGuitar && asWritten() ? { ...key, as: 'guitar' as const } : key,
-      ),
-    ],
-    {
-      hasPedal: !isGuitar && !isAlone,
-      // (A drummer keeps the time to the last stroke: with drums nothing slows down.)
-      slowsOver: strokes.length === 0 ? LAST_STRETCH * TICKS_PER_QUARTER * pace : 0,
-    },
+  const strokes = performDrums(score).map(({ startTick, hit }) => ({ at: startTick * pace, hit }));
+  // (The chords under a tune for the guitar are the same guitar's.)
+  const under = keysOf(score.voices.length > 1 ? [] : accompanyScore(score), pace).map((key) =>
+    isGuitar && asWritten() ? { ...key, as: 'guitar' as const } : key,
   );
-  return {
-    events: [
-      ...struck.slice(0, marks.length),
-      ...quiet.map(({ startTick }) => unheard({ at: (startTick - from) * pace })),
-      ...struck.slice(marks.length),
-      ...drumEvents(strokes.map(({ startTick, hit }) => ({ at: (startTick - from) * pace, hit }))),
-    ],
-    marks: [...marks, ...quiet],
+  let clock = 0;
+  const bars = score.playOrder.map((index): PieceBar => {
+    const { number, lengthTicks } = score.bars[index]!;
+    const at = clock * pace;
+    clock += lengthTicks;
+    return { at, number, beats: lengthTicks / score.beatTicks };
+  });
+  return performed({
+    lines: all.map(({ startTick, voice, note }) => ({
+      ...(note.startChar === UNPRINTED ? {} : { mark: note.startChar }),
+      voice,
+      at: startTick * pace,
+      dur: note.durTicks * pace,
+      midi: Math.round(note.midi),
+      isTop: tops.get(`${voice}@${startTick}`) === note.midi,
+      ...(note.lyric ? { word: note.lyric } : {}),
+      ...(note.lyricContinues ? { joined: true } : {}),
+    })),
+    under,
+    strokes,
+    bars,
+    voices: score.voices.map(({ clef, staff }, v) => ({
+      clef,
+      staff,
+      name: said[v]!.name,
+      isSung: isSung(said[v]!, spanIn(score, v)),
+    })),
     players,
-    hasDrums: strokes.length > 0,
-  };
+    hasPedal: !isGuitar,
+    // (A drummer keeps the time to the last stroke: with drums nothing slows down.)
+    slowsOver: strokes.length === 0 ? LAST_STRETCH * TICKS_PER_QUARTER * pace : 0,
+  });
 }
 
 /** Fingers let go a little before the next note. */
@@ -325,208 +467,115 @@ const HELD = 0.94;
 const partOf = (voice: number, isTop: boolean, isAlone: boolean): Part =>
   voice > 0 || !isTop ? 'other' : isAlone ? 'alone' : 'tune';
 
-const keysOf = (touches: readonly Touch[], before: number, pace: number): Key[] =>
+const keysOf = (touches: readonly Touch[], pace: number): Key[] =>
   touches.flatMap(({ at, dur, midi, isLow }) =>
     midi.map((one) => ({
-      at: (at - before) * pace,
+      at: at * pace,
       dur: dur * pace,
       midi: one,
       part: isLow ? ('low' as const) : ('chord' as const),
     })),
   );
 
-/** Plays a page from a bar on, just as it stands there, for whoever wants to know whether it is right. Says which note is sounding as it goes. */
-export function playPage(
-  sheet: Sheet,
-  fromBar: number,
-  onPlace: (at: Place | null) => void,
-  isWhole = false,
-): Playing {
-  const { events, marks, players, hasDrums } = asPlayed(sheet, fromBar, isWhole);
-  // A browser lets a page sound only from a click on.
-  audio();
-  return withInstruments(
-    players,
-    () =>
-      playSequence(events, {
-        target: stageFor(hasDrums),
-        // The tune is what is followed on the page.
-        onNote: (i) => {
-          if (marks[i]?.voice === 0) onPlace(marks[i]!);
-        },
-        onEnd: () => onPlace(null),
-      }),
-    hasDrums ? DRUM_KIT : undefined,
-  );
+// ---- as a piece for the bar at the bottom of the page -------------------------------------
+
+/** What a performance needs besides to be a piece. */
+interface About extends Pick<Piece, 'name' | 'title' | 'home' | 'silent' | 'onSwitch'> {
+  /** What stands in for the piano until that is there. */
+  voice?: 'keys' | 'pluck';
 }
 
-/** Plays a song of the library from a bar on. */
-export function playSong(
-  song: Song,
-  fromBar: number,
-  how: { onNote: (note: ScoreNote) => void; onEnd: () => void; resting?: Resting },
-): Playing {
-  const isGuitar = song.instrument === 'guitar';
-  const { events, marks, players, hasDrums } = songAsPlayed(
-    song.score,
-    fromBar,
-    isGuitar,
-    how.resting,
-  );
-  audio();
-  // (An instrument whose part rests is not fetched for it.)
-  const rests = new Set(how.resting?.voices ?? []);
-  return withInstruments(
-    players.filter((_, voice) => !rests.has(voice)),
-    () =>
-      playSequence(events, {
-        target: stageFor(hasDrums),
-        voice: isGuitar ? 'pluck' : 'keys',
-        onNote: (i) => {
-          if (marks[i]?.voice === 0) how.onNote(marks[i]!.note);
-        },
-        onEnd: how.onEnd,
-      }),
-    hasDrums ? DRUM_KIT : undefined,
-  );
-}
+/** A bar begins this much before its first note: no hand is exact, and none of its notes is to be missed. */
+const EARLY = 0.02;
 
-/** Something that sounds, or will in a moment. */
-export type Playing = Pick<Sequence, 'stop'>;
-
-/** Something that sounds, and knows how far it has come, in seconds from the beginning of the piece. */
-type Running = Playing & { at: () => number };
-
-/** Plays a whole piece from so many seconds in, once the instruments it needs are there. */
-function playFrom(
-  events: readonly SequenceEvent[],
-  players: readonly (Instrument | null)[],
-  from: number,
-  onEnd: () => void,
-  hasDrums = false,
-): Running {
+/** A performance as something that can be played from any place, with a switch for each part. */
+export function pieceOf(performance: Performance<Mark>, about: About): Piece {
+  const { events, parts, players, hasDrums, bars, words } = performance;
+  const { voice = 'keys', ...rest } = about;
   const seconds = lengthOf(events);
-  // A browser lets a page sound only from a click on.
-  const ctx = audio();
-  /** On the audio clock, once the first note has really been handed over: the piano may have to be fetched first. */
-  let ends: number | null = null;
-  const playing = withInstruments(
-    players,
-    () => {
-      const sequence = playSequence(since(events, from), { target: stageFor(hasDrums), onEnd });
-      ends = sequence.end;
-      return sequence;
-    },
-    hasDrums ? DRUM_KIT : undefined,
-  );
-  return {
-    stop: () => playing.stop(),
-    at: () =>
-      ends === null ? from : Math.min(seconds, Math.max(from, seconds - (ends - ctx.currentTime))),
-  };
-}
-
-export interface Player {
-  /** The name of what is playing or waits to go on, or null. */
-  playing: string | null;
-  /** What it is, in words for whoever listens. */
-  title: string;
-  isPaused: boolean;
-  /** `cast` says who plays each voice, where the page is one part of a larger piece, and `resting` who is silent. */
-  play: (
-    name: string,
-    sheet: Sheet,
-    title?: string,
-    cast?: readonly (Instrument | null)[],
-    resting?: Resting,
-  ) => void;
-  pause: () => void;
-  goOn: () => void;
-  /** Goes on from another place, in seconds from the beginning. */
-  jump: (to: number) => void;
-  stop: () => void;
-  /** How far it has come and how long the piece takes, in seconds. */
-  where: () => { at: number; of: number };
-}
-
-/** One thing plays at a time. Whatever is started stops what was playing, and so does leaving the page. */
-export function usePlayer(): Player {
-  const [now, setNow] = useState<{ name: string; title: string; isPaused: boolean } | null>(null);
-  const events = useRef<readonly SequenceEvent[]>([]);
-  const players = useRef<readonly (Instrument | null)[]>([]);
-  const drums = useRef(false);
-  const running = useRef<Running | null>(null);
-  /** Where a piece that is paused will go on. */
-  const held = useRef(0);
-  /** Counts what was begun: the end of something that was stopped long ago must not end what plays now. */
-  const turn = useRef(0);
-  const begin = (from: number) => {
-    const mine = (turn.current += 1);
-    running.current = playFrom(
-      events.current,
-      players.current,
-      from,
+  const laneOf = new Map(parts.map(({ id }, lane) => [id, lane]));
+  const begin: Piece['begin'] = (from, { silent, onEnd }): Running => {
+    // A browser lets a page sound only from a click on.
+    const ctx = audio();
+    /** Who is silent now: it may change before the first note has been handed over. */
+    const without = new Set([...silent].flatMap((id) => laneOf.get(id) ?? []));
+    /** The sounds that are on their way are waited for, unless nobody would hear them. */
+    const wanted = players.filter((_, lane) => !without.has(lane));
+    let sequence: ReturnType<typeof playSequence> | null = null;
+    const drums = laneOf.get(DRUMS);
+    const playing = withInstruments(
+      wanted.length > 0 ? wanted : [null],
       () => {
-        if (turn.current !== mine) return;
-        running.current = null;
-        setNow(null);
+        // Whoever is silent may be switched on in a moment.
+        for (const one of players) if (one) void fetchInstrument(one).catch(() => undefined);
+        sequence = playSequence(since(events, from), {
+          target: hasDrums ? stageWithDrums() : stage(),
+          voice,
+          onEnd,
+          isPiece: true,
+          without,
+        });
+        return sequence;
       },
-      drums.current,
+      drums !== undefined && !without.has(drums) ? DRUM_KIT : undefined,
     );
+    return {
+      stop: () => playing.stop(),
+      at: () =>
+        sequence
+          ? Math.min(seconds, Math.max(from, from + ctx.currentTime - sequence.start))
+          : from,
+      turn: (part, isOn) => {
+        const lane = laneOf.get(part);
+        if (lane === undefined) return;
+        if (isOn) without.delete(lane);
+        else without.add(lane);
+        sequence?.turn(lane, isOn);
+        if (isOn) wantNow(lane === drums ? DRUM_KIT : (players[lane] ?? null));
+      },
+    };
   };
-  const stop = () => {
-    turn.current += 1;
-    running.current?.stop();
-    running.current = null;
-    setNow(null);
-  };
-  useEffect(
-    () => () => {
-      turn.current += 1;
-      running.current?.stop();
-    },
-    [],
-  );
-  const where = () => ({
-    at: running.current?.at() ?? held.current,
-    of: lengthOf(events.current),
-  });
   return {
-    playing: now?.name ?? null,
-    title: now?.title ?? '',
-    isPaused: now?.isPaused ?? false,
-    stop,
-    where,
-    play: (name, sheet, title = sheet.title, cast, resting) => {
-      stop();
-      const whole = asPlayed(sheet, 0, true, cast, resting);
-      events.current = whole.events;
-      players.current = whole.players;
-      drums.current = whole.hasDrums;
-      begin(0);
-      setNow({ name, title, isPaused: false });
-    },
-    pause: () => {
-      if (!now || now.isPaused || !running.current) return;
-      held.current = running.current.at();
-      turn.current += 1;
-      running.current.stop();
-      running.current = null;
-      setNow({ ...now, isPaused: true });
-    },
-    goOn: () => {
-      if (!now?.isPaused) return;
-      begin(held.current);
-      setNow({ ...now, isPaused: false });
-    },
-    jump: (to) => {
-      if (!now) return;
-      const place = Math.min(Math.max(0, to), Math.max(0, where().of - 0.5));
-      held.current = place;
-      if (now.isPaused) return;
-      turn.current += 1;
-      running.current?.stop();
-      begin(place);
-    },
+    ...rest,
+    parts,
+    bars: bars.map((bar) => ({ ...bar, at: Math.max(0, bar.at - EARLY) })),
+    seconds,
+    ...(words.length > 0 ? { words } : {}),
+    begin,
   };
+}
+
+/** A page as a piece. `cast` says who plays each voice where the page is a part of something larger. */
+export const pieceOfSheet = (
+  sheet: Sheet,
+  about: About,
+  how: { isWhole?: boolean; cast?: readonly (Instrument | null)[] } = {},
+): Piece => pieceOf(asPlayed(sheet, how.isWhole, how.cast), about);
+
+/** Who rests in a song, as the learner left it (see `resting` among the preferences): the names of its parts. */
+export function restingIn(songId: string): string[] {
+  const kept: unknown = prefs.value.resting?.[songId];
+  return Array.isArray(kept) ? kept.map(String) : [];
+}
+
+export function keepResting(songId: string, silent: readonly string[]): void {
+  const { [songId]: _gone, ...others } = prefs.value.resting ?? {};
+  // (The voices of a song are kept as numbers since the first version that had switches.)
+  const kept = silent.map((id) => (/^\d+$/.test(id) ? Number(id) : id));
+  void savePrefs({ resting: kept.length > 0 ? { ...others, [songId]: kept } : others });
+}
+
+/** What a song of the library is called among the pieces. */
+export const pieceNameOf = (songId: string): string => `song ${songId}`;
+
+/** A song of the library as a piece, with those of its parts silent that the learner has switched off before. */
+export function pieceOfSong(song: Song, known = knownOf(song)): Piece {
+  return pieceOf(songAsPlayed(known), {
+    name: pieceNameOf(song.id),
+    title: song.title,
+    home: `song/${song.id}`,
+    voice: known.isGuitar ? 'pluck' : 'keys',
+    silent: () => restingIn(song.id),
+    onSwitch: (silent) => keepResting(song.id, silent),
+  });
 }

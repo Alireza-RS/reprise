@@ -2,15 +2,10 @@
 // song's text, how the three kinds of file give them up, and where they fall
 // when the song is played. Every file here is made up.
 
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ACCENT,
-  DRUM_KEYS,
-  DRUM_SOUNDS,
-  drumName,
   drumsFromText,
-  drumsIn,
   drumsToText,
   drumsUsed,
   FIRM,
@@ -20,8 +15,6 @@ import {
   rowOf,
   STEP,
   stepsIn,
-  strokeFor,
-  withDrums,
   withStep,
   type DrumHit,
 } from '../src/engine/drums/kit';
@@ -30,10 +23,9 @@ import { readMuseScore } from '../src/engine/files/musescore';
 import { readMusicXml } from '../src/engine/files/musicxml';
 import { parseXml } from '../src/engine/files/xml';
 import { readPlaced, writeSheet } from '../src/engine/score/abc';
-import { parseScore, performDrums, TICKS_PER_WHOLE } from '../src/engine/score/score';
+import { parseScore, TICKS_PER_WHOLE } from '../src/engine/score/score';
 import { barLength, type Sheet } from '../src/engine/score/sheet';
 import { pageOf, usualPick } from '../src/engine/songs/offer';
-import { passageDrums } from '../src/engine/time/timeline';
 import { midiFile, track, type Happening } from './helpers/midi';
 import { madeUpSheet } from './helpers/sheets';
 
@@ -41,48 +33,6 @@ const QUARTER = TICKS_PER_WHOLE / 4;
 const hit = (at: number, key: number, loud = FIRM): DrumHit => ({ at, key, loud });
 
 describe('the drum kit', () => {
-  it('has a recording for every sound that a drum can be given', () => {
-    const kept = JSON.parse(readFileSync('borrowed/instruments/drums.json', 'utf8')) as {
-      level: number;
-      seconds: number;
-      sounds: Record<string, number[]>;
-    };
-    expect(Object.keys(kept.sounds).sort()).toEqual([...DRUM_SOUNDS].sort());
-    for (const [at, long, share] of Object.values(kept.sounds)) {
-      expect(at).toBeGreaterThan(0.1);
-      expect(at! + long!).toBeLessThanOrEqual(kept.seconds);
-      expect(share).toBeGreaterThan(0);
-      expect(share).toBeLessThanOrEqual(1);
-    }
-    // A firm stroke on the loudest drum stays well under what a sound card takes.
-    expect(kept.level * 0.9).toBeLessThan(0.45);
-    // And every drum of the list that keyboards and files share is struck with one of them.
-    for (const key of DRUM_KEYS) {
-      expect(DRUM_SOUNDS).toContain(strokeFor(key, FIRM)!.sound);
-      expect(drumName(key)).not.toMatch(/^Drum \d/);
-    }
-  });
-
-  it('takes the recording of a soft stroke for a soft stroke, and no stroke is louder than it is hard', () => {
-    expect(strokeFor(38, GHOST)!.sound).toBe('snare-ghost');
-    expect(strokeFor(38, FIRM)!.sound).toBe('snare');
-    expect(strokeFor(38, ACCENT)!.sound).toBe('snare');
-    expect(strokeFor(40, FIRM)!.sound).toBe('rimshot');
-    expect(strokeFor(36, 30)!.sound).toBe('kick-soft');
-    expect(strokeFor(36, FIRM)!.strength).toBe(1);
-    expect(strokeFor(36, 50)!.strength).toBeLessThan(0.4);
-    expect(strokeFor(36, 127)!.strength).toBeLessThan(1.5);
-    // Of two firm strokes on the closed hi-hat the second is another recording: no hand strikes twice alike.
-    expect([0, 1, 2].map((turn) => strokeFor(42, FIRM, turn)!.sound)).toEqual([
-      'hat',
-      'hat-again',
-      'hat',
-    ]);
-    // A drum that the kit has not is not struck, and one that it has by another name is.
-    expect(strokeFor(27, FIRM)).toBeNull();
-    expect(strokeFor(35, FIRM)!.sound).toBe(strokeFor(36, FIRM)!.sound);
-  });
-
   it('lays a bar out in sixteen steps', () => {
     expect(STEP).toBe(TICKS_PER_WHOLE / 16);
     expect(stepsIn(TICKS_PER_WHOLE)).toBe(16);
@@ -141,25 +91,6 @@ describe('drums in the text of a song', () => {
     expect(drumsFromText('{"kinds":[[0,36]],"bars":[0,7]}')).toEqual([undefined, undefined]);
   });
 
-  it('stand in a line of their own that the notation passes over', () => {
-    const abc = 'X:1\nT:Made up\nM:4/4\nL:1/4\nK:C\nC D E F | G A B c |]\n';
-    const beaten = withDrums(abc, [groove, fill]);
-    expect(beaten).toMatch(/^% reprise-drums \{.*\}$/m);
-    expect(drumsIn(beaten)).toEqual([groove, fill]);
-    expect(drumsIn(abc)).toEqual([]);
-    // Written again, the line is replaced, and without strokes it is gone.
-    expect(withDrums(beaten, [fill]).match(/reprise-drums/g)).toHaveLength(1);
-    expect(drumsIn(withDrums(beaten, [fill]))).toEqual([fill]);
-    expect(withDrums(beaten, [])).toBe(abc);
-    // The notes are the same with the line and without it.
-    const [plain, drummed] = [parseScore(abc), parseScore(beaten)];
-    expect(drummed.notes.map(({ midi, startTick }) => [midi, startTick])).toEqual(
-      plain.notes.map(({ midi, startTick }) => [midi, startTick]),
-    );
-    expect(plain.drums).toBeUndefined();
-    expect(drummed.drums).toEqual([groove, fill]);
-  });
-
   it('stay with their bars when a page is written and read', () => {
     let checked = 0;
     for (let seed = 1; seed <= 120; seed += 1) {
@@ -199,37 +130,6 @@ describe('drums in the text of a song', () => {
       checked += 1;
     }
     expect(checked).toBe(120);
-  });
-
-  it('are beaten again when their bars are played again, and each ending has its own', () => {
-    const lines = [
-      'X:1',
-      'T:Made up',
-      'M:4/4',
-      'L:1/4',
-      'K:C',
-      '|: C D E F |1 G A B c :|2 c B A G |]',
-    ];
-    const abc = withDrums(`${lines.join('\n')}\n`, [
-      [hit(0, 36)],
-      [hit(QUARTER, 38)],
-      [hit(0, 49)],
-    ]);
-    const score = parseScore(abc);
-    expect(score.playOrder).toEqual([0, 1, 0, 2]);
-    expect(
-      performDrums(score).map(({ startTick, hit: { key } }) => [startTick / QUARTER, key]),
-    ).toEqual([
-      [0, 36],
-      [5, 38],
-      [8, 36],
-      [12, 49],
-    ]);
-    // In timed practice a passage is its written bars, once.
-    expect(passageDrums(score, 2, 3, 120).map(({ ms, hit: { key } }) => [ms, key])).toEqual([
-      [500, 38],
-      [2000, 49],
-    ]);
   });
 });
 
@@ -271,11 +171,8 @@ describe('the drums of a file', () => {
     expect(song.remarks).toContain(
       '1 stroke is of noises that the drum kit has not, and left out.',
     );
-    // They come along when the song is added, unless somebody says no.
+    // They stay with the song when it is added.
     expect(pageOf(song, usualPick(song)).bars[1]!.drums).toEqual(bar);
-    expect(pageOf(song, { ...usualPick(song), drums: false }).bars.some(({ drums }) => drums)).toBe(
-      false,
-    );
   });
 
   it('keep the bars in which only they play', () => {
@@ -286,8 +183,6 @@ describe('the drums of a file', () => {
     const song = readMidi(midiFile([track(tune), track(kit)]));
     expect(song.sheet.bars.map(({ drums }) => drums?.length ?? 0)).toEqual([1, 1, 1]);
     expect(pageOf(song, usualPick(song)).bars).toHaveLength(3);
-    // Without its drums, the page begins where the tune does.
-    expect(pageOf(song, { ...usualPick(song), drums: false }).bars).toHaveLength(1);
   });
 
   it('are kept from MusicXML: by the drum that a note names, or by where it stands', () => {

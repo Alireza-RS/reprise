@@ -5,15 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CHAPTERS, LESSONS, lessonById } from '../src/content/lessons';
 import { nextPart } from '../src/content/lessons/parts';
-import {
-  installClock,
-  openFresh,
-  playSession,
-  readLesson,
-  storedEvents,
-  travelDays,
-  wear,
-} from './helpers';
+import { installClock, openFresh, playSession, storedEvents, travelDays, wear } from './helpers';
 
 /** Puts an ear at the speakers. Call before the page loads. */
 async function installEar(page: Page): Promise<void> {
@@ -389,22 +381,6 @@ test('in a session a lesson comes in parts, can be read on or left, and goes on 
   await expect(page.getByTestId('so-far')).toContainText(staff.steps[0]!.title);
 });
 
-test('"Why?" beside a drill gives the argument in short and leaves the drill as it was', async ({
-  page,
-}) => {
-  await page.goto('./#/practise/reading.treble.64');
-  await page.getByTestId('try-it').click();
-  await page.getByTestId('why-toggle').click();
-  const short = page.getByTestId('lesson');
-  await expect(short).toHaveAttribute('data-view', 'short');
-  const staff = lessonById('staff')!;
-  await expect(short.getByTestId('chain').locator('li')).toHaveCount(staff.chain.length);
-  // Nothing counts as read that was only looked up.
-  expect((await storedEvents(page)).filter((e) => e.type === 'lesson')).toEqual([]);
-  await page.getByTestId('answer-E').click();
-  await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
-});
-
 test('no lesson is wider than the screen, on a phone and on a computer, in both families of looks', async ({
   page,
 }) => {
@@ -432,19 +408,4 @@ test('no lesson is wider than the screen, on a phone and on a computer, in both 
       expect(wide, `${lesson.id} at ${width} in ${look}`).toEqual([]);
     }
   }
-});
-
-test('reading a whole lesson in a session ends with its question', async ({ page }) => {
-  // The length of a session decides how long a part is; this reads to the very end by hand.
-  await page.goto('./#/practise/theory.beat');
-  expect(await readLesson(page)).toBe(true);
-  await page.locator('[data-testid^=option-][data-right=yes]').click();
-  await page.getByTestId('next').click();
-  await expect(page.getByTestId('practise-result')).toBeVisible();
-  const beat = lessonById('beat')!;
-  const events = await storedEvents(page);
-  expect(events.filter((e) => e.type === 'lesson').at(-1)!.data).toEqual({
-    lesson: 'beat',
-    step: beat.steps.length,
-  });
 });

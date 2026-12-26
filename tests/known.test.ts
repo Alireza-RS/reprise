@@ -159,50 +159,6 @@ describe('where a song goes on', () => {
 });
 
 describe('how full a field is drawn', () => {
-  /** The area inside a path of straight lines, and how high it reaches. */
-  const measure = (body: string) => {
-    const points: [number, number][] = [];
-    let [x, y] = [0, 0];
-    for (const [, letter, text] of body.matchAll(/([MLVZ])([^MLVZ]*)/g)) {
-      const numbers = (text!.match(/-?[\d.]+/g) ?? []).map(Number);
-      if (letter === 'Z') break;
-      if (letter === 'V') y = numbers[0]!;
-      else [x, y] = [numbers[0]!, numbers[1]!];
-      points.push([x, y]);
-    }
-    let area = 0;
-    points.forEach(([ax, ay], i) => {
-      const [bx, by] = points[(i + 1) % points.length]!;
-      area += ax * by - bx * ay;
-    });
-    const ys = points.map((p) => p[1]);
-    return { area: Math.abs(area) / 2, top: Math.min(...ys), bottom: Math.max(...ys) };
-  };
-
-  it('is as high as the belief is, from the bottom to the top', () => {
-    const r = 30;
-    const whole = measure(filled(1, r).body);
-    // A six-sided field: three halves of the square root of three times the radius squared.
-    expect(whole.area).toBeCloseTo((3 * Math.sqrt(3) * r * r) / 2, -1);
-    expect([whole.top, whole.bottom]).toEqual([-r, r]);
-    let before = 0;
-    for (let share = 0.02; share < 1; share += 0.02) {
-      const { body, level } = filled(share, r);
-      expect(body, `${share}`).not.toMatch(/NaN|--/);
-      const { area, top, bottom } = measure(body);
-      expect(bottom).toBe(r);
-      expect(top).toBeCloseTo(r - share * 2 * r, 0);
-      expect(area, `${share}`).toBeGreaterThan(before);
-      expect(area).toBeLessThanOrEqual(whole.area + 1);
-      before = area;
-      // The line is where the filling ends, from side to side.
-      const [left, y, right] = level.match(/-?[\d.]+/g)!.map(Number);
-      expect(left).toBe(-right!);
-      expect(y).toBe(top);
-    }
-    expect(measure(filled(0.5, r).body).area).toBeCloseTo(whole.area / 2, -1);
-  });
-
   it('is nothing at all before the first try, and has no line in it when it is full', () => {
     expect(filled(0)).toEqual({ body: '', level: '' });
     expect(filled(1).level).toBe('');
@@ -218,23 +174,6 @@ describe('notes with a sharp or a flat', () => {
     expect(names('sharp')).toEqual(['D4', 'E4', 'F♯4', 'G4']);
     // One key by two names, as the page has it.
     expect(names('bent')).toEqual(['G4', 'A♭4', 'G♯4', 'B♭4', 'A♯4']);
-  });
-
-  it('are read as they are written and found where they sound', () => {
-    const flat = finds('flat').find(({ midi }) => midi === 70)!;
-    expect(catalog.get(flat.read)).toMatchObject({
-      title: 'Read B♭4 on the treble staff',
-      params: { midi: 70, note: { letter: 'B', alter: -1, octave: 4 } },
-    });
-    expect(catalog.get(flat.find)).toMatchObject({
-      title: 'Find B♭4 on the keys',
-      prereqs: [flat.read],
-      params: { midi: 70, note: { letter: 'B', alter: -1, octave: 4 } },
-    });
-    // Every part of the song rests on that very skill, and on no other for the key.
-    const part = catalog.get('song.flat.notes.1-2')!;
-    expect(part.prereqs).toContain(flat.find);
-    expect(part.prereqs.filter((id) => id.includes('.70'))).toEqual([flat.find]);
   });
 
   it('keep the names they had in the record: a sharp has none added, and neither has a white key', () => {

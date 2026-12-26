@@ -1,4 +1,5 @@
-// Runs the unit tests once in each of several places on earth, side by side.
+// Runs the unit tests that count days once in each of several places on earth,
+// side by side.
 //
 // When a review comes back is counted in the learner's own days, so it depends
 // on the clock where the learner is. A fault there shows only on a computer in
@@ -9,6 +10,11 @@ import { fileURLToPath } from 'node:url';
 
 /** Clocks that change in spring and autumn, north and south; and one that is half an hour off and never changes. */
 const ZONES = ['Europe/London', 'America/New_York', 'Pacific/Auckland', 'Asia/Tehran'];
+
+/** The tests that count days or write down when something was practised. The others would find the same everywhere. */
+const TESTS = ['days', 'learn', 'chunks-bkt-scheduler', 'sitting', 'store', 'vault', 'move'].map(
+  (name) => `tests/${name}`,
+);
 
 const vitest = fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url));
 
@@ -21,7 +27,7 @@ const runs = ZONES.map(
       let said = '';
       const run = spawn(
         process.execPath,
-        [vitest, 'run', '--reporter=dot', `--testTimeout=${PATIENCE}`],
+        [vitest, 'run', ...TESTS, '--reporter=dot', `--testTimeout=${PATIENCE}`],
         { env: { ...process.env, TZ: zone } },
       );
       run.stdout.on('data', (part) => (said += part));

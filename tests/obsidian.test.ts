@@ -195,7 +195,6 @@ describe('the app’s stylesheet, fitted to a tab', () => {
       'skills',
       'taste',
       'ear',
-      'flow',
       'chords',
       'charts',
       'recording',

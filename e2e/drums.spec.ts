@@ -58,7 +58,7 @@ const halves = (all: { sound: string; at: number }[], drum: RegExp) =>
     .filter(({ sound }) => drum.test(sound))
     .map(({ at }) => Math.round(((at - all[0]!.at) / 0.25) * 100) / 100);
 
-test('the drums of a file come along, are heard with its notes, rest when told to, and are put right on a grid', async ({
+test('the drums of a file are kept with it, are heard with its notes, rest when told to, and are put right on a grid', async ({
   page,
 }) => {
   await installEar(page);
@@ -68,21 +68,8 @@ test('the drums of a file come along, are heard with its notes, rest when told t
     .getByTestId('song-file')
     .setInputFiles({ name: 'With drums.mid', mimeType: 'audio/midi', buffer: FILE });
 
-  // Before it is added: what its drums are, and that they will be heard.
-  await expect(page.getByTestId('drums-about')).toHaveText(
-    '60 strokes: kick, snare and closed hi-hat',
-  );
+  // Before it is added it says that they will be heard.
   await expect(page.getByTestId('offer-players')).toContainText('the piano and the drums');
-  await expect(page.getByTestId('comes-drums')).toBeChecked();
-  await sounded(page);
-  await page.getByTestId('hear-drums').click();
-  await page.waitForTimeout(1600);
-  const alone = await sounded(page);
-  await page.getByTestId('hear-drums').click();
-  expect(alone.tones).toEqual([]);
-  expect(halves(drummed(alone), /^kick/).slice(0, 2)).toEqual([0, 4]);
-  expect(halves(drummed(alone), /^snare/).slice(0, 2)).toEqual([2, 6]);
-  expect(halves(drummed(alone), /^hat/).slice(0, 5)).toEqual([0, 1, 2, 3, 4]);
 
   // Added, the song keeps them in its text, and its page says who plays.
   await page.getByTestId('add-practise').click();
@@ -90,8 +77,8 @@ test('the drums of a file come along, are heard with its notes, rest when told t
   const [kept] = (await storedDocs(page, 'song')).map((row) => row.data as SongRecord);
   expect(drumsIn(kept!.abc).map((bar) => bar?.length)).toEqual([12, 12, 12, 12, 12]);
   await expect(page.getByTestId('song-players')).toHaveText('Played by the piano and the drums.');
-  await expect(page.getByTestId('song-part-0')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('song-drums')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('part-0')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('part-drums')).toHaveAttribute('aria-pressed', 'true');
 
   /** Plays the song for a while and says what was handed to the sound card. */
   const hear = async (ms: number) => {
@@ -113,22 +100,22 @@ test('the drums of a file come along, are heard with its notes, rest when told t
   expect(both.tones[0]!.at - first!.at).toBeLessThan(2.03);
 
   // The drums rest: the tune begins at once, and nothing is struck. That is kept with the song.
-  await page.getByTestId('song-drums').click();
-  await expect(page.getByTestId('song-drums')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('part-drums').click();
+  await expect(page.getByTestId('part-drums')).toHaveAttribute('aria-pressed', 'false');
   const without = await hear(700);
   expect(drummed(without)).toEqual([]);
   expect(without.tones.map(({ midi }) => midi)).toEqual([60, 62, 64, 65]);
   await page.reload();
-  await expect(page.getByTestId('song-drums')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('part-drums')).toHaveAttribute('aria-pressed', 'false');
 
   // The tune rests and the drums play: what a learner does who plays the tune.
-  await page.getByTestId('song-drums').click();
-  await page.getByTestId('song-part-0').click();
-  await expect(page.getByTestId('song-part-0')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('part-drums').click();
+  await page.getByTestId('part-0').click();
+  await expect(page.getByTestId('part-0')).toHaveAttribute('aria-pressed', 'false');
   const minusOne = await hear(700);
   expect(minusOne.tones).toEqual([]);
   expect(drummed(minusOne)).toHaveLength(60);
-  await page.getByTestId('song-part-0').click();
+  await page.getByTestId('part-0').click();
 
   // On the grid a bar is sixteen steps. A kick is put on the second beat, here and in the four bars like it.
   await page.getByTestId('change-drums').click();

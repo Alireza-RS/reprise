@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useComputed } from '@preact/signals';
+import { useMemo, useState } from 'preact/hooks';
 
 import { dayPhrase } from '../app/format';
+import { barNow, isOn, play, shareNow, stop } from '../app/player';
 import { goBackTo, href } from '../app/router';
 import {
   catalog,
@@ -18,23 +20,24 @@ import { chunkLabel } from '../engine/score/chunks';
 import { excerpt, wholeTune } from '../engine/score/excerpt';
 import { currentSong } from '../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
-import { sectionsOf, stepsOf } from '../engine/songs/glance';
+import { timeOfBar, type Mark } from '../engine/player/piece';
+import { placeIn, sectionsOf, stepsOf } from '../engine/songs/glance';
 import {
   heardIn,
   instrumentsOf,
-  namesOfSong,
+  knownOf,
+  pieceNameOf,
+  pieceOfSong,
   playersOfSong,
-  playSong,
-  restingIn,
-  type Playing,
 } from '../features/songs/player';
 import { Notation } from '../ui/Notation';
+import { PartRows } from '../ui/PartRows';
 import { Gauge } from './board/parts';
 import { PageTop } from '../ui/PageTop';
-import { SoundsLine } from '../ui/SoundsLine';
 import { Terms } from '../ui/Terms';
+import { WordsPicture } from '../ui/WordsPicture';
 import { Quest } from './skills/Quest';
-import { AtAGlance, type Place } from './song/AtAGlance';
+import { AtAGlance } from './song/AtAGlance';
 
 /** A longer piece shows as many bars at first, and as many parts beyond those that have been begun. */
 const SOME_BARS = 16;
@@ -100,16 +103,12 @@ function MonthLater({ songId }: { songId: string }) {
 export function SongScreen(props: { songId: string }) {
   const song = catalog.value.song(props.songId);
   const path = catalog.value.path(props.songId);
-  const [playing, setPlaying] = useState<number | null>(null);
-  /** From the press on, not only from the first note: a piece may wait a moment for the piano. */
-  const [isOn, setIsOn] = useState(false);
+  const isPlaying = isOn(pieceNameOf(props.songId));
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [showsAll, setShowsAll] = useState(false);
+  const [showsAll, setShowsAll] = useState(isPlaying);
   const [showsParts, setShowsParts] = useState(false);
   /** The section that is looked at. */
   const [picked, setPicked] = useState<number | null>(null);
-  const player = useRef<Playing | null>(null);
-  useEffect(() => () => player.current?.stop(), []);
   const sections = useMemo(
     () => (song ? sectionsOf(song.score, song.plan) : []),
     [song?.score, song?.plan],
@@ -146,17 +145,22 @@ export function SongScreen(props: { songId: string }) {
   const chosen = prefs.value.songId === song.id;
   // Who is heard when it plays, where it is not the piano alone.
   const { ownSounds } = prefs.value;
-  const players = useMemo(
-    () => (ownSounds ? playersOfSong(song.score, song.instrument === 'guitar') : []),
-    [song, ownSounds],
-  );
+  /** The song with everybody who plays in it. On the page stands only what is learned. */
+  const known = useMemo(() => knownOf(song), [song]);
+  const players = useMemo(() => (ownSounds ? playersOfSong(known) : []), [known, ownSounds]);
   const cast = instrumentsOf(players);
-  // Who of them is silent, so that the learner can be that one: chosen here, and kept song by song.
   const hasDrums = !!song.score.drums;
-  const names = useMemo(() => namesOfSong(song.score, song.instrument === 'guitar'), [song]);
-  const resting = restingIn(song.id);
-  const isResting = (who: number | 'drums') =>
-    who === 'drums' ? resting.drums : resting.voices.includes(who);
+  /** All of it as it plays, and the character that stands for each of its notes in the part that is shown. */
+  const piece = useMemo(() => pieceOfSong(song, known), [song, known, ownSounds]);
+  const charOf = useMemo(
+    () => (mark: Mark) => (typeof mark === 'number' ? cut.charAt(mark) : null),
+    [cut],
+  );
+  /** What sounds now, in the picture of the song. */
+  const at = useComputed(() => {
+    const bar = isOn(piece.name) ? piece.bars[barNow.value] : undefined;
+    return bar ? placeIn(song.score, sections, bar.number, shareNow.value) : null;
+  });
   const isSessionSong = currentSong(model, catalog.value, prefs.value.songId) === song.id;
   const { parts, notes, time, fresh } = songProgress(model, catalog.value, song.id, now())!;
   const begun = path.steps.findLastIndex((step) =>
@@ -172,54 +176,11 @@ export function SongScreen(props: { songId: string }) {
         ? path.steps
         : path.steps.slice(0, some);
 
-  const stop = () => {
-    player.current?.stop();
-    setPlaying(null);
-    setIsOn(false);
-  };
   /** Plays all of it from a bar on, or from the beginning. */
-  const play = (from = bars[0]!.number) => {
-    player.current?.stop();
+  const hear = (from?: number) => {
     if (isLong) setShowsAll(true);
-    setIsOn(true);
-    player.current = playSong(song, from, {
-      onNote: ({ startChar }) => setPlaying(startChar),
-      onEnd: () => {
-        setPlaying(null);
-        setIsOn(false);
-      },
-      resting: restingIn(song.id),
-    });
+    play(piece, from === undefined ? undefined : timeOfBar(piece.bars, from));
   };
-  /** Lets somebody rest, or play again. What is playing goes on from its beginning with who is left. */
-  const toggle = (who: number | 'drums') => {
-    const { voices, drums } = restingIn(song.id);
-    const before: (number | 'drums')[] = [...voices, ...(drums ? (['drums'] as const) : [])];
-    const after = before.includes(who) ? before.filter((one) => one !== who) : [...before, who];
-    const { [song.id]: _gone, ...others } = prefs.value.resting ?? {};
-    const wasOn = isOn;
-    if (wasOn) stop();
-    void savePrefs({ resting: after.length > 0 ? { ...others, [song.id]: after } : others });
-    if (wasOn) play(section?.fromBar);
-  };
-
-  /** What sounds now, in the picture of the song. */
-  const sounding =
-    playing === null ? undefined : song.score.melody.find((n) => n.startChar === playing);
-  const inSection = sections.findIndex(
-    (s) => !!sounding && s.fromBar <= sounding.bar && sounding.bar <= s.toBar,
-  );
-  const at: Place | null =
-    sounding && inSection >= 0
-      ? {
-          section: inSection,
-          x: sections[inSection]!.lines[
-            song.score.melody
-              .filter(({ bar }) => bar >= sections[inSection]!.fromBar)
-              .indexOf(sounding)
-          ]!.x,
-        }
-      : null;
 
   const kinds: { key: 'notes' | 'time' | 'sing' | 'chords' | 'hands'; label: string }[] = [
     { key: 'notes', label: 'Note by note' },
@@ -250,16 +211,16 @@ export function SongScreen(props: { songId: string }) {
           onPick={(next) => {
             setPicked(next);
             // Of a long song only the bars that were chosen are shown.
-            if (next !== null && !isOn) setShowsAll(false);
+            if (next !== null && !isPlaying) setShowsAll(false);
           }}
-          onHear={play}
-          onStop={isOn ? stop : null}
+          onHear={hear}
+          onStop={isPlaying ? stop : null}
         />
       )}
       <div class="card">
         <Notation
           abc={cut.abc}
-          current={playing !== null && cut.charAt(playing) !== null ? [cut.charAt(playing)!] : []}
+          lit={{ piece: piece.name, charOf }}
           dim={outside}
           label={`The notation of ${song.title}`}
           follow={isLong && showsAll}
@@ -277,10 +238,10 @@ export function SongScreen(props: { songId: string }) {
         <div class="row">
           <button
             type="button"
-            onClick={() => (isOn ? stop() : play(section?.fromBar))}
+            onClick={() => (isPlaying ? stop() : hear(section?.fromBar))}
             data-testid="play-song"
           >
-            {isOn ? 'Stop' : section ? `Play from bar ${section.fromBar}` : 'Play it'}
+            {isPlaying ? 'Stop' : section ? `Play from bar ${section.fromBar}` : 'Play it'}
           </button>
           {isSessionSong ? (
             <span class="pill good" data-testid="session-song">
@@ -318,44 +279,39 @@ export function SongScreen(props: { songId: string }) {
             </a>
           )}
         </div>
-        {isOn && <SoundsLine />}
         {(cast.length > 0 || hasDrums) && (
           <p class="small muted played-by" data-testid="song-players">
             Played by {heardIn(players, hasDrums)}.
           </p>
         )}
-        {names.length + (hasDrums ? 1 : 0) > 1 && (
+        {/* (While it plays they are in the bar that holds it, at the bottom of the page.) */}
+        {piece.parts.length > 1 && !isPlaying && (
           <div class="who-plays" data-testid="song-parts">
             <span class="small muted">
-              Who plays it. Switch off the part that you want to play yourself:
+              Who plays it.{song.others && !known.isAlone ? ' The first one is yours.' : ''} Switch
+              off what you want to play yourself:
             </span>
-            <div class="row">
-              {names.map((name, v) => (
-                <button
-                  type="button"
-                  class={`chip ${isResting(v) ? '' : 'on'}`}
-                  aria-pressed={!isResting(v)}
-                  onClick={() => toggle(v)}
-                  data-testid={`song-part-${v}`}
-                >
-                  {name}
-                </button>
-              ))}
-              {hasDrums && (
-                <button
-                  type="button"
-                  class={`chip ${isResting('drums') ? '' : 'on'}`}
-                  aria-pressed={!isResting('drums')}
-                  onClick={() => toggle('drums')}
-                  data-testid="song-drums"
-                >
-                  Drums
-                </button>
-              )}
-            </div>
+            <PartRows piece={piece} />
           </div>
         )}
+        {known.isAlone && (
+          <p class="note-box" data-testid="plays-alone">
+            The others who play in it are silent. The song has other bars than it had when it was
+            added, and theirs do not fit them any more.
+          </p>
+        )}
       </div>
+
+      {piece.words && piece.words.length > 0 && (
+        <section class="card" data-testid="song-words">
+          <h2>Its words, on the beat</h2>
+          <p class="small muted">
+            Each syllable stands where it begins in its bar, and higher or lower with the tune. It
+            lights up when it is due. Press a line to hear the song from there.
+          </p>
+          <WordsPicture piece={piece} />
+        </section>
+      )}
 
       <Quest
         songId={song.id}

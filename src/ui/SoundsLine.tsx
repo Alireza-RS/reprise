@@ -3,8 +3,16 @@
 // guitar that has not come yet is just a piano to whoever listens.
 
 import { listed } from '../app/format';
-import { lacking, type Lacking } from '../audio/instruments';
+import { lacking, type Fetching, type Lacking } from '../audio/instruments';
 import { CALLED } from '../engine/score/players';
+
+/** What a piece that consists of recordings says while they are on their way. */
+export function sayFetching({ of, here, failed }: Fetching): string {
+  if (failed) return failed;
+  return of === 1
+    ? 'Fetching its sound.'
+    : `Fetching its sound: ${here} of ${of} instruments are here.`;
+}
 
 /** The line itself, in words. */
 export function sayLacking({ of, coming, failed, isWaiting }: Lacking): string {
@@ -39,7 +47,7 @@ export function SoundsLine() {
   if (!now) return null;
   return (
     <p class="small muted sounds-line" role="status" data-testid="sounds-line">
-      {sayLacking(now)}
+      {'coming' in now ? sayLacking(now) : sayFetching(now)}
     </p>
   );
 }

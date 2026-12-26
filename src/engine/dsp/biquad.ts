@@ -95,11 +95,6 @@ export class LowPass {
   }
 }
 
-/** A ratio of amplitudes in decibels: 0.5 is about -6, 0.1 is -20. */
-export function toDecibels(ratio: number): number {
-  return 20 * Math.log10(Math.max(ratio, 1e-12));
-}
-
 /**
  * Energy of a block at one frequency (the Goertzel method): how strongly the
  * block vibrates at exactly that rate, whatever else is in it. Returns the

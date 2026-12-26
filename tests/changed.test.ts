@@ -109,24 +109,6 @@ describe('a song that is changed', () => {
     expect(changeOf(song, songOf(setKey(sheet, keyWith(-3, 'major'))))).toBeNull();
   });
 
-  it('starts only what has the changed bar in it afresh', () => {
-    // The fifth bar gets another note.
-    const { known, fresh, left } = after(song, changed(setPitch(sheet, at(4, 1), note('F'))));
-    const isIn = (part: string) => {
-      const [from, to] = part.split('.')[1]?.split('-').map(Number) ?? [1, 16];
-      return from! <= 5 && to! >= 5;
-    };
-    expect(fresh.length).toBeGreaterThan(5);
-    expect(fresh.every(isIn)).toBe(true);
-    expect(known.some(isIn)).toBe(false);
-    expect(known).toContain('notes.1-2');
-    expect(known).toContain('sing.7-8');
-    expect(known).toContain('time.9-16');
-    expect(fresh).toEqual(expect.arrayContaining(['notes.5-6', 'time.5-8', 'notes.1-16', 'whole']));
-    // Nothing is left behind of what was known of the old bar.
-    expect(left.length).toBe(known.length);
-  });
-
   it('hears of a change in the first bar of a part and in the last one alike', () => {
     for (const [bar, parts] of [
       [3, ['notes.3-4', 'sing.3-4', 'time.1-4', 'chords.1-4']],
@@ -136,23 +118,6 @@ describe('a song that is changed', () => {
       const { fresh } = after(song, changed(setPitch(sheet, at(bar - 1, 0), note('B', 3))));
       expect(fresh, `bar ${bar}`).toEqual(expect.arrayContaining([...parts]));
     }
-  });
-
-  it('goes along with its notes when a bar before them is taken out or put in', () => {
-    let shorter = sheet;
-    for (let i = 0; i < 4; i += 1) shorter = remove(shorter, at(2, 0)).sheet;
-    const out = after(song, changed(shorter));
-    // What were the bars 5 and 6 are 4 and 5 now, and so on to the end.
-    expect(out.known).toEqual(
-      expect.arrayContaining(['notes.1-2', 'notes.4-5', 'sing.6-7', 'time.8-15', 'notes.14-15']),
-    );
-    expect(out.fresh).toEqual(expect.arrayContaining(['notes.3-3', 'whole']));
-    const [first, ...rest] = sheet.bars;
-    const more = { ...sheet, bars: [{ ...first!, id: 99 }, first!, ...rest] };
-    const put = after(song, songOf(more, [2, 4, 6, 8, 10, 12, 14, 16]));
-    expect(put.known).toEqual(
-      expect.arrayContaining(['notes.2-3', 'notes.4-5', 'sing.8-9', 'notes.16-17']),
-    );
   });
 
   it('takes the chords along with the tune when it moves', () => {

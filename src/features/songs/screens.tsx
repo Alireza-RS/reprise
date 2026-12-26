@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { href } from '../../app/router';
 import { plural } from '../../app/format';
-import { catalog } from '../../app/state';
+import { songOf } from '../../app/state';
 import { readAbc } from '../../engine/score/abc';
 import { blankPen, penAtEnd, pickAt, type Pen } from '../../engine/score/pen';
 import { PageTop } from '../../ui/PageTop';
@@ -79,7 +79,7 @@ export function DraftScreen({ args }: { args: string[] }) {
 
 /** The notes of a song, to be changed. */
 export function EditScreen({ args }: { args: string[] }) {
-  const song = catalog.value.song(args[0] ?? '');
+  const song = songOf(args[0] ?? '');
   const id = draftOf(args[0] ?? '');
   const kept = useDraft(id);
   /** Counts up when the learner starts again from the song as it is. */

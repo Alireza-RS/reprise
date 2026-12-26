@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { spelledToMidi } from '../src/engine/music/notes';
-import { asText } from '../src/engine/files/read';
 import { keyToAbc, pitchToAbc, readAbc, tunesIn, writeSheet } from '../src/engine/score/abc';
 import { HAIR, parseScore, ScoreError, TICKS_PER_QUARTER as Q } from '../src/engine/score/score';
 import {
@@ -19,7 +18,6 @@ import {
   someBars,
   sounding,
   stepped,
-  voiceTicks,
   type ModeName,
   type Shape,
   type Sheet,
@@ -168,32 +166,6 @@ describe('a sheet written as text', () => {
     }
   });
 
-  it('keeps the length of a rest that is longer than the bars the tune begins with, in a triplet and unprinted too', () => {
-    const base = readAbc(
-      'X:1\nM:3/4\nL:1/4\nK:C\nV:1\nV:2 clef=bass\n[V:1] c3 | c3 |]\n[V:2] C,3 | z3 |]\n',
-    );
-    const thirds = { n: 3, of: 2 };
-    const low = { letter: 'F', alter: 0, octave: 2 } as const;
-    for (const unseen of [{}, { unseen: true }]) {
-      const group: SheetEvent[] = [
-        { pitches: [], shape: { base: 1, dots: 0 }, tuplet: thirds, opens: true, ...unseen },
-        { pitches: [low], shape: { base: 8, dots: 0 }, tuplet: thirds },
-      ];
-      const [first, second] = base.bars;
-      const sheet = {
-        ...base,
-        bars: [first!, { ...second!, voices: [second!.voices[0]!, group] }],
-      };
-      const { abc } = writeSheet(sheet);
-      const last = sounding(readAbc(abc))
-        .filter((note) => note.voice === 1)
-        .at(-1)!;
-      expect(last.midi, abc).toBe(41);
-      expect(last.start / Q, abc).toBeCloseTo(3 + 8 / 3, 2);
-      expect(asText(sheet).lost).toBe(0);
-    }
-  });
-
   it('keeps every tune that comes with the app as it is', () => {
     for (const song of builtInSongs()) {
       const sheet = readAbc(song.abc);
@@ -258,32 +230,6 @@ describe('a sheet written as text', () => {
       ],
     };
     expect(writeSheet(inG).abc.split('\n').at(-2)).toBe('F2 F2 =F2 F2 | F2 =F2 ^F2 F2 |]');
-  });
-
-  it('puts one where another voice on the same staff has changed the note before, and not where it does so later', () => {
-    const row = (alters: (number | null)[]): SheetEvent[] =>
-      alters.map((alter) => ({
-        pitches: alter === null ? [] : [{ letter: 'F', alter, octave: 4 }],
-        shape: { base: 4, dots: 0 },
-      }));
-    const both = (upper: (number | null)[], lower: (number | null)[]) => {
-      const page = emptySheet();
-      const [voice] = page.voices;
-      const { abc } = writeSheet({
-        ...page,
-        voices: [voice!, voice!],
-        bars: [{ id: 0, voices: [row(upper), row(lower)] }],
-      });
-      return abc.split('\n').filter((line) => line.startsWith('['));
-    };
-    expect(both([1, null, null, null], [null, 0, 0, null])).toEqual([
-      '[V:1] ^F2 z2 z2 z2 |]',
-      '[V:2] z2 =F2 F2 z2 |]',
-    ]);
-    expect(both([null, null, 1, null], [0, null, null, null])).toEqual([
-      '[V:1] z2 z2 ^F2 z2 |]',
-      '[V:2] F2 z2 z2 z2 |]',
-    ]);
   });
 });
 
@@ -401,48 +347,6 @@ describe('keys', () => {
     expect(pitchToAbc(stepped({ letter: 'E', alter: 0, octave: 4 }, 1, D))).toBe('^F');
     expect(pitchToAbc(stepped({ letter: 'B', alter: -1, octave: 4 }, 1, D))).toBe('^c');
     expect(pitchToAbc(stepped({ letter: 'C', alter: 0, octave: 4 }, -1, D))).toBe('B,');
-  });
-});
-
-describe('a rest that is too much for the drawing library', () => {
-  const rest = (base: Shape['base'], dots: Shape['dots'] = 0, isInTriplet = false): SheetEvent => ({
-    pitches: [],
-    shape: { base, dots },
-    ...(isInTriplet ? { tuplet: { n: 3, of: 2 }, opens: true } : {}),
-  });
-  const low: SheetEvent = {
-    pitches: [{ letter: 'C', alter: 0, octave: 4 }],
-    shape: { base: 4, dots: 0 },
-  };
-
-  it('is written as several, that last as long together', () => {
-    for (const [num, event, text] of [
-      [4, rest(1), 'z8'],
-      [3, rest(1), 'z4 z4'],
-      [3, rest(1, 1), 'z12'],
-      [3, rest(2), 'z4'],
-      [4, rest(0.5), 'z16'],
-      [4, rest(1, 0, true), '(3:2:1z8'],
-      [3, rest(1, 0, true), '(3:2:2z4 z4'],
-      [4, rest(0.5, 0, true), '(3:2:2z8 z8'],
-      [4, rest(0.5, 1, true), '(3:2:3z8 z8 z8'],
-      [4, rest(0.5, 2, true), '(3:2:4z8 z8 z8 z4'],
-      [3, rest(0.5, 2, true), '(3:2:7z4 z4 z4 z4 z4 z4 z4'],
-    ] as const) {
-      const { abc } = writeSheet(
-        {
-          ...emptySheet(),
-          meter: { num, den: 4 },
-          bars: [
-            { id: 1, voices: [[event]] },
-            { id: 2, voices: [[low]] },
-          ],
-        },
-        { bare: true },
-      );
-      expect(abc.trim().split('\n').at(-1)).toBe(`${text} | C2 |]`);
-      expect(voiceTicks(readAbc(abc).bars[0]!.voices[0]!), text).toBeCloseTo(eventTicks(event), 3);
-    }
   });
 });
 

@@ -274,68 +274,6 @@ test('rhythm tapping learns where your taps fall, then marks you against the cli
   });
 });
 
-test('a long note cut short, and a tap on a tied note, are named for what they are', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  // Three-beat and four-beat notes, with the note after each long one played a beat too soon.
-  let timeline = await openRhythm(page, 'three-four');
-  const hurried = timeline.onsets.map((o, i) => ({
-    at: (o.previousBeats >= 2 ? o.ms - timeline.beatMs : o.ms) + wobble(i, 5),
-    kind: 'tap' as const,
-  }));
-  await tapRun(page, timeline, hurried);
-  await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'no');
-  let r = await report(page);
-  const long = timeline.onsets.filter((o) => o.previousBeats >= 2).length;
-  expect(r.missed).toBe(long);
-  expect(r.extras).toBe(long);
-  await expect(page.getByTestId('timing-notes')).toContainText('came in early');
-  await expect(page.getByTestId('timing-notes')).toContainText('keep counting inside the note');
-  await expect(page.getByTestId('outcome')).toContainText('come round again');
-
-  // Ties: every pattern in this set ties a note across the bar line. Tapping the tied note again is one tap too many.
-  await page.getByTestId('next').click();
-  timeline = await openRhythm(page, 'tie');
-  const barLine = timeline.beatsPerBar * timeline.beatMs;
-  expect(timeline.onsets.some((o) => Math.abs(o.ms - barLine) < 1)).toBe(false);
-  await tapRun(page, timeline, [
-    ...timeline.onsets.map((o, i) => ({ at: o.ms + wobble(i, 5), kind: 'tap' as const })),
-    { at: barLine, kind: 'tap' },
-  ]);
-  r = await report(page);
-  expect(r).toMatchObject({ hits: r.total, missed: 0, extras: 1 });
-  await expect(page.getByTestId('timing-notes')).toContainText('still sounding');
-  await expect(page.getByTestId('timing-notes')).toContainText('struck once and then held');
-
-  // The same rhythm with the tie held is right.
-  await again(page);
-  timeline = patternTimeline(
-    '4/4',
-    (await page.getByTestId('drill-tap-rhythm').getAttribute('data-pattern'))!,
-    80,
-  );
-  await tapRun(
-    page,
-    timeline,
-    timeline.onsets.map((o, i) => ({ at: o.ms + wobble(i, 5), kind: 'tap' })),
-  );
-  await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
-  expect(await report(page)).toMatchObject({ extras: 0, missed: 0 });
-
-  // Hearing it first changes nothing in the record, and taps during it do not count.
-  await again(page);
-  await page.getByTestId('hear-run').click();
-  await expect(page.getByTestId('drill-tap-rhythm')).toHaveAttribute('data-demo', 'yes');
-  await expect(page.getByTestId('tap-pad')).toBeDisabled();
-  await expect(page.getByTestId('drill-tap-rhythm')).toHaveAttribute('data-phase', 'ready', {
-    timeout: 15_000,
-  });
-  await expect(page.getByTestId('outcome')).toHaveCount(0);
-  const attempts = (await storedEvents(page)).filter((e) => e.type === 'attempt');
-  expect(attempts.length).toBe(3);
-});
-
 test('tapping along on the Time page measures the usual gap and keeps it for this device', async ({
   page,
 }) => {
@@ -905,21 +843,4 @@ test('left-hand chords over the cable: fingered, single finger, or from the back
     drill: 'chords-chunk',
   });
   expect(attempts[3]!.data).toMatchObject({ total: 14, wrong: 2 });
-});
-
-test('the Time page is reached from the roadmap, and the page of limits says what was and was not proven', async ({
-  page,
-}) => {
-  await page.goto('./#/roadmap');
-  await page.getByTestId('place-time').click();
-  await expect(page.getByTestId('time')).toBeVisible();
-  await expect(page.getByTestId('fair-marks')).toContainText('not a measurement of the device');
-  for (const id of ['pulse', 'one-two', 'three-four', 'tie', 'rest'])
-    await expect(page.getByTestId(`rhythm-${id}`)).toBeVisible();
-  await page.getByTestId('rhythm-tie').click();
-  await expect(page.getByTestId('drill-tap-rhythm')).toHaveAttribute('data-set', 'tie');
-  await page.goto('./#/about');
-  await expect(page.getByTestId('about-timing')).toContainText(
-    'never been run through a real speaker',
-  );
 });

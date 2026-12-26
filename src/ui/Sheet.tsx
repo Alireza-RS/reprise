@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Tone } from './PageTop';
+import { PlayerBar, useCover } from './PlayerBar';
 import { Title } from './Title';
 
 /** A sheet that lies over the page until it is closed: by its button, with Escape, or by pressing beside it. */
@@ -15,6 +16,7 @@ export function Sheet(props: {
   children: ComponentChildren;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  useCover();
   // At once, not after the next frame: until then Escape would reach nothing.
   useLayoutEffect(() => panel.current?.focus({ preventScroll: true }), []);
   return (
@@ -53,6 +55,7 @@ export function Sheet(props: {
           </button>
         </header>
         {props.children}
+        <PlayerBar />
       </div>
     </div>
   );

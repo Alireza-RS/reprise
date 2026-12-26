@@ -8,6 +8,7 @@
 import abcjs from 'abcjs';
 import { drumsIn, drumsLine } from '../drums/kit';
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
+import type { Place } from './edit';
 import { beatTicksFor, HAIR, ScoreError, TICKS_PER_WHOLE } from './score';
 import {
   barLength,
@@ -465,6 +466,12 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
   }
   return { abc: text, places };
 }
+
+/** Finds where in a text that was written from a sheet a note, chord or rest of it stands. */
+export const charIn =
+  ({ places }: Pick<Written, 'places'>) =>
+  ({ voice, bar, event }: Place): number | null =>
+    places[voice]?.[bar]?.[event] ?? null;
 
 /**
  * Where a line of text that begins with a bar ends. With several voices the

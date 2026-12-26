@@ -1,0 +1,70 @@
+// A song with everybody who plays in it. Its own text holds the part that is
+// learned and nothing else: that is quick to read and to cut into pieces,
+// however large the orchestra is. The other parts stand beside it, in a text
+// with every bar of the piece, and come in when the song is played.
+
+import { partsIn } from '../score/abc';
+import type { Score, ScoreNote, ScoreVoice } from '../score/score';
+
+/** The other parts of a song, as they are kept with it. */
+export interface Others {
+  abc: string;
+  /** How many of their bars go before its first one, and behind its last: a singer waits there for the piano. */
+  before: number;
+  after: number;
+}
+
+/** What the text of a song says of its voices: one entry for each, empty where it says nothing. */
+export function saidOf(score: Score): { name: string; program?: number }[] {
+  const said = partsIn(score.abc);
+  return said.length === score.voices.length ? said : score.voices.map(() => ({ name: '' }));
+}
+
+/** Notes that stand on no page: nothing lights up there when they sound. */
+export const UNPRINTED = -1;
+
+/**
+ * The song and the others as one score, with the song's own voices first and
+ * its bars numbered as they are on its page. Null where they do not go together
+ * any more: the song may have been given other bars since.
+ */
+export function together(
+  own: Score,
+  others: Score,
+  { before, after }: Pick<Others, 'before' | 'after'>,
+): Score | null {
+  const isSame =
+    others.bars.length === before + own.bars.length + after &&
+    own.bars.every(({ lengthTicks }, b) => others.bars[before + b]!.lengthTicks === lengthTicks);
+  if (!isSame) return null;
+  const shift = others.bars[before]!.startTick;
+  const staves = 1 + Math.max(...own.voices.map(({ staff }) => staff));
+  const voices: ScoreVoice[] = [
+    ...own.voices.map((voice) => ({
+      ...voice,
+      notes: voice.notes.map((note) => ({ ...note, startTick: note.startTick + shift })),
+    })),
+    ...others.voices.map((voice) => ({
+      ...voice,
+      index: own.voices.length + voice.index,
+      staff: staves + voice.staff,
+      notes: voice.notes.map((note): ScoreNote => ({
+        ...note,
+        voice: own.voices.length + note.voice,
+        startChar: UNPRINTED,
+      })),
+    })),
+  ];
+  const first = own.bars[0]!.number;
+  return {
+    ...own,
+    voices,
+    bars: others.bars.map((bar, b) => ({
+      ...bar,
+      number: own.bars[b - before]?.number ?? first + b - before,
+    })),
+    playOrder: others.playOrder,
+    totalTicks: others.totalTicks,
+    ...(own.drums ? { drums: others.bars.map((_, b) => own.drums![b - before]) } : {}),
+  };
+}

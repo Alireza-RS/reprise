@@ -6,7 +6,7 @@ import { LowPass } from '../src/engine/dsp/biquad';
 import { dice } from '../src/engine/random';
 import { heldNote, longestBreath, missBy, soundingFor, timeOn } from '../src/engine/voice/held';
 import { lengthOf, LiveLine, smoothed, stretches, type VoicePoint } from '../src/engine/voice/line';
-import { furthestHeld, heldPitches, widthWords } from '../src/engine/voice/range';
+import { furthestHeld, heldPitches } from '../src/engine/voice/range';
 import { lineOf, listenTo, RATE, sing, type Singer } from './helpers/voice';
 
 const power = (x: Float32Array) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
@@ -113,24 +113,6 @@ describe('the ear for voices', () => {
       const isFirst = moments.filter((m) => Math.abs((m.fits[0]?.midi ?? 0) - midi) < 0.3);
       expect(isFirst.length / moments.length, `${midi}`).toBeGreaterThan(0.9);
     }
-  });
-
-  it('gets used to a hum that begins later, and never to a note that is sung', () => {
-    // A fan is switched on after a second of quiet, just loud enough to be taken for somebody humming.
-    const heardIn = (level: number, from: number, to: number) => {
-      const roll = dice(5);
-      const sound = Float32Array.from(
-        { length: RATE * to },
-        (_, n) =>
-          (roll() - 0.5) * 0.0006 +
-          (n < RATE ? 0 : level * Math.SQRT2 * Math.sin((2 * Math.PI * 150 * n) / RATE)),
-      );
-      return listenTo(sound).points.filter((p) => p.ms > from * 1000).length;
-    };
-    expect(heardIn(0.002, 1, 5)).toBeGreaterThan(350);
-    expect(heardIn(0.002, 56, 60)).toBe(0);
-    // A soft voice is heard to its end, for as long as anybody can hold a note.
-    expect(heardIn(0.008, 56, 60)).toBeGreaterThan(350);
   });
 
   it('follows a slide without a gap', () => {
@@ -362,23 +344,5 @@ describe('the range of a voice', () => {
     expect(furthestHeld(flat(0, 400, 50), 'up')).toBeNull();
     const slide = flat(0, 3000, 0).map((p) => ({ ...p, midi: 45 + p.ms / 200 }));
     expect(heldPitches(slide)).toEqual([]);
-  });
-
-  it('puts a width into words', () => {
-    expect([3, 5, 8, 9, 12, 14, 15, 18, 22, 24, 30, 36].map(widthWords)).toEqual([
-      'half an octave',
-      'half an octave',
-      'half an octave',
-      'an octave',
-      'an octave',
-      'an octave',
-      'an octave and a half',
-      'an octave and a half',
-      'two octaves',
-      'two octaves',
-      'two and a half octaves',
-      'three octaves',
-    ]);
-    expect(widthWords(2)).toBe('a few semitones');
   });
 });

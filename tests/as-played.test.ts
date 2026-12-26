@@ -10,7 +10,7 @@ import {
   ticksToSeconds,
 } from '../src/engine/score/score';
 import { builtInSongs } from '../src/engine/songs/library';
-import { asPlayed, secondsPerQuarter, songAsPlayed } from '../src/features/songs/player';
+import { knownOf, asPlayed, secondsPerQuarter, songAsPlayed } from '../src/features/songs/player';
 
 // What is struck when somebody presses "Hear it": all that is printed, when it
 // is due, and nothing that is not there.
@@ -71,14 +71,6 @@ describe('a page that is played', () => {
     expect(longer.length).toBeGreaterThan(5);
   });
 
-  it('begins at once, from whatever bar', () => {
-    for (const fromBar of [0, 1, 2, 4]) {
-      const { events, marks } = asPlayed(TWO_HANDS, fromBar);
-      expect(Math.min(...events.map(({ at }) => at))).toBeLessThan(2 * HAND);
-      expect(Math.min(...marks.map(({ bar }) => bar))).toBe(fromBar);
-    }
-  });
-
   it('gets its chords under a tune that has only letters for them, and says where the tune is', () => {
     const { events, marks } = asPlayed(WITH_LETTERS);
     const tune = sounding(WITH_LETTERS);
@@ -96,31 +88,8 @@ describe('a page that is played', () => {
       .map(({ midi }) => Number(midi) % 12);
     expect(new Set(second)).toEqual(new Set([7, 11, 2]));
     // From the third bar on it is A minor that comes first.
-    const third = asPlayed(WITH_LETTERS, 2);
-    const first = third.events.slice(third.marks.length).filter(({ at }) => at < 1.9);
-    expect(new Set(first.map(({ midi }) => Number(midi) % 12))).toEqual(new Set([9, 0, 4]));
-  });
-
-  it('is played as it stands while it is written: no pedal, no slowing down, the chords all the same', () => {
-    const whole = asPlayed(TWO_HANDS).events;
-    const plain = asPlayed(TWO_HANDS, 0, false).events;
-    const pace = secondsPerQuarter(TWO_HANDS);
-    const ends = (all: typeof plain) => Math.max(...all.map(({ at, dur }) => at + dur));
-    expect(ends(plain)).toBeLessThanOrEqual(24 * pace + HAND);
-    expect(ends(whole)).toBeGreaterThan(25 * pace);
-    // Without the pedal nothing rings into the next note of its own hand.
-    const printed = sounding(TWO_HANDS);
-    for (const [i, { dur }] of plain.entries()) {
-      const place = printed.find(
-        ({ midi, start }) =>
-          midi === plain[i]!.midi &&
-          Math.abs((start / TICKS_PER_QUARTER) * pace - plain[i]!.at) < 0.02,
-      );
-      expect(dur).toBeLessThanOrEqual((place!.dur / TICKS_PER_QUARTER) * pace + HAND);
-    }
-    expect(asPlayed(WITH_LETTERS, 0, false).events.length).toBeGreaterThan(
-      sounding(WITH_LETTERS).length,
-    );
+    const third = under.filter(({ at }) => at > 3.9 && at < 5.9);
+    expect(new Set(third.map(({ midi }) => Number(midi) % 12))).toEqual(new Set([9, 0, 4]));
   });
 
   it('counts the beats that the time signature has', () => {
@@ -130,31 +99,15 @@ describe('a page that is played', () => {
     expect(secondsPerQuarter(abc('M:4/4\nL:1/4\nK:C', 'c4 |]'))).toBeCloseTo(60 / 96, 6);
   });
 
-  it('strikes the top of a chord as the tune, and a tune by itself without the pedal', () => {
-    const thirds = abc(
-      '%%score {1 2}\nM:4/4\nL:1/4\nQ:1/4=100\nK:C\nV:1\nV:2 clef=bass',
-      '[V:1] [ce] [df] [eg] [fa] | [gb]4 |]\n[V:2] C,4 | G,,4 |]',
-    );
-    const { events } = asPlayed(thirds);
-    const gainOf = (midi: number) => events.find((one) => one.midi === midi)!.how!.gain!;
-    for (const [low, high] of [
-      [72, 76],
-      [74, 77],
-    ] as const)
-      expect(gainOf(high)).toBeGreaterThan(1.3 * gainOf(low));
-    const alone = asPlayed(
-      abc('M:4/4\nL:1/4\nQ:1/4=60\nK:C', "c d e f | g a b c' | c4 | c4 | c4 |]"),
-    );
-    for (const { dur, how } of alone.events.slice(0, 8)) {
-      expect(dur).toBeLessThan(0.94 + 2 * HAND);
-      expect(how!.gain!).toBeGreaterThan(0.25);
-      expect(how!.gain!).toBeLessThan(0.41);
-    }
-  });
-
-  it('is nothing where nothing is left to play', () => {
-    const page = abc('M:4/4\nL:1/4\nK:C', 'c4 | z4 | z4 |]');
-    expect(asPlayed(page, 1)).toEqual({ events: [], marks: [], players: [null], hasDrums: false });
+  it('has its words under the notes, each for as long as it is held', () => {
+    const page = abc('M:4/4\nL:1/4\nQ:1/4=60\nK:C', 'c d e2 | f4 |]\nw: la lo-_ ru');
+    const { words } = asPlayed(page, false);
+    expect(words.map(({ word, joined = false }) => [word, joined])).toEqual([
+      ['la', false],
+      ['lo', true],
+      ['ru', false],
+    ]);
+    expect(words.map(({ dur }) => Math.round(dur))).toEqual([1, 3, 4]);
   });
 });
 
@@ -175,7 +128,7 @@ describe('a song with drums that is played', () => {
   const beats = (events: readonly { at: number }[]) => events.map(({ at }) => at / 0.5);
 
   it('has the strokes of its drums after its notes, each on its beat, as often as its bar is played', () => {
-    const { events, marks, hasDrums } = songAsPlayed(score, 0, false);
+    const { events, marks, hasDrums } = songAsPlayed(knownOf({ score }));
     expect(hasDrums).toBe(true);
     expect(marks).toHaveLength(16);
     const strokes = events.slice(marks.length);
@@ -192,25 +145,17 @@ describe('a song with drums that is played', () => {
     expect(beats(page.events.slice(page.marks.length))).toEqual([0, 2, 4, 8]);
   });
 
-  it('lets anybody rest: a voice that rests is not struck and still says where the piece is', () => {
-    const all = songAsPlayed(score, 0, false);
-    const without = songAsPlayed(score, 0, false, { voices: [0] });
-    expect(without.marks).toHaveLength(all.marks.length);
-    const tune = without.marks.flatMap(({ voice }, i) => (voice === 0 ? [without.events[i]!] : []));
-    expect(tune).toHaveLength(11);
-    expect(tune.every(({ midi, play }) => Array.isArray(midi) && midi.length === 0 && !play)).toBe(
-      true,
-    );
-    const low = without.marks.flatMap(({ voice }, i) => (voice === 1 ? [without.events[i]!] : []));
-    expect(low.map(({ midi }) => midi)).toEqual([48, 55, 48, 55, 48]);
-    // Without the drums nothing of them is left, and the end slows down again.
-    const quiet = songAsPlayed(score, 0, false, { drums: true });
-    expect(quiet.hasDrums).toBe(false);
-    expect(quiet.events).toHaveLength(quiet.marks.length);
-    expect(quiet.events[quiet.marks.length - 1]!.at).toBeGreaterThan(16 * 0.5 + 0.2);
-    // From the last bar on it begins with that bar's first stroke.
-    const end = songAsPlayed(score, 3, false, { voices: [0, 1] });
-    expect(beats(end.events.slice(end.marks.length))).toEqual([0]);
+  it('says of everything that sounds whose it is, so that anybody can be silent', () => {
+    const { events, parts, bars } = songAsPlayed(knownOf({ score }));
+    expect(parts.map(({ id }) => id)).toEqual(['0', '1', 'drums']);
+    for (const [lane, { spots }] of parts.entries())
+      expect(events.filter((one) => one.lane === lane)).toHaveLength(spots.length);
+    // The kick is the lowest of its three drums, and lit when it is struck.
+    expect(beats(parts[2]!.spots)).toEqual([0, 2, 4, 8, 10, 12, 16]);
+    expect(parts[2]!.spots.map(({ high }) => high)).toEqual([0, 1, 0, 0, 1, 0, 2]);
+    // What is played twice is there twice, under the same numbers.
+    expect(bars.map(({ number }) => number)).toEqual([1, 2, 1, 2, 3]);
+    expect(beats(bars)).toEqual([0, 4, 8, 12, 16]);
   });
 });
 
@@ -218,8 +163,9 @@ describe('a song of the library that is played', () => {
   it('has every note of all its voices, repeats and all', () => {
     const songs = builtInSongs();
     expect(songs.length).toBeGreaterThan(5);
-    for (const { id, score, instrument } of songs) {
-      const { events, marks } = songAsPlayed(score, 0, instrument === 'guitar');
+    for (const song of songs) {
+      const { id, score } = song;
+      const { events, marks } = songAsPlayed(knownOf(song));
       const printed = score.voices.flatMap((_, voice) => performAllNotes(score, voice));
       expect(marks, id).toHaveLength(printed.length);
       expect(
@@ -247,16 +193,19 @@ describe('a song of the library that is played', () => {
   });
 
   it('has its tune in front, and a guitar and a tune by itself ring only as long as they are held', () => {
-    for (const { id, score, instrument } of builtInSongs()) {
-      const isGuitar = instrument === 'guitar';
-      const { events, marks } = songAsPlayed(score, 0, isGuitar);
+    for (const song of builtInSongs()) {
+      const { id, score } = song;
+      const { events, marks } = songAsPlayed(knownOf(song));
       const isAlone = events.length === marks.length && score.voices.length === 1;
       const pace = ticksToSeconds(score, 1);
       let longer = 0;
-      const last = Math.max(...marks.map(({ startTick }) => startTick));
-      for (const [i, { note, startTick, voice }] of marks.entries()) {
+      const printed = score.voices.flatMap((_, voice) =>
+        performAllNotes(score, voice).map((one) => ({ ...one, voice })),
+      );
+      const last = Math.max(...printed.map(({ startTick }) => startTick));
+      for (const [i, { note, startTick, voice }] of printed.entries()) {
         const { dur, how } = events[i]!;
-        const top = marks.filter((one) => one.startTick === startTick && one.voice === voice);
+        const top = printed.filter((one) => one.startTick === startTick && one.voice === voice);
         const isTune = voice === 0 && note.midi === Math.max(...top.map((one) => one.note.midi));
         if (isTune) expect(how!.gain!, id).toBeGreaterThan(0.2);
         else expect(how!.gain!, id).toBeLessThan(0.23);
@@ -267,16 +216,8 @@ describe('a song of the library that is played', () => {
           longer += 1;
       }
       // The foot lets notes ring on where there is one, and there is none on a guitar.
-      if (isGuitar || isAlone) expect(longer, id).toBe(0);
+      if (song.instrument === 'guitar' || isAlone) expect(longer, id).toBe(0);
       else expect(longer, id).toBeGreaterThan(marks.length / 4);
     }
-  });
-
-  it('begins with the bar that is asked for', () => {
-    const { score } = builtInSongs().find(({ id }) => id === 'small-waltz')!;
-    const { events, marks } = songAsPlayed(score, 4, false);
-    expect(marks[0]!.note.bar).toBe(4);
-    expect(events[0]!.at).toBeLessThan(HAND);
-    expect(events.length).toBeLessThan(songAsPlayed(score, 0, false).events.length);
   });
 });

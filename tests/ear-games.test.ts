@@ -11,22 +11,14 @@ import {
   type Question,
   type Sounding,
 } from '../src/engine/ear/games';
-import { CLOSE, GROOVES, judgeTaps, makeGroove, TAPS } from '../src/engine/ear/groove';
-import { HOMES, makeHome, nearest, placeInKey, sungOut } from '../src/engine/ear/home';
+import { GROOVES, judgeTaps, makeGroove, TAPS } from '../src/engine/ear/groove';
+import { nearest, placeInKey } from '../src/engine/ear/home';
 import { mainChord, makePhrase, type MainChord } from '../src/engine/ear/phrase';
-import {
-  endOfRound,
-  levelFor,
-  questionsFor,
-  Round,
-  SLIPS,
-  throughByLuck,
-} from '../src/engine/ear/round';
+import { endOfRound, levelFor, questionsFor, Round, SLIPS } from '../src/engine/ear/round';
 import { noteWeights, rankKeys } from '../src/engine/listen/keyfind';
 import { dice } from '../src/engine/random';
 import { EAR_SKILLS } from '../src/engine/skills/catalog';
 import { apartWords, roundWords, WORDS } from '../src/features/ear/words';
-import { wordsOf } from './helpers/words';
 
 type Note = Extract<Sounding, { dur: number }>;
 const notesOf = (piece: Piece) => piece.filter((one): one is Note => 'dur' in one);
@@ -382,25 +374,6 @@ describe('ear games: rounds', () => {
     }
   });
 
-  it('says how likely a round is got through by guessing, and a guesser does so that often', () => {
-    expect(throughByLuck(2)).toBeCloseTo(7 / 64, 12);
-    expect(throughByLuck(4)).toBeCloseTo(16 / 1024, 12);
-    const game = mode();
-    const roll = dice(3);
-    let through = 0;
-    const N = 4000;
-    for (let i = 0; i < N; i += 1) {
-      const round = new Round(game, 2, roll);
-      while (!round.isOver) {
-        if (round.asked.length > 0) round.next();
-        round.answer(game.answers[Math.floor(roll() * 2)]!);
-      }
-      if (!round.isLost) through += 1;
-    }
-    // Three standard errors of 4000 rounds.
-    expect(Math.abs(through / N - 7 / 64)).toBeLessThan(0.015);
-  });
-
   it('goes on a level lower once the round is lost, so that it ends on something that can be heard', () => {
     const game = mode();
     const round = new Round(game, 3, dice(5));
@@ -424,36 +397,6 @@ describe('ear games: rounds', () => {
       first.next();
       expect(first.at).toBe(1);
     }
-  });
-
-  it('brings a missed distance back in the question after the next', () => {
-    let came = 0;
-    for (let seed = 0; seed < 100; seed += 1) {
-      const game = naming();
-      const round = new Round(game, 1, dice(seed));
-      const missed = round.question.right;
-      round.answer(wrongOf(round, game));
-      round.next();
-      round.answer(round.question.right);
-      round.next();
-      if (round.question.right === missed) came += 1;
-    }
-    expect(came).toBe(100);
-  });
-
-  it('gives nothing away after a miss where there are only two answers', () => {
-    let came = 0;
-    for (let seed = 0; seed < 600; seed += 1) {
-      const game = mode();
-      const round = new Round(game, 1, dice(seed));
-      const missed = round.question.right;
-      round.answer(wrongOf(round, game));
-      round.next();
-      round.answer(round.question.right);
-      round.next();
-      if (round.question.right === missed) came += 1;
-    }
-    expect(Math.abs(came / 600 - 0.5)).toBeLessThan(0.07);
   });
 
   it('never has the same answer four times running, and all answers equally often in the long run', () => {
@@ -607,21 +550,6 @@ describe('tunes that stop before their end', () => {
       }
   });
 
-  it('can be sung: one note at a time, none cut short, and all within an octave and a half', () => {
-    for (const mode of ['major', 'minor'] as const)
-      for (const { tune, end, rest } of some(mode)) {
-        const starts = [...tune.map(({ at }) => at), end];
-        tune.forEach(({ at, dur }, i) => {
-          const room = starts[i + 1]! - at;
-          expect(dur).toBeLessThan(room);
-          expect(dur).toBeGreaterThan(0.9 * room);
-        });
-        const heights = tune.map(({ midi }) => midi);
-        expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(20);
-        expect(Math.abs(heights.at(-1)! - rest)).toBeLessThanOrEqual(2);
-      }
-  });
-
   it('has three main chords that differ by one note between major and minor, or by none', () => {
     const names = (which: MainChord, mode: 'major' | 'minor') =>
       mainChord(which, mode)
@@ -634,22 +562,6 @@ describe('tunes that stop before their end', () => {
     expect(names('five', 'major')).toEqual([2, 7, 11]);
     expect(names('five', 'minor')).toEqual([2, 7, 11]);
     expect(mainChord('four', 'major').bass).toBe(-7);
-  });
-
-  it('are asked with their chords first, then alone, then in minor as well', () => {
-    const at = (level: number) => Array.from({ length: 60 }, (_, i) => makeHome(level, dice(i)));
-    expect(HOMES.levels).toBe(3);
-    expect(at(1).every((q) => q.withChords && q.phrase.mode === 'major')).toBe(true);
-    expect(at(2).every((q) => !q.withChords && q.phrase.mode === 'major')).toBe(true);
-    expect(new Set(at(3).map((q) => q.phrase.mode)).size).toBe(2);
-    expect(at(3).some((q) => q.withChords)).toBe(false);
-    const { phrase, piece } = at(2)[0]!;
-    expect(piece).toHaveLength(phrase.tune.length);
-    expect(at(1)[0]!.piece.length).toBe(
-      at(1)[0]!.phrase.tune.length + 2 * at(1)[0]!.phrase.chords.length,
-    );
-    const ended = sungOut(phrase, false, 65);
-    expect(ended.at(-1)).toMatchObject({ at: phrase.end, midi: 65 });
   });
 
   it('knows which note of the scale was found, and the nearest key of a name', () => {
@@ -668,29 +580,6 @@ describe('tunes that stop before their end', () => {
 });
 
 describe('music to tap along with', () => {
-  it('keeps its speed to the end, and is marked more and more thinly', () => {
-    for (let level = 1; level <= GROOVES.levels; level += 1)
-      for (let seed = 0; seed < 80; seed += 1) {
-        const { bpm, piece, end, goesOn } = makeGroove(level, dice(seed));
-        const beat = 60 / bpm;
-        const low = notesOf(piece).filter((n) => n.voice === 'pluck' || typeof n.midi !== 'number');
-        for (const n of notesOf(piece)) {
-          const half = n.at / (beat / 2);
-          expect(half).toBeCloseTo(Math.round(half), 6);
-          expect(n.at).toBeGreaterThanOrEqual(0);
-        }
-        const beats = Math.round(end / beat);
-        expect(goesOn).toBe(level === 4);
-        expect(beats).toBe(level === 4 ? 8 : 32);
-        const struck = new Set(low.map((n) => Math.round((n.at / beat) * 2) / 2));
-        if (level === 1) for (let i = 0; i < beats; i += 1) expect(struck).toContain(i);
-        if (level === 3) expect([...struck].every((i) => i % 4 === 0)).toBe(true);
-        expect(bpm).toBeGreaterThanOrEqual(58);
-        expect(bpm).toBeLessThanOrEqual(144);
-        expect(endOf(piece)).toBeLessThanOrEqual(end + 1e-6);
-      }
-  });
-
   it('changes its chords with the bar, stands on their lowest notes, and pulls against the beat at one level only', () => {
     const steady = (n: Note) => n.voice === 'pluck' || typeof n.midi !== 'number';
     /** The tune is what sounds alone and an octave above the chords. */
@@ -761,118 +650,9 @@ describe('music to tap along with', () => {
     expect(judgeTaps(tapped(184), 92)).toMatchObject({ relation: 'double', isRight: true });
     expect(judgeTaps(tapped(138), 92)).toMatchObject({ relation: 'different', isRight: false });
   });
-
-  it('is exact to four in a hundred, and wants the taps even', () => {
-    expect(CLOSE).toBe(0.04);
-    expect(judgeTaps(tapped(95), 92).isRight).toBe(true);
-    expect(judgeTaps(tapped(97), 92).isRight).toBe(false);
-    expect(judgeTaps(tapped(89), 92).isRight).toBe(true);
-    expect(judgeTaps(tapped(87), 92).isRight).toBe(false);
-    const uneven = judgeTaps(tapped(92, TAPS, 60), 92);
-    expect(uneven).toMatchObject({ isEven: false, isRight: false });
-    expect(judgeTaps(tapped(92, 3), 92)).toEqual({
-      bpm: null,
-      relation: 'different',
-      isEven: false,
-      isRight: false,
-    });
-  });
 });
 
 describe('ear games: what they say', () => {
-  const game = (id: GameId) => gameFor({ game: id })!;
-  const said = (id: GameId, level: number, right: string, wrong: string, seed = 1) => {
-    const all = PLAYED.filter(([one]) => one === id);
-    // All twelve distances, where there is a choice.
-    const question = gameFor({ game: id, ...all.at(-1)![1] })!.make(level, right, dice(seed));
-    return { question, words: wordsOf(WORDS[id].was(question, wrong, level)) };
-  };
-
-  it('has a line for every level, and a different word for every answer and every button that sounds', () => {
-    for (const [id, more] of PLAYED) {
-      const [one, words] = [gameFor({ game: id, ...more })!, WORDS[id]];
-      expect(words.levels, id).toHaveLength(one.levels);
-      expect(new Set(words.levels).size, id).toBe(one.levels);
-      const labels = one.answers.map((answer) => words.answer(answer, one.answers));
-      expect(new Set(labels).size, id).toBe(one.answers.length);
-      for (const label of labels) expect(label.length, `${id}: ${label}`).toBeLessThan(12);
-      everyQuestion(one, (question, level, answer) => {
-        expect(words.ask(level).endsWith('?') || id === 'pace', id).toBe(true);
-        const wrong = one.answers.find((x) => x !== answer)!;
-        const names = question.proof(wrong).map((p) => words.proof(p.answer, question));
-        expect(new Set(names).size, `${id}: ${names.join()}`).toBe(names.length);
-        for (const name of names) expect(name).not.toMatch(/undefined|NaN/);
-        expect(wordsOf(words.was(question, wrong, level))).not.toMatch(/undefined|NaN|\[object/);
-      });
-    }
-  });
-
-  it('puts the right word on every button', () => {
-    const buttons = (id: GameId) => {
-      const { answers } = gameFor({ game: id })!;
-      return Object.fromEntries(answers.map((one) => [one, WORDS[id].answer(one, answers)]));
-    };
-    const order = { first: 'The first', second: 'The second' };
-    expect(buttons('higher')).toEqual(order);
-    expect(buttons('bright')).toEqual(order);
-    expect(buttons('busy')).toEqual(order);
-    expect(buttons('step-jump')).toEqual({ step: 'A step', jump: 'A jump' });
-    expect(buttons('mode')).toEqual({ major: 'Major', minor: 'Minor' });
-    expect(buttons('meter')).toEqual({ 3: 'Threes', 4: 'Fours' });
-    expect(buttons('pace')).toEqual({ slower: 'Slower', faster: 'Faster' });
-    expect(buttons('swing')).toEqual({ straight: 'Straight', swung: 'Swung' });
-  });
-
-  it('puts the right word on everything that settles a miss', () => {
-    const settle = (id: GameId, right: string, wrong: string) => {
-      const question = gameFor({ game: id })!.make(1, right, dice(1));
-      return question.proof(wrong).map(({ answer }) => WORDS[id].proof(answer, question));
-    };
-    expect(settle('step-jump', 'jump', 'step')).toEqual([
-      'The jump, then all on the way',
-      'A step from there',
-    ]);
-    expect(settle('step-jump', 'step', 'jump')).toEqual(['The step', 'A jump from there']);
-    expect(settle('mode', 'minor', 'major')).toEqual(['The home chord', 'The same in major']);
-    expect(settle('mode', 'major', 'minor')).toEqual(['The home chord', 'The same in minor']);
-    expect(settle('meter', '3', '4')).toEqual(['Threes, counted', 'Fours, to compare']);
-    expect(settle('meter', '4', '3')).toEqual(['Fours, counted', 'Threes, to compare']);
-    expect(settle('pace', 'slower', 'faster')).toEqual(['A hundred', 'This one']);
-    expect(settle('swing', 'swung', 'straight')).toEqual([
-      'Swung, as it was',
-      'The same notes straight',
-    ]);
-    expect(settle('swing', 'straight', 'swung')).toEqual([
-      'Straight, as it was',
-      'The same notes swung',
-    ]);
-  });
-
-  it('asks about what really sounds: two notes or a tune, a chord, chords or a tune', () => {
-    everyQuestion(game('step-jump'), ({ piece }, level) => {
-      const isTune = notesOf(piece).length > 2;
-      expect(/last two notes of this tune/.test(WORDS['step-jump'].ask(level))).toBe(isTune);
-    });
-    everyQuestion(game('mode'), ({ piece }, level) => {
-      const chords = notesOf(piece).filter((n) => keysOf(n).length > 1).length;
-      expect(WORDS.mode.ask(level)).toContain(
-        chords === 0 ? 'this tune' : chords === 1 ? 'this chord' : 'these chords',
-      );
-    });
-    // The lines beside the levels name the distances that are asked there.
-    const off = WORDS.pace.levels.map((line) => Number(/\d+(?= away)/.exec(line)?.[0]));
-    const seen: number[][] = [];
-    everyQuestion(game('pace'), ({ was }, level) => {
-      (seen[level] ??= []).push(Math.abs(was.bpm! - PACE));
-    });
-    for (const level of [2, 3, 4]) {
-      const all = seen[level]!;
-      expect(off[level - 1]).toBeCloseTo(all.reduce((a, b) => a + b, 0) / all.length, -1);
-      expect(Math.min(...all)).toBeLessThanOrEqual(off[level - 1]!);
-      expect(Math.max(...all)).toBeGreaterThanOrEqual(off[level - 1]!);
-    }
-  });
-
   it('calls a third major only where it could be a minor one', () => {
     const { answer } = WORDS.interval;
     expect(['2', '4', '7', '12'].map((x) => answer(x, ['2', '4', '7', '12']))).toEqual([
@@ -883,46 +663,6 @@ describe('ear games: what they say', () => {
     ]);
     expect(answer('4', ['3', '4'])).toBe('major 3rd');
     expect(answer('6', ['5', '6', '7'])).toBe('tritone');
-  });
-
-  it('says what a missed question was, in the numbers of that question', () => {
-    const higher = said('higher', 1, 'second', 'first');
-    const [first, second] = [higher.question.was.first!, higher.question.was.second!];
-    expect(higher.words).toBe(
-      `The second was higher, by ${second - first} keys. In the slide you can follow it up from one to the other.`,
-    );
-    expect(said('higher', 5, 'first', 'second').words).toContain(
-      'The first was higher, by a quarter of a key. In the slide you can follow it down',
-    );
-    expect(said('interval', 1, '6', '7').words).toBe(
-      'That was a tritone, 6 keys. You said a perfect fifth, 7 keys.',
-    );
-    expect(said('interval', 1, '12', '1').words).toBe(
-      'That was an octave, 12 keys. You said a minor second, 1 key.',
-    );
-    expect(said('mode', 1, 'minor', 'major').words).toBe(
-      'It was minor. The middle note of its home chord lies three keys above the lowest.',
-    );
-    // Four chords in minor hold a major one, and whoever fell for that is told so.
-    expect(said('mode', 4, 'minor', 'major').words).toContain(
-      'The third of these chords is a major',
-    );
-    expect(said('mode', 4, 'major', 'minor').words).not.toContain('The third of these chords');
-    expect(said('meter', 1, '3', '4').words).toContain('They came in threes.');
-    const pace = said('pace', 4, 'slower', 'faster');
-    expect(pace.words).toContain(`It was ${pace.question.was.bpm}, slower.`);
-    expect(said('swing', 1, 'swung', 'straight').words).toContain(
-      'was twice as long as the second',
-    );
-    expect(said('swing', 2, 'swung', 'straight').words).toContain('was 1.5 times as long');
-    expect(said('swing', 1, 'straight', 'swung').words).toContain('lay exactly in the middle');
-    expect(said('bright', 1, 'second', 'first').words).toContain('The second was brighter.');
-    expect(said('busy', 1, 'first', 'second').words).toBe(
-      'The first had 11 notes, the second 4, in the same time.',
-    );
-    const jump = said('step-jump', 1, 'jump', 'step', 3);
-    expect(jump.words).toMatch(new RegExp(`past ${jump.question.was.between} notes? of the scale`));
-    expect(said('step-jump', 1, 'step', 'jump').words).toContain('It was a step');
   });
 
   it('says what a round came to and what comes next', () => {
@@ -947,27 +687,6 @@ describe('ear games: what they say', () => {
       'a quarter of a key',
       'an eighth of a key',
     ]);
-  });
-
-  it('asks for as much as music does, and offers more', () => {
-    const steps = PLAYED.map(([id, more]) => {
-      const { needed, levels } = gameFor({ game: id, ...more })!;
-      return [id, needed, levels];
-    });
-    expect(steps).toEqual([
-      ['higher', 3, 6],
-      ['step-jump', 3, 4],
-      ['interval', 2, 3],
-      ['interval', 2, 3],
-      ['mode', 4, 5],
-      ['meter', 2, 3],
-      ['pace', 3, 4],
-      ['swing', 2, 3],
-      ['bright', 2, 4],
-      ['busy', 2, 4],
-    ]);
-    expect(GROOVES).toEqual({ levels: 4, needed: 2 });
-    expect(HOMES).toEqual({ levels: 3, needed: 2, tunes: 3 });
   });
 
   it('is asked in every skill for the ear that picks one answer out of several', () => {

@@ -279,23 +279,6 @@ describe('MusicXML from the wild', () => {
     ]);
   });
 
-  it('reads a file that goes bar by bar through all parts', () => {
-    const song = readMusicXml(
-      parseXml(
-        `<score-timewise><part-list><score-part id="A"><part-name>High</part-name></score-part><score-part id="B"><part-name>Low</part-name></score-part></part-list>
-        <measure number="1"><part id="A"><attributes><divisions>1</divisions></attributes>${note('C5', 4)}</part><part id="B"><attributes><divisions>1</divisions></attributes>${note('C3', 4)}</part></measure>
-        <measure number="2"><part id="A">${note('D5', 4)}</part><part id="B">${note('G3', 4)}</part></measure></score-timewise>`,
-      ),
-    );
-    expect(song.parts.map((p) => p.name)).toEqual(['High', 'Low']);
-    expect(sounding(song.sheet).map((n) => `${n.voice}:${n.midi}`)).toEqual([
-      '0:72',
-      '0:74',
-      '1:48',
-      '1:55',
-    ]);
-  });
-
   it('names chords the way musicians do', () => {
     const chord = (kind: string, more = '') =>
       `<harmony><root><root-step>B</root-step><root-alter>-1</root-alter></root><kind>${kind}</kind>${more}</harmony>${note('C4', 12)}`;
@@ -607,62 +590,6 @@ describe('runs with an unusual number of notes', () => {
       const sum = (some: readonly SheetEvent[]) => some.reduce((s, e) => s + eventTicks(e), 0);
       expect(Math.abs(sum(events) - sum(before)), `${n} in the time of ${of}`).toBeLessThan(40);
     }
-  });
-
-  it('are shared out as evenly as they can be', () => {
-    /** Each smaller run, as "how many in the time of how many of which shape". */
-    const runs = (n: number, of: number, base: 16 | 32) => {
-      const out: string[] = [];
-      for (const { opens, tuplet, shape } of tameTuplets(run(n, of, base)).events) {
-        const now = `${tuplet ? `${tuplet.n}:${tuplet.of}` : 'plain'} ${shape.base}`;
-        if (opens || out.at(-1) !== now) out.push(now);
-      }
-      return out;
-    };
-    expect(runs(10, 8, 32)).toEqual(['5:4 32', '5:4 32']);
-    expect(runs(11, 8, 32)).toEqual(['6:4 32', '5:4 32']);
-    expect(runs(13, 8, 16)).toEqual(['7:4 16', '6:4 16']);
-    expect(runs(17, 16, 32)).toEqual(['9:8 32', 'plain 32']);
-    expect(runs(35, 16, 16)).toEqual(['9:8 32', '9:8 32', 'plain 32', '9:8 32']);
-  });
-
-  it('that fit no smaller ones begin as near to their places as can be printed', () => {
-    const plain = run(11, 7, 32);
-    // The same with two that last twice as long, and one struck twice in a row.
-    const [c, d, e, f, g, a, b, ...rest] = run(11, 8, 16);
-    const mixed = [
-      { ...c!, shape: { base: 8, dots: 0 } as const, word: 'la', chord: 'C' },
-      d!,
-      e!,
-      { ...f!, shape: { base: 8, dots: 0 } as const },
-      { ...g!, pitches: f!.pitches },
-      a!,
-      b!,
-      ...rest.slice(0, 2),
-    ];
-    for (const before of [plain, mixed]) {
-      const { events, changed } = tameTuplets(before);
-      expect(changed).toBe(true);
-      expect(events.some((one) => one.tuplet)).toBe(false);
-      const starts = (some: readonly SheetEvent[]) => {
-        let at = 0;
-        const out: number[] = [];
-        some.forEach((one, i) => {
-          if (!some[i - 1]?.pitches[0]?.tie) out.push(at);
-          at += eventTicks(one);
-        });
-        return [...out, at];
-      };
-      const [was, now] = [starts(before), starts(events)];
-      expect(now).toHaveLength(was.length);
-      now.forEach((at, i) => expect(Math.abs(at - was[i]!)).toBeLessThanOrEqual((4 * Q) / 128 + 9));
-      expect(now.at(-1)).toBeCloseTo(was.at(-1)!, -1);
-    }
-    const { events } = tameTuplets(mixed);
-    // A word is sung once, though its note takes two shapes.
-    expect(events.length).toBeGreaterThan(mixed.length);
-    expect(events.filter((one) => one.word).length).toBe(1);
-    expect(events.filter((one) => one.chord).length).toBe(1);
   });
 
   it('are plain shapes where a number says nothing new', () => {

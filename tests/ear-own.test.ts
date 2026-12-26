@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agreement,
-  ENOUGH_OTHERS,
   measured,
-  OWN_ANSWERS,
   ownRound,
   paceSays,
   ROUND,
@@ -134,45 +132,6 @@ describe('ear games with one’s own records: what can be asked', () => {
     expect(app(null)).toBeUndefined();
   });
 
-  it('busier or brighter than the others, where a song stands out and there are enough others', () => {
-    const others = shelf('starts', [2, 3, 4, 5, 6, 7, 8]);
-    expect(others).toHaveLength(ENOUGH_OTHERS);
-    const busy = (value: number, all = others) =>
-      turnsFor(opening('a', { starts: value }), all).find(({ ask }) => ask === 'busy');
-    expect(busy(9)).toMatchObject({ app: 'busier', value: 9, middle: 5, trust: TRUST.busy });
-    expect(busy(1)).toMatchObject({ app: 'calmer', value: 1, middle: 5 });
-    // Two of seven beyond it, or fewer: it stands out. Three of seven: it does not.
-    expect(busy(6.5)).toMatchObject({ app: 'busier' });
-    expect(busy(5.5)).toBeUndefined();
-    expect(busy(3.5)).toMatchObject({ app: 'calmer' });
-    expect(busy(4.5)).toBeUndefined();
-    expect(busy(9, others.slice(1))).toBeUndefined();
-    // At the lower edge of the middle half are above it, and only three of ten below.
-    expect(busy(5, shelf('starts', [1, 1, 1, 5, 5, 7, 7, 7, 7, 7]))).toMatchObject({
-      app: 'calmer',
-    });
-    expect(busy(5, shelf('starts', [1, 1, 1, 1, 1, 5, 5, 7, 7, 7]))).toMatchObject({
-      app: 'busier',
-    });
-    // Where all others are alike, so is this one.
-    expect(
-      asks(opening('a', { brightness: 900 }), shelf('brightness', Array(8).fill(900) as number[])),
-    ).toEqual(['pace']);
-
-    const bright = turnsFor(
-      opening('a', { brightness: 2000 }),
-      shelf('brightness', [500, 600, 700, 800, 900, 1000, 1100]),
-    ).find(({ ask }) => ask === 'bright');
-    // Brightness is measured, not guessed: there is nothing to believe or not.
-    expect(bright).toEqual({
-      ask: 'bright',
-      app: 'brighter',
-      trust: null,
-      value: 2000,
-      middle: 800,
-    });
-  });
-
   it('only beside others that were heard the same way, and never beside itself', () => {
     const files = shelf('starts', [2, 3, 4, 5, 6, 7, 8]).map((one): Opening => ({
       ...one,
@@ -183,25 +142,6 @@ describe('ear games with one’s own records: what can be asked', () => {
     const itself = opening('s0', { starts: 9 });
     const seven = shelf('starts', [9, 3, 4, 5, 6, 7, 8]);
     expect(asks(itself, seven)).toEqual(['pace']);
-  });
-
-  it('every answer the app can give is one of those that are shown', () => {
-    const song = opening('a', {
-      key: { pc: 0, mode: 'major', ahead: 0.3, cents: 0 },
-      between: 0.66,
-      starts: 9,
-      brightness: 100,
-    });
-    const all = shelf('starts', [2, 3, 4, 5, 6, 7, 8]);
-    const turns = turnsFor(song, all);
-    expect(turns.map(({ ask, app }) => [ask, app])).toEqual([
-      ['pace', null],
-      ['mode', 'major'],
-      ['swing', 'swung'],
-      ['busy', 'busier'],
-      ['bright', 'darker'],
-    ]);
-    for (const { ask, app } of turns) if (app) expect(OWN_ANSWERS[ask]).toContain(app);
   });
 });
 

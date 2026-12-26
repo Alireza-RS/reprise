@@ -3,7 +3,7 @@
 // notes go in the end, which is the owner's vault.
 
 import type { Page } from '@playwright/test';
-import { hz, perform } from '../e2e/helpers';
+import { hz } from '../e2e/helpers';
 import { facts, fileOf, openPlayed, played, recording } from '../e2e/recordings';
 import { audioNow, installRoom, isMicOn, roomPlay } from '../e2e/room';
 import type { SongRecord } from '../src/engine/songs/library';
@@ -62,40 +62,6 @@ test('a recording is heard by helpers beside the page, and its notes are kept in
   expect(tuneOf(parseScore(kept.abc))).toEqual(tuneOf(score));
   // The sound itself went nowhere.
   expect(obsidian.list('Reprise').filter((name) => /wav|recordings/.test(name))).toEqual([]);
-});
-
-test('in a window of its own the picture runs and the beat is tapped by the clock of that window', async ({
-  obsidian,
-}) => {
-  test.setTimeout(120_000);
-  const { page } = obsidian;
-  await obsidian.openApp();
-  await obsidian.show('recording');
-  await expect(recording(page)).toHaveAttribute('data-stage', 'start');
-  const opened = page.context().waitForEvent('page');
-  await obsidian.command('workspace:move-to-new-window');
-  const own = await opened;
-  const { beats } = await openPlayed(own, 'five-finger-walk');
-  const before = await facts(own);
-  const tape = own.locator('.roll-tape');
-  const place = () => tape.evaluate((el) => (el as HTMLElement).style.transform);
-  const still = await place();
-  await own.getByTestId('take-play').click();
-  await expect.poll(place).not.toBe(still);
-  await own.getByTestId('take-play').click();
-
-  await own.getByTestId('strip').press('Home');
-  await own.getByTestId('tap-beat').click();
-  const half = beats.filter((_, i) => i % 2 === 0).slice(0, 8);
-  await perform(
-    own,
-    'tapping',
-    half.map((at) => ({ at: 1000 * at, kind: 'tap' })),
-  );
-  await expect(own.getByTestId('hear-beat')).toHaveAttribute('aria-pressed', 'true');
-  await expect(own.getByTestId('beat-card')).toHaveAttribute('aria-busy', 'false');
-  const { bpm } = await facts(own);
-  expect(Math.abs(2 * bpm - before.bpm)).toBeLessThanOrEqual(3);
 });
 
 test('live notes come while something is played, and closing the tab ends the listening', async ({

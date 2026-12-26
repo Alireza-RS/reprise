@@ -30,8 +30,3 @@ export async function keepClip(sound: Blob, { key, title, artist }: TrackVerdict
   for (const { id } of earlier) await store.deleteBlob(id);
   docsVersion.value += 1;
 }
-
-export async function dropClips(ids: readonly string[]): Promise<void> {
-  for (const id of ids) await store.deleteBlob(id);
-  docsVersion.value += 1;
-}

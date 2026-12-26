@@ -9,7 +9,6 @@ import { namedChords, type Wanted } from '../../engine/transcribe/draft';
 import { howClear, shareRight } from '../../engine/transcribe/how';
 import { THERE, type HeardNote } from '../../engine/transcribe/notes';
 import type { Reading } from '../../engine/transcribe/reading';
-import type { Player } from '../songs/player';
 import { keyName } from '../songs/Head';
 import { PageCard, usePage } from './Page';
 import type { Take } from './take';
@@ -35,7 +34,6 @@ export function Whole(props: {
   /** The note that was touched last. */
   touched: HeardNote | null;
   place: number;
-  player: Player;
   onQuiet: () => void;
   children: ComponentChildren;
 }) {
@@ -107,7 +105,6 @@ export function Whole(props: {
         wanted={wanted}
         onWanted={props.onWanted}
         at={props.place}
-        player={props.player}
         onQuiet={props.onQuiet}
       />
     </>

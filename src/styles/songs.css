@@ -741,16 +741,33 @@ button.tile {
   position: sticky;
   bottom: calc(0.5rem + var(--under));
   z-index: 6;
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 1rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  /* It has its place in the room that every page leaves at its end. */
+  width: calc(100% - 2rem);
+  max-width: 44rem;
+  margin: -4rem auto 1rem;
   padding: 0.55rem 0.8rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-left: calc(1px + var(--rule) * 3) solid var(--gilt);
   border-radius: var(--radius);
   box-shadow: 0 0.35rem 1.2rem color-mix(in srgb, var(--ink) 22%, transparent);
+}
+/* In a sheet that lies over the page. */
+[role='dialog'] .now-playing {
+  width: auto;
+  margin: 1rem 0 0;
+}
+.now-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.now-playing .sounds-line {
+  margin: 0;
 }
 .now-button {
   flex: none;
@@ -802,6 +819,285 @@ button.tile {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--muted);
+}
+/*
+ * Who plays: a row for each part, with a switch and a strip in which its notes
+ * are blocks, the higher the higher up. What sounds is lit, and a line runs
+ * over all of them.
+ */
+.part-rows {
+  --high: max(1.9rem, 28px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+}
+.part-rows.many {
+  --high: max(1.4rem, 24px);
+}
+.rows-box {
+  max-height: 24rem;
+  overflow-y: auto;
+}
+.now-playing .rows-box {
+  max-height: min(32vh, 20rem);
+}
+/* The longest word of all the names says how much room they have at the least. */
+.rows-in {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(min-content, clamp(6.6rem, 27%, 10rem)) minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 0.5rem;
+}
+.part-row {
+  display: contents;
+}
+.part-row .part-switch,
+.part-called {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--high);
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+.part-row .part-switch {
+  border: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.part-switch > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 8.5rem;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+/* The lamp of a part: full while it plays, and hollow when it is off. */
+.part-switch > i {
+  flex: none;
+  box-sizing: border-box;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.part-switch.on > i {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.part-switch:hover > i {
+  border-color: var(--ink);
+}
+.part-row.is-off .part-switch {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.part-strip {
+  display: block;
+  width: 100%;
+  height: var(--high);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  border-radius: calc(var(--radius) / 2);
+}
+.part-strip path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.part-strip .part-beats {
+  stroke: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.part-strip .part-bars {
+  stroke: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.part-strip .part-notes {
+  fill: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+/* What sounds is larger as well, and not only of another colour. */
+.part-strip .part-lit {
+  fill: var(--accent);
+  stroke: var(--link);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+}
+.part-row.is-off .part-strip {
+  opacity: 0.35;
+}
+/* The words of a piece as a picture of time: some rows, which move up as it goes on. */
+.words {
+  --row: 4rem;
+  --seen: 4;
+  --block: 1.35rem;
+  --under: 0.95rem;
+  position: relative;
+  height: calc(var(--seen) * var(--row));
+  margin-block: 0.4rem 0.9rem;
+  overflow: hidden;
+  font-size: 1rem;
+}
+.words.has-drums {
+  --under: 1.5rem;
+}
+.words.is-sung {
+  --row: 5.4rem;
+  --seen: 3;
+}
+/* A whole row can be pressed, to hear it from there. */
+.words .words-row {
+  position: absolute;
+  left: 0;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: var(--row);
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 0.45rem;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  transition: top 0.25s ease-out;
+}
+/* What is chosen for a verse stands apart from the buttons above it. */
+.under {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 1.2rem;
+}
+.words-in {
+  position: relative;
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  border-radius: calc(var(--radius) / 2);
+}
+.words-row.is-now .words-in {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.words-row:hover .words-in {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.words-number {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0.25rem;
+  color: var(--muted);
+  font-family: var(--number-font);
+  font-size: 0.65rem;
+  line-height: 1.2;
+}
+/* The beats, each with the number that it is counted by. */
+.words-beat {
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  padding-left: 0.2rem;
+  display: flex;
+  align-items: flex-end;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 11%, transparent);
+  color: var(--muted);
+  font-family: var(--number-font);
+  font-size: 0.65rem;
+  line-height: 1.3;
+}
+.words-beat.first {
+  border-left-color: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+.words-sung {
+  position: absolute;
+  inset: 0.3rem 0 var(--under);
+}
+.sung {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: max-content;
+  height: var(--block);
+  padding: 0 0.3em;
+  border-left: 2px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  background: color-mix(in srgb, var(--ink) 12%, var(--card));
+  line-height: var(--block);
+  white-space: nowrap;
+}
+.sung.stressed {
+  border-left-color: var(--ink);
+  font-weight: 700;
+}
+.sung sup {
+  margin-left: 0.15em;
+  color: var(--link);
+  font-size: 0.7em;
+  line-height: 0;
+}
+/* The one that is due is larger as well, and not only of another colour. */
+.sung.on {
+  z-index: 3;
+  outline: 2px solid var(--link);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.sung.on sup {
+  color: inherit;
+}
+/* The strokes that the words lean on: the low drum below, the sharp one above it. */
+.strokes i {
+  position: absolute;
+  bottom: 0.18rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: -0.25rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.strokes.high i {
+  bottom: 0.78rem;
+  border-radius: 0;
+  rotate: 45deg;
+}
+.strokes i.on {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--link);
+}
+.strokes.is-off {
+  opacity: 0.3;
+}
+.words-now {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  border-left: 2px solid var(--link);
+}
+.rows-now {
+  position: absolute;
+  grid-column: 2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rows-now i {
+  display: block;
+  height: 100%;
+  border-left: 2px solid var(--link);
+}
+.rows-all {
+  margin: 0;
 }
 /* Who plays in a find, and the row that narrows the list to one kind of player. */
 .find .plays {
@@ -862,20 +1158,15 @@ button.tile {
   margin-bottom: 0;
 }
 /* The chosen kind is told by a tick as well, not by its colour alone. */
-.kinds .chip.on::before,
-.who-plays .chip.on::before {
+.kinds .chip.on::before {
   content: '✓ ';
 }
-/* Who plays a song: a line of words, and under it one switch for each part. */
+/* Who plays a song: a line of words, and under it a row for each part. */
 .who-plays {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   margin-top: 0.6rem;
-}
-.who-plays .chip:not(.on) {
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
 }
 /* On the narrowest phone, with large letters, a long name must break and not push the page wide. */
 .newer .steps > li {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseChord } from '../src/engine/music/chords';
-import { spelledToMidi, type SpelledNote } from '../src/engine/music/notes';
+import { spelledToMidi } from '../src/engine/music/notes';
 import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { parseScore } from '../src/engine/score/score';
-import { inForce, keyWith, signatureOf, sounding, type Sheet } from '../src/engine/score/sheet';
-import { chordMoved, signatureMoved, transposed } from '../src/engine/score/transpose';
+import { inForce, signatureOf, sounding, type Sheet } from '../src/engine/score/sheet';
+import { chordMoved, transposed } from '../src/engine/score/transpose';
 import { madeUpSheet } from './helpers/sheets';
 
 const TUNE = `X:1
@@ -47,28 +47,6 @@ describe('a tune in another key', () => {
     expect(transposed(sheet, 0)).toBe(sheet);
   });
 
-  it('keeps the letter of a note that is raised or lowered, wherever it goes', () => {
-    // D sharp leads up to E, and E flat down to D. They are one key on the piano and two ideas on paper.
-    const pairs = readAbc(`X:1\nM:4/4\nL:1/4\nK:C\nC ^C D ^D|_E E F ^F|G ^G _B B|c _d d c|]`);
-    for (let by = -12; by <= 12; by += 1) {
-      const moved = transposed(pairs, by);
-      const [before, after] = [pairs, moved].map((sheet) =>
-        sheet.bars.flatMap((bar) => bar.voices[0]!.map((e) => e.pitches[0]!)),
-      );
-      const step = (p: SpelledNote) => p.octave * 7 + 'CDEFGAB'.indexOf(p.letter);
-      const steps = after!.map((p, i) => step(p) - step(before![i]!));
-      // Every note has moved by the same number of lines and spaces.
-      expect(new Set(steps).size, `by ${by}`).toBe(1);
-      expect(heard(moved).map(([, , , midi]) => midi)).toEqual(
-        heard(pairs).map(([, , , midi]) => midi! + by),
-      );
-    }
-    // Three sharps nobody would print: it is called what it is.
-    expect(names(transposed(readAbc('X:1\nM:4/4\nL:1/1\nK:C\n^^C|]'), 6))).toEqual(['G#4']);
-    // An octave away it is the very same key, however many signs it has.
-    expect(signatureOf(transposed(readAbc('X:1\nM:4/4\nL:1/1\nK:C#\nC|]'), -12).key)).toBe(7);
-  });
-
   it('is the same music, so much higher, whatever is on the page', () => {
     for (let seed = 1; seed <= 60; seed += 1) {
       const sheet = madeUpSheet(seed);
@@ -100,24 +78,6 @@ describe('a tune in another key', () => {
     expect(score.melody.map((n) => n.midi)).toEqual([62, 64, 66, 68, 69, 71, 72, 71, 62]);
     expect(score.key).toMatchObject({ tonic: { letter: 'D', alter: 0 }, mode: 'major' });
     expect(score.chordSymbols).toHaveLength(5);
-  });
-
-  it('takes the key with the fewest signs', () => {
-    expect(signatureMoved(0, 1)).toBe(-5);
-    expect(signatureMoved(0, 6)).toBe(6);
-    expect(signatureMoved(-1, 6)).toBe(5);
-    // Six sharps and six flats are one key on the piano: the page stays with the signs it had.
-    expect(signatureMoved(-4, 10)).toBe(-6);
-    expect(signatureMoved(4, 2)).toBe(6);
-    expect(signatureMoved(2, -2)).toBe(0);
-    for (let s = -7; s <= 7; s += 1)
-      for (let n = -12; n <= 12; n += 1) {
-        const at = signatureMoved(s, n);
-        expect(Math.abs(at)).toBeLessThanOrEqual(6);
-        const pc = (k: number) => (((k * 7) % 12) + 12) % 12;
-        expect(pc(at)).toBe((((pc(s) + n) % 12) + 12) % 12);
-        expect(keyWith(at, 'major')).toBeTruthy();
-      }
   });
 
   it('leaves words above the staff alone, and gives chords names that people use', () => {

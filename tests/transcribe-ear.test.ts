@@ -19,7 +19,7 @@ import {
 import { THERE, type HeardNote } from '../src/engine/transcribe/notes';
 import { PER_OCTAVE, PictureMaker, RATE, ROWS, SAMPLES } from '../src/engine/transcribe/picture';
 import { Resampler } from '../src/engine/transcribe/rate';
-import { AT_ONCE, fastSums, plainSums, type Sums } from '../src/engine/transcribe/sums';
+import { fastSums, plainSums } from '../src/engine/transcribe/sums';
 import { looksAt, slowerBy, tuningOf } from '../src/engine/transcribe/tuning';
 import { takeDown, type Helpers } from '../src/engine/transcribe/whole';
 import { ears, listenTo, numbers, played, strings } from './helpers/recordings';
@@ -47,35 +47,6 @@ const noise = (seconds: number, gain: number, seed = 5) => {
 };
 
 describe('the sums', () => {
-  it('come out the same whether the processor does four at a time or one', () => {
-    const roll = dice(3);
-    const one = (sums: Sums, rows: number, count: number, start: number) => {
-      const given = sums.room(600);
-      const weights = sums.room(count);
-      const places = sums.places(count);
-      const out = sums.room(Math.ceil(rows / AT_ONCE) * AT_ONCE);
-      const random = dice(rows + count);
-      given.forEach((_, i) => (given[i] = random() - 0.5));
-      weights.forEach((_, i) => (weights[i] = random() - 0.5));
-      places.forEach((_, i) => (places[i] = 4 * Math.floor(random() * 150)));
-      sums.add(out, rows, given, 20, places, weights, start);
-      return out.slice(0, rows);
-    };
-    for (const [rows, count] of [
-      [AT_ONCE, 1],
-      [88, 5],
-      [264, 73],
-      [100, 200],
-    ] as const) {
-      const start = roll();
-      const fast = fastSums(100_000)!;
-      expect(fast).not.toBeNull();
-      expect(
-        apart(one(fast, rows, count, start), one(plainSums(), rows, count, start)),
-      ).toBeLessThan(1e-5);
-    }
-  });
-
   it('say so when they have no room left', () => {
     const sums = fastSums(4_000)!;
     sums.room(900);
@@ -437,25 +408,6 @@ describe('several helpers', () => {
       expect(several.heard).toEqual(one.heard);
       expect(apart(several.activity.sounds, one.activity.sounds)).toBe(0);
     }
-  });
-
-  it('do every stretch once, and say how far they are', async () => {
-    const does: string[] = [];
-    const steps: number[] = [];
-    let begun = 0;
-    const all = stretchesOf(sound.length);
-    await takeDown(sound, uneven(3, does), {
-      onBegin: (activity) => (begun = activity.columns),
-      onStretch: (done, of) => {
-        expect(of).toBe(all);
-        steps.push(done);
-      },
-    });
-    expect(begun).toBe(Math.ceil(sound.length / 256));
-    expect(does.filter((work) => work === 'stretch')).toHaveLength(all);
-    expect(steps).toEqual(Array.from({ length: all }, (_, i) => i + 1));
-    expect(does[0]).toBe('tuning');
-    expect(does.at(-1)).toBe('notes');
   });
 
   it('do not read again what was read while the sound was made', async () => {

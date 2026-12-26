@@ -123,10 +123,19 @@ export interface Way {
   slowsOver?: number;
 }
 
+/** When something comes that is written at a moment, in a piece with these keys that slows down at its end. */
+export function pacing(
+  keys: readonly Pick<Key, 'at'>[],
+  slowsOver: number,
+): (at: number) => number {
+  const last = keys.reduce((most, { at }) => Math.max(most, at), 0);
+  return slowsOver > 0 && last > 0 ? slowing(last, Math.min(slowsOver, last)) : (at) => at;
+}
+
 /** The keys as somebody strikes them, in the order in which they were given. */
 export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }: Way): Struck[] {
   const last = keys.reduce((most, { at }) => Math.max(most, at), 0);
-  const paced = slowsOver > 0 ? slowing(last, Math.min(slowsOver, last)) : (at: number) => at;
+  const paced = pacing(keys, slowsOver);
   const changes = hasPedal ? pedalChanges(keys.filter(({ as }) => !as)) : [];
   const tune = keys.filter(({ part }) => part === 'tune' || part === 'alone');
   const middle = tune.reduce((sum, { midi }) => sum + midi, 0) / Math.max(1, tune.length);

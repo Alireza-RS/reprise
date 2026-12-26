@@ -6,14 +6,11 @@ scripts/sounds.py.
 Under CC0 1.0, which puts them into the public domain
 (https://creativecommons.org/publicdomain/zero/1.0/):
 
-- The Roland TR-808, recorded by Michael Fischer in 1994:
-  https://github.com/tidalcycles/sounds-tr808-fischer
 - A drum kit played by Austin McMahon, recorded at Virtuosity Musical
   Instruments in Boston: https://github.com/sfzinstruments/virtuosity_drums
-- A kick by Zajo (http://freesound.org/people/Zajo/sounds/4832/), a snare by
-  menegass (http://www.freesound.org/people/menegass/sounds/100058/) and a hand
-  clap from https://github.com/sfzinstruments/body_percussion, all three by way
-  of https://github.com/gradigang-solutions/kringel-samples
+- A kick by Zajo (http://freesound.org/people/Zajo/sounds/4832/) and a snare by
+  menegass (http://www.freesound.org/people/menegass/sounds/100058/), both by
+  way of https://github.com/gradigang-solutions/kringel-samples
 - A double bass by Otto Rubner of 1958, plucked by D. Smolken:
   https://github.com/sfzinstruments/dsmolken.double-bass
 

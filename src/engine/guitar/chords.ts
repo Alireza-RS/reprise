@@ -43,12 +43,6 @@ export function soundingOf({ frets }: ChordShape): { string: number; midi: numbe
 export const leftOut = ({ frets }: ChordShape): number[] =>
   STRINGS.filter((_, i) => frets[i] == null);
 
-/** The lowest and the highest fret that a finger presses, or null where every string is open. */
-export function fretsUsed({ frets }: ChordShape): { low: number; high: number } | null {
-  const pressed = frets.filter((fret): fret is number => fret != null && fret > 0);
-  return pressed.length ? { low: Math.min(...pressed), high: Math.max(...pressed) } : null;
-}
-
 /** The strings of a chord that give a note (C is 0), whatever its octave. */
 export const stringsGiving = (shape: ChordShape, note: number): number[] =>
   soundingOf(shape)

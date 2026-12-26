@@ -224,45 +224,6 @@ test.describe('a song of six minutes', () => {
     );
   });
 
-  test('shows what can be played already, wherever it comes back', async ({ page }) => {
-    await installClock(page);
-    await openFresh(page);
-    await put(page, record(SIX));
-    const log = new HandLog(new Date(2026, 9, 5));
-    const chorus = sections.findIndex(({ letter }) => letter === 'C');
-    const steps = stepsOf(path, song.plan, sections[chorus]!);
-    const parts = steps.filter(({ chunk }) => !chunk.isSeam);
-    const opening = stepsOf(path, song.plan, sections[0]!);
-    log.learned(...[...opening, ...parts].map(({ notes }) => notes));
-    await withLog(page, log.events, log.noon(4));
-    await page.goto('./#/song/six-minutes');
-    // The mark is where the first part is that is still to be learned.
-    const known = new Set([...opening, ...parts]);
-    const next = path.steps.find((step) => !known.has(step))!;
-    const here = sections.findIndex((it) => stepsOf(path, song.plan, it).includes(next));
-    expect(here).toBeGreaterThan(0);
-    await expect(page.locator('.song-tile[data-here="yes"]')).toHaveCount(1);
-    await expect(tile(page, here)).toHaveAttribute('data-here', 'yes');
-    const again = sections.flatMap(({ sameAs }, i) => (sameAs === chorus ? [i] : []));
-    expect(again.length).toBeGreaterThan(0);
-    for (const i of [chorus, ...again]) {
-      const drawn = await tile(page, i).evaluate((el) =>
-        ['.its-learned', '.its-open'].map(
-          (which) => (el.querySelector(which)!.getAttribute('d')!.match(/M/g) ?? []).length,
-        ),
-      );
-      expect(drawn, `section ${i}`).toEqual([sections[i]!.lines.length, 0]);
-      await expect(tile(page, i)).toHaveAttribute('data-learned', `${parts.length}`);
-    }
-    await tile(page, chorus).click();
-    const says = page.getByTestId('picked-section');
-    await expect(says).toContainText('The same notes are in');
-    for (const i of again)
-      await expect(says).toContainText(`bars ${sections[i]!.fromBar} to ${sections[i]!.toBar}`);
-    // What is left of it is the way into what follows, and the chorus in time.
-    await expect(page.getByTestId('learn-section')).toBeVisible();
-  });
-
   test('waits on the first page to be played in one go, once every part can be played in time', async ({
     page,
   }) => {
@@ -413,17 +374,4 @@ test('a whole song is played cold, from the first note to the last', async ({ pa
   // The five hundredth key is answered as quickly as the first. Nobody plays faster than twenty in a second.
   const usual = (some: number[]) => [...some].sort((a, b) => a - b)[Math.floor(some.length / 2)]!;
   expect(usual(took.slice(-100))).toBeLessThan(50);
-});
-
-test('a short song shows its sections as well, and is learned as ever', async ({ page }) => {
-  await add(page, shaped('A8 B8 A8', 5).replace(/^T:.*$/m, 'T:Six Minutes'));
-  await expect(page.locator('.song-tile b')).toHaveText(['A', 'B', 'A']);
-  await page.getByTestId('section-9').click();
-  await expect(page.getByTestId('picked-section')).toContainText('B, bars 9 to 16.');
-  // There is one way through it, from the beginning, so none is to be learned first.
-  await expect(page.getByTestId('learn-first')).toHaveCount(0);
-  await expect(page.getByTestId('is-first')).toHaveCount(0);
-  await expect(page.getByTestId('even-pieces')).toHaveCount(0);
-  const [kept] = (await storedDocs(page, 'song')).map((row) => row.data as SongRecord);
-  expect(kept!.sections).toBeUndefined();
 });

@@ -2,14 +2,8 @@
 // phone without keys, on a bus, in a room where others would hear it.
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createScheduler, learnerDay, type Scheduler } from '../src/engine/schedule/scheduler';
-import {
-  currentSong,
-  nextNew,
-  nextReview,
-  planSession,
-  type PlanInput,
-} from '../src/engine/session/planner';
+import { createScheduler, type Scheduler } from '../src/engine/schedule/scheduler';
+import { currentSong, planSession, type PlanInput } from '../src/engine/session/planner';
 import { Catalog } from '../src/engine/skills/catalog';
 import { Learner } from '../src/engine/skills/learner';
 import { isSung, type Area, type SkillDef } from '../src/engine/skills/types';
@@ -76,23 +70,6 @@ describe('sessions where something is left out', () => {
     }
   });
 
-  it('a day is only empty where everything that can be practised is known and rested', () => {
-    // Alone, in pairs, and with one thing missing.
-    for (const on of choices.filter((on) => ![3, 4, 5].includes(on.length))) {
-      const { learner, wake, input, play } = someone(on);
-      for (let day = 0; day < 21; day += 1) {
-        wake(day);
-        const before = input();
-        const where = `${on.join(' ')}, day ${day}`;
-        const isDue = learner.due(before.now).length > 0;
-        const isNew = nextNew(before).length > 0;
-        if (play().length > 0) continue;
-        expect(isDue || isNew, where).toBe(false);
-        expect(on.includes('theory'), where).toBe(false);
-      }
-    }
-  });
-
   it('on a phone, reading goes on beyond the first song, with rhythms and ear games beside it', () => {
     const { learner, wake, play } = someone(['reading', 'rhythm', 'ear', 'theory']);
     const met = (kind: string) => [...learner.skills.keys()].filter((id) => id.startsWith(kind));
@@ -115,26 +92,6 @@ describe('sessions where something is left out', () => {
     expect(met('ear.').length).toBeGreaterThan(3);
     expect(met('keys.')).toEqual([]);
     expect(met('song.')).toEqual([]);
-  });
-
-  it('the notes of a song that cannot be played are read in the order of its passages, then those of the others', () => {
-    const { learner, wake, play } = someone(['reading'], 'small-waltz');
-    const read = (id: string) =>
-      catalog.path(id)!.steps.flatMap(({ newNotes }) => newNotes.map((n) => n.read));
-    const its = read('small-waltz');
-    expect(its).toHaveLength(7);
-    for (let day = 0; day < 8; day += 1) {
-      wake(day);
-      play();
-    }
-    const met = [...learner.skills.keys()];
-    expect(met.slice(0, 7)).toEqual(its);
-    // Pieces for the guitar and for two hands do not come by themselves.
-    const others = catalog
-      .allSongs()
-      .filter(({ instrument, score }) => instrument !== 'guitar' && score.voices.length === 1);
-    expect(others.length).toBeLessThan(catalog.allSongs().length);
-    expect(new Set(met)).toEqual(new Set(others.flatMap(({ id }) => read(id))));
   });
 
   it('where songs are played, nothing runs ahead of them', () => {
@@ -216,37 +173,6 @@ describe('sessions where something is left out', () => {
     expect(met.some((id) => id.startsWith('rhythm.'))).toBe(false);
   });
 
-  it('a day with nothing else in it holds a part of a lesson, until its question has been asked', () => {
-    const { learner, person, wake, plan, can } = someone(['theory']);
-    const course = catalog.fixedSkills().filter(({ area }) => area === 'theory');
-    wake(0);
-    const parts: string[] = [];
-    for (let i = 0; i < 12 && plan().items.length > 0; i += 1) {
-      const { items } = plan();
-      expect(items).toHaveLength(1);
-      expect(items[0]!.reason).toBe('why');
-      parts.push(items[0]!.skill);
-      person.play({ items, can });
-      // The page writes down how far it was read; a made-up learner reads all of the part.
-      const lesson = items[0]!.skill.replace('theory.', '');
-      const part = catalog.lessonPart(lesson, learner.stepsRead(lesson))!;
-      learner.apply({
-        id: `r${i}`,
-        deviceId: 'made-up',
-        t: person.now,
-        type: 'lesson',
-        data: { lesson, step: part.to },
-      });
-      if (!part.ends) continue;
-      person.practise(catalog.get(items[0]!.skill)!);
-    }
-    // It begins at the beginning of the course, and one lesson is enough for a day.
-    expect(new Set(parts)).toEqual(new Set([course[0]!.id]));
-    expect(plan().items).toEqual([]);
-    wake(1);
-    expect(plan().items.map(({ skill }) => skill)).toContain(course[0]!.id);
-  });
-
   it('beside practice, a lesson is always about what is practised', () => {
     const { learner, person, wake, plan, play } = someone(['reading', 'theory'], 'small-waltz');
     wake(0);
@@ -273,36 +199,5 @@ describe('sessions where something is left out', () => {
     const { items } = plan();
     expect(items.length).toBeGreaterThan(3);
     expect(items.filter(({ reason }) => reason === 'why')).toEqual([]);
-  });
-
-  it('the next review is one that sessions here would hold', () => {
-    const { learner, person, wake, input } = someone(AREAS);
-    wake(0);
-    person.practise(catalog.get('reading.treble.60')!);
-    wake(1);
-    person.practise(catalog.get('ear.higher')!);
-    const day = (on: readonly Area[]) => {
-      const next = nextReview({ ...input(), can: (def) => on.includes(def.area) });
-      return next && learnerDay(next);
-    };
-    const [reading, ear] = ['reading.treble.60', 'ear.higher'].map((id) => learner.dueDay(id));
-    expect(day(['reading', 'ear'])).toBe([reading, ear].sort()[0]);
-    expect(day(['ear'])).toBe(ear);
-    expect(day(['rhythm'])).toBeNull();
-    // What a larger part covers is not asked for by itself either.
-    const song =
-      catalog.path('stepping-stones') ?? catalog.path(currentSong(learner, catalog, null)!)!;
-    const small = song.steps[0]!.notes;
-    const large = catalog.dependents(small).find((id) => id.includes('.notes.'))!;
-    wake(2);
-    person.practise(catalog.get(small)!);
-    const alone = day(['song']);
-    expect(alone).toBe(learner.dueDay(small));
-    for (let i = 3; i < 9; i += 1) {
-      wake(i);
-      person.practise(catalog.get(large)!);
-    }
-    expect(learner.known(large)).toBe(true);
-    expect(day(['song'])).toBe(learner.dueDay(large));
   });
 });

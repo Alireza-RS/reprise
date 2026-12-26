@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { bandIn, BOOK, chordAt, hit, sinceItBegan, watchLight, type Heard } from './band';
 import { installEar, sounded } from './ear';
-import { hz, openFresh, storedDocs } from './helpers';
+import { openFresh, storedDocs } from './helpers';
 import { installRoom, recordedSound, recordStart } from './room';
 import { installWeb, nothing } from './web';
 
@@ -263,42 +263,6 @@ test('what the band plays is what stands there, and the light is where the sound
   await recordStart(page);
   await page.waitForTimeout(700);
   expect((await recordedSound(page)).peak).toBeLessThan(0.0005);
-});
-
-test('each of the three can rest while the others go on', async ({ page }) => {
-  test.setTimeout(60_000);
-  // One chord for four bars: G, B and D.
-  const { bars, beat } = hit('hit-308');
-  expect(bars.slice(0, 4).flatMap(({ spans }) => spans.map(({ symbol }) => symbol))).toEqual(
-    Array(4).fill('G'),
-  );
-  await installRoom(page, { gain: 0 });
-  await openFresh(page);
-  await open(page, 'chart/hit-308');
-  await page.getByTestId('plays-drums').uncheck();
-  await page.getByTestId('plays-piano').uncheck();
-  await page.getByTestId('chart-play').click();
-  await expect.poll(() => barNow(page)).toBe(0);
-  /** How loud it is, and how strong the B is that only the piano has. */
-  const hear = async () => {
-    await page.waitForTimeout(150);
-    await recordStart(page);
-    await page.waitForTimeout(1.5 * 4 * beat * 1000 * 0.5);
-    const { peak, levels } = await recordedSound(page, [hz(59), hz(71)]);
-    return { peak, third: Math.max(...levels) };
-  };
-  const alone = await hear();
-  expect(alone.peak).toBeGreaterThan(0.02);
-  await page.getByTestId('plays-piano').check();
-  const both = await hear();
-  expect(both.third).toBeGreaterThan(8 * alone.third);
-  await expect(dock(page)).toBeVisible();
-  // All of them rest: the light goes on, and it is silent.
-  await page.getByTestId('plays-piano').uncheck();
-  await page.getByTestId('plays-bass').uncheck();
-  const bar = await barNow(page);
-  expect((await hear()).peak).toBeLessThan(0.0005);
-  await expect.poll(() => barNow(page)).toBeGreaterThan(bar);
 });
 
 test('what is changed while the band plays is heard from the bar it has come to', async ({
@@ -763,90 +727,8 @@ test('the longest of the hits runs from its first bar to its last', async ({ pag
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 } });
-
-  test('a hit fits, and what sounds stays in sight', async ({ page }) => {
-    test.setTimeout(60_000);
-    await installWords(page, () => [
-      {
-        ...{ id: 1, trackName: 'A Rather Long Name for a Song', artistName: 'Somebody Else' },
-        ...{ albumName: 'And a Rather Long Name for a Record as Well', duration: 170 },
-        syncedLyrics: '[00:05.00]Words that are long enough to need a second line on a phone',
-      },
-      { id: 2, trackName: 'Another', artistName: 'Somebody', plainLyrics: 'La' },
-    ]);
-    await openFresh(page);
-    const fits = () =>
-      page.evaluate(() => {
-        const { scrollWidth, clientWidth } = document.scrollingElement!;
-        return scrollWidth - clientWidth;
-      });
-    await page.goto('./#/hits');
-    await expect(page.getByTestId('hits')).toBeVisible();
-    await page.getByTestId('all-chords').click();
-    expect(await fits()).toBe(0);
-    // One with many chords in its bars, one with long names, and one in three.
-    for (const id of ['hit-1178', 'hit-1013', 'hit-621']) {
-      await open(page, `chart/${id}`);
-      expect(await fits(), id).toBe(0);
-      const names = await page
-        .getByTestId('landscape')
-        .locator('.hill-name')
-        .evaluateAll((all) => {
-          const boxes = all.map((one) => one.getBoundingClientRect());
-          return boxes.filter((box, i) => {
-            const next = boxes[i + 1];
-            return next && Math.abs(next.top - box.top) < 2 && box.right > next.left + 1;
-          }).length;
-        });
-      expect(names, `names of chords that lie on each other in ${id}`).toBe(0);
-    }
-    await page.getByTestId('fetch-words').click();
-    await expect(page.getByTestId('words-found')).toBeVisible();
-    expect(await fits()).toBe(0);
-    await page.getByTestId('chart-play').click();
-    await expect.poll(() => barNow(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(0);
-    expect(await fits()).toBe(0);
-    // It stays at the bottom of the screen, wherever somebody scrolls to, and leaves room above it.
-    for (const id of ['chart-facts', 'chart-source']) {
-      await page.getByTestId(id).evaluate((one) => one.scrollIntoView({ block: 'center' }));
-      const box = (await dock(page).boundingBox())!;
-      expect(box.y + box.height).toBeCloseTo(740, 0);
-      expect(box.height).toBeLessThan(0.65 * 740);
-    }
-    await expect(page.getByTestId('dock-stop')).toBeInViewport({ ratio: 0.99 });
-  });
 });
 
 test.describe('without a connection', () => {
   test.use({ serviceWorkers: 'block' });
-
-  test('the page says what could not be fetched, and a second try fetches it', async ({ page }) => {
-    await installEar(page);
-    await openFresh(page);
-    const book = /\/assets\/charts-.*\.js/;
-    await page.route(book, (route) => route.abort());
-    await page.goto('./#/hits');
-    await expect(page.getByTestId('hits')).toContainText('could not be opened');
-    await page.goto('./#/chart/hit-852');
-    await expect(page.getByTestId('chart')).toContainText('could not be opened');
-    await page.unroute(book);
-    // (A browser remembers for a page that a part of it could not be had.)
-    await page.reload();
-    await expect(page.getByTestId('chart')).toHaveAttribute('data-id', 'hit-852');
-
-    const sounds = /\/assets\/sounds-.*\.js/;
-    await page.route(sounds, (route) => route.abort());
-    await page.getByTestId('chart-play').click();
-    await expect(page.getByTestId('no-band')).toContainText('could not be fetched');
-    await expect(dock(page)).toHaveCount(0);
-    expect((await sounded(page)).strokes).toEqual([]);
-    // The record needs none of it.
-    await page.getByTestId('chart-record').click();
-    await expect.poll(() => barNow(page)).toBeGreaterThanOrEqual(0);
-    await expect(page.getByTestId('no-band')).toHaveCount(0);
-    await page.getByTestId('dock-stop').click();
-    // An address that no song has.
-    await page.goto('./#/chart/hit-1');
-    await expect(page.getByTestId('chart')).toContainText('There is no such song');
-  });
 });

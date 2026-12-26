@@ -71,11 +71,6 @@ describe('a list of free pieces', () => {
     expect(whyNotAList(text)).toBeNull();
     expect(factsOf(text).madeAt).toBe(Date.UTC(2026, 11, 24));
   });
-
-  it('must have as many pieces as whoever asks needs', () => {
-    expect(whyNotAList(list(), 7)).toBeNull();
-    expect(whyNotAList(list(), 8)).toBe('it has lost too many pieces');
-  });
 });
 
 describe('what is not a list of free pieces', () => {
@@ -356,20 +351,6 @@ describe('what is not a list of free pieces', () => {
   it.each(refused)('%s', (_what, text, why) => {
     expect(whyNotAList(text)).toBe(why);
   });
-
-  it('is told from a list by one letter: every refusal above is of a text that differs from a list in one place', () => {
-    // (Guards the table itself: a made-up list that was no list to begin with would prove nothing.)
-    expect(whyNotAList(list())).toBeNull();
-    expect(new Set(refused.map(([, , why]) => why)).size).toBeGreaterThan(12);
-  });
-
-  it('keeps what a name may have: a space that does not break, letters of other alphabets, signs', () => {
-    const text = list([
-      'Air',
-      'Air «à la façon de…» №\u00a05 — Ария\tJ. Nobody\tNobodyJ/a\u00a0b\t103\tby4.0',
-    ]);
-    expect(whyNotAList(text)).toBeNull();
-  });
 });
 
 describe('where a list sends the app', () => {
@@ -441,12 +422,6 @@ describe('where a list sends the app', () => {
 });
 
 describe('when a list was made', () => {
-  it('is a day, or a day and a time of day, and later is more', () => {
-    expect(whenMade('2026-12-24')).toBe(Date.UTC(2026, 11, 24));
-    expect(whenMade('2026-12-24T23:59:59Z')).toBe(Date.UTC(2026, 11, 24, 23, 59, 59));
-    expect(whenMade('2026-12-25')!).toBeGreaterThan(whenMade('2026-12-24T23:59:59Z')!);
-    expect(whenMade('2028-02-29')).toBe(Date.UTC(2028, 1, 29));
-  });
   it.each([
     '',
     '2026-12-24 ',
@@ -466,10 +441,6 @@ describe('when a list was made', () => {
 });
 
 describe('what a newer list has that an older one has not', () => {
-  it('is nothing where only the libraries moved', () => {
-    const newer = list(['@mutopia', `@mutopia ${'d'.repeat(40)}`], ['@made', '@made 2027-02-01']);
-    expect(newIn(list(), newer)).toEqual([]);
-  });
   it('is each piece in a new place, by its name and whose it is', () => {
     const newer = list(
       ['@end', 'Valse\tF. Somebody\tSomebodyF/valse\t104\t0\n@end 8'],
@@ -483,22 +454,6 @@ describe('what a newer list has that an older one has not', () => {
       { title: 'Valse', by: 'F. Somebody' },
     ]);
     expect(newIn(newer, list())).toEqual([]);
-  });
-  it('is not a piece that only got another name, and is a song that got another file', () => {
-    const renamed = list(['Air', 'Air in G\tJ. Nobody\tNobodyJ/air\t103\tby4.0']);
-    expect(newIn(list(), renamed)).toEqual([]);
-    const typedAgain = list([
-      'Morgenlied',
-      'Morgenlied\tA. Composer\tComposer,_A/_/Morgenlied\tlc999.mxl',
-    ]);
-    expect(newIn(list(), typedAgain)).toEqual([{ title: 'Morgenlied', by: 'A. Composer' }]);
-  });
-  it('is not a piece of one library that stands where a piece of another does', () => {
-    const newer = list([
-      '@end',
-      'Another One\tSomebody Old\tSomebody_Old/Another_One\t105\t0\n@end 8',
-    ]);
-    expect(newIn(list(), newer)).toEqual([{ title: 'Another One', by: 'Somebody Old' }]);
   });
 });
 

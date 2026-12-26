@@ -17,7 +17,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'songs',
         title: 'Songs',
-        text: 'Your songs and the tunes that come with the app, part by part, and with both hands.',
+        text: 'Your songs, the tunes that come with the app, and beats, each instrument with a switch. Practise them part by part, with both hands, or say their words on the beat.',
       },
       {
         path: 'hits',
@@ -88,16 +88,6 @@ const GROUPS: { title: string; places: Place[] }[] = [
         path: 'recommend',
         title: 'What to hear next',
         text: 'Candidates ranked by your taste profile, and old favourites from a listening history.',
-      },
-      {
-        path: 'flow',
-        title: 'Rap flow lab',
-        text: 'Tap the beat, then every syllable of a verse or a whole song, and see its rhythm.',
-      },
-      {
-        path: 'beats',
-        title: 'Beats',
-        text: 'Four recorded beats to rap over, any sound file of your own as one, and a search for free ones.',
       },
     ],
   },

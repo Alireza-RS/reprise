@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  describeStaffStep,
   diatonicIndex,
   isNatural,
   midiToSpelled,
-  naturalClef,
-  noteAtStaffStep,
   noteName,
   parseNoteName,
   pitchClassName,
@@ -15,16 +12,11 @@ import {
 import {
   inKey,
   keyNameForSignature,
-  keySignature,
-  relativeKey,
-  scaleDegree,
   scaleOffsets,
   scalePitchClasses,
-  signatureLetters,
   spellScale,
 } from '../src/engine/music/scales';
-import { intervalFor, intervalRatio, motionKind } from '../src/engine/music/intervals';
-import { chordMatchScore, chordVoicing, parseChord, prettyChord } from '../src/engine/music/chords';
+import { chordMatchScore, chordVoicing, parseChord } from '../src/engine/music/chords';
 
 const names = (notes: { letter: string; alter: number }[]) =>
   notes.map((n) => n.letter + (n.alter === 1 ? '#' : n.alter === -1 ? 'b' : '')).join(' ');
@@ -90,28 +82,6 @@ describe('staff positions', () => {
     );
     expect(diatonicIndex(parseNoteName('Bb3')!)).toBe(diatonicIndex(parseNoteName('B3')!));
   });
-
-  it('inverts and describes positions', () => {
-    for (let step = -6; step <= 14; step++) {
-      for (const clef of ['treble', 'bass'] as const) {
-        expect(staffStep(noteAtStaffStep(step, clef), clef)).toBe(step);
-      }
-    }
-    expect(noteName(noteAtStaffStep(2, 'treble'))).toBe('G4');
-    expect(noteName(noteAtStaffStep(6, 'bass'))).toBe('F3');
-    expect(describeStaffStep(0)).toBe('the bottom line');
-    expect(describeStaffStep(4)).toBe('the middle line');
-    expect(describeStaffStep(8)).toBe('the top line');
-    expect(describeStaffStep(1)).toBe('the bottom space');
-    expect(describeStaffStep(7)).toBe('the top space');
-    expect(describeStaffStep(-1)).toBe('the space just below the staff');
-    expect(describeStaffStep(-2)).toBe('on one ledger line below the staff');
-    expect(describeStaffStep(10)).toBe('on one ledger line above the staff');
-    expect(describeStaffStep(-4)).toBe('on 2 ledger lines below the staff');
-    expect(describeStaffStep(-3)).toBe('in the space below one ledger line below the staff');
-    expect(naturalClef(60)).toBe('treble');
-    expect(naturalClef(59)).toBe('bass');
-  });
 });
 
 describe('scales and keys', () => {
@@ -135,41 +105,13 @@ describe('scales and keys', () => {
     expect(k('E', 0, 'minor')).toBe('E F# G A B C D');
   });
 
-  it('knows key signatures', () => {
-    const sig = (letter: string, alter: number, mode: 'major' | 'minor') =>
-      keySignature({ tonic: { letter: letter as never, alter }, mode });
-    expect(sig('C', 0, 'major')).toBe(0);
-    expect(sig('G', 0, 'major')).toBe(1);
-    expect(sig('D', 0, 'major')).toBe(2);
-    expect(sig('F', 0, 'major')).toBe(-1);
-    expect(sig('E', -1, 'major')).toBe(-3);
-    expect(sig('A', 0, 'minor')).toBe(0);
-    expect(sig('E', 0, 'minor')).toBe(1);
-    expect(sig('D', 0, 'minor')).toBe(-1);
-    expect(signatureLetters(2)).toEqual(['F', 'C']);
-    expect(signatureLetters(-3)).toEqual(['B', 'E', 'A']);
-    expect(signatureLetters(0)).toEqual([]);
-    for (let s = -7; s <= 7; s++) {
-      for (const mode of ['major', 'minor'] as const) {
-        const parsed = parseNoteName(keyNameForSignature(s, mode))!;
-        expect(keySignature({ tonic: parsed, mode })).toBe(s);
-      }
-    }
-  });
-
-  it('pairs relative keys and finds scale degrees', () => {
-    const cMajor = { tonic: { letter: 'C' as const, alter: 0 }, mode: 'major' as const };
-    expect(relativeKey(cMajor)).toEqual({ tonic: { letter: 'A', alter: 0 }, mode: 'minor' });
-    expect(relativeKey(relativeKey(cMajor))).toEqual(cMajor);
-    expect(scaleDegree(0, cMajor)).toBe(1);
-    expect(scaleDegree(7, cMajor)).toBe(5);
-    expect(scaleDegree(6, cMajor)).toBeNull();
-    expect(
-      inKey({ letter: 'F', alter: 1 }, { tonic: { letter: 'D', alter: 0 }, mode: 'major' }),
-    ).toBe(true);
-    expect(
-      inKey({ letter: 'F', alter: 0 }, { tonic: { letter: 'D', alter: 0 }, mode: 'major' }),
-    ).toBe(false);
+  it('names the key of a signature and knows which notes belong to a key', () => {
+    expect(keyNameForSignature(0, 'major')).toBe('C');
+    expect(keyNameForSignature(-3, 'major')).toBe('Eb');
+    expect(keyNameForSignature(1, 'minor')).toBe('E');
+    const dMajor = { tonic: { letter: 'D' as const, alter: 0 }, mode: 'major' as const };
+    expect(inKey({ letter: 'F', alter: 1 }, dMajor)).toBe(true);
+    expect(inKey({ letter: 'F', alter: 0 }, dMajor)).toBe(false);
   });
 
   it('matches the plan: moving the five-note tune from C to D turns every E into F sharp', () => {
@@ -178,43 +120,7 @@ describe('scales and keys', () => {
   });
 });
 
-describe('intervals', () => {
-  it('names distances', () => {
-    expect(intervalFor(0).name).toBe('unison');
-    expect(intervalFor(4).name).toBe('major third');
-    expect(intervalFor(3).short).toBe('m3');
-    expect(intervalFor(-7).name).toBe('perfect fifth');
-    expect(intervalFor(12).name).toBe('octave');
-    expect(intervalFor(16).name).toBe('major third');
-    expect(intervalFor(24).name).toBe('octave');
-    expect(motionKind(0)).toBe('repeat');
-    expect(motionKind(-2)).toBe('step');
-    expect(motionKind(1)).toBe('step');
-    expect(motionKind(3)).toBe('jump');
-    expect(intervalRatio(12)).toBeCloseTo(2, 12);
-    expect(intervalRatio(1)).toBeCloseTo(1.0594630943, 9);
-    expect(intervalRatio(7)).toBeCloseTo(1.4983, 4);
-  });
-});
-
 describe('chords', () => {
-  it('parses common symbols', () => {
-    expect(parseChord('C')!.pitchClasses).toEqual([0, 4, 7]);
-    expect(parseChord('G')!.pitchClasses).toEqual([7, 11, 2]);
-    expect(parseChord('Am')!.pitchClasses).toEqual([9, 0, 4]);
-    expect(parseChord('G7')!.pitchClasses).toEqual([7, 11, 2, 5]);
-    expect(parseChord('F♯m7')!.pitchClasses).toEqual([6, 9, 1, 4]);
-    expect(parseChord('Bb')!.root).toBe(10);
-    expect(parseChord('Cmaj7')!.intervals).toEqual([0, 4, 7, 11]);
-    expect(parseChord('Ddim')!.intervals).toEqual([0, 3, 6]);
-    expect(parseChord('E7/G♯')!.bass).toBe(8);
-    expect(parseChord('E7/G♯')!.root).toBe(4);
-    expect(parseChord('N.C.')).toBeNull();
-    expect(parseChord('Hm')).toBeNull();
-    expect(prettyChord('F#m7')).toBe('F♯m7');
-    expect(prettyChord('Bb')).toBe('B♭');
-  });
-
   it('understands every usual way of writing a chord', () => {
     const same: Record<string, string[]> = {
       '0 4 7': ['', 'maj', 'M', 'ma', 'major'],

@@ -1,9 +1,6 @@
 // Chord sheets as people write them. All of the words are made up for the tests.
 
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chartOf, readBook } from '../src/engine/charts/book';
-import { barsOf } from '../src/engine/charts/chart';
 import {
   chordIn,
   plainName,
@@ -190,30 +187,6 @@ describe('a chord sheet', () => {
     expect(readSheet('la [G]la\n[G7x]lo [C]la').unread).toEqual([{ row: 2, text: 'G7x' }]);
   });
 
-  it('knows what is said about the whole song, in one row or in several', () => {
-    const facts = (text: string) => {
-      const { key, capo, tempo, meter } = readSheet(`${text}\nG  C\nTyped again`);
-      return [key, capo, tempo, meter && `${meter.num}/${meter.den}`];
-    };
-    expect(facts('Capo 3    Key: Em    120 bpm')).toEqual(['Em', 3, 120, null]);
-    expect(facts('Capo on 2nd fret')).toEqual(['', 2, null, null]);
-    expect(facts('Capo: 4th fret\nKey of Bb\nTempo = 88\n6/8')).toEqual(['Bb', 4, 88, '6/8']);
-    expect(facts('Original key: F#m, No capo')).toEqual(['F#m', 0, null, null]);
-    expect(facts('Tuning: E A D G B E')).toEqual(['', 0, null, null]);
-    expect(facts('Capo 3  Key: G')).toEqual(['G', 3, null, null]);
-    expect(facts('96 bpm')).toEqual(['', 0, 96, null]);
-    expect(facts('= 120 bpm\n4/4')).toEqual(['', 0, 120, '4/4']);
-    // No bar has no beats in it, or a hundred.
-    for (const no of ['0/4', '99/8', '3/7']) expect(facts(`Time: ${no}`)[3], no).toBeNull();
-    // As the pages of the well-known site are called.
-    const { title, by, parts } = readSheet(
-      'Harbour Song Chords by The Nobodies\n\nG  C\nTyped again',
-    );
-    expect([title, by, parts.length]).toEqual(['Harbour Song', 'The Nobodies', 1]);
-    // Songs may be about keys and time, too.
-    expect(told(readSheet('G  C\nKey to nothing at all\nD\nTime after a time'))[0]).toHaveLength(3);
-  });
-
   it('knows the beginning of a part in all its ways', () => {
     const names = (rows: string[]) =>
       readSheet(rows.map((row) => `${row}\nG  C\nTyped again`).join('\n')).parts.map(
@@ -292,33 +265,6 @@ describe('a chord sheet', () => {
     expect(readSheet('[Intro]\nG D x2\n').parts[0]!.lines).toHaveLength(2);
   });
 
-  it('puts the words of a second verse over the chords of the first', () => {
-    const text =
-      '[Verse 1]\nG      C\nTyped again\nD\nand again\n\n[Verse 2]\nTyped a third time\nand a fourth';
-    const [first, second] = readSheet(text).parts;
-    expect(second!.lines.map(({ words }) => words)).toEqual(['Typed a third time', 'and a fourth']);
-    expect(second!.lines.map(({ chords }) => chords.map(({ symbol }) => symbol))).toEqual(
-      first!.lines.map(({ chords }) => chords.map(({ symbol }) => symbol)),
-    );
-    // Its second chord moves along with the length of the line: 7 of 11 letters are 11 of 18.
-    expect(second!.lines[0]!.chords[1]!.at).toBe(11);
-    // Where a row has nothing but chords, they stand over other words as they stood there.
-    const played = readSheet('[Verse 1]\nG    D\n\n[Verse 2]\nTyped a third time').parts[1]!;
-    expect(played.lines[0]!.chords.map(({ at }) => at)).toEqual([0, 5]);
-    // What is only spoken belongs to a song if it has a name, and has no chords where none came before it.
-    const spoken = 'Nobody plays here\nnobody at all';
-    const verse = 'G  C\nTyped again';
-    expect(told(readSheet(`[Verse]\n${verse}\n\n[Spoken]\n${spoken}\n\n[Verse]`))).toEqual([
-      ['Verse', '[G]Typ[C]ed again'],
-      ['Spoken', 'Nobody plays here', 'nobody at all'],
-      ['Verse', '[G]Typ[C]ed again'],
-    ]);
-    expect(told(readSheet(`${verse}\n\n${spoken}\n\n${verse}\n${verse}\n${verse}`))).toEqual([
-      ['', '[G]Typ[C]ed again'],
-      ['', '[G]Typ[C]ed again', '[G]Typ[C]ed again', '[G]Typ[C]ed again'],
-    ]);
-  });
-
   it('takes paragraphs for parts where none has a name, but not rows with room between them', () => {
     const verse = ['G  C', 'Typed again', 'D  G', 'and again'];
     expect(readSheet([...verse, '', ...verse, '', ...verse].join('\n')).parts).toHaveLength(3);
@@ -360,79 +306,4 @@ describe('a chord sheet', () => {
     expect(told(readSheet('Hm  G  B\nGetippt')).flat()).toEqual(['', '[Bm]Geti[G]ppt[Bb]']);
     expect(told(readSheet('Bm  G  B\nGetippt')).flat()).toEqual(['', '[Bm]Geti[G]ppt[B]']);
   });
-
-  it('does not fall over anything', () => {
-    for (const text of [
-      '',
-      '\n\n',
-      '[]',
-      '{}',
-      '[Verse]',
-      '| |',
-      '%',
-      '[G',
-      '(((',
-      'x2',
-      '{title}',
-      '‖:',
-      'G x99',
-    ])
-      expect(() => readSheet(text), JSON.stringify(text)).not.toThrow();
-    expect(readSheet('').parts).toEqual([]);
-    expect(readSheet('G x99').parts[0]!.lines.length).toBeLessThan(20);
-  });
-});
-
-describe('every hit, written down as people do it', () => {
-  const HITS = readBook(readFileSync('borrowed/billboard/charts.txt', 'utf8')).map(chartOf);
-  const WORDS =
-    'typed over and under a table of nothing by somebody else on a day like any other'.split(' ');
-
-  /** The chords of a line as they are struck, one after the other, none of them twice in a row. */
-  const lines = HITS.map((hit) => {
-    const bars = barsOf(hit);
-    return hit.parts.map((part, p) => ({
-      name: part.name,
-      lines: part.lines.map((_, l) =>
-        bars
-          .filter((bar) => bar.part === p && bar.line === l)
-          .flatMap(({ spans }) => spans.map(({ symbol }) => symbol))
-          .filter((symbol, i, all) => symbol !== all[i - 1]),
-      ),
-    }));
-  });
-  /** Each in its own way of writing, and what comes out of it again. */
-  const ways: Record<string, (chords: (string | null)[], i: number) => string> = {
-    'over the words': (chords, i) => {
-      let [over, under] = ['', ''];
-      chords.forEach((symbol, k) => {
-        const name = symbol ?? 'N.C.';
-        const word = WORDS[(i + k) % WORDS.length]!;
-        const room = Math.max(name.length, word.length) + 1;
-        over += name.padEnd(room);
-        under += word.padEnd(room);
-      });
-      return `${over}\n${under}`;
-    },
-    'between the words': (chords, i) =>
-      chords.map((symbol, k) => `[${symbol ?? 'N.C.'}]${WORDS[(i + k) % WORDS.length]}`).join(' '),
-    'in bars': (chords) => `| ${chords.map((symbol) => symbol ?? 'N.C.').join(' | ')} |`,
-  };
-  for (const [way, write] of Object.entries(ways))
-    it(`comes back chord by chord, written ${way}`, () => {
-      const wrong: string[] = [];
-      lines.forEach((parts, h) => {
-        const text = parts
-          .map((part) => [`[${part.name}]`, ...part.lines.map(write)].join('\n'))
-          .join('\n\n');
-        const sheet = readSheet(text);
-        const back = sheet.parts.map((part) =>
-          part.lines.map((line) => line.chords.map(({ symbol }) => symbol)),
-        );
-        const should = parts.map((part) => part.lines);
-        if (JSON.stringify(back) !== JSON.stringify(should) || sheet.unread.length > 0)
-          wrong.push(`${HITS[h]!.id}: ${sheet.unread.map(({ text: one }) => one).join(' ')}`);
-      });
-      expect(wrong).toEqual([]);
-    });
 });

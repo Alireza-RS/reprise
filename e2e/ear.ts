@@ -73,6 +73,8 @@ export interface Sounded {
     level: number;
     at: number;
     until: number;
+    /** When it was handed over: what is handed over after it should have begun begins late. */
+    made: number;
     /** Where in its sound the round begins, how many times as fast it is played, and how many samples a second its sound and the sound card have. */
     start: number;
     rate: number;
@@ -143,6 +145,7 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
           ...silent,
           type: 'round',
           until: Infinity,
+          made: this.context.currentTime,
           seconds: this.loopEnd,
           from: more[0] ?? 0,
           level: levelOf(this.buffer!),
@@ -261,6 +264,7 @@ export async function sounded(page: Page): Promise<Sounded> {
         level = 0,
         at,
         until,
+        made = 0,
         start = 0,
         rate = 1,
         perSecond = 0,
@@ -271,6 +275,7 @@ export async function sounded(page: Page): Promise<Sounded> {
         level,
         at,
         until,
+        made,
         start,
         rate,
         perSecond,

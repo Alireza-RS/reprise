@@ -206,8 +206,3 @@ export function staffPlace(step: number): string {
   if (step === -1 || step === 9) return `in ${text}`;
   return text;
 }
-
-/** The clef a note is most naturally read in: middle C and above in treble. */
-export function naturalClef(midi: number): Clef {
-  return midi >= 60 ? 'treble' : 'bass';
-}

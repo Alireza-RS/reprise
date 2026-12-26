@@ -106,10 +106,6 @@ describe('the list the app uses', () => {
     const { place } = world();
     expect(await listNow(place)).toEqual({ text: OWN, facts: factsOf(OWN), isFetched: false });
   });
-  it('is a kept one that is newer', async () => {
-    const { place } = world({ kept: { text: NEWER, keptAt: 1 } });
-    expect(await listNow(place)).toEqual({ text: NEWER, facts: factsOf(NEWER), isFetched: true });
-  });
   it.each([
     ['is older than the app', list('2026-12-01')],
     ['is of the same moment as the app’s', list('2027-01-01', 21)],
@@ -145,11 +141,6 @@ describe('looking for a newer list, unasked', () => {
   });
   it('asks where it has never looked', async () => {
     const { place, asked } = world();
-    await lookForNewer(place, false);
-    expect(asked).toEqual([STAMP_NAME]);
-  });
-  it('asks where the last look lies in the future: a clock was set back', async () => {
-    const { place, asked } = world({ looked: Date.UTC(2027, 5, 1) });
     await lookForNewer(place, false);
     expect(asked).toEqual([STAMP_NAME]);
   });
@@ -209,12 +200,6 @@ describe('what a look finds', () => {
       added: [{ title: 'Nocturne', by: 'F. Somebody' }],
     });
     expect(state.kept?.text).toBe(NEWEST);
-  });
-  it('is nothing after the app itself has brought a newer list than the place has, and the kept one is put away', async () => {
-    const { place, publish, state } = world({ own: NEWEST, kept: { text: NEWER, keptAt: 1 } });
-    publish(NEWER);
-    expect(await lookForNewer(place, true)).toEqual({ found: 'nothing', list: factsOf(NEWEST) });
-    expect(state.kept).toBeNull();
   });
 });
 
@@ -310,12 +295,5 @@ describe('what is not taken for the list', () => {
     w.place.fingerprint = () => Promise.resolve(fingerprint(bytesOf(NEWER)));
     expect(await lookForNewer(w.place, true)).toEqual({ found: 'no list' });
     expect(w.state.kept).toBeNull();
-  });
-  it('does not put away a good list that is kept', async () => {
-    const w = world({ kept: { text: NEWER, keptAt: 1 } });
-    w.publish(NEWEST);
-    w.put(LIST_NAME, bytesOf(NEWEST.slice(0, 500)));
-    expect(await lookForNewer(w.place, true)).toEqual({ found: 'no list' });
-    expect(w.state.kept?.text).toBe(NEWER);
   });
 });

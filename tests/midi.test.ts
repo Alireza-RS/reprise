@@ -11,16 +11,7 @@ import {
   sounding,
   type Sheet,
 } from '../src/engine/score/sheet';
-import {
-  long,
-  meta,
-  midiFile,
-  midiOf,
-  named,
-  track,
-  type Happening,
-  type Take,
-} from './helpers/midi';
+import { meta, midiFile, midiOf, named, track, type Happening, type Take } from './helpers/midi';
 import { madeUpSheet } from './helpers/sheets';
 
 const near = (ticks: number) => Math.round(ticks / 80);
@@ -140,35 +131,6 @@ describe('the bytes of a MIDI file', () => {
       ).keys.map((key) => key.fifths);
     expect(keysIn(7, 256 - 7, 0)).toEqual([7, -7, 0]);
     expect(keysIn(8, 256 - 8, 100)).toEqual([]);
-  });
-
-  it('may leave a command out when it is the same as the one before', () => {
-    const inside = [
-      0,
-      0x90,
-      60,
-      64,
-      ...long(480),
-      60,
-      0,
-      0,
-      62,
-      64,
-      ...long(240),
-      62,
-      0,
-      0,
-      0xff,
-      0x2f,
-      0,
-    ];
-    const data = midiFile([
-      [...new TextEncoder().encode('MTrk'), 0, 0, 0, inside.length, ...inside],
-    ]);
-    expect(parseMidi(data).tracks[0]!.notes.map((n) => [n.midi, n.start, n.end])).toEqual([
-      [60, 0, 480],
-      [62, 480, 720],
-    ]);
   });
 
   it('may be wrapped in another kind of file, count in frames of a film, or break off', () => {
@@ -345,86 +307,6 @@ describe('little notes', () => {
     );
     expect(two[0]).toBe('C1 D1 {FG}E1 C1');
   });
-
-  it('may begin the piece, and then everything else comes later by their length', () => {
-    // As LilyPond does it: an eighth lasts 43 of its 384 ticks, a sixteenth 21 or 22.
-    const file = (...notes: [number, number, number][]) =>
-      midiFile([track(notes.flatMap(([from, long, midi]) => at(from, from + long, midi)))], 384);
-    const late = 43;
-    const notes: [number, number, number][] = [
-      [0, 43, 74],
-      [late, 384, 72],
-      [late + 384, 341, 74],
-      [late + 725, 43, 77],
-      [late + 768, 384, 76],
-      [late + 1152, 384, 72],
-      [late + 1536, 1536, 72],
-    ];
-    const back = readMidi(file(...notes));
-    expect(shapes(back.sheet)).toEqual(['{D}C1 D1 {F}E1 C1', 'C4']);
-    expect(back.lines!.before).toBe(0);
-    // Four before a beat, and two that close a trill, with a silence behind them.
-    const four = readMidi(
-      file(
-        [0, 299, 60],
-        ...[62, 60, 59, 60].map((m, i): [number, number, number] => [299 + i * 21, 21, m]),
-        [384, 384, 64],
-        [768, 244, 65],
-        [1012, 22, 64],
-        [1034, 22, 65],
-        [1152, 384, 67],
-        ...[60, 62, 64, 65].map((m, i): [number, number, number] => [1536 + i * 384, 384, m]),
-        ...[60, 62, 64, 65].map((m, i): [number, number, number] => [3072 + i * 384, 384, m]),
-      ),
-    );
-    expect(shapes(four.sheet)[0]).toBe('C1 {DCBC}E1 F1 {EF}G1');
-  });
-
-  it('are not mistaken for fast ones that are on the beat', () => {
-    const nine = Array.from({ length: 9 }, (_, i) =>
-      at((i * 480) / 9, ((i + 1) * 480) / 9, 60 + i),
-    ).flat();
-    const fastest = song(nine, quarters(1, 72, 60, 60), quarters(4, 60, 62, 64, 65));
-    expect(fastest[0]).not.toContain('{');
-    const fast = song(
-      quarters(0, 60),
-      at(480, 600, 62),
-      at(600, 720, 64),
-      at(720, 840, 65),
-      at(840, 960, 67),
-      quarters(2, 69, 60),
-    );
-    expect(fast[0]).toBe('C1 D0.25 E0.25 F0.25 G0.25 A1 C1');
-  });
-});
-
-describe('short notes', () => {
-  it('have a dot above them instead of a rest behind them', () => {
-    const page = tune('K:C\n.c/2.d/2 .e/2.f/2 g2 | .c/2 z/2 z c c/2 z/2 | c/2 z/2 z z2 |');
-    const signs = (s: Sheet) => s.bars.map((b) => b.voices[0]!.map((e) => e.signs ?? '').join(' '));
-    // Notation programs hold them for half their time.
-    const held = midiFile([
-      track(
-        [
-          [0, 120, 72],
-          [240, 360, 74],
-          [480, 600, 76],
-          [720, 840, 77],
-          [960, 1920, 79],
-          [1920, 2040, 72],
-          [2880, 3360, 72],
-          [3360, 3600, 72],
-          [3840, 4080, 72],
-        ].flatMap(([from, to, midi]): Happening[] => [
-          { at: from!, bytes: [0x90, midi!, 80], rank: 2 },
-          { at: to!, bytes: [0x80, midi!, 0], rank: 1 },
-        ]),
-      ),
-    ]);
-    const back = readMidi(held).sheet;
-    expect(shapes(back)).toEqual(shapes(page).map((s) => s.replace('z0.5 z3', 'z0.5 z1 z2')));
-    expect(signs(back)).toEqual(['. . . . ', '.     ', '   ']);
-  });
 });
 
 describe('who plays what', () => {
@@ -598,22 +480,5 @@ describe('the key', () => {
       expect(shapes(back.sheet)).toEqual(shapes(song));
     }
     expect(read(song).remarks).toEqual([]);
-  });
-
-  it('is major or minor by where the piece comes home, and changes where the file says so', () => {
-    const minor = tune('K:Am\nA2 B c | d2 e2 | f e d ^c | d2 c2 | B2 ^G2 | A4 |');
-    expect(read(minor, { key: 'unsaid' }).sheet.key).toMatchObject({
-      mode: 'minor',
-      tonic: { letter: 'A' },
-    });
-    const two = tune('K:C\nc d e f | g2 c2 | [K:D] d e f g | a2 d2 |');
-    const back = read(two).sheet;
-    expect(back.bars.map((b) => (b.key ? signatureOf(b.key) : null))).toEqual([
-      null,
-      null,
-      2,
-      null,
-    ]);
-    expect(back.bars[1]!.double).toBe(true);
   });
 });

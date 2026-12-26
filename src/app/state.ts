@@ -1,15 +1,18 @@
 // The running app's state: the store, the song library, the learner model
 // and the settings, kept in signals so screens redraw when they change.
 
-import { computed, effect, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import { setSound } from '../audio/engine';
 import { micState } from '../audio/mic';
+import type { OwnBeat } from '../engine/beats/beats';
+import { recordOfFlow, type Flow } from '../engine/beats/flows';
 import { setRules } from '../engine/rules';
 import { createScheduler, learnerDay, type Scheduler } from '../engine/schedule/scheduler';
 import { runIsLong, runLength, touchRun, type RunState } from '../engine/session/run';
 import { Catalog } from '../engine/skills/catalog';
 import { Learner } from '../engine/skills/learner';
 import type { AttemptData, SkillDef } from '../engine/skills/types';
+import { EXAMPLE, EXAMPLE_ID } from '../content/verses';
 import { changeOf } from '../engine/songs/changed';
 import {
   builtInSongs,
@@ -51,9 +54,16 @@ export const booted = signal<'loading' | 'ready' | 'error'>('loading');
 export const bootError = signal('');
 export const prefs = signal<Prefs>(DEFAULT_PREFS);
 export const songs = signal<Song[]>([]);
+/** Those whose words are spoken over a beat. They are songs among the others, and nothing of them is practised in sessions. */
+export const verses = signal<Song[]>([]);
+/** The learner's own beats, by what each is kept under. */
+export const ownBeats = signal<{ id: string; beat: OwnBeat }[]>([]);
 /** Songs whose notation could not be read, with the reason. They stay stored and are listed, not hidden. */
 export const brokenSongs = signal<{ record: SongRecord; reason: string }[]>([]);
 export const catalog = computed(() => new Catalog(songs.value));
+/** A song by its id, whether it is played or spoken. */
+export const songOf = (id: string): Song | null =>
+  catalog.value.song(id) ?? verses.value.find((song) => song.id === id) ?? null;
 /** Rises whenever the learner model changes. Read it to redraw. */
 export const learnerVersion = signal(0);
 /** Rises whenever stored documents (verdicts, measurements, songs) change. */
@@ -92,29 +102,53 @@ export function learner(): Learner {
 
 /** A song from its record. One that is loaded already, with the same notes in the same pieces, is not read again. */
 function songFrom(record: SongRecord): Song {
-  const have = songs.peek().find((song) => song.id === record.id);
+  const have = [...songs.peek(), ...verses.peek()].find((song) => song.id === record.id);
   const pieces = (it: SongRecord) => `${it.cuts ?? ''}/${it.sections ?? ''}/${it.first ?? ''}`;
   const isSame = have?.abc === record.abc && pieces(have) === pieces(record);
   return isSame ? { ...record, score: have.score, plan: have.plan } : loadSong(record);
 }
 
-async function loadLibrary(): Promise<void> {
-  const mine = await store.listDocs<SongRecord>('song');
+/** What earlier versions kept as flows, as songs: all but those that have been changed or removed since. */
+async function flowsAsSongs(): Promise<SongRecord[]> {
+  const flows = await store.listDocs<Flow>('flow');
+  const all = flows.map(({ id, data }) => recordOfFlow(id, data, 'mine'));
+  const gone = await Promise.all(all.map(({ id }) => store.getDoc(REMOVED, id)));
+  const mine = all.filter((_, i) => gone[i] === undefined);
+  // (Where the learner's own version of the example goes, the example itself is there again.)
+  const example = recordOfFlow(EXAMPLE_ID, EXAMPLE, 'built-in');
+  return mine.some(({ id }) => id === example.id) ? mine : [...mine, example];
+}
+
+/** Reads the songs and the beats out of the record. */
+export async function loadLibrary(): Promise<void> {
+  const kept = (await store.listDocs<SongRecord>('song')).map(({ data }): SongRecord => ({
+    ...data,
+    origin: 'mine',
+  }));
+  const isKept = new Set(kept.map(({ id }) => id));
+  const flows = (await flowsAsSongs()).filter(({ id }) => !isKept.has(id));
   const good: Song[] = [];
   const bad: { record: SongRecord; reason: string }[] = [];
-  for (const doc of mine.sort((a, b) => (a.data.addedAt ?? 0) - (b.data.addedAt ?? 0))) {
+  for (const record of [...kept, ...flows].sort((a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0))) {
     try {
-      good.push(songFrom({ ...doc.data, origin: 'mine' }));
+      good.push(songFrom(record));
     } catch (error) {
-      bad.push({
-        record: doc.data,
-        reason: error instanceof Error ? error.message : String(error),
-      });
+      bad.push({ record, reason: error instanceof Error ? error.message : String(error) });
     }
   }
   const taken = new Set(good.map((s) => s.id));
-  songs.value = [...good, ...builtInSongs().filter((s) => !taken.has(s.id))];
-  brokenSongs.value = bad;
+  const beats = await store.listDocs<OwnBeat>('beat');
+  batch(() => {
+    songs.value = [
+      ...good.filter(({ spoken }) => !spoken),
+      ...builtInSongs().filter((s) => !taken.has(s.id)),
+    ];
+    verses.value = good.filter(({ spoken }) => spoken);
+    ownBeats.value = beats
+      .map(({ id, data }) => ({ id, beat: data }))
+      .sort((a, b) => a.beat.added - b.beat.added);
+    brokenSongs.value = bad;
+  });
 }
 
 /** Fits the waits to what the learner remembered up to yesterday. Once a day is enough. */
@@ -247,7 +281,7 @@ const REMOVED = 'song-removed';
 type Pieces = { [Key in 'cuts' | 'sections' | 'first']?: SongRecord[Key] | undefined };
 
 type NewSong = Pick<SongRecord, 'title' | 'abc' | 'source'> &
-  Partial<Pick<SongRecord, 'instrument' | 'terms' | 'waits'>>;
+  Partial<Pick<SongRecord, 'instrument' | 'terms' | 'waits' | 'others'>>;
 
 /** How a song is cut into pieces, as far as that is written down with it. */
 function piecesOf({ cuts, sections, first }: Pieces) {
@@ -285,6 +319,8 @@ export async function keepSong(given: NewSong): Promise<Kept> {
     const there = catalog.peek().song(id);
     if (there) {
       if (!isAs(there)) continue;
+      // One that was added before the others were kept with it has them from now on.
+      if (given.others && !there.others) await changeSong(id, { others: given.others });
       return { id, isNew: false };
     }
     const removed = asSong(await store.getDoc<SongRecord>(REMOVED, id));
@@ -299,9 +335,17 @@ export async function keepSong(given: NewSong): Promise<Kept> {
   }
 }
 
+/** A song as it is kept. */
+function plainOf({ score: _score, plan: _plan, ...record }: Song): SongRecord {
+  return record;
+}
+
 /** What an edit of a song may change. */
 export type SongEdit = Partial<
-  Pick<SongRecord, 'title' | 'abc' | 'source' | 'instrument' | 'waits' | 'terms'>
+  Pick<
+    SongRecord,
+    'title' | 'abc' | 'source' | 'instrument' | 'waits' | 'terms' | 'others' | 'spoken'
+  >
 > &
   Pieces;
 
@@ -311,12 +355,11 @@ export type SongEdit = Partial<
  * that comes with the app is not changed itself: the learner gets a copy.
  */
 export async function changeSong(id: string, edit: SongEdit): Promise<void> {
-  const before = catalog.peek().song(id);
+  const before = songOf(id);
   if (!before) return;
   const at = now().getTime();
   const own = await store.getDoc<SongRecord>('song', id);
-  const { score: _score, plan: _plan, ...plain } = before;
-  const old: SongRecord = own ?? { ...plain, origin: 'mine', addedAt: at };
+  const old: SongRecord = own ?? { ...plainOf(before), origin: 'mine', addedAt: at };
   const original = old.original ?? old.abc;
   const {
     original: _original,
@@ -333,7 +376,7 @@ export async function changeSong(id: string, edit: SongEdit): Promise<void> {
   };
   await store.putDoc<SongRecord>('song', id, record, at);
   await loadLibrary();
-  await noteChange(before, catalog.peek().song(id));
+  await noteChange(before, songOf(id));
   docsVersion.value += 1;
 }
 
@@ -403,8 +446,10 @@ export const lastRemoved = signal<{ id: string; title: string } | null>(null);
 
 /** Takes a song out of the library. Its record stays, and so does a copy of it that can be put back. */
 export async function removeSong(id: string): Promise<void> {
-  const record = await store.getDoc<SongRecord>('song', id);
-  const before = catalog.peek().song(id);
+  const before = songOf(id);
+  // (A verse of an earlier version has no record of its own as a song until it is changed.)
+  const flow = before?.origin === 'mine' && before.spoken ? plainOf(before) : undefined;
+  const record = (await store.getDoc<SongRecord>('song', id)) ?? flow;
   if (record) await store.putDoc<SongRecord>(REMOVED, id, record, now().getTime());
   await store.deleteDoc('song', id);
   if (prefs.value.songId === id) await savePrefs({ songId: null });
@@ -431,7 +476,8 @@ export async function putSongBack(id: string): Promise<void> {
 
 /** Writes into the record that a song now has other notes than before, if it has. */
 async function noteChange(before: Song | null, after: Song | null): Promise<void> {
-  const change = before && after && changeOf(before, after);
+  // (Of what is only spoken nothing has been learned that could be lost.)
+  const change = before && after && !after.spoken && changeOf(before, after);
   if (change) await record('song-changed', change);
 }
 

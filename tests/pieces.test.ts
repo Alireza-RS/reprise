@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   find,
-  isNear,
   KINDS,
   kindsOf,
   readCatalogue,
@@ -178,24 +177,6 @@ describe('looking for a piece', () => {
     expect(titles('a')).toContain('A Song of the Sea');
     expect(find(shelf, '').items).toEqual([]);
     expect(find(shelf, ' ?! ').items).toEqual([]);
-  });
-
-  it('takes two words for near when one letter is missing, extra, wrong, or has changed places', () => {
-    for (const [a, b] of [
-      ['elise', 'elisa'],
-      ['elise', 'elie'],
-      ['elise', 'elises'],
-      ['elise', 'eilse'],
-      ['a', ''],
-    ] as const)
-      expect([isNear(a, b), isNear(b, a)], `${a} ${b}`).toEqual([true, true]);
-    for (const [a, b] of [
-      ['elise', 'elsa'],
-      ['elise', 'elisabet'],
-      ['spring', 'strong'],
-      ['abcd', 'badc'],
-    ] as const)
-      expect([isNear(a, b), isNear(b, a)], `${a} ${b}`).toEqual([false, false]);
   });
 
   it('takes a text apart into plain words', () => {

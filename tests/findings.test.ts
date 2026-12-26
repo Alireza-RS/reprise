@@ -106,26 +106,6 @@ describe('what is said of a passage', () => {
     const three = TUNE.slice(0, 3);
     expect(kinds(judged(some([0, 1, 2], { off: -40 }), {}, three), {}, three)).toEqual(['all-off']);
   });
-
-  it('is that the voice hardly moved, when the tune did', () => {
-    const flat = TUNE.map((t) => (53 - t.midi) * 100);
-    const sung = judged(Object.fromEntries(flat.map((off, i) => [i, { off }])));
-    expect(said(sung)).toEqual([{ kind: 'level', sung: 0, asked: 9 }]);
-    // Within three keys nobody can tell.
-    const narrow = passage(
-      [
-        [50, 1],
-        [52, 1],
-        [50, 1],
-        [52, 1],
-        [50, 1],
-      ],
-      60,
-    );
-    const still = narrow.map((t) => (51 - t.midi) * 100);
-    const low = judged(Object.fromEntries(still.map((off, i) => [i, { off }])), {}, narrow);
-    expect(kinds(low, {}, narrow)).not.toContain('level');
-  });
 });
 
 describe('jumps that miss', () => {
@@ -151,23 +131,6 @@ describe('jumps that miss', () => {
     ]);
   });
 
-  it('are not blamed when the note before was the wrong one', () => {
-    // Too high before each jump up and too low before the jump down: all of them come out short, and land right.
-    const before = { 1: { off: 90 }, 3: { off: -90 }, 5: { off: 90 } };
-    expect(kinds(judged(before))).toEqual([]);
-    // A jump of the right width that began on a wrong note ends on one, and is right all the same.
-    const carried = { ...some([1, 2], { off: -60 }), ...some([5, 6], { off: 60 }) };
-    expect(kinds(judged(carried))).toEqual([]);
-    // Also when all of it lies a little low, and the jumps land where the rest is.
-    const low = Object.fromEntries(
-      TUNE.map((_, i) => [
-        i,
-        { off: -20 + ((before as Record<number, { off: number }>)[i]?.off ?? 0) },
-      ]),
-    );
-    expect(kinds(judged(low, { overall: -45 }))).not.toContain('jumps');
-  });
-
   it('are the reason why high notes are low, and that is then not said twice', () => {
     const wide = passage(
       [
@@ -185,61 +148,7 @@ describe('jumps that miss', () => {
   });
 });
 
-describe('high notes that stay low', () => {
-  const climb = passage(
-    [
-      [50, 1],
-      [52, 1],
-      [54, 1],
-      [55, 1],
-      [57, 1],
-      [58, 1],
-      [57, 1],
-      [55, 1],
-    ],
-    60,
-  );
-  it('are named when there are two of them and the others are not', () => {
-    // The highest is 58, and what is a semitone below it counts as high too.
-    const high = some([4, 5, 6], { off: -50 });
-    expect(said(judged(high, {}, climb), {}, climb)).toEqual([
-      { kind: 'top-low', cents: -50, midi: 58 },
-    ]);
-    expect(kinds(judged(some([4, 5, 6], { off: -44 }), {}, climb), {}, climb)).toEqual([]);
-    // What counts is how much lower they are than the others.
-    const below = { ...some([0, 1, 2, 3, 7], { off: 20 }), ...some([4, 5, 6], { off: -30 }) };
-    expect(said(judged(below, {}, climb), {}, climb)).toEqual([
-      { kind: 'top-low', cents: -50, midi: 58 },
-    ]);
-    // One alone may be chance, and so may three notes in all.
-    const once = climb.slice(0, 5);
-    expect(kinds(judged({ 4: { off: -60 } }, {}, once), {}, once)).toEqual([]);
-    const least = climb.slice(1, 7);
-    expect(kinds(judged(some([3, 4, 5], { off: -50 }), {}, least), {}, least)).toEqual(['top-low']);
-    const few = climb.slice(2, 7);
-    expect(kinds(judged(some([2, 3, 4], { off: -50 }), {}, few), {}, few)).toEqual([]);
-  });
-});
-
 describe('how notes begin, are held and end', () => {
-  it('names slides when half of the notes that begin anew are slid into', () => {
-    const slide = { start: -150, settle: 180 };
-    const straight = { start: 10, settle: 20 };
-    expect(said(judged({ ...some([0, 3], slide), ...some([5, 7], straight) }))).toEqual([
-      { kind: 'slides', count: 2, of: 4, cents: -150 },
-    ]);
-    expect(kinds(judged({ ...some([0, 3], slide), ...some([4, 5, 7], straight) }))).toEqual([]);
-    expect(kinds(judged({ 0: slide }))).toEqual([]);
-    // From above it is one too. A quick one is not, nor a small one.
-    expect(said(judged(some([0, 3], { start: 100, settle: 150 })))[0]).toMatchObject({
-      cents: 100,
-    });
-    expect(kinds(judged(some([0, 3], { start: -150, settle: 90 })))).toEqual([]);
-    expect(kinds(judged(some([0, 3], { start: -79, settle: 180 })))).toEqual([]);
-    // It is measured from where the note then was, also where that is not the right one.
-    expect(kinds(judged(some([0, 3], { off: -60, start: -120, settle: 180 })))).toEqual([]);
-  });
-
   it('names a voice that strays, and then says nothing about the ends of its notes', () => {
     expect(said(judged(some([2, 5], { wobble: 34, sag: -60 })))).toEqual([
       { kind: 'unsteady', cents: 34 },

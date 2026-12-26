@@ -11,15 +11,7 @@ import { keysOf } from '../src/features/charts/ChordKeys';
 import { placed } from '../src/features/charts/Landscape';
 import { placeAt, placeOnRecord } from '../src/features/charts/running';
 import { spotOf } from '../src/features/charts/SongMap';
-import {
-  barSpoken,
-  chordText,
-  crowded,
-  meterWords,
-  partName,
-  roomFor,
-  wideBeside,
-} from '../src/features/charts/words';
+import { barSpoken, chordText, meterWords, partName } from '../src/features/charts/words';
 
 const song = (head: string, ...rows: string[]): Chart =>
   chartOf(readBook(`@1\t1970\tMade Up\tNobody\t${head}\n${rows.join('\n')}\n`)[0]!);
@@ -49,34 +41,6 @@ describe('how the pages put things', () => {
       'Bar 12: C, IV, away from home; then D, V, leans on home',
     );
     expect(barSpoken(12, rest!.stays)).toBe('Bar 13: no chord');
-  });
-});
-
-describe('how much room the names of the chords need', () => {
-  const level = (bars: string) =>
-    crowded(placedOf(song('C\t4/4', `400\tA verse\t${bars}`)).map(({ stays }) => stays));
-
-  it('is little for one or two chords in a bar, and more for four, or for long names', () => {
-    expect(level('C|F|G|C')).toBe(0);
-    expect(level('C Am|F G')).toBe(0);
-    expect(level('C Am F G|C')).toBe(1);
-    expect(level('Fmaj7/A Bbmaj7/D Gm7/D C7sus4|C')).toBe(2);
-    // Half as many bars in a row have twice as much room, and no more than that.
-    expect(level('C Am7 Dm7 G7|C')).toBe(1);
-    expect(level('Cmaj7 Am7 Dm7 G7|C')).toBe(2);
-    // A chord that goes on needs its name once.
-    expect(level('Fmaj7 . . .|Fmaj7')).toBe(0);
-    expect(level('C C C C')).toBe(level('C . . .'));
-    // The numeral under a short name can be wider than the name.
-    const room = (key: string, bars: string) =>
-      roomFor(placedOf(song(`${key}\t4/4`, `400\tA verse\t${bars}`))[0]!.stays);
-    expect(room('F#', 'E')).toBeGreaterThan(room('C', 'G'));
-    // A chord that has a quarter of the bar needs a bar four times as wide.
-    expect(room('C', 'C Am F G')).toBeCloseTo(4 * room('C', 'Am'));
-    expect(room('C', 'C . . G')).toBeCloseTo(4 * room('C', 'G'));
-    // With something beside it a name needs room for both, and for the gap between them.
-    expect(wideBeside('C', 'vii')).toBeCloseTo(wideBeside('Cmaj', ''));
-    expect(wideBeside('C', 'vii')).toBeGreaterThan(wideBeside('C', 'IV'));
   });
 });
 

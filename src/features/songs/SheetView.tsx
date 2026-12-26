@@ -2,7 +2,8 @@
 // them. A note is picked by tapping it, or anywhere near it, and moved up and
 // down by the handle under it, or with a mouse by the note itself.
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import type { Mark } from '../../engine/player/piece';
 import type { Place } from '../../engine/score/edit';
 import { eventAt } from '../../engine/score/edit';
 import type { Pen } from '../../engine/score/pen';
@@ -27,19 +28,20 @@ export interface SheetViewProps {
   pen: Pen;
   /** The first bar that is shown. */
   from: number;
-  /** The note that is being played back. */
-  playing: Place | null;
+  /** What the page is called while it plays. */
+  piece: string;
   onPick: (at: Place, index: number | undefined) => void;
   /** The picked note is being moved: so many lines and spaces from where it was, and whether it has been let go. */
   onMove: (steps: number, isOver: boolean) => void;
 }
 
-export function SheetView({ pen, from, playing, onPick, onMove }: SheetViewProps) {
+export function SheetView({ pen, from, piece, onPick, onMove }: SheetViewProps) {
   const frame = useRef<HTMLDivElement>(null);
   const drawing = useRef<Drawing | null>(null);
   const drag = useRef<Drag | null>(null);
   const view = useMemo(() => pageView(pen, from), [pen, from]);
   const charOf = (at: Place) => view.notes.find((note) => samePlace(note.at, at))?.char;
+  const lit = useCallback((at: Mark) => (typeof at === 'number' ? null : charOf(at)), [view]);
   const picked = pen.writes ? undefined : charOf(pen.at);
 
   /** Where the drawing's own corner is on the screen. */
@@ -147,7 +149,7 @@ export function SheetView({ pen, from, playing, onPick, onMove }: SheetViewProps
     >
       <Notation
         abc={view.abc}
-        current={playing && charOf(playing) !== undefined ? [charOf(playing)!] : []}
+        lit={{ piece, charOf: lit }}
         follow
         over={(drawn) => {
           drawing.current = drawn;

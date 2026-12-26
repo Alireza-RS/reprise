@@ -25,6 +25,32 @@ export interface Section extends Named {
   sameAs: number | null;
 }
 
+/** A place in the picture: in which section, and how far into it, in bars. */
+export interface Place {
+  section: number;
+  x: number;
+}
+
+/** Where a bar of the song lies in the picture, when a share of it is over. */
+export function placeIn(
+  score: Pick<Score, 'bars'>,
+  sections: readonly Section[],
+  bar: number,
+  share: number,
+): Place | null {
+  const section = sections.findIndex(({ fromBar, toBar }) => fromBar <= bar && bar <= toBar);
+  const its = sections[section];
+  if (!its) return null;
+  let [before, all] = [0, 0];
+  for (const { number, lengthTicks } of score.bars) {
+    if (number < its.fromBar || number > its.toBar) continue;
+    if (number < bar) before += lengthTicks;
+    if (number === bar) before += share * lengthTicks;
+    all += lengthTicks;
+  }
+  return { section, x: (its.long * before) / all };
+}
+
 /** Every section of a song. Those of a long one are what is learned of it; a short one has them only to be seen. */
 export function sectionsOf(score: Score, plan: ChunkPlan): Section[] {
   const byId = new Map(plan.chunks.map((chunk) => [chunk.id, chunk]));

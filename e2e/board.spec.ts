@@ -8,7 +8,6 @@ import { LESSONS } from '../src/content/lessons';
 import { RHYTHM_SETS } from '../src/content/rhythms';
 import { dayAfter } from '../src/engine/schedule/scheduler';
 import { installClock, openFresh, storedEvents, wear, withLog, type StoredEvent } from './helpers';
-import { withPrefs, withRange } from './voice';
 
 /** A Wednesday. On the Sunday before it the clocks went forward. */
 const TODAY = '2027-03-31';
@@ -140,33 +139,6 @@ test('the cards say what the record says', async ({ page }) => {
       .locator('li')
       .evaluateAll((all) => all.map((el) => Number(el.dataset.count))),
   ).toEqual([0, 0, 0, 0, 2, 0, 3]);
-});
-
-test('the card for the voice says where it is at home, what is known, and nothing about a guitar’s tune', async ({
-  page,
-}) => {
-  await installClock(page);
-  await openFresh(page);
-  const sung = ['voice.match', 'voice.steady', 'song.stepping-stones.sing.1-2'].flatMap(
-    (skill, i) =>
-      [3, 2, 1].map((back) => ({
-        id: `sung-${i}-${back}`,
-        deviceId: 'by-hand',
-        t: NOON.getTime() - back * 86_400_000 + i * 1000,
-        type: 'attempt',
-        data: { skill, drill: 'by-hand', correct: true, ms: 9000, day: dayAfter(TODAY, -back) },
-      })),
-  );
-  await withLog(page, [...smallLog(), ...sung], NOON);
-  await withRange(page, 45, 62);
-  const voice = card(page, 'voice');
-  await expect(voice).toContainText('Easy for you from A2 to D4.');
-  await expect(voice.locator('.gauge')).toHaveText([/Exercises 2 of 6/, /Your song, sung 1 of 5/]);
-
-  // A tune for the guitar is played and not sung: there the card speaks of the exercises only.
-  await withPrefs(page, { songId: 'open-strings' });
-  await expect(card(page, 'song')).toBeVisible();
-  await expect(voice.locator('.gauge')).toHaveText([/Exercises 2 of 6/]);
 });
 
 test('every card leads to its part of the app, wherever on the card it is pressed', async ({

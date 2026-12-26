@@ -32,18 +32,3 @@ export function intervalFor(semitones: number): IntervalInfo {
   const folded = abs > 12 ? ((abs - 1) % 12) + 1 : abs;
   return INTERVALS[folded]!;
 }
-
-/**
- * How a melody moves between two notes in plain words: a repeat, a step to
- * the neighbouring note, or a jump (skip) over at least one note.
- */
-export function motionKind(semitones: number): 'repeat' | 'step' | 'jump' {
-  const abs = Math.abs(semitones);
-  if (abs === 0) return 'repeat';
-  return abs <= 2 ? 'step' : 'jump';
-}
-
-/** The frequency ratio of an equal-tempered interval: 7 semitones is about 1.498. */
-export function intervalRatio(semitones: number): number {
-  return 2 ** (semitones / 12);
-}

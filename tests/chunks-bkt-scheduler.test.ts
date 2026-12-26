@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseScore } from '../src/engine/score/score';
 import { chunkLabel, chunkPrerequisites, planChunks } from '../src/engine/score/chunks';
-import {
-  BKT_DEFAULT,
-  bktPosterior,
-  bktPredictCorrect,
-  bktUpdate,
-  guessForOptions,
-} from '../src/engine/skills/bkt';
+import { BKT_DEFAULT, bktPosterior, bktUpdate } from '../src/engine/skills/bkt';
 import {
   createScheduler,
   daysBetween,
@@ -139,10 +133,6 @@ describe('knowledge tracing', () => {
     expect(p).toBeLessThanOrEqual(1);
     expect(bktUpdate(0, false)).toBeGreaterThanOrEqual(0);
     expect(bktUpdate(1, true)).toBe(1);
-    expect(bktPredictCorrect(1)).toBeCloseTo(0.9);
-    expect(bktPredictCorrect(0)).toBeCloseTo(0.25);
-    expect(guessForOptions(4)).toBe(0.25);
-    expect(guessForOptions(5)).toBe(0.2);
   });
 });
 

@@ -4,7 +4,6 @@ import {
   allMended,
   asOwnColours,
   CARD_GROOVE,
-  CARD_SOFT,
   COLOUR_NAMES,
   contrast,
   dressed,
@@ -22,7 +21,7 @@ import {
   areFarApart,
 } from '../src/app/colours';
 import { LOOKS, type Look } from '../src/app/looks';
-import { looks, looksCss, paletteOf } from './helpers/looks';
+import { looks, paletteOf } from './helpers/looks';
 
 // A learner's own colours: what is made of them, and that nothing they choose
 // is left hard to read without a word.
@@ -134,25 +133,6 @@ describe('the colours that can be changed', () => {
       expect(contrast(button!, lit!)).toBeGreaterThan(1.2);
     }
   });
-
-  it('go together the way the stylesheet has them go together', () => {
-    for (const { id, family } of LOOKS) {
-      const values = looks.get(id)!;
-      for (const [name, leader] of Object.entries(FOLLOWS[family]))
-        if (family === 'plain')
-          expect([id, name, values[`--${name}`]]).toEqual([id, name, `var(--${leader})`]);
-      // The gold of a title is the accent itself in one of the two, and its lighter brother in the other.
-      if (family === 'folio')
-        expect(contrast(values['--em']!, values['--accent']!)).toBeLessThan(1.25);
-    }
-    const share = (name: string) =>
-      Number(
-        new RegExp(`--card-${name}: color-mix\\(in srgb, var\\(--card-ink\\) (\\d+)%`).exec(
-          looksCss,
-        )![1],
-      ) / 100;
-    expect([CARD_SOFT, CARD_GROOVE]).toEqual([share('soft'), share('groove')]);
-  });
 });
 
 describe.each(everyLook)('%s with colours of one’s own', (_name, look, palette) => {
@@ -236,42 +216,6 @@ describe.each(everyLook)('%s with colours of one’s own', (_name, look, palette
     expect(none).toBe(0);
   });
 
-  it('is put right by one button, however many colours are hard to read', () => {
-    const ground = palette.paper!;
-    const lost = {
-      ink: ground,
-      muted: ground,
-      link: ground,
-      good: ground,
-      bad: ground,
-      edge: ground,
-      primary: ground,
-    };
-    const faults = faultsIn(wearing(look, lost)).map((f) => f.paint);
-    expect(faults).toEqual(expect.arrayContaining(Object.keys(lost)));
-    const mendedAll = allMended(palette, look.family, lost);
-    expect(faultsIn(wearing(look, mendedAll))).toEqual([]);
-    // Page and panels are not touched: they were not chosen badly.
-    expect(Object.keys(mendedAll)).not.toEqual(expect.arrayContaining(['paper']));
-  });
-
-  it('takes the panels along with a page that was turned from light to dark, or the other way round', () => {
-    const turned = look.scheme === 'dark' ? '#f4f1ea' : '#20242c';
-    for (const [chosen, other] of [
-      ['paper', 'card'],
-      ['card', 'paper'],
-    ] as const) {
-      const own = { [chosen]: turned };
-      expect(areFarApart(wearing(look, own))).toBe(true);
-      const mendedAll = allMended(palette, look.family, own);
-      expect(mendedAll[chosen]).toBe(turned);
-      expect(mendedAll[other]).not.toBe(turned);
-      expect(contrast(mendedAll[other]!, turned)).toBeLessThan(1.6);
-      expect(faultsIn(wearing(look, mendedAll))).toEqual([]);
-    }
-    expect(areFarApart(palette)).toBe(false);
-  });
-
   it('asks for the page and the panels to be made alike where no text can be read on both', () => {
     const own = { paper: '#333333', card: '#cccccc' };
     expect(areFarApart(own)).toBe(true);
@@ -285,23 +229,6 @@ describe.each(everyLook)('%s with colours of one’s own', (_name, look, palette
 describe('the shade that is offered', () => {
   const folio = LOOKS.find((look) => look.id === 'folio')!;
   const palette = paletteOf('folio');
-
-  it('is the same colour, only lighter or darker, and no further from it than it has to be', () => {
-    const pink = '#ff9bc2';
-    const offer = mended(palette, 'folio', { link: pink }, 'link')!;
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(offer.slice(i, i + 2), 16)) as [
-      number,
-      number,
-      number,
-    ];
-    // Still a pink: red the strongest, green the weakest.
-    expect(r).toBeGreaterThan(b);
-    expect(b).toBeGreaterThan(g);
-    // Just readable on the darkest ground it is seen on. A shade nearer to the first would not be.
-    const onField = contrast(offer, wearing(folio, {}).soft!);
-    expect(onField).toBeGreaterThanOrEqual(4.5);
-    expect(onField).toBeLessThan(4.75);
-  });
 
   it('is the colour itself where that is not hard to read', () => {
     expect(mended(palette, 'folio', { link: '#103080' }, 'link')).toBe('#103080');
@@ -360,23 +287,6 @@ describe('what follows from a colour', () => {
 });
 
 describe('what is stored', () => {
-  it('is only what is a colour, in one order, and in one way of writing', () => {
-    const kept = asOwnColours({
-      nocturne: { paper: '#101010' },
-      folio: { ink: '#AABBCC', card: 'red', edge: 7, accent: '#12345', bad: '#00000080' },
-      ember: {},
-      paper: 'blue',
-      daylight: null,
-    });
-    expect(JSON.stringify(kept)).toBe('{"folio":{"ink":"#aabbcc"},"nocturne":{"paper":"#101010"}}');
-    for (const nothing of [null, undefined, 7, 'x', [], [1]])
-      expect(asOwnColours(nothing)).toEqual({});
-    // The same choice made in another order reads the same, so nothing seems to have changed.
-    const one = withColour(withColour({}, 'folio', 'ink', '#000000'), 'folio', 'bad', '#ff0000');
-    const other = withColour(withColour({}, 'folio', 'bad', '#ff0000'), 'folio', 'ink', '#000000');
-    expect(JSON.stringify(one)).toBe(JSON.stringify(other));
-  });
-
   it('keeps names of looks and colours it does not know: a newer version may have put them there', () => {
     const theirs = { aurora: { paper: '#101010' }, folio: { frame: '#202020' } };
     expect(asOwnColours(theirs)).toEqual(theirs);

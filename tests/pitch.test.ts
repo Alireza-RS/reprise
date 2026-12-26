@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   centsBetween,
-  centsFromMidi,
   foldCents,
   hzToMidi,
   midiToHz,
@@ -37,11 +36,6 @@ describe('pitch arithmetic', () => {
     const flat = nearestNote(midiToHz(63.6));
     expect(flat.midi).toBe(64);
     expect(flat.cents).toBeCloseTo(-40, 6);
-  });
-
-  it('keeps quarter tones measurable', () => {
-    expect(centsFromMidi(midiToHz(62.5), 62)).toBeCloseTo(50, 6);
-    expect(centsFromMidi(midiToHz(62.5), 62.5)).toBeCloseTo(0, 6);
   });
 
   it('folds cents to the nearest octave copy and names pitch classes', () => {

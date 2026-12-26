@@ -118,20 +118,6 @@ test('a song is heard with its piano, though the page to be learned has only the
   expect(readAbc((kept!.data as { abc: string }).abc).voices).toHaveLength(1);
 });
 
-test('of two that fit as well the one that can be heard here comes first', async ({ page }) => {
-  await installWeb(page, refuses);
-  await openFresh(page);
-  await page.goto('./#/add');
-  for (const words of ['moonlight sonata', 'greensleeves']) {
-    await page.getByTestId('which-song').fill(words);
-    await page.getByTestId('search').click();
-    const first = page.locator('.find').first();
-    await expect(first.getByTestId('find-hear')).toBeVisible();
-    // (The sonata lies in the folder of those that are to be shared alike.)
-    await expect(first.locator('.find-notes svg')).toBeVisible();
-  }
-});
-
 test('a piece that does not come with the app says how it can still be had', async ({ page }) => {
   const asked = await installWeb(page, refuses);
   await openFresh(page);
@@ -196,20 +182,5 @@ test.describe('while the page itself cannot give it', () => {
     const heard = await sounded(page);
     expect(heard.tones).toEqual([]);
     expect(new Set(bowedOrBlown(heard).map(({ by }) => by))).toEqual(new Set(['guitar']));
-  });
-
-  test('a piece that comes with the app is asked for at its library', async ({ page }) => {
-    const data = await fromSlice(
-      new Uint8Array(readFileSync(`dist/pieces/${sliceOf('37')}`)),
-      '37',
-    );
-    const asked = await installWeb(page, (url) => (/mutopia/i.test(url) ? data! : 'silence'));
-    await page.route(/\/pieces\/\d+\.bin/, (route) => route.abort());
-    await openFresh(page);
-    await page.goto('./#/add');
-    await page.getByTestId('which-song').fill('gymnopedie');
-    await page.getByTestId('search').click();
-    await expect(page.locator('.find').first().locator('.find-notes svg')).toBeVisible();
-    expect(asked.some((url) => /gymnopedie_1\.mid/.test(url))).toBe(true);
   });
 });

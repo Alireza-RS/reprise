@@ -1,10 +1,10 @@
-// The small band as sound (see engine/charts/band). It plays with the same
-// recordings as the beats do. Each stroke is a recording that is started at its
-// moment, run faster or slower to be the note that is wanted.
+// The small band as sound (see engine/charts/band). Each stroke is a recording
+// that is started at its moment, run faster or slower to be the note that is
+// wanted.
 
 import { PLAYERS, type Player, type Stroke } from '../engine/charts/band';
-import { speedFor, type Kit, type SoundName } from '../engine/flow/kit';
-import { theKit } from './beats';
+import { readKit, speedFor, type SoundName } from '../engine/charts/kit';
+import { inflate } from '../engine/files/zip';
 import { audio, endOwnSounds, noteOwnSound, output, playSequence, type Sequence } from './engine';
 
 /** How high each recorded note was measured to be. */
@@ -30,20 +30,24 @@ const FADES = { bass: 0.06, piano: 0.16 };
 /** How loud all of them are together, next to everything else that sounds. */
 const LOUD = 0.74;
 
-let buffers: Map<SoundName, AudioBuffer> | null = null;
+let buffers: Promise<ReadonlyMap<SoundName, AudioBuffer>> | null = null;
 
-async function theBuffers(): Promise<Map<SoundName, AudioBuffer>> {
-  if (buffers) return buffers;
-  const kit: Kit = await theKit();
-  const made = new Map<SoundName, AudioBuffer>();
-  for (const name of ['kick', 'snare', 'hat', 'open', 'bass', 'rhodes3', 'rhodes4'] as const) {
-    const { rate, samples } = kit[name];
-    const buffer = audio().createBuffer(1, samples.length, rate);
-    buffer.getChannelData(0).set(samples);
-    made.set(name, buffer);
-  }
-  buffers = made;
-  return made;
+/** The recordings, unpacked when the band is first wanted. */
+function theBuffers(): Promise<ReadonlyMap<SoundName, AudioBuffer>> {
+  buffers ??= import('../../borrowed/drums/sounds.bin?packed').then(async ({ default: packed }) => {
+    const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
+    const kit = readKit(await inflate(bytes, 'deflate-raw', 'sounds'));
+    return new Map(
+      Array.from(kit, ([name, { rate, samples }]) => {
+        const buffer = audio().createBuffer(1, samples.length, rate);
+        buffer.getChannelData(0).set(samples);
+        return [name, buffer];
+      }),
+    );
+  });
+  // (A web page fetches them from its own site, which can fail. Then the next time tries again.)
+  buffers.catch(() => (buffers = null));
+  return buffers;
 }
 
 export interface Band {

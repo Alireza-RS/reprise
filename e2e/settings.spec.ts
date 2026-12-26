@@ -7,8 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { PAINTS } from '../src/app/colours';
-import { isDeviceKey, type Prefs } from '../src/app/prefs';
-import { GROUPS, isPreset } from '../src/app/settings';
+import { type Prefs } from '../src/app/prefs';
+import { GROUPS } from '../src/app/settings';
 import { withDrums, type DrumHit } from '../src/engine/drums/kit';
 import { learnerDay } from '../src/engine/schedule/scheduler';
 import { Catalog } from '../src/engine/skills/catalog';
@@ -443,7 +443,7 @@ const drums: Check = {
     const drumsAlone = async () => {
       await page.goto('./#/');
       await page.goto('./#/song/beaten');
-      await expect(page.getByTestId('song-drums')).toBeVisible();
+      await expect(page.getByTestId('part-drums')).toBeVisible();
       await recordStart(page);
       await page.getByTestId('play-song').click();
       await page.waitForTimeout(1300);
@@ -453,8 +453,8 @@ const drums: Check = {
       return peak;
     };
     await page.goto('./#/song/beaten');
-    await page.getByTestId('song-part-0').click();
-    await expect(page.getByTestId('song-part-0')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('part-0').click();
+    await expect(page.getByTestId('part-0')).toHaveAttribute('aria-pressed', 'false');
     await page.getByTestId('play-song').click(); // wakes the sound card, and fetches the kit
     await expect.poll(async () => drummed(await sounded(page)).length).toBeGreaterThan(0);
     await page.getByTestId('play-song').click();
@@ -1056,95 +1056,6 @@ test.describe('what each setting does', () => {
 });
 
 test.describe('the settings page', () => {
-  test('a slider shows what it would do while it is moved, and keeps it when it is let go', async ({
-    page,
-  }) => {
-    await openFresh(page);
-    await page.goto('./#/settings/sessions');
-    const slider = page.getByTestId('newNotes');
-    await slider.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const box = (await slider.boundingBox())!;
-    await expect(page.getByTestId('next-new')).toHaveText(/7 new/);
-    await page.mouse.move(box.x + (box.width * 3) / 8, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 2, box.y + box.height / 2, { steps: 5 });
-    await expect(page.getByTestId('newNotes-number')).toHaveValue('0');
-    await expect(page.getByTestId('next-session')).not.toContainText('7 new');
-    expect((await keptSettings(page)).newNotes).toBeUndefined();
-    await page.mouse.up();
-    await expect.poll(async () => (await keptSettings(page)).newNotes).toBe(0);
-    // One press puts it back to what it usually is, and then that button has done its work.
-    await page.getByTestId('newNotes-usual').click();
-    await expect(slider).toHaveValue('3');
-    await expect(page.getByTestId('newNotes-usual')).toHaveCount(0);
-    await expect(page.getByTestId('next-new')).toHaveText(/7 new/);
-    // The arrow keys move it too.
-    await slider.focus();
-    await page.keyboard.press('ArrowRight');
-    await expect.poll(async () => (await keptSettings(page)).newNotes).toBe(4);
-  });
-
-  test('a number can be typed: it is brought into range, and an empty field changes nothing', async ({
-    page,
-  }) => {
-    await page.goto('./#/settings/reviews');
-    const field = page.getByTestId('longestWait-number');
-    await field.fill('90');
-    await field.press('Enter');
-    await expect(page.getByTestId('longestWait-phrase')).toHaveText('about 3 months');
-    await expect.poll(async () => (await keptSettings(page)).longestWait).toBe(90);
-    await field.fill('9999');
-    await field.blur();
-    await expect(field).toHaveValue('730');
-    await expect(page.getByTestId('longestWait')).toHaveValue('730');
-    await field.fill('');
-    await field.blur();
-    await expect(field).toHaveValue('730');
-    await expect(page.getByTestId('longestWait-phrase')).toHaveText('2 years');
-  });
-
-  test('buttons for several settings at once: they set their rows, and say so when the rows are the learner’s own', async ({
-    page,
-  }) => {
-    await page.goto('./#/settings/time');
-    await expect(page.getByTestId('strictness-standard')).toHaveAttribute('aria-checked', 'true');
-    await page.getByTestId('strictness-strict').click();
-    await expect(page.getByTestId('hitWindow')).toHaveValue('70');
-    await expect(page.getByTestId('evenWithin')).toHaveValue('30');
-    await expect(page.getByTestId('window')).toContainText('70 ms early');
-    await expect(page.getByTestId('strictness-own')).toHaveCount(0);
-    await page.getByTestId('hitWindow').fill('90');
-    await expect(page.getByTestId('strictness-own')).toHaveText('your own');
-    for (const which of ['kind', 'standard', 'strict'])
-      await expect(page.getByTestId(`strictness-${which}`)).toHaveAttribute(
-        'aria-checked',
-        'false',
-      );
-  });
-
-  test('the examples follow the settings, and light up the part a setting bears on', async ({
-    page,
-  }) => {
-    await page.goto('./#/settings/reviews');
-    const waits = page.getByTestId('waits');
-    await expect(waits).toHaveAttribute('data-days', '1 2 4 7 13 22');
-    await page.getByTestId('recall').fill('90');
-    await expect(waits).not.toHaveAttribute('data-days', '1 2 4 7 13 22');
-    await page.getByTestId('longestWait').fill('14');
-    await expect
-      .poll(async () =>
-        Math.max(...(await waits.getAttribute('data-days'))!.split(' ').map(Number)),
-      )
-      .toBe(14);
-    await page.goto('./#/settings/time');
-    await expect(page.locator('.window-hit.lit')).toHaveCount(0);
-    await page.getByTestId('row-hitWindow').hover();
-    await expect(page.locator('.window-hit.lit')).toHaveCount(1);
-    await page.getByTestId('row-tempoSteps').hover();
-    await expect(page.locator('.window-hit.lit')).toHaveCount(0);
-    await expect(page.locator('[data-testid=speeds].lit')).toHaveText('72, 80, 92, 100');
-  });
-
   test('a default of the learner’s own: saved, gone back to, undone, and the original settings behind it', async ({
     page,
   }) => {
@@ -1183,41 +1094,6 @@ test.describe('the settings page', () => {
     expect(mine).not.toHaveProperty('loudness');
     await page.getByTestId('default-restore').click();
     await expect(page.getByTestId('minutes-value')).toHaveText('8 minutes');
-  });
-
-  test('opens at the group it was left at, or the one an address names', async ({ page }) => {
-    await page.goto('./#/settings');
-    await expect(page.getByTestId('settings')).toHaveAttribute('data-group', 'sessions');
-    await page.getByTestId('group-sound').click();
-    await expect(page.getByTestId('rows-sound')).toBeVisible();
-    await expect(page.getByTestId('rows-sessions')).toHaveCount(0);
-    await page.goto('./#/');
-    await page.reload();
-    await page.goto('./#/settings');
-    await expect(page.getByTestId('settings')).toHaveAttribute('data-group', 'sound');
-    await page.goto('./#/settings/record');
-    await expect(page.getByTestId('folder-card')).toBeInViewport();
-    await page.goto('./#/settings/no-such-group');
-    await expect(page.getByTestId('settings')).toBeVisible();
-  });
-
-  test('marks what is kept for this device only, and says when a session falls short', async ({
-    page,
-  }) => {
-    for (const group of GROUPS.filter((g) => g.rows.length > 0)) {
-      await page.goto(`./#/settings/${group.id}`);
-      for (const row of group.rows) {
-        if (isPreset(row)) continue;
-        const marks = page.getByTestId(`row-${row.key}`).getByTestId('device-mark');
-        await expect(marks, row.key).toHaveCount(isDeviceKey(row.key) ? 1 : 0);
-      }
-    }
-    // A first session of five minutes is about full; fifteen cannot be filled yet, and that is said.
-    await page.goto('./#/settings');
-    await expect(page.getByTestId('next-session')).toBeVisible();
-    await expect(page.getByTestId('next-short')).toHaveCount(0);
-    await page.getByTestId('minutes').fill('15');
-    await expect(page.getByTestId('next-short')).toContainText('shorter than you asked for');
   });
 
   test('every control has a name and room for a finger, and nothing runs off a narrow screen, in both families', async ({

@@ -1,10 +1,10 @@
-The four files here are loops of four pieces of music that were written for
-this app. Nothing in them is taken from a record. They are played by
-recordings of real instruments, made by the people named here. Those
-recordings were played as the notes and strokes of the pieces: cut, tuned to
-the notes, laid over each other, given the sound of a room and mixed. The
-loops were then cut from the pieces and packed in the MP3 format by
-scripts/beats.py.
+The files here are loops of four pieces of music that were written for this
+app, one file for each instrument of a piece. Nothing in them is taken from a
+record. They are played by recordings of real instruments, made by the people
+named here. Those recordings were played as the notes and strokes of the
+pieces: cut, tuned to the notes, laid over each other, given the sound of a
+room and mixed. The loops were then cut from the pieces and packed in the MP3
+format by scripts/beats.py.
 
 Under CC0 1.0, which puts them into the public domain
 (https://creativecommons.org/publicdomain/zero/1.0/):
@@ -29,7 +29,7 @@ Under CC0 1.0, which puts them into the public domain
 Under the Creative Commons licence Attribution 3.0 Unported
 (https://creativecommons.org/licenses/by/3.0/):
 
-- The grand piano in dark-trap.mp3 and hard-piano.mp3, a Yamaha C5 recorded
+- The grand piano in the dark-trap and hard-piano files, a Yamaha C5 recorded
   by Alexander Holm: the Salamander Grand Piano, version 3.
   https://github.com/sfzinstruments/SalamanderGrandPiano
   Changed: single notes at one strength were played as the notes of the
@@ -39,12 +39,12 @@ Under the Creative Commons licence Attribution 3.0 Unported
 Under the Creative Commons licence Attribution 4.0
 (https://creativecommons.org/licenses/by/4.0/):
 
-- The electric piano in soul-sample.mp3 and skip-the-one.mp3, a Rhodes Mark I
+- The electric piano in the soul-sample and skip-the-one files, a Rhodes Mark I
   of 1977, recorded by Jeffrey Learman. The samples are based on
   jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d
   Changed: single notes were played as the chords of the pieces, some of them
   faster or slower than recorded to reach their pitch, and mixed with the
-  other instruments. In soul-sample.mp3 the whole was then played four
+  other instruments. In soul-sample-sample.mp3 the whole was then played four
   semitones higher, and so a quarter faster, and cut into pieces.
 
 The two licences ask for no more than this credit, and that it is said what

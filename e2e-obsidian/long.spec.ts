@@ -5,7 +5,7 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { installEar, nextPiece } from '../e2e/ear';
-import { sheet, song as longFlow } from '../e2e/flow';
+import { madeUpFlow } from '../e2e/madeup';
 import type { TakeNotes } from '../src/features/voice/takes';
 import { performAllNotes, ticksToSeconds } from '../src/engine/score/score';
 import { sectionsOf } from '../src/engine/songs/glance';
@@ -68,7 +68,7 @@ test('songs of six and fifteen minutes and sixty recordings come with the vault'
       docs: [
         doc('song', 'six', six),
         doc('song', 'fifteen', fifteen),
-        doc('flow', 'a', longFlow()),
+        doc('flow', 'a', madeUpFlow(160)),
       ],
     }),
   );
@@ -135,9 +135,10 @@ test('songs of six and fifteen minutes and sixty recordings come with the vault'
   }
   await obsidian.show('edit/fifteen');
   await expect(page.getByTestId('editor')).toBeVisible();
+  // A verse of an earlier version is a song now, and its old address leads to it.
   await obsidian.show('flow/on/a');
-  await expect(sheet(page)).toBeVisible();
-  await expect(page.getByTestId('flow-pick').locator('.flow-tile')).toHaveCount(49);
+  await expect(page.getByTestId('verse')).toBeVisible();
+  await expect(page.getByTestId('words')).toContainText('glass');
 
   // And what is practised beside all this lies in the vault a moment later.
   const before = statSync(join(obsidian.vault, RECORD)).mtimeMs;

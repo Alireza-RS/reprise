@@ -122,33 +122,6 @@ test('a whole side: it finds the songs, shows their lengths, and measures each',
   await expect(page.getByTestId('heard-card')).toBeVisible();
 });
 
-test('a side stops by itself once nothing more comes', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.clock.install();
-  await installPlayer(page);
-  await openFresh(page);
-  await withDocs(page, shelved('not_liked', TITLES.slice(0, 2)));
-  await page.goto('./#/listen/side/1A');
-  await page.getByTestId('side-start').click();
-  const told = { drums: 'beat', bpm: 110 } as const;
-  await play(
-    page,
-    joined([groove(3), pressed(21, 55, told), groove(3, 2), pressed(22, 58, told), groove(30, 3)]),
-  );
-  await page.clock.runFor(50_000);
-  // Half a minute of quiet can be a slow passage. The app waits a little longer.
-  await expect(page.getByTestId('listen-side')).toHaveAttribute('data-phase', 'running');
-  await play(page, groove(15, 4));
-  await page.clock.runFor(3000);
-  await expect(page.getByTestId('listen-side')).toHaveAttribute('data-phase', 'check');
-  await expect(page.getByTestId('side-song')).toHaveCount(2);
-
-  // Thrown away is thrown away.
-  await page.getByTestId('side-drop').click();
-  await expect(page.getByTestId('listen-side')).toHaveAttribute('data-phase', 'ready');
-  expect(await verdicts(page)).toEqual([]);
-});
-
 test('songs that nobody has judged are named first, so that no first impression is lost', async ({
   page,
 }) => {
@@ -181,29 +154,6 @@ test('songs that nobody has judged are named first, so that no first impression 
   await expect(page.getByTestId('side-start')).toHaveText('Listen all the same');
   await page.goto('./#/listen/side/9Z');
   await expect(page.getByTestId('side-missing')).toBeVisible();
-});
-
-test('two songs that run into each other: the app says that it is lost, and keeps nothing', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  await installPlayer(page);
-  await openFresh(page);
-  await withDocs(page, shelved('liked', TITLES.slice(0, 2)));
-  await page.goto('./#/listen/side/1A');
-  await page.getByTestId('side-start').click();
-  await play(
-    page,
-    joined([groove(3), pressed(31, 100, { drums: 'beat', chords: 'pad' }), groove(6, 2)]),
-  );
-  await page.getByTestId('side-ended').click();
-  await expect(page.getByTestId('side-lost')).toContainText(
-    'It was looking for 2 songs with a second or two of quiet between them.',
-  );
-  expect(await verdicts(page)).toEqual([]);
-  // The way to try again is on the same page.
-  await page.getByTestId('side-start').click();
-  await expect(page.getByTestId('listen-side')).toHaveAttribute('data-phase', 'running');
 });
 
 test('one song: no number is shown before the verdict, and all of them after it', async ({

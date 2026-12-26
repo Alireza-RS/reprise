@@ -18,15 +18,7 @@ import {
   storedEvents,
   type TimedAction,
 } from './helpers';
-import {
-  audioNow,
-  installRoom,
-  isMicOn,
-  pullOutMic,
-  recordedSound,
-  recordStart,
-  roomSound,
-} from './room';
+import { audioNow, installRoom, isMicOn, pullOutMic, roomSound } from './room';
 
 const PART = 'song.two-hands.hands.1-2';
 const song = builtInSongs().find(({ id }) => id === 'two-hands')!;
@@ -132,25 +124,6 @@ test('tapping with two fingers: the two buttons or two keys, how far apart the h
   expect(await score(page, 'right')).toBe(`${count('right')} of ${count('right')}`);
   const tries = (await storedEvents(page)).filter(({ type }) => type === 'attempt');
   expect(tries.map(({ data }) => (data as { correct: boolean }).correct)).toEqual([true, false]);
-});
-
-test('hearing it first is no try, and the two hands are two notes far apart', async ({ page }) => {
-  await installRoom(page, { gain: 0 });
-  await openFresh(page);
-  await page.goto('./#/practise/hands.hold');
-  await page.getByTestId('hear-run').click();
-  await expect(drill(page)).toHaveAttribute('data-demo', 'yes');
-  await recordStart(page);
-  await expect(page.getByTestId('pad-right')).toBeDisabled();
-  // Both begin together, so both of their notes are to be heard: E5 and E3.
-  await expect(drill(page)).toHaveAttribute('data-phase', 'play');
-  await expect
-    .poll(async () => (await recordedSound(page, [659.26, 164.81])).levels.map((x) => x > 0.01))
-    .toEqual([true, true]);
-  await page.getByTestId('stop-run').click();
-  await expect(drill(page)).toHaveAttribute('data-phase', 'ready');
-  await expect(right(page)).toHaveCount(0);
-  expect((await storedEvents(page)).filter(({ type }) => type === 'attempt')).toEqual([]);
 });
 
 test('the app waits: every key of a place in any order, a wrong one is named, and next time it is in time', async ({

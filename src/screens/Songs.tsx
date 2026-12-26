@@ -1,3 +1,4 @@
+import { plural } from '../app/format';
 import { href } from '../app/router';
 import {
   brokenSongs,
@@ -7,9 +8,13 @@ import {
   prefs,
   putSongBack,
   songs,
+  verses,
 } from '../app/state';
+import { bpmOf, isSteady, type OwnBeat } from '../engine/beats/beats';
 import { currentSong } from '../engine/session/planner';
 import type { Song } from '../engine/songs/library';
+import { allBeats } from '../features/songs/beats';
+import { useBeatFile } from '../features/songs/ownbeat';
 import { PageTop } from '../ui/PageTop';
 import { rem } from '../ui/rem';
 
@@ -25,9 +30,13 @@ function progress(songId: string): string {
     : `${known} of ${path.steps.length} parts known`;
 }
 
+/** What stands under its name. */
+const aboutSong = ({ purpose, source, spoken }: Song): string =>
+  purpose ?? [source, spoken ? 'words over a beat' : ''].filter(Boolean).join(', ');
+
 function List({ items, sessionSong }: { items: readonly Song[]; sessionSong: string | null }) {
   return (
-    <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} class="stack">
+    <ul class="stack plain">
       {items.map((song) => (
         <li>
           <a class="tile" href={href(`song/${song.id}`)} data-testid={`song-${song.id}`}>
@@ -35,8 +44,7 @@ function List({ items, sessionSong }: { items: readonly Song[]; sessionSong: str
               {song.title} {song.id === sessionSong && <span class="pill good">session song</span>}
             </strong>
             <span class="small muted">
-              {song.purpose ?? song.source}{' '}
-              {progress(song.id) && <span class="pill">{progress(song.id)}</span>}
+              {aboutSong(song)} {progress(song.id) && <span class="pill">{progress(song.id)}</span>}
             </span>
           </a>
         </li>
@@ -45,12 +53,49 @@ function List({ items, sessionSong }: { items: readonly Song[]; sessionSong: str
   );
 }
 
+const saidOwn = (own: OwnBeat): string =>
+  isSteady(own) ? 'Your own sound file' : 'Your own sound file, without a steady beat';
+
+/** What goes round and round: the app's own pieces, and sound files that the learner has brought. */
+function Beats() {
+  const { isBusy, choose, beside } = useBeatFile();
+  return (
+    <section class="card" data-testid="beats-card">
+      <h2>Beats</h2>
+      <p class="small muted">
+        They go round until you stop them, also while you look at other pages. Each instrument has a
+        switch that works while it plays.
+      </p>
+      <ul class="stack plain">
+        {allBeats().map(({ beat, own }) => (
+          <li>
+            <a class="tile" href={href(`beat/${beat.id}`)} data-testid={`beat-${beat.id}`}>
+              <strong>{beat.title}</strong>
+              <span class="small muted">
+                {own ? saidOwn(own) : plural(beat.parts.length, 'instrument')},{' '}
+                {Math.round(bpmOf(beat))} beats a minute
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div class="row left" style={{ marginTop: rem(0.8) }}>
+        <button type="button" disabled={isBusy} onClick={choose} data-testid="add-beat">
+          {isBusy ? 'Listening to it' : 'Add a sound file of your own'}
+        </button>
+      </div>
+      {beside}
+    </section>
+  );
+}
+
 export function SongsScreen() {
   const sessionSong = currentSong(learner(), catalog.value, prefs.value.songId);
-  const mine = songs.value.filter((s) => s.origin === 'mine');
+  const all = [...songs.value, ...verses.value];
+  const mine = all.filter((s) => s.origin === 'mine');
   const now = mine.filter((s) => !s.waits);
   const later = mine.filter((s) => s.waits);
-  const builtIn = songs.value.filter((s) => s.origin === 'built-in');
+  const builtIn = all.filter((s) => s.origin === 'built-in');
   const removed = lastRemoved.value;
 
   return (
@@ -95,6 +140,7 @@ export function SongsScreen() {
           <List items={later} sessionSong={sessionSong} />
         </section>
       )}
+      <Beats />
       <section class="card" data-testid="hits-card">
         <h2>Hits with their chords</h2>
         <p class="small muted">

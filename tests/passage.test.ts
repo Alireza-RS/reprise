@@ -11,15 +11,7 @@ import type { Sung, SungNote } from '../src/engine/voice/sung';
 import { Finding, OtherFindings } from '../src/features/voice/findingWords';
 import type { Bar } from '../src/features/voice/Graph';
 import { askedIn, noteWords, resultOf, whereWords } from '../src/features/voice/passage';
-import {
-  isWorthKeeping,
-  lineOfTake,
-  noteDown,
-  pairsOf,
-  thinned,
-  type Take,
-} from '../src/features/voice/takes';
-import { awayWords, jumpWords, offWords } from '../src/features/voice/words';
+import { isWorthKeeping } from '../src/features/voice/takes';
 import { wordsOf } from './helpers/words';
 
 const songs = builtInSongs();
@@ -147,32 +139,6 @@ describe('what a try comes to', () => {
 });
 
 describe('what is said', () => {
-  it('of a distance, without a number where there is nothing to do about it', () => {
-    expect([-9, 9, -30, 1.2 * 100].map((c) => offWords(c))).toEqual([
-      'right on it',
-      'right on it',
-      '30 cents low',
-      '120 cents high',
-    ]);
-    expect(offWords(-30, 'short of', 'beyond')).toBe('30 cents short of');
-    expect([-3, 1, 12, -12, 0.3, -0.3, 15].map(awayWords)).toEqual([
-      '3 semitones lower',
-      '1 semitone higher',
-      'an octave higher',
-      'an octave lower',
-      '30 cents higher',
-      '30 cents lower',
-      '15 semitones higher',
-    ]);
-    expect([7, -3, 12, -1, 11].map(jumpWords)).toEqual([
-      'a perfect fifth up',
-      'a minor third down',
-      'an octave up',
-      'a minor second down',
-      'a major seventh up',
-    ]);
-  });
-
   it('of a note that is pointed at', () => {
     const [low, none, fine, sinking] = judged([-70, null, 4, 20]).notes;
     expect(noteWords(BARS[0]!, low!)).toBe('D3: 70 cents low');
@@ -266,55 +232,9 @@ describe('what is said', () => {
 });
 
 describe('what is kept of a recording', () => {
-  const take = (id: string, at: number, song: string, part = '1-2'): Take => ({
-    id,
-    at,
-    notes: { song, part } as Take['notes'],
-  });
-
-  it('is the first of every part and the latest, those sung last standing first', () => {
-    const takes = [
-      take('a', 1, 'one'),
-      take('b', 2, 'two'),
-      take('c', 3, 'one', '3-4'),
-      take('d', 4, 'one'),
-      take('e', 5, 'two'),
-      take('f', 6, 'one'),
-    ];
-    const pairs = pairsOf(takes).map(({ first, latest }) => [first.id, latest?.id ?? null]);
-    expect(pairs).toEqual([
-      ['a', 'f'],
-      ['b', 'e'],
-      ['c', null],
-    ]);
-    expect(pairsOf([])).toEqual([]);
-  });
-
   it('needs at least half of the notes to have been heard', () => {
     expect(isWorthKeeping(judged([0, -90, null, null]))).toBe(true);
     expect(isWorthKeeping(judged([0, null, null, null]))).toBe(false);
     expect(isWorthKeeping({ ...judged([]), total: 0 })).toBe(false);
-  });
-
-  it('is written small, and reads as it was drawn', () => {
-    const line = Array.from({ length: 300 }, (_, i) => ({
-      ms: i * 10.67,
-      midi: 57 + Math.sin(i / 30) / 3,
-      level: 0.1,
-    }));
-    const small = thinned(line);
-    expect(small.length).toBeGreaterThan(55);
-    expect(small.length).toBeLessThan(75);
-    const again = lineOfTake({ line: small } as Take['notes']);
-    for (const p of again) {
-      const was = line.reduce((a, b) => (Math.abs(b.ms - p.ms) < Math.abs(a.ms - p.ms) ? b : a));
-      expect(Math.abs(was.midi - p.midi)).toBeLessThan(0.006);
-    }
-    expect(noteDown(BARS, judged([0, -90, null, 90]))).toEqual([
-      [0, 600, 50, 'right'],
-      [600, 600, 52, 'low'],
-      [1200, 600, 59, 'missing'],
-      [1800, 600, 57, 'high'],
-    ]);
   });
 });

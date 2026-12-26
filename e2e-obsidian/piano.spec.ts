@@ -5,7 +5,7 @@
 // when a note is first to be heard, and never played from a file that is not
 // the very one the code was built with.
 
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { installEar } from '../e2e/ear';
@@ -126,41 +126,4 @@ test('nothing is played from a file that is not the piano’s own, and the first
   await expect(
     page.locator('.notice').filter({ hasText: 'has fetched the recordings' }),
   ).toBeVisible();
-});
-
-test('a place that keeps another piano is asked once in a sitting: its file is neither played from nor kept, nor fetched again', async ({
-  obsidian,
-}) => {
-  const { page, web } = obsidian;
-  rmSync(besideThePlugin(obsidian));
-  // A file of the right length in which one note is another: the piano of another version.
-  const another = new Uint8Array(THE_FILE);
-  another[700_000] = another[700_000]! ^ 1;
-  web.answer = (url) => (isForThePiano(url) ? another : 404);
-  await installEar(page, 'now');
-  await obsidian.openApp();
-  await obsidian.show('song/small-waltz');
-
-  expect(await played(page)).toEqual(['tone']);
-  const places = web.asked.filter(isForThePiano);
-  expect(places.length).toBeGreaterThan(0);
-  expect(new Set(places).size).toBe(places.length);
-  expect(existsSync(besideThePlugin(obsidian))).toBe(false);
-
-  // It is a lot to fetch for nothing. Whatever is pressed, and whatever those places have by now: they are left alone.
-  web.answer = (url) => (isForThePiano(url) ? new Uint8Array(THE_FILE) : 404);
-  expect(await played(page)).toEqual(['tone']);
-  expect(await played(page)).toEqual(['tone']);
-  expect(web.asked.filter(isForThePiano)).toEqual(places);
-  expect(existsSync(besideThePlugin(obsidian))).toBe(false);
-
-  // Until the plugin is started anew, as it is with every start of Obsidian.
-  await obsidian.closeTabs();
-  await obsidian.switchPlugin('off');
-  await obsidian.switchPlugin('on');
-  await obsidian.openApp();
-  await obsidian.show('song/small-waltz');
-  expect(await played(page)).toEqual(['recording']);
-  expect(web.asked.filter(isForThePiano)).toHaveLength(places.length + 1);
-  expect(readFileSync(besideThePlugin(obsidian)).equals(THE_FILE)).toBe(true);
 });

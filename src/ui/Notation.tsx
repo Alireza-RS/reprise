@@ -1,6 +1,9 @@
-import type { ComponentChildren } from 'preact';
+import { effect } from '@preact/signals';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { allLights, isOn, useLights } from '../app/player';
 import { prefs } from '../app/state';
+import type { Mark } from '../engine/player/piece';
 import { draw, type Drawing } from './drawing';
 import { rem } from './rem';
 
@@ -21,6 +24,8 @@ export interface NotationProps {
   size?: number;
   /** For a long piece: a box of limited height that scrolls to keep the current note in view. */
   follow?: boolean;
+  /** The piece that lights up here while it plays: its name, and where in this text a place of it stands. */
+  lit?: { piece: string; charOf: (mark: Mark) => number | null | undefined };
   /** Whoever wrote the text has broken its lines for the room there is. */
   asItStands?: boolean;
   /** What lies over the drawing, such as a mark on the note that is being changed. It is asked for whenever the drawing has changed. */
@@ -94,6 +99,53 @@ function drawCues(host: HTMLElement, current: Element[][], wrong: Element[][]): 
   }
 }
 
+/** How far from its edges a note may come before the box is scrolled, in pixels. */
+const MARGIN = 48;
+
+/** Brings a note into the middle of its box where it has come too near to an edge, or gone out of it. */
+function keepInView(box: HTMLElement, mark: Element): void {
+  const seen = box.getBoundingClientRect();
+  const at = mark.getBoundingClientRect();
+  const margin = Math.min(MARGIN, seen.height / 4);
+  if (at.top < seen.top + margin || at.bottom > seen.bottom - margin)
+    box.scrollTop += at.top + at.height / 2 - (seen.top + seen.height / 2);
+}
+
+/** Lights up what sounds of a piece, in all voices, note by note. It touches the drawing itself, so that nothing is laid out anew. */
+function Sounding(props: {
+  charOf: (mark: Mark) => number | null | undefined;
+  drawing: RefObject<Drawing | null>;
+  /** The box that is scrolled to keep them in view. */
+  box: HTMLElement | null;
+  /** Counts the drawings. */
+  drawn: number;
+}) {
+  const { drawing, charOf, box, drawn } = props;
+  useLights();
+  useEffect(() => {
+    let on = new Set<Element>();
+    const end = effect(() => {
+      const next = new Set<Element>();
+      for (const light of allLights())
+        for (const { mark } of light.value) {
+          const char = mark === undefined ? null : charOf(mark);
+          if (char !== null && char !== undefined)
+            for (const node of drawing.current?.at(char) ?? []) next.add(node);
+        }
+      for (const node of on) if (!next.has(node)) node.classList.remove('n-lit');
+      for (const node of next) if (!on.has(node)) node.classList.add('n-lit');
+      on = next;
+      const [first] = next;
+      if (box && first) keepInView(box, first);
+    });
+    return () => {
+      end();
+      for (const node of on) node.classList.remove('n-lit');
+    };
+  }, [charOf, box, drawn]);
+  return null;
+}
+
 /** Width of staff, in the library's own units, that fills a box and reads comfortably at a given scale and size. */
 function staffWidthFor(boxWidth: number, scale: number, size: number): number {
   const fits = Math.round(boxWidth / (scale * size)) - 30;
@@ -112,9 +164,10 @@ export function Notation(props: NotationProps) {
   const size = props.size ?? prefs.value.notationSize / 100;
   // The width of the space available, in steps, so that a phone gets fewer bars per line instead of smaller notes.
   const [width, setWidth] = useState(0);
-  /** Counts the drawings, so that what lies over one is laid anew with it. */
-  const [, setDrawn] = useState(0);
+  /** Counts the drawings, so that what lies over one, or lights up in it, is laid anew with it. */
+  const [drawn, setDrawn] = useState(0);
   const isCovered = props.over !== undefined;
+  const isLit = props.lit !== undefined && isOn(props.lit.piece);
 
   useEffect(() => {
     const box = frame.current;
@@ -146,7 +199,7 @@ export function Notation(props: NotationProps) {
     // A bar with very many notes is drawn smaller to fit, but not too small to read: then the page is moved sideways.
     const { excess } = drawing.current;
     sheet.current!.style.minWidth = excess > SMALLEST ? `${(100 * excess) / SMALLEST}%` : '';
-    if (isCovered) setDrawn((n) => n + 1);
+    if (isCovered || props.lit) setDrawn((n) => n + 1);
   }, [props.abc, props.transpose, props.single, props.scale, size, width, isCovered]);
 
   useEffect(() => {
@@ -170,14 +223,7 @@ export function Notation(props: NotationProps) {
     drawCues(el, current, wrong);
     const box = frame.current;
     const mark = props.follow && box ? el.querySelector('.n-current') : null;
-    if (box && mark) {
-      const seen = box.getBoundingClientRect();
-      const at = mark.getBoundingClientRect();
-      const margin = Math.min(48, seen.height / 4);
-      if (at.top < seen.top + margin || at.bottom > seen.bottom - margin) {
-        box.scrollTop += at.top + at.height / 2 - (seen.top + seen.height / 2);
-      }
-    }
+    if (box && mark) keepInView(box, mark);
   });
 
   // The drawing library restyles the element it draws into, so it gets a plain inner element of its own.
@@ -193,6 +239,14 @@ export function Notation(props: NotationProps) {
         <div ref={host} />
         {isCovered && drawing.current && props.over!(drawing.current)}
       </div>
+      {isLit && (
+        <Sounding
+          charOf={props.lit!.charOf}
+          drawing={drawing}
+          box={props.follow ? frame.current : null}
+          drawn={drawn}
+        />
+      )}
     </div>
   );
 }

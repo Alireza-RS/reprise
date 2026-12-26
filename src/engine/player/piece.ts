@@ -1,0 +1,210 @@
+// A piece that can be played whole, whatever it is made of: written notes that
+// instruments play, or recordings that run side by side. The bar at the bottom
+// of the page, the switches in it and the pictures that light up know nothing
+// but this.
+
+import type { Place } from '../score/edit';
+
+/** Where something stands on the page: by its place in the text of a song, or on a sheet. */
+export type Mark = number | Place;
+
+/** One thing that a part does: when, for how long, and how high. */
+export interface Spot {
+  /** Seconds from the beginning of the piece. */
+  at: number;
+  dur: number;
+  /** A key of the piano. For drums, which of the drums that play it is, counted from the lowest. */
+  high: number;
+  mark?: Mark;
+}
+
+/** A syllable, for as long as it is sung or said. */
+export interface SungSpot extends Spot {
+  word: string;
+  /** The word goes on in the next one. */
+  joined?: boolean;
+  /** Said with weight, and which other syllables it rhymes with. */
+  isStressed?: boolean;
+  rhyme?: string;
+}
+
+export interface PiecePart {
+  /** What it is kept under when it is switched off: the number of a voice, "chords", "drums", or its name in a recording. */
+  id: string;
+  name: string;
+  /** In order of time. */
+  spots: readonly Spot[];
+  /** For a recording of which no notes are known: how loud it is, `every` so many seconds, from 0 to 1. */
+  shape?: { every: number; loud: readonly number[] };
+  /** It is seen and not heard, such as words that nobody says: there is nothing to switch. */
+  isUnheard?: boolean;
+}
+
+export interface PieceBar {
+  /** Seconds from the beginning of the piece. */
+  at: number;
+  /** The number printed at it. A bar that is played twice has it twice. */
+  number: number;
+  beats: number;
+}
+
+export interface Running {
+  stop: () => void;
+  /** How far it has come, in seconds from the beginning of the piece. */
+  at: () => number;
+  /** Lets a part be heard, or not, while all of it goes on. */
+  turn: (part: string, isOn: boolean) => void;
+}
+
+export interface Piece {
+  /** By this a page knows its own piece again. */
+  name: string;
+  title: string;
+  parts: readonly PiecePart[];
+  bars: readonly PieceBar[];
+  /** How long it takes. */
+  seconds: number;
+  words?: readonly SungSpot[];
+  /** It goes round and round until somebody stops it. */
+  isRound?: boolean;
+  /** The page it belongs to. */
+  home?: string;
+  /** The parts that are silent when it begins, and who is to be told when that changes. */
+  silent?: () => readonly string[];
+  onSwitch?: (silent: readonly string[]) => void;
+  /** Begins to play so many seconds in. */
+  begin: (
+    from: number,
+    how: {
+      silent: ReadonlySet<string>;
+      onEnd: () => void;
+      /** Its sound could not be had. */
+      onFail: () => void;
+    },
+  ) => Running;
+}
+
+/** What is lit when nothing sounds. */
+const NONE: readonly never[] = [];
+
+/**
+ * Says which spots sound at a moment. It is asked again and again, each time a
+ * little later, and then has hardly anything to look at. Where nothing has
+ * changed it gives back the very same list.
+ */
+export function alight<T extends Spot>(spots: readonly T[]): (at: number) => readonly T[] {
+  let next = 0;
+  let last = -Infinity;
+  let on: readonly T[] = NONE;
+  return (at) => {
+    if (at < last) [next, on] = [0, NONE];
+    last = at;
+    const isOver = ({ at: from, dur }: T) => from + dur <= at;
+    const begun: T[] = [];
+    for (; next < spots.length && spots[next]!.at <= at; next += 1)
+      if (!isOver(spots[next]!)) begun.push(spots[next]!);
+    if (begun.length > 0 || on.some(isOver)) {
+      const all = [...on.filter((one) => !isOver(one)), ...begun];
+      on = all.length > 0 ? all : NONE;
+    }
+    return on;
+  };
+}
+
+/** Which bar a moment falls into, by its place among them. Before the first it is the first. */
+export function barAt(bars: readonly Pick<PieceBar, 'at'>[], at: number): number {
+  let [low, high] = [0, bars.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (bars[middle]!.at <= at + 1e-6) low = middle + 1;
+    else high = middle;
+  }
+  return Math.max(0, low - 1);
+}
+
+/** Where a bar with this number is played for the first time, in seconds. */
+export const timeOfBar = (bars: readonly PieceBar[], number: number): number =>
+  bars.find((bar) => bar.number === number)?.at ?? 0;
+
+/** A stretch of a piece that is looked at: whole bars, and the seconds they lie between. */
+export interface Stretch {
+  bars: readonly PieceBar[];
+  from: number;
+  to: number;
+}
+
+/** The bars that are seen together, so many at a time, when the piece is at some moment. They are turned like pages. */
+export function stretchAt(
+  { bars, seconds }: Pick<Piece, 'bars' | 'seconds'>,
+  at: number,
+  count: number,
+): Stretch {
+  const first = Math.floor(barAt(bars, at) / count) * count;
+  const shown = bars.slice(first, first + count);
+  const from = shown[0]?.at ?? 0;
+  const behind = bars[first + count];
+  if (behind) return { bars: shown, from, to: behind.at };
+  // The last page may be shorter. It is drawn as wide as the others, so that nothing jumps.
+  const each = bars.length > 1 ? (bars.at(-1)!.at - bars[0]!.at) / (bars.length - 1) : seconds;
+  return { bars: shown, from, to: Math.max(shown.at(-1)!.at + each, from + count * each) };
+}
+
+/** How high a part goes and how low. */
+export function reachOfSpots(spots: readonly Spot[]): { low: number; high: number } {
+  let [low, high] = [Infinity, -Infinity];
+  for (const spot of spots) {
+    low = Math.min(low, spot.high);
+    high = Math.max(high, spot.high);
+  }
+  return low > high ? { low: 0, high: 0 } : { low, high };
+}
+
+/** The picture of a part is so wide and so high, in units of its own, whatever room it has. */
+export const WIDE = 1000;
+export const HIGH = 100;
+/** The narrowest and the flattest that a note is drawn. */
+const NARROWEST = 9;
+const FLATTEST = 14;
+const THICKEST = 34;
+
+/**
+ * Some notes as shapes to be drawn: a block for each, as long as it sounds, and
+ * the higher the higher up. A hair is left between two that follow each other.
+ */
+export function blocksOf(
+  spots: readonly Spot[],
+  { from, to }: Pick<Stretch, 'from' | 'to'>,
+  { low, high }: { low: number; high: number },
+): string {
+  const each = WIDE / (to - from);
+  const rows = high - low + 1;
+  const thick = Math.min(THICKEST, Math.max(FLATTEST, HIGH / rows));
+  let path = '';
+  for (const { at, dur, high: key } of spots) {
+    const x = (at - from) * each;
+    const end = (at + dur - from) * each;
+    if (end <= 0 || x >= WIDE) continue;
+    const [left, right] = [Math.max(0, x), Math.min(WIDE, Math.max(x + NARROWEST, end - 2))];
+    const y = rows === 1 ? (HIGH - thick) / 2 : (HIGH - thick) * (1 - (key - low) / (rows - 1));
+    path += `M${left.toFixed(1)} ${y.toFixed(1)}h${(right - left).toFixed(1)}v${thick.toFixed(1)}H${left.toFixed(1)}z`;
+  }
+  return path;
+}
+
+/** How loud a recording is along a stretch, as a shape about its middle line. */
+export function hillsOf(
+  { every, loud }: { every: number; loud: readonly number[] },
+  { from, to }: Pick<Stretch, 'from' | 'to'>,
+): string {
+  const first = Math.max(0, Math.floor(from / every));
+  const last = Math.min(loud.length - 1, Math.ceil(to / every));
+  if (last <= first) return '';
+  const x = (step: number) => (((step * every - from) / (to - from)) * WIDE).toFixed(1);
+  const steps = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  const tall = (step: number) => Math.max(1, (loud[step]! * HIGH) / 2);
+  const above = steps.map((step) => `${x(step)} ${(HIGH / 2 - tall(step)).toFixed(1)}`);
+  const below = steps
+    .toReversed()
+    .map((step) => `${x(step)} ${(HIGH / 2 + tall(step)).toFixed(1)}`);
+  return `M${[...above, ...below].join('L')}z`;
+}

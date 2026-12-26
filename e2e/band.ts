@@ -13,7 +13,7 @@ import {
   type BarSpan,
   type Chart,
 } from '../src/engine/charts/chart';
-import { readKit } from '../src/engine/flow/kit';
+import { readKit } from '../src/engine/charts/kit';
 import type { Chord } from '../src/engine/music/chords';
 import type { Sounded } from './ear';
 
@@ -53,7 +53,7 @@ const kit = readKit(new Uint8Array(from('drums/sounds.bin')));
 /** What the band plays with, each with its length and how strong it is on the whole: by both it is told. */
 const PLAYED = (['kick', 'snare', 'hat', 'open', 'bass', 'rhodes3', 'rhodes4'] as const).map(
   (name) => {
-    const { samples } = kit[name];
+    const { samples } = kit.get(name)!;
     const level = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
     return { name, samples: samples.length, level };
   },

@@ -103,6 +103,8 @@ export interface ScoreBar {
 
 export interface ScoreVoice {
   index: number;
+  /** The staff it is printed on, counted from the top. */
+  staff: number;
   clef: Clef;
   /** Semitones the clef shifts the sound: -12 for the guitar's treble-8 clef. */
   octaveShift: number;
@@ -218,6 +220,7 @@ interface AbcLine {
 
 interface VoiceState {
   index: number;
+  staff: number;
   clef: Clef;
   octaveShift: number;
   tick: number;
@@ -399,6 +402,7 @@ export function parseScore(abc: string): Score {
         if (!state) {
           state = {
             index: states.size,
+            staff: staffIndex,
             clef: clefInfo.clef,
             octaveShift: clefInfo.octaveShift,
             tick: 0,
@@ -629,6 +633,7 @@ export function parseScore(abc: string): Score {
     for (const rest of state.rests) rest.bar = numberOf(state.barOrdinals.get(rest) ?? 0);
     return {
       index: state.index,
+      staff: state.staff,
       clef: state.clef,
       octaveShift: state.octaveShift,
       notes: state.notes,
@@ -814,22 +819,8 @@ export function barIndexAt(score: Score, tick: number): number {
   return lo;
 }
 
-/** Length of the whole performance in ticks, repeats included. */
-export function performanceTicks(score: Score): number {
-  return score.playOrder.reduce((sum, i) => sum + score.bars[i]!.lengthTicks, 0);
-}
-
-export function ticksToBeats(score: Score, ticks: number): number {
-  return ticks / score.beatTicks;
-}
-
 export function ticksToSeconds(score: Score, ticks: number, bpm = score.tempoBpm): number {
   return (ticks / score.beatTicks) * (60 / bpm);
-}
-
-/** Notes of the melody that start inside the written bars `fromBar..toBar` (inclusive). */
-export function melodyInBars(score: Score, fromBar: number, toBar: number): ScoreNote[] {
-  return score.melody.filter((n) => n.bar >= fromBar && n.bar <= toBar);
 }
 
 /** The chord symbol in force at a written tick, if any. */

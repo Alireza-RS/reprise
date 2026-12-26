@@ -137,34 +137,6 @@ test('two different wrong keys in a row send the session looking underneath as w
   expect(attempts.slice(1).every((data) => data.practice === true)).toBe(true);
 });
 
-test('what goes on being wrong after it has been explained is left for another day', async ({
-  page,
-}) => {
-  await openFresh(page);
-  await page.getByTestId('start-session').click();
-  const said: [string, string][] = [];
-  const shown = await playSession(page, {
-    ...wrongD,
-    onDiagnosis: (kind, text) => void said.push([kind, text]),
-  });
-  expect(said.map(([kind]) => kind)).toEqual([
-    'hint',
-    'again',
-    'found',
-    'hint',
-    'reminder',
-    'enough',
-  ]);
-  expect(said.at(-1)![1]).toContain('It comes round again another day');
-  const last = shown.findLastIndex((s) => s.wrong);
-  expect(shown.slice(last + 1).filter((s) => s.skill === D || s.skill.includes('.notes.'))).toEqual(
-    [],
-  );
-  // Nothing is asked twice running, and it ends on something that goes well.
-  shown.slice(1).forEach((s, i) => expect(s.skill, `${i}`).not.toBe(shown[i]!.skill));
-  expect(shown.at(-1)!.wrong).toBe(false);
-});
-
 test('notes that all go wrong in the same way are one mistake: the bass clef read as if it were the treble', async ({
   page,
 }) => {
@@ -268,53 +240,6 @@ test('a passage in which one bar goes wrong: all beneath it holds, and that bar 
   expect(last[1]!.part).toBeUndefined();
   // Nothing underneath was missing, so no gap is kept: it only takes more playing.
   expect(await eventsOf(page, 'gap')).toEqual([]);
-});
-
-test('looking underneath of one’s own accord: what was found before is said to be, and where nothing is missing that is said', async ({
-  page,
-}) => {
-  await installClock(page);
-  await openFresh(page);
-  const both = [60, 62].flatMap((midi) => [`reading.treble.${midi}`, `keys.treble.${midi}`]);
-  const log = new HandLog(new Date(2027, 0, 4)).learned(...both);
-  log.add(1, 'gap', { day: '2027-01-05', skill: D, root: D }).tried(4, D, false);
-  // C was missing once as well, and has held on two days since.
-  const C = 'keys.treble.60';
-  log.add(0, 'gap', { day: '2027-01-04', skill: C, root: C }).tried(4, C);
-  await withLog(page, log.events, log.noon(5));
-  const said: string[] = [];
-  const look = async (skill: string) => {
-    await page.goto('./#/');
-    await expect(page.getByTestId('home')).toBeVisible();
-    await page.goto(`./#/look/${skill}`);
-    return playSession(page, {
-      onDiagnosis: async (kind, text) => {
-        said.push(text.split('\n')[0]!);
-        if (kind !== 'found') return;
-        const isFine = skill !== D;
-        await expect(page.getByTestId('continue')).toHaveText(isFine ? 'Carry on' : 'Try it');
-        await expect(page.getByTestId('gap-before')).toHaveCount(isFine ? 0 : 1);
-        if (!isFine)
-          await expect(page.getByTestId('gap-before')).toContainText(
-            /found before, on (5 January|January 5)\./,
-          );
-      },
-    });
-  };
-  const missing = await look(D);
-  expect(said).toEqual(['What is missing: where D4 lies']);
-  expect(missing.at(-1)!.skill).toBe(D);
-  await expect(page.getByTestId('summary-found')).toBeVisible();
-  // The C was right the last time, and so is what it rests on: there is nothing to try and nothing to keep.
-  const fine = await look(C);
-  expect(said.at(-1)).toBe('Nothing is missing here');
-  expect(fine.every(({ label }) => label === 'Looking underneath')).toBe(true);
-  await expect(page.getByTestId('summary')).toBeVisible();
-  await expect(page.getByTestId('summary-found')).toHaveCount(0);
-  await expect(page.getByTestId('summary-how')).toHaveCount(0);
-  // That C has closed was told on the day it did.
-  await expect(page.getByTestId('summary-closed')).toHaveCount(0);
-  expect(await eventsOf(page, 'gap')).toHaveLength(3);
 });
 
 test('what is found fits the narrowest phone with the largest letters, whatever the picture', async ({

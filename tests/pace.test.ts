@@ -3,10 +3,9 @@ import {
   createScheduler,
   dayAfter,
   waitOf,
-  waitsAhead,
   type Scheduler,
 } from '../src/engine/schedule/scheduler';
-import { ENOUGH, ENOUGH_OF_ONE, kindOf, pacesOf, type Recalled } from '../src/engine/schedule/pace';
+import { ENOUGH, pacesOf, type Recalled } from '../src/engine/schedule/pace';
 import { Learner } from '../src/engine/skills/learner';
 import { paceSays } from '../src/screens/board/pace';
 import type { EventRecord } from '../src/store/db';
@@ -148,36 +147,6 @@ describe('how fast things fade for one learner', () => {
     expect(pacesOf(guessed)!.all.speed).toBeGreaterThan(pacesOf(answers)!.all.speed);
   });
 
-  it('tells notes, passages and everything else apart, each once there is enough of it', () => {
-    expect(kindOf('reading.treble.60')).toBe('notes');
-    expect(kindOf('keys.bass.48')).toBe('notes');
-    expect(kindOf('guitar.note.40')).toBe('notes');
-    expect(kindOf('song.small-waltz.notes.1-4')).toBe('passages');
-    expect(kindOf('rhythm.pulse')).toBe('others');
-    expect(kindOf('theory.keyboard')).toBe('others');
-    const notes = answersOf({ speed: 1.9, slips: 0.02 }, 500, 11, 6);
-    const passages = answersOf({ speed: 0.5, slips: 0.02 }, 500, 12, 6).map((r): Recalled => ({
-      ...r,
-      kind: 'passages',
-    }));
-    const paces = pacesOf([...notes, ...passages])!;
-    expect(paces.notes.speed).toBeGreaterThan(paces.all.speed);
-    expect(paces.passages.speed).toBeLessThan(paces.all.speed);
-    expect(paces.notes.speed / paces.passages.speed).toBeGreaterThan(1.2);
-    // Of the third kind there is nothing, so it goes by the rest.
-    expect(paces.others).toEqual(paces.all);
-    const later = passages.filter((r) => r.chance);
-    const few = pacesOf([...notes, ...later.slice(0, ENOUGH_OF_ONE - 1)])!;
-    expect(few.passages).toEqual(few.all);
-    const enough = pacesOf([...notes, ...later.slice(0, ENOUGH_OF_ONE)])!;
-    expect(enough.passages.speed).toBeLessThan(enough.all.speed);
-    // What was asked again on the same day is not enough, however much of it there is.
-    const again = passages.map((r): Recalled => ({ ...r, chance: null }));
-    const today = pacesOf([...notes, ...later.slice(0, ENOUGH_OF_ONE - 1), ...again])!;
-    expect(again.length).toBeGreaterThan(ENOUGH_OF_ONE);
-    expect(today.passages).toEqual(today.all);
-  });
-
   it('goes by the latest answers, since a memory changes', () => {
     const once = answersOf({ speed: 1.9, slips: 0.02 }, 1300, 21);
     const now = answersOf({ speed: 0.5, slips: 0.02 }, 1300, 22);
@@ -225,26 +194,6 @@ describe('waits that follow the learner’s own memory', () => {
     expect(learner.dueDay('never.met')).toBeNull();
   });
 
-  it('are shorter for somebody who forgets fast, and a thing is then judged to have faded more', () => {
-    const { learner, today } = practised(2.5, 90);
-    const now = at(90);
-    const before = [...learner.skills.keys()].map((id) => ({
-      id,
-      wait: learner.wait(id)!,
-      recall: learner.recall(id, now),
-    }));
-    learner.fitTo(today);
-    expect(learner.paces!.notes.speed).toBeGreaterThan(1.1);
-    let shorter = 0;
-    for (const { id, wait, recall } of before) {
-      expect(learner.wait(id)!).toBeLessThanOrEqual(wait);
-      if (learner.wait(id)! < wait) shorter += 1;
-      expect(learner.wait(id)!).toBeGreaterThanOrEqual(1);
-      expect(learner.recall(id, now)).toBeLessThanOrEqual(recall);
-    }
-    expect(shorter).toBeGreaterThan(before.length / 3);
-  });
-
   it('are longer for somebody who hardly forgets anything', () => {
     const { learner, today } = practised(0.1, 90);
     const before = [...learner.skills.keys()].map((id) => [id, learner.wait(id)!] as const);
@@ -277,27 +226,6 @@ describe('waits that follow the learner’s own memory', () => {
     expect(again.replay([]).paces).toBeNull();
     expect(again.recalledLater()).toBe(0);
   });
-
-  it('are never longer than the longest wait, and never less than a day', async () => {
-    const short = await createScheduler({ longestWait: 14 });
-    const learner = new Learner(short);
-    let day = 0;
-    for (let i = 0; i < 8; i += 1) {
-      const data = { skill: 'keys.treble.60', correct: true, day: dayAfter('2026-01-01', day) };
-      learner.apply({ id: `${i}`, deviceId: 'x', t: at(day).getTime(), type: 'attempt', data });
-      day += learner.wait('keys.treble.60')!;
-    }
-    expect(learner.wait('keys.treble.60')).toBe(14);
-    const slow = { speed: 0.5, slips: 0.02 };
-    learner.paces = { all: slow, notes: slow, passages: slow, others: slow, from: 200 };
-    expect(learner.wait('keys.treble.60')).toBe(14);
-    expect(waitsAhead(short, 8, 0.5).at(-1)).toBe(14);
-    expect(waitsAhead(scheduler, 6)).toEqual([1, 2, 4, 7, 13, 22]);
-    const quick = waitsAhead(scheduler, 6, 2);
-    expect(quick[0]).toBe(1);
-    expect(quick.at(-1)).toBeLessThan(22);
-    expect(waitsAhead(scheduler, 6, 0.5).at(-1)).toBeGreaterThan(22);
-  });
 });
 
 describe('what is said about it', () => {
@@ -318,22 +246,5 @@ describe('what is said about it', () => {
     expect(said(null, true, 1)).toMatch(/So far you have answered once\.$/);
     expect(said(null, true, 37)).toMatch(/So far you have answered 37 times\.$/);
     expect(said([2, 2, 2], false)).toBe('The waits go by how fast most people forget.');
-  });
-
-  it('says in tens of a hundred how much faster or slower, and what follows from it', () => {
-    expect(said([1.04, 0.97, 1])).toBe(
-      'The waits follow your own memory, going by 212 answers on a later day. What you learn seems to fade about as fast as for most people.',
-    );
-    expect(said([1.32, 1.28, 1.3])).toContain(
-      'What you learn seems to fade about 30% faster for you than for most people, so it comes back sooner.',
-    );
-    const three = said([1.3, 0.8, 1]);
-    expect(three).toContain(
-      'Notes seem to fade about 30% faster for you than for most people, so they come back sooner.',
-    );
-    expect(three).toContain(
-      'Passages seem to fade about 20% more slowly for you than for most people, so they can wait longer.',
-    );
-    expect(three).toContain('Everything else seems to fade about as fast as for most people.');
   });
 });

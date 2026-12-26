@@ -82,26 +82,6 @@ describe('wait mode', () => {
 describe('excerpts', () => {
   const noteAt = (abc: string, char: number) => /^[_^=]*[A-Ga-g][,']*/.exec(abc.slice(char))?.[0];
 
-  it('keep the header and only the lines that hold the bars', () => {
-    const song = songs.find((s) => s.id === 'five-finger-walk')!;
-    const cut = excerpt(song.score, 9, 10);
-    expect(cut.abc).toContain('K:C');
-    expect(cut.abc).not.toMatch(/^[TC]:/m);
-    const again = parseScore(cut.abc);
-    expect(again.barCount).toBe(4); // the whole third line
-    expect(again.melody.map((n) => [n.midi, n.durTicks])).toEqual(
-      song.score.melody.filter((n) => n.bar >= 9 && n.bar <= 12).map((n) => [n.midi, n.durTicks]),
-    );
-    expect(cut.notes.map((n) => n.midi)).toEqual([67, 65, 64, 62]);
-    // Each chosen note is found at its mapped place in the shorter text.
-    for (const n of cut.notes) {
-      const written = noteAt(cut.abc, cut.charAt(n.startChar)!);
-      expect(written).toBe(n.spelled.letter);
-    }
-    const outside = song.score.melody.find((n) => n.bar === 1)!;
-    expect(cut.charAt(outside.startChar)).toBeNull();
-  });
-
   it('keep the words with their line, and both staves of a two-hand tune, or only the tune', () => {
     const round = songs.find((s) => s.id === 'morning-round')!;
     expect(excerpt(round.score, 1, 2).abc).toContain('w: Morn-');

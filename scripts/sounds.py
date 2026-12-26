@@ -1,11 +1,10 @@
-# Makes borrowed/drums/sounds.bin: the recordings the rap beats are played with.
+# Makes borrowed/drums/sounds.bin: the recordings that the small band under the hits plays with.
 #
 #   python scripts/sounds.py <folder> borrowed/drums/sounds.bin
 #
 # <folder> holds clones of these repositories, each under its owner's name:
-#   tidalcycles/sounds-tr808-fischer      gradigang-solutions/kringel-samples
-#   sfzinstruments/virtuosity_drums       sfzinstruments/dsmolken.double-bass
-#   sfzinstruments/jlearman.jRhodes3c
+#   gradigang-solutions/kringel-samples   sfzinstruments/virtuosity_drums
+#   sfzinstruments/dsmolken.double-bass   sfzinstruments/jlearman.jRhodes3c
 # It needs numpy, scipy and soundfile. The app itself needs none of this: the
 # file it makes is kept in the repository.
 
@@ -22,7 +21,6 @@ from scipy.signal import butter, resample_poly, sosfilt
 HERE, DEST = sys.argv[1:3]
 KRINGEL = f"{HERE}/gradigang-solutions/kringel-samples/"
 KIT = f"{HERE}/sfzinstruments/virtuosity_drums/Samples/"
-TR808 = f"{HERE}/tidalcycles/sounds-tr808-fischer/"
 RHODES = f"{HERE}/sfzinstruments/jlearman.jRhodes3c/jRhodes3c-looped-flac-sfz/"
 BASS = f"{HERE}/sfzinstruments/dsmolken.double-bass/pizz/"
 
@@ -115,35 +113,10 @@ snare = pressed(
     1.8,
 )
 keep("snare", snare + 0.7 * above(snare, 3500), 32000, 8)
-keep(
-    "ghost",
-    cut(
-        together(
-            (above(read(KIT + "snaremic/snare/snaremic_snare_center_vl6.flac"), 150), 1),
-            (above(read(KIT + "lofi/snare/lofi_snare_center_vl6.flac"), 300), 0.5),
-        ),
-        0.16,
-    ),
-    24000,
-    8,
-)
-for name, turn in (("hat", "rr1"), ("hat2", "rr2")):
-    near = full(above(read(KIT + f"oh/hh/oh_hh_closed_vl3_{turn}.flac"), 500))
-    old = full(above(read(KIT + f"lofi/hh/lofi_hh_closed_vl3_{turn}.flac"), 500))
-    keep(name, cut(together((near, 1), (old, 0.35)), 0.12), 40000, 8)
+near = full(above(read(KIT + "oh/hh/oh_hh_closed_vl3_rr1.flac"), 500))
+old = full(above(read(KIT + "lofi/hh/lofi_hh_closed_vl3_rr1.flac"), 500))
+keep("hat", cut(together((near, 1), (old, 0.35)), 0.12), 40000, 8)
 keep("open", cut(above(read(KIT + "oh/hh/oh_hh_half_vl3_rr1.flac"), 400), 0.5, 0.12), 36000, 8)
-keep("clap", cut(above(read(KRINGEL + "KringelPercussion/clap.wav"), 300), 0.22), 32000, 8)
-shake = read(KIT + "perc/close/tambourine/Tamb1_Shake_rr1_Close.wav", 0.06)
-keep("tambourine", cut(above(shake, 1500), 0.2), 36000, 8)
-# --- the TR-808
-
-keep("kick808", cut(read(TR808 + "bd8/BD2575.WAV", 0.01), 1.3, 0.2), 8000, 16)
-keep("snare808", cut(read(TR808 + "sd8/SD5075.WAV"), 0.16), 40000, 8)
-keep("clap808", cut(read(TR808 + "cp8/CP.WAV"), 0.3), 32000, 8)
-keep("hat808", cut(read(TR808 + "ch8/CH.WAV"), 0.08, 0.01), 44000, 8)
-keep("open808", cut(read(TR808 + "oh8/OH25.WAV"), 0.22, 0.03), 40000, 8)
-keep("bell808", cut(read(TR808 + "cb8/CB.WAV"), 0.3), 22000, 8)
-keep("rim808", cut(read(TR808 + "rs8/RS.WAV"), 0.05), 40000, 8)
 
 # --- what plays the notes
 

@@ -84,7 +84,6 @@ export const USUAL_SHAPE: Readonly<SessionShape> = {
   lessonSeconds: PART_SECONDS,
 };
 
-export const DEFAULT_MINUTES = 5;
 export const MAX_MINUTES = 15;
 
 /**

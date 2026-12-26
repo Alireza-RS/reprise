@@ -427,6 +427,7 @@ const MOST_GAIN = 20;
 
 /** Plays a recording, a quiet one raised to an ordinary loudness. `onEnd` is called when it has run out, not when it is stopped. */
 export async function playRecording(recording: Blob, onEnd: () => void): Promise<Playing> {
+  makeWay();
   const ctx = await audioReady();
   const buffer = await ctx.decodeAudioData(await recording.arrayBuffer());
   let peak = 0;
@@ -501,8 +502,11 @@ export function feedbackSound(right: boolean): void {
 
 export interface Sequence {
   stop(): void;
-  /** Audio-clock time at which the sequence ends. */
+  /** Audio-clock time of its beginning, and at which it ends. */
+  start: number;
   end: number;
+  /** Lets everything that belongs to one lane be heard, or not, while all of it goes on. */
+  turn(lane: number, isOn: boolean): void;
 }
 
 export interface SequenceEvent {
@@ -517,6 +521,8 @@ export interface SequenceEvent {
   click?: 'first' | 'other';
   /** Something else than a tone: it is told when to begin, on the audio clock, and where its sound goes. */
   play?: (when: number, into: AudioNode) => void;
+  /** Which lane it belongs to, where some of what plays can be switched off while the rest goes on. */
+  lane?: number;
 }
 
 /**
@@ -532,6 +538,21 @@ const LOOK_EVERY_MS = 300;
 /** A note that is this late, because the page stood still, is left out: it would sound together with the ones after it. */
 const TOO_LATE = 0.25;
 
+/** Whoever plays whole pieces makes way when something else is to be heard: a second sound on top of it would spoil both. */
+let makeWay: () => void = () => undefined;
+export const onOtherSound = (how: () => void): void => void (makeWay = how);
+
+/** How fast something is switched on or off, in seconds: at once for an ear, and slowly enough not to crack. */
+const SWITCHED_IN = 0.012;
+
+/** Opens or closes a way that sound goes through. */
+export function turnWay(way: GainNode, isOn: boolean): void {
+  const t = audio().currentTime;
+  way.gain.cancelScheduledValues(t);
+  way.gain.setValueAtTime(way.gain.value, t);
+  way.gain.linearRampToValueAtTime(isOn ? 1 : 0, t + SWITCHED_IN);
+}
+
 /**
  * Plays a list of timed notes, however long. Times are in seconds from `startIn`
  * seconds ahead, or from the exact audio-clock time `startAt` when the notes must
@@ -545,8 +566,13 @@ export function playSequence(
     startAt?: number;
     onNote?: (index: number) => void;
     onEnd?: () => void;
+    /** A whole piece, which has the page's bar to itself. Anything else makes such a piece pause. */
+    isPiece?: boolean;
+    /** The lanes that are not heard at first. */
+    without?: ReadonlySet<number>;
   } = {},
 ): Sequence {
+  if (!options.isPiece) makeWay();
   const ctx = audio();
   const start = options.startAt ?? ctx.currentTime + (options.startIn ?? 0.08);
   const timers = new Set<number>();
@@ -564,6 +590,20 @@ export function playSequence(
   // tap, which is closed when the tune is stopped, and nothing else that sounds is touched by it.
   const tap = ctx.createGain();
   tap.connect(options.target ?? output());
+  /** The ways of the lanes into that tap, and which of them are closed. */
+  const lanes = new Map<number, GainNode>();
+  const closed = new Set(options.without);
+  const wayOf = (lane: number | undefined): GainNode => {
+    if (lane === undefined) return tap;
+    let way = lanes.get(lane);
+    if (!way) {
+      way = ctx.createGain();
+      way.gain.value = closed.has(lane) ? 0 : 1;
+      way.connect(tap);
+      lanes.set(lane, way);
+    }
+    return way;
+  };
   const end = events.reduce((last, e) => Math.max(last, start + e.at + e.dur), start);
   const inOrder = events.map((_, index) => index).sort((a, b) => events[a]!.at - events[b]!.at);
   const startOf = (place: number) => start + events[inOrder[place]!]!.at;
@@ -571,15 +611,19 @@ export function playSequence(
   let next = 0;
   let begun = 0;
 
+  /** What was left out, because its lane was closed when its turn came: nothing is made that nobody hears. */
+  let leftOut: number[] = [];
+
   const sound = (index: number) => {
     const e = events[index]!;
+    if (e.lane !== undefined && closed.has(e.lane)) return void leftOut.push(index);
     const when = start + e.at;
-    if (options.onNote) later(() => options.onNote!(index), when - ctx.currentTime);
     if (when < ctx.currentTime - TOO_LATE) return;
     const midis = typeof e.midi === 'number' ? [e.midi] : e.midi;
-    const how = { ...options, ...e.how, when, dur: e.dur, target: tap };
-    if (e.click) click(when, e.click === 'first', 0.35, tap);
-    e.play?.(when, tap);
+    const into = wayOf(e.lane);
+    const how = { ...options, ...e.how, when, dur: e.dur, target: into };
+    if (e.click) click(when, e.click === 'first', 0.35, into);
+    e.play?.(when, into);
     if (e.how?.harmonics)
       for (const midi of midis) playHarmonics(midiToHz(midi), e.how.harmonics, how);
     else if (midis.length > 1) playChord(midis, how);
@@ -589,7 +633,9 @@ export function playSequence(
     while (begun < next && startOf(begun) <= ctx.currentTime) begun += 1;
     while (next < inOrder.length) {
       if (next - begun >= WAITING && startOf(next) > ctx.currentTime + LOOK_AHEAD) return;
-      sound(inOrder[next]!);
+      const index = inOrder[next]!;
+      if (options.onNote) later(() => options.onNote!(index), startOf(next) - ctx.currentTime);
+      sound(index);
       next += 1;
     }
     window.clearInterval(interval);
@@ -599,7 +645,17 @@ export function playSequence(
   pump();
   let stopped = false;
   return {
+    start,
     end,
+    turn(lane, isOn) {
+      turnWay(wayOf(lane), isOn);
+      if (!isOn) return void closed.add(lane);
+      // Whoever comes back comes in with the next note.
+      closed.delete(lane);
+      const its = leftOut.filter((index) => events[index]!.lane === lane);
+      leftOut = leftOut.filter((index) => events[index]!.lane !== lane);
+      for (const index of its) if (start + events[index]!.at > ctx.currentTime) sound(index);
+    },
     stop() {
       if (stopped) return;
       stopped = true;
@@ -608,7 +664,7 @@ export function playSequence(
       const t = ctx.currentTime;
       tap.gain.setValueAtTime(1, t);
       tap.gain.linearRampToValueAtTime(0, t + 0.03);
-      endOwnSounds(tap, t + 0.03);
+      for (const way of [tap, ...lanes.values()]) endOwnSounds(way, t + 0.03);
       window.setTimeout(() => tap.disconnect(), 100);
     },
   };

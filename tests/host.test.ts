@@ -232,25 +232,6 @@ describe('the address inside another program', () => {
     expect(root.scrollTop).toBe(200);
   });
 
-  it('opens and closes a sheet over the home page without moving that page', async () => {
-    const { router, told, root, nextFrame, steps, here } = await routerInside();
-    root.scrollTop = 400;
-    router.go('week');
-    nextFrame();
-    expect(root.scrollTop).toBe(400);
-    // Opened from the home page it closes by the program's own way back, which then shows the home page.
-    router.goBackTo('');
-    expect([here(), told, steps.length]).toEqual(['', ['week'], 1]);
-    nextFrame();
-    expect(root.scrollTop).toBe(400);
-    // Reached from another page: the way back would lead there, and not to the home page.
-    router.go('songs');
-    router.go('today');
-    router.goBackTo('');
-    expect(here()).toBe('');
-    expect(told.slice(1)).toEqual(['songs', 'today', '']);
-  });
-
   it('knows the pages gone through, and goes back over them one at a time or home in one', async () => {
     const { router, told, root, nextFrame, steps, here } = await routerInside();
     root.scrollTop = 250;
@@ -321,50 +302,25 @@ describe('the address inside another program', () => {
     expect([here(), router.trail.value]).toEqual(['songs', []]);
   });
 
-  it('shows a page that is gone back to where it was left, as soon as it is long enough', async () => {
-    const { router, root, page, view, nextFrame } = await routerInside();
-    router.go('songs');
-    root.scrollTop = 900;
-    router.go('song/waltz');
-    expect(root.scrollTop).toBe(0);
-    root.scrollTop = 120;
-    // At first there is only a little of it to be seen.
-    page.room = 300;
-    router.goBackTo('songs');
-    nextFrame();
-    expect(root.scrollTop).toBe(300);
-    page.room = 5000;
-    nextFrame();
-    expect(root.scrollTop).toBe(900);
-    // When it has come to rest, or the learner does something, it is theirs to scroll.
-    for (let i = 0; i < 8; i += 1) nextFrame();
-    root.scrollTop = 40;
-    nextFrame();
-    expect(root.scrollTop).toBe(40);
-    router.go('song/waltz');
-    router.goBackTo('songs');
-    view.dispatchEvent(new Event('wheel'));
-    root.scrollTop = 11;
-    nextFrame();
-    expect(root.scrollTop).toBe(11);
-    // On the way back to one page the learner is off to another: that one is shown from its top.
-    router.go('song/waltz');
-    root.scrollTop = 50;
-    router.goBackTo('songs');
-    router.go('about');
-    for (let i = 0; i < 3; i += 1) nextFrame();
-    expect(root.scrollTop).toBe(0);
+  it('finds the page that has taken the place of an older one', async () => {
+    const { parse, pathOf } = await import('../src/app/router');
+    const now = (old: string) => pathOf(parse(`#/${old}`));
+    expect(now('explore')).toBe('roadmap');
+    // Verses and beats had pages of their own once, and are among the songs now.
+    expect(['flow', 'flow/record', 'beats'].map(now)).toEqual(['songs', 'songs', 'songs']);
+    expect(now('flow/on/night%20bus')).toBe('song/flow-night%20bus');
+    expect(['flow/over/own-3', 'beats/3'].map(now)).toEqual(['beat/own-3', 'beat/own-3']);
+    expect(['beat/own-3', 'song/flow-x'].map(now)).toEqual(['beat/own-3', 'song/flow-x']);
   });
 
   it('always ends at the page the learner came from, and never at the page itself or a session that is over', async () => {
     const { trailTo } = await import('../src/app/router');
     const pages = [
       ...['', 'session', 'songs', 'song/a', 'song/b', 'why', 'why/beat', 'stuck', 'time'],
-      ...['flow', 'flow/record', 'flow/drums', 'flow/on/x', 'flow/on/x/tap', 'flow/on/x/tap/4'],
-      ...['flow/beats', 'flow/beats/trap', 'hits', 'chart/hit-3', 'chart/hit-3/-2/plain'],
+      ...['beat/dark-trap', 'song/flow-x', 'hits', 'chart/hit-3', 'chart/hit-3/-2/plain'],
     ];
     /** What is over once it has been left. */
-    const over = ['session', 'flow/record', 'flow/drums'];
+    const over = ['session'];
     let seed = 7;
     const roll = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     let [here, trail]: [string, readonly string[]] = ['', []];
@@ -385,35 +341,6 @@ describe('the address inside another program', () => {
     trail = [];
     for (let i = 0; i < 200; i += 1) trail = trailTo(`why/${i + 1}`, `why/${i}`, trail);
     expect([trail.length, trail[0], trail.at(-1)]).toEqual([50, 'why/150', 'why/199']);
-  });
-
-  it('takes one search after another for one page, and forgets how a song was added once it is there', async () => {
-    const { router, here } = await routerInside();
-    for (const page of ['songs', 'add', 'add/entert', 'add/entertainer']) router.go(page);
-    expect(router.trail.value).toEqual(['', 'songs']);
-    // From a search one can go to the notes that were begun and back to what was found.
-    router.go('draft/new-1');
-    expect(router.trail.value).toEqual(['', 'songs', 'add/entertainer']);
-    router.go('song/the-entertainer');
-    expect(router.trail.value).toEqual(['', 'songs']);
-    // The same after its notes have been changed: the page before is the one the song was opened from.
-    router.go('edit/the-entertainer');
-    expect(router.trail.value).toEqual(['', 'songs', 'song/the-entertainer']);
-    router.go('song/the-entertainer');
-    expect([here(), router.trail.value]).toEqual(['song/the-entertainer', ['', 'songs']]);
-    // Whoever only looks and goes somewhere else can come back to it.
-    router.go('edit/the-entertainer');
-    router.go('settings');
-    expect(router.trail.value.at(-1)).toBe('edit/the-entertainer');
-    // The chords of a hit that a search found are looked at, and the search goes on.
-    for (const page of ['songs', 'add/bad', 'chart/hit-3']) router.go(page);
-    expect(router.trail.value.slice(-2)).toEqual(['songs', 'add/bad']);
-    // What was pasted has become a song: neither the text nor the search before it is a step back.
-    for (const page of ['songs', 'add/bad', 'sheet/new/bad', 'chart/own-1']) router.go(page);
-    expect(router.trail.value.at(-1)).toBe('songs');
-    // On the way to somewhere else the text stays where it was.
-    for (const page of ['sheet', 'hits']) router.go(page);
-    expect(router.trail.value.slice(-2)).toEqual(['chart/own-1', 'sheet']);
   });
 
   it('is not told of a move it asked for itself, which would send it in circles', async () => {

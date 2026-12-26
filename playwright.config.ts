@@ -21,7 +21,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}${BASE_PATH}`,
-    trace: 'retain-on-failure',
+    // (A trace of every test takes a third of the computer. One that fails is run again, and then it is kept.)
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
     serviceWorkers: 'allow',
   },
   projects: [

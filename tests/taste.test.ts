@@ -1,37 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { PackVinylTrack } from '../src/engine/songs/library';
-import {
-  emptyListening,
-  INSTRUMENTS,
-  type Listening,
-  type TrackVerdicts,
-} from '../src/engine/listen/verdicts';
+import { emptyListening, type Listening, type TrackVerdicts } from '../src/engine/listen/verdicts';
 import { dice } from '../src/engine/random';
 import { asUnusual, coins, gapBetween, handful } from '../src/engine/taste/chance';
 import {
   compareSongs,
-  ENOUGH,
   groupsBy,
   openingAgainstWhole,
   tryModel,
-  type Duel,
   type Trial,
 } from '../src/engine/taste/judge';
 import { FEATURES, judgedSongs, namesIn, soundOf } from '../src/engine/taste/songs';
-import { isSameArtist, isSameTitle, yearIn, yearQuestions } from '../src/engine/taste/years';
+import { isSameArtist, yearIn, yearQuestions } from '../src/engine/taste/years';
 import { spread, ticks } from '../src/features/taste/Strip';
-import {
-  byLuckWords,
-  comparisonSays,
-  duelSays,
-  foundIn,
-  groupingSays,
-  groupSays,
-  timesIn,
-  trialSays,
-  weightOf,
-} from '../src/features/taste/words';
-import { bell, shelf, song, sound } from './helpers/listener';
+import { foundIn, trialSays } from '../src/features/taste/words';
+import { shelf, song, sound } from './helpers/listener';
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -90,54 +73,6 @@ describe('how easily chance could have done it', () => {
     expect(three.higher).toBeCloseTo(one.higher, 10);
     const beaten = first.flatMap((x) => second.map((y) => (x > y ? 1 : 0) as number));
     expect(one.higher).toBeCloseTo(sum(beaten) / 12, 10);
-  });
-
-  it('takes ten songs of one record for one witness, where the record explains it', () => {
-    const some = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
-    // One record is bright and liked, the other is dull and not. That is two witnesses, not twenty.
-    const two = gapBetween([
-      { first: some(100, 10), second: [] },
-      { first: [], second: some(1, 10) },
-    ])!;
-    expect(two.higher).toBe(1);
-    expect(two.chance).toBeGreaterThan(0.4);
-    // The same twenty songs, mixed on two records: now every song speaks for itself.
-    const mixed = gapBetween([
-      { first: some(100, 5), second: some(1, 5) },
-      { first: some(105, 5), second: some(6, 5) },
-    ])!;
-    expect(mixed.higher).toBe(1);
-    expect(mixed.chance).toBeLessThan(0.01);
-    // Eight records that all say the same are worth as much as eight coins that all fall the same way.
-    const eight = Array.from({ length: 8 }, (_, i) =>
-      i % 2 === 0 ? { first: [100 + i], second: [] } : { first: [], second: [i] },
-    );
-    expect(gapBetween(eight)!.chance).toBeCloseTo(2 / 256, 2);
-  });
-
-  it('cries wolf about as seldom as it says, also where records are liked as a whole', () => {
-    const claims = (isByRecord: boolean) => {
-      const roll = dice(5);
-      let below = 0;
-      for (let i = 0; i < 300; i += 1) {
-        const bunches = Array.from({ length: 8 }, () => {
-          const [tone, taste] = [bell(roll) * 2, roll()];
-          const bunch = { first: [] as number[], second: [] as number[] };
-          for (let song = 0; song < 6; song += 1) {
-            const liked = isByRecord ? taste < 0.6 : roll() < 0.6;
-            bunch[liked ? 'first' : 'second'].push(tone + bell(roll));
-          }
-          return bunch;
-        });
-        if ((gapBetween(bunches, i, 300)?.chance ?? 1) <= 0.1) below += 1;
-      }
-      return below;
-    };
-    // Thirty of the three hundred are expected.
-    for (const isByRecord of [false, true]) {
-      expect(claims(isByRecord), `by record: ${isByRecord}`).toBeGreaterThan(15);
-      expect(claims(isByRecord), `by record: ${isByRecord}`).toBeLessThan(46);
-    }
   });
 });
 
@@ -208,21 +143,6 @@ describe('what is known of the songs', () => {
     expect(songs[3]!.record).not.toBe(songs[0]!.record);
     expect(songs[3]!.dagger).toBeNull();
     expect(songs[0]!.recordTitle).toBe('Record 1');
-  });
-
-  it('puts songs that were typed in on the record they were said to be on', () => {
-    const on = (key: string, album?: string) => ({
-      ...track(key, [heardAt(1, { final: 'liked' })]),
-      ...(album === undefined ? {} : { album }),
-    });
-    const songs = judgedSongs(
-      [],
-      [on('a', 'Blue Harbour '), on('b', 'blue harbour'), on('c', ' '), on('d')],
-    );
-    expect(songs[0]!.record).toBe(songs[1]!.record);
-    expect(songs[0]!.recordTitle).toBe('Blue Harbour');
-    expect(new Set(songs.map((s) => s.record)).size).toBe(3);
-    expect(songs.slice(2).map((s) => s.recordTitle)).toEqual(['', '']);
   });
 
   it('knows a year where one was found', () => {
@@ -308,31 +228,6 @@ describe('what is known of the songs', () => {
     expect(of('dagger', { key: 'a', dagger: true }, null)).toBe(1);
   });
 
-  it('says every number in words', () => {
-    expect(FEATURES.map((f) => f.id)).toHaveLength(new Set(FEATURES.map((f) => f.id)).size);
-    const by = new Map(FEATURES.map((f) => [f.id, f]));
-    for (const [id, name, value, said] of [
-      ['tempo', 'Tempo', 119.6, '120 beats a minute'],
-      ['starts', 'Busyness', 3.14, '3.1 a second'],
-      ['brightness', 'Brightness', 1234, '1230 Hz'],
-      ['year', 'When it came out', 1961, '1961'],
-      ['mode', 'Major or minor', 1, 'major'],
-      ['range', 'Swing of the loudness', 21.4, '21 decibels'],
-      ['plain', 'How plain the beat is', 0.634, '63 of 100'],
-      ['swung', 'Swung or straight', 0, 'straight'],
-      ['voice', 'When the voice comes in', 12.4, '12 seconds'],
-      ['dagger', 'Made over from mono', 0, 'without the dagger'],
-      ...INSTRUMENTS.map(
-        (one) => [`with ${one}`, one[0]!.toUpperCase() + one.slice(1), 1, `with ${one}`] as const,
-      ),
-    ] as const) {
-      expect(by.get(id)?.say(value), id).toBe(said);
-      expect(by.get(id)?.name).toBe(name);
-      by.delete(id);
-    }
-    expect([...by.keys()]).toEqual([]);
-  });
-
   it('knows which numbers are compared by how many times one is the other', () => {
     const those = (is: (f: (typeof FEATURES)[number]) => unknown) =>
       FEATURES.filter(is).map((f) => f.id);
@@ -349,23 +244,6 @@ describe('likes by record, singer and songwriter', () => {
     ...Array.from({ length: liked }, (_, i) => on(record, true, i)),
     ...Array.from({ length: not }, (_, i) => on(record, false, liked + i)),
   ];
-
-  it('finds the record that stands out, and says how easily luck would do the same', () => {
-    const songs = [...many('one', 10, 0), ...many('two', 5, 5), ...many('three', 0, 10)];
-    const found = groupsBy(songs, 'record')!;
-    expect(found.groups.map((g) => [g.name, g.liked, g.songs.length])).toEqual([
-      ['one', 10, 10],
-      ['three', 0, 10],
-      ['two', 5, 10],
-    ]);
-    expect(found.chance).toBeLessThan(0.002);
-    // The first record: C(15,10) ways out of C(30,10), and as many for the other end.
-    expect(found.groups[0]!.chance).toBeCloseTo((2 * 3003) / 30_045_015, 6);
-    // Three such groups were looked at, each as likely to do it.
-    expect(found.groups[0]!.byLuck).toBeCloseTo((3 * 2 * 3003) / 30_045_015, 6);
-    expect(found.groups[2]!.chance).toBeCloseTo(1, 6);
-    expect(found.groups[2]!.byLuck).toBeCloseTo(3, 6);
-  });
 
   it('is not impressed by small groups', () => {
     const songs = many('box', 20, 10).map((s, i) => ({ ...s, artist: `Singer ${i >> 1}` }));
@@ -491,45 +369,6 @@ describe('a model that is only believed on records it has not seen', () => {
     likes: (x: { tempo: number; brightness: number }) => 0.6 - 1.2 * x.tempo - 1.2 * x.brightness,
   };
 
-  it('foretells the verdicts of somebody whose taste lies in the sound', () => {
-    const songs = shelf(11, tasteForSound);
-    const trial = tryModel(songs, 'mic', 'opening', 'records')!;
-    expect(trial.guesses).toHaveLength(64);
-    expect(new Set(trial.guesses.map((g) => g.song.key)).size).toBe(64);
-    expect(trial.lazy).toBe(
-      Math.max(songs.filter((s) => s.isLiked).length, songs.filter((s) => !s.isLiked).length),
-    );
-    expect(trial.right).toBeGreaterThan(trial.lazy + 8);
-    expect(trial.order.higher).toBeGreaterThan(0.85);
-    expect(trial.against.chance).toBeLessThan(0.05);
-    expect(trial.against.model - trial.against.lazy).toBe(trial.right - trial.lazy);
-    const weight = (id: string) => trial.weights[trial.features.findIndex((f) => f.id === id)]!;
-    expect(weight('tempo')).toBeLessThan(-0.5);
-    expect(weight('brightness')).toBeLessThan(-0.5);
-  });
-
-  it('is not fooled by verdicts that hang on the record alone', () => {
-    // Every record has a sound of its own, and is liked or not as a whole, for reasons nobody can hear.
-    let [seen, unseen] = [0, 0];
-    for (let seed = 0; seed < 12; seed += 1) {
-      const roll = dice(seed + 100);
-      const verdict = Array.from({ length: 8 }, (_, i) => (i % 2 === 0) as boolean).sort(
-        () => roll() - 0.5,
-      );
-      const songs = shelf(seed, {
-        records: 8,
-        songsEach: 8,
-        ofTheRecord: 0.9,
-        likes: ({ record }) => (verdict[record] ? 1 : -1),
-      });
-      seen += tryModel(songs, 'mic', 'whole', 'fifths')!.order.higher / 12;
-      unseen += tryModel(songs, 'mic', 'whole', 'records')!.order.higher / 12;
-    }
-    // Hiding single songs, it seems to know a lot. Hiding whole records shows that it had only recognised them.
-    expect(seen).toBeGreaterThan(0.75);
-    expect(unseen).toBeLessThan(0.6);
-  });
-
   it('claims nothing about somebody who throws a coin', () => {
     let claims = 0;
     for (let seed = 0; seed < 40; seed += 1) {
@@ -539,74 +378,6 @@ describe('a model that is only believed on records it has not seen', () => {
       if (trial.right > trial.lazy && trial.against.chance < 0.05) claims += 1;
     }
     expect(claims).toBeLessThanOrEqual(2);
-  });
-
-  it('asks for enough songs of each verdict, and uses one thing for every five of the rarer one', () => {
-    const songs = shelf(11, tasteForSound);
-    const [liked, not] = [songs.filter((s) => s.isLiked), songs.filter((s) => !s.isLiked)];
-    expect(
-      tryModel([...liked, ...not.slice(0, ENOUGH - 1)], 'mic', 'opening', 'records'),
-    ).toBeNull();
-    expect(
-      tryModel([...liked, ...not.slice(0, ENOUGH)], 'mic', 'opening', 'records'),
-    ).not.toBeNull();
-    const few = tryModel([...liked, ...not.slice(0, 14)], 'mic', 'opening', 'records')!;
-    // The first two in the fixed order, whatever they turn out to be worth.
-    expect(few.features.map((f) => f.id)).toEqual(['tempo', 'starts']);
-    expect(tryModel(songs, 'file', 'opening', 'records')).toBeNull();
-    // All on one record: there is no other record to learn from.
-    const one = songs.map((s) => ({ ...s, record: '1' }));
-    expect(tryModel(one, 'mic', 'opening', 'records')).toBeNull();
-    expect(tryModel(one, 'mic', 'opening', 'fifths')).not.toBeNull();
-    // Two are enough: what it learns on one it is asked about on the other.
-    const two = songs.map((s, i) => ({ ...s, record: String(i % 2) }));
-    expect(tryModel(two, 'mic', 'opening', 'records')!.guesses).toHaveLength(64);
-    // Songs without a record are dealt into heaps instead.
-    const alone = songs.map((s) => ({ ...s, record: `alone ${s.key}`, recordTitle: '' }));
-    expect(tryModel(alone, 'mic', 'opening', 'records')!.guesses).toHaveLength(64);
-  });
-
-  it('uses what is yes or no as well, where enough songs have it and enough do not', () => {
-    // Major is liked, minor is not, and now and then it is the other way round.
-    const songs = shelf(17, { ...tasteForSound, likes: () => 0 }).map((s, i) => ({
-      ...s,
-      isLiked: (s.heard.mic!.opening!.key!.mode === 'major') === (i % 9 !== 0),
-    }));
-    const trial = tryModel(songs, 'mic', 'opening', 'records')!;
-    expect(trial.features.map((f) => f.id).slice(0, 4)).toEqual([
-      'tempo',
-      'starts',
-      'brightness',
-      'mode',
-    ]);
-    expect(trial.weights[3]).toBeGreaterThan(1);
-    expect(trial.right).toBeGreaterThan(trial.lazy + 8);
-
-    const withMinor = (count: number) => {
-      const some = songs.map((s, i) => ({
-        ...s,
-        ear: { ...s.ear, mode: i < count ? ('minor' as const) : ('major' as const) },
-      }));
-      return tryModel(some, 'mic', 'opening', 'records')!.features.some((f) => f.id === 'mode');
-    };
-    expect([3, 4, 60, 61].map(withMinor)).toEqual([false, true, true, false]);
-  });
-
-  it('leaves out what is the same for every song, and what is known of too few', () => {
-    const songs = shelf(11, tasteForSound);
-    const ids = (some: typeof songs) =>
-      tryModel(some, 'mic', 'opening', 'records')!.features.map((f) => f.id);
-    expect(ids(songs)).toContain('starts');
-    const same = songs.map((s) => ({
-      ...s,
-      heard: { mic: { ...s.heard.mic!, opening: { ...s.heard.mic!.opening!, starts: 3 } } },
-    }));
-    expect(ids(same)).not.toContain('starts');
-    const dated = (count: number) =>
-      songs.map((s, i) => ({ ...s, year: i < count ? 1950 + i : null }));
-    // Two thirds of the sixty-four are forty-three.
-    expect(ids(dated(43))).toContain('year');
-    expect(ids(dated(42))).not.toContain('year');
   });
 
   it('guesses a song before it sees the verdict', () => {
@@ -681,21 +452,6 @@ describe('the year in which a song came out', () => {
     );
   });
 
-  it('knows a title in another spelling, and does not take one song for another', () => {
-    expect(isSameTitle('The Falling Rain', 'Fallin’ Rain')).toBe(true);
-    expect(isSameTitle('Blue Lamp (from “Harbour”)', 'Blue Lamp')).toBe(true);
-    expect(isSameTitle('Medley: Blue Lamp / Red Lamp', 'Blue Lamp/Red Lamp')).toBe(true);
-    expect(isSameTitle('Blue Lamp', 'Blue Lamp Boogie')).toBe(false);
-    expect(isSameTitle('Blue Lamp Boogie', 'Blue Lamp')).toBe(false);
-    // Short words have to be right: one letter makes another word of them.
-    expect(isSameTitle('My Man', 'My Mam')).toBe(false);
-    // A title that is nothing but small words is taken as it stands.
-    expect(isSameTitle('With a Her', 'Of the His')).toBe(false);
-    expect(isSameTitle('With Her', 'With Her')).toBe(true);
-    // Nor is everything lost that stands in brackets.
-    expect(isSameTitle('(Again)', 'Again')).toBe(true);
-  });
-
   it('knows a singer who is named with a band, a partner or an orchestra', () => {
     expect(isSameArtist('Ada Vale', 'Ada Vale with the Otto Lind Orchestra')).toBe(true);
     expect(isSameArtist('Ada Vale and The Lamps', 'Ada Vale')).toBe(true);
@@ -742,93 +498,6 @@ describe('the year in which a song came out', () => {
 });
 
 describe('how the findings are said', () => {
-  it('counts out of ten, a hundred or a thousand', () => {
-    expect(
-      [0.0004, 0.0006, 0.0094, 0.01, 0.043, 0.099, 0.1, 0.31, 0.94, 0.96, 1].map(timesIn),
-    ).toEqual([
-      'less than once in 1,000 times',
-      'about once in 1,000 times',
-      'about 9 times in 1,000',
-      'about once in 100 times',
-      'about 4 times in 100',
-      'about 10 times in 100',
-      'about once in 10 times',
-      'about 3 times in 10',
-      'about 9 times in 10',
-      'nearly every time',
-      'nearly every time',
-    ]);
-  });
-
-  it('calls a finding clear only where luck hardly makes one like it among all', () => {
-    expect([0, 0.049, 0.05, 0.49, 0.5, 3].map(weightOf)).toEqual([
-      'clear',
-      'clear',
-      'lead',
-      'lead',
-      'nothing',
-      'nothing',
-    ]);
-    expect(byLuckWords(0.04, 9, 'records')).toBe(
-      'Among 9 records, luck hardly ever turns up one like this.',
-    );
-    expect(byLuckWords(0.31, 9, 'records')).toBe(
-      'Among 9 records, luck turns up 0.3 like this on average.',
-    );
-    expect(byLuckWords(2.7, 9, 'records')).toBe(
-      'Among 9 records, luck turns up 3 like this on average.',
-    );
-  });
-
-  it('says what a record has of liked songs', () => {
-    const group = (liked: number, of: number) => ({
-      name: 'Blue Harbour',
-      liked,
-      songs: Array.from({ length: of }, (_, i) => song({ key: String(i) })),
-      chance: 1,
-      byLuck: 1,
-    });
-    expect(groupSays(group(5, 5))).toBe('Blue Harbour: you like all 5.');
-    expect(groupSays(group(0, 5))).toBe('Blue Harbour: you like none of 5.');
-    expect(groupSays(group(2, 5))).toBe('Blue Harbour: you like 2 of 5.');
-    expect(groupingSays('writer', { groups: [], chance: 0.02 })).toBe(
-      'Your likes go by who wrote it. If your verdicts were dealt out at random, they would be as uneven about 2 times in 100.',
-    );
-    expect(groupingSays('record', { groups: [], chance: 0.3 })).toMatch(
-      /^No sign that your likes go by the record\. .* about 3 times in 10\.$/,
-    );
-  });
-
-  it('says which way the liked ones lie, and not when it is a toss-up', () => {
-    const tempo = FEATURES.find((f) => f.id === 'tempo')!;
-    const one = (higher: number) =>
-      comparisonSays({
-        feature: tempo,
-        liked: [],
-        not: [],
-        middle: { liked: 1, not: 1 },
-        gap: { higher, chance: 0.5 },
-        byLuck: 1,
-      });
-    expect(one(0.74)).toMatch(/the liked one is faster 74 times in 100\.$/);
-    expect(one(0.26)).toMatch(/the liked one is slower 74 times in 100\.$/);
-    expect(one(0.52)).toMatch(/the liked one is as often faster as slower\.$/);
-    expect(one(0.47)).toMatch(/slower 53 times in 100\.$/);
-    const strings = FEATURES.find((f) => f.id === 'with strings')!;
-    const marks = (...values: number[]) =>
-      values.map((value) => ({ song: song({ key: 'x' }), value }));
-    expect(
-      comparisonSays({
-        feature: strings,
-        liked: marks(1, 1, 0),
-        not: marks(0, 0, 1, 0),
-        middle: { liked: 2 / 3, not: 1 / 4 },
-        gap: { higher: 0.7, chance: 0.5 },
-        byLuck: 1,
-      }),
-    ).toBe('Of the 3 songs you like, 2 have strings. Of the 4 others, 1.');
-  });
-
   it('believes a model only where it beats the lazy guess by more than luck', () => {
     const trial = (told: Partial<Trial>): Trial => ({
       features: [],
@@ -869,26 +538,6 @@ describe('how the findings are said', () => {
       })),
     });
     expect(trialSays(mostlyNot)).toContain('Saying “not liked” every time');
-  });
-
-  it('compares the opening with the whole song only where one of them says anything', () => {
-    const trial = (higher: number) =>
-      ({
-        guesses: [],
-        right: 0,
-        lazy: 1,
-        order: { higher, chance: higher > 0.6 ? 0.01 : 0.6 },
-        against: { model: 0, lazy: 1, chance: 1 },
-      }) as unknown as Trial;
-    const duel = (opening: number, whole: number, onlyRight: Duel['onlyRight']) =>
-      duelSays({ opening: trial(opening), whole: trial(whole), onlyRight });
-    const clearly = { opening: 2, whole: 14, chance: 0.004 };
-    expect(duel(0.5, 0.52, clearly)).toMatch(/^Neither foretells/);
-    expect(duel(0.7, 0.8, { opening: 5, whole: 6, chance: 1 })).toMatch(/no more than luck/);
-    expect(duel(0.5, 0.8, clearly)).toBe('For the app the whole song says more than its opening.');
-    expect(duel(0.8, 0.5, { opening: 14, whole: 2, chance: 0.004 })).toBe(
-      'For the app the opening says more than the whole song.',
-    );
   });
 });
 

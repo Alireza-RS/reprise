@@ -75,7 +75,7 @@ const ASKS_AGAIN_AFTER_MS = 20_000;
 /** So many are kept at most, 7 MB each, beside the ones of the piece that plays. */
 const MOST_KEPT = 6;
 /** The ones that the piece on the stand needs. */
-let wanted: ReadonlySet<Instrument> = new Set();
+let wanted = new Set<Instrument>();
 
 /**
  * Every file begins with a single click in a moment of silence, a fiftieth of
@@ -134,11 +134,21 @@ export interface Lacking {
   /** Whether the piece still waits for them. */
   isWaiting: boolean;
 }
-export const lacking = signal<Lacking | null>(null);
+/** The recordings that a piece consists of, such as a beat: it begins when all of them are here. */
+export interface Fetching {
+  of: number;
+  here: number;
+  /** What the page says where one of them could not be had. */
+  failed: string | null;
+}
+export const lacking = signal<Lacking | Fetching | null>(null);
+/** What a piece of notes lacks. */
+const lackingNotes = (): Lacking | null =>
+  lacking.value && 'coming' in lacking.value ? lacking.value : null;
 
 /** Takes note that something has come, or that it could not be had. */
 export function tookNote(name: Needed, isThere: boolean): void {
-  const now = lacking.value;
+  const now = lackingNotes();
   if (!now || ![...now.coming, ...now.failed].includes(name)) return;
   const others = (names: readonly Needed[]) => names.filter((one) => one !== name);
   const coming = others(now.coming);
@@ -218,7 +228,7 @@ export function withInstruments(
   const start = () => {
     window.clearTimeout(limit);
     if (isOver || playing) return;
-    const now = lacking.value;
+    const now = lackingNotes();
     const isLacking = turn === mine && now && now.coming.length + now.failed.length > 0;
     if (turn === mine) lacking.value = isLacking ? { ...now, isWaiting: false } : null;
     playing = needsPiano || isLacking ? withPiano(begin) : begin();
@@ -239,6 +249,24 @@ export function withInstruments(
       playing?.stop();
     },
   };
+}
+
+/**
+ * Somebody is switched on in a piece that plays already. Until their recordings
+ * have come the piano stands in, or for drums nobody, and `lacking` says so.
+ */
+export function wantNow(
+  who: Instrument | null | { isThere: () => boolean; fetch: () => Promise<void> },
+): void {
+  if (who === null) return;
+  const isDrums = typeof who === 'object';
+  if (!isDrums) wanted.add(who);
+  if (isDrums ? who.isThere() : packs.has(who)) return;
+  const name: Needed = isDrums ? 'drums' : who;
+  const now = lackingNotes() ?? { of: 0, coming: [], failed: [], isWaiting: false };
+  if (!now.coming.includes(name))
+    lacking.value = { ...now, of: now.of + 1, coming: [...now.coming, name] };
+  void (isDrums ? who.fetch() : fetchInstrument(who)).catch(() => undefined);
 }
 
 /** The height of a vibration as a key of a piano on which the A above middle C is 440. */

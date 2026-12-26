@@ -3425,3 +3425,28 @@ The piano stood in for an instrument that came late without a word. It does so o
 seconds in which nothing came, and the page names whom it stands in for.
 
 Not proven here: a real phone on a real line.
+
+## One player, words on the beat, and less of everything (26 December 2026)
+
+Version 1.14.0. What plays is held in one bar on every page, with a switch and a strip for each
+instrument. The four beats are songs whose instruments are recordings of their own. Words, sung
+or spoken, light up on the beat. The rap pages, the drum patterns, the search for free beats and
+the report on libraries are gone, and so are the tests that repeated others.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,828 passed in 104 files |
+| Those that count days, in four time zones | 179 passed in each, in 5 seconds instead of 300 |
+| Browser tests of beats, words, songs, the editor, settings, looks, instruments and long songs | 262 passed before the cut (six of them after a repair), and the nine that were shortened again after it |
+| Inside Obsidian 1.15.1: the plugin, songs, instruments and beats, settings | 25 passed |
+| The four beats in Chromium, whole round and join, against the mix they were cut from | every instrument begins on the same sample; what differs is 47 to 51 dB under the music below 200 Hz and 17 to 23 dB under it above 4 kHz |
+| Pictures of each new page, on a phone 320 pixels wide with the largest letters and on a wide screen | nothing broken or cut off |
+
+Lines of code before and after: the app 106,544 and 100,818, its tests 69,229 and 55,898.
+
+Found on the way, and mended: on a busy device the instruments of a beat could begin up to an
+eighth of a second apart. In the search preview the words did not light up. A learner who
+removed their own copy of the example verse would have lost the example as well.
+
+Not proven here: a real phone, Firefox and Safari, and a sound file from outside as a beat.

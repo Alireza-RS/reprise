@@ -5,7 +5,6 @@
 // what each one does is in the part of the app that works by it.
 
 import type { Voice } from '../audio/engine';
-import type { GrooveId, Lane } from '../engine/flow/grooves';
 import type { SessionShape } from '../engine/session/planner';
 import type { Rules } from '../engine/rules';
 import type { Area } from '../engine/skills/types';
@@ -174,8 +173,10 @@ export interface Prefs {
   micOk: boolean;
   /** The song the one-tap session works on, or null to let the app choose. */
   songId: string | null;
-  /** Who is silent when a song plays, song by song: voices by their numbers, and `drums`. */
-  resting: Readonly<Record<string, readonly (number | 'drums')[]>>;
+  /** Who is silent when a piece plays, piece by piece: the voices of a song by their numbers, and any other part by its name. */
+  resting: Readonly<Record<string, readonly (number | string)[]>>;
+  /** Whether the bar shows who plays, with a switch for each. */
+  partsOpen: boolean;
   /** Comfortable singing range as MIDI numbers, once measured. */
   voice: { low: number; high: number; measuredAt: number } | null;
   /** Usual lateness of each kind of input on this device (see engine/time/calibrate for the kinds). */
@@ -188,8 +189,6 @@ export interface Prefs {
   guitarlessUntil: number;
   /** Show the taste lab's findings although songs are still waiting for a verdict. */
   seeTaste: boolean;
-  /** The drum pattern that was chosen last in the rap flow lab, what is left out of it, and the recorded beat that was chosen last. */
-  beat: { id: GrooveId; without: readonly Lane[]; over?: string };
   /** The chords the learner says they can play, as "Play a hit" writes them: "0" is C, "9m" is A minor. */
   knownChords: readonly string[];
 }
@@ -263,13 +262,13 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   micOk: false,
   songId: null,
   resting: {},
+  partsOpen: true,
   voice: null,
   timing: {},
   quietUntil: 0,
   soundlessUntil: 0,
   guitarlessUntil: 0,
   seeTaste: false,
-  beat: { id: 'boombap', without: [] },
   // C, F and G, as after the first lessons.
   knownChords: ['0', '5', '7'],
 };
@@ -279,13 +278,13 @@ type Beside =
   | 'micOk'
   | 'songId'
   | 'resting'
+  | 'partsOpen'
   | 'voice'
   | 'timing'
   | 'quietUntil'
   | 'soundlessUntil'
   | 'guitarlessUntil'
   | 'seeTaste'
-  | 'beat'
   | 'knownChords';
 
 /** Everything that is on the settings page. */

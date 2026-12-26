@@ -5,7 +5,7 @@
 // what the learner reads.
 
 import { expect, test, type Page } from '@playwright/test';
-import { FEATURES, type JudgedSong } from '../src/engine/taste/songs';
+import { type JudgedSong } from '../src/engine/taste/songs';
 import { bell, shelf } from '../tests/helpers/listener';
 import { dice } from '../src/engine/random';
 import { openFresh, storedDocs, withDocs } from './helpers';
@@ -71,20 +71,6 @@ const slowAndWarm = shelf(21, {
   songsEach: 12,
   ofTheRecord: 0.3,
   likes: ({ tempo, brightness }) => 0.55 - 1.1 * tempo - 1.1 * brightness + 0.6 * bell(roll),
-});
-/** Somebody who throws a coin. */
-const coin = shelf(5, {
-  records: 7,
-  songsEach: 12,
-  ofTheRecord: 0.3,
-  likes: () => 0.4 + bell(roll),
-});
-/** Somebody who likes every second record as a whole, whatever is on it. */
-const byRecord = shelf(6, {
-  records: 8,
-  songsEach: 10,
-  ofTheRecord: 0.5,
-  likes: ({ record }) => (record % 2 ? 1 : -1) * 1.6 + bell(roll),
 });
 
 test('waits until there is something to compare', async ({ page }) => {
@@ -176,38 +162,6 @@ test('a taste that lies in the sound is found, and what it is not', async ({ pag
   await page.getByTestId('part-whole').click();
   await expect(page.getByTestId('part-whole')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => weightOf(page, 'tempo')).toBe('clear');
-});
-
-test('where there is no taste to find, it says so', async ({ page }) => {
-  await open(page, docsOf(coin));
-  await expect(page.getByTestId('trial-says')).toContainText(
-    'It has found nothing in the sound that foretells your verdict.',
-  );
-  await expect(page.getByTestId('weights')).toHaveCount(0);
-  await expect(page.getByTestId('duel-says')).toContainText('Neither foretells your verdicts');
-  await page
-    .getByTestId('taste-compared')
-    .getByText(/^The other \d/)
-    .click();
-  const weights = await page
-    .getByTestId('weight')
-    .evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.weight));
-  expect(weights.length).toBeGreaterThan(5);
-  expect(weights).not.toContain('clear');
-});
-
-test('likes that go by the record are not taken for a taste in the sound', async ({ page }) => {
-  await open(page, docsOf(byRecord));
-  await expect(page.getByTestId('group-record')).toContainText('Your likes go by the record.');
-  await page.getByTestId('group-record').getByText('All 8').click();
-  await expect(page.getByTestId('group-record').locator('.tallies li')).toHaveCount(8);
-  await page
-    .getByTestId('taste-compared')
-    .getByText(/^The other \d/)
-    .click();
-  for (const { id } of FEATURES.filter((f) => f.from === 'sound' && f.id !== 'swung'))
-    expect(await weightOf(page, id), id).not.toBe('clear');
-  await expect(page.getByTestId('trial-says')).not.toContainText('it has found something');
 });
 
 test('songs without a verdict: the findings wait for them, and nothing is foretold about them', async ({

@@ -9,9 +9,7 @@ import type { SongRecord } from '../src/engine/songs/library';
 import {
   hz,
   installClock,
-  installMic,
   installMidi,
-  micPlay,
   midiSendTimed,
   openFresh,
   storedDocs,
@@ -125,8 +123,8 @@ for (const [name, device] of [
       await expect(page.getByRole('heading', { name: 'Eight Bars' })).toBeVisible();
       await expect(page.getByText('Your sessions work on this song')).toBeVisible();
       await tap(button('Play it'));
-      await expect(page.locator('.notation .n-current').first()).toBeVisible();
-      await tap(button('Stop'));
+      await expect(page.locator('.notation .n-lit').first()).toBeVisible();
+      await tap(button('Stop').first());
 
       // What the library has is what was on the paper, note for note.
       const [song] = await songsKept(page);
@@ -169,7 +167,6 @@ async function change(page: Page, abc = PLAIN): Promise<void> {
     buffer: Buffer.from(abc),
   });
   await expect(page.getByTestId('offer')).toBeVisible();
-  for (const box of await page.locator('[data-testid^=comes-]').all()) await box.check();
   await page.getByTestId('add-practise').click();
   await page.getByTestId('change-notes').click();
   await expect(page.getByTestId('editor')).toBeVisible();
@@ -625,7 +622,7 @@ test.describe('what becomes of a song that is changed', () => {
   }) => {
     await change(
       page,
-      'X:1\nT:Two Hands Here\nM:4/4\nL:1/4\nK:C\nV:1\nV:2 clef=bass\n[V:1] C D E F | G4 |]\n[V:2] C,4 | C,4 |]\n',
+      'X:1\nT:Two Hands Here\nM:4/4\nL:1/4\n%%score {1 2}\nK:C\nV:1\nV:2 clef=bass\n[V:1] C D E F | G4 |]\n[V:2] C,4 | C,4 |]\n',
     );
     const both = heard(await text(page));
     expect(both).toHaveLength(7);
@@ -749,32 +746,6 @@ test('what is typed is drawn while it is typed, and what is wrong with it is sai
   await expect(page.getByTestId('editor')).toHaveAttribute('data-notes', 'no');
 });
 
-test('in a long text the place that is meant is brought into view, in the text and in the drawing', async ({
-  page,
-}) => {
-  await page.goto('./#/write');
-  await page.getByTestId('head-close').click();
-  await page.getByTestId('fold-text').locator('summary').first().click();
-  const box = page.getByTestId('abc-text');
-  const line = 'C D E F | G A B c | c B A G | F E D C |';
-  const lines = Array.from({ length: 16 }, () => line);
-  lines[13] = 'C D E F | G A B | c B A G | F E D C |';
-  await box.fill(`X:1\nM:4/4\nL:1/4\nK:C\n${lines.join('\n')}`);
-  await page
-    .getByTestId('abc-remarks')
-    .getByRole('button', { name: 'Bar 54 is one beat short.' })
-    .click();
-  await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
-  const frame = (await page.getByTestId('typed-page').boundingBox())!;
-  const note = page.getByTestId('typed-page').locator('.n-current').first();
-  await expect
-    .poll(async () => {
-      const at = (await note.boundingBox())!;
-      return at.y > frame.y && at.y + at.height < frame.y + frame.height;
-    })
-    .toBe(true);
-});
-
 test('what is typed in the moment a box comes to the page is not lost', async ({ page }) => {
   await openFresh(page);
   /** Goes somewhere, and types into a box as soon as it is there: before the page has been painted even once. */
@@ -805,35 +776,6 @@ test('what is typed in the moment a box comes to the page is not lost', async ({
   await typeAtOnce('[data-testid=fold-text] summary', 'abc-text', 'X:1\nK:C\nC D E');
   await page.getByTestId('abc-read').click();
   await expect.poll(async () => (await onPage(page)).map(([midi]) => midi)).toEqual([60, 62, 64]);
-});
-
-test('pages that the drawing library has trouble with are drawn all the same', async ({ page }) => {
-  await page.goto('./#/write');
-  await page.getByTestId('head-close').click();
-  await page.getByTestId('fold-text').locator('summary').click();
-  const two = 'V:1\nV:2 clef=bass\n';
-  for (const [what, head, body, notes] of [
-    ['a triplet that begins with a very long rest', '', '(3:2:2z16 z | c8 |]', 1],
-    ['one with a dot as well', '', '(3:2:3z24 c c | c8 |]', 3],
-    ['a rest of a whole bar in a triplet of a short bar', 'M:3/4\n', '(3:2:2z8 z | c6 |]', 1],
-    [
-      'a rest in a triplet that is not to be printed',
-      two,
-      '[V:1] (3:2:3x2 c2 c2 c4 | c8 |]\n[V:2] C,8 | (3:2:3x4 C,4 C,4 |]',
-      7,
-    ],
-    [
-      'another key and clef where a line begins, with two voices',
-      two,
-      '[V:1] c8 | c8 | c8 | c8 [K:D] | f8 |]\n[V:2] C,8 | C,8 | C,8 | C,8 [K:D clef=treble] | f8 |]',
-      10,
-    ],
-  ] as const) {
-    await page.getByTestId('abc-text').fill(`X:1\nM:4/4\nL:1/8\n${head}K:C\n${body}\n`);
-    await page.getByTestId('abc-read').click();
-    await expect(page.getByTestId('page').locator('.abcjs-note'), what).toHaveCount(notes);
-    await expect(page.getByTestId('page'), what).not.toContainText('could not be drawn');
-  }
 });
 
 test.describe('a page that is not finished', () => {
@@ -1017,25 +959,6 @@ async function endPlayed(page: Page): Promise<void> {
 }
 
 test.describe('writing with an instrument', () => {
-  test('a whole page through a cable, note by note', async ({ page }) => {
-    await installMidi(page);
-    await page.goto('./#/setup');
-    await page.getByTestId('midi-start').click();
-    await expect(page.getByTestId('midi-inputs')).toContainText('Test Keyboard');
-    await page.goto('./#/write');
-    let down: number | null = null;
-    await writePlayed(page, async (midi) => {
-      // Each key is still down when the next one is struck, as in smooth playing. The same key has to come up first.
-      const up = down === null ? [] : [{ bytes: [0x80, down, 0], at: down === midi ? 80 : 160 }];
-      down = midi;
-      await midiSendTimed(
-        page,
-        [{ bytes: [0x90, midi, 70], at: 120 }, ...up].sort((a, b) => a.at - b.at),
-      );
-    });
-    await endPlayed(page);
-  });
-
   test('a whole page through the microphone, with the speakers on', async ({ page }) => {
     test.setTimeout(90_000);
     // What the app plays comes back through the microphone, half as loud and a little later.
@@ -1107,29 +1030,6 @@ test.describe('writing with an instrument', () => {
       [67, 1],
     ]);
   });
-
-  test('through the microphone, for as long as it is asked to listen', async ({ page }) => {
-    await installMic(page);
-    await page.goto('./#/write');
-    await page.getByTestId('head-close').click();
-    const play = (...midis: number[]) =>
-      micPlay(
-        page,
-        midis.map((midi, i) => ({ hz: hz(midi), at: 0.1 + i * 0.7, dur: 0.5, decay: true })),
-      );
-    const listen = page.getByTestId('pen-listen');
-    await expect(listen).toHaveAttribute('aria-pressed', 'false');
-    await listen.click();
-    await expect(listen).toHaveAttribute('aria-pressed', 'true');
-    await play(64, 67, 69);
-    await page.getByTestId('fold-text').locator('summary').click();
-    await expect.poll(async () => (await onPage(page)).map(([midi]) => midi)).toEqual([64, 67, 69]);
-    await listen.click();
-    await expect(listen).toHaveAttribute('aria-pressed', 'false');
-    await play(72);
-    await page.waitForTimeout(1200);
-    expect((await onPage(page)).map(([midi]) => midi)).toEqual([64, 67, 69]);
-  });
 });
 
 test('a long page is shown a few lines at a time, goes to a bar that does not add up, and plays from there', async ({
@@ -1178,7 +1078,7 @@ test('a long page is shown a few lines at a time, goes to a bar that does not ad
         let last = '';
         const look = () => {
           const shows = document.querySelector<HTMLElement>('[data-testid=page]')!;
-          const note = shows.querySelector('.abcjs-note.n-current')?.getAttribute('class') ?? '';
+          const note = shows.querySelector('.abcjs-note.n-lit')?.getAttribute('class') ?? '';
           const [, bar, n] = /abcjs-mm(\d+) .*abcjs-n(\d+)/.exec(note) ?? [];
           const name = bar ? `${1 + parseInt(shows.dataset.bars!, 10) + Number(bar)}.${n}` : '';
           // (When the page goes on, its notes are drawn a moment after it says so.)

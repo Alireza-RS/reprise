@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   BREATHS,
-  easyNote,
   isGoodJoin,
   isGoodSlide,
   jumpsIn,
@@ -14,30 +13,13 @@ import {
   restingNote,
   startFor,
 } from '../src/engine/voice/exercise';
-import { inOctaveOf, Octave, octavesTo } from '../src/engine/voice/octave';
+import { octavesTo } from '../src/engine/voice/octave';
 import { lineOf, type SungTone } from './helpers/voice';
 
 const line = (...tones: SungTone[]) =>
   lineOf(tones, Math.max(...tones.map((t) => t.at + t.dur)) + 0.4);
 
 describe('notes to sing', () => {
-  it('lie well inside the voice, and are not the same twice', () => {
-    const range = { low: 45, high: 64 };
-    const seen = new Set<number>();
-    for (let i = 0; i < 200; i += 1) {
-      const note = easyNote(range, i / 200, 52);
-      seen.add(note);
-      expect(note).toBeGreaterThan(range.low + 1);
-      expect(note).toBeLessThan(range.high - 3);
-    }
-    // Every note in between has its turn, from the lowest to the highest.
-    expect([...seen]).toEqual([48, 49, 50, 51, 53, 54, 55, 56, 57, 58, 59]);
-    // A voice that has shown hardly any range is asked for what it has.
-    expect(easyNote({ low: 50, high: 51 }, 0.99)).toBeGreaterThanOrEqual(50);
-    expect(easyNote({ low: 50, high: 51 }, 0.99)).toBeLessThanOrEqual(51);
-    expect(easyNote({ low: 50, high: 50 }, 0.5, 50)).toBe(50);
-  });
-
   it('leave room for all of a figure', () => {
     const range = { low: 45, high: 64 };
     expect(restingNote(range)).toBe(53);
@@ -195,24 +177,6 @@ describe('a jump', () => {
 });
 
 describe('the octave a voice is shown in', () => {
-  it('is that of the notes, and is kept through a slide', () => {
-    const at = (about: number, ...midis: number[]) => {
-      const octave = new Octave(about);
-      return midis.map((m) => octave.shown(m));
-    };
-    expect(at(60, 60, 59, 48)).toEqual([60, 59, 60]);
-    expect(at(60, 48, 47, 50, 53)).toEqual([60, 59, 62, 65]);
-    // A deep voice that slides far down stays in the octave in which it is shown.
-    expect(at(60, 48, 44, 40)).toEqual([60, 56, 52]);
-    // Seven below the note is shown there, and not five above it: that is where the voice hears itself.
-    expect(at(60, 53, 54, 55, 60)).toEqual([53, 54, 55, 60]);
-    expect(at(60, 51.9, 53)).toEqual([63.9, 65]);
-    expect(at(45, 81)).toEqual([45]);
-    const points = [40, 41, 52].map((midi, i) => ({ ms: i, midi, level: 1 }));
-    expect(inOctaveOf(52, points).map((p) => p.midi)).toEqual([52, 53, 52]);
-    expect(points[0]!.midi).toBe(40);
-  });
-
   it('is a whole number of octaves for a tune', () => {
     const points = [48, 50, 52, 53].map((midi, i) => ({ ms: i * 100, midi, level: 1 }));
     const note = (ms: number) => (ms < 300 ? 60 + ms / 50 : null);

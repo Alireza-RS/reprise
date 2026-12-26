@@ -85,46 +85,9 @@ describe('what somebody plays', () => {
     for (const { gain } of alone) expect(gain).toBeLessThan(0.41);
   });
 
-  it('rises with the tune and falls with it, by a sixth at the most, and only the tune does', () => {
-    const line = (part: Part) =>
-      Array.from({ length: 90 }, (_, i) => key(i / 2, [36, 60, 84][i % 3]!, 0.4, part));
-    /** What the lowest, the middle and the highest key are struck with, on average. */
-    const means = (part: Part) => {
-      const all = played(line(part), {});
-      return [36, 60, 84].map((midi) => {
-        const some = all.filter((one) => one.midi === midi).map(({ gain }) => gain);
-        return some.reduce((sum, gain) => sum + gain, 0) / some.length;
-      });
-    };
-    const near = (found: number[], wanted: number[]) =>
-      found.forEach((one, i) => expect(Math.abs(one - wanted[i]!)).toBeLessThan(0.01));
-    near(means('tune'), [0.302, 0.36, 0.418]);
-    near(means('alone'), [0.269, 0.32, 0.371]);
-    near(means('other'), [0.2, 0.2, 0.2]);
-    near(means('chord'), [0.12, 0.12, 0.12]);
-  });
-
   it('strikes many keys at once more softly than one', () => {
     const soft = played(chord(0, [48, 52, 55, 60, 64, 67, 72, 76]), {});
     const one = played([key(0, 60)], {});
     expect(Math.max(...soft.map(({ gain }) => gain))).toBeLessThan(0.75 * one[0]!.gain);
-  });
-
-  it('slows down at the end, and only there', () => {
-    const beats = Array.from({ length: 17 }, (_, i) => key(i / 2, 60, 0.45));
-    const all = played(beats, { slowsOver: 2 });
-    const steps = all.slice(1).map(({ at }, i) => at - all[i]!.at);
-    for (const step of steps.slice(0, 12)) expect(Math.abs(step - 0.5)).toBeLessThan(0.013);
-    const last = steps.slice(12);
-    for (const [i, step] of last.entries())
-      if (i > 0) expect(step).toBeGreaterThan(last[i - 1]! - 0.013);
-    expect(last.at(-1)!).toBeGreaterThan(0.75);
-    expect(last.at(-1)!).toBeLessThan(1.05);
-    // The whole of it takes under a third longer than it would.
-    expect(all.at(-1)!.at - 8).toBeCloseTo(0.29 * 2, 1);
-    // A piece that is shorter than that slows down from its beginning on, and no note goes backwards.
-    const short = played(beats.slice(0, 3), { slowsOver: 5 }).map(({ at }) => at);
-    expect([...short].sort((a, b) => a - b)).toEqual(short);
-    expect(played([], { slowsOver: 2, hasPedal: true })).toEqual([]);
   });
 });

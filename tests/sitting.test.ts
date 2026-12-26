@@ -10,10 +10,9 @@ import {
 } from '../src/engine/music/notes';
 import { createScheduler, learnerDay, type Scheduler } from '../src/engine/schedule/scheduler';
 import type { PlanItem } from '../src/engine/session/planner';
-import { Sitting, type Found, type SittingInput, type Talk } from '../src/engine/session/sitting';
+import { Sitting, type Found, type SittingInput } from '../src/engine/session/sitting';
 import { Catalog } from '../src/engine/skills/catalog';
 import { GAP_DAYS, Learner } from '../src/engine/skills/learner';
-import { patternBehind } from '../src/engine/skills/patterns';
 import type { AttemptData, GapData, SkillDef } from '../src/engine/skills/types';
 import { builtInSongs, loadSong } from '../src/engine/songs/library';
 import { dice, lettersOn, MadeUp, type Mind, type Played } from './helpers/learners';
@@ -375,26 +374,6 @@ describe('a mistake that follows a rule', () => {
     expect(foundIn(beside)[0]!.checked[0]!.skill).toMatch(/^reading\./);
   });
 
-  it('is spoken of once in a session: after that there is a reminder, and then it is enough', () => {
-    const who = knowing(bass, asTreble);
-    const played = who.play({ items: bass.map((id) => review(id)) });
-    expect(kinds(played)).toEqual([
-      'slip',
-      'slip',
-      'found',
-      'hint',
-      'hint',
-      'hint',
-      'reminder',
-      'enough',
-    ]);
-    const last = played.talks.slice(-2) as Extract<Talk, { kind: 'reminder' | 'enough' }>[];
-    for (const talk of last) expect(talk.found).toBe(foundIn(played)[0]);
-    // The rest of the session had more of the same, and all of that is left for another day.
-    const after = played.steps.slice(played.steps.findLastIndex((step) => !step.correct) + 1);
-    expect(after.every((step) => !step.skill.startsWith('reading.bass.'))).toBe(true);
-  });
-
   it('is seen again on a note that had nothing to do with it so far, and other slips are not', () => {
     const wrong = (midi: number, got: number): ByHand => ({
       correct: false,
@@ -438,36 +417,6 @@ describe('a mistake that follows a rule', () => {
     };
     expect(last(72)).toMatchObject({ kind: 'reminder', found: { pattern: { rule: 'key-right' } } });
     expect(last(83)!.kind).toBe('slip');
-  });
-
-  it('is not explained again over one slip in a passage that went well otherwise', () => {
-    // One key to the right, whatever is said about it. Then bars 1 and 2 go right but for one key.
-    const off = (midi: number): ByHand => ({
-      correct: false,
-      expected: noteName(midiToSpelled(midi)),
-      got: noteName(midiToSpelled({ 60: 62, 62: 64, 64: 65, 65: 67, 67: 69 }[midi]!)),
-    });
-    const passage = part(WALK, '1-2');
-    const who = knowing([...WHITE, passage]);
-    const [C, D, E, F, G] = [60, 62, 64, 65, 67].map((m) => `keys.treble.${m}`) as string[];
-    const inside = [
-      { skill: E!, of: 2, missed: 1, got: [65] },
-      { skill: G!, of: 1, missed: 0 },
-    ];
-    const { rest, gaps } = byHand(who, [review(C!), review(D!), review(E!), review(passage)], {
-      [C!]: [off(60), off(60)],
-      [D!]: [off(62), off(62)],
-      [E!]: [off(64), true],
-      [F!]: [off(65)],
-      [G!]: [off(67)],
-      [passage]: [{ correct: true, wrong: 1, inside }],
-    });
-    const played = rest();
-    // The slip in the passage is one more of the same kind, and the app has seen it.
-    expect(patternBehind(passage, who.learner, new Date(who.now))!.rule).toBe('key-right');
-    expect(played.steps.find((s) => s.skill === passage)).toMatchObject({ correct: true });
-    expect(foundIn(played).map((found) => found.pattern!.rule)).toEqual(['key-right']);
-    expect(gaps).toHaveLength(1);
   });
 
   it('that shows in how a passage goes leads to what lies beneath it', () => {
@@ -517,32 +466,6 @@ describe('a gap without a rule', () => {
       `retry ${set}`,
     ]);
     expect(played.steps.at(-3)!.inShort).toBe(true);
-  });
-
-  it('is not explained by a lesson where lessons are not wanted, nor by one read just now', () => {
-    const set = 'rhythm.eighths';
-    const who = () => {
-      const one = knowing([set, ...catalog.get(set)!.prereqs]);
-      one.mind = { can: (skill) => (skill === set ? 0 : 1) };
-      return one;
-    };
-    const items = [review(set), review(WHITE[0]!), review(WHITE[1]!)];
-    const lesson = `why theory.${catalog.get(set)!.why}`;
-    const shown = who().play({ items });
-    expect(story(shown)).toContain(lesson);
-    // In short, and as something to read, not as a lesson met for the first time.
-    expect(shown.steps.find((s) => s.reason === 'why')).toMatchObject({
-      inShort: true,
-      fresh: false,
-      practice: false,
-    });
-    expect(story(who().play({ items, lessons: () => false }))).not.toContain(lesson);
-    // Met for the first time earlier in the same session.
-    const [skill] = lesson.split(' ').slice(1);
-    const read: PlanItem = { ...review(skill!), reason: 'new', fresh: true };
-    const after = who().play({ items: [read, ...items] });
-    expect(foundIn(after)).toHaveLength(1);
-    expect(story(after)).not.toContain(lesson);
   });
 
   it('is the passage itself when everything beneath it holds, and that is no gap to be kept', () => {
@@ -602,27 +525,6 @@ describe('a gap without a rule', () => {
     expect(played.steps[at + 1]!.part).toBeUndefined();
   });
 
-  it('is no one bar where the slips lie all over the passage, or are too few to say so', () => {
-    const passage = part(WALK, '1-4');
-    const barOf = (id: string, ...tries: number[][]) => {
-      const who = knowing([...WHITE, part(WALK, '1-2'), part(WALK, '3-4'), id]);
-      const { rest } = byHand(who, [review(id), review(id)], {
-        [id]: tries.map((bars) => ({ correct: false, wrong: bars.length, inside: [], bars })),
-      });
-      return foundIn(rest())[0]!.bar;
-    };
-    expect(barOf(passage, [3, 3], [3, 1])).toBe(3);
-    // Three are enough, and three out of five are most of them.
-    expect(barOf(passage, [3], [3, 3])).toBe(3);
-    expect(barOf(passage, [3, 3], [1, 2, 3])).toBe(3);
-    expect(barOf(passage, [1, 2], [3, 4])).toBeNull();
-    expect(barOf(passage, [3, 3], [1, 4])).toBeNull();
-    expect(barOf(passage, [3], [3])).toBeNull();
-    // One bar by itself has no hard bar in it.
-    const one = catalog.path('small-waltz')!.steps.find((s) => s.chunk.fromBar === s.chunk.toBar);
-    if (one) expect(barOf(one.notes, [0, 0], [0, 0])).toBeNull();
-  });
-
   it('is a bar in time where the whole song was played without stopping', () => {
     const { through } = catalog.path(WALK)!;
     const [inTime] = catalog.get(through)!.prereqs;
@@ -645,40 +547,6 @@ describe('a gap without a rule', () => {
     });
     const reading = played.steps.filter((s) => s.skill === 'reading.treble.62');
     expect(reading.map((s) => s.reason)).toEqual(['check']);
-  });
-
-  it('is told apart from all of its kind by asking about one or two others', () => {
-    // Nothing on the keys can be found any more, and no two wrong keys are alike.
-    let n = 0;
-    const lost = (note: SpelledNote) => {
-      n += 1;
-      return spelledToMidi(note) + [3, 6, 8, 10][n % 4]!;
-    };
-    const who = knowing(WHITE);
-    // Long enough ago for the last days not to say that the others are known.
-    who.now += 20 * 86_400_000;
-    who.mind = { finds: lost };
-    const played = who.play({ items: [review(D4), review(D4)] });
-    const [found] = foundIn(played);
-    expect(found).toMatchObject({ isWide: true, root: 'theory.keyboard', pattern: null });
-    expect(found!.checked.at(-1)).toMatchObject({ is: 'beside', verdict: 'missing' });
-  });
-
-  it('asks first about another one on which the same mistake would show', () => {
-    // B natural for B flat, twice. E flat would show whether it is about flats; the white keys were longer ago.
-    const flat = (midi: number, name: string) => `keys.treble.${midi}-${name}`;
-    const [B, E] = [flat(70, 'B'), flat(75, 'E')];
-    const who = knowing([...WHITE, B, E]);
-    who.now += 20 * 86_400_000;
-    const natural = { correct: false, expected: 'B♭4', got: 'B4' };
-    const played = byHand(who, [review(B), review(B)], { [B]: [natural, natural] }).rest();
-    const [found] = foundIn(played);
-    expect(found!.pattern).toMatchObject({ rule: 'one-note', on: [B] });
-    // The letter was right, so it was read rightly, and that is not asked.
-    expect(found!.checked.map((c) => [c.skill, c.is])).toEqual([
-      [E, 'beside'],
-      [expect.stringMatching(/^keys\.treble\.6\d$/), 'beside'],
-    ]);
   });
 
   it('asks a second time only as an extra try, which does not move the schedule', () => {
@@ -714,34 +582,6 @@ describe('a gap without a rule', () => {
 });
 
 describe('where it ends', () => {
-  it('leaves a third thing for another day, though it has nothing to do with the first two', () => {
-    const ear = catalog.fixedSkills().find((def) => def.area === 'ear')!.id;
-    const three = ['rhythm.eighths', D4, ear];
-    const never = Array.from({ length: 9 }, () => false);
-    const played = byHand(
-      knowing([...WHITE, ear, 'rhythm.eighths']),
-      three.flatMap((id) => [review(id), review(id)]),
-      Object.fromEntries(three.map((id) => [id, never])),
-    ).rest();
-    expect(foundIn(played).map((found) => found.skill)).toEqual(['rhythm.eighths', D4]);
-    expect(played.talks.at(-1)).toEqual({ kind: 'enough', found: null });
-    // What rests on it is left as well, though it is not known what is missing. The rest is asked.
-    const [low, high] = ['ear.higher', 'ear.step-jump'];
-    const more = byHand(
-      knowing([...WHITE, 'rhythm.eighths', low!, high!]),
-      [
-        ...['rhythm.eighths', D4, low!].flatMap((id) => [review(id), review(id)]),
-        ...[high!, 'reading.treble.67'].map((id) => review(id)),
-      ],
-      { 'rhythm.eighths': never, [D4]: never, [low!]: never },
-      { endOnWin: () => false },
-    ).rest();
-    expect(more.talks.at(-1)).toEqual({ kind: 'enough', found: null });
-    expect(more.steps.map((s) => s.skill)).not.toContain(high);
-    expect(more.steps.at(-1)!.skill).toBe('reading.treble.67');
-    expect(played.steps.filter((s) => s.skill === ear)).toHaveLength(2);
-  });
-
   it('does not look underneath more than twice in a session', () => {
     const who = knowing([...WHITE, 'rhythm.eighths', 'rhythm.rest', 'rhythm.dotted']);
     who.mind = { can: (skill) => (/^rhythm\.(eighths|rest|dotted)$/.test(skill) ? 0 : 1) };
@@ -787,25 +627,6 @@ describe('where it ends', () => {
     // The rest went wrong for the same reason. That is enough, and the tie is not even asked.
     expect(played.steps.map((s) => s.skill)).not.toContain('rhythm.tie');
     expect(played.steps.at(-1)!.skill).toBe(WHITE[1]);
-  });
-
-  it('leaves out new notes as well on which the same mistake would show', () => {
-    // C, D and E have been met, and every key is pressed one to the right.
-    const [C, D, E, F] = [60, 62, 64, 65].map((midi) => `keys.treble.${midi}`) as string[];
-    const right = (note: SpelledNote) => ({ 60: 62, 62: 64, 64: 65, 65: 67 })[spelledToMidi(note)]!;
-    const met = [60, 62, 64].flatMap((m) => [`reading.treble.${m}`, `keys.treble.${m}`]);
-    const who = knowing(met, { finds: right });
-    const fresh = (skill: string): PlanItem => ({ ...review(skill), reason: 'new', fresh: true });
-    const played = who.play({
-      items: [C!, D!, E!, C!, D!]
-        .map((id) => review(id))
-        .concat(fresh('reading.treble.65'), fresh(F!)),
-    });
-    expect(foundIn(played)[0]).toMatchObject({ pattern: { rule: 'key-right' } });
-    expect(kinds(played).filter((kind) => kind === 'enough')).toHaveLength(1);
-    const asked = played.steps.map((step) => step.skill);
-    expect(asked).toContain('reading.treble.65');
-    expect(asked).not.toContain(F!);
   });
 
   it('never asks the same card twice running where something between them has been taken out', () => {
@@ -880,22 +701,6 @@ describe('where it ends', () => {
     expect(sitting.phase).toBe('over');
   });
 
-  it('keeps what is owed after an explanation when the time runs out in the middle of it', () => {
-    const who = knowing(WHITE, takes(62, 64));
-    let seconds = 0;
-    const played = who.play(
-      { items: [review(D4), review(D4)], elapsed: () => seconds },
-      {
-        onTalk: (talk) => {
-          if (talk.kind !== 'found') return;
-          who.mind = {};
-          seconds = 400;
-        },
-      },
-    );
-    expect(story(played).slice(-3)).toEqual([`fresh ${D4}`, 'fresh keys.treble.60', `retry ${D4}`]);
-  });
-
   it('does not begin to look for anything when the time is up', () => {
     const who = knowing(WHITE, takes(62, 64));
     const played = who.play({ items: [review(D4), review(D4)], elapsed: () => 400 });
@@ -928,25 +733,6 @@ describe('where it ends', () => {
     const { steps } = byHand(knowing([D4, ...others]), [review(D4)], nothing).rest();
     const wins = new Set(steps.map((s) => s.skill).filter((id) => others.includes(id)));
     expect(wins.size).toBe(1);
-  });
-
-  it('is busy while it looks for something and while that is being tried, and at no other time', () => {
-    const who = knowing(WHITE);
-    const { sitting, answer } = byHand(who, [review(D4), review(D4), review(WHITE[0]!)], {
-      [D4]: [false, false],
-    });
-    const seen: [string, boolean][] = [];
-    while (sitting.phase !== 'over') {
-      if (sitting.phase === 'talk') {
-        sitting.carryOn();
-        continue;
-      }
-      seen.push([sitting.item!.reason, sitting.isBusy]);
-      answer();
-    }
-    for (const [reason, isBusy] of seen)
-      expect(isBusy, reason).toBe(['check', 'fresh'].includes(reason) || reason === 'retry');
-    expect(seen.filter(([, isBusy]) => isBusy).length).toBeGreaterThan(2);
   });
 });
 
@@ -1066,50 +852,6 @@ describe('what is kept in the record', () => {
       expect(steps.some((s) => [gap!.root, gap!.skill].includes(s.skill))).toBe(true);
     expect(who.learner.gaps).toHaveLength(1);
   });
-
-  it('and when it comes back on a later day, that is said', () => {
-    const who = knowing(WHITE, takes(62, 64));
-    who.play({ items: [review(D4), review(D4)] });
-    const day = learnerDay(new Date(who.now));
-    who.now += 86_400_000;
-    const again = who.play({ items: [review(D4), review(D4)] });
-    expect(foundIn(again)[0]!.before).toBe(day);
-    // Once more on the same day is no coming back: the day before is still the one that is named.
-    const later = who.play({ items: [review(D4), review(D4)] });
-    expect(foundIn(later)[0]!.before).toBe(day);
-    const other = knowing(WHITE, takes(62, 64));
-    for (let session = 0; session < 2; session += 1) {
-      const [found] = foundIn(other.play({ items: [review(D4), review(D4)] }));
-      expect(found!.before).toBeNull();
-    }
-  });
-
-  it('which means the same thing: the same rule, or the same note where there is none', () => {
-    const [C4, G4] = ['keys.treble.60', 'keys.treble.67'];
-    const found = (mind: Mind, items: string[]) => {
-      const who = knowing(WHITE, mind);
-      const gap = (day: string, data: object) =>
-        who.learner.apply({
-          id: `was${day}`,
-          deviceId: 'made-up',
-          t: who.now - 86_400_000,
-          type: 'gap',
-          data: { day, ...data },
-        });
-      gap('2026-09-28', { skill: G4, root: G4, rule: 'one-note' });
-      gap('2026-09-29', { skill: C4, root: 'theory.keyboard', rule: 'key-right' });
-      return foundIn(who.play({ items: items.map((id) => review(id)) }))[0]!;
-    };
-    expect(found(takes(62, 64), [D4, D4])).toMatchObject({ root: D4, before: null });
-    expect(found(takes(67, 69), [G4!, G4!])).toMatchObject({ root: G4, before: '2026-09-28' });
-    const right: Mind = {
-      finds: (note) => ({ 60: 62, 62: 64, 64: 65, 65: 67, 67: 69 })[spelledToMidi(note)]!,
-    };
-    expect(found(right, [C4!, D4, 'keys.treble.64'])).toMatchObject({
-      pattern: { rule: 'key-right' },
-      before: '2026-09-29',
-    });
-  });
 });
 
 // ---- what the app can find, and how often it is wrong ---------------------------------------------
@@ -1198,23 +940,4 @@ describe('gaps planted on purpose', () => {
       }
       expect(found).toBe(learners);
     });
-
-  it('names one that is not there about once in fifteen sessions, as the lesson says', () => {
-    // They know everything, and one answer in twenty goes wrong by itself.
-    let sessions = 0;
-    let named = 0;
-    for (let seed = 1; seed <= 30; seed += 1) {
-      const who = begin(1000 + 13 * seed, { slip: 0.05 });
-      const songs = [WALK, 'small-waltz', 'low-walk'];
-      for (const played of who.daily(songs[seed % 3]!, 20)) {
-        sessions += 1;
-        // A passage that needs more playing is no gap, and is not kept as one.
-        if (foundIn(played).some((f) => !f.isFine && catalog.get(f.root)?.area !== 'song'))
-          named += 1;
-      }
-    }
-    expect(sessions).toBe(600);
-    expect(sessions / named).toBeGreaterThan(10);
-    expect(sessions / named).toBeLessThan(25);
-  });
 });

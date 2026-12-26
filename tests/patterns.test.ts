@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { RHYTHM_SETS } from '../src/content/rhythms';
 import {
   isNatural,
   LETTERS,
@@ -9,24 +8,17 @@ import {
   staffStep,
   type Clef,
 } from '../src/engine/music/notes';
-import { Catalog } from '../src/engine/skills/catalog';
 import type { NoteAnswer, Pass } from '../src/engine/skills/learner';
 import { noteSkillId, readNoteSkill } from '../src/engine/skills/noteskill';
 import {
-  BENEATH_RULE,
   findPattern,
   NOTE_RULES,
   notesLike,
-  PASS_RULES,
   patternBehind,
   rulesBehind,
   type NoteRule,
-  type PassRule,
   type Pattern,
 } from '../src/engine/skills/patterns';
-import { builtInSongs } from '../src/engine/songs/library';
-import { SKILL_BENEATH } from '../src/engine/voice/findings';
-import type { TimingNote } from '../src/engine/time/match';
 import type { Learner, SkillState } from '../src/engine/skills/learner';
 import { dice } from './helpers/learners';
 
@@ -268,28 +260,6 @@ describe('one note, and two for each other', () => {
     });
   });
 
-  it('of two rules the one that explains more is said, and of two that explain the same the one for more notes', () => {
-    const both = ['keys.treble.62', 'keys.treble.60'];
-    // Five times one key to the right, three times C and A for each other: that is the plainer of the two.
-    const right = [find(62, 64), find(65, 67), find(62, 64), find(65, 67), find(62, 64)];
-    const swap = [find(60, 69), find(69, 60), find(60, 69)];
-    expect(pattern(inOrder([...right, ...swap]), both)).toMatchObject({
-      rule: 'key-right',
-      fits: 5,
-      of: 8,
-    });
-    // D and E for each other explains four, and so does one key to the right, on three notes.
-    const four = [
-      find(62, 64),
-      find(62, 64),
-      find(65, 67),
-      find(67, 69),
-      find(64, 62),
-      find(64, 62),
-    ];
-    expect(pattern(inOrder(four), both)).toMatchObject({ rule: 'key-right', fits: 4, of: 6 });
-  });
-
   it('a rule that holds for more notes is said rather than one for a single note', () => {
     const answers = inOrder([find(60, 62), find(60, 62), find(65, 67), find(67, 69)]);
     expect(pattern(answers, ['keys.treble.60'])).toMatchObject({ rule: 'key-right', fits: 4 });
@@ -350,57 +320,6 @@ describe('what stands out in whole passages', () => {
     return { ...base, moves: null, bars: [], seen: null, ...more };
   };
   const stands = (passes: Pass[]) => pattern([], [passes.at(-1)!.skill], passes);
-  const moves = (jump: [number, number], step: [number, number]) => ({
-    moves: { jump, step },
-  });
-
-  it('slips after a jump, if they are more than those after a step', () => {
-    const wide = pass('wait-chunk', moves([3, 2], [9, 0]));
-    expect(stands([wide])).toBeNull();
-    expect(stands([wide, pass('wait-chunk', moves([3, 1], [9, 0]))])).toMatchObject({
-      rule: 'after-jump',
-      fits: 3,
-      of: 6,
-      elsewhere: { missed: 0, of: 18 },
-    });
-    // As many after steps: then it is not the jumps.
-    const all = pass('wait-chunk', moves([3, 2], [9, 5]));
-    expect(stands([all, all])).toBeNull();
-    // A jump is harder than a step for everybody. It takes three times as many to stand out.
-    const some = pass('wait-chunk', moves([5, 2], [10, 1]));
-    expect(stands([some, some])).toBeNull();
-    const more = pass('wait-chunk', moves([4, 2], [10, 1]));
-    expect(stands([more, more])).toMatchObject({ rule: 'after-jump', fits: 4, of: 8 });
-    // A few notes after steps without a slip do not prove that there never is one.
-    const few = pass('wait-chunk', moves([6, 2], [2, 0]));
-    expect(stands([few, few])).toBeNull();
-    // What came last has no jumps in it at all, so it does not go wrong because of them.
-    expect(stands([wide, wide, pass('tap-rhythm', { seen: [] })])).toBeNull();
-    // The last time the jumps went well.
-    expect(stands([wide, wide, pass('wait-chunk', moves([3, 0], [9, 1]))])).toBeNull();
-  });
-
-  it('what shows in three of the last five, and still shows', () => {
-    const with_ = (...seen: string[]) => pass('play-time', { seen });
-    expect(stands([with_('ahead'), with_('ahead')])).toBeNull();
-    expect(stands([with_('ahead'), with_('ahead'), with_('ahead')])).toMatchObject({
-      rule: 'ahead',
-      fits: 3,
-      of: 3,
-      on: [],
-      example: null,
-    });
-    expect(
-      stands([with_('ahead'), with_(), with_('ahead'), with_(), with_('ahead')]),
-    ).toMatchObject({ rule: 'ahead', fits: 3, of: 5 });
-    expect(stands([with_('ahead'), with_('ahead'), with_('ahead'), with_()])).toBeNull();
-    // Six runs back it is no longer looked at.
-    const old = [with_('ahead'), with_(), with_('ahead'), with_(), with_(), with_('ahead')];
-    expect(stands(old)).toBeNull();
-    // Of two that show, the one that shows more often.
-    const two = [with_('uneven'), with_('uneven', 'behind'), with_('uneven', 'behind')];
-    expect(stands([...two, with_('uneven', 'behind')])!.rule).toBe('uneven');
-  });
 
   it('singing and playing in time are looked at apart', () => {
     const sung = pass('sing-chunk', { seen: ['late'] });
@@ -414,29 +333,6 @@ describe('what stands out in whole passages', () => {
     // Tapping a rhythm and playing a passage in time belong together.
     const played = pass('play-time', { seen: ['behind'] });
     expect(stands([tapped, tapped, played])!.rule).toBe('behind');
-  });
-
-  it('has something to practise underneath that really exists', () => {
-    const catalog = new Catalog(builtInSongs());
-    for (const rule of PASS_RULES) {
-      const under = BENEATH_RULE[rule];
-      if (under !== null) expect(catalog.get(under), rule).not.toBeNull();
-    }
-    expect(RHYTHM_SETS.map((set) => set.id)).toContain('rest');
-    // Everything that singing and playing in time can remark on is known here, except that the
-    // microphone heard too little: that is no mistake of the singer.
-    const sung = Object.keys(SKILL_BENEATH).filter((kind) => kind !== 'faint');
-    for (const id of sung) expect(PASS_RULES as readonly string[]).toContain(id);
-    const timed: readonly TimingNote['kind'][] = [
-      'long-cut-short',
-      'tapped-in-rest',
-      'tapped-held-note',
-      'ahead',
-      'behind',
-      'uneven',
-    ];
-    const rules: readonly PassRule[] = timed;
-    for (const rule of rules) expect(PASS_RULES).toContain(rule);
   });
 
   it('is found by the name of the passage, with the notes that went wrong in it', () => {

@@ -1,0 +1,340 @@
+// The pages of what goes round: a beat, with a switch for each instrument, and
+// a verse that is spoken over one, with its words as a picture and on a staff.
+
+import { useMemo, useRef, useState } from 'preact/hooks';
+import { plural } from '../../app/format';
+import { useBoxSize } from '../../app/hooks';
+import { isOn, play, stop } from '../../app/player';
+import { goBackTo, href } from '../../app/router';
+import { changeSong, prefs, removeSong, songOf, verses } from '../../app/state';
+import {
+  bpmOf,
+  IN_STEP,
+  isSteady,
+  keptAs,
+  turned,
+  type Beat,
+  type OwnBeat,
+} from '../../engine/beats/beats';
+import { inHalves } from '../../engine/beats/flows';
+import { plainTerms, siteName } from '../../engine/beats/source';
+import type { Mark, Piece } from '../../engine/player/piece';
+import { excerpt, wholeTune } from '../../engine/score/excerpt';
+import type { Song } from '../../engine/songs/library';
+import { Notation } from '../../ui/Notation';
+import { PageTop } from '../../ui/PageTop';
+import { PartRows } from '../../ui/PartRows';
+import { WordsPicture } from '../../ui/WordsPicture';
+import { allBeats, beatNamed, beatUnder, pieceOfBeat, pieceOfVerse } from './beats';
+import { CARRIED, dropBeat, keepBeat } from './ownbeat';
+
+/** "73.1", or "88" where it is that or nearly. */
+const saidSpeed = (bpm: number): string => String(Math.round(bpm * 10) / 10);
+
+/** Starts it and stops it. */
+function Play({ piece }: { piece: Piece }) {
+  const isPlaying = isOn(piece.name);
+  return (
+    <button
+      type="button"
+      class="primary"
+      onClick={() => (isPlaying ? stop() : play(piece))}
+      data-testid="play-round"
+    >
+      {isPlaying ? 'Stop' : 'Play it'}
+    </button>
+  );
+}
+
+/** Who plays, each with a switch. While it plays they are in the bar that holds it, at the bottom of the page. */
+function Players({ piece }: { piece: Piece }) {
+  const hasSwitches = piece.parts.filter(({ isUnheard }) => !isUnheard).length > 1;
+  return isOn(piece.name) ? (
+    hasSwitches ? (
+      <p class="small muted">Who plays is in the bar below, each with a switch.</p>
+    ) : null
+  ) : (
+    <div class="who-plays" data-testid="song-parts">
+      {hasSwitches && (
+        <span class="small muted">Switch off whatever you do not want, also while it plays:</span>
+      )}
+      <PartRows piece={piece} />
+    </div>
+  );
+}
+
+function NotHere({ what }: { what: string }) {
+  return (
+    <main class="page" data-testid="missing-song">
+      <p>{what}</p>
+      <a class="button" href={href('songs')}>
+        Back to the songs
+      </a>
+    </main>
+  );
+}
+
+/** Asks once more before something is thrown away. */
+function Remove(props: { what: string; says: string; onRemove: () => Promise<void> }) {
+  const [asks, setAsks] = useState(false);
+  return (
+    <div class="row">
+      {asks ? (
+        <>
+          <span>{props.says}</span>
+          <button
+            type="button"
+            class="danger"
+            onClick={() => {
+              stop();
+              void props.onRemove().then(() => goBackTo('songs'));
+            }}
+            data-testid="confirm-remove"
+          >
+            Remove it
+          </button>
+          <button type="button" onClick={() => setAsks(false)}>
+            Keep it
+          </button>
+        </>
+      ) : (
+        <button type="button" onClick={() => setAsks(true)} data-testid="remove-song">
+          {props.what}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---- a beat --------------------------------------------------------------------------------
+
+/** What the app has found out about a sound file of the learner's own. */
+function heardOf(beat: Beat, own: OwnBeat): string {
+  if (!isSteady(own))
+    return 'The app heard no steady beat in it, so all of it goes round, from its beginning to its end.';
+  const says = own.byHand ? 'as you have counted it' : 'as the app hears it';
+  return `${saidSpeed(bpmOf(beat))} beats a minute, ${says}. ${plural(beat.bars, 'bar')} of it go round, from one bar line to another.`;
+}
+
+/** The name of one of the learner's own, where its file came from, and how to be rid of it. */
+function Own({ id, own }: { id: string; own: OwnBeat }) {
+  const { source, bytes, title } = own;
+  return (
+    <section class="card">
+      <label class="stacked">
+        <span>What it is called</span>
+        <input
+          type="text"
+          value={title}
+          maxLength={80}
+          onChange={({ currentTarget }) => {
+            const next = currentTarget.value.trim();
+            if (next) void keepBeat(id, { ...own, title: next });
+          }}
+          data-testid="beat-title"
+        />
+      </label>
+      {source && (
+        <p class="small" data-testid="beat-source">
+          {source.by ? `By ${source.by}, found on ` : 'Found on '}
+          {siteName(source.from)}. {plainTerms(source.terms)}{' '}
+          {source.page && (
+            <a href={source.page} target="_blank" rel="noopener noreferrer">
+              Its page
+            </a>
+          )}{' '}
+          {source.termsAt && (
+            <a href={source.termsAt} target="_blank" rel="noopener noreferrer">
+              Its terms
+            </a>
+          )}
+        </p>
+      )}
+      <p class="small muted">
+        The sound file has {(bytes / 1_000_000).toFixed(1)} MB and is kept with your record,
+        unchanged.
+        {bytes > CARRIED &&
+          ' That is more than 5 MB: some ways of carrying a record from one device to another leave such large files behind, and Obsidian’s own Sync does so on its standard plan. On the other device this beat would then be listed without its sound.'}
+      </p>
+      <Remove
+        what="Remove this beat"
+        says={`Remove “${title}” with its sound file? This cannot be undone.`}
+        onRemove={() => dropBeat(id, own)}
+      />
+    </section>
+  );
+}
+
+/** One beat: its instruments, each with a switch, going round for as long as it is wanted. */
+export function BeatScreen({ args }: { args: string[] }) {
+  const id = args[0] ?? '';
+  const sounding = beatNamed(id);
+  const piece = useMemo(() => sounding && pieceOfBeat(sounding), [id, sounding?.own]);
+  if (!sounding || !piece) return <NotHere what="This beat is not among your songs." />;
+  const { beat, own } = sounding;
+  const spoken = verses.value.filter((song) => beatUnder(song).beat.id === id);
+  return (
+    <main class="page" data-testid="beat">
+      <PageTop title={beat.title} label="Beat" tone="slate" above="songs" />
+      <p class="muted small">
+        {own
+          ? heardOf(beat, own)
+          : `${beat.about} ${saidSpeed(bpmOf(beat))} beats a minute, ${plural(beat.bars, 'bar')} that go round until you stop them.`}
+      </p>
+      <section class="card">
+        <div class="row">
+          <Play piece={piece} />
+          {spoken.map((song) => (
+            <a class="button" href={href(`song/${song.id}`)}>
+              With the words of “{song.title}”
+            </a>
+          ))}
+        </div>
+        <Players piece={piece} />
+      </section>
+      {own && <Own id={keptAs(id)!} own={own} />}
+    </main>
+  );
+}
+
+// ---- a verse -------------------------------------------------------------------------------
+
+/** What it means for the sound that a beat is not played at the speed it was recorded at. Nothing where that cannot be heard. */
+function saidTurn(rate: number): string | null {
+  if (Math.abs(rate - 1) < IN_STEP) return null;
+  const [pace, pitch] = rate > 1 ? ['faster', 'higher'] : ['slower', 'lower'];
+  const much = Math.round(Math.abs(rate - 1) * 100);
+  return `Here it goes ${much} percent ${pace} than it was recorded, and sounds that much ${pitch}, as a record does.`;
+}
+
+/** Which beat goes under the words. */
+function Under({ song }: { song: Song }) {
+  const { id, score, spoken } = song;
+  const { beat: under } = beatUnder(song);
+  const turn = saidTurn(turned(under, score.tempoBpm).rate);
+  const choose = async (beat: string) => {
+    const wasOn = isOn(pieceOfVerse(song).name);
+    stop();
+    // (On which bar of its beat a verse begins was said of the beat it had.)
+    const { beatBar: _, ...rest } = spoken ?? {};
+    await changeSong(id, { spoken: { ...rest, beat } });
+    const next = songOf(id);
+    if (wasOn && next) play(pieceOfVerse(next));
+  };
+  return (
+    <div class="under" data-testid="under">
+      <span class="small muted">The beat under it:</span>
+      <div class="row left">
+        {allBeats().map(({ beat }) => (
+          <button
+            type="button"
+            class={`chip${beat.id === under.id ? ' on' : ''}`}
+            aria-pressed={beat.id === under.id}
+            onClick={() => void choose(beat.id)}
+            data-testid={`under-${beat.id}`}
+          >
+            {beat.title}
+          </button>
+        ))}
+      </div>
+      {turn && <p class="small muted">{turn}</p>}
+    </div>
+  );
+}
+
+/** A verse longer than this shows so many bars of its notes at first. */
+const SOME_BARS = 16;
+/** Narrower than this, in pixels, a bar full of words does not fit on one line. */
+const ONE_BAR = 620;
+
+/** A verse on a staff. On a narrow page each bar has two lines. */
+function Written({ song, piece }: { song: Song; piece: string }) {
+  const { score, title } = song;
+  const { bars } = score;
+  const box = useRef<HTMLDivElement>(null);
+  const { width } = useBoxSize(box);
+  const [showsAll, setShowsAll] = useState(false);
+  const isLong = bars.length > SOME_BARS;
+  const isCut = isLong && !showsAll && !isOn(piece);
+  const isNarrow = width < ONE_BAR * (prefs.value.notationSize / 100);
+  const halves = useMemo(
+    () => (isNarrow ? inHalves(score, isCut ? SOME_BARS : undefined) : null),
+    [score, isNarrow, isCut],
+  );
+  const cut = useMemo(
+    () =>
+      halves ??
+      (isCut ? excerpt(score, bars[0]!.number, bars[SOME_BARS - 1]!.number) : wholeTune(score)),
+    [score, halves, isCut],
+  );
+  const charOf = useMemo(
+    () => (mark: Mark) => (typeof mark === 'number' ? cut.charAt(mark) : null),
+    [cut],
+  );
+  return (
+    <div ref={box}>
+      <Notation
+        abc={cut.abc}
+        lit={{ piece, charOf }}
+        label={`The rhythm of ${title}`}
+        asItStands={halves !== null}
+        follow={isLong && !isCut}
+      />
+      {isCut && (
+        <button
+          type="button"
+          class="quiet"
+          onClick={() => setShowsAll(true)}
+          data-testid="show-all"
+        >
+          Show all {bars.length} bars
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Words that are spoken over a beat. */
+export function VersePage({ song }: { song: Song }) {
+  const { id, title, source, score, origin } = song;
+  const piece = useMemo(() => pieceOfVerse(song), [song]);
+  return (
+    <main class="page" data-testid="verse">
+      <PageTop title={title} label="Song" tone="rust" above="songs" />
+      <p class="muted small">
+        {source && `${source}. `}Spoken over a beat, {Math.round(score.tempoBpm)} beats a minute.
+      </p>
+      <section class="card">
+        <WordsPicture piece={piece} />
+        <div class="row">
+          <Play piece={piece} />
+        </div>
+        <Under song={song} />
+        <Players piece={piece} />
+      </section>
+      <section class="card">
+        <h2>As notes</h2>
+        <Written song={song} piece={piece.name} />
+        <p class="small muted">
+          Only where a syllable begins is written down. How long it is held hardly matters here, so
+          each note lasts until the next one, or until its beat is over.{' '}
+          <a href={href('why/flow')}>Why a bar has sixteen places</a>
+        </p>
+        <div class="row">
+          <a class="button" href={href(`edit/${id}`)} data-testid="change-notes">
+            Change the notes
+          </a>
+        </div>
+      </section>
+      {origin === 'mine' && (
+        <section class="card">
+          <Remove
+            what="Remove this song"
+            says={`Remove “${title}”? You can put it back.`}
+            onRemove={() => removeSong(id)}
+          />
+        </section>
+      )}
+    </main>
+  );
+}

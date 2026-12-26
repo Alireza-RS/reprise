@@ -1,5 +1,6 @@
 // Sound that the tests make up for themselves, so that none of them needs a recording of anybody's.
 
+import type { Flow } from '../src/engine/beats/flows';
 import { dice } from '../src/engine/random';
 
 /**
@@ -23,4 +24,30 @@ export function madeUpBeat(bpm: number, rate = 22_050): Float32Array {
       put((k + half) * beat, 0.02, (t) => 0.12 * (roll() * 2 - 1) * Math.exp(-t * 200));
   }
   return sound;
+}
+
+/** A verse as the record of an earlier version keeps it: so many bars, with nine or ten syllables in each. */
+export function madeUpFlow(bars: number, more: Partial<Flow> = {}): Flow {
+  const places = [
+    [0, 2, 3, 5, 6, 8, 9, 10, 12, 14],
+    [0, 2, 3, 5, 6, 8, 10, 12, 14],
+  ];
+  const syllables = Array.from({ length: bars }, (_, bar) =>
+    places[bar % 2]!.map((place) => ({
+      slot: 16 * bar + place,
+      ...(place % 4 === 0 ? { stress: true as const } : {}),
+      ...(place === 12 ? { rhyme: 'AB'[bar % 2]! } : {}),
+    })),
+  ).flat();
+  return {
+    title: 'Night bus',
+    artist: 'Nobody Inparticular',
+    words: syllables.map((_, i) => (i % 7 === 3 ? 'win-dow' : 'glass')).join(' '),
+    bpm: 96,
+    cut: 4,
+    bars,
+    syllables,
+    made: Date.UTC(2026, 11, 20),
+    ...more,
+  };
 }

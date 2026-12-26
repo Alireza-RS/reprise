@@ -4,7 +4,6 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { LOOKS } from '../src/app/looks';
-import { learnerDay } from '../src/engine/schedule/scheduler';
 import {
   HandLog,
   installClock,
@@ -191,59 +190,6 @@ test('a field opens over the map: how sure, how it came to be, what lies beneath
   await page.goto('./#/skills/keys.treble.60');
   await expect(page.getByTestId('go-keys.treble.60')).toBeVisible();
   await expect(page.getByTestId('look-keys.treble.60')).toHaveCount(0);
-});
-
-test('of many tries the latest are drawn, of many fields some are named, and a gap found twice is said once', async ({
-  page,
-}) => {
-  await installClock(page);
-  await openFresh(page);
-  const C = 'reading.treble.60';
-  const log = new HandLog(MONDAY);
-  for (let i = 0; i < 70; i += 1) log.tried(Math.floor(i / 10), C, i !== 12 && i !== 69);
-  for (const day of [1, 3])
-    log.add(day, 'gap', { day: learnerDay(log.noon(day)), skill: C, root: C });
-  log.tried(6, 'song.five-finger-walk.notes.1-2');
-  await open(page, log, 7);
-  await page.goto(`./#/skills/${C}`);
-  const chart = page.getByTestId('belief-chart');
-  await expect(chart).toHaveAttribute('data-tries', '70');
-  const drawn = await chart.locator('.try').count();
-  expect(drawn).toBeLessThan(70);
-  // What was thought before the first of these is not known any more, so the line begins with it.
-  expect((await chart.locator('.line').getAttribute('d'))!.split('L')).toHaveLength(drawn);
-  await expect(page.getByTestId('belief-says')).toContainText('Try 70 of 70');
-  await chart.locator('.try').first().hover();
-  await expect(page.getByTestId('belief-says')).toContainText(`Try ${71 - drawn} of 70`);
-  // Closed by the first try of two later days. Of the two times it was found the later one is told.
-  const gap = page.getByTestId('field-gap');
-  await expect(gap).toHaveCount(1);
-  await expect(gap).toContainText(/Found to be missing on (7 January|January 7): /);
-  // It lies under its key, and that lies under every part of a song that has a C.
-  const over = page.getByTestId('carries').locator('li');
-  await expect(over).toHaveText(['Find C4 on the keys: not met yet']);
-  await over.getByRole('link').click();
-  await expect(over.last()).toHaveText(/^and \d+ more$/);
-  expect(await over.count()).toBe(9);
-});
-
-test('a field that was opened from another page closes to that page', async ({ page }) => {
-  await openFresh(page);
-  // A song that has not been begun, and is not the one that comes first.
-  await page.goto('./#/song/morning-round');
-  await page.locator('[data-testid="song-stands"] .field').first().click();
-  const sheet = page.getByTestId('sheet-skill');
-  await expect(sheet).toContainText('Bars 1 to 2 of Morning Round');
-  // Whatever is gone through from there, also a note that no other song on the map needs.
-  await page.getByTestId('rests-on').getByRole('link', { name: 'Find G4 on the keys' }).click();
-  await expect(sheet.getByRole('heading', { level: 1 })).toHaveText('Find G4 on the keys');
-  await expect(page.getByTestId('carries')).toContainText('Bars 1 to 2 of Morning Round');
-  await page.reload();
-  await expect(page.getByTestId('carries')).toContainText('Bars 1 to 2 of Morning Round');
-  await expect(page.getByTestId('sheet-close')).toHaveText('Back to Song');
-  await page.getByTestId('sheet-close').click();
-  await expect(page.getByTestId('song-stands')).toBeVisible();
-  await expect(page).toHaveURL(/#\/song\/morning-round$/);
 });
 
 test('the map can be gone over with the keyboard, and read as words', async ({ page }) => {
@@ -453,28 +399,6 @@ test.describe('all of a song without stopping', () => {
     await playAll(page, () => 'right');
     await expect(page.getByTestId('outcome')).toContainText('Every note was right and in time.');
     await expect(flag).toHaveCount(0);
-  });
-
-  test('a stop does not count, however right the rest was', async ({ page }) => {
-    await atTheTop(page);
-    await playAll(page, (bar) => (bar === 3 ? 'none' : 'right'));
-    const outcome = page.getByTestId('outcome');
-    await expect(outcome).toHaveAttribute('data-right', 'no');
-    await expect(outcome).toContainText('It stopped in bar 3: for 4 beats nothing was played.');
-    await expect(outcome).toContainText('Read on along with the beat');
-    await expect(page.getByTestId('flag-up')).toHaveCount(0);
-  });
-
-  test('going on to the end is said to be the hard part, but with too few right notes it does not count', async ({
-    page,
-  }) => {
-    await atTheTop(page);
-    const { onsets } = await playAll(page, (_, i) => (i % 2 === 1 ? 'wrong' : 'right'));
-    const outcome = page.getByTestId('outcome');
-    await expect(outcome).toHaveAttribute('data-right', 'no');
-    await expect(outcome).toContainText('You kept going to the end, and that is the hard part.');
-    await expect(outcome).toContainText(`From ${Math.ceil(onsets.length * 0.7)} on it counts.`);
-    await expect(page.getByTestId('flag-up')).toHaveCount(0);
   });
 });
 

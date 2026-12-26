@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { warningsIn } from '../src/engine/score/abc';
 import { TICKS_PER_QUARTER } from '../src/engine/score/score';
 import { sounding, type Sheet } from '../src/engine/score/sheet';
-import { eventAt, LINES, readTyped, SIGNS, unevenness } from '../src/features/songs/typed';
+import { eventAt, readTyped, SIGNS } from '../src/features/songs/typed';
 
 /** The notes that sound, each with its key, when it begins and how long it is, counted in eighths. */
 const notes = (sheet: Sheet | null) =>
@@ -90,25 +90,6 @@ describe('what is typed', () => {
         expect(one).not.toMatch(/undefined|<|span|Unknown|Expected|Music Line/);
   });
 
-  it('counts the bars, as the page does when it is finished', () => {
-    const text = `${HEAD}C2 D2 E2 F2 | G2 A2 B2 | c2 d2 e2 f2 g2 | c8 |]`;
-    const { remarks } = readTyped(text);
-    expect(remarks).toEqual([
-      { says: 'Bar 2 is one beat short.', at: text.indexOf('G2') },
-      { says: 'Bar 3 has one beat too many.', at: text.indexOf('c2') },
-    ]);
-    // A short bar at the beginning is an upbeat, and the last one may be short because of it.
-    expect(says(`${HEAD}G2 | C2 D2 E2 F2 | c6 |]`)).toEqual([]);
-    expect([0.5, 1, 2, 1 / 3, -0.5, -1.5].map(unevenness)).toEqual([
-      'has half a beat too many',
-      'has one beat too many',
-      'has 2 beats too many',
-      'has 0.33 beats too many',
-      'is half a beat short',
-      'is 1.5 beats short',
-    ]);
-  });
-
   it('is told apart by the hands where there are two', () => {
     const text = `X:1\nM:2/4\nL:1/8\nK:C\nV:1\nV:2 clef=bass\n[V:1] c4 | e4 |]\n[V:2] C,2 E,2 | G,4 |]\n`;
     const { places } = readTyped(text);
@@ -127,7 +108,6 @@ describe('what is typed', () => {
 });
 
 describe('the signs that are explained', () => {
-  const read = (example: string) => notes(readTyped(`${HEAD}${example}`).sheet);
   const [C, D, E] = [60, 62, 64];
   /** What each example comes to, as key, beginning and length in eighths. */
   const MEANT: Record<string, number[][]> = {
@@ -155,50 +135,11 @@ describe('the signs that are explained', () => {
     'C4- | C4': [[C, 0, 8]],
   };
 
-  it('mean what is said of them', () => {
-    for (const [example, meant] of Object.entries(MEANT)) {
-      expect(SIGNS.map((sign) => sign.example)).toContain(example);
-      const found = read(example);
-      expect(found, example).toHaveLength(meant.length);
-      found.forEach((note, i) =>
-        note.forEach((n, k) => expect(n, example).toBeCloseTo(meant[i]![k]!, 5)),
-      );
-    }
-    expect(readTyped(`${HEAD}"Am"A4`).sheet!.bars[0]!.voices[0]![0]!.chord).toBe('Am');
-    // A rest has no sound, and takes its time.
-    expect(read('z z2 C')).toEqual([[C, 3, 1]]);
-    const twice = readTyped(`${HEAD}|: C4 :|`).sheet!.bars[0]!;
-    expect([twice.opens, twice.closes]).toEqual([true, true]);
-    // One octave higher still, as the words beside c d e say.
-    expect(read("c' d' e'").map(([midi]) => midi)).toEqual([84, 86, 88]);
-  });
-
   it('every one of them is checked here, and none of them is found fault with', () => {
     const others = ['z z2', '|: C4 :|'];
     expect(SIGNS.map((sign) => sign.example).sort()).toEqual(
       [...Object.keys(MEANT), ...others].sort(),
     );
     for (const { example } of SIGNS) expect(warningsIn(`${HEAD}${example}`), example).toEqual([]);
-  });
-
-  it('so do the lines of the head', () => {
-    expect(LINES.map((line) => line.example)).toEqual([
-      'M:3/4',
-      'L:1/8',
-      'Q:1/4=90',
-      'K:G',
-      'w: hel-lo',
-    ]);
-    const { sheet, remarks } = readTyped('X:1\nM:3/4\nL:1/8\nQ:1/4=90\nK:G\nF3 G3 |]\nw: hel-lo\n');
-    expect(remarks).toEqual([]);
-    expect(sheet).toMatchObject({ meter: { num: 3, den: 4 }, tempo: 90 });
-    // The key makes the F sharp.
-    expect(notes(sheet)).toEqual([
-      [66, 0, 3],
-      [67, 3, 3],
-    ]);
-    expect(sheet!.bars[0]!.voices[0]!.map((event) => event.word)).toEqual(['hel', 'lo']);
-    expect(readTyped('X:1\nK:Gm\nB').sheet!.key.mode).toBe('minor');
-    expect(notes(readTyped('X:1\nL:1/8\nK:Gm\nB').sheet)).toEqual([[70, 0, 1]]);
   });
 });

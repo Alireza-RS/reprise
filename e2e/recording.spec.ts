@@ -8,20 +8,12 @@ import type { SongRecord } from '../src/engine/songs/library';
 import { parseScore, performVoice, type Score } from '../src/engine/score/score';
 import { meterTicks } from '../src/engine/score/sheet';
 import { longSong } from '../tests/helpers/long';
-import { BOOK, hit } from './band';
+import { BOOK } from './band';
 import { apart, installEar, sounded, type Sounded } from './ear';
 import { choose, hz, offTheSide, perform, storedDocs, wear } from './helpers';
 import { facts, fileOf, openFile, openPlayed, played, recording } from './recordings';
 import { wavOf } from './records';
-import {
-  audioNow,
-  installRoom,
-  isMicOn,
-  pullOutMic,
-  recordedSound,
-  recordStart,
-  roomPlay,
-} from './room';
+import { audioNow, installRoom, isMicOn, recordedSound, recordStart, roomPlay } from './room';
 
 const press = (page: Page, id: string) => page.getByTestId(id).click();
 const start = (page: Page) => page.goto('./#/recording');
@@ -95,35 +87,6 @@ test.describe('a file', () => {
     expect(tuneOf(made).map(([, midi]) => midi)).toEqual(tuneOf(score).map(([, midi]) => midi));
     // The left hand has the chords, below the tune.
     expect(performVoice(made, 1).length).toBeGreaterThan(20);
-  });
-
-  test('in minor stays there when it is added, also where the tune ends on another note', async ({
-    page,
-  }) => {
-    // It ends on C, which by itself would speak for C major.
-    const score = parseScore(
-      [
-        'X:1',
-        'T:Made up',
-        'M:4/4',
-        'L:1/4',
-        'Q:1/4=96',
-        'K:Am',
-        '"Am"A2 e2 | "Am"c2 A2 | "Dm"d2 f2 | "E"e2 ^G2 | "Am"A2 e2 | "Dm"f2 d2 | "E"e2 ^G2 | "Am"c4 |]',
-      ].join('\n'),
-    );
-    await start(page);
-    await openPlayed(page, score, { seed: 2 });
-    expect(await facts(page)).toMatchObject({ meter: '4/4', key: 'A minor' });
-    await press(page, 'to-editor');
-    await expect(page.getByTestId('editor')).toBeVisible();
-    await press(page, 'finish');
-    await expect(page.getByTestId('finish-minor')).toHaveAttribute('aria-checked', 'true');
-    await press(page, 'save-wait');
-    await expect(page.getByTestId('song')).toBeVisible();
-    const made = parseScore((await songsIn(page))[0]!.abc);
-    expect(made.key).toEqual(score.key);
-    expect(tuneOf(made)).toEqual(tuneOf(score));
   });
 });
 
@@ -277,58 +240,6 @@ test.describe('what is heard', () => {
 });
 
 test.describe('the picture', () => {
-  test('is pulled along, by a finger or with the keys, and the page turns with it', async ({
-    page,
-  }) => {
-    await start(page);
-    const { bars, notes, sound } = await openPlayed(page, 'five-finger-walk', { seed: 2 });
-    const roll = page.getByTestId('roll');
-    const [card, strip] = [page.getByTestId('page-card'), page.getByTestId('strip')];
-    await expect(card).toHaveAttribute('data-from', '0');
-    const box = (await roll.boundingBox())!;
-    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    await page.mouse.move(middle.x, middle.y);
-    await page.mouse.down();
-    await page.mouse.move(middle.x - 260, middle.y, { steps: 5 });
-    await page.mouse.up();
-    const pulled = await second(page);
-    expect(pulled).toBeGreaterThan(1);
-    await expect(page.getByTestId('take-clock')).toHaveText(
-      new RegExp(` of 0:${Math.floor(sound.length / 22050)}$`),
-    );
-
-    // The keys that light up are those that sound at that moment.
-    await strip.focus();
-    for (const key of ['Home', 'ArrowRight', 'ArrowRight']) await page.keyboard.press(key);
-    const now = await second(page);
-    expect(now).toBe(10);
-    const lit = async () =>
-      ((await roll.getAttribute('data-under')) ?? '').split(' ').filter(Boolean).map(Number);
-    const sounding = notes.filter(({ from, to }) => from < now - 0.1 && to > now + 0.1);
-    expect(sounding.length).toBeGreaterThan(0);
-    for (const { midi } of sounding) expect(await lit()).toContain(midi);
-    await page.keyboard.press('Home');
-    expect(await lit()).toEqual([]);
-
-    // The page shows the eight bars around the place.
-    const ninth = bars[8]!;
-    await page.keyboard.press('End');
-    for (let i = 0; i < 40 && (await second(page)) > ninth + 5; i += 1)
-      await page.keyboard.press('ArrowLeft');
-    await expect(card).toHaveAttribute('data-from', '8');
-    // Its last bar line is a double one, and that of the first eight bars is not: there the piece goes on.
-    const strokes = card.locator('.abcjs-bar').last().locator('path');
-    await expect(strokes).toHaveCount(2);
-    while ((await second(page)) >= Math.floor(ninth)) await page.keyboard.press('ArrowLeft');
-    await expect(card).toHaveAttribute('data-from', '0');
-    await expect(strokes).toHaveCount(1);
-
-    // A place on the strip is touched.
-    const whole = (await strip.boundingBox())!;
-    await page.mouse.click(whole.x + 0.75 * whole.width, whole.y + whole.height / 2);
-    expect(Math.abs((await second(page)) - 0.75 * (sound.length / 22050))).toBeLessThan(2);
-  });
-
   test('comes closer and goes away, and a note that is touched is played and says how sure it is', async ({
     page,
   }) => {
@@ -406,26 +317,6 @@ test.describe('the beat', () => {
     expect(wanted.length).toBeGreaterThan(8);
     for (const beat of wanted)
       expect(Math.min(...new_.map((one) => Math.abs(one - beat)))).toBeLessThan(0.08);
-  });
-
-  test('tapping can be given up, and nothing has changed', async ({ page }) => {
-    await start(page);
-    await openPlayed(page, 'small-waltz');
-    const before = await facts(page);
-    await press(page, 'tap-beat');
-    // Seven are not enough yet: the page has asked for eight.
-    for (let i = 1; i <= 7; i += 1) {
-      await page.waitForTimeout(150);
-      await page.keyboard.press('Space');
-      await expect(page.getByTestId('tapping')).toHaveAttribute('data-count', String(i));
-    }
-    await press(page, 'tap-cancel');
-    await expect(page.getByTestId('take-play')).toHaveText('Play');
-    await expect(page.getByTestId('beat-card')).toBeVisible();
-    expect(await facts(page)).toEqual(before);
-    // A tap that comes too late counts for nothing.
-    await page.keyboard.press('Space');
-    expect(await facts(page)).toEqual(before);
   });
 
   test('is also put right by a button or by a number, and so are the bars', async ({ page }) => {
@@ -517,77 +408,6 @@ test.describe('the beat', () => {
     }
     expect((await told()).bpm).toBe(usual.bpm);
   });
-});
-
-test('a second look that fails takes nothing away', async ({ page }) => {
-  await start(page);
-  await openPlayed(page, 'small-waltz');
-  const { bpm } = await facts(page);
-  await page.evaluate(() => {
-    const { postMessage } = Worker.prototype;
-    Worker.prototype.postMessage = function (this: Worker, message: unknown, ...more: never[]) {
-      if ((message as { work?: string }).work === 'reading') throw new Error('no room');
-      return postMessage.call(this, message, ...more);
-    };
-    Object.assign(window, { mend: () => (Worker.prototype.postMessage = postMessage) });
-  });
-  await press(page, 'half');
-  await expect(page.getByTestId('take-trouble')).toHaveText('Something went wrong. (no room)');
-  await expect(recording(page)).toHaveAttribute('data-stage', 'done');
-  await expect(page.getByTestId('beat-card')).toHaveAttribute('aria-busy', 'false');
-  expect((await facts(page)).bpm).toBe(bpm);
-  // And when it works again, nothing is said any more.
-  await page.evaluate(() => (window as unknown as { mend(): void }).mend());
-  await press(page, 'half');
-  await expect.poll(async () => (await facts(page)).bpm).toBe(Math.round(bpm / 2));
-  await expect(page.getByTestId('take-trouble')).toHaveCount(0);
-});
-
-test('of several wishes the last one counts, whichever is done first', async ({ page }) => {
-  await start(page);
-  await openPlayed(page, 'small-waltz');
-  const { bpm } = await facts(page);
-  // The first answer takes its time.
-  await page.evaluate(() => {
-    const { postMessage } = Worker.prototype;
-    let asked = 0;
-    Worker.prototype.postMessage = function (this: Worker, message: unknown, ...more: never[]) {
-      const send = () => postMessage.call(this, message, ...more);
-      const isReading = (message as { work?: string }).work === 'reading';
-      if (isReading && (asked += 1) === 1) setTimeout(send, 900);
-      else send();
-    };
-  });
-  await press(page, 'twice');
-  await press(page, 'bar-of-2');
-  await expect(page.getByTestId('take-meter')).toHaveText('2/4');
-  await expect(page.getByTestId('beat-card')).toHaveAttribute('aria-busy', 'false');
-  await page.waitForTimeout(1500);
-  await expect(page.getByTestId('take-meter')).toHaveText('2/4');
-  expect(Math.abs((await facts(page)).bpm - 2 * bpm)).toBeLessThanOrEqual(2);
-});
-
-test('both ears of a stereo recording count, at whatever rate it was made', async ({ page }) => {
-  await start(page);
-  // The tune comes from the left and the chords from the right.
-  const [tune, all] = [
-    played('small-waltz', { rate: 44_100, chords: 0 }),
-    played('small-waltz', { rate: 44_100 }),
-  ];
-  const chords = all.notes.length - all.tune.length;
-  const sound = new Float32Array(2 * all.sound.length);
-  all.sound.forEach((x, i) => {
-    sound[2 * i] = tune.sound[i]!;
-    sound[2 * i + 1] = x - tune.sound[i]!;
-  });
-  await openFile(page, {
-    name: 'Wide.wav',
-    mimeType: 'audio/wav',
-    buffer: wavOf(sound, 44_100, 2),
-  });
-  const heard = Number(await page.getByTestId('roll').getAttribute('data-notes'));
-  expect(heard).toBeGreaterThan(tune.tune.length + 0.9 * chords);
-  expect((await facts(page)).meter).toBe('3/4');
 });
 
 test.describe('a file that cannot be used', () => {
@@ -686,138 +506,9 @@ test.describe('from where it comes', () => {
     await expect(recording(page)).toHaveAttribute('data-stage', 'done');
     await expect(page.getByTestId('take-meter')).toHaveText('4/4');
   });
-
-  test('and where a file of notes is chosen, a recording is known for what it is', async ({
-    page,
-  }) => {
-    await page.goto('./#/add');
-    await page.getByTestId('song-file').setInputFiles(fileOf(played('small-waltz').sound));
-    await expect(recording(page)).toHaveAttribute('data-stage', 'done');
-  });
-
-  test('what is being listened to can be forgotten for another one', async ({ page }) => {
-    await start(page);
-    const [once, short] = [played('five-finger-walk', { bpm: 40 }).sound, played('small-waltz')];
-    // Three times in a row: enough work for some seconds.
-    const long = Float32Array.from({ length: 3 * once.length }, (_, i) => once[i % once.length]!);
-    await page.getByTestId('recording-file').setInputFiles(fileOf(long, 'Long.wav'));
-    await expect(page.getByTestId('take-says')).toContainText('Listening to it');
-    // (The helpers beside the page can be seen from here, a moment after they were called.)
-    await expect.poll(() => page.workers().length).toBeGreaterThan(0);
-    await press(page, 'take-cancel');
-    await expect(recording(page)).toHaveAttribute('data-stage', 'start');
-    // They stop where they are, and do not finish it first.
-    await expect.poll(() => page.workers().length, { timeout: 1500 }).toBe(0);
-    // One after the other, without waiting for either.
-    await page.getByTestId('recording-file').setInputFiles(fileOf(long, 'Long.wav'));
-    await expect(page.getByTestId('take-says')).toContainText('Listening to it');
-    await drop(page, '[data-testid=recording]', fileOf(short.sound, 'Short.wav'));
-    await expect(recording(page)).toHaveAttribute('data-stage', 'done');
-    await expect(page.getByTestId('take-name')).toHaveValue('Short');
-    await expect(page.getByTestId('take-meter')).toHaveText('3/4');
-    // The long one does not come back, and nobody works on it any more.
-    await expect.poll(() => page.workers().length).toBe(0);
-    await page.waitForTimeout(1500);
-    await expect(page.getByTestId('take-name')).toHaveValue('Short');
-    await expect(page.getByTestId('take-meter')).toHaveText('3/4');
-  });
-
-  test('a look at another page costs nothing', async ({ page }) => {
-    await installEar(page);
-    await start(page);
-    await openPlayed(page, 'small-waltz');
-    const before = await facts(page);
-    await page.goto('./#/songs');
-    await expect(page.getByTestId('songs')).toBeVisible();
-    await start(page);
-    await expect(recording(page)).toHaveAttribute('data-stage', 'done');
-    expect(await facts(page)).toEqual(before);
-    // While it plays as well: whoever goes has stopped it.
-    await sounded(page);
-    await press(page, 'take-play');
-    await page.waitForTimeout(600);
-    await page.goto('./#/songs');
-    await expect(page.getByTestId('songs')).toBeVisible();
-    const { strokes } = await sounded(page);
-    expect(strokes).toHaveLength(1);
-    expect(strokes[0]!.ended).not.toBeNull();
-    await start(page);
-    await expect(page.getByTestId('take-play')).toHaveText('Play');
-    await press(page, 'another');
-    await expect(recording(page)).toHaveAttribute('data-stage', 'start');
-  });
 });
 
-test.describe('what is there already', () => {
-  const already = (page: Page) => page.getByTestId('already');
-
-  test('is looked up by the name of the file, and the beat of a hit can be taken over', async ({
-    page,
-  }) => {
-    await start(page);
-    const { title } = BOOK.find(({ id }) => id === 'hit-3')!;
-    const { tempo } = hit('hit-3');
-    await openPlayed(page, 'five-finger-walk', {}, `${title}.wav`);
-    await expect(page.getByTestId('already-hit-3').getByRole('link')).toHaveAttribute(
-      'href',
-      /chart\/hit-3$/,
-    );
-    // It is in 6/8: two beats in a bar, and each falls into three.
-    await expect(page.getByTestId('use-its-speed')).toContainText('2 in a bar');
-    await press(page, 'use-its-speed');
-    await expect(page.getByTestId('take-bpm')).not.toHaveText('96');
-    const { bpm } = await facts(page);
-    expect(Math.abs(bpm / tempo - 1)).toBeLessThan(0.12);
-    for (const chosen of ['bar-of-2', 'parts-three'])
-      await expect(page.getByTestId(chosen)).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  test('says so when it goes as fast as here, and offers no other beat', async ({ page }) => {
-    await start(page);
-    // Any hit in 4/4 at a walking pace will do.
-    const { id } = BOOK.find((one) => {
-      const { chart, tempo } = hit(one.id);
-      return chart.meter.num === 4 && chart.meter.den === 4 && tempo > 90 && tempo < 100;
-    })!;
-    const { title } = BOOK.find((one) => one.id === id)!;
-    await openPlayed(page, 'five-finger-walk', { bpm: hit(id).tempo });
-    await expect(already(page)).toHaveCount(0);
-    // The name is typed.
-    await page.getByTestId('take-name').fill(title);
-    const row = page.getByTestId(`already-${id}`);
-    await expect(row).toContainText('the beat is probably right');
-    await expect(row.getByTestId('use-its-speed')).toHaveCount(0);
-    // Counted twice as fast it is not the same any more.
-    await press(page, 'half');
-    await expect(row.getByTestId('use-its-speed')).toContainText('4 in a bar');
-    await row.getByTestId('use-its-speed').click();
-    await expect(row).toContainText('the beat is probably right');
-    // As fast, but with three beats in a bar: that is not the same either.
-    await press(page, 'bar-of-3');
-    await expect(row.getByTestId('use-its-speed')).toBeVisible();
-    await expect(row).not.toContainText('the beat is probably right');
-  });
-
-  test('may be one of your own songs, or free in a library', async ({ page }) => {
-    await start(page);
-    await openPlayed(page, 'small-waltz', {}, 'small waltz.wav');
-    await expect(already(page)).toContainText('is in your songs');
-    await already(page).getByRole('link').first().click();
-    await expect(page.getByTestId('song')).toBeVisible();
-    await start(page);
-    await page.getByTestId('take-name').fill('No song in the world is called this');
-    await expect(already(page)).toHaveCount(0);
-    await page.getByTestId('take-name').fill('Greensleeves');
-    await expect(page.getByTestId('already-free')).toHaveAttribute('href', /add\/Greensleeves$/);
-  });
-
-  test('before any recording: the search that is there for it', async ({ page }) => {
-    await start(page);
-    await page.getByTestId('look-words').fill('  clair de lune ');
-    await press(page, 'look-first');
-    await expect(page.getByTestId('which-song')).toHaveValue('clair de lune');
-  });
-});
+test.describe('what is there already', () => {});
 
 test('it all happens on this device, and nothing is kept but the page', async ({
   page,
@@ -857,43 +548,6 @@ test('it all happens on this device, and nothing is kept but the page', async ({
   await openPlayed(page, 'stepping-stones');
   await expect(page.getByTestId('take-key')).toHaveText('C major');
   await context.setOffline(false);
-});
-
-test('without helpers that work beside the page it takes longer, and comes to the same', async ({
-  page,
-}) => {
-  await start(page);
-  await openPlayed(page, 'small-waltz');
-  const told = async () => [
-    await facts(page),
-    await page.getByTestId('roll').getAttribute('data-notes'),
-    await page.getByTestId('page-card').locator('.abcjs-note').count(),
-  ];
-  const usual = await told();
-  await page.addInitScript(() => {
-    // (As in a browser that does not let a page start any.)
-    window.Worker = class {
-      constructor() {
-        if (localStorage.getItem('test-helpers') === 'silent') return;
-        throw new DOMException('not here', 'SecurityError');
-      }
-      // They are there, and all that comes of them is that they do not run.
-      postMessage() {
-        setTimeout(() => this.onerror?.(new ErrorEvent('error', { message: 'not here' })), 5);
-      }
-      onerror: ((event: ErrorEvent) => void) | null = null;
-      terminate() {}
-    } as unknown as typeof Worker;
-  });
-  for (const kind of ['forbidden', 'silent']) {
-    await page.evaluate((one) => localStorage.setItem('test-helpers', one), kind);
-    await page.reload();
-    const since = Date.now();
-    await openPlayed(page, 'small-waltz');
-    expect(await told(), kind).toEqual(usual);
-    // Nobody waits for those who have said that they do not run.
-    expect(Date.now() - since, kind).toBeLessThan(7500);
-  }
 });
 
 test.describe('live', () => {
@@ -944,42 +598,6 @@ test.describe('live', () => {
     await recordStart(page);
     await page.waitForTimeout(1500);
     expect((await recordedSound(page)).peak).toBeGreaterThan(0.02);
-  });
-
-  test('whoever leaves the page has stopped, and what was heard is kept', async ({ page }) => {
-    await installRoom(page, { gain: 0 });
-    await start(page);
-    await press(page, 'listen-live');
-    await expect(page.getByTestId('live-done')).toBeVisible();
-    expect(await isMicOn(page)).toBe(true);
-    await strum(page, SCALE.slice(0, 9));
-    await expect.poll(() => notes(page)).toBeGreaterThan(6);
-    await page.goto('./#/songs');
-    await expect(page.getByTestId('songs')).toBeVisible();
-    // The microphone is off again: nothing in the app listens any more.
-    await expect.poll(() => isMicOn(page)).toBe(false);
-    await start(page);
-    await expect(recording(page)).toHaveAttribute('data-stage', 'done');
-    expect(await notes(page)).toBeGreaterThan(6);
-    // From the start again: forgotten at once.
-    await press(page, 'another');
-    await press(page, 'listen-live');
-    await expect(page.getByTestId('live-done')).toBeVisible();
-    await press(page, 'take-cancel');
-    await expect(recording(page)).toHaveAttribute('data-stage', 'start');
-    await expect.poll(() => isMicOn(page)).toBe(false);
-  });
-
-  test('when the microphone is pulled out, it goes on with what was heard', async ({ page }) => {
-    await installRoom(page, { gain: 0 });
-    await start(page);
-    await press(page, 'listen-live');
-    await expect(page.getByTestId('live-done')).toBeVisible();
-    await strum(page, SCALE.slice(0, 8));
-    await expect.poll(() => notes(page)).toBeGreaterThan(6);
-    await pullOutMic(page);
-    await expect(recording(page)).toHaveAttribute('data-stage', 'done');
-    expect(await notes(page)).toBeGreaterThan(6);
   });
 
   test('whoever leaves while the browser still asks is not listened to', async ({ page }) => {

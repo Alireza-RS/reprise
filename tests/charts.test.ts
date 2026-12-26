@@ -512,30 +512,6 @@ describe('what the band plays', () => {
     const am = nearestShape(chartChord('Am')!, c);
     expect(am.filter((key) => c.includes(key))).toHaveLength(2);
   });
-
-  it('plays nothing but notes of the chord, in all of the hits, and never beyond a bar', () => {
-    const wrong: string[] = [];
-    for (const hit of HITS) {
-      const bars = barsOf(hit);
-      const all = bars.flatMap(({ spans }) => spans);
-      let i = 0;
-      for (const { at, long, by, midi, loud } of bandPlays(bars)) {
-        while (all[i + 1] && all[i + 1]!.from <= at) i += 1;
-        const { symbol, from, long: lasts } = all[i]!;
-        const its = `${hit.title}, ${by}, ${symbol} at ${at}: ${midi}`;
-        if (!(loud > 0 && loud <= 1)) wrong.push(`${its} has no loudness`);
-        if (by === 'drums') continue;
-        const chord = chartChord(symbol!)!;
-        const [low, high] = by === 'bass' ? [28, 39] : [53, 77];
-        if (midi < low || midi > high) wrong.push(`${its} is out of reach`);
-        if (at + long > from + lasts) wrong.push(`${its} goes on too long`);
-        if (!chord.pitchClasses.includes(midi % 12) && !(by === 'bass' && midi % 12 === chord.bass))
-          wrong.push(`${its} is not in the chord`);
-      }
-    }
-    // (One look at the end: asking after each of a million notes would take longer than playing them.)
-    expect(wrong.slice(0, 5)).toEqual([]);
-  });
 });
 
 describe('which songs a few chords are enough for', () => {

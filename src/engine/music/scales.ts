@@ -45,23 +45,6 @@ export function spellScale(key: Key): { letter: Letter; alter: number }[] {
   });
 }
 
-/**
- * The key signature of a key: positive for sharps, negative for flats.
- * C major and A minor are 0; G major is 1; F major is -1.
- */
-export function keySignature(key: Key): number {
-  const altered = spellScale(key).filter((n) => n.alter !== 0);
-  if (altered.length === 0) return 0;
-  return altered[0]!.alter > 0 ? altered.length : -altered.length;
-}
-
-/** The letters a key signature alters, in the order they are written on the staff. */
-export function signatureLetters(signature: number): Letter[] {
-  const sharps: Letter[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
-  const flats: Letter[] = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
-  return signature >= 0 ? sharps.slice(0, signature) : flats.slice(0, -signature);
-}
-
 /** Major key names by signature, -7 (seven flats) to +7 (seven sharps). */
 const MAJOR_BY_SIGNATURE = [
   'Cb',
@@ -104,21 +87,7 @@ export function keyNameForSignature(signature: number, mode: Mode): string {
   return table[signature + 7] ?? 'C';
 }
 
-/** The key with the same notes and the other mode: C major pairs with A minor. */
-export function relativeKey(key: Key): Key {
-  const scale = spellScale(key);
-  const partner = key.mode === 'major' ? scale[5]! : scale[2]!;
-  return { tonic: partner, mode: key.mode === 'major' ? 'minor' : 'major' };
-}
-
 /** Whether a spelled note belongs to the key as written. */
 export function inKey(note: Pick<SpelledNote, 'letter' | 'alter'>, key: Key): boolean {
   return spellScale(key).some((n) => n.letter === note.letter && n.alter === note.alter);
-}
-
-/** Scale degree 1..7 of a pitch class in a key, or null when it is outside the scale. */
-export function scaleDegree(pc: number, key: Key): number | null {
-  const tonicPc = LETTER_SEMITONES[key.tonic.letter] + key.tonic.alter;
-  const index = scalePitchClasses(tonicPc, key.mode).indexOf(((pc % 12) + 12) % 12);
-  return index < 0 ? null : index + 1;
 }

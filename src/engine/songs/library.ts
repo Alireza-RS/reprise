@@ -5,6 +5,7 @@ import { BUILT_IN_TUNES } from '../../content/tunes';
 import { chooseLeafBars, isLongSong, planChunks, type ChunkPlan } from '../score/chunks';
 import { formOf } from '../score/form';
 import { parseScore, ScoreError, type Score } from '../score/score';
+import type { Others } from './whole';
 
 export interface SongRecord {
   /** Letters, digits and dashes only: it becomes part of skill ids. */
@@ -19,6 +20,8 @@ export interface SongRecord {
   addedAt?: number;
   /** The library it was found in, the terms it is given away under, and who typed the notes in. */
   terms?: SongTerms;
+  /** Everybody else who plays in it. They are heard with it, and nothing of theirs is practised. */
+  others?: Others;
   /** The notes as they first arrived, once they have been changed here. */
   original?: string;
   editedAt?: number;
@@ -34,6 +37,16 @@ export interface SongRecord {
   first?: number;
   /** A goal for later: sessions leave it alone until it is chosen. */
   waits?: boolean;
+  /** Its words are spoken and not sung, over a beat. Sessions have nothing to do with it. */
+  spoken?: Spoken;
+}
+
+export interface Spoken {
+  /** The beat that goes under it (see engine/beats), and on which bar of its round the verse begins, counted from 0. */
+  beat?: string;
+  beatBar?: number;
+  /** How each syllable is said: a sign for each (see engine/beats/flows). */
+  accents?: string;
 }
 
 export interface SongTerms {

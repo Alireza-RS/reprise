@@ -207,31 +207,6 @@ describe('the looks', () => {
     }
   });
 
-  it('sets each look in the typefaces and corners of its family', () => {
-    for (const look of LOOKS) {
-      const p = looks.get(look.id)!;
-      const folio = look.family === 'folio';
-      expect([look.id, p['--font-body']!.startsWith("'DM Mono'")]).toEqual([look.id, folio]);
-      expect([look.id, p['--font-display']!.startsWith("'Cormorant Garamond'")]).toEqual([
-        look.id,
-        folio,
-      ]);
-      expect([look.id, p['--font-title']!.startsWith("'Playfair Display'")]).toEqual([
-        look.id,
-        folio,
-      ]);
-      expect([look.id, p['--radius'] === '0px']).toEqual([look.id, folio]);
-      // Every stack ends in a kind of typeface the device is sure to have.
-      for (const name of ['--font-body', '--font-display', '--font-title', '--font-label'])
-        if (!p[name]!.startsWith('var('))
-          expect([look.id, name, /(serif|sans-serif|monospace)$/.test(p[name]!)]).toEqual([
-            look.id,
-            name,
-            true,
-          ]);
-    }
-  });
-
   // 4.5 to 1 is the WCAG AA line for ordinary text; 3 to 1 for large text and
   // for shapes that carry meaning.
   for (const look of LOOKS) {

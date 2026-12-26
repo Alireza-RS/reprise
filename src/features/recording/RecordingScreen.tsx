@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { clockText } from '../../app/format';
+import { stop } from '../../app/player';
 import { playNote } from '../../audio/engine';
 import { micMeter } from '../../audio/mic';
 import { noteName } from '../../engine/music/notes';
@@ -10,7 +11,6 @@ import { THERE, type HeardNote } from '../../engine/transcribe/notes';
 import type { Reading, Wishes } from '../../engine/transcribe/reading';
 import { taps } from '../../input/hub';
 import { PageTop } from '../../ui/PageTop';
-import { usePlayer } from '../songs/player';
 import { Already } from './Already';
 import { BeatCard, Tapping, TAPS } from './Beat';
 import { playTake, TRACKS, type Mix, type Track } from './play';
@@ -174,7 +174,6 @@ function Going({ now }: { now: Take }) {
   const isDone = stage === 'done';
   const isLive = stage === 'live';
   const mix = useMix(now, reading, wanted);
-  const player = usePlayer();
   const place = usePlace(mix.at, mix.running);
   const [note, setNote] = useState<HeardNote | null>(null);
 
@@ -212,7 +211,7 @@ function Going({ now }: { now: Take }) {
     void wish({ taps: tapped, ...(bar ? { bar } : {}), ...(parts ? { parts } : {}) });
   }, [tapped]);
   const tap = () => {
-    player.stop();
+    stop();
     setTapped([]);
     // From where the learner is, unless there is not enough left for eight beats.
     const from = place > now.length - 12 ? 0 : Math.max(0, place - 1);
@@ -221,7 +220,7 @@ function Going({ now }: { now: Take }) {
 
   const run = () => (mix.running ? mix.stop() : begin());
   const begin = () => {
-    player.stop();
+    stop();
     mix.start(place >= now.length - 0.3 ? 0 : place, mix.heard);
   };
   const beats = useMemo(() => (reading ? linesOf(reading, wanted) : NONE), [reading, wanted]);
@@ -315,7 +314,6 @@ function Going({ now }: { now: Take }) {
           wanted={wanted}
           picture={picture}
           place={place}
-          player={player}
           onWanted={setWanted}
           transport={
             <div class="take-transport">

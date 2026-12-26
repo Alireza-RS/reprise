@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { accompanyScore, accompanySheet, type Touch } from '../src/engine/score/accompany';
 import { readAbc } from '../src/engine/score/abc';
-import { parseScore, performanceTicks, TICKS_PER_QUARTER } from '../src/engine/score/score';
+import { parseScore, TICKS_PER_QUARTER } from '../src/engine/score/score';
 import { builtInSongs } from '../src/engine/songs/library';
 
 // What a hand plays that has only the chord letters above a tune.
@@ -180,7 +180,7 @@ describe('the songs of the library', () => {
         const tick = bar.startTick + at - starts[place]!;
         const chord = song.score.chordSymbols.findLast((one) => one.startTick <= tick + Q / 2)!;
         for (const key of midi) expect(chord.chord.pitchClasses).toContain(key % 12);
-        expect(at + dur).toBeLessThanOrEqual(performanceTicks(song.score) + 1);
+        expect(at + dur).toBeLessThanOrEqual(clock + 1);
       }
     }
     expect(withChords).toBeGreaterThan(2);

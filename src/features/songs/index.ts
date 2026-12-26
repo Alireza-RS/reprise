@@ -3,6 +3,7 @@
 
 import { registerScreen } from '../../screens/registry';
 import { AddScreen } from './Add';
+import { BeatScreen } from './BeatPage';
 import { DrumsScreen } from './DrumGrid';
 import { DraftScreen, EditScreen, WriteScreen } from './screens';
 
@@ -11,3 +12,4 @@ registerScreen('write', 'Write a tune', WriteScreen);
 registerScreen('draft', 'Write a tune', DraftScreen);
 registerScreen('edit', 'Change the notes', EditScreen);
 registerScreen('drums', 'Its drums', DrumsScreen);
+registerScreen('beat', 'Beat', BeatScreen);

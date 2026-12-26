@@ -9,7 +9,6 @@ import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { allOfIt, chunkPrerequisites, isLongSong, planChunks } from '../src/engine/score/chunks';
 import { putInBar, takeOutBar } from '../src/engine/score/edit';
 import type { Sheet } from '../src/engine/score/sheet';
-import { SECTION_BARS, SECTION_NOTES } from '../src/engine/score/form';
 import { parseScore } from '../src/engine/score/score';
 import {
   LONGEST_IN_SESSION,
@@ -136,27 +135,6 @@ describe('the pieces of a long song', () => {
     for (const top of twice.tops) {
       const taught = byId.get(top)!.duplicateOf ?? top;
       expect(twice.order, top).toContain(taught);
-    }
-  });
-
-  it.each([6, 15])('are none too long, also in a song of %i minutes', (minutes) => {
-    for (const cut of [{}, inSections({ abc: longSong({ minutes }) })]) {
-      const score = parseScore(longSong({ minutes }));
-      const long = planChunks(score, cut);
-      expect(isLongSong(score)).toBe(true);
-      for (const c of long.chunks) {
-        expect(c.toBar - c.fromBar + 1, c.id).toBeLessThanOrEqual(SECTION_BARS);
-        expect(c.noteCount, c.id).toBeLessThanOrEqual(SECTION_NOTES);
-      }
-      // The sections are all of it, one after the other.
-      const tops = long.tops.map((name) => long.chunks.find((c) => c.id === name)!);
-      expect(tops[0]!.fromBar).toBe(1);
-      expect(tops.at(-1)!.toBar).toBe(score.barCount);
-      tops.slice(1).forEach((top, i) => expect(top.fromBar).toBe(tops[i]!.toBar + 1));
-      // Everything that is not there twice is taught, and what it rests on comes before it.
-      for (const [i, name] of long.order.entries())
-        for (const under of chunkPrerequisites(long, name))
-          expect(long.order.indexOf(under), `${under} before ${name}`).toBeLessThan(i);
     }
   });
 

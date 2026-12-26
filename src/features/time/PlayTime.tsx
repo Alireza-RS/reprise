@@ -14,7 +14,7 @@ import { melodyRange } from '../../engine/score/score';
 import { lookInside } from '../../engine/session/inside';
 import { findingSkill } from '../../engine/skills/catalog';
 import type { Song } from '../../engine/songs/library';
-import { restingIn } from '../songs/player';
+import { DRUMS, restingIn } from '../songs/player';
 import { gradeWithChords, judgeChords, type ChordSpotResult } from '../../engine/time/chordplay';
 import { isLoose, windowFor } from '../../engine/time/match';
 import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
@@ -272,7 +272,7 @@ function TimedPassage({
   const { drumsKeepTime } = prefs.value;
   const drumsWanted =
     beaten.length > 0 &&
-    !restingIn(song.id).drums &&
+    !restingIn(song.id).includes(DRUMS) &&
     (drumsKeepTime === 'always' || (drumsKeepTime === 'cable' && micState.value !== 'on'));
   useEffect(() => {
     if (drumsWanted) void fetchDrums().catch(() => undefined);

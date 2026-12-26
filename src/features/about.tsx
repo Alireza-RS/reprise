@@ -466,17 +466,12 @@ function AboutScreen() {
           addition that whoever changes a piece and passes it on lets others do the same with it.
         </p>
         <p>
-          The drum patterns for rap are played with recordings that musicians have given away: a
-          Roland TR-808, a drum kit and a double bass, which are free of any condition, and an
-          electric piano based on jRhodes3d by Jeffrey Learman, under the Creative Commons
-          Attribution licence. The four beats to rap over were written for this app. Nothing in them
-          is taken from a record: they are played by these same recordings, by the grand piano and
-          by instruments of Versilian Studios. The same list names all of them.
-        </p>
-        <p>
-          The search for free beats is made with Openverse, a catalogue of works that their makers
-          share, kept by the people of WordPress. Openverse neither endorses nor certifies this app.
-          What it finds belongs to its makers, who are named on the page of each beat you keep.
+          The small band under the hits plays with recordings that musicians have given away: a drum
+          kit and a double bass, which are free of any condition, and an electric piano based on
+          jRhodes3d by Jeffrey Learman, under the Creative Commons Attribution licence. The four
+          beats were written for this app. Nothing in them is taken from a record: they are played
+          by these same instruments and a Roland TR-808, by the grand piano and by instruments of
+          Versilian Studios. The same list names all of them.
         </p>
         <p>
           The Folio and Nocturne looks are set in three typefaces that come with the app, so no

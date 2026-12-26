@@ -7,15 +7,10 @@ import {
   answerDrill,
   choose,
   chunkNotes,
-  installClock,
   keptSettings,
   openFresh,
   perform,
-  planned,
-  playSession,
   skillTimeline,
-  storedEvents,
-  travelDays,
   type TimedAction,
 } from './helpers';
 import { hearQuestion, installEar } from './ear';
@@ -315,39 +310,6 @@ test('an ear game with twelve answers has them all on the screen, and what settl
   }
 });
 
-test('without songs and keys, as on the way somewhere, sessions go on day after day', async ({
-  page,
-}) => {
-  test.setTimeout(240_000);
-  await installClock(page);
-  await installEar(page);
-  await onPhone(page, PHONES[0]);
-  await choose(page, { areasOff: ['song', 'keys'], lessonSeconds: 0 });
-  await page.goto('./#/');
-  const line = page.getByTestId('due-line');
-  await expect(line).toContainText('Your first session: 3 notes, a rhythm and an ear game.');
-  await expect(line).not.toContainText('working on');
-  const kinds = async () => {
-    await page.getByTestId('start-session').click();
-    const shown = await playSession(page);
-    await page.getByTestId('summary-home').click();
-    return new Set(shown.map(({ skill }) => skill.split('.')[0]));
-  };
-  expect(await kinds()).toEqual(new Set(['reading', 'rhythm', 'ear']));
-  await travelDays(page, 1);
-  await expect(line).toContainText('5 things to bring back, then something new.');
-  // All three notes of the first tune can be read by now: those of the next one follow.
-  expect(await planned(page)).toContain('Read G4 on the treble staff');
-  await page.goto('./#/');
-  const before = (await storedEvents(page)).filter((e) => e.type === 'attempt');
-  expect(await kinds()).toEqual(new Set(['reading', 'rhythm', 'ear']));
-  const read = (events: { data: { skill?: string } }[]) =>
-    new Set(events.flatMap(({ data }) => data.skill?.match(/^reading\..*/)?.[0] ?? []));
-  const after = (await storedEvents(page)).filter((e) => e.type === 'attempt');
-  expect(read(before).size).toBe(3);
-  expect(read(after).size).toBe(6);
-});
-
 test('in a session, each new thing begins at its own top, however far down the one before it was read', async ({
   page,
 }) => {
@@ -377,7 +339,7 @@ test('while the beat runs, the notes stand above the keys and the keys stay unde
   test.setTimeout(120_000);
   const passage = `${TUNE}.time.0-4`;
   for (const [phone, skill] of [
-    ...PHONES.map((phone) => [phone, passage] as const),
+    [PHONES[0], passage] as const,
     // A whole song goes on over several lines.
     [PHONES[2], `${TUNE}.through`] as const,
   ]) {

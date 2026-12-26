@@ -7,15 +7,23 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { plural } from '../../app/format';
 import { useSettled } from '../../app/hooks';
 import { NoAnswer } from '../../app/host';
+import { isOn, play, stop } from '../../app/player';
 import { go, href } from '../../app/router';
 import { addSongs, chooseSong, keepSong, putDoc, songs } from '../../app/state';
 import { FileTrouble } from '../../engine/files/filesong';
-import { isRecording, readSongFile, SONG_FILES } from '../../engine/files/read';
-import { writeSheet } from '../../engine/score/abc';
-import type { Sheet } from '../../engine/score/sheet';
+import { asText, isRecording, readSongFile, SONG_FILES } from '../../engine/files/read';
 import { saysOf } from '../../engine/songs/demands';
 import { vinylKey } from '../../engine/songs/library';
-import { pageOf, readyToAdd, tasteOf, usualPick, wholeOf } from '../../engine/songs/offer';
+import {
+  firstBars,
+  pageOf,
+  placesOn,
+  readyToAdd,
+  toKeep,
+  usualPick,
+  wholeOf,
+  type ToKeep,
+} from '../../engine/songs/offer';
 import {
   find,
   KINDS,
@@ -25,7 +33,6 @@ import {
   type Kind,
   type Piece,
 } from '../../engine/songs/pieces';
-import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
 import { findHits } from '../charts/book';
 import { HitList } from '../charts/HitsScreen';
@@ -47,10 +54,11 @@ import {
   type FolkTune,
   type PrintedPage,
 } from './libraries';
+import { Bars } from './Bars';
 import { listChanged } from './fresh';
 import { ListLine } from './ListLine';
-import { usePlayer, type Player } from './player';
-import { PlayerBar } from './PlayerBar';
+import { useBeatFile } from './ownbeat';
+import { pieceOfSheet } from './player';
 import { aboutPage, Preview, type Offer } from './Preview';
 import { Unfinished } from './screens';
 
@@ -76,7 +84,7 @@ interface Added {
 }
 
 /** Puts a page into the library. Returns where it is now. */
-async function keep(offer: Offer, page: Sheet, waits: boolean): Promise<Added> {
+async function keep(offer: Offer, { page, others }: ToKeep, waits: boolean): Promise<Added> {
   const { abc } = readyToAdd(page);
   const title = page.title || 'A song without a name';
   const { id, isNew } = await keepSong({
@@ -84,6 +92,9 @@ async function keep(offer: Offer, page: Sheet, waits: boolean): Promise<Added> {
     abc,
     source: offer.source,
     ...(offer.terms ? { terms: offer.terms } : {}),
+    ...(others
+      ? { others: { abc: asText(others.page).abc, before: others.before, after: others.after } }
+      : {}),
     ...(waits ? { waits } : {}),
   });
   return { id, title, waits, isNew };
@@ -118,14 +129,16 @@ interface FindProps {
   why: (error: unknown) => ComponentChildren;
   /** Shows its notes without being asked. */
   isShown: boolean;
-  player: Player;
   added: Added | undefined;
   onLook: (offer: Offer) => void;
   onAdded: (added: Added) => void;
 }
 
 function Find(props: FindProps) {
-  const { name, title, by, detail, take, player, added } = props;
+  const { name, title, by, detail, take, added } = props;
+  /** What it is called while it plays. */
+  const called = `find ${name}`;
+  const plays = isOn(called);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [trouble, setTrouble] = useState<ComponentChildren>(null);
@@ -160,9 +173,10 @@ function Find(props: FindProps) {
   const usual = useMemo(() => {
     if (!offer) return null;
     const [song] = offer.songs as [Offer['songs'][number]];
-    const page = pageOf(song, usualPick(song));
-    const drawn = writeSheet(tasteOf(page, TASTE), { bare: true, open: true }).abc;
-    return { page, drawn, ...readyToAdd(page) };
+    const pick = usualPick(song);
+    const page = pageOf(song, pick);
+    const first = firstBars(page, TASTE, true);
+    return { page, first, find: placesOn(song, pick), ...readyToAdd(page) };
   }, [offer]);
   // Who plays is said once: some libraries say it in the detail as well.
   const forWhat = props.forWhat ?? '';
@@ -172,28 +186,29 @@ function Find(props: FindProps) {
       : detail;
 
   const look = async () => {
-    player.stop();
+    stop();
     const got = await get();
     if (got) props.onLook(got);
   };
   /** Every find can be heard: its notes are fetched when somebody asks for them. */
   const hear = async () => {
-    if (player.playing === name) return player.stop();
+    if (plays) return stop();
     const got = await get();
     if (!got || !isThere.current) return;
     const [song] = got.songs as [Offer['songs'][number]];
-    player.play(name, wholeOf(song), [title, by].filter(Boolean).join(', '));
+    const about = { name: called, title: [title, by].filter(Boolean).join(', ') };
+    play(pieceOfSheet(wholeOf(song), about));
   };
   const add = async () => {
-    player.stop();
+    stop();
     const got = await get();
     if (!got) return;
     // Where there is a choice, it is the learner's.
     if (got.songs.length > 1) return props.onLook(got);
     const [song] = got.songs as [Offer['songs'][number]];
-    const page = pageOf(song, usualPick(song));
+    const all = toKeep(song, usualPick(song));
     try {
-      props.onAdded(await keep(got, page, readyToAdd(page).demands.isForLater));
+      props.onAdded(await keep(got, all, readyToAdd(all.page).demands.isForLater));
     } catch (error) {
       setTrouble(error instanceof Error ? error.message : String(error));
     }
@@ -218,7 +233,16 @@ function Find(props: FindProps) {
       </div>
       {usual && (
         <div class="find-notes">
-          <Notation abc={usual.drawn} label={`The first bars of ${title}`} size={0.8} />
+          <Bars
+            page={usual.page}
+            first={usual.first}
+            turns={TASTE}
+            piece={called}
+            find={usual.find}
+            isTune
+            label={`The first bars of ${title}`}
+            size={0.8}
+          />
           <p class="small muted" data-testid="find-about">
             {offer!.songs.length > 1 ? `${offer!.songs.length} to choose from. The first: ` : ''}
             {aboutPage(usual.page)}. {saysOf(usual.demands)}
@@ -240,11 +264,11 @@ function Find(props: FindProps) {
         <div class="row">
           <button
             type="button"
-            disabled={isBusy && player.playing !== name}
+            disabled={isBusy && !plays}
             onClick={() => void hear()}
             data-testid="find-hear"
           >
-            {player.playing === name ? 'Stop' : 'Hear it'}
+            {plays ? 'Stop' : 'Hear it'}
           </button>
           <button
             type="button"
@@ -267,7 +291,6 @@ function Find(props: FindProps) {
 // ---- what the search finds ---------------------------------------------------------------
 
 interface Hand {
-  player: Player;
   added: ReadonlyMap<string, Added>;
   onLook: (name: string, offer: Offer) => void;
   onAdded: (name: string, added: Added) => void;
@@ -394,7 +417,6 @@ function FreePieces(props: Hand & { found: Found<Piece>; words: string }) {
               take={takePiece(piece)}
               why={(error) => whyNot(error, piece)}
               isShown={i < SHOWN && settled === words}
-              player={props.player}
               added={props.added.get(name)}
               onLook={(offer) => props.onLook(name, offer)}
               onAdded={(added) => props.onAdded(name, added)}
@@ -516,7 +538,6 @@ function FolkTunes(props: Hand & { words: string }) {
               })}
               why={(error) => whyNoPiece(error, SESSION_TERMS.library)}
               isShown={false}
-              player={props.player}
               added={props.added.get(name)}
               onLook={(offer) => props.onLook(name, offer)}
               onAdded={(added) => props.onAdded(name, added)}
@@ -790,17 +811,17 @@ export function AddScreen({ args }: { args: string[] }) {
     };
   }, [settled, list]);
 
-  const player = usePlayer();
   const [offer, setOffer] = useState<{ name: string; offer: Offer } | null>(null);
   const [added, setAdded] = useState<ReadonlyMap<string, Added>>(new Map());
   const note = (name: string, one: Added) => setAdded((all) => new Map([...all, [name, one]]));
   const [file, setFile] = useState<{ ok: boolean; lines: string[] } | null>(null);
   const [isOver, setIsOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const beat = useBeatFile();
 
   const open = async (given: File | null | undefined) => {
     if (!given) return;
-    player.stop();
+    stop();
     setFile(null);
     if (isRecording(new Uint8Array(await given.slice(0, 64).arrayBuffer()))) {
       void openRecording(given);
@@ -817,7 +838,6 @@ export function AddScreen({ args }: { args: string[] }) {
     }
   };
   const hand: Hand = {
-    player,
     added,
     onLook: (name, one) => setOffer({ name, offer: one }),
     onAdded: note,
@@ -946,13 +966,19 @@ export function AddScreen({ args }: { args: string[] }) {
               a first draft of its notes, which you put right.
             </span>
           </a>
-          <a class="tile" href={href('beats')} data-testid="from-beat">
-            <strong>A beat</strong>
+          <button
+            type="button"
+            class="tile"
+            disabled={beat.isBusy}
+            onClick={beat.choose}
+            data-testid="from-beat"
+          >
+            <strong>{beat.isBusy ? 'Listening to it' : 'A beat'}</strong>
             <span class="small muted">
-              An instrumental or a loop to rap or sing over. The app finds how fast it goes and
-              where its bars begin, and plays it round under your words.
+              An instrumental or a loop that you have as a sound file. The app finds how fast it
+              goes and where its bars begin, and it goes round for as long as you like.
             </span>
-          </a>
+          </button>
         </div>
         <input
           ref={picker}
@@ -966,6 +992,7 @@ export function AddScreen({ args }: { args: string[] }) {
           }}
           data-testid="song-file"
         />
+        {beat.beside}
         {file && (
           <div class={`note-box ${file.ok ? 'good' : 'bad'}`} data-testid="import-message">
             {file.lines.map((line) => (
@@ -981,8 +1008,8 @@ export function AddScreen({ args }: { args: string[] }) {
         <Preview
           offer={offer.offer}
           onClose={() => setOffer(null)}
-          onAdd={async (one, page, waits) => {
-            const kept = await keep(one, page, waits);
+          onAdd={async (one, song, waits) => {
+            const kept = await keep(one, song, waits);
             note(offer.name, kept);
             setOffer(null);
             if (waits) return;
@@ -991,7 +1018,6 @@ export function AddScreen({ args }: { args: string[] }) {
           }}
         />
       )}
-      <PlayerBar player={player} />
     </main>
   );
 }

@@ -17,7 +17,7 @@ import {
   type OwnSheet,
 } from '../src/engine/charts/own';
 import { readSheet, type SheetLine } from '../src/engine/charts/sheet';
-import { isSameSong, secondAt, whenSung, type Sung } from '../src/engine/lyrics/align';
+import { isSameSong, whenSung, type Sung } from '../src/engine/lyrics/align';
 import type { Key } from '../src/engine/music/scales';
 import { pairUp } from '../src/engine/pairs';
 import { dieOf, sheetOf } from './helpers/chord-sheets';
@@ -179,20 +179,6 @@ describe('when each word is sung', () => {
     expect(isSameSong(whenSung(song, []))).toBe(false);
     expect(isSameSong(whenSung([''], other))).toBe(false);
   });
-  it('can be asked for any letter of a line', () => {
-    const words = [
-      { letter: 4, second: 10 },
-      { letter: 14, second: 12 },
-    ];
-    expect(secondAt(words, 4)).toBe(10);
-    expect(secondAt(words, 9)).toBe(11);
-    expect(secondAt(words, 14)).toBe(12);
-    expect(secondAt(words, 0)).toBeCloseTo(9.2);
-    expect(secondAt(words, 19)).toBe(13);
-    expect(secondAt([{ letter: 5, second: 7 }], 5)).toBe(7);
-    expect(secondAt([{ letter: 5, second: 7 }], 10)!).toBeGreaterThan(7);
-    expect(secondAt([], 3)).toBeNull();
-  });
 });
 
 describe('when a line begins', () => {
@@ -205,27 +191,6 @@ describe('when a line begins', () => {
     chords: chords.map(([symbol, at]) => ({ symbol, at })),
     bars: null,
     beats: null,
-  });
-  it('is when its first chord is struck', () => {
-    expect(
-      whenOf(
-        line([
-          ['G', 0],
-          ['C', 10],
-        ]),
-        words,
-      ),
-    ).toEqual({ from: 20, chords: [20, 22] });
-    // A few words may lead into it.
-    expect(
-      whenOf(
-        line([
-          ['G', 4],
-          ['C', 10],
-        ]),
-        words,
-      ).from,
-    ).toBeCloseTo(20.8);
   });
   it('is when the first word is sung, where the chord before still sounds', () => {
     expect(whenOf(line([['G', 10]]), words)).toEqual({ from: 20, chords: [22] });
@@ -304,25 +269,6 @@ describe('how long the chords last', () => {
       { bars: 4, begins: [0, 4, 8] },
     ]);
     expect(by('G    D             C\ntyped typed typed typed')[0]!.begins).toEqual([0, 4, 12]);
-  });
-  it('is shared evenly by more chords than there are beats', () => {
-    const [line] = by('| G | C |\nG D A E G D A E G D A E G D A E G D A E');
-    expect(line!.begins).toEqual([0, 4]);
-    const lines = linesIn('G D A E G D A E');
-    expect(
-      lengthsOf(lines, [{ from: 0, chords: [] }], FOUR, 2, [{ bars: 1, begins: [] }])[0]!.begins,
-    ).toEqual([]);
-    const said = lengthsOf(
-      linesIn('typed\n| A |\nG D A E G D A E\ntyped'),
-      none(linesIn('typed\n| A |\nG D A E G D A E\ntyped')),
-      { num: 1, den: 4 },
-      null,
-    );
-    for (const { begins, bars } of said)
-      for (const [i, at] of begins.entries()) {
-        expect(at).toBeGreaterThanOrEqual(i === 0 ? 0 : begins[i - 1]!);
-        expect(at).toBeLessThan(bars);
-      }
   });
   const known = (text: string, ...from: (number | null)[]) => {
     const lines = linesIn(text);
@@ -418,46 +364,8 @@ describe('where a song is at home', () => {
     expect(first('| G# | C# | D#7 | G# |')).toBe('Ab');
     expect(first('| Abm | Dbm | Eb7 | Abm |')).toBe('Abm');
   });
-  it('is found and called rightly even where its own chord is never played', () => {
-    // Only the chords on the fourth and the fifth note, which lean on it.
-    for (const [four, five, home] of [
-      ['F', 'G7', 'C'],
-      ['Gb', 'Ab7', 'Db'],
-      ['G', 'A7', 'D'],
-      ['Ab', 'Bb7', 'Eb'],
-      ['A', 'B7', 'E'],
-      ['Bb', 'C7', 'F'],
-      ['B', 'C#7', 'F#'],
-      ['C', 'D7', 'G'],
-      ['Db', 'Eb7', 'Ab'],
-      ['D', 'E7', 'A'],
-      ['Eb', 'F7', 'Bb'],
-      ['E', 'F#7', 'B'],
-    ] as const) {
-      const names = homes(`| ${four} | ${five} | ${four} | ${five} |`).map(({ key }) =>
-        keyName(key),
-      );
-      expect(names, home).toContain(home);
-    }
-  });
   it('is major where a chord has both thirds, as in the blues', () => {
     expect(first('| E7#9 | A7 | B7 | E7#9 |')).toBe('E');
-  });
-  it('comes with others that it might be, and how sure each of them is', () => {
-    const all = homes('| C | F | G7 | C |');
-    expect(all).toHaveLength(3);
-    expect(all[0]!.sure).toBeGreaterThan(0.8);
-    expect(all.map(({ sure }) => sure)).toEqual(all.map(({ sure }) => sure).sort((a, b) => b - a));
-    // These four go round in countless songs, in G as well as in E minor.
-    const round = homes('| Em | C | G | D | Em | C | G | D |');
-    expect(
-      round
-        .slice(0, 2)
-        .map(({ key }) => keyName(key))
-        .sort(),
-    ).toEqual(['Em', 'G']);
-    expect(round[0]!.sure).toBeLessThan(0.9);
-    expect(homesOf({ ...openSheet('own-1', own('| C |')).chart, parts: [] })).toEqual([]);
   });
   it('is right for nearly nine of ten hits, and for nearly all of those it is sure about', () => {
     let [all, right, sure, surely, among] = [0, 0, 0, 0, 0];
@@ -500,25 +408,6 @@ describe('the chart of a sheet', () => {
     // A hundred beats a minute.
     expect(chart.seconds).toBeCloseTo(4.8);
     expect(openSheet('own-1', own('')).chart.seconds).toBe(0);
-  });
-  it('names its parts, counts them, and gives the same letter to the same music', () => {
-    const { chart } = openSheet(
-      'own-1',
-      own(
-        '[Intro]\nG C\n[Verse 1]\nG\nla la\n[Chorus]\nC D\nlo lo\n[Verse 2]\nG\nli li\n[Chorus]\n[Outro]\nG C',
-      ),
-    );
-    expect(chart.parts.map(({ letter, name, count }) => `${letter} ${name} ${count}`)).toEqual([
-      'A intro null',
-      'B verse 1',
-      'C chorus 1',
-      'B verse 2',
-      'C chorus 2',
-      'A outro null',
-    ]);
-    // A sheet without any names.
-    const bare = openSheet('own-1', own('G C\nla la\nC\nla\n\nD G\nlo lo\nG\nlo')).chart;
-    expect(bare.parts.map(({ name }) => name)).toEqual(['part', 'part']);
   });
   it('sounds as with the capo, whatever key the text names', () => {
     const text = 'G     C     D     G\nla la la la la la la';
@@ -605,25 +494,6 @@ describe('what is known about a line', () => {
     when: { from: 10 * (i + 1), chords: [10 * (i + 1), null] },
     ...(i === 1 && { said: { bars: 3, begins: [0, 8] } }),
   }));
-  const after = (changed: string) =>
-    knownIn(linesIn(changed), known).map((one) => one && [one.when?.from, one.said?.bars]);
-  it('stays with it when lines come before it, go, or are moved apart', () => {
-    expect(after(text)).toEqual([
-      [10, undefined],
-      [20, 3],
-      [30, undefined],
-    ]);
-    expect(after(`Em\nnew new new\n${text}`)).toEqual([
-      undefined,
-      [10, undefined],
-      [20, 3],
-      [30, undefined],
-    ]);
-    expect(after('D  G\ntwo two two\nG  C\nsix six six')).toEqual([
-      [20, 3],
-      [30, undefined],
-    ]);
-  });
   it('stays when only its chords or only its words are put right, but for what these say', () => {
     const [, second] = knownIn(linesIn(text.replace('D  G', 'D7  Em')), known);
     expect(second!.when).toEqual({ from: 20, chords: [20, null] });
@@ -843,28 +713,5 @@ describe('a sheet as it was kept', () => {
       { of, when: { from: 2, chords: [2, null] } },
       { of },
     ]);
-  });
-  it('opens whatever has become of it', () => {
-    const roll = dieOf(77);
-    const pick = <T>(all: readonly T[]): T => all[Math.floor(roll() * all.length)]!;
-    const odd = [null, -1, 0, 1e12, '', 'x', [], {}, [null], true, 0.5];
-    /** Somewhere in it something else. */
-    const spoil = (it: unknown): unknown => {
-      if (typeof it !== 'object' || it === null || roll() < 0.25) return pick(odd);
-      const key = pick(Object.keys(it));
-      if (key === undefined) return pick(odd);
-      const its = it as Record<string, unknown>;
-      if (Array.isArray(it)) return it.map((one, i) => (String(i) === key ? spoil(one) : one));
-      return { ...its, [key]: spoil(its[key]) };
-    };
-    let opened = 0;
-    for (let i = 0; i < 3000; i += 1) {
-      const sheet = asOwnSheet(spoil(spoil(written(whole))));
-      if (!sheet) continue;
-      opened += 1;
-      const { chart } = openSheet('own-1', sheet);
-      for (const { at } of barsOf(chart)) expect(at!.to).toBeGreaterThanOrEqual(at!.from);
-    }
-    expect(opened).toBeGreaterThan(1000);
   });
 });

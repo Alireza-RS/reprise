@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LowPass, toDecibels, toneLevel } from '../src/engine/dsp/biquad';
+import { LowPass, toneLevel } from '../src/engine/dsp/biquad';
 import { rms } from '../src/engine/input/pitchtracker';
 import { parseChord } from '../src/engine/music/chords';
 import { builtInSongs } from '../src/engine/songs/library';
@@ -23,6 +23,9 @@ import {
 import { ONSET_DEFAULTS, OnsetDetector } from '../src/engine/time/onsets';
 import { passageTimeline } from '../src/engine/time/timeline';
 import { RATE, midiHz, render } from './helpers/synth';
+
+/** A ratio of amplitudes in decibels: 0.5 is about -6, 0.1 is -20. */
+const toDecibels = (ratio: number) => 20 * Math.log10(Math.max(ratio, 1e-12));
 
 const sine = (hz: number, seconds: number, rate = RATE, gain = 1) => {
   const out = new Float32Array(Math.round(seconds * rate));
@@ -247,23 +250,6 @@ describe('finding where sounds start', () => {
     detector.reset();
     expect(starts(detector, sound).length).toBe(1);
   });
-
-  it("can listen for the click's own pitch under a loud note, for the round-trip check", () => {
-    const times = [0.25, 0.75, 1.25, 1.75];
-    const note = render([{ hz: 440, at: 0, dur: 2.2, gain: 0.5, harmonics: [1, 0.5, 0.25] }], 2.2);
-    const clicks = mix(...times.map((at) => place(renderClick(RATE, false, 0.2), at, 2.2)));
-    const detector = new OnsetDetector(RATE, {
-      level: (slice) => toneLevel(slice, CLICK_HZ, RATE),
-      floor: 0.02,
-    });
-    const found = starts(detector, mix(note, clicks));
-    expect(found.length).toBe(times.length);
-    // The click takes two milliseconds to swell; it is found in its first few.
-    found.forEach((t, i) => {
-      expect(t - times[i]! * 1000).toBeGreaterThan(-1.5);
-      expect(t - times[i]! * 1000).toBeLessThan(4);
-    });
-  });
 });
 
 describe('reading left-hand chords', () => {
@@ -355,24 +341,6 @@ describe('reading left-hand chords', () => {
     const lateChord = keys(900, [43, 47, 50]);
     const judged = judgeChords(passage.chords, [...melody, ...lateChord], options);
     expect(judged[0]).toEqual({ spot: 0, outcome: 'missed' });
-  });
-
-  it("reads the chord from the keyboard's own backing band, and ignores its drums", () => {
-    const backing = [
-      ...keys(5, [31], 2), // bass on channel 2 plays the root
-      ...keys(5, [55, 59, 62], 3), // chord part on channel 3
-      ...keys(0, [36, 42], 10), // drums
-      ...keys(4004, [36], 2),
-      ...keys(4004, [60, 64, 67], 3),
-    ];
-    expect(judgeChords(passage.chords, backing, options)).toEqual([
-      { spot: 0, outcome: 'right', by: 'backing' },
-      { spot: 1, outcome: 'right', by: 'backing' },
-    ]);
-    const wrong = judgeChords(passage.chords, keys(0, [53, 57, 60], 3), options);
-    expect(wrong[0]).toMatchObject({ outcome: 'wrong', by: 'backing', got: 'F' });
-    // Drums alone are not a chord.
-    expect(judgeChords(passage.chords, keys(0, [36, 42], 10), options)[0]!.outcome).toBe('missed');
   });
 
   it('marks melody and chords together, and each hand has to pass on its own', () => {

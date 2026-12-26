@@ -5,6 +5,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { listenToKeys, showWhole } from '../../app/host';
+import { barNow, isOn, play as playPiece, stop } from '../../app/player';
 import { whenLeaving } from '../../app/vault';
 import { playNote } from '../../audio/engine';
 import { readAbc, writeSheet } from '../../engine/score/abc';
@@ -53,7 +54,7 @@ import { Finish } from './Finish';
 import { Head } from './Head';
 import { Icon } from './icons';
 import { barsShown, isAtFullEnd, windowFor } from './page';
-import { playPage, type Playing } from './player';
+import { pieceOfSheet } from './player';
 import { shapeName } from './shapes';
 import { SheetView } from './SheetView';
 import {
@@ -72,6 +73,8 @@ import {
 const TOGETHER = 60;
 /** How long after a change the page is kept, in milliseconds. */
 const KEEP_AFTER = 1500;
+/** What the page is called while it plays. */
+const CALLED = 'editor';
 
 const TABS = [
   ['keys', 'Keys'],
@@ -190,22 +193,14 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
   const [adds, setAdds] = useState(false);
   const [listens, setListens] = useState(false);
   const [headOpen, setHeadOpen] = useState(isNew && !hasNotes(sheet));
-  const [playing, setPlaying] = useState<Place | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
   const [isFinishing, setFinishing] = useState(false);
-  const player = useRef<Playing | null>(null);
+  const isPlaying = isOn(CALLED);
 
   const put = (next: History) => {
     live.current = next;
     setHistory(next);
     const { now } = next;
     setFrom((old) => windowFor(now.sheet, now.at.bar + (isAtFullEnd(now) ? 1 : 0), old));
-  };
-  const stop = () => {
-    player.current?.stop();
-    player.current = null;
-    setPlaying(null);
-    setIsPlaying(false);
   };
   const act = (change: (pen: Pen) => Pen | null, whyNot = 'That does not go here.') => {
     stop();
@@ -317,7 +312,7 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
     const isNotLeaving = whenLeaving(keep);
     return () => {
       isNotLeaving();
-      player.current?.stop();
+      stop();
       keep();
     };
   }, []);
@@ -326,13 +321,16 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
     if (isPlaying) return stop();
     // From the note that is picked, or what has been written last.
     const first = pen.writes ? Math.max(0, (Math.floor(pen.at.bar / 4) - 1) * 4) : pen.at.bar;
-    setIsPlaying(true);
-    player.current = playPage(sheet, first, (at) => {
-      setPlaying(at);
-      if (!at) setIsPlaying(false);
-      else setFrom((old) => windowFor(live.current.now.sheet, at.bar, old));
-    });
+    // As it stands: whoever writes listens for what is wrong, not for a performance.
+    const about = { name: CALLED, title: sheet.title };
+    const piece = pieceOfSheet(sheet, about, { isWhole: false });
+    playPiece(piece, piece.bars[first]?.at);
   };
+  // The page goes along with what plays.
+  const bar = isPlaying ? barNow.value : null;
+  useEffect(() => {
+    if (bar !== null) setFrom((old) => windowFor(live.current.now.sheet, bar, old));
+  }, [bar]);
 
   // Once it is said how the page begins, the notes and the keys are on the screen together, as far
   // as there is room for both. (A page that is opened begins at its top, like every other.)
@@ -417,7 +415,7 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
           )}
           {!headOpen && head}
         </div>
-        <SheetView pen={pen} from={from} playing={playing} onPick={pick} onMove={moveNote} />
+        <SheetView pen={pen} from={from} piece={CALLED} onPick={pick} onMove={moveNote} />
         {headOpen && head}
         {uneven.length > 0 && !pen.writes && (
           <p class="small uneven-line" data-testid="uneven">

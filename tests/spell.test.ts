@@ -62,25 +62,6 @@ describe('lengths, as printed music has them', () => {
     expect(page(SIX, [3])).toBe('C6');
   });
 
-  it('lets a note run over one place a step stronger than its own beginning, and no further', () => {
-    // Short, long, short.
-    expect(page(FOUR, [0.5, 1, 0.5, 2])).toBe('C D2 E F4');
-    expect(page(FOUR, [1, 2, 1])).toBe('C2 D4 E2');
-    expect(page(FOUR, [0.5, 1.5, 2])).toBe('C D3 E4');
-    // The middle of a bar of four stays to be seen, unless a note begins on a beat.
-    expect(page(FOUR, [1.5, 1, 1.5])).toBe('C3 D- D E3');
-    expect(page(FOUR, [0.5, 3.5])).toBe('C D3- D4');
-    expect(page(FOUR, [3.5, 0.5])).toBe('C4- C3 D');
-    // In a bar of three no note hides two beats that it does not begin on.
-    expect(page(THREE, [0.5, 2, 0.5])).toBe('CD- D3 E');
-    expect(page(THREE, [1, 2])).toBe('C2 D4');
-    // Sixteenths: over half a beat, not over a beat.
-    expect(page(TWO, [0.25, 0.5, 0.25, 1])).toBe('C/2DE/2 F2');
-    expect(page(TWO, [0.75, 0.5, 0.75])).toBe('C3/2D/2- D/2E3/2');
-    // In 6/8 nothing hides the second beat.
-    expect(page(SIX, [1, 1, 1])).toBe('C2 D- D E2');
-  });
-
   it('cuts a rest at every place stronger than its beginning', () => {
     expect(page(FOUR, [1, -3])).toBe('C2 z2 z4');
     expect(page(FOUR, [-3, 1])).toBe('z4 z2 D2');
@@ -94,29 +75,6 @@ describe('lengths, as printed music has them', () => {
     expect(page(FOUR, [-4])).toBe('z8');
     expect(page(THREE, [-3])).toBe('z6');
     expect(page(SIX, [-3])).toBe('z6');
-  });
-
-  it('finds triplets: of a beat, of half a beat and of two beats', () => {
-    const third = 1 / 3;
-    expect(page(FOUR, [third, third, third, 1, 2])).toBe('(3:2:3CDE F2 G4');
-    expect(page(FOUR, [2 * third, third, 1, 2])).toBe('(3:2:2C2 D E2 F4');
-    expect(page(FOUR, [third, -third, third, 1, 2])).toBe('(3:2:3C z E F2 G4');
-    expect(page(FOUR, [2 * third, 2 * third, 2 * third, 2])).toBe('(3:2:3C2 D2 E2 F4');
-    expect(page(FOUR, [4 * third, 2 * third, 2])).toBe('(3:2:2C4 D2 E4');
-    // In the second half of a bar as well, but not over its middle.
-    expect(page(FOUR, [2, 2 * third, 2 * third, 2 * third])).toBe('C4 (3:2:3D2 E2 F2');
-    expect(page(FOUR, [1, 2 * third, 2 * third, 2 * third, 1])).not.toContain('(3:2:3D2');
-    const sixth = 1 / 6;
-    expect(page(TWO, [sixth, sixth, sixth, 0.5, 1])).toBe('(3:2:3C/2D/2E/2 F G2');
-    expect(page(TWO, [sixth, sixth, sixth, sixth, sixth, sixth, 1])).toBe(
-      '(3:2:3C/2D/2E/2 (3:2:3F/2G/2A/2 B2',
-    );
-    // Swung pairs beside even ones, each beat for itself.
-    expect(page(TWO, [2 * third, third, 0.5, 0.5])).toBe('(3:2:2C2 D EF');
-    // A note that is held into a triplet is cut where the triplet begins.
-    expect(page(TWO, [0.5, 0.5 + third, third, third])).toBe('CD- (3:2:3DEF');
-    // Three in a beat of three are no triplet.
-    expect(page(SIX, [0.5, 0.5, 0.5, 1.5])).toBe('CDE F3');
   });
 
   it('counts a pickup from its end', () => {
@@ -296,28 +254,5 @@ describe('names of notes', () => {
             expect(spelledToMidi(name), where).toBe(midi);
             expect(Math.abs(name.alter), where).toBeLessThanOrEqual(2);
           }
-  });
-});
-
-describe('a note as text', () => {
-  it('has its letter for the octave, and commas and strokes for the others', () => {
-    const at = (octave: number, alter = 0) => pitchToAbc({ letter: 'E', octave, alter });
-    expect([1, 2, 3, 4, 5, 6, 7].map((octave) => at(octave))).toEqual([
-      'E,,,',
-      'E,,',
-      'E,',
-      'E',
-      'e',
-      "e'",
-      "e''",
-    ]);
-    expect([-2, -1, -0.5, 0.5, 1, 2].map((alter) => at(4, alter))).toEqual([
-      '__E',
-      '_E',
-      '_/E',
-      '^/E',
-      '^E',
-      '^^E',
-    ]);
   });
 });

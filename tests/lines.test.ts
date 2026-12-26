@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dice } from '../src/engine/random';
-import { readAbc, readPlaced, writeSheet } from '../src/engine/score/abc';
+import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { lineStarts, lineStartsAsWritten, relining, wrapsWell } from '../src/engine/score/lines';
 import { sounding } from '../src/engine/score/sheet';
 import { madeUpSheet } from './helpers/sheets';
@@ -86,40 +86,11 @@ describe('breaking a text anew', () => {
   const TWO =
     'X:1\nT:Two\nM:3/4\nL:1/4\n%%score 1 | 2\nK:G\nV:1\nV:2 clef=bass\n[V:1] G A B | c3 | [K:D] d e f | d3 |]\n[V:2] G,3 | C3 | [K:D] D,3 | D,3 |]\n';
 
-  // Two lines of text for each voice, so that the notes of one do not stand together.
-  const LONG = `${TWO.replace(/^\[V.*\n/gm, '').replace(/ \|\]/g, ' |')}[V:1] G A B | c3 | d e f | d3 |
-[V:2] G,3 | C3 | D,3 | D,3 |
-[V:1] G B d | "Am"c2 B | A3 | G3 |]
-[V:2] G,3 | A,3 | D,3 | G,3 |]
-`;
-
   it('is left to the drawing library only where it does that well', () => {
     expect(wrapsWell(PLAIN)).toBe(true);
     expect(wrapsWell(TWO)).toBe(false);
     expect(wrapsWell('X:1\nM:4/4\nK:C\nC4 | [M:3/4] C3 |]\n')).toBe(false);
     expect(wrapsWell('X:1\nM:4/4\nK:C\nC4 |\nK:G\nG4 |]\n')).toBe(false);
-  });
-
-  it('puts each note where it was told, and knows where it stands now', () => {
-    for (const text of [PLAIN, TWO, LONG]) {
-      const { places } = readPlaced(text);
-      const cut = relining(text);
-      const { abc, charAt } = cut([0, 1, 3]);
-      const lines = abc.split('\n').filter((line) => /^(\[V:1\]|["A-Ga-g])/.test(line));
-      expect(lines).toHaveLength(3);
-      const now = readPlaced(abc).places;
-      // (The library counts the blank and the chord letter before a note as part of it.)
-      const head = (char: number) => char + /^ *("[^"]*")?/.exec(abc.slice(char))![0].length;
-      places.forEach((voice, v) =>
-        voice.forEach((bar, b) =>
-          bar.forEach((char, e) => {
-            expect(head(charAt(char)!)).toBe(head(now[v]![b]![e]!));
-            expect(charAt(char + 1)).toBe(charAt(char));
-          }),
-        ),
-      );
-      expect(charAt(0)).toBeNull();
-    }
   });
 
   it('changes nothing that sounds, whatever the page and wherever it is cut', () => {

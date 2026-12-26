@@ -1,13 +1,14 @@
 // All of a song in one picture: its sections one after the other, the tune in
 // each of them as a line that goes up and down, and as dark as it is learned.
 
+import { useComputed, type ReadonlySignal } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import { listed, plural } from '../../app/format';
 import { href } from '../../app/router';
 import { learnFirst, learner } from '../../app/state';
 import { chunkLabel } from '../../engine/score/chunks';
 import type { SongPath } from '../../engine/skills/catalog';
-import { barsKnown, stepsOf, type Section } from '../../engine/songs/glance';
+import { barsKnown, stepsOf, type Place, type Section } from '../../engine/songs/glance';
 import type { Song } from '../../engine/songs/library';
 import { goingOn } from '../skills/Quest';
 import { EvenPieces } from './EvenPieces';
@@ -34,20 +35,17 @@ export const nameOf = ({ letter, isVaried }: Pick<Section, 'letter' | 'isVaried'
 const range = ({ fromBar, toBar }: Section) =>
   fromBar === toBar ? `${fromBar}` : `${Math.max(1, fromBar)}–${toBar}`;
 
-/** What sounds now: how far into which section. */
-export interface Place {
-  section: number;
-  x: number;
-}
-
 function Tune(props: {
   section: Section;
   low: number;
   high: number;
   known: ReadonlySet<number>;
-  at: number | null;
+  /** What sounds now, and which of the sections this is. */
+  at: ReadonlySignal<Place | null>;
+  index: number;
 }) {
-  const { section, low, high, known, at } = props;
+  const { section, low, high, known, at: place, index } = props;
+  const at = useComputed(() => (place.value?.section === index ? place.value.x : null)).value;
   const [open, learned] = useMemo(() => {
     const draw = (isKnown: boolean) => {
       const thick = isKnown ? THICK : THIN;
@@ -82,7 +80,8 @@ export function AtAGlance(props: {
   path: SongPath;
   sections: readonly Section[];
   picked: number | null;
-  at: Place | null;
+  /** What sounds now. */
+  at: ReadonlySignal<Place | null>;
   onPick: (section: number | null) => void;
   /** Plays the song from a bar on. */
   onHear: (bar: number) => void;
@@ -138,7 +137,8 @@ export function AtAGlance(props: {
                 low={least - spare}
                 high={most + spare}
                 known={known}
-                at={at?.section === i ? at.x : null}
+                at={at}
+                index={i}
               />
             </button>
           );

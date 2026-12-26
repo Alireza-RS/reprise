@@ -2,29 +2,32 @@
 // its time, which part of it is the tune, and what it asks for.
 
 import { useMemo, useState } from 'preact/hooks';
-import { listed, plural } from '../../app/format';
+import { plural } from '../../app/format';
+import { isOn, play, stop } from '../../app/player';
 import { prefs } from '../../app/state';
-import { drumName, drumsUsed } from '../../engine/drums/kit';
-import { namesOf, partnersOf, type FileSong } from '../../engine/files/filesong';
+import type { Piece } from '../../engine/player/piece';
+import { namesOf, type FileSong } from '../../engine/files/filesong';
 import { namesIn } from '../../engine/music/notes';
-import { writeSheet } from '../../engine/score/abc';
-import {
-  hasPickup,
-  onlyVoices,
-  signatureOf,
-  someBars,
-  sounding,
-  type Sheet,
-} from '../../engine/score/sheet';
+import { hasPickup, onlyVoices, signatureOf, sounding, type Sheet } from '../../engine/score/sheet';
 import { saysOf } from '../../engine/songs/demands';
 import type { SongTerms } from '../../engine/songs/library';
-import { pageOf, readyToAdd, usualPick, wholeOf, type Picked } from '../../engine/songs/offer';
-import { Notation } from '../../ui/Notation';
+import {
+  firstBars,
+  pageOf,
+  placesOn,
+  readyToAdd,
+  toKeep,
+  usualPick,
+  wholeOf,
+  type Picked,
+  type ToKeep,
+} from '../../engine/songs/offer';
 import { Sheet as Overlay } from '../../ui/Sheet';
 import { Terms } from '../../ui/Terms';
+import { WordsPicture } from '../../ui/WordsPicture';
+import { Bars } from './Bars';
 import { keyName } from './Head';
-import { hasDrumsIn, heardIn, playersOfSheet, sungIn, usePlayer } from './player';
-import { PlayerBar } from './PlayerBar';
+import { hasDrumsIn, heardIn, pieceOfSheet, playersOfSheet, sungIn } from './player';
 
 /** Something found or opened that can be added. */
 export interface Offer {
@@ -47,12 +50,9 @@ export function aboutPage(sheet: Sheet): string {
   ].join(', ');
 }
 
-/** The first bars of a page, as text for the drawing. */
-function beginningOf(sheet: Sheet, bars: number): string {
-  const to = Math.min(sheet.bars.length, bars + (hasPickup(sheet) ? 1 : 0));
-  const options = { bare: true, open: to < sheet.bars.length };
-  return writeSheet(someBars(sheet, 0, to - 1), options).abc;
-}
+/** What each thing is called while it plays: the whole piece, one part of it. */
+const WHOLE = 'offer';
+const partCalled = (voice: number) => `offer part ${voice}`;
 
 /** How many bars are drawn at first, and how many more each time. */
 const SOME = 8;
@@ -65,9 +65,7 @@ function Parts(props: {
   pick: Picked;
   /** For each voice: who plays it, in words, where it is not the piano. */
   cast: readonly string[];
-  playing: string | null;
   onTune: (voice: number) => void;
-  onOther: (voice: number, comes: boolean) => void;
   onPlay: (voice: number) => void;
 }) {
   const { song, pick } = props;
@@ -89,15 +87,14 @@ function Parts(props: {
     .filter((v) => showsAll || many <= FEW + 1 || v === pick.tune || v < FEW);
   return (
     <section class="offer-parts" data-testid="offer-parts">
-      <h3>Which part is the tune?</h3>
+      <h3>Which part do you want to learn?</h3>
       <p class="small muted">
-        This is the line you will practise. The others can come along: they stand under it on the
-        page, and are there when you are ready for both hands.
+        Your sessions work on that one. All the others are kept with it: they play along when you
+        play the song, and each has a switch.
       </p>
       <ul>
         {shown.map((v) => {
           const isTune = v === pick.tune;
-          const isOther = pick.others.includes(v);
           return (
             <li class={isTune ? 'is-tune' : ''} data-testid={`part-${v}`}>
               <label class="part-name">
@@ -116,27 +113,14 @@ function Parts(props: {
                   </span>
                 </span>
               </label>
-              {isTune ? (
-                <span class="pill good">the tune</span>
-              ) : (
-                <label class="part-comes">
-                  <input
-                    type="checkbox"
-                    checked={isOther}
-                    onChange={(event) => props.onOther(v, event.currentTarget.checked)}
-                    data-testid={`comes-${v}`}
-                  />
-                  <span>comes along</span>
-                </label>
-              )}
               <button
                 type="button"
                 class="quiet"
                 onClick={() => props.onPlay(v)}
-                aria-label={`${props.playing === `part-${v}` ? 'Stop' : 'Hear'} ${names[v]}`}
+                aria-label={`${isOn(partCalled(v)) ? 'Stop' : 'Hear'} ${names[v]}`}
                 data-testid={`hear-${v}`}
               >
-                {props.playing === `part-${v}` ? 'Stop' : 'Hear it'}
+                {isOn(partCalled(v)) ? 'Stop' : 'Hear it'}
               </button>
             </li>
           );
@@ -155,59 +139,6 @@ function Parts(props: {
     </section>
   );
 }
-
-/** The drums of a file: they are not a part on the page, and they can come along all the same. */
-function Drums(props: {
-  sheet: Sheet;
-  comes: boolean;
-  isPlaying: boolean;
-  onComes: (comes: boolean) => void;
-  onPlay: () => void;
-}) {
-  const { sheet } = props;
-  const about = useMemo(() => {
-    const bars = sheet.bars.map(({ drums }) => drums);
-    const strokes = bars.reduce((sum, bar) => sum + (bar?.length ?? 0), 0);
-    const used = drumsUsed(bars).map((key) => drumName(key).toLowerCase());
-    const named = used.length > MANY_DRUMS ? [...used.slice(0, MANY_DRUMS), 'more'] : used;
-    return `${plural(strokes, 'stroke')}: ${listed(named)}`;
-  }, [sheet]);
-  return (
-    <section class="offer-parts offer-drums" data-testid="offer-drums">
-      <h3>Its drums</h3>
-      <p class="small muted">
-        They are not printed. They are heard when the song plays, and they can keep the beat while
-        you practise, in place of the click.
-      </p>
-      <ul>
-        <li>
-          <span class="part-name">
-            <span>
-              <strong>Drums</strong>{' '}
-              <span class="small muted" data-testid="drums-about">
-                {about}
-              </span>
-            </span>
-          </span>
-          <label class="part-comes">
-            <input
-              type="checkbox"
-              checked={props.comes}
-              onChange={(event) => props.onComes(event.currentTarget.checked)}
-              data-testid="comes-drums"
-            />
-            <span>come along</span>
-          </label>
-          <button type="button" class="quiet" onClick={props.onPlay} data-testid="hear-drums">
-            {props.isPlaying ? 'Stop' : 'Hear them'}
-          </button>
-        </li>
-      </ul>
-    </section>
-  );
-}
-/** As many drums are named before "and more". */
-const MANY_DRUMS = 5;
 
 /** For a file that has no bar lines of its own: they can be moved until the strong beats are right. */
 function BarLines(props: { song: FileSong; onMove: (before: number) => void }) {
@@ -278,7 +209,7 @@ function Which(props: { songs: FileSong[]; at: number; onChoose: (at: number) =>
 export function Preview(props: {
   offer: Offer;
   /** What the buttons do. They wait for it, and what goes wrong is said here. */
-  onAdd: (offer: Offer, page: Sheet, waits: boolean) => Promise<void>;
+  onAdd: (offer: Offer, song: ToKeep, waits: boolean) => Promise<void>;
   onClose: () => void;
 }) {
   const { offer } = props;
@@ -289,8 +220,6 @@ export function Preview(props: {
   const [bars, setBars] = useState(SOME);
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const player = usePlayer();
-  const { playing, play, stop } = player;
   // Who plays each part, where the learner has not asked for the piano throughout.
   const { ownSounds } = prefs.value;
   const players = useMemo(
@@ -305,7 +234,24 @@ export function Preview(props: {
   const nameOf = namesIn(signatureOf(song.sheet.key));
   const { lost, demands } = useMemo(() => readyToAdd(page), [page]);
   const total = demands.bars;
-  const drawn = useMemo(() => beginningOf(page, bars), [page, bars]);
+  const first = useMemo(() => firstBars(page, bars), [page, bars]);
+  /** What was played last: the piece, and which voices of the file it is made of, unless it is all of it. */
+  const [begun, setBegun] = useState<{ name: string; voices?: readonly number[] }>({ name: WHOLE });
+  const find = useMemo(() => placesOn(song, pick, begun.voices), [song, pick, begun]);
+  const title = [pick.title, pick.composer].filter(Boolean).join(', ');
+  /** All of it as it plays, for the picture of its words. */
+  const spoken = useMemo(() => {
+    const hasWords = song.sheet.bars.some(({ voices }) =>
+      voices.some((voice) => voice.some(({ word }) => word)),
+    );
+    return hasWords ? pieceOfSheet(wholeOf(song, pick.tune), { name: WHOLE, title: '' }) : null;
+  }, [song, pick.tune, ownSounds]);
+  /** Plays something of it, or stops that when it is playing. */
+  const hear = (piece: Piece, voices?: readonly number[]) => {
+    if (isOn(piece.name)) return stop();
+    setBegun({ name: piece.name, ...(voices ? { voices } : {}) });
+    play(piece);
+  };
 
   const choose = (next: number) => {
     stop();
@@ -317,12 +263,10 @@ export function Preview(props: {
     stop();
     const read = await offer.again!(before);
     setSongs(read);
-    setPick(({ title, composer, tune, others, drums }) => ({
+    setPick(({ title, composer, tune }) => ({
       title,
       composer,
       tune,
-      others,
-      ...(drums === undefined ? {} : { drums }),
     }));
   };
   const add = async (waits: boolean) => {
@@ -330,7 +274,7 @@ export function Preview(props: {
     setIsBusy(true);
     setProblem('');
     try {
-      await props.onAdd(offer, page, waits);
+      await props.onAdd(offer, toKeep(song, pick), waits);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
       setIsBusy(false);
@@ -374,15 +318,23 @@ export function Preview(props: {
           {nameOf(demands.high)}. {saysOf(demands)}
         </p>
         <div class="offer-page">
-          <Notation abc={drawn} label={`The first bars of ${pick.title || 'the song'}`} follow />
+          <Bars
+            page={page}
+            first={first}
+            turns={SOME}
+            piece={begun.name}
+            find={find}
+            label={`The first bars of ${pick.title || 'the song'}`}
+            follow
+          />
         </div>
         <div class="row">
           <button
             type="button"
-            onClick={() => (playing === 'page' ? stop() : play('page', wholeOf(song, pick.tune)))}
+            onClick={() => hear(pieceOfSheet(wholeOf(song, pick.tune), { name: WHOLE, title }))}
             data-testid="offer-hear"
           >
-            {playing === 'page' ? 'Stop' : 'Hear it'}
+            {isOn(WHOLE) ? 'Stop' : 'Hear it'}
           </button>
           {bars < total && (
             <button
@@ -395,6 +347,7 @@ export function Preview(props: {
             </button>
           )}
         </div>
+        {spoken?.words?.length ? <WordsPicture piece={spoken} /> : null}
         {(players.some(Boolean) || hasDrums) && (
           <p class="small muted" data-testid="offer-players">
             Played by {heardIn(players, hasDrums)}.
@@ -414,40 +367,19 @@ export function Preview(props: {
             cast={players.map((one, v) =>
               one ? `${sung[v] ? 'sung, played here by' : 'played by'} ${heardIn([one])}` : '',
             )}
-            playing={playing}
             onTune={(tune) => {
               stop();
-              setPick({ ...pick, tune, others: partnersOf(song, tune) });
+              setPick({ ...pick, tune });
             }}
-            onOther={(voice, comes) =>
-              setPick({
-                ...pick,
-                others: comes
-                  ? [...pick.others, voice].sort((a, b) => a - b)
-                  : pick.others.filter((v) => v !== voice),
-              })
-            }
             onPlay={(voice) =>
-              playing === `part-${voice}`
-                ? stop()
-                : play(`part-${voice}`, onlyVoices(song.sheet, [voice]), undefined, [
-                    players[voice] ?? null,
-                  ])
-            }
-          />
-        )}
-        {hasDrums && (
-          <Drums
-            sheet={song.sheet}
-            comes={pick.drums !== false}
-            isPlaying={playing === 'drums'}
-            onComes={(comes) => setPick({ ...pick, drums: comes })}
-            onPlay={() =>
-              playing === 'drums'
-                ? stop()
-                : play('drums', song.sheet, undefined, undefined, {
-                    voices: song.sheet.voices.map((_, v) => v),
-                  })
+              hear(
+                pieceOfSheet(
+                  onlyVoices(song.sheet, [voice]),
+                  { name: partCalled(voice), title: `${namesOf(song)[voice]}, ${title}` },
+                  { cast: [players[voice] ?? null] },
+                ),
+                [voice],
+              )
             }
           />
         )}
@@ -483,7 +415,6 @@ export function Preview(props: {
           Anything that is not as it should be can be changed afterwards, note by note. The page as
           it arrived is kept beside your own.
         </p>
-        <PlayerBar player={player} />
       </div>
     </Overlay>
   );

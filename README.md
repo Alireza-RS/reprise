@@ -14,18 +14,16 @@ and recordings stay with whoever made them.
 note to the whole of it: reading, playing, keeping time, singing, and finding out
 what is missing when something keeps going wrong. Since version 1.1 it also
 listens to your records with you, and shows what the ones you like have in
-common, and since version 1.2 it trains your ear. Version 1.3 brought the rap
-flow lab, version 1.4 the chord patterns, and version 1.5 the chords of 742 hits,
-and of any song whose chords you paste, with a small band to play them with.
-Version 1.9 brought the guitar: a tuner, the first chords, and changes and
-strumming that the app hears through the microphone. Version 1.10 brought recorded
-beats to rap over: four that come with the app, and any sound file of your own,
-whose speed and bars the app finds by listening. Version 1.11 added a search
-for beats that their makers share with everybody, and version 1.12 both hands:
-rhythms for two fingers, and songs on two staves that the app follows through a
-cable, on the keys of the screen, or by ear through the microphone. The next parts are being
-built, and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what has
-been tested, and how.
+common, and since version 1.2 it trains your ear. Version 1.4 brought the chord
+patterns, and version 1.5 the chords of 742 hits, and of any song whose chords you
+paste, with a small band to play them with. Version 1.9 brought the guitar: a tuner,
+the first chords, and changes and strumming that the app hears through the microphone.
+Version 1.12 brought both hands: rhythms for two fingers, and songs on two staves that
+the app follows through a cable, on the keys of the screen, or by ear through the
+microphone. Since version 1.14 everything that plays is held in one player, with a switch
+for each instrument, and any song with words lights them up on the beat, sung or spoken.
+The next parts are being built, and are marked "Not built yet" on the app's Roadmap page.
+`TESTLOG.md` records what has been tested, and how.
 
 The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
 shows the latest build that passed every test, and it may move or be switched
@@ -95,8 +93,9 @@ way, with the same check of length and fingerprint, when a piece or the page
 piano plays whatever part has not got its instrument by then. The recordings
 of the drums are one more such file, `instrument-drums.mp3`. Nothing can stand
 in for them: until they are there, a song plays without its drums. The four beats
-that come with the app (see "Beats") are fetched in the same way, each when it is
-first heard, and kept as `instrument-beat-<name>.mp3`. A sound file of your own
+that come with the app (see "Beats, and words over them") are fetched in the same way,
+each when it is first heard, and kept as `instrument-beat-<name>.mp3`, one file for each
+of its instruments. A sound file of your own
 that you make a beat is another matter: it is yours, and is kept with the practice
 record.
 
@@ -224,19 +223,17 @@ folder) and `src/obsidian/folder.ts` (the vault's).
 
 ## How it is published
 
-Every push to `main` is type-checked, unit-tested, built, and tested in a
-browser against that build, on four machines that share the tests between them.
-The plugin is built and tested inside the real Obsidian, and built once more on a
-machine with Windows, where names of files work differently. Only if all of that
-passes are the web files published. A last check then opens the published address
+Every push to `main` is type-checked and built, and then tested in a browser against
+that build, on six machines that share the tests between them. The unit tests run beside
+that, and those of them that count days run again in four time zones. The plugin is built
+and tested inside the real Obsidian, and built once more on a machine with Windows, where
+names of files work differently. Only if all of that passes are the web files published. A last check then opens the published address
 in a real browser, makes sure it serves the commit that was just tested, and
 reopens the app with the network switched off. The address is whatever GitHub
 gives the repository the workflow runs in, so a fork publishes and checks its own.
 
 No test asks another site for anything: what the libraries answer is made up in
-them. Whether the real ones still answer is looked at once with each run, by
-`npm run check:libraries`. Its table is on the summary page of the run, and holds
-nothing up when a site is away for a day.
+them.
 
 The list under Deployments is tidied after each publish by
 `scripts/tidy-deployments.ts`. It holds one entry for each released version from
@@ -258,10 +255,22 @@ a piece. If it is far too hard for now it is kept as a goal for later, which
 sessions leave alone until you choose it. Under them stand the hits whose chords
 the app knows (see "Hits to play along with").
 
-**What plays is held at the bottom of the page:** its name, a pause, a stop, and a
+**What plays is held at the bottom, on every page:** its name, a pause, a stop, and a
 slider that shows how far it has come and moves it to another place. A piece goes
-on while the list above it changes or is cleared, and it ends when the page is
-left.
+on while you look at other pages. It pauses when something else is played, and ends
+when a drill begins.
+
+**Every instrument has a row and a switch.** The same bar opens to a row for each of
+them, in which its notes light up as they sound. Switch one off and it is silent at once,
+also in the middle of a bar. Its row stays, dimmed, and nothing lights up in it any more.
+In the sheet the note that sounds is lit too, in the search as well as on a song's own
+page. Nothing of a file is left out when it is added: one part becomes the page that you
+learn, and all others are kept beside it and play with it. An overture for twenty
+instruments comes with twenty switches. On a song's own page the choice is remembered.
+
+**Words** stand under the notes, as they do on paper. A song that has some also shows them
+on the beat: a picture of the bars with sixteen places to each, every syllable on its
+own, lit when it is due. It is the same picture for a song and for a verse that is spoken.
 
 What is not in the list comes in one of these ways:
 
@@ -289,7 +298,7 @@ What is not in the list comes in one of these ways:
   press leads to the place.
 - **From a file:** MusicXML, MuseScore (version 2 and later), MIDI or ABC, on its
   own or several in a zip. Before anything is added you see what was understood,
-  and choose which part is the tune and which others come along. A MIDI file does
+  can hear it, and choose which part you want to learn. A MIDI file does
   not say where its bars begin or how its notes are written. Both are worked out,
   and the bar lines can be moved when they stand wrong.
 - **Only its chords.** Two links look for the chords of the song at Ultimate
@@ -427,19 +436,15 @@ their own search for you. The piano asks no other site on the web page. Inside O
 asks `raw.githubusercontent.com` once, and only where its recordings do not lie beside the
 plugin, when a note is first wanted. The other instruments are fetched in the same two
 ways, each once, when a piece or the page "Instruments" first needs it, and so are the
-recordings of the drums, when a song with drums is first played, and each of the four beats,
-when it is first heard. "Find a free one" on the page "Beats" sends the words you typed to
-`api.openverse.org` when you press "Search", and nothing with them. "Hear it" plays a find
-from the site it lies on, and "Keep it as a beat" fetches its file from there. Those sites
-then see the address of your device, as every site does that is asked for something, but
-not from which page it was asked: the app tells no other site where it lies.
+recordings of the drums, when a song with drums is first played, and those of the four
+beats, when each is first heard. A site that is asked for something sees the address of your
+device, but not from which page it was asked: the app tells no other site where it lies.
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. Of Mutopia this is
 known, so on the web page a piece of its that does not come with the app says so at
 once, stands after the ones that can be heard, and nobody waits for nothing. The
-plugin asks through Obsidian, which is not refused in this way. `npm run check:libraries`
-asks each site for one or two things and prints which of them answer.
+plugin asks through Obsidian, which is not refused in this way.
 
 The code is in `src/engine/files/` (the readers), `src/engine/score/` (the page,
 how it is written down, and how it is changed), `src/engine/songs/` (the list,
@@ -1006,181 +1011,71 @@ play them on, they come from the first day, beside reading and rhythm. If you ca
 listen just now, one press leaves them out for two hours. The pages are in
 `src/features/ear/`.
 
-## Rap flow
+## Beats, and words over them
 
-A rapped line has a tune as well, only it is made of time: which of the sixteen places in
-a bar its syllables fall on, and which it leaves empty. "Rap flow" on the first page writes
-that down.
-
-- **Along with a record.** The record plays on anything. The app does not hear it and does
-  not need to: you tap its beat until the app knows it, and then every syllable, with two
-  fingers taking turns. The app draws a straight line through the taps on the beat, so that
-  it knows the speed far better than any single tap could say, and looks for the way to lay
-  the syllables on their slots that fits all of them best. The hand is always a little
-  late. That does no harm here, because it is late on the beat and on the syllables alike.
-- **Your own words, over a beat.** The beat is a recording, one of the four that come with the
-  app or a sound file of your own (see "Beats" below), or one of five drum patterns, which
-  keep their sound at any speed: boom bap, West Coast, trap, drill and old school. Now the app
-  knows the beat exactly but not how late your taps arrive, so what the page "Time" has
-  measured for your device is taken off.
-- **The drum patterns can be taken apart.** "Rap beats" shows each of the five as the machines
-  show it that such beats are made with: a line for every sound, sixteen steps to a bar, and a light that
-  runs along. Press the name of a line and it is left out; choose "Nothing comes late" or
-  "Every stroke equally loud", and hear what a hand puts into a beat. The patterns follow
-  what is published about each style, and each beat names its sources. How loud and how late
-  the strokes are was measured in 34 hip-hop performances by drummers.
-- **A whole song in one go.** Six minutes at 90 beats a minute are 135 bars and a thousand
-  syllables or more, and no band keeps its speed so exactly that eight taps at the start say
-  where the five hundredth beat will be. So the line goes along: every few beats it is laid
-  anew through what was tapped last. Tap the beat where nobody raps, and it does not lose its
-  way in the breaks either. A picture shows all of the song, four bars to a tile; pick one
-  and look at it, hear the song from there, or tap those bars back.
-- **It says when it cannot know.** With only a few taps on the beat, all of the verse may lie
-  one slot too early or too late, and the syllables fit both ways. The app then asks for four
-  more beats after the verse. The same can happen to a verse after a long silence. Each such
-  place is named, with a button to hear the song from there and two to push it. And where the
-  taps lie so far from their slots that others would fit nearly as well, it says that it may
-  have misread them. In tests with 576 made-up flows of 8 to 64 bars, tapped by a hand that
-  scatters by 20 to 28 thousandths of a second, it called 518 certain, and each of them had
-  at least 98 of 100 syllables on their slots. A hand twice as uneven was called certain in
-  132 of 576, and 2 of those were wrong.
-- **The music may change its speed.** Between two verses the app takes up the new beat, as soon
-  as you have tapped eight beats of it in the break. Of 340 made-up songs that got up to 15 per
-  cent faster or 25 per cent slower there, 319 were called certain, and one of those was wrong.
-  If the music only stands still for a moment and goes on as before, that is harder to tell,
-  because a stop of just one slot looks like a verse that was laid one slot off: 12 of 282
-  that were called certain were wrong. And where the speed changes in the middle of a verse, the
-  slots behind it are wrong and the app says from about which bar on. It did so in 309 of 312
-  songs, and was silent in 3 whose speed changed by only 2 per cent. What comes after such a
-  change is best taken down as a flow of its own.
-- **It can be put right and marked.** Every slot can be filled, emptied and moved, with the
-  mouse, a finger or the keys, and a syllable can be stressed or given a letter for its
-  rhyme. Type the words with a hyphen inside a word wherever a new syllable begins, and they
-  stand in the slots and under the notes. The app ships no lyrics. The one example has words
-  that were written for it.
-- **You can hear it.** Each syllable is a tap over the beat you put under it, with the flat
-  hand where it is stressed or rhymes and else with a finger, slower or faster, bar by bar,
-  on the slots or as you tapped it. Or only the beat plays, for you to rap over.
-- **You can tap it back** from the page, slowly at first and faster once it holds.
-
-The taps themselves are kept, so a flow can be read anew: in three slots to a beat, as in a
-shuffle, or counted twice as fast. One flow holds up to 480 bars, which are 21 minutes at 90
-beats a minute, and has one cut for all of them: a verse in triplets in the middle of a song in
-sixteenths is written down in sixteenths. The sums are in
-`src/engine/flow/`, the pages in `src/features/flow/`.
-
-## Beats
-
-A beat here is a recording that goes round: some bars of music that end where they begin, so
-that they can play for as long as a verse needs. "Rap flow" plays them under your words. The
-shelf where they all stand is the page "Beats", which "Add a song" leads to as well ("A beat").
+A beat is a piece of music that goes round: some bars that end where they begin, so that it
+can play for as long as somebody wants to speak, sing or play over it. Beats stand among the
+songs, and play in the same bar at the bottom as everything else.
 
 - **Four come with the app.** "Dark trap", "Hard piano", "Soul sample" and "Skip the one" are
-  eight bars each, cut from four pieces of music that were written for the app and played by
-  recorded instruments. Nothing in them is taken from a record. Each is a file of 0.5 to 0.7 MB
-  that is fetched when it is first heard, and kept from then on.
-- **Any sound file of your own becomes one.** "Add a sound file" takes MP3, M4A, WAV and
-  whatever else the browser can play, up to 50 MB and twelve minutes. A sound file does not say
-  how fast its music is, nor where a bar begins, so the app listens for both. Two hundred times a
-  second it asks whether a sound begins there, and it asks that three times over: for the low
-  sounds, where the bass drum is, for the sharp ones, where the snare and the clap are, and for
-  everything together. Music with a beat repeats itself from bar to bar. So the app looks for
-  the length of time after which this row of beginnings is most like itself, and then lays all
-  bars of the file on top of each other to make that length exact: an error too small to see
-  in one bar pushes the hundredth bar visibly out of place. Where a bar begins it takes from how
-  a bar of rap is built, with the bass drum on the one and the sharp stroke on the two and the
-  four.
-- **You see what it heard, and can put it right.** The page of a beat draws the whole file
-  with its bar lines, and one bar as the app heard it: three rows of sixteen steps, as the
-  drum patterns are drawn, with a light that runs along while it plays. If the first light does
-  not come on where you would say "one", there are three buttons, "The one is a beat later",
-  "Half as fast" and "Twice as fast". Or you tap along with it, four times or more, and the app
-  looks for the beat near your taps. Where it found no steady beat at all it says that its
-  count is a guess.
-- **It plays as it was recorded.** At its own speed, a beat goes to the sound card sample for
-  sample: nothing is worked out anew, also where the recording goes round. That takes care,
-  because a browser that is told to begin between two samples, or to go round after a length
-  that is no whole number of samples, makes up every sample from its two neighbours from then
-  on. The app therefore begins a beat on a whole sample and makes its round a whole number of
-  samples long, which moves either by one sample at most: a forty-thousandth of a second or
-  less on a usual sound card.
-- **Slower means lower.** A recorded beat can only be slowed down as a record is on a slower
-  turntable: the same samples take longer, every wave with them, and so everything sounds
-  lower as well, by nearly two semitones at nine tenths of the speed. The page says so wherever
-  it happens, and by how much. The other way, keeping the pitch, has to cut the sound into
-  slices and make up what lies between them, and drums are the first to suffer from that. The
-  app does not do it. A beat that is wanted at any speed without a change of sound is what the
-  five drum patterns are for.
-- **A flow remembers what it was rapped over.** It keeps the beat and the bar of its round that
-  the verse began on, so a verse that was rapped over the second half of a beat is heard again
-  over those very bars. And it takes its speed from the recording itself, not from a rounded
-  figure, so the syllables do not drift away from the drums however long it goes on.
-- **A search for beats that are shared.** Many people who make beats give them to everybody,
-  and [Openverse](https://openverse.org), a catalogue kept by the people of WordPress, knows
-  where such music lies and on what terms. "Find a free one" on the page "Beats" asks it for
-  what you type: a style, a mood, an instrument. Each find can be heard from the site it lies
-  on, and kept as a beat of your own, which remembers who made it, where it was found, and
-  what its maker allows, in plain words. To play it and rap over it at home is free with all
-  of them. Openverse neither endorses nor certifies this app.
+  eight bars each, written for the app and played by recorded instruments. Nothing in them is
+  taken from a record. Each of their instruments is a recording of its own, five to eight to a
+  beat, so the piano can be heard without the drums and the drums without the bass. The files
+  of one beat are 1.9 to 3.3 MB together. They are fetched when it is first heard, and kept
+  from then on.
+- **Together they are the beat, exactly.** The sum of the instruments goes through the same
+  soft bend that the whole was mixed with, and then nothing is added or taken away. In
+  Chromium the whole round, the place where it joins included, was laid over the mix it was cut
+  from. What differs is what packing sound as MP3 costs: it lies about 50 dB under the music in
+  the lows and 20 dB under it in the highest sounds.
+- **They keep together.** The instruments of a beat are told to begin at one and the same
+  moment, a little ahead. If the device was busy and that moment has nearly passed when the
+  last of them is told, all are told anew. A browser that is told to begin between two samples,
+  or to go round after a length that is no whole number of samples, makes up every sample from
+  its two neighbours from then on. So a beat begins on a whole sample, and its round is a whole
+  number of samples long.
+- **Any sound file of your own becomes one.** "Add a sound file of your own" takes MP3, M4A,
+  WAV and whatever else the browser can play, up to 50 MB and twelve minutes. A sound file does
+  not say how fast its music is, nor where a bar begins, so the app listens for both. Two hundred
+  times a second it asks whether a sound begins there: a low one, as of a bass drum, a sharp one,
+  as of a snare, or any at all. Music with a beat repeats itself from bar to bar, so it looks for
+  the length of time after which this row of beginnings is most like itself, and lays all bars on
+  top of each other to make that length exact. Where a bar begins it takes from how such a bar is
+  built, with the bass drum on the one and the sharp stroke on the two and the four. The beat
+  then goes round from its first bar line to its last. Where no steady beat is found, all of the
+  file goes round. One file has one row in the bar: the app does not take a recording apart.
 - **Your own beats belong to the record.** The file is kept unchanged with the practice record,
-  in the record's folder as `recordings/<name>` beside your recordings, and comes back with it.
-  Some ways of carrying a record between devices leave large files behind. Obsidian's own Sync
-  does so above 5 MB on its standard plan, and the page of such a beat says it.
+  in the record's folder as `recordings/<name>`, and comes back with it. Some ways of carrying a
+  record between devices leave large files behind. Obsidian's own Sync does so above 5 MB on its
+  standard plan, and the page of such a beat says it.
+- **Words over a beat are a song.** "Skip the one" has a verse of twelve bars that was written
+  for it. It stands among the songs with its words as a picture on the beat, and as notes with
+  the words under them. You choose which beat goes under it and switch each instrument on and off.
+  Its notes and words can be changed like those of any song. Verses that were kept in versions
+  1.3 to 1.13 are there in the same way, over the beat they had. The five drum patterns of
+  those versions are gone: a verse on one of them has the one of the four beats that is nearest
+  in speed. The app does not speak a verse: the words light up, and the voice is yours.
+- **Slower means lower.** Under words of another speed a beat goes slower or faster as a record
+  does on a turntable, and sounds lower or higher by as much. The page says so. The other way,
+  keeping the pitch, has to cut the sound into slices and make up what lies between them, and
+  drums are the first to suffer from that.
 
-What was measured, on the computer the tests run on:
+Measured, on the computer the tests run on: the four beats as whole pieces of 35 to 44 seconds
+were heard at 70.0000, 75.0000, 73.0808 and 88.0000 beats a minute where 70, 75, 73.0754 and 88
+are right, with the one in the right place in all four. Six minutes at 91.3 were heard as
+91.2995, so the last of 137 bars lies less than two thousandths of a second off. A file that
+begins in the middle of a bar has the right speed every time and the right one about every
+second time. A six-minute MP3 of 7.2 MB was added in 2.3 seconds and played a second later. The
+browser held 500 MB more while it played than before.
 
-- The app's five drum patterns, each at three speeds, as sound files: the speed came out right in
-  all fifteen, within 0.014 per cent, the first bar line 1 to 5 thousandths of a second late.
-  The four beats above as the whole pieces they were cut from, 35 to 44 seconds each: 70.0000,
-  75.0000 and 88.0000 beats a minute for exactly those, 73.0808 for 73.0754, and the one in the
-  right place in all four.
-- Six minutes at 91.3 beats a minute were heard as 91.2995, so the last of 137 bars lies less
-  than two thousandths of a second off.
-- A file that begins in the middle of a bar: the speed is still right every time, the one only
-  about every second time, mostly off by whole beats. That is what "The one is a beat later"
-  and the taps are for.
-- Music whose speed wanders, and strokes at random: the app says that its count is a guess.
-- A six-minute MP3 of 7.2 MB was added in 2.3 seconds, and played 1 second after "Hear it" was
-  pressed, sample for sample. Unpacked it takes 127 MB, and the browser as a whole held 500 MB
-  more while it played than before the file was added. A computer has that. A phone may not: a
-  whole song as a beat is unproven there, and a loop of some bars is the safer file.
-- In Chromium, a recording that goes round came out of the sound card's side of the browser
-  with every sample as it went in, also after five rounds, when it began on a whole sample and
-  its round was a whole number of samples long. With a round that was not, every sample after
-  the first join was made up from its neighbours, and on plain hiss that was wrong by nearly a
-  third of the sound's own strength.
+Not proven: no instrumental from outside has been tried, only the app's own beats and made-up
+ones. Music in three or six beats to a bar is counted as if it had four. A whole song as a beat
+is unproven on a phone, and a loop of some bars is the safer file there. An own file is not
+faded where it goes round. Firefox and Safari have not been tried.
 
-Not there, and not proven:
-
-- No instrumental from outside has been tried, only the app's own beats and made-up ones.
-  Whatever has a bass drum and a snare should be counted right. Music in three or six beats to
-  a bar is counted as if it had four, and a triplet feel has not been tried.
-- An own file is not faded where it goes round. If it does not end where it begins, the join can
-  be heard as a small jump.
-- The speed must lie between 58 and 116 beats a minute as the app counts it. Faster music is
-  counted half as fast at first, and "Twice as fast" puts that right.
-- The drums of a song with notes as a beat, and a beat under singing, are not built yet.
-  Firefox and Safari unpack sound files a little differently and have not been tried. Tapping
-  the count right is tested in its sums, not in a browser.
-- The search has never asked the real Openverse from the computer the tests run on, which
-  cannot reach it. It was built from Openverse's published code, and tested against answers
-  made up in that shape. A report that runs with every release asks the real one once and
-  says whether it answered.
-- Openverse answers a visitor without a key a few times a day: ten searches a day and five
-  requests an hour, by its code as published in December 2026. That is enough to look for a
-  beat now and then. So the app asks only when the button is pressed, twenty finds at a time,
-  and never asks the same words twice in one sitting. Once the answers are used up, the page
-  says so and leads to the same search on Openverse's own site, where nobody counts. Openverse
-  gives free keys to people who register. A field for a key of your own is not built.
-- Some sites let a web page play their music but not copy it. On the web copy such a find can
-  be heard but not kept: the page says so, and its file can be saved from its own page and
-  added as a sound file. Inside Obsidian every find can be kept. Which sites those are we
-  could not try from here.
-- The instrumental of a song that is sold and streamed is in no free library. For those the
-  page only has a link that opens Tidal's search with what you typed.
-
-The sums are in `src/engine/flow/findbeat.ts` and `src/engine/flow/loops.ts`, the sound in
-`src/audio/loops.ts`, the pages in `src/features/beats/`. `scripts/beats.py` cut the four loops.
+The sums are in `src/engine/beats/` and `src/engine/player/`, the sound in `src/audio/layers.ts`,
+the player in `src/app/player.ts` and `src/ui/PlayerBar.tsx`, the pages in
+`src/features/songs/`. `scripts/beats.py` cut the four beats.
 
 ## Chord patterns
 
@@ -1253,7 +1148,7 @@ The chords come from the [McGill Billboard
 Project](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_%28Chord_Analysis_Dataset%29):
 J. A. Burgoyne, J. Wild, I. Fujinaga, "An Expert Ground Truth Set for Audio Chord
 Recognition and Music Analysis", ISMIR 2011. `scripts/charts.ts` makes the book in
-`borrowed/billboard/` from it. The band's sounds are the ones of the rap beats. The code
+`borrowed/billboard/` from it. The code
 is in `src/engine/charts/`, `src/engine/lyrics/`, `src/audio/band.ts` and
 `src/features/charts/`.
 
@@ -1466,10 +1361,8 @@ recorded by Michael Fischer, a double bass plucked by D. Smolken and a kick by R
 all three free of any condition, and an electric piano based on
 [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeffrey Learman, under the
 Creative Commons licence Attribution 4.0. `borrowed/beats/LICENSE` names every one of them and
-says what was changed. The search for free beats is made with
-[Openverse](https://openverse.org), which neither endorses nor certifies this app. What it
-finds belongs to its makers and is no part of this repository. Everything of this kind has a folder of its own under `borrowed/`, with its licence and
-what was changed.
+says what was changed. Everything of this kind has a folder of its own under `borrowed/`, with
+its licence and what was changed.
 
 Every build also writes `licences/third-party.txt`, which lists each package
 whose code ends up in the app with its version and the full text of its

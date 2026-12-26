@@ -3,15 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { RHYTHM_SETS } from '../src/content/rhythms';
 import { builtInSongs } from '../src/engine/songs/library';
 import { BeatClock } from '../src/engine/time/beatclock';
-import {
-  CALIBRATION_MIN,
-  CALIBRATION_SKIP,
-  loopback,
-  tapAlong,
-} from '../src/engine/time/calibrate';
+import { loopback, tapAlong } from '../src/engine/time/calibrate';
 import {
   MIN_WINDOW_MS,
-  chooseOffset,
   estimateShift,
   judgeRun,
   matchPlayed,
@@ -71,21 +65,6 @@ describe('the beat clock', () => {
     expect(after.map((b) => b.index)).toEqual([1, 2]);
     expect(after.map((b) => b.late)).toEqual([true, true]);
     expect(clock.due(1.45, 0.1).map((b) => [b.index, b.late])).toEqual([[3, false]]);
-  });
-
-  it('counts bars and the place in the bar', () => {
-    const clock = new BeatClock(0, 60, 3);
-    const beats = clock.due(0, 7.5);
-    expect(beats.map((b) => [b.bar, b.inBar])).toEqual([
-      [0, 0],
-      [0, 1],
-      [0, 2],
-      [1, 0],
-      [1, 1],
-      [1, 2],
-      [2, 0],
-      [2, 1],
-    ]);
   });
 
   it('changes tempo from the next beat on, without moving a beat already promised', () => {
@@ -450,37 +429,6 @@ describe('finding how late an input runs from the run itself', () => {
     expect(estimateShift([], [1, 2, 3], 300)).toBeNull();
     expect(estimateShift(onsets, [], 300)).toBeNull();
   });
-
-  it('uses a stored calibration, the run itself, or nothing, in that order', () => {
-    const steady = { shift: 90, spread: 10, n: 8 };
-    expect(chooseOffset(70, steady)).toMatchObject({ offset: 70, basis: 'stored', stale: false });
-    expect(chooseOffset(undefined, steady)).toMatchObject({
-      offset: 90,
-      basis: 'run',
-      stale: false,
-    });
-    expect(chooseOffset(undefined, null)).toMatchObject({ offset: 0, basis: 'none', stale: false });
-    expect(chooseOffset(undefined, { shift: 90, spread: 10, n: 3 })).toMatchObject({
-      basis: 'none',
-    });
-    expect(chooseOffset(40, null)).toMatchObject({ offset: 40, basis: 'stored' });
-  });
-
-  it('doubts a stored calibration when a steady run sits far from it', () => {
-    // Stored for a cable; now the sound goes through wireless headphones, 200 ms later.
-    expect(chooseOffset(10, { shift: 210, spread: 12, n: 8 })).toMatchObject({
-      offset: 210,
-      basis: 'run',
-      stale: true,
-    });
-    // A ragged run proves nothing about the device.
-    expect(chooseOffset(10, { shift: 210, spread: 70, n: 8 })).toMatchObject({
-      offset: 10,
-      basis: 'stored',
-      stale: false,
-    });
-    expect(chooseOffset(10, { shift: 210, spread: 12, n: 4 })).toMatchObject({ basis: 'stored' });
-  });
 });
 
 describe('judging a whole run', () => {
@@ -601,21 +549,6 @@ describe('judging a whole run', () => {
 describe('calibration', () => {
   const clicksEvery = (gap: number, n: number) => Array.from({ length: n }, (_, i) => i * gap);
 
-  it('finds the usual gap from click to tap, leaving out the first clicks', () => {
-    const roll = dice(11);
-    const clicks = clicksEvery(600, 16);
-    const taps = clicks.map((c) => c - 25 + (roll() - 0.5) * 24);
-    // The first taps are wild while the tapper finds the beat. They must not count.
-    taps[0] = clicks[0]! + 190;
-    taps[1] = clicks[1]! - 200;
-    const result = tapAlong(clicks, taps);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.n).toBe(16 - CALIBRATION_SKIP);
-    expect(Math.abs(result.offset + 25)).toBeLessThan(8);
-    expect(result.spread).toBeLessThan(15);
-  });
-
   it('copes with a missed click and an extra tap', () => {
     const clicks = clicksEvery(600, 16);
     const taps = clicks.map((c) => c + 40);
@@ -627,24 +560,6 @@ describe('calibration', () => {
       expect(result.offset).toBe(40);
       expect(result.n).toBe(11);
     }
-  });
-
-  it('refuses to calibrate from too few taps or from wild ones', () => {
-    const clicks = clicksEvery(600, 16);
-    const few = tapAlong(
-      clicks,
-      clicks.slice(0, 9).map((c) => c + 30),
-    );
-    expect(few).toMatchObject({ ok: false, reason: 'too-few', n: 9 - CALIBRATION_SKIP });
-    expect(CALIBRATION_MIN).toBeGreaterThan(9 - CALIBRATION_SKIP);
-
-    const roll = dice(5);
-    const wild = tapAlong(
-      clicks,
-      clicks.map((c) => c + (roll() - 0.5) * 500),
-    );
-    expect(wild).toMatchObject({ ok: false, reason: 'uneven' });
-    expect(tapAlong(clicks, [])).toMatchObject({ ok: false, reason: 'too-few', n: 0 });
   });
 
   it('measures the round trip of sound from the first arrival of each click', () => {

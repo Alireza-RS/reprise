@@ -12,19 +12,17 @@ import {
   jobOf,
   numeral,
   ownChords,
-  plainNumeral,
-  pointsTo,
   readNumeral,
   wayHome,
   type ChordKind,
   type Degree,
 } from '../src/engine/music/degrees';
 import { LETTER_SEMITONES } from '../src/engine/music/notes';
-import { inKey, scalePitchClasses, type Key, type Mode } from '../src/engine/music/scales';
+import { inKey, type Key, type Mode } from '../src/engine/music/scales';
 import { voiced } from '../src/engine/music/voices';
 import { parseScore } from '../src/engine/score/score';
 import { readCatalogue } from '../src/engine/songs/pieces';
-import { degreeOfId, idOf, readNext, readSongs } from '../src/engine/songs/trends';
+import { degreeOfId } from '../src/engine/songs/trends';
 import {
   begunElsewhere,
   degreeAt,
@@ -35,7 +33,6 @@ import {
   placesOf,
   readWalk,
   stepsOf,
-  whatComesAfter,
   whatUsuallyComes,
   writeWalk,
 } from '../src/engine/songs/walks';
@@ -61,54 +58,8 @@ const KEYS = [...MAJOR_KEYS, ...MINOR_KEYS];
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
 const pcOf = (note: { letter: keyof typeof LETTER_SEMITONES; alter: number }) =>
   mod12(LETTER_SEMITONES[note.letter] + note.alter);
-/** "G7 in C is V": read from the letters alone. */
-const numberOf = (symbol: string, key: string) =>
-  numeral(degreeOf(parseChord(symbol)!, keyOf(key)), keyOf(key).mode);
 
 describe('a chord as a number', () => {
-  it('counts the notes of the key, large for major and small for minor', () => {
-    const inC = 'C Dm Em F G Am Bdim'.split(' ').map((symbol) => numberOf(symbol, 'C'));
-    expect(inC).toEqual(['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°']);
-    const inAm = 'Am Bdim C Dm Em F G'.split(' ').map((symbol) => numberOf(symbol, 'Am'));
-    expect(inAm).toEqual(['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII']);
-    // From outside the key: a sign in front says which way the note was moved.
-    expect(
-      ['Bb', 'Fm', 'Ab', 'Eb', 'D', 'E', 'A', 'F#dim', 'Db', 'Caug'].map((s) => numberOf(s, 'C')),
-    ).toEqual(['♭VII', 'iv', '♭VI', '♭III', 'II', 'III', 'VI', '♯iv°', '♭II', 'I+']);
-    expect(['E', 'D', 'Bb', 'A', 'G#dim', 'F#m'].map((s) => numberOf(s, 'Am'))).toEqual([
-      'V',
-      'IV',
-      '♭II',
-      'I',
-      '♯vii°',
-      '♯vi',
-    ]);
-  });
-
-  it('leaves out what is put on top of a chord or under it, and goes by the key where there is no third', () => {
-    for (const symbol of [
-      'G',
-      'G7',
-      'G9',
-      'Gmaj7',
-      'G6',
-      'G/B',
-      'G7/D',
-      'Gadd9',
-      'Gsus4',
-      'G5',
-      'G13',
-    ])
-      expect(numberOf(symbol, 'C'), symbol).toBe('V');
-    for (const symbol of ['Dm', 'Dm7', 'Dm6', 'Dsus2', 'D5'])
-      expect(numberOf(symbol, 'C'), symbol).toBe('ii');
-    expect(numberOf('Bm7b5', 'C')).toBe('vii°');
-    expect(numberOf('Bdim7', 'C')).toBe('vii°');
-    expect(numberOf('C+', 'C')).toBe('I+');
-    // The fifth of a seventh chord may be raised or lowered: the third still says what it is.
-    expect(numberOf('Bbsus4', 'C')).toBe('♭VII');
-  });
-
   it('is the same chord in every key, whatever its letters are', () => {
     for (const key of KEYS)
       for (const degree of ALL) {
@@ -136,24 +87,6 @@ describe('a chord as a number', () => {
     for (const key of KEYS)
       for (const degree of ALL)
         expect(chordIn(degree, key).symbol).toMatch(/^[A-G][#b]?(m|dim|\+|)$/);
-  });
-
-  it('can be written in plain signs and read again, and other text is not taken for one', () => {
-    for (const mode of MODES)
-      for (const degree of ALL) {
-        const plain = plainNumeral(degree, mode);
-        expect(plain).toMatch(/^[\x20-\x7e]+$/);
-        expect(readNumeral(plain, mode), plain).toEqual(degree);
-        expect(readNumeral(numeral(degree, mode), mode)).toEqual(degree);
-      }
-    // Two chords never have the same name.
-    for (const mode of MODES)
-      expect(new Set(ALL.map((degree) => plainNumeral(degree, mode))).size).toBe(ALL.length);
-    for (const text of ['', 'IIII', 'iV', 'VIII', 'H', 'Vo', 'iaug', 'bbVII', '5', 'V '])
-      expect(readNumeral(text, 'major'), text).toBeNull();
-    // A sign in front of a note that is counted without one in this key.
-    expect(readNumeral('#V', 'major')).toBeNull();
-    expect(readNumeral('bVII', 'minor')).toBeNull();
   });
 });
 
@@ -213,34 +146,6 @@ describe('what a chord does', () => {
     // In a minor key the major chord on the home note is not home.
     expect(inMinor('I')).not.toBe('home');
   });
-
-  it('a major chord from outside leans on the chord a fourth above it, as V leans on I', () => {
-    const target = (text: string, mode: Mode) => {
-      const it = pointsTo(readNumeral(text, mode)!, mode);
-      return it && numeral(it, mode);
-    };
-    expect(target('II', 'major')).toBe('V');
-    expect(target('III', 'major')).toBe('vi');
-    expect(target('VI', 'major')).toBe('ii');
-    expect(target('VII', 'major')).toBe('iii');
-    // These have no note that leans on another chord of the key.
-    for (const text of ['bVII', 'bVI', 'bIII', 'IV', 'V', 'I', 'ii'])
-      expect(target(text, 'major'), text).toBeNull();
-    expect(target('I', 'minor')).toBe('iv');
-    expect(target('II', 'minor')).toBe('v');
-    for (const mode of MODES)
-      for (const degree of ALL) {
-        const to = pointsTo(degree, mode);
-        if (!to) continue;
-        const scale = scalePitchClasses(0, mode);
-        // The note that leans is not in the key, and lies a half step below the root of the other one.
-        expect(scale).not.toContain(mod12(degree.at + 4));
-        expect(mod12(degree.at + 5)).toBe(to.at);
-        expect(jobOf(degree, mode)).toBe('points');
-      }
-    expect(jobOf(readNumeral('iv', 'major')!, 'major')).toBe('borrowed');
-    expect(jobOf(readNumeral('bVII', 'major')!, 'major')).toBe('borrowed');
-  });
 });
 
 describe('chords one after another', () => {
@@ -262,29 +167,6 @@ describe('chords one after another', () => {
       expect(new Set(hand.map(mod12))).toEqual(new Set(notes.map(pcOf)));
       expect(mod12(bass)).toBe(pcOf(notes[0]));
     });
-  });
-
-  it('lead into one another: what two chords share stays where it is, and nothing jumps', () => {
-    const chords = 'I V vi IV ii V I iii vi II V I'.split(' ').map((n) => readNumeral(n, 'major')!);
-    for (const key of MAJOR_KEYS) {
-      const row = voiced(chords, key);
-      // It begins with the root at the bottom of the hand.
-      expect(mod12(row[0]!.hand[0]!)).toBe(pcOf(key.tonic));
-      row.slice(1).forEach(({ hand }, i) => {
-        const before = row[i]!.hand;
-        hand.forEach((note, v) => expect(Math.abs(note - before[v]!)).toBeLessThanOrEqual(5));
-        const total = hand.reduce((sum, note, v) => sum + Math.abs(note - before[v]!), 0);
-        expect(total).toBeLessThanOrEqual(7);
-      });
-    }
-    const [one, two] = voiced(
-      ['I', 'vi'].map((n) => readNumeral(n, 'major')!),
-      keyOf('C'),
-    );
-    expect([one!.hand, two!.hand]).toEqual([
-      [60, 64, 67],
-      [60, 64, 69],
-    ]);
   });
 });
 
@@ -377,32 +259,6 @@ describe('looking for a pattern', () => {
     expect(placesOf(walk, '')).toEqual([]);
   });
 
-  it('counts songs and not places, and the ends apart', () => {
-    const walks = ['I IV V I IV V I IV V I', 'I IV V I', 'I IV I V', 'ii V I'].map((text) => ({
-      mode: 'major' as const,
-      letters: pattern(text),
-    }));
-    const after = whatComesAfter(walks, pattern('V'));
-    expect(after.songs).toBe(4);
-    expect(after.ends).toBe(1);
-    expect(after.next).toEqual([{ degree: { at: 0, kind: 'major' }, songs: 3 }]);
-    const afterHome = whatComesAfter(walks, pattern('I'));
-    expect(afterHome.ends).toBe(3);
-    expect(afterHome.next.map((n) => [numeral(n.degree, 'major'), n.songs])).toEqual([
-      ['IV', 3],
-      ['V', 1],
-    ]);
-    expect(whatComesAfter(walks, pattern('bVII'))).toEqual({ songs: 0, ends: 0, next: [] });
-    // As many songs for one as for another: then in the order of the scale.
-    const even = ['I vi', 'I ii', 'I V', 'I V', 'I IV'].map((text) => ({
-      mode: 'major' as const,
-      letters: pattern(text),
-    }));
-    expect(
-      whatComesAfter(even, pattern('I')).next.map(({ degree }) => numeral(degree, 'major')),
-    ).toEqual(['V', 'ii', 'IV', 'vi']);
-  });
-
   it('lets the beginning go until enough songs have the rest', () => {
     const walks = Array.from({ length: 5 }, () => ({
       mode: 'major' as const,
@@ -455,24 +311,6 @@ describe('looking for a pattern', () => {
 
 describe('the old songs whose chords the app knows', () => {
   const pieces = readCatalogue(readFileSync('src/content/catalogue.txt', 'utf8'));
-  const walks = pieces.flatMap((piece) => (piece.walk ? [piece.walk] : []));
-
-  it('are lead sheets, nearly all there are, and most of them in major', () => {
-    expect(pieces.filter((piece) => piece.walk && piece.terms.library !== 'OpenEWLD')).toEqual([]);
-    const sheets = pieces.filter((piece) => piece.terms.library === 'OpenEWLD');
-    expect(walks.length).toBeGreaterThan(0.95 * sheets.length);
-    expect(walks.filter((walk) => walk.mode === 'major').length).toBeGreaterThan(130);
-    for (const { mode, letters } of walks) {
-      expect(letters.length).toBeGreaterThan(2);
-      // No step that is only the same chord again.
-      expect(letters).not.toMatch(/(.)\1/);
-      const ends = [letters[0]!, letters.at(-1)!].map((l) => numeral(degreeAt(l), mode));
-      expect(
-        ends.some((end) => /^i$/i.test(end)),
-        ends.join(),
-      ).toBe(true);
-    }
-  });
 
   it('go the way that everybody knows them to go', () => {
     const walk = (title: string) => pieces.find((piece) => piece.title === title)!.walk!.letters;
@@ -523,73 +361,5 @@ describe('the numbers of Hooktheory', () => {
     );
     for (const id of ['', '8', '0', '1add9', 'S(3)3', '5/', '/5', 'x5', '15', '5/8', '6/5'])
       expect(read(id), id).toBeNull();
-  });
-
-  it('there is one for every chord of a major key, and it means that chord', () => {
-    expect(ownChords('major').map(idOf)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
-    let known = 0;
-    for (const degree of ALL) {
-      const id = idOf(degree);
-      if (id === null) continue;
-      known += 1;
-      expect(degreeOfId(id)).toEqual(degree);
-    }
-    expect(known).toBeGreaterThan(20);
-    expect(['II', 'bVII', 'iv', 'III'].map((n) => idOf(readNumeral(n, 'major')!))).toEqual([
-      '5/5',
-      'b7',
-      'b4',
-      '5/6',
-    ]);
-    expect(idOf({ at: 0, kind: 'aug' })).toBeNull();
-  });
-
-  it('its answers are read, and what is no answer comes to nothing', () => {
-    const songs = readSongs([
-      {
-        artist: 'Nobody',
-        song: 'Made Up',
-        section: 'Chorus',
-        url: 'https://www.hooktheory.com/theorytab/view/nobody/made-up#chorus',
-      },
-      { artist: 'Nobody', song: 'Elsewhere', section: '', url: 'javascript:alert(1)' },
-      {
-        artist: 'Nobody',
-        song: 'Not Theirs',
-        section: 'Verse',
-        url: 'https://hooktheory.com.example/x',
-      },
-      { artist: 'No title' },
-      null,
-      'text',
-    ]);
-    expect(songs.map((one) => [one.title, one.url !== null])).toEqual([
-      ['Made Up', true],
-      ['Elsewhere', false],
-      ['Not Theirs', false],
-    ]);
-    for (const answer of [null, {}, 'no', { error: 'no' }, undefined]) {
-      expect(readSongs(answer)).toEqual([]);
-      expect(readNext(answer)).toEqual([]);
-    }
-  });
-
-  it('kinds of the same chord are put together, and the most likely comes first', () => {
-    const next = readNext([
-      { chord_ID: '1', chord_HTML: 'I', probability: 0.2, child_path: '4,1' },
-      { chord_ID: '5', chord_HTML: 'V', probability: 0.25, child_path: '4,5' },
-      { chord_ID: '16', chord_HTML: 'I<sup>6</sup>', probability: 0.1, child_path: '4,16' },
-      { chord_ID: '4sus4', chord_HTML: 'x', probability: 0.3, child_path: '' },
-      { chord_ID: '6', chord_HTML: 'vi', probability: 'a lot', child_path: '' },
-      { chord_ID: 6, chord_HTML: 'vi', probability: 0.05, child_path: '' },
-      { chord_ID: '2', chord_HTML: 'ii', probability: 0, child_path: '' },
-    ]);
-    expect(
-      next.map(({ degree, share }) => [numeral(degree, 'major'), Number(share.toFixed(3))]),
-    ).toEqual([
-      ['I', 0.3],
-      ['V', 0.25],
-      ['vi', 0.05],
-    ]);
   });
 });

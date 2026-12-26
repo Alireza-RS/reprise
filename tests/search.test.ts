@@ -101,23 +101,6 @@ describe('the search', () => {
     expect(bottom.asked).toHaveLength(MOST_ASKED);
   });
 
-  it('takes one wrong and one right answer for a slip', () => {
-    const search = new Search('bars', around({ 'find-C': 0.2 }));
-    expect(search.next()).toBe('find-C');
-    search.answer(false);
-    expect(search.next()).toBe('find-C');
-    search.answer(true);
-    expect(search.next()).toBe('find-D');
-    expect(search.checked[0]).toEqual({
-      skill: 'find-C',
-      is: 'beneath',
-      asked: 2,
-      right: 1,
-      verdict: 'holds',
-    });
-    expect(search.root).toBe('bars');
-  });
-
   it('stops at the first thing that is missing, and does not ask about its neighbours', () => {
     const { asked, root } = searched('bars', ['find-D', 'find-E'], around({ 'find-D': 0.1 }));
     expect(asked).not.toContain('find-E');

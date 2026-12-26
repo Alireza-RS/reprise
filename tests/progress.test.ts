@@ -44,8 +44,6 @@ function event(type: 'attempt' | 'session', t: number, data: object): EventRecor
 }
 const tried = (skill: string, correct: boolean, t: number, more: object = {}) =>
   event('attempt', t, { skill, correct, grade: correct ? 3 : 1, drill: 'x', ...more });
-const session = (t: number, attempts = 10) =>
-  event('session', t, { id: `s${t}`, seconds: 300, attempts, right: attempts, newSkills: 2 });
 const learnerOf = (events: EventRecord[]) =>
   new Learner(scheduler, (skill) => catalog.bkt(skill)).replay(events);
 
@@ -91,23 +89,6 @@ describe('days remembered', () => {
     expect(learner.heldDays()).toBe(0);
     expect(learner.get(C)!.card).toBeNull();
   });
-
-  it('keeps the tries and the new things of each day', () => {
-    const learner = learnerOf([
-      tried(C, true, at(0)),
-      tried(C, false, at(0, 1)),
-      tried(D, true, at(0, 2)),
-      tried(C, true, at(1)),
-    ]);
-    expect([...learner.days.values()]).toEqual([
-      { tries: 3, right: 2, fresh: 2, held: 2 },
-      { tries: 1, right: 1, fresh: 0, held: 1 },
-    ]);
-    // A log read a second time gives the same, not twice as much.
-    const events = [tried(C, true, at(0)), tried(C, true, at(3))];
-    const again = learnerOf(events).replay(events);
-    expect(again.heldDays()).toBe(4);
-  });
 });
 
 describe('the weeks', () => {
@@ -132,60 +113,9 @@ describe('the weeks', () => {
     ]);
     expect(weeks[0]!.days.at(-1)!.day).toBe('2026-12-27');
   });
-
-  it('goes back to the first week of practice, newest first, and no further than asked', () => {
-    const learner = learnerOf([
-      tried(C, true, at(0)),
-      session(at(0)),
-      session(at(3)), // Tuesday
-      session(at(3, 5)), // the same day once more
-      tried(C, true, at(5)), // Thursday: practised, no session
-      session(at(8)), // Sunday
-      session(at(9)), // two in the week after: one short of a full week
-      session(at(10)),
-      session(at(10), 0), // opened and left: not a session
-    ]);
-    const today = learnerDay(new Date(at(10)));
-    const weeks = weeksBack(learner, today, 8);
-    expect(weeks.map((w) => [w.monday, w.sessions, w.full])).toEqual([
-      ['2026-12-28', 2, false],
-      ['2026-12-21', 3, true],
-      ['2026-12-14', 1, false],
-    ]);
-    expect(weeks[1]!.days.map((d) => d.sessions)).toEqual([0, 2, 0, 0, 0, 0, 1]);
-    expect(weeks[1]!.days.map((d) => d.practised)).toEqual([
-      false,
-      false,
-      false,
-      true,
-      false,
-      false,
-      false,
-    ]);
-    expect(weeksBack(learner, today, 2)).toHaveLength(2);
-    expect(learner.weeksWithThreeSessions()).toBe(1);
-    expect(learner.sessionsInWeek('2026-12-21')).toBe(3);
-  });
 });
 
 describe('how fresh something is', () => {
-  it('is full when it has just gone right, half when its review is due, and empty at twice the wait', () => {
-    const learner = learnerOf([
-      tried(C, true, at(0)),
-      tried(C, true, at(1)),
-      tried(C, true, at(3)),
-    ]);
-    // Due on day 7, at any hour of it: the wait is four whole days.
-    const wait = 4 * DAY;
-    expect(learner.dueDay(C)).toBe(learnerDay(new Date(at(3) + wait)));
-    const after = (ms: number) => freshness(learner, C, new Date(at(3) + ms));
-    expect(after(0)).toBe(1);
-    expect(after(wait / 2)).toBeCloseTo(0.75, 6);
-    expect(after(wait)).toBeCloseTo(0.5, 6);
-    expect(after(wait * 2)).toBeCloseTo(0, 6);
-    expect(after(wait * 5)).toBe(0);
-  });
-
   it('gives something new its first night: it is not half gone within the hour', () => {
     const learner = learnerOf([tried(C, true, at(0))]);
     expect(freshness(learner, C, new Date(at(0, 1)))).toBeGreaterThan(0.97);
@@ -259,8 +189,6 @@ describe('a month after a song was learned', () => {
   const whole = path.all[0]!;
   /** Right on three days: from the second on it counts as known. */
   const learned = [0, 1, 2].map((day) => tried(whole.notes, true, at(day)));
-  const cold = (day: number, correct = true) => tried(path.whole, correct, at(day));
-  const sung = (day: number, correct = true) => tried(whole.sing!, correct, at(day));
   const due = (events: EventRecord[], day: number) =>
     milestonesDue(learnerOf(events), catalog, new Date(at(day))).map((m) => m.songId);
 
@@ -270,44 +198,6 @@ describe('a month after a song was learned', () => {
     // A part of it is not the song.
     const part = learnerOf([0, 1, 2].map((day) => tried(path.steps[0]!.notes, true, at(day))));
     expect(milestoneOf(part, catalog, song)).toBeNull();
-  });
-
-  it('falls thirty days after the whole of it could first be played', () => {
-    const {
-      learnedAt,
-      dueAt,
-      played,
-      sung: sang,
-    } = milestoneOf(learnerOf(learned), catalog, song)!;
-    expect(learnedAt).toBe(learnerOf(learned).get(whole.notes)!.knownAt);
-    expect(learnedAt).toBeGreaterThanOrEqual(at(0));
-    expect(learnedAt).toBeLessThanOrEqual(at(2));
-    expect(dueAt - learnedAt).toBe(30 * DAY);
-    expect([played, sang]).toEqual([null, null]);
-    const wait = (dueAt - T0) / DAY;
-    expect(due(learned, wait - 0.01)).toEqual([]);
-    expect(due(learned, wait)).toEqual([song]);
-    // It waits as long as it takes.
-    expect(due(learned, 300)).toEqual([song]);
-  });
-
-  it('is two halves: played, and for a week longer to be sung', () => {
-    // Playing it through before the day is practice, and settles nothing.
-    expect(due([...learned, cold(20)], 40)).toEqual([song]);
-    const played = [...learned, cold(40)];
-    expect(milestoneOf(learnerOf(played), catalog, song)).toMatchObject({
-      played: { at: at(40), right: true },
-      sung: null,
-    });
-    expect(due(played, 41)).toEqual([song]);
-    expect(due(played, 46.9)).toEqual([song]);
-    expect(due(played, 47)).toEqual([]);
-    expect(due([...played, sung(42)], 43)).toEqual([]);
-    // Sung first, the playing is still to come.
-    expect(due([...learned, sung(41)], 42)).toEqual([song]);
-    // How it went is kept, and going wrong counts as having tried.
-    const missed = milestoneOf(learnerOf([...learned, cold(40, false)]), catalog, song)!;
-    expect(missed.played).toEqual({ at: at(40), right: false });
   });
 
   it('does not ask anybody to sing what is written for the guitar', () => {

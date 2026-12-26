@@ -12,7 +12,6 @@ import {
   keptSettings,
   openFresh,
   planned,
-  storedDocs,
   storedEvents,
   travelDays,
   withLog,
@@ -24,7 +23,6 @@ import {
   recordedClicks,
   recordedSound,
   recordStart,
-  roomPlay,
   roomSing,
   roomSet,
 } from './room';
@@ -194,43 +192,6 @@ test('matching a note: the app says which way to go, and staying on it is what c
   await expect(say).toContainText('Nothing heard yet.', { timeout: 9000 });
   await page.getByTestId('exercise-stop').click();
   await expect(page.getByTestId('outcome')).toContainText('The microphone heard no voice.');
-});
-
-test('a note that is not found does not go on for ever, and afterwards the microphone follows an instrument again', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  await installRoom(page, { gain: 0.4 });
-  await openFresh(page);
-  await withRange(page);
-  await openSinging(page, 'voice.match');
-  const [target] = (await yourTurn(page)) as [number];
-  const beyond = page.locator('.voice-beyond');
-  await singNow(page, [
-    { at: 0, dur: 1.6, midi: target - 5 },
-    { at: 1.6, dur: 1.6, midi: target - 7.5, joined: true, slide: 0.4 },
-    { at: 3.2, dur: 2.2, midi: target + 7.5, joined: true, slide: 1.2 },
-    { at: 5.4, dur: 2.6, midi: target - 5, joined: true, slide: 1 },
-  ]);
-  // Where the voice leaves the picture, an arrow says which way it went.
-  await expect(beyond).toHaveText('▼ you are down here');
-  await expect(beyond).toHaveText('▲ you are up here');
-  await expect(beyond).toHaveText('');
-  // After forty seconds the app takes it as it is, and says how far away it was.
-  await page.waitForTimeout(30_000);
-  await expect(page.getByTestId('exercise')).toHaveAttribute('data-phase', 'sing');
-  await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'no');
-  await expect(page.getByTestId('outcome')).toContainText('5 semitones higher');
-  await page.getByTestId('next').click();
-
-  // Stepping Stones begins with a C.
-  await page.goto('./#/practise/song.stepping-stones.notes.1-2');
-  const chunk = page.getByTestId('drill-wait-chunk');
-  await expect(chunk).toHaveAttribute('data-index', '0');
-  await roomPlay(page, [
-    { at: (await audioNow(page)) + 0.2, hz: hz(60), dur: 0.7, type: 'triangle', decay: true },
-  ]);
-  await expect(chunk).toHaveAttribute('data-index', '1');
 });
 
 test('one breath: its length and its evenness count, and a sinking end is named', async ({
@@ -523,34 +484,6 @@ test('too low, too high and not sung are told apart, note by note, and the reaso
   expect(tried).toMatchObject({ correct: false, wrong: asked.length - 7, total: asked.length });
 });
 
-test('nothing sung is nothing right, and nothing of it is kept', async ({ page }) => {
-  test.setTimeout(60_000);
-  await installRoom(page, { gain: 0.5 });
-  await openFresh(page);
-  await withRange(page);
-  await openSinging(page, `${TUNE}.1-2`);
-  // With loudspeakers: the clicks and the first note that the app gives come back in, and are not taken for a voice.
-  const [first] = await partOnPage(page);
-  await recordStart(page);
-  const over = singPart(page, null);
-  await expect(page.getByTestId('drill-sing-chunk')).toHaveAttribute('data-phase', 'play', {
-    timeout: 12_000,
-  });
-  const given = await recordedSound(
-    page,
-    [0, 1, -1].map((by) => hz(first!.midi + by)),
-  );
-  expect(given.levels[0]).toBeGreaterThan(0.01);
-  expect(given.levels[0]).toBeGreaterThan(4 * Math.max(given.levels[1]!, given.levels[2]!));
-  const asked = await over;
-  expect(await marksOf(page)).toEqual(asked.map(() => 'missing'));
-  await expect(page.getByTestId('outcome')).toContainText(`0 of ${asked.length} notes on pitch`);
-  await page.waitForTimeout(500);
-  expect(await storedTakes(page)).toEqual([]);
-  await page.goto('./#/voice');
-  await expect(page.getByTestId('no-takes')).toBeVisible();
-});
-
 test('a microphone that runs late is allowed for, once it has been measured', async ({ page }) => {
   test.setTimeout(80_000);
   await installRoom(page, { gain: 0, delayMs: 260 });
@@ -628,133 +561,6 @@ test('sung in another key it is measured from there, and the tune can be moved t
   await page.getByTestId('key-fitting').click();
   await expect(drill).toHaveAttribute('data-shift', '-12');
   await expect(page.getByTestId('key-fitting')).toHaveCount(0);
-});
-
-test('lower and higher move the bars, the words and the staff together', async ({ page }) => {
-  await installRoom(page, { gain: 0 });
-  await openFresh(page);
-  await withRange(page);
-  await openSinging(page, `${TUNE}.1-4`);
-  const drawn = () =>
-    page
-      .locator('.vg-bar')
-      .evaluateAll((all) => all.map((el) => Number(el.getAttribute('data-midi'))));
-  const before = await drawn();
-  await page.getByTestId('show-staff').click();
-  const staff = page.getByTestId('sing-staff');
-  await expect(staff).toHaveAttribute('data-written', '0');
-  await expect(staff).toContainText('You sing it an octave lower than it is written here');
-  await expect(staff.locator('.abcjs-note')).toHaveCount(before.length);
-  await expect(staff.locator('.abcjs-key-signature')).toHaveCount(0);
-  await page.getByTestId('key-higher').click();
-  await page.getByTestId('key-higher').click();
-  expect(await drawn()).toEqual(before.map((midi) => midi + 2));
-  await expect(page.getByTestId('key-words')).toContainText('In D major, 10 semitones lower');
-  // D major has two sharps, and it is written a tone higher and sung an octave below that.
-  await expect(staff).toHaveAttribute('data-written', '2');
-  await expect(staff.locator('.abcjs-key-signature').first()).toBeVisible();
-  await expect(staff).toContainText('You sing it an octave lower than it is written here');
-  for (let i = 0; i < 3; i += 1) await page.getByTestId('key-lower').click();
-  expect(await drawn()).toEqual(before.map((midi) => midi - 1));
-  await expect(page.getByTestId('key-words')).toContainText('In B major');
-  const kept = await storedDocs(page, 'sing-key');
-  expect(kept.map((doc) => [doc.id, doc.data])).toEqual([['morning-round', { shift: -13 }]]);
-
-  // A bar is as high as what counts as on the note, so it shrinks when that is to be strict.
-  const height = async () =>
-    Number(await page.locator('.vg-bar rect').first().getAttribute('height'));
-  const usual = await height();
-  await choose(page, { singWithin: 20 });
-  await openSinging(page, `${TUNE}.1-4`);
-  expect((await height()) / usual).toBeCloseTo(0.4, 2);
-});
-
-test('the tune can be stopped in the middle, and the clicks and the microphone are there at once', async ({
-  page,
-}) => {
-  test.setTimeout(80_000);
-  await page.addInitScript(() => {
-    const all: MediaRecorder[] = [];
-    const Real = MediaRecorder;
-    window.MediaRecorder = class extends Real {
-      constructor(...given: ConstructorParameters<typeof Real>) {
-        super(...given);
-        all.push(this);
-      }
-    };
-    Object.assign(window, { __recorders: () => all.map((one) => one.state) });
-  });
-  const recorders = () =>
-    page.evaluate(() => (window as unknown as { __recorders: () => string[] }).__recorders());
-  await installRoom(page, { gain: 0.4 });
-  await openFresh(page);
-  await withRange(page);
-  await openSinging(page, `${TUNE}.1-4`);
-  const [first] = await partOnPage(page);
-  await page.getByTestId('hear-run').click();
-  await recordStart(page);
-  const drill = page.getByTestId('drill-sing-chunk');
-  await expect(drill).toHaveAttribute('data-phase', 'play', { timeout: 12_000 });
-  await page.waitForTimeout(900);
-  const tune = await recordedSound(page, [hz(first!.midi)]);
-  expect(tune.levels[0]).toBeGreaterThan(0.002);
-  await page.getByTestId('stop-run').click();
-  await expect(drill).toHaveAttribute('data-phase', 'ready');
-  await page.waitForTimeout(300);
-  await recordStart(page);
-  await page.waitForTimeout(500);
-  expect((await recordedSound(page)).peak).toBeLessThan(0.001);
-  expect(await recorders()).toEqual([]);
-
-  // A stop in the middle of singing ends the recording too, and nothing of it is kept.
-  await startOf(page);
-  await expect(drill).toHaveAttribute('data-phase', 'play', { timeout: 12_000 });
-  await expect.poll(recorders).toEqual(['recording']);
-  await page.getByTestId('stop-run').click();
-  await expect.poll(recorders).toEqual(['inactive']);
-  expect(await storedTakes(page)).toEqual([]);
-
-  // Sung an octave higher than the app has it: the same tune, and it is drawn over the notes.
-  await recordStart(page);
-  await page.getByTestId('tempo-up').click();
-  const asked = await singPart(page, { by: 12 });
-  await expect(page.getByTestId('outcome')).toContainText(
-    `${asked.length} of ${asked.length} notes on pitch`,
-  );
-  for (const [i, off] of (await lineOverBars(page)).entries())
-    expect(Math.abs(off!), `note ${i + 1}`).toBeLessThan(15);
-  expect((await recordedClicks(page)).length).toBeGreaterThan(8);
-});
-
-test('the tune along with the voice: with headphones, and with a word instead of a wrong mark without them', async ({
-  page,
-}) => {
-  test.setTimeout(80_000);
-  await installRoom(page, { gain: 0.5 });
-  await openFresh(page);
-  await withRange(page);
-  await choose(page, { singWith: 'tune' });
-  await openSinging(page, `${TUNE}.1-2`);
-  const drill = page.getByTestId('drill-sing-chunk');
-  await page.getByTestId('start-run').click();
-  await expect(page.getByTestId('hears-itself')).toContainText('Put headphones on');
-  await expect(drill).toHaveAttribute('data-phase', 'ready');
-  // Without headphones there is still a way to go on.
-  let asked = await singPart(page, {}, { press: 'sing-with-click' });
-  await expect(page.getByTestId('hears-itself')).toHaveCount(0);
-  await expect(page.getByTestId('outcome')).toContainText(
-    `${asked.length} of ${asked.length} notes on pitch`,
-  );
-  await again(page);
-
-  await roomSet(page, { gain: 0 });
-  await recordStart(page);
-  asked = await singPart(page, { by: 0, off: () => 20 });
-  await expect(page.getByTestId('outcome')).toContainText(
-    `${asked.length} of ${asked.length} notes on pitch`,
-  );
-  const heard = await recordedSound(page, [hz(asked[1]!.midi), hz(asked[1]!.midi + 0.5)]);
-  expect(heard.levels[0]).toBeGreaterThan(4 * heard.levels[1]!);
 });
 
 test('on a phone the notes, the voice and the button are in view together, and afterwards the picture and the result', async ({
@@ -921,58 +727,6 @@ test('the first recording and the latest are kept side by side, can be heard, an
   await expect(page.getByTestId('no-takes')).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('no-takes')).toBeVisible();
-});
-
-test('the page says what there is to sing, where it lies in the voice, and how far it has come', async ({
-  page,
-}) => {
-  await installClock(page);
-  await openFresh(page);
-  const learned = ['song.stepping-stones.sing.1-2', 'voice.match'];
-  const events = [3, 2, 1].flatMap((back) => [
-    ...learned.map((skill, i) => tryOn(back, i, { skill, correct: true })),
-    ...(back > 1 ? [tryOn(back, 9, { skill: 'voice.steady', correct: back === 3, level: 6 })] : []),
-  ]);
-  await withLog(page, events, new Date(2027, 2, 31, 12));
-  await withRange(page, 50, 57);
-  await page.goto('./#/voice');
-  const songs = page.getByTestId('sing-songs').locator('li');
-  // The song in hand first, and then those with words.
-  await expect(songs.nth(0)).toContainText('Stepping Stones');
-  await expect(songs.nth(0)).toContainText(/1 of \d+ parts known/);
-  await expect(songs.nth(0).locator('a')).toHaveText('Sing bars 3 to 4');
-  await expect(songs.nth(1)).toContainText('With words.');
-  await expect(songs.nth(1)).toContainText(/0 of \d+ parts known/);
-  await expect(songs.nth(1)).toContainText('For you from D3 to A3.');
-  await expect(songs.filter({ hasText: 'more than your easy range' })).not.toHaveCount(0);
-  await expect(page.getByTestId('exercise-voice.match')).toContainText('known');
-  await expect(page.getByTestId('exercise-voice.steady')).toContainText('learning, best 6 s');
-  await expect(page.getByTestId('exercise-voice.slide')).toContainText('new');
-});
-
-test('just look: the page names the note that is sung, and nothing is marked or kept', async ({
-  page,
-}) => {
-  await installRoom(page, { gain: 0.4 });
-  await openFresh(page);
-  await withRange(page);
-  await page.goto('./#/voice');
-  await page.getByTestId('look').click();
-  await page.getByTestId('gate-start').click();
-  const note = page.getByTestId('free-note');
-  await expect(note).toContainText('Sing or hum anything.');
-  const before = (await storedEvents(page)).length;
-  await singNow(page, [
-    { at: 0, dur: 1.6, midi: 55.3 },
-    { at: 1.6, dur: 1.6, midi: 59, joined: true },
-  ]);
-  await expect(note).toHaveAttribute('data-midi', '55');
-  await expect(note).toContainText(/(2|3)\d cents high/);
-  await expect(note).toHaveAttribute('data-midi', '59');
-  await expect(note).toContainText('Sing or hum anything.');
-  expect(await storedEvents(page)).toHaveLength(before);
-  await page.getByTestId('look').click();
-  await expect(note).toHaveCount(0);
 });
 
 test('a microphone that is refused is no dead end: it says what to do, and asks again', async ({

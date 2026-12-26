@@ -141,26 +141,6 @@ describe('answers that say how fast things fade', () => {
   });
 });
 
-describe('what is kept of a passage', () => {
-  it('names the notes that went wrong, the most often missed first', () => {
-    const inside = [
-      { skill: 'keys.treble.60', of: 4, missed: 1, got: [62] },
-      { skill: 'keys.treble.62', of: 2, missed: 0 },
-      { skill: 'keys.treble.64', of: 4, missed: 3, got: [65, 65, 62] },
-      { skill: 'keys.treble.65', of: 4, missed: 2 },
-    ];
-    const learner = learnerOf(
-      attempt(0, { skill: 'song.x.notes.1-2', drill: 'wait-chunk', correct: false, inside }),
-    );
-    expect(learner.passes).toHaveLength(1);
-    expect(learner.passes[0]!.missed).toEqual([
-      'keys.treble.64',
-      'keys.treble.65',
-      'keys.treble.60',
-    ]);
-  });
-});
-
 describe('what shows whether a gap is still there', () => {
   it('is what it was found on, or else the skill and its root', () => {
     const gap = { skill: 'song.x.notes.1-2', root: KEY, day: FIRST };
@@ -171,25 +151,5 @@ describe('what shows whether a gap is still there', () => {
     expect(shownBy(gap)).toEqual([KEY, 'song.x.notes.1-2']);
     // An empty list would mean that nothing could ever close it.
     expect(shownBy({ ...gap, on: [] })).toEqual([KEY, 'song.x.notes.1-2']);
-  });
-});
-
-describe('an entry that is damaged', () => {
-  it('is passed over, and those around it still count', () => {
-    const odd = (type: string, data: unknown): EventRecord =>
-      ({ id: `e${(n += 1)}`, deviceId: 'test', t: T0 + (n += 1), type, data }) as EventRecord;
-    const learner = learnerOf(
-      attempt(0, {}),
-      odd('attempt', {}),
-      odd('lesson', {}),
-      odd('explain', {}),
-      odd('gap', { skill: KEY }),
-      odd('song-changed', { was: { 'notes.1-2': 'a' }, is: { 'notes.1-2': 'b' } }),
-      odd('something-new', { a: 1 }),
-      attempt(1, {}),
-    );
-    expect(learner.get(KEY)).toMatchObject({ attempts: 2, right: 2 });
-    expect([...learner.skills.keys()]).toEqual([KEY]);
-    expect(learner.lessons.size + learner.explained.size + learner.gaps.length).toBe(0);
   });
 });

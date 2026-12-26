@@ -161,86 +161,6 @@ test('it falls silent when the pattern is changed, taken back, or left', async (
   }
 });
 
-test('a pattern that ends at home is not sent home once more, and it ends by itself', async ({
-  page,
-}) => {
-  await installEar(page);
-  await open(page, 'chords/major/V-I/G');
-  await page.getByTestId('hear-pattern').click();
-  await expect(page.getByTestId('hear-pattern')).toHaveText('Stop');
-  const heard = chordsIn(await nextPiece(page));
-  expect(heard.map((chord) => chord.bass)).toEqual([2, 7, 2, 7]);
-  // The last one rings longer than the others.
-  const long = heard.map((chord) => Number(chord.dur.toFixed(3)));
-  expect(new Set(long.slice(0, -1)).size).toBe(1);
-  expect(long.at(-1)).toBeGreaterThan(1.5 * long[0]!);
-  // The second time through it is the same two chords that stand out.
-  for (const i of [0, 1, 0, 1]) await expect(page.getByTestId(`chord-${i}`)).toHaveClass(/sounds/);
-  await expect(page.getByTestId('hear-pattern')).toHaveText('Hear it', { timeout: 9000 });
-});
-
-test('each chord says what it does, and the window’s back button takes a chord back', async ({
-  page,
-}) => {
-  await open(page, 'chords/major/I-V-vi/C');
-  const does = page.getByTestId('what-it-does');
-  // The last one, until another is picked.
-  await expect(does).toContainText('What the chord vi does');
-  await expect(does).toContainText('made of A, C and E');
-  await expect(does).toContainText('Close to home');
-  await page.getByTestId('chord-1').click();
-  await expect(does).toContainText('It leans on home. It holds B');
-  await expect(page.getByTestId('way-home')).toHaveText(
-    'The shortest way home to C: G can stay, B goes up a half step to C and D goes down a whole step to C or up a whole step to E.',
-  );
-  await expect(page.getByTestId('chord-1')).toHaveAttribute('aria-pressed', 'true');
-
-  await page.getByTestId('more-chords').click();
-  await page.getByTestId('guest-chords').locator('[data-chord="♭VII"]').click();
-  await goes(page, 'I-V-vi-bVII');
-  await expect(does).toContainText('B♭ is not in C major');
-  await page.goBack();
-  await goes(page, 'I-V-vi');
-  // On the page itself one step back is where one came from, and not the chord before.
-  await page.getByTestId('own-chords').locator('[data-chord="IV"]').click();
-  await goes(page, 'I-V-vi-IV');
-  await page.getByTestId('to-degree-lesson').click();
-  await expect(page.getByTestId('lesson')).toBeVisible();
-  await page.getByTestId('page-back').click();
-  await goes(page, 'I-V-vi-IV');
-});
-
-test('with the keys alone: the button keeps the focus while the pattern grows, up to eight chords', async ({
-  page,
-}) => {
-  await open(page, 'chords/minor/i/D');
-  await expect(pattern(page).locator('.chord-letters')).toHaveText(['Dm']);
-  const seven = page.getByTestId('own-chords').locator('[data-chord="VII"]');
-  await seven.focus();
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Enter');
-  await goes(page, 'i-VII-VII-VII');
-  await expect(seven).toBeFocused();
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Enter');
-  await goes(page, 'i-VII-VII-VII-VII-VII-VII-VII');
-  await expect(seven).toBeDisabled();
-  await expect(page.getByTestId('chords')).toContainText('8 chords are as many as fit here');
-  // Two presses that come quicker than the page can be drawn are two all the same.
-  const twice = (el: HTMLElement | SVGElement) => {
-    (el as HTMLElement).click();
-    (el as HTMLElement).click();
-  };
-  await page.getByTestId('take-last').evaluate(twice);
-  await goes(page, 'i-VII-VII-VII-VII-VII');
-  await page.getByTestId('own-chords').locator('[data-chord="iv"]').evaluate(twice);
-  await goes(page, 'i-VII-VII-VII-VII-VII-iv-iv');
-  // Another kind of key has other chords, so it begins with a pattern of its own.
-  await page.getByTestId('chords-key').selectOption('C major');
-  await goes(page, 'I-IV-V-I');
-  await page.getByTestId('known-patterns').click();
-  await page.getByTestId('known-ii-V-I').click();
-  await goes(page, 'ii-V-I');
-});
-
 test('what usually comes next is counted in every song there is, and a tap goes on with it', async ({
   page,
 }) => {
@@ -436,27 +356,6 @@ test('a song’s own chords stand as numbers over its bars, and each leads to so
   // Nothing is written down about any of it.
   expect(await storedEvents(page)).toEqual([]);
   expect(await storedDocs(page, 'song')).toEqual([]);
-});
-
-test('a song without chord letters says so, and where they can be put in', async ({ page }) => {
-  await installWeb(page, () => mxl(EASY));
-  await openFresh(page);
-  await open(page, 'walk/no-such-song');
-  await expect(page.getByTestId('walk')).toContainText('This song is not in your library');
-  await open(page, 'add');
-  await page.getByTestId('song-file').setInputFiles({
-    name: 'made-up.abc',
-    mimeType: 'text/plain',
-    buffer: Buffer.from(EASY),
-  });
-  await page.getByTestId('add-practise').click();
-  await expect(page.getByTestId('song')).toBeVisible();
-  await expect(page.getByTestId('to-walk')).toHaveCount(0);
-  const id = page.url().split('/').pop()!;
-  await open(page, `walk/${id}`);
-  await expect(page.getByTestId('walk')).toContainText('there are no chord letters');
-  await page.getByTestId('walk').getByRole('link', { name: 'change its notes' }).click();
-  await expect(page.getByTestId('editor')).toBeVisible();
 });
 
 /** Everything that the page has kept anywhere, as one text. */

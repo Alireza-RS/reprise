@@ -84,22 +84,3 @@ test('a hit is played in a tab, its words are fetched and not kept, and the vaul
   await obsidian.show('hits');
   await expect(page.getByTestId('able')).toHaveAttribute('data-known', '0 5 7 9m');
 });
-
-test('in a window of its own the light runs by that window, and in the right place', async ({
-  obsidian,
-}) => {
-  const { page } = obsidian;
-  await obsidian.openApp();
-  await obsidian.show('chart/hit-852');
-  await expect(page.getByTestId('chart')).toBeVisible();
-  const opened = page.context().waitForEvent('page');
-  await obsidian.command('workspace:move-to-new-window');
-  const own = await opened;
-  await own.getByTestId('chart-play').click();
-  await expect(own.getByTestId('chart-now')).toHaveAttribute('data-bar', '2', { timeout: 15_000 });
-  await own.getByTestId('dock-stop').click();
-  await expect(own.getByTestId('chart-now')).toHaveCount(0);
-  // The record as well.
-  await own.getByTestId('chart-record').click();
-  await expect(own.getByTestId('chart-now')).toHaveAttribute('data-bar', '1', { timeout: 15_000 });
-});

@@ -6,13 +6,11 @@ import { sounding } from '../src/engine/score/sheet';
 import type { Piece } from '../src/engine/songs/pieces';
 import {
   abcOfSetting,
-  fetchFolkTune,
   fetchPiece,
   findFolkTunes,
   findPieces,
   findPrinted,
   museScoreSearch,
-  onAButton,
   whyNoPiece,
 } from '../src/features/songs/libraries';
 import { midiOf } from './helpers/midi';
@@ -234,30 +232,6 @@ describe('The Session', () => {
     await expect(findFolkTunes('made up')).rejects.toMatchObject({ why: 'refused' });
   });
 
-  it('has a tune in several ways of playing it, each with its own key', async () => {
-    const tune = {
-      id: '7',
-      name: 'The Made Up',
-      type: 'jig',
-      url: 'https://thesession.org/tunes/7',
-    };
-    web['https://thesession.org/tunes/7?format=json'] = json({
-      settings: [
-        { key: 'Gmajor', abc: '|:GAB AGF|G3 G3:|!\r\n|:BAB def|g3 g3:|' },
-        { key: 'Edorian', abc: 'EFG A2 B|e3 e3|' },
-        { key: 'Dmajor', abc: '%%% nothing that is a note' },
-      ],
-    });
-    const songs = await fetchFolkTune(tune);
-    expect(songs.map(({ sheet }) => [sheet.title, sheet.meter, sheet.key.mode])).toEqual([
-      ['The Made Up', { num: 6, den: 8 }, 'major'],
-      ['The Made Up', { num: 6, den: 8 }, 'dorian'],
-    ]);
-    expect(songs[0]!.sheet.bars).toHaveLength(4);
-    web['https://thesession.org/tunes/7?format=json'] = json({ settings: [] });
-    await expect(fetchFolkTune(tune)).rejects.toThrow(/Nobody has put down the notes/);
-  });
-
   it('writes a new line as a stroke, which is a sign when there is one on each side of a word', () => {
     expect(abcOfSetting(' A  Tune ', 'waltz', 'Aminor', 'A2 !trill!B2!c2 d2|')).toBe(
       'X:1\nT:A Tune\nM:3/4\nL:1/8\nK:Amin\nA2 !trill!B2\nc2 d2|\n',
@@ -297,23 +271,5 @@ describe('pages to read from', () => {
 
   it('and newer songs at MuseScore.com, by its own search', () => {
     expect(museScoreSearch('a & b')).toBe('https://musescore.com/sheetmusic?text=a%20%26%20b');
-  });
-
-  it('a button carries a name whole, or its beginning up to the end of a word', () => {
-    expect(onAButton('  all caps ')).toBe('all caps');
-    // Forty letters are still a name.
-    const forty = 'a made up song with a name of forty lets';
-    expect(forty).toHaveLength(40);
-    expect(onAButton(forty)).toBe(forty);
-    expect(onAButton(`${forty}x`)).toBe('a made up song with a name of forty…');
-    expect(onAButton('one two three four five six', 12)).toBe('one two…');
-    // A single long word has no end to stop at, and a word that ends early leaves too little.
-    expect(onAButton('Donaudampfschifffahrtsgesellschaft', 10)).toBe('Donaudampf…');
-    expect(onAButton('a Donaudampfschifffahrtsgesellschaft', 10)).toBe('a Donaudam…');
-    // A sign of two halves is one letter: it is kept whole or left out, never cut in two.
-    const signs = '🎹'.repeat(12);
-    expect(Array.from(onAButton(signs, 10))).toEqual([...Array.from('🎹'.repeat(10)), '…']);
-    // What is looked for stays all of it.
-    expect(museScoreSearch(`${forty}x`)).toContain(encodeURIComponent(`${forty}x`));
   });
 });

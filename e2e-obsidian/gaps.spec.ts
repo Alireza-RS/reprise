@@ -2,7 +2,7 @@
 // the map opens and closes there with the tab's buttons, and what was found
 // lies in the owner's vault.
 
-import { installMidi, perform, playSession, runMs, skillTimeline } from '../e2e/helpers';
+import { playSession } from '../e2e/helpers';
 import { expect, test } from './obsidian';
 
 test('one note wrong on purpose is found out in a tab, stands on the map, and is written into the vault', async ({
@@ -74,40 +74,4 @@ test('one note wrong on purpose is found out in a tab, stands on the map, and is
   await page.getByTestId('sheet-close').click();
   await expect(sheet).toHaveCount(0);
   await expect(field('keys.treble.62')).toBeVisible();
-});
-
-test('the whole song through the cable without stopping puts the flag up, and it is still up after a restart', async ({
-  obsidian,
-}) => {
-  test.setTimeout(120_000);
-  let { page } = obsidian;
-  await installMidi(page, 'now');
-  await obsidian.openApp();
-  const THROUGH = 'song.morning-round.through';
-  await obsidian.show('song/morning-round');
-  await expect(page.getByTestId('quest-line')).toHaveAttribute('data-won', 'no');
-  await page.getByTestId('quest-through').click();
-  const drill = page.getByTestId('drill-play-through');
-  const timeline = skillTimeline(THROUGH, Number(await drill.getAttribute('data-bpm')));
-  await page.getByTestId('start-run').click();
-  await perform(
-    page,
-    'drill-play-through',
-    timeline.onsets.map((o) => ({ at: o.ms, kind: 'midi' as const, bytes: [0x90, o.midi!, 80] })),
-  );
-  await expect(page.getByTestId('outcome')).toHaveAttribute('data-right', 'yes', {
-    timeout: runMs(timeline),
-  });
-  await expect(page.getByTestId('flag-up').locator('.field-flag.up')).toBeVisible();
-  await page.getByTestId('next').click();
-  await expect
-    .poll(() => obsidian.record()?.events.filter((e) => e.data.skill === THROUGH).length)
-    .toBe(1);
-  await obsidian.closeTabs();
-  await obsidian.quit();
-  page = await obsidian.start();
-  await obsidian.openApp();
-  await obsidian.show('song/morning-round');
-  await expect(page.getByTestId('quest-won')).toBeVisible();
-  await expect(page.locator('[data-testid="song-stands"] .field-flag.up')).toHaveCount(1);
 });

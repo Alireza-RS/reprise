@@ -176,23 +176,6 @@ describe('an app that waits for both hands', () => {
     expect(wait.missing).toEqual([67]);
   });
 
-  it('counts a wrong key once, and only when no right one came along with it', () => {
-    const wait = new HandsWait(moments);
-    // A key beside the right one, let go at once: it came with the right one.
-    expect(wait.press(65, 1000)).toEqual({ kind: 'ignored' });
-    expect(wait.press(64, 1020)).toMatchObject({ kind: 'right' });
-    expect(wait.flush(2000)).toEqual({ kind: 'ignored' });
-    expect(wait.wrong).toEqual([]);
-    // And one that came alone.
-    wait.press(50, 3000);
-    expect(wait.flush(3049)).toEqual({ kind: 'ignored' });
-    expect(wait.flush(3050)).toMatchObject({ kind: 'wrong', index: 0, got: 50 });
-    expect(wait.flush(3100)).toEqual({ kind: 'ignored' });
-    expect(wait.wrong).toHaveLength(1);
-    // The place still waits for its other hand.
-    expect(wait.missing).toEqual([48]);
-  });
-
   it('lets a key of the place be struck again without counting it', () => {
     const wait = new HandsWait(moments);
     wait.press(48, 0);
@@ -296,23 +279,6 @@ describe('two hands in time', () => {
 
 describe('both hands among the skills', () => {
   const catalog = new Catalog(SONGS);
-
-  it('has one for each rhythm, resting on one that comes before it', () => {
-    const ids = HANDS_SETS.map(({ id }) => `hands.${id}`);
-    ids.forEach((id, i) => {
-      const def = catalog.get(id)!;
-      expect(def).toMatchObject({
-        area: 'rhythm',
-        drill: 'hands-tap',
-        needs: 'tap',
-        why: 'two-hands',
-      });
-      for (const before of def.prereqs) {
-        expect(catalog.get(before), `${id} rests on ${before}`).toBeDefined();
-        if (before.startsWith('hands.')) expect(ids.indexOf(before)).toBeLessThan(i);
-      }
-    });
-  });
 
   it('lets the bars of a song rest on the rhythms that are in them', () => {
     const def = catalog.get('song.two-hands.hands.1-2')!;

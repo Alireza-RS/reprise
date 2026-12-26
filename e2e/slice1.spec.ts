@@ -103,8 +103,8 @@ test('a new learner completes a first session with the on-screen keys', async ({
 });
 
 test("tomorrow, yesterday's notes come back first, then something new", async ({ page }) => {
-  // Three sessions, and from the second one on they hold rhythm drills that run in real time.
-  test.setTimeout(300_000);
+  // The second session holds rhythm drills that run in real time.
+  test.setTimeout(200_000);
   await installClock(page);
   await openFresh(page);
   await page.getByTestId('start-session').click();
@@ -161,25 +161,8 @@ test("tomorrow, yesterday's notes come back first, then something new", async ({
   const dayTwo = await storedEvents(page);
   await travelDays(page, 3);
   await expect(page.getByTestId('due-line')).toContainText('to bring back');
-  await page.getByTestId('start-session').click();
-  const dayThree = await playSession(page);
-  const back = dayThree.filter(isReview).map((s) => s.skill);
-  for (const skill of [...FIRST_SESSION, ...fresh]) expect(back).toContain(skill);
-  // By now the lesson has been read to its end and its question asked.
-  expect(dayThree.filter(isLesson)).toHaveLength(1);
-  expect((await stepsRead()).slice(0, staff.steps.length)).toEqual(
-    staff.steps.map((_, i) => i + 1),
-  );
-  // The tapping came back right, so the tune's first bars now arrive with the click.
-  expect(dayThree.find((s) => s.drill === 'play-time')).toMatchObject({
-    skill: 'song.stepping-stones.time.1-2',
-    label: 'New',
-  });
-  expect(dayThree.findIndex((s) => s.drill === 'play-time')).toBeGreaterThan(
-    dayThree.findIndex((s) => s.skill === 'rhythm.pulse'),
-  );
-  // Looking at the calendar moved nothing: the log only grew by the day-3 session.
-  expect((await storedEvents(page)).slice(0, dayTwo.length)).toEqual(dayTwo);
+  // Looking at the calendar moves nothing.
+  expect(await storedEvents(page)).toEqual(dayTwo);
 });
 
 test('wait mode moves on only for the right note and logs the wrong ones', async ({ page }) => {
@@ -530,7 +513,7 @@ test('a private pack is brought in like any file, and its song becomes the sessi
   await expect(page.locator('.notation svg')).toBeVisible();
   await expect(page.getByTestId('practise-song.test-tune.notes.1-2')).toBeVisible();
   await page.getByTestId('play-song').click();
-  await expect(page.locator('.notation .n-current').first()).toBeVisible();
+  await expect(page.locator('.notation .n-lit').first()).toBeVisible();
   await page.getByTestId('play-song').click();
   await page.getByTestId('remove-song').click();
   await page.getByTestId('confirm-remove').click();

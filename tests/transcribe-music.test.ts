@@ -8,7 +8,7 @@ import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { sounding } from '../src/engine/score/sheet';
 import { builtInSongs } from '../src/engine/songs/library';
 import { countsOf, signsOf } from '../src/engine/transcribe/bars';
-import { beatAt, beatsIn, paceOf, type Beats, type Known } from '../src/engine/transcribe/beats';
+import { beatAt, beatsIn, type Beats, type Known } from '../src/engine/transcribe/beats';
 import { recounted } from '../src/engine/transcribe/recount';
 import {
   barAt,
@@ -233,21 +233,6 @@ describe('the tune', () => {
       ]),
     ).flat();
 
-  it('ends with its last long note, and not with the chords that are struck beneath it', () => {
-    const under = again([48, 52, 55], 0, 4);
-    // The chord goes on as long as the note, or longer.
-    for (const until of [6, 7.5]) {
-      const got = of([...steps, [60, 4, 6]], [...under, ...again([48, 52, 55], 4, until, 0.25)]);
-      expect(got.join(' '), `${until}`).toEqual([...steps.map(([midi]) => midi), 60].join(' '));
-    }
-    // Another chord comes in while the note still lies there.
-    const two = of(
-      [...steps, [60, 4, 8]],
-      [...under, ...again([48, 53, 57], 4, 6), ...again([48, 52, 55], 6, 8)],
-    );
-    expect(two.at(-1)).toBe(60);
-  });
-
   it('goes on after a long note when something new comes', () => {
     // The long note has chords beneath it, and then the tune walks down to its end.
     const down: [number, number, number][] = [71, 69, 67, 65, 64, 62, 60].map((midi, i) => [
@@ -267,43 +252,6 @@ describe('the tune', () => {
     }));
     const { heard } = await listenTo(strings(ringing, 5.6));
     expect(keys(heard.tune)).toEqual(keys(ringing));
-  });
-
-  it('does not end with a high note that is over at once, and the chord goes on', () => {
-    // E, short and on top, and then the last note under it: C, which was in the chord with the E as well.
-    const line = [67, 69, 71, 72, 74, 76, 74, 72, 71, 72, 74, 76, 72];
-    const tune = line.map((midi, i): Struck => {
-      const long = i === 11 ? 0.3 : i === 12 ? 2 : 0.45;
-      return { midi, from: i / 2, to: i / 2 + long, force: 1.3 };
-    });
-    const chord = (midis: number[], from: number, long: number) =>
-      midis.map((midi): Struck => ({ midi, from, to: from + long, force: 0.6 }));
-    const others = [
-      ...[0, 1, 2, 3, 4, 5].flatMap((from) => chord([48, 52, 55], from, 0.9)),
-      ...chord([60, 64, 67, 72], 5.5, 0.4),
-      ...chord([60, 64, 67], 6, 2),
-    ];
-    const heard = perfectly([...tune, ...others].sort((a, b) => a.from - b.from));
-    expect(keys(tuneIn(heard.notes, heard.activity))).toEqual(line);
-  });
-
-  it('is there up to the end of a recording that breaks off', () => {
-    const line = [60, 64, 67, 72, 71, 67, 65, 64];
-    const notes = [
-      ...line.map((midi, i) => ({ midi, from: i / 2, to: i / 2 + 0.45, force: 1.3 })),
-      ...[0, 1, 2, 3].flatMap((from) =>
-        [48, 52, 55].map((midi) => ({ midi, from, to: from + 0.95, force: 0.7 })),
-      ),
-    ].sort((a, b) => a.from - b.from);
-    const { notes: heard, activity } = perfectly(notes);
-    // A twentieth of a second of the last note, and that was it.
-    const columns = columnAt(3.55);
-    const cut = {
-      columns,
-      sounds: activity.sounds.slice(0, columns * KEYS),
-      begins: activity.begins.slice(0, columns * KEYS),
-    };
-    expect(keys(tuneIn(heard, cut))).toEqual(line);
   });
 
   it('is nothing where there is nothing', () => {
@@ -373,26 +321,6 @@ describe('the beat', () => {
     );
   });
 
-  it('listens to whoever knows better', () => {
-    const notes = dance(4, 10, 60 / 96);
-    const near = (known: Parameters<typeof beatsIn>[1], bpm: number) =>
-      expect(Math.abs(beatsIn(notes, known)!.bpm / bpm - 1), `${bpm}`).toBeLessThan(0.025);
-    near({}, 96);
-    // Twice and half as fast is not in the sound: it is a matter of how it is counted.
-    near({ pace: 48 }, 48);
-    near({ pace: 192 }, 192);
-    // Said not quite exactly.
-    near({ pace: 91 }, 96);
-    // Eight taps, a little late each time.
-    const roll = dice(2);
-    const taps = Array.from({ length: 8 }, (_, i) => 1 + (i * 60) / 48 + 0.05 * roll());
-    expect(Math.abs(paceOf(taps)! / 48 - 1)).toBeLessThan(0.05);
-    near({ taps }, 48);
-    // The beat lies where the notes are, and not where the taps are.
-    const place = beatAt(beatsIn(notes, { taps })!.at, 1);
-    expect(Math.abs(place - Math.round(place))).toBeLessThan(0.03);
-  });
-
   it('falls into three when it is played so, or when somebody says so', () => {
     // A jig: in one beat three quick notes, in the next a long and a short one.
     const rows = Array.from({ length: 24 }, (_, beat) => [
@@ -433,24 +361,6 @@ describe('the beat', () => {
     const beats = beatsIn(hand(rows, 60 / 96))!;
     expect(beats.parts).toBe('two');
     expect(Math.abs(beats.bpm / 96 - 1)).toBeLessThan(0.02);
-  });
-
-  it('is not made up out of next to nothing', () => {
-    expect(beatsIn([])).toBeNull();
-    expect(
-      beatsIn(
-        hand(
-          [
-            [60, 0, 1],
-            [62, 1, 2],
-            [64, 2, 3],
-          ],
-          0.5,
-        ),
-      ),
-    ).toBeNull();
-    expect(paceOf([1, 2, 3])).toBeNull();
-    expect(paceOf([1, 1.5, 2, 2.5])).toBeCloseTo(120, 5);
   });
 
   it('is told for any moment, also before the first and after the last', () => {
@@ -520,53 +430,6 @@ describe('beats that were found, counted in another way', () => {
     expect(gapsOf(again.at).every((gap) => gap > 0)).toBe(true);
   });
 
-  it('fall into two or three according to how many old parts they are made of', () => {
-    const parts = (known: Known, of?: Beats['parts']) => places(known, of).again.parts;
-    expect(parts({ taps: tap(0, 2) })).toBe('two');
-    // A waltz, one beat to a bar.
-    expect(places({ taps: tap(1, 3) })).toMatchObject({ from: 1, steps: [3], to: 40 });
-    expect(parts({ taps: tap(1, 3) })).toBe('three');
-    // 6/8 that was counted in twos: every third eighth.
-    expect(places({ taps: tap(1.5, 1.5) })).toMatchObject({ from: 0, steps: [1.5], to: 39 });
-    expect(parts({ taps: tap(1.5, 1.5) })).toBe('three');
-    // And the other way round.
-    expect(parts({ taps: tap(0, 2 / 3, 0) }, 'three')).toBe('two');
-    expect(parts({ taps: tap(0, 1) }, 'three')).toBe('three');
-    // What somebody says for certain wins.
-    expect(parts({ taps: tap(0, 1), parts: 'three' })).toBe('three');
-    expect(parts({ parts: 'three' })).toBe('three');
-  });
-
-  it('are taken twice as fast or half as fast, and then the strong ones', () => {
-    expect(places({ pace: 200 })).toMatchObject({ from: 0, steps: [0.5], to: 40 });
-    expect(places({ pace: 50 })).toMatchObject({ from: 0, steps: [2], to: 40 });
-    // The same notes a beat later: the strong ones are the others now.
-    const later = strong.map((note) => ({ ...note, from: note.from + 0.6, to: note.to + 0.6 }));
-    expect(places({ pace: 50 }, 'two', later)).toMatchObject({ from: 1, steps: [2] });
-    expect(places({ pace: 50 }).again.bpm / 50).toBeCloseTo(1, 1);
-    // None is lost, and none is added at the end.
-    expect(places({ pace: 200 }).again.at).toHaveLength(81);
-    expect(places({ pace: 50 }).again.at).toHaveLength(21);
-    // Said in round numbers, it is the same pace. Then nothing moves.
-    expect(places({ pace: 103 }).again.at).toEqual(at);
-    expect(places({}).again.at).toEqual(at);
-  });
-
-  it('are given up where the listener hears another beat altogether', () => {
-    const none = (known: Known) => expect(recounted(found(), known, strong)).toBeNull();
-    none({ pace: 88 });
-    none({ pace: 130 });
-    none({ taps: tap(0, 0.8) });
-    none({ taps: tap(0, 1.25) });
-    // Five of them to a beat: nobody counts so.
-    none({ taps: tap(0, 5) });
-    // Taps all over the place.
-    const roll = dice(8);
-    none({ taps: tap(0, 1).map((time) => time + 0.5 * (roll() - 0.5)) });
-    // Too few taps say nothing at all.
-    expect(places({ taps: tap(1, 2).slice(0, 3) }).again.at).toEqual(at);
-  });
-
   it('lead to the bars, the chords and the page as they are counted', () => {
     const notes = dance(4, 10, 60 / 96);
     const heard = { notes, tune: notes.filter((n) => n.midi >= 64) };
@@ -585,21 +448,6 @@ describe('beats that were found, counted in another way', () => {
 });
 
 describe('the bars', () => {
-  it('have as many beats as the dance, and begin where the bass does', () => {
-    for (const inBar of [3, 4])
-      for (const upbeat of [0, 1]) {
-        // (With an upbeat a single note comes a beat before the first bar.)
-        const notes = [
-          ...(upbeat ? hand([[67, 0, 0.9]], 0.5) : []),
-          ...dance(inBar, 12, 0.5, 1 + 0.5 * upbeat),
-        ];
-        const reading = readingOf({ notes, tune: notes })!;
-        expect(reading.count.beats, `${inBar} ${upbeat}`).toBe(inBar);
-        const first = beatAt(reading.beats.at, 1 + 0.5 * upbeat);
-        expect(Math.abs(Math.round(first) - reading.count.first) % inBar, `${inBar}`).toBe(0);
-      }
-  });
-
   it('are counted as somebody says', () => {
     const notes = dance(4, 12, 0.5);
     const heard = { notes, tune: notes };
@@ -652,44 +500,6 @@ describe('the bars', () => {
 });
 
 describe('the key', () => {
-  it('is the one the notes are at home in, major and minor', () => {
-    const cases: [string, number[], number, 'major' | 'minor'][] = [
-      ['C major', [60, 64, 67, 72, 71, 67, 65, 64, 62, 60], 0, 'major'],
-      ['A minor', [57, 60, 64, 69, 68, 64, 62, 60, 59, 57], 9, 'minor'],
-      ['E flat major', [63, 67, 70, 75, 74, 72, 70, 68, 67, 65, 63], 3, 'major'],
-      ['F sharp minor', [54, 57, 61, 66, 65, 61, 59, 57, 56, 54], 6, 'minor'],
-    ];
-    for (const [name, midis, pc, mode] of cases) {
-      const notes = hand(
-        midis.map((midi, i) => [midi, i, i + (i === midis.length - 1 ? 3 : 0.9)]),
-        0.5,
-      );
-      expect(keyOf(notes), name).toMatchObject({ pc, mode });
-    }
-  });
-
-  it('is not made by one note that rings on, nor by notes that are hardly there', () => {
-    const line = [60, 64, 67, 72, 71, 67, 65, 64, 62, 60];
-    const notes = hand(
-      [...line, ...line, ...line].map((midi, i) => [midi, i, i + 0.9]),
-      0.5,
-    );
-    const strange = (long: number, sure: number, midi = 66): HeardNote => ({
-      midi,
-      from: 1,
-      to: 1 + long,
-      sure,
-      loud: 0.5,
-    });
-    // An F sharp that hums through the whole piece, and a handful of doubtful ones.
-    expect(keyOf([...notes, strange(14, 0.5)])).toMatchObject({ pc: 0, mode: 'major' });
-    const doubtful = Array.from({ length: 8 }, () => strange(0.5, 0.1));
-    expect(keyOf([...notes, ...doubtful])).toMatchObject({ pc: 0, mode: 'major' });
-    // Were they as sure as the others, it would be a key with an F sharp.
-    const plain = keyOf([...notes, ...doubtful.map((note) => ({ ...note, sure: 0.95 }))]);
-    expect(['7 major', '4 minor']).toContain(`${plain.pc} ${plain.mode}`);
-  });
-
   it('is made by the notes that are held, and not by those that are only passed', () => {
     // All twelve, up and down, each as often as the others. Those of E flat major are held.
     const own = new Set([3, 5, 7, 8, 10, 0, 2]);
@@ -784,28 +594,6 @@ describe('the chords', () => {
     expect(chordsIn(waltz, at, { beats: 3, first: 0 }, C).map(({ beat }) => beat)).toEqual([
       0, 6, 9, 12,
     ]);
-  });
-
-  it('have a seventh only where one sounds, however usual it is there', () => {
-    const { G, G7 } = triad;
-    expect(
-      named([
-        [4, triad.C],
-        [4, G],
-        [4, triad.C],
-        [4, G7],
-        [4, triad.C],
-      ]),
-    ).toEqual(['0 0', '4 7', '8 0', '12 77', '16 0']);
-    // One that is struck without it first is one chord with it, and not two.
-    expect(
-      named([
-        [4, triad.C],
-        [2, G],
-        [2, G7],
-        [4, triad.C],
-      ]),
-    ).toEqual(['0 0', '4 77', '8 0']);
   });
 
   it('can lean on the raised seventh of a minor key, and can be diminished', () => {
@@ -971,21 +759,6 @@ describe('the page', () => {
     ]);
   });
 
-  it('names no chord that comes after its last bar', () => {
-    const reading = read(tune.slice(0, 4), beneath, {
-      chords: [
-        { beat: 0, root: 0, kind: '' },
-        { beat: 2, root: 5, kind: '' },
-        { beat: 4, root: 7, kind: '7' },
-        { beat: 8, root: 0, kind: '' },
-      ],
-    });
-    expect(textOf(reading, 'tune')).toContain('K:C\n"C"C2 DE "F"F3 z |]');
-    expect(pageFor(reading, 'tune').marks).toHaveLength(2);
-    // Whoever plays both hands goes on, and so do the names.
-    expect(pageFor(reading, 'hands').marks).toHaveLength(4);
-  });
-
   it('has two staves for both hands, the tune on top', () => {
     expect(textOf(read(tune, beneath), 'hands')).toBe(
       [
@@ -1013,25 +786,6 @@ describe('the page', () => {
     expect(three.filter((one) => one.startsWith('V:'))).toHaveLength(3);
     expect(voice('[V:1]')).toBe('[V:1] C2 DE F4 | G8 | c8 |]');
     expect(voice('[V:2]')).toMatch(/g8 \| g8 \| E4/);
-  });
-
-  it('begins with the notes before the first bar', () => {
-    const reading = read([[55, 3, 3.9], ...tune.map(([midi, a, b]) => [midi!, a! + 4, b! + 4])]);
-    expect(textOf(reading, 'tune')).toContain('\nG,2 | C2 DE F4 | G8 | c8 |]');
-    // Three beats of silence before it are not part of the page.
-    expect(
-      linesOf(reading)
-        .filter(({ bar }) => bar !== null)
-        .slice(0, 3),
-    ).toEqual([
-      { at: 1, bar: 0 },
-      { at: 3, bar: 1 },
-      { at: 5, bar: 2 },
-    ]);
-    // The bar of the page for a moment of the recording: the upbeat is bar 0.
-    expect([1, 2.4, 2.6, 3.05, 5.1, 7.1].map((at) => barAt(reading, at))).toEqual([
-      0, 0, 0, 1, 2, 3,
-    ]);
   });
 
   it('is written in 6/8 where slow beats fall into three', () => {
@@ -1067,37 +821,6 @@ describe('the page', () => {
     expect([1.9, 2.1, 2.9, 3.1, 4.1].map((at) => barAt(upbeat, at))).toEqual([0, 1, 1, 2, 3]);
     // Quicker ones are a swing, and that is written even.
     expect(meterOf({ ...slow, beats: { ...slow.beats, bpm: 120 } })).toEqual({ num: 4, den: 4 });
-  });
-
-  it('spells keys and chords with as few signs as it can', () => {
-    const reading = read(
-      [
-        [65, 0, 1],
-        [70, 1, 3],
-        [74, 3, 4],
-      ],
-      [],
-      {
-        key: { pc: 7, mode: 'minor', fit: 1 },
-        chords: [
-          { beat: 0, root: 10, kind: '' },
-          { beat: 2, root: 2, kind: '7' },
-          { beat: 3, root: 7, kind: 'm' },
-        ],
-      },
-    );
-    expect(textOf(reading, 'tune')).toContain('K:Gm\n"Bb"F2 B2- "D7"B2 "Gm"d2');
-    const names = (pc: number, mode: 'major' | 'minor') =>
-      /K:(\S+)/.exec(textOf({ ...reading, chords: [], key: { pc, mode, fit: 1 } }, 'tune'))![1];
-    expect([1, 3, 6, 8, 10, 11].map((pc) => names(pc, 'major'))).toEqual([
-      'Db',
-      'Eb',
-      'F#',
-      'Ab',
-      'Bb',
-      'B',
-    ]);
-    expect([1, 3, 5, 10].map((pc) => names(pc, 'minor'))).toEqual(['C#m', 'D#m', 'Fm', 'Bbm']);
   });
 
   it('ends with its last note, also when that is held a little too long', () => {

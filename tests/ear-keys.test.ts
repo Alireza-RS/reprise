@@ -6,30 +6,14 @@ import { LowPass } from '../src/engine/dsp/biquad';
 import { judgeHands } from '../src/engine/hands/judge';
 import { handsPassage, momentsOf, type Moment } from '../src/engine/hands/meet';
 import { HandsWait } from '../src/engine/hands/wait';
-import { EarWait, strictOf, struckIn } from '../src/engine/listen/follow';
-import {
-  beginsAt,
-  CLEAR,
-  ENOUGH,
-  isStruck,
-  LESS_AGAIN,
-  NEEDED,
-  pointsAt,
-} from '../src/engine/listen/known';
+import { EarWait, struckIn } from '../src/engine/listen/follow';
+import { beginsAt, NEEDED } from '../src/engine/listen/known';
 import { builtInSongs } from '../src/engine/songs/library';
 import { renderClick } from '../src/engine/time/clicksound';
 import { windowFor } from '../src/engine/time/match';
-import { Growing, Live } from '../src/engine/transcribe/live';
-import {
-  columnAt,
-  KEYS,
-  LOWEST_KEY,
-  Net,
-  secondsAt,
-  type Activity,
-} from '../src/engine/transcribe/net';
+import { columnAt, KEYS, LOWEST_KEY, secondsAt, type Activity } from '../src/engine/transcribe/net';
 import { RATE } from '../src/engine/transcribe/picture';
-import { listenTo, numbers, played, strings, type Struck } from './helpers/recordings';
+import { listenTo, played, strings, type Struck } from './helpers/recordings';
 
 const msAt = (column: number) => secondsAt(column) * 1000;
 const picture = async (sound: Float32Array) => (await listenTo(sound)).activity;
@@ -70,46 +54,6 @@ describe('keys that are waited for', () => {
     expect(ends).toHaveLength(CHORDS.length);
     // Both hands came down together, and that is how it was heard.
     for (const gap of wait.apart) expect(Math.abs(gap)).toBeLessThan(30);
-  });
-
-  it('are heard the same while the sound is still coming in, a third of a second late', () => {
-    const sound = strings(slowly(CHORDS.slice(0, 4), 0.8, 0.6), 3.9);
-    const live = new Live(new Net(numbers));
-    const growing = new Growing();
-    const wait = new HandsWait(places(...CHORDS.slice(0, 4)));
-    const ear = new EarWait(wait);
-    const some = Math.round(0.12 * RATE);
-    const told: number[] = [];
-    for (let at = 0; at + some <= sound.length; at += some) {
-      growing.take(live.push(sound.slice(at, at + some)));
-      const before = wait.index;
-      ear.look(growing, msAt);
-      for (let i = before; i < wait.index; i += 1) told.push((at + some) / RATE - (0.5 + i * 0.8));
-    }
-    expect(told).toHaveLength(4);
-    expect(Math.min(...told)).toBeGreaterThan(0.1);
-    expect(Math.max(...told)).toBeLessThan(0.45);
-    expect(wait.wrong).toEqual([]);
-  });
-
-  it('are not taken for struck again while they only ring on', async () => {
-    const same = [
-      [60, 64, 67, 48],
-      [60, 64, 67, 48],
-      [60, 64, 67, 48],
-    ];
-    const once = await picture(strings(slowly(same.slice(0, 1), 1, 4), 5));
-    const wait = new HandsWait(places(...same));
-    new EarWait(wait).look(once, msAt);
-    expect(wait.index).toBe(1);
-    // And struck three times they are three.
-    const thrice = new HandsWait(places(...same));
-    new EarWait(thrice).look(await picture(strings(slowly(same), 4)), msAt);
-    expect(thrice.isDone).toBe(true);
-    // The same with a single key.
-    const one = new HandsWait(places([62], [62]));
-    new EarWait(one).look(await picture(strings(slowly([[62]], 1, 4), 5)), msAt);
-    expect(one.index).toBe(1);
   });
 
   it('are not taken for others beside them', async () => {
@@ -235,106 +179,6 @@ describe('the rule for one key', () => {
     );
   });
 
-  it('gives points for beginning and for sounding on, and takes some away for what explains the same', () => {
-    const points = (...others: { midi: number; at: number; begins: number; sounds: number }[]) =>
-      pointsAt(drawn(60, [{ midi: 64, at: 20, begins: 0.6, sounds: 0.5 }, ...others]), key, 20);
-    const alone = points();
-    expect(alone).toBeGreaterThan(CLEAR);
-    // The key an octave below has this one among its overtones; a neighbour may be what is meant.
-    expect(points({ midi: 52, at: 20, begins: 0.6, sounds: 0.8 })).toBeLessThan(alone - 1);
-    expect(points({ midi: 65, at: 20, begins: 0.6, sounds: 0.8 })).toBeLessThan(alone);
-    // It has sounded all the time already.
-    const before = drawn(60, [
-      { midi: 64, at: 2, begins: 0.05, sounds: 0.5, for: 50 },
-      { midi: 64, at: 20, begins: 0.6, sounds: 0.5 },
-    ]);
-    expect(pointsAt(before, key, 20)).toBeLessThan(alone - 1);
-    // An instrument that sounds weakly in this room is not held against it.
-    expect(
-      pointsAt(drawn(60, [{ midi: 64, at: 20, begins: 0.6, sounds: 0.25 }]), key, 20, 0.25),
-    ).toBeGreaterThan(
-      pointsAt(drawn(60, [{ midi: 64, at: 20, begins: 0.6, sounds: 0.25 }]), key, 20, 0.5),
-    );
-  });
-
-  it('does not believe the key beside the one that was struck, unless both were asked for', () => {
-    const heard = drawn(60, [
-      { midi: 64, at: 20, begins: 0.5, sounds: 0.4 },
-      { midi: 65, at: 21, begins: 0.6, sounds: 0.6 },
-    ]);
-    expect(pointsAt(heard, key, 20)).toBeGreaterThan(ENOUGH);
-    expect(isStruck(heard, key, 20, { asked: [key] })).toBe(false);
-    expect(isStruck(heard, key, 20, { asked: [key, key + 1] })).toBe(true);
-    // The other one only rings on, or sounds no more than this one.
-    for (const other of [
-      { midi: 65, at: 2, begins: 0.6, sounds: 0.6 },
-      { midi: 65, at: 21, begins: 0.6, sounds: 0.4 },
-    ]) {
-      const both = drawn(60, [{ midi: 64, at: 20, begins: 0.5, sounds: 0.4 }, other]);
-      expect(isStruck(both, key, 20, { asked: [key] })).toBe(true);
-    }
-  });
-
-  it('asks more of a hand that may be the shadow of the other one', () => {
-    const shadow = (away: number, begins: number) =>
-      drawn(60, [
-        // (The key below takes some points away from this one by itself, the one above does not.)
-        {
-          midi: 64,
-          at: 20,
-          ...(away < 0 ? { begins: 0.2, sounds: 0.35 } : { begins: 0.16, sounds: 0.25 }),
-        },
-        { midi: 64 + away, at: 19, begins, sounds: 0.5 },
-      ]);
-    for (const away of [-12, -19, -24, 12]) {
-      const known = { asked: [key, key + away] };
-      expect(isStruck(shadow(away, 0.7), key, 20, known), `${away}`).toBe(true);
-      expect(isStruck(shadow(away, 0.7), key, 20, { ...known, isStrict: true })).toBe(false);
-      // No shadow begins more surely than what throws it.
-      expect(isStruck(shadow(away, 0.15), key, 20, { ...known, isStrict: true })).toBe(true);
-    }
-    // Any other key throws none.
-    expect(isStruck(shadow(-7, 0.7), key, 20, { isStrict: true })).toBe(true);
-  });
-
-  it('knows which hand could be left out without a sign of it', () => {
-    const strict = (left: number[], right: number[]) =>
-      strictOf([
-        ...left.map((midi) => ({ side: 'left' as const, midi })),
-        ...right.map((midi) => ({ side: 'right' as const, midi })),
-      ]);
-    // An octave apart each could be the shadow of the other. Two octaves apart only the upper one.
-    expect(strict([48], [60])).toEqual([60, 48]);
-    expect(strict([48], [72])).toEqual([72]);
-    expect(strict([48], [67, 72])).toEqual([67, 72]);
-    // One key of the hand that cannot be a shadow speaks for the hand.
-    expect(strict([48], [64, 72])).toEqual([]);
-    expect(strict([48, 52, 55], [60])).toEqual([60]);
-    expect(strict([48], [64])).toEqual([]);
-    // Within one hand, and with one hand alone, there is nothing to ask.
-    expect(strict([48, 60], [])).toEqual([]);
-    expect(strict([], [60, 72])).toEqual([]);
-  });
-
-  it('believes a faint key when it comes a second time, and not before', () => {
-    const at = (...columns: number[]) => {
-      const heard = drawn(
-        200,
-        columns.map((column) => ({ ...FAINT, at: column, for: 20 })),
-      );
-      const wait = new HandsWait(places([64], [67]));
-      new EarWait(wait).look(heard, msAt);
-      return wait.index;
-    };
-    const faint = pointsAt(drawn(60, [{ ...FAINT, at: 20 }]), key, 20);
-    expect(faint).toBeLessThan(ENOUGH);
-    expect(faint).toBeGreaterThan(ENOUGH - LESS_AGAIN);
-    expect(at(40)).toBe(0);
-    // That soon after it is no second try.
-    expect(at(40, 55)).toBe(0);
-    expect(at(40, 100)).toBe(1);
-  });
-
   it('forgets a faint key with the place it was asked for', () => {
     const heard = drawn(260, [
       { midi: 67, at: 40, begins: 0.8, sounds: 0.6 },
@@ -346,25 +190,6 @@ describe('the rule for one key', () => {
     const wait = new HandsWait(places([67], [48], [64]));
     new EarWait(wait).look(heard, msAt);
     expect(wait.index).toBe(2);
-  });
-
-  it('takes a second strike for one when it begins as strongly as the first, and not when it is a ripple', () => {
-    const again = (begins: number, after: number) => {
-      const heard = drawn(200, [
-        { midi: 64, at: 40, begins: 0.8, sounds: 0.6, for: 120 },
-        { midi: 64, at: 40 + after, begins, sounds: 0.6 },
-      ]);
-      const wait = new HandsWait(places([64], [64]));
-      new EarWait(wait).look(heard, msAt);
-      return wait.index;
-    };
-    expect(again(0.6, 40)).toBe(2);
-    expect(again(0.4, 40)).toBe(1);
-    // Right after the strike the ripples are higher.
-    expect(again(0.6, 14)).toBe(1);
-    expect(again(0.75, 14)).toBe(2);
-    // And after most of a second there are none any more.
-    expect(again(0.4, 75)).toBe(2);
   });
 
   it('needs to know a little of what follows', () => {

@@ -140,7 +140,7 @@ test('the drums of a song are fetched like an instrument: without a connection t
     .getByTestId('song-file')
     .setInputFiles({ name: 'beaten.abc', mimeType: 'text/plain', buffer: Buffer.from(BEATEN) });
   const button = page.getByTestId('offer-hear');
-  await expect(page.getByTestId('drums-about')).toHaveText('16 strokes: kick and snare');
+  await expect(page.getByTestId('offer-players')).toContainText('the piano and the drums');
   const asked = () => web.asked.filter((url) => url.includes('/instruments/'));
   const kept = () =>
     readdirSync(join(obsidian.vault, BESIDE)).filter((name) => name.includes('drums'));
@@ -188,47 +188,50 @@ test('the drums of a song are fetched like an instrument: without a connection t
   expect(asked()).toHaveLength(before);
 });
 
-test('a recorded beat is fetched like an instrument: once, when it is first heard, and kept beside the plugin', async ({
+test('the instruments of a beat are fetched once, when it is first heard, and kept beside the plugin', async ({
   obsidian,
 }) => {
   const { page, web } = obsidian;
   let isConnected = false;
-  const beat = readFileSync('borrowed/beats/skip-the-one.mp3');
-  web.answer = (url) =>
-    isConnected && /borrowed\/beats\/skip-the-one\.mp3$/.test(url) ? new Uint8Array(beat) : 404;
+  const parts = readdirSync('borrowed/beats').filter((name) => /^skip-the-one-.*mp3$/.test(name));
+  web.answer = (url) => {
+    const name = /borrowed\/beats\/([a-z-]+\.mp3)$/.exec(url)?.[1];
+    return isConnected && name ? new Uint8Array(readFileSync(`borrowed/beats/${name}`)) : 404;
+  };
   await installEar(page, 'now');
   await obsidian.openApp();
-  await obsidian.show('flow/over');
-  const button = page.getByTestId('flow-preview');
-  await expect(page.getByTestId('loop-skip-the-one')).toHaveAttribute('aria-pressed', 'true');
+  await obsidian.show('beat/skip-the-one');
+  const button = page.getByTestId('play-round');
+  await expect(button).toBeVisible();
   const asked = () => web.asked.filter((url) => url.includes('/beats/'));
   // Looking at the page fetches nothing.
   expect(asked()).toEqual([]);
 
   // No connection: nothing plays, and the page and one notice say why.
   await button.click();
-  await expect(page.getByTestId('no-beat')).toContainText('could not be fetched');
+  await expect(page.getByTestId('sounds-line')).toContainText('could not be fetched');
   await expect(page.locator('.notice')).toHaveText([
     /^Reprise could not fetch the beat “Skip the one”\. It plays once there is a connection\.$/,
   ]);
   expect((await sounded(page)).rounds).toEqual([]);
 
-  // With one it is fetched, kept beside the plugin, and played as it was recorded.
+  // With one all of it is fetched, kept beside the plugin, and played as it was recorded.
   isConnected = true;
-  await button.click();
-  await expect(button).toHaveText('Stop the beat');
-  await expect.poll(async () => (await sounded(page)).rounds.map(({ rate }) => rate)).toEqual([1]);
-  expect(
-    readFileSync(join(obsidian.vault, BESIDE, 'instrument-beat-skip-the-one.mp3')).equals(beat),
-  ).toBe(true);
+  const rounds = async () =>
+    (await sounded(page)).rounds.filter(({ until }) => until === Infinity).map(({ rate }) => rate);
+  await page.getByTestId('now-pause').click();
+  await expect.poll(rounds).toEqual(parts.map(() => 1));
+  const kept = (name: string) =>
+    readFileSync(join(obsidian.vault, BESIDE, `instrument-beat-${name}`));
+  for (const name of parts)
+    expect(kept(name).equals(readFileSync(`borrowed/beats/${name}`))).toBe(true);
   await expect(page.locator('.notice').filter({ hasText: 'has fetched' })).toHaveText(
     /^Reprise has fetched the beat “Skip the one” and keeps it beside the plugin\.$/,
   );
   // From then on it is read from there.
   const before = asked().length;
+  await page.getByTestId('now-stop').click();
   await button.click();
-  await button.click();
-  await expect(button).toHaveText('Stop the beat');
-  await expect.poll(async () => (await sounded(page)).rounds.length).toBe(1);
+  await expect.poll(rounds).toHaveLength(parts.length);
   expect(asked()).toHaveLength(before);
 });

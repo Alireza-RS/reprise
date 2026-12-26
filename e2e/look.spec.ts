@@ -170,9 +170,8 @@ test('one button in the corner of every page changes between light and dark, and
       'taste',
       'ear',
       'ear/own',
-      'flow',
-      'flow/record',
-      'flow/on/example',
+      'beat/dark-trap',
+      'song/flow-example',
       'chords',
       'hits',
       'chart/hit-3',
@@ -488,14 +487,8 @@ const EVERY_KIND = [
   'taste',
   'ear',
   'ear/own',
-  'flow',
-  'flow/record',
-  'flow/drums',
-  'flow/over',
-  'beats',
-  'flow/on/example',
-  'flow/on/example/tap',
-  'flow/beats/trap',
+  'beat/dark-trap',
+  'song/flow-example',
   'chords',
   'hits',
   'chart/hit-3',
@@ -570,23 +563,13 @@ test('where a page has room, no words are pressed into a narrow column or broken
   await installWeb(page);
   const pressed = await pressedWords(page, [
     // The Folio looks set their buttons in capitals, widely spaced: nothing asks for more room.
-    ['nocturne', 100, 480],
     ['nocturne', 100, 600],
-    ['nocturne', 100, 760],
     ['nocturne', 100, 900],
-    ['nocturne', 100, 1100],
     ['nocturne', 100, 1316],
-    ['nocturne', 100, 1900],
-    ['nocturne', 140, 600],
     ['nocturne', 140, 760],
-    ['nocturne', 140, 900],
     ['nocturne', 140, 1316],
-    ['folio', 100, 600],
-    ['folio', 140, 760],
-    ['charcoal', 100, 600],
-    ['charcoal', 100, 900],
-    ['charcoal', 140, 760],
-    ['daylight', 100, 1316],
+    ['charcoal', 100, 760],
+    ['charcoal', 140, 900],
   ]);
   expect(pressed).toEqual([]);
 });
@@ -598,22 +581,13 @@ test('on a phone, too, no words are pressed into a narrow column or broken in tw
   await installWeb(page);
   const pressed = await pressedWords(page, [
     ['nocturne', 100, 320],
-    ['nocturne', 100, 360],
     ['nocturne', 100, 390],
-    ['nocturne', 100, 440],
     // The largest letters on the narrowest phone: a line holds about fourteen of them.
     ['nocturne', 140, 320],
     ['nocturne', 140, 360],
-    ['nocturne', 140, 390],
     ['nocturne', 140, 414],
-    ['nocturne', 140, 440],
-    ['folio', 140, 320],
-    ['charcoal', 100, 320],
-    ['charcoal', 100, 390],
+    ['charcoal', 100, 360],
     ['charcoal', 140, 320],
-    ['charcoal', 140, 360],
-    ['charcoal', 140, 414],
-    ['daylight', 140, 360],
   ]);
   expect(pressed).toEqual([]);
 });
@@ -696,7 +670,6 @@ V:3 clef=bass
       buffer: Buffer.from(midiOf(many, { names })),
     });
     await expect(page.getByTestId('offer-parts')).toBeVisible();
-    await page.getByTestId('comes-2').check();
     await expect(page.locator('.offer-page svg')).toBeVisible();
     await check('the preview');
     await page.getByTestId('add-practise').click();

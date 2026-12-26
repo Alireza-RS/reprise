@@ -137,44 +137,20 @@ test('the first page leads to the games, a round is won by ear, and the next one
 
 /** What the app has to say of a missed question, by what sounded. */
 const SAYS: Readonly<Record<string, (heard: Sounded, right: string, said: string) => string>> = {
-  higher: ({ tones }, right) =>
-    `The ${right} was higher, by ${Math.abs(tones[1]!.midi - tones[0]!.midi)} keys.`,
-  'step-jump': (_, right) => `It was a ${right}`,
   interval: (_, right, said) => {
     const [is, was] = [right, said].map((keys) => INTERVALS[Number(keys)]!.name);
     return `${is}, ${right} key${right === '1' ? '' : 's'}. You said ${/^[aeiou]/.test(was!) ? 'an' : 'a'} ${was}, ${said} key`;
   },
-  mode: (_, right) => `It was ${right}.`,
-  meter: (_, right) => `They came in ${right === '3' ? 'threes' : 'fours'}.`,
   pace: ({ clicks }) =>
     `It was ${Math.round((60 * (clicks.length - 1)) / (clicks.at(-1)! - clicks[0]!))}, `,
-  swing: (_, right) => `It was ${right}`,
-  bright: (_, right) => `The ${right} was brighter.`,
-  busy: ({ tones }) => {
-    const [first, second] = halves(tones.map((one) => one.at));
-    return `The first had ${first} notes, the second ${second}, in the same time.`;
-  },
 };
 
 const namesOf = (all: Element[]) => all.map((el) => el.getAttribute('data-testid'));
 
-/** How many of these moments come before the longest silence between two of them, and how many after it. */
-function halves(moments: readonly number[]): [number, number] {
-  const waits = moments.slice(1).map((t, i) => t - moments[i]!);
-  const first = waits.indexOf(Math.max(...waits)) + 1;
-  return [first, moments.length - first];
-}
-
+// One of the games with notes and one with a beat: tests/ear-games.test.ts goes through what the others ask.
 for (const [skill, game] of [
-  ['step-jump', 'step-jump'],
-  ['interval.1', 'interval'],
   ['interval.3', 'interval'],
-  ['mode', 'mode'],
-  ['meter', 'meter'],
   ['pace', 'pace'],
-  ['swing', 'swing'],
-  ['bright', 'bright'],
-  ['busy', 'busy'],
 ] as const)
   test(`${skill}: can be told from the sound alone, and a miss is settled by ear`, async ({
     page,
@@ -200,14 +176,9 @@ for (const [skill, game] of [
         await expect(page.getByTestId(`answer-${said}`)).toHaveClass(/wrong/);
         const keys = new Set(missed!.heard.tones.map(({ midi }) => `key-${midi}`));
         const marked = told.locator('.keys .mark');
-        if (['step-jump', 'interval', 'mode'].includes(game))
+        if (game === 'interval')
           await expect.poll(async () => new Set(await marked.evaluateAll(namesOf))).toEqual(keys);
         else await expect(marked).toHaveCount(0);
-        // Where only a third makes the difference, the other one is shown as well.
-        const root = Math.min(...missed!.heard.tones.map(({ midi }) => midi));
-        const others = await told.locator('.keys .miss').evaluateAll(namesOf);
-        const third = root + (right === 'major' ? 3 : 4);
-        expect(others).toEqual(game === 'mode' ? [`key-${third}`] : []);
         // What settles it sounds by itself, one thing after the other.
         const chips = told.locator('.hear-chip');
         const distances: string[] = [];
@@ -332,33 +303,6 @@ test('tapping along: the beat, half of it and twice of it are right, anything el
   await expect(game).toHaveAttribute('data-relation', 'double');
   await expect(read).toContainText('Both are right');
   await expect.poll(async () => tries(page)).toMatchObject([{ skill: 'ear.tempo', grade: 2 }]);
-});
-
-test('the music stops, and the beat goes on under the hand alone', async ({ page }) => {
-  test.setTimeout(90_000);
-  await open(page, 'practise/ear.tempo');
-  await page.getByTestId('level-4').click();
-  await expect(page.getByTestId('ear-level')).toHaveText(
-    'Level 4 of 4: the music stops, and you go on alone. More than music asks for.',
-  );
-  await page.getByTestId('start-run').click();
-  const beat = beatOf(await nextPiece(page), 4);
-  const status = page.getByTestId('tap-status');
-  await expect(status).toHaveText('Find the beat. In a moment the music stops.');
-  // What is tapped along with the music does not count here.
-  for (let i = 0; i < 3; i += 1) await page.getByTestId('tap-pad').click();
-  await expect(page.getByTestId('drill-ear-tempo')).toHaveAttribute('data-taps', '0');
-  await expect(status).toHaveText('Now without the music. Keep it going.');
-  await tapBeat(page, beat);
-  const read = page.getByTestId('tap-read');
-  await expect(read).toHaveAttribute('data-right', 'yes');
-  // Whoever does not tap at all is not kept waiting for ever, and told what the speed was.
-  await sounded(page);
-  await page.getByTestId('go-on').click();
-  const next = beatOf(await nextPiece(page), 4);
-  await expect(read).toContainText('Too few taps to read a speed from.', { timeout: 30_000 });
-  await expect(read).toContainText(`The music goes at ${Math.round(60 / next)} beats a minute`);
-  await expect(read).toHaveAttribute('data-right', 'no');
 });
 
 test('with a microphone: claps count once the music has stopped, and home can be sung', async ({
@@ -495,28 +439,6 @@ test('without a mouse: numbers answer, H asks again, and Enter goes on', async (
   await expect(drill(page)).toHaveAttribute('data-asked', '2');
   await expect(page.getByTestId('beads').locator('li')).toHaveText(['✗', '✓', '', '', '', '']);
   await expect(page.getByTestId('beads')).toHaveAttribute('aria-label', '2 of 6 answered, 1 right');
-});
-
-test('an answer counts only once enough has sounded, and a key that is held down answers one question', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  await open(page, 'practise/ear.busy');
-  await page.getByTestId('try-it').click();
-  await expect(drill(page)).toHaveAttribute('data-phase', 'ask');
-  for (const key of ['1', '2']) await page.keyboard.press(key);
-  await expect(page.getByTestId('answer-first')).toHaveAttribute('aria-disabled', 'true');
-  const { right } = await hearQuestion(page);
-  await expect(drill(page)).toHaveAttribute('data-asked', '0');
-  const key = right === 'first' ? '1' : '2';
-  await page.keyboard.down(key);
-  await expect(drill(page)).toHaveAttribute('data-asked', '1');
-  // Still down when the next question has been heard: the keyboard sends it again and again.
-  await hearQuestion(page);
-  for (let i = 0; i < 3; i += 1) await page.keyboard.down(key);
-  await page.waitForTimeout(200);
-  await expect(drill(page)).toHaveAttribute('data-asked', '1');
-  await page.keyboard.up(key);
 });
 
 test('whoever leaves in the middle leaves in silence', async ({ page }) => {
@@ -705,45 +627,6 @@ test('one’s own records: several openings make a round, one question to each, 
   await expect(own(page)).toHaveAttribute('data-turn', '1');
 });
 
-test('one’s own records: without a kept opening the record is put on, and earlier taps say how fast it goes', async ({
-  page,
-}) => {
-  await open(page, 'ear');
-  const records = page.getByTestId('own-records');
-  await expect(records).toContainText('it has to have listened along with a record once');
-  await expect(page.getByTestId('to-listen')).toBeVisible();
-  await withDocs(page, SHELF);
-  await page.goto('./#/ear');
-  await expect(page.getByTestId('own-round')).toHaveCount(0);
-  // Where openings can be kept is one tap away, and once it is chosen the page says what will happen.
-  await expect(page.getByTestId('keep-hint')).toContainText('the first twenty seconds');
-  await page.getByTestId('keep-hint').getByRole('link').click();
-  await expect(page.getByTestId('keepClips')).toBeInViewport();
-  await choose(page, { listenAlong: true, keepClips: true });
-  await page.goto('./#/ear');
-  await expect(page.getByTestId('keep-hint')).toContainText('The next records');
-  await page.getByTestId('own-all').click();
-  await page.getByTestId('own-1A2').click();
-  await expect(own(page)).toContainText('Put the record on.');
-  await expect(own(page)).toContainText('You will be asked 3 questions about how it begins.');
-  await expect(page.getByTestId('hear')).toHaveCount(0);
-  await page.getByTestId('it-plays').click();
-  await page.getByTestId('answer-faster').click();
-  const told = page.getByTestId('own-told');
-  await expect(told).toContainText('By your taps it goes at 131');
-  await expect(told).toContainText('So it is faster than 100, as you said.');
-  await page.getByTestId('go-on').click();
-  // The needle is on the record already.
-  await expect(own(page)).toHaveAttribute('data-phase', 'ask');
-  await page.getByTestId('answer-major').click();
-  await expect(told).toContainText('It is not sure: on made-up records it was right in 74 of 100');
-
-  await page.goto('./#/ear/own/9Z9');
-  await expect(page.getByTestId('nothing-to-ask')).toContainText('has not listened along');
-  await page.goto('./#/ear/own');
-  await expect(page.getByTestId('nothing-to-ask')).toContainText('No opening of a record is kept');
-});
-
 /** Somebody who learned two notes and three ear games three weeks ago, one of them as far as music asks for it. All are due again. */
 const rested = () =>
   new HandLog(new Date(2027, 2, 1))
@@ -779,50 +662,6 @@ test('a session asks the ear as well: a round is one thing in it, and a lost one
   expect(here.every(({ beyond }) => beyond === undefined)).toBe(true);
   const levels = here.filter(({ skill }) => skill === 'ear.higher').map(({ level }) => level);
   expect(levels).toEqual([3, 3]);
-});
-
-test('sessions can be made of ear games and of nothing else, and say so while listening is left out', async ({
-  page,
-}) => {
-  await installClock(page);
-  await open(page, 'settings/sessions');
-  for (const area of ['song', 'reading', 'keys', 'rhythm', 'voice', 'theory'])
-    await page.getByTestId(`area-${area}`).click();
-  await expect(page.getByTestId('area-ear')).toBeDisabled();
-  await expect(page.getByTestId('row-areasOff')).toContainText('Ear stays on');
-  await page.goto('./#/');
-  const line = page.getByTestId('due-line');
-  // No song is worked on, and nothing is played.
-  await expect(line).toHaveText('Your first session: 2 ear games.About 2 minutes.');
-  await page.getByTestId('start-session').click();
-  await expect(page.locator('[data-testid=drill][data-skill="ear.higher"]')).toBeVisible();
-  await page.getByTestId('skip-listening').click();
-  const summary = page.getByTestId('summary');
-  await expect(summary).toContainText('Nothing was tried, so nothing has changed.');
-  const until = await page.evaluate(() => {
-    const time = Date.now() + 2 * 60 * 60 * 1000;
-    return new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  });
-  await expect(page.getByTestId('left-out-listening')).toContainText(
-    `Listening stays out of your sessions until ${until}, as you asked.`,
-  );
-  await page.getByTestId('summary-home').click();
-  await expect(line).toHaveText('Without listening, nothing is due right now.');
-  await page.getByTestId('start-session').click();
-  await expect(summary).toContainText('Without listening, nothing is due right now, and there is');
-  await page.getByTestId('bring-back-listening').click();
-  await expect(page.getByTestId('left-out-listening')).toHaveCount(0);
-  await expect(summary).toContainText('Nothing is due right now');
-  await page.goto('./#/');
-  await page.getByTestId('start-session').click();
-  const shown = await playSession(page);
-  const games = new Set(shown.map(({ skill }) => skill));
-  expect(games.size).toBe(2);
-  expect([...games].every((skill) => skill.startsWith('ear.'))).toBe(true);
-  // The next day brings the next game.
-  await page.getByTestId('summary-home').click();
-  await travelDays(page, 1);
-  await expect(line).toContainText('2 things to bring back, then something new.');
 });
 
 test('where nobody can listen, a session goes on without the ear games for two hours', async ({
