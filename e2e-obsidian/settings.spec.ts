@@ -57,7 +57,9 @@ test('the app’s page in Obsidian’s settings holds every one of its settings,
   await expect(box.getByTestId('opening-card')).toBeVisible();
   // The links lead to things to do or to read, or from one group to another. None leads to settings that are not here.
   expect([...links].sort()).toEqual(
-    ['about', 'listen', 'settings/colours', 'setup', 'time', 'voice'].map((to) => `#/${to}`),
+    ['about', 'listen', 'settings/colours', 'setup', 'time', 'voice', 'why/loudness'].map(
+      (to) => `#/${to}`,
+    ),
   );
   // Looking through them has opened nothing.
   await expect(obsidian.tabs).toHaveCount(0);

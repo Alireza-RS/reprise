@@ -15,7 +15,9 @@ import { signal } from '@preact/signals';
 import kept from '../../borrowed/instruments/notes.json';
 import { instrumentFile } from '../app/host';
 import type { Instrument } from '../engine/score/players';
+import type { Swell } from '../engine/score/playing';
 import { fetchPiano, withPiano } from './piano';
+import { makeSteady } from './steady';
 
 interface Recorded {
   /** How high it was measured to be, as a key. Nothing that is recorded is quite in tune. */
@@ -108,11 +110,15 @@ async function load(name: Instrument): Promise<void> {
     const file = await instrumentFile(name, true);
     // This kind of context may work before anybody has touched the page.
     const track = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(file);
-    packs.set(name, {
-      track,
-      late: latenessOf(track.getChannelData(0), track.sampleRate),
-      usedAt: performance.now(),
-    });
+    const { sampleRate } = track;
+    const samples = track.getChannelData(0);
+    const late = latenessOf(samples, sampleRate);
+    for (const { at, long, turn } of LIST[name].notes) {
+      if (!turn) continue;
+      const [from, to, end] = [...turn, long].map((s) => Math.round((at + late + s!) * sampleRate));
+      makeSteady(samples, sampleRate, from!, to!, end! - to!);
+    }
+    packs.set(name, { track, late, usedAt: performance.now() });
     tidy();
   } finally {
     // (Whoever asked last goes first: that is what somebody wants to hear now.)
@@ -308,6 +314,8 @@ export interface Sounded {
   when: number;
   /** As for the piano: 0.28 is an ordinary note. */
   gain: number;
+  /** How it grows and fades from there. A string that is plucked, or a key that is struck, cannot. */
+  swell?: Swell;
   target: AudioNode;
 }
 
@@ -352,6 +360,10 @@ function begin(
     loud.gain.setValueAtTime(0, start);
     loud.gain.linearRampToValueAtTime(full, start + FADE_IN);
   } else loud.gain.setValueAtTime(full, start);
+  if (kind === 'held')
+    for (const { at, times } of how.swell ?? [])
+      if (how.when + at > start + FADE_IN)
+        loud.gain.exponentialRampToValueAtTime(full * times, how.when + at);
   source.connect(loud).connect(how.target);
 
   const turn = kind === 'held' ? note.turn : undefined;
@@ -389,13 +401,39 @@ export function soundInstrument(
   return letGo ? letGo(how.when + how.dur) : null;
 }
 
-/** Begins a note that somebody holds down, now. Gives back the way to let it go, or nothing where the piano has to play it. */
+/** A note that somebody holds down. */
+export interface HeldNote {
+  /** Lets it go, and says until when it is heard. */
+  letGo(): number;
+  /** Makes it so many times as loud as it began, without a step. A string that was plucked or struck only fades. */
+  louder(times: number): void;
+}
+
+/** How fast a note follows a finger that slides, in seconds: at once to the ear, and without a click. */
+const FOLLOWS = 0.04;
+
+/** Begins a note that somebody holds down, now, or gives back nothing where the piano has to play it. */
 export function holdInstrument(
   ctx: BaseAudioContext,
   name: Instrument,
   hz: number,
-  how: Omit<Sounded, 'when'>,
-): (() => number) | null {
-  const letGo = begin(ctx, name, hz, { ...how, when: ctx.currentTime });
-  return letGo ? () => letGo(ctx.currentTime) : null;
+  { gain, swell = [], target }: Omit<Sounded, 'when'>,
+): HeldNote | null {
+  const now = ctx.currentTime;
+  // Growing by itself and following a finger each have a place of their own on the way to the
+  // loudspeaker, so that neither disturbs the other, nor how the note ends.
+  const [grows, follows] = [ctx.createGain(), ctx.createGain()];
+  const letGo = begin(ctx, name, hz, { when: now, gain, target: grows });
+  if (!letGo) return null;
+  grows.connect(follows).connect(target);
+  const canGrow = isHeld(name);
+  grows.gain.setValueAtTime(1, now);
+  if (canGrow)
+    for (const { at, times } of swell) grows.gain.exponentialRampToValueAtTime(times, now + at);
+  return {
+    letGo: () => letGo(ctx.currentTime),
+    louder(times) {
+      if (canGrow) follows.gain.setTargetAtTime(times, ctx.currentTime, FOLLOWS);
+    },
+  };
 }

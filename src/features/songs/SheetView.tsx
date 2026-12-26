@@ -198,7 +198,7 @@ function Sight(props: Placed & { spot: Spot; x: number; below: number }) {
   const { spot, x } = props;
   const mark = useRef<HTMLSpanElement>(null);
   const top = Math.min(spot.top, spot.staff.top) - 10;
-  const bottom = Math.max(spot.bottom, spot.staff.bottom) + props.below;
+  const bottom = spot.under + props.below;
   useLayoutEffect(() => props.onPlaced(mark.current!), [props.pen, x, top, bottom]);
   return (
     <span
@@ -264,7 +264,7 @@ function Picked(
         <button
           type="button"
           class="pen-handle"
-          style={{ left: px(middle), top: px(Math.max(spot.bottom, spot.staff.bottom) + 8) }}
+          style={{ left: px(middle), top: px(spot.under + 8) }}
           aria-label="Drag the note up or down. Or use the arrow keys."
           title="Drag up or down"
           onPointerDown={(event) => {

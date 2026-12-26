@@ -23,6 +23,14 @@ import type {
 import { accompanyScore, accompanySheet, type Touch } from '../../engine/score/accompany';
 import type { Place } from '../../engine/score/edit';
 import { heard } from '../../engine/score/pen';
+import {
+  evened,
+  levelBy,
+  levelsIn,
+  loudLines,
+  type Level,
+  type Standing,
+} from '../../engine/score/loudness';
 import { pacing, played, type Key, type Part } from '../../engine/score/playing';
 import {
   CALLED,
@@ -42,7 +50,7 @@ import {
   ticksToSeconds,
   type Score,
 } from '../../engine/score/score';
-import { barLength, barNumber, inForce, type Sheet } from '../../engine/score/sheet';
+import { barLength, barNumber, inForce, loudnessOf, type Sheet } from '../../engine/score/sheet';
 import type { Song } from '../../engine/songs/library';
 import { saidOf, together, UNPRINTED } from '../../engine/songs/whole';
 
@@ -142,6 +150,8 @@ interface Line<M> {
   midi: number;
   /** The highest of those that begin with it in its voice. */
   isTop: boolean;
+  /** How loud the page wants it, where that says anything. */
+  loud?: Level[];
   word?: string;
   joined?: boolean;
 }
@@ -203,20 +213,37 @@ const byLine = (a: { at: number }, b: { at: number }) => a.at - b.at;
 /** A gap this long between two notes is a rest, in seconds. Fingers let go a little earlier than that anyway. */
 const REST = 0.3;
 
+const ORDINARY: readonly Level[] = [{ at: 0, level: 0 }];
+
+/** The same keys, all of them turned up or down so that the piece as a whole is as loud as one without signs. */
+function evenly(keys: Key[]): Key[] {
+  if (!keys.some(({ loud }) => loud)) return keys;
+  const by = evened(keys.map(({ dur, loud = ORDINARY }) => ({ dur, loud })));
+  return keys.map(({ loud = ORDINARY, ...key }) => ({
+    ...key,
+    loud: loud.map(({ at, level }) => ({ at, level: level + by })),
+  }));
+}
+
 /** Has a page played: everything that sounds, and what each part of it does. */
 function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
   const { lines, under, strokes, bars, voices, players, hasPedal, slowsOver } = asked;
   const isAlone = players.length === 1 && under.length === 0;
-  const keys: Key[] = [
-    ...lines.map(({ at, dur, midi, voice, isTop }) => ({
+  const keys = evenly([
+    ...lines.map(({ at, dur, midi, voice, isTop, loud }) => ({
       at,
       dur: dur * HELD,
       midi,
       part: partOf(voice, isTop, isAlone),
       ...(players[voice] ? { as: players[voice] } : {}),
+      ...(loud ? { loud } : {}),
     })),
-    ...under,
-  ];
+    ...under.map((key) => {
+      // (Chords that go with a tune are as loud as the tune is just then.)
+      const loud = lines.findLast((line) => line.at <= key.at)?.loud;
+      return loud ? { ...key, loud: [{ at: key.at, level: levelBy(loud, key.at) }] } : key;
+    }),
+  ]);
   const struck = played(keys, { hasPedal: hasPedal && !isAlone, slowsOver });
   const paced = pacing(keys, slowsOver);
   // Two voices on one staff that the same player plays are one part: nobody switches off half a hand.
@@ -236,22 +263,23 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
   const chords = heads.length;
   const drums = chords + (under.length > 0 ? 1 : 0);
   const laneAt = (i: number) => (lines[i] ? lanes[lines[i].voice]! : chords);
-  const events: SequenceEvent[] = struck.map(({ at, dur, midi, gain, as }, i) => ({
+  const events: SequenceEvent[] = struck.map(({ at, dur, midi, gain, as, swell }, i) => ({
     at,
     dur,
     midi,
-    how: as ? { gain, as } : { gain },
+    how: { gain, ...(as ? { as } : {}), ...(swell ? { swell } : {}) },
     lane: laneAt(i),
   }));
   // A light goes out when the note is over that is written, however long the pedal lets it ring.
   const spots: Spot[][] = Array.from({ length: drums + 1 }, () => []);
-  keys.forEach(({ at, dur, midi }, i) => {
+  keys.forEach(({ at, dur, midi, loud }, i) => {
     const mark = lines[i]?.mark;
     spots[laneAt(i)]!.push({
       at: struck[i]!.at,
       dur: Math.max(0.05, paced(at + dur) - struck[i]!.at),
       high: midi,
       ...(mark === undefined ? {} : { mark }),
+      ...(loud ? { loud: loud.map((one) => ({ ...one, at: paced(one.at) })) } : {}),
     });
   });
   const used = drumsUsed([strokes.map(({ hit }) => hit)]);
@@ -278,6 +306,20 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
 }
 
 /**
+ * How loud a page wants the notes of its voices, as something to be asked: a
+ * voice, from where to where a note of it is written, how many seconds a tick
+ * takes, and how many ticks later than written it is played.
+ */
+function linesOf(voices: readonly Standing[]) {
+  const lines = prefs.value.loudAsWritten ? loudLines(voices) : [];
+  return (voice: number, from: number, to: number, pace: number, later = 0) => {
+    const line = lines[voice];
+    if (!line) return undefined;
+    return levelsIn(line, from, to).map(({ at, level }) => ({ at: (at + later) * pace, level }));
+  };
+}
+
+/**
  * Everything that sounds when a page is played: the notes on it, and chords
  * under a tune that has nothing else but letters. `cast` says who plays each
  * voice, where the page is a part of something larger and cannot know by
@@ -293,9 +335,13 @@ export function asPlayed(
   const under = sheet.voices.length > 1 ? [] : accompanySheet(sheet);
   const players = asWritten() ? [...(cast ?? playersOfSheet(sheet))] : sheet.voices.map(() => null);
   const sung = sungIn(sheet);
+  const signs = loudnessOf(sheet);
+  const louds = linesOf(sheet.voices.map((voice, v) => ({ ...voice, loud: signs[v]! })));
   const lines = heard(sheet, 0).flatMap(({ midi, at, dur, place }): Line<Place>[] => {
     const top = Math.max(...midi);
     const { word, joined } = sheet.bars[place.bar]?.voices[place.voice]?.[place.event] ?? {};
+    const from = at * TICKS_PER_QUARTER;
+    const loud = louds(place.voice, from, from + dur * TICKS_PER_QUARTER, pace / TICKS_PER_QUARTER);
     return midi.map((one) => ({
       mark: place,
       voice: place.voice,
@@ -303,6 +349,7 @@ export function asPlayed(
       dur: dur * pace,
       midi: one,
       isTop: one === top,
+      ...(loud ? { loud } : {}),
       ...(word ? { word } : {}),
       ...(joined ? { joined } : {}),
     }));
@@ -416,6 +463,7 @@ export function songAsPlayed(known: Known): Performance<number> {
   const all = score.voices.flatMap((_, voice) =>
     performAllNotes(score, voice).map((one) => ({ ...one, voice })),
   );
+  const louds = linesOf(score.voices.map((voice, v) => ({ ...voice, name: said[v]!.name })));
   const tops = new Map<string, number>();
   for (const { startTick, voice, note } of all) {
     const name = `${voice}@${startTick}`;
@@ -434,16 +482,21 @@ export function songAsPlayed(known: Known): Performance<number> {
     return { at, number, beats: lengthTicks / score.beatTicks };
   });
   return performed({
-    lines: all.map(({ startTick, voice, note }) => ({
-      ...(note.startChar === UNPRINTED ? {} : { mark: note.startChar }),
-      voice,
-      at: startTick * pace,
-      dur: note.durTicks * pace,
-      midi: Math.round(note.midi),
-      isTop: tops.get(`${voice}@${startTick}`) === note.midi,
-      ...(note.lyric ? { word: note.lyric } : {}),
-      ...(note.lyricContinues ? { joined: true } : {}),
-    })),
+    lines: all.map(({ startTick, voice, note }) => {
+      const from = note.startTick;
+      const loud = louds(voice, from, from + note.durTicks, pace, startTick - from);
+      return {
+        ...(note.startChar === UNPRINTED ? {} : { mark: note.startChar }),
+        voice,
+        at: startTick * pace,
+        dur: note.durTicks * pace,
+        midi: Math.round(note.midi),
+        isTop: tops.get(`${voice}@${startTick}`) === note.midi,
+        ...(loud ? { loud } : {}),
+        ...(note.lyric ? { word: note.lyric } : {}),
+        ...(note.lyricContinues ? { joined: true } : {}),
+      };
+    }),
     under,
     strokes,
     bars,

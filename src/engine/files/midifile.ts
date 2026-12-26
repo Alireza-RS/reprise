@@ -133,7 +133,7 @@ function readTrack(data: Uint8Array, file: MidiFile): MidiTrack {
           midi,
           start: time,
           end: time,
-          ...(channel === DRUM_CHANNEL ? { force } : {}),
+          force,
         };
         track.notes.push(note);
         const id = channel * 128 + midi;

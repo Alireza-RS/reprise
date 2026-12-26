@@ -35,6 +35,7 @@ import {
   type Part,
   type Placed,
 } from './filesong';
+import { standLoud, type Loudness } from './loud';
 import { tameTuplets } from './tuplets';
 
 /** The names that notation programs give to the shapes of notes. */
@@ -87,6 +88,8 @@ export interface PartReading {
   drums: boolean;
   /** The strokes of its drums, by bar. */
   beaten: Map<number, DrumHit[]>;
+  /** Its signs for loud and soft. */
+  loud: Loudness;
 }
 
 export const newPart = (name: string): PartReading => ({
@@ -98,6 +101,7 @@ export const newPart = (name: string): PartReading => ({
   tablature: new Set(),
   drums: false,
   beaten: new Map(),
+  loud: { letters: [], wedges: [] },
 });
 
 /** Notes a stroke on a drum, at its place in a bar. */
@@ -327,6 +331,8 @@ export function putTogether(
       'The page sends you back to an earlier place (D.C. or D.S.). Reprise shows the sign but plays straight on.',
     );
 
+  const starts: number[] = [0];
+  for (const length of frame.lengths) starts.push(starts.at(-1)! + (length ?? 0));
   const voices: SheetVoice[] = [];
   const sources: { reading: Reading; clefs: ReadonlyMap<number, SheetClef> }[] = [];
   const parts: Part[] = [];
@@ -339,6 +345,7 @@ export function putTogether(
     const own = [...part.voices.values()]
       .filter((v) => isOnlyTablature || !part.tablature.has(v.staff))
       .sort((a, b) => a.staff - b.staff);
+    standLoud(part.loud, own, starts);
     parts.push({ name: part.name, voices: own.map((_, i) => voices.length + i) });
     for (const reading of own) {
       const clefs = part.clefs.get(reading.staff) ?? new Map<number, SheetClef>();

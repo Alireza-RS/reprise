@@ -16,6 +16,7 @@ import {
   TwoHomes,
 } from './harmony';
 import { Together, TwoHands } from './hands';
+import { Ladder, OneNote } from './loud';
 import { Flux, Forgetting, HiddenTest, KeyBars, Squeeze } from './machine';
 import {
   AddOrMultiply,
@@ -58,6 +59,8 @@ const DEMOS: Record<string, ComponentType> = {
   cents: Cents,
   chain: Chain,
   chords: Chords,
+  ladder: Ladder,
+  'one-note': OneNote,
   'click-train': ClickTrain,
   'deal-again': DealAgain,
   delay: Delay,

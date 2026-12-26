@@ -25,6 +25,12 @@ export function levelAt(
   return (2 * Math.hypot(re, im)) / length;
 }
 
+/** How loud a stretch of a recording is, with all its vibrations. A pipe of an organ is not steady in each of them. */
+export function loudAt({ rate, samples }: Recording, at: number, seconds: number): number {
+  const part = samples.subarray(Math.round(at * rate), Math.round((at + seconds) * rate));
+  return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
+}
+
 export function loudest({ samples }: Pick<Recording, 'samples'>): number {
   let peak = 0;
   for (const x of samples) peak = Math.max(peak, Math.abs(x));

@@ -4,6 +4,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installMidi, midiSend, openFresh } from './helpers';
 import { installEar, sounded } from './ear';
+import { begins, loudAt } from './hearing';
+import { installRoom, recordedSamples, recordStart } from './room';
 
 const there = (page: Page) =>
   expect(page.getByTestId('instruments-choice')).toHaveAttribute('data-state', 'there');
@@ -120,4 +122,60 @@ test('where an instrument cannot be fetched the page says so, the piano plays, a
   const blown = await sounded(page);
   expect(blown.tones).toEqual([]);
   expect(blown.rounds).toHaveLength(1);
+});
+
+test('a key that is held grows louder by itself, and follows a finger that slides on it', async ({
+  page,
+}) => {
+  await installRoom(page, { gain: 0 });
+  await openFresh(page);
+  await page.goto('./#/instruments/organ');
+  await there(page);
+  const key = page.getByTestId('key-60');
+  await key.scrollIntoViewIfNeeded();
+  const box = (await key.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.8];
+  /** Holds the key for as long as something is done, and says how loud it was at some moments. */
+  const heldWhile = async (what: () => Promise<void>, ...seconds: number[]) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await expect(key).toHaveClass(/sounds/);
+    await recordStart(page);
+    await what();
+    const recording = await recordedSamples(page);
+    await page.mouse.up();
+    await expect(key).not.toHaveClass(/sounds/);
+    await page.waitForTimeout(400);
+    const zero = begins(recording);
+    return seconds.map((second) => loudAt(recording, zero + second, 0.3));
+  };
+
+  // It stays as it is, until the finger goes up, and down below where it began.
+  const [plain, up, down] = await heldWhile(
+    async () => {
+      await page.waitForTimeout(900);
+      await page.mouse.move(x, y - 45, { steps: 4 });
+      await page.waitForTimeout(900);
+      await page.mouse.move(x, y + 60, { steps: 4 });
+      await page.waitForTimeout(900);
+    },
+    0.3,
+    1.3,
+    2.3,
+  );
+  expect(up! / plain!).toBeGreaterThan(1.3);
+  expect(down! / plain!).toBeLessThan(0.7);
+
+  // Told to grow, it does so within the seconds that were chosen, and stays there.
+  await page.getByTestId('held-grows').click();
+  await page.getByTestId('held-within').fill('2');
+  await key.scrollIntoViewIfNeeded();
+  const [soft, loud, still] = await heldWhile(() => page.waitForTimeout(3300), 0.1, 2.1, 2.8);
+  expect(loud! / soft!).toBeGreaterThan(3);
+  expect(still! / loud!).toBeGreaterThan(0.8);
+  expect(still! / loud!).toBeLessThan(1.25);
+
+  // A string that is plucked cannot grow, and nobody is offered that.
+  await page.getByTestId('instrument-harp').click();
+  await expect(page.getByTestId('held-key')).toHaveCount(0);
 });

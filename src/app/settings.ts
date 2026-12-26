@@ -513,8 +513,15 @@ export const GROUPS: readonly Group[] = [
       {
         key: 'ownSounds',
         name: 'Each part on its own instrument',
-        text: 'A piece for several instruments is played by recordings of them: a violin, a flute, a plucked bass. An instrument is fetched when a piece first needs it. What is sung is bowed, because nobody has given away recordings of a choir. Switched off, the piano plays every part.',
+        text: 'A piece for several instruments is played by recordings of them: a violin, a flute, a plucked bass. An instrument is fetched when a piece first needs it. What is sung is bowed, because there is no recording of a choir in the app. Switched off, the piano plays every part.',
         control: { kind: 'switch' },
+      },
+      {
+        key: 'loudAsWritten',
+        name: 'Loud and soft as the page says',
+        text: 'The letters and the long wedges under the notes are played: p is soft, f is loud, and under a wedge that opens it grows. A string, a horn or an organ grows while it holds a single note. Switched off, everything is played equally loud.',
+        control: { kind: 'switch' },
+        more: { words: 'What the signs mean', at: 'why/loudness' },
       },
       {
         key: 'drumVolume',

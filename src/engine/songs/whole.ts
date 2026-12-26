@@ -39,15 +39,22 @@ export function together(
   if (!isSame) return null;
   const shift = others.bars[before]!.startTick;
   const staves = 1 + Math.max(...own.voices.map(({ staff }) => staff));
+  const braces = 1 + Math.max(...own.voices.map(({ brace = 0 }) => brace));
   const voices: ScoreVoice[] = [
     ...own.voices.map((voice) => ({
       ...voice,
       notes: voice.notes.map((note) => ({ ...note, startTick: note.startTick + shift })),
+      loud: voice.loud.map(({ at, until, name }) => ({
+        at: at + shift,
+        until: until + shift,
+        name,
+      })),
     })),
     ...others.voices.map((voice) => ({
       ...voice,
       index: own.voices.length + voice.index,
       staff: staves + voice.staff,
+      ...(voice.brace === undefined ? {} : { brace: braces + voice.brace }),
       notes: voice.notes.map((note): ScoreNote => ({
         ...note,
         voice: own.voices.length + note.voice,

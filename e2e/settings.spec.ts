@@ -17,7 +17,7 @@ import { patternTimeline } from '../src/engine/time/timeline';
 import type { OnThePage } from '../tests/helpers/settings';
 import { drummed, installEar, sounded } from './ear';
 import { folderList, folderWrite, installFolder } from './folder';
-import { levelAt } from './hearing';
+import { begins, levelAt, loudAt } from './hearing';
 import {
   answerNote,
   choose,
@@ -943,6 +943,48 @@ const DOES: Record<OnThePage, Check> = {
       expect(low(onThePiano.tones).sort((a, b) => a - b)).toEqual([
         43, 48, 48, 48, 72, 74, 76, 76, 79,
       ]);
+    },
+  },
+
+  loudAsWritten: {
+    title:
+      'one held note under a wedge grows while it sounds, and does not when that is switched off',
+    run: async (page) => {
+      // Made up: an organ holds a note for four seconds, from very soft to very loud.
+      const swell = [
+        'X:1',
+        'T:Made up to grow',
+        'M:4/4',
+        'L:1/4',
+        'Q:1/4=60',
+        'K:C',
+        'V:1 name="Organ"',
+        '[V:1] !pp!!crescendo(!c4 | !crescendo)!!ff!e4 |]',
+        '',
+      ].join('\n');
+      await installRoom(page, { gain: 0 });
+      await openFresh(page);
+      /** How many times as loud the note is in its fourth second as in its first. */
+      const growth = async () => {
+        await page.goto('./#/add');
+        await page
+          .getByTestId('song-file')
+          .setInputFiles({ name: 'swell.abc', mimeType: 'text/plain', buffer: Buffer.from(swell) });
+        await page.getByTestId('offer-hear').click();
+        await expect(page.getByTestId('offer-hear')).toHaveText('Stop');
+        await recordStart(page);
+        await page.waitForTimeout(5000);
+        const recording = await recordedSamples(page);
+        await page.getByTestId('offer-hear').click();
+        const zero = begins(recording);
+        const at = (second: number) => loudAt(recording, zero + second, 0.5);
+        return at(3) / at(0.4);
+      };
+      expect(await growth()).toBeGreaterThan(2.2);
+      await choose(page, { loudAsWritten: false });
+      const even = await growth();
+      expect(even).toBeGreaterThan(0.7);
+      expect(even).toBeLessThan(1.4);
     },
   },
 

@@ -37,6 +37,7 @@ import { castBy, isAsPrinted } from './cast';
 import { FileTrouble, likelyTune, withBraces, type FileSong, type Part } from './filesong';
 import { DRUM_CHANNEL, parseMidi, type MidiFile } from './midifile';
 import { syllable, titleOf } from './reading';
+import { signsBehind, unlessSaid, type Said } from './strengths';
 
 /** Sixteen families of sounds, eight numbers each. */
 const FAMILIES = [
@@ -66,7 +67,7 @@ interface Note {
   midi: number;
   start: number;
   end: number;
-  /** For a stroke on a drum: how hard. */
+  /** How hard it is struck, from 1 to 127. */
   force?: number;
   /** Little notes squeezed in before it. */
   grace?: number[];
@@ -189,7 +190,24 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
     ...(kit?.notes.map((n) => n.end) ?? []),
   );
   const used = bars.filter(({ start }, i) => i === 0 || start < end - HAIR);
-  const page = pageOf(file, players, lines, used, keys);
+  const { said, isGuess } = signsBehind(
+    players.map((player, i) => {
+      const [first] = lines[i]!;
+      const tune = new Set(
+        first?.groups.flatMap(({ start, midis }) => midis.map((m) => m + start)),
+      );
+      return { ...player, tune: player.notes.filter(({ start, midi }) => tune.has(midi + start)) };
+    }),
+    used,
+  );
+  if (isGuess)
+    remarks.push(
+      'The file has no signs for loud and soft, only how hard each key was struck. The signs on the page are worked out from that.',
+    );
+  const heard = said.map((own, i) =>
+    players[i]!.hand === 'left' && said[i - 1] ? unlessSaid(own, said[i - 1]!) : own,
+  );
+  const page = pageOf(file, players, lines, used, keys, heard);
   const { parts } = page;
   // The drums, each stroke in its bar.
   const beaten = used.map(({ start, length }) =>
@@ -239,6 +257,7 @@ function pageOf(
   lines: readonly (readonly Line[])[],
   bars: readonly Bar[],
   keys: readonly SheetKey[],
+  said: readonly Said[] = [],
 ): Pick<FileSong, 'sheet' | 'parts'> {
   const voices: SheetVoice[] = [];
   const pages: SheetEvent[][][] = [];
@@ -248,6 +267,8 @@ function pageOf(
   players.forEach(({ name, words, hand, program }, i) => {
     const own = lines[i]!;
     if (hand !== 'left') parts.push({ name, voices: [] });
+    // Each sign stands once: under the first voice that begins a note there.
+    const signs = new Map(said[i]);
     parts.at(-1)!.voices.push(...own.map((_, l) => voices.length + l));
     own.forEach((line, l) => {
       voices.push({
@@ -256,7 +277,7 @@ function pageOf(
         name,
         ...(program === undefined ? {} : { program }),
       });
-      pages.push(onPaper(line, bars, keys, named, l === 0 ? words : []));
+      pages.push(onPaper(line, bars, keys, named, l === 0 ? words : [], signs));
     });
     staves += Math.max(...own.map((l) => l.staff)) + 1;
   });
@@ -337,10 +358,11 @@ function playersOf(
         ...(given === undefined ? {} : { program: given }),
         notes: track.notes
           .filter((n) => n.channel === channel)
-          .map(({ midi, start, end, isTune }) => ({
+          .map(({ midi, start, end, force, isTune }) => ({
             midi,
             start: start * scale,
             end: end * scale,
+            ...(force === undefined ? {} : { force }),
             ...(isTune ? { isTune } : {}),
           })),
         words: own.length === 1 ? words : [],
@@ -1203,6 +1225,7 @@ function onPaper(
   keys: readonly SheetKey[],
   names: ReadonlyMap<Group, SpelledNote[]>,
   words: Player['words'],
+  said: Said,
 ): SheetEvent[][] {
   const { groups } = line;
   const up = line.clef === 'treble-8' ? 12 : 0;
@@ -1230,7 +1253,8 @@ function onPaper(
         pitches: names.get(group)!,
         ...(isHeld ? { held: true } : {}),
       });
-      if (group.start >= bar.start - HAIR)
+      if (group.start >= bar.start - HAIR) {
+        const signs = `${group.isShort ? '.' : ''}${takenAt(said, group.start)}`;
         extras.set(stretches.length - 1, {
           ...sung.get(g),
           ...(group.grace
@@ -1241,8 +1265,9 @@ function onPaper(
                 ),
               }
             : {}),
-          ...(group.isShort ? { signs: '.' } : {}),
+          ...(signs ? { signs } : {}),
         });
+      }
       at = to;
       if (isHeld) break;
     }
@@ -1255,6 +1280,17 @@ function onPaper(
       return { ...event, ...extras.get(s) };
     });
   });
+}
+
+/** Takes the signs that stand at a place out of those that are left, as they are written in the text of a song. */
+function takenAt(said: Said, at: number): string {
+  for (const [place, names] of said) {
+    if (place > at + HAIR) break;
+    if (Math.abs(place - at) > HAIR) continue;
+    said.delete(place);
+    return names.map((name) => `!${name}!`).join('');
+  }
+  return '';
 }
 
 /**

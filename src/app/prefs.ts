@@ -113,6 +113,8 @@ export interface Prefs {
   noteVoice: Voice;
   /** A piece for several instruments is played by recordings of them, and not all of it by the piano. */
   ownSounds: boolean;
+  /** A piece is played as loud and as soft as the signs on its page say. */
+  loudAsWritten: boolean;
   /** How loud the drums of a piece are beside its other instruments: 1 as they come. */
   drumVolume: number;
   /** Tuning reference: the frequency of the A above middle C. */
@@ -233,6 +235,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   chime: true,
   noteVoice: 'keys',
   ownSounds: true,
+  loudAsWritten: true,
   drumVolume: 1,
   a4: 440,
 

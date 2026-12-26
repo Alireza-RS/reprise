@@ -32,7 +32,7 @@ export function Slider(props: {
 /** A row of choices, one of them on. */
 export function Choice<T extends string | number>(props: {
   label: string;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: ComponentChildren }[];
   value: T;
   onPick: (value: T) => void;
 }) {

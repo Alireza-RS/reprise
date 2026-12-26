@@ -195,6 +195,12 @@ export function moveBy(pen: Pen, steps: number): Pen | null {
   return { ...pen, sheet: moved.sheet, ...(pen.index === undefined ? {} : { index: moved.index }) };
 }
 
+/** The pen after its page was changed in some way that leaves every note where it is. */
+export function changed(pen: Pen, how: (sheet: Sheet, at: Place) => Sheet | null): Pen | null {
+  const sheet = how(pen.sheet, pen.at);
+  return sheet && onPage(pen, sheet);
+}
+
 /** Up or down by half a step, with a sharp or a flat. */
 export function alterBy(pen: Pen, by: 1 | -1): Pen | null {
   const sheet = alter(pen.sheet, pen.at, by, pen.index);

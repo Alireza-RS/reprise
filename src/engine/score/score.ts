@@ -24,16 +24,10 @@ import {
 } from '../music/notes';
 import { type Key, type Mode } from '../music/scales';
 import { parseChord, type Chord } from '../music/chords';
+import { isLoudSign, type LoudSign } from './loudness';
+import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE } from './ticks';
 
-/**
- * Time is counted in whole-number ticks so that triplets and dotted notes add
- * up exactly, down to a sixty-fourth note with two dots. 20160 ticks make a
- * quarter note.
- */
-export const TICKS_PER_QUARTER = 20160;
-export const TICKS_PER_WHOLE = TICKS_PER_QUARTER * 4;
-/** Lengths that differ by less than this are the same: eleven notes in a beat have no whole number of ticks. */
-export const HAIR = TICKS_PER_WHOLE / 1024;
+export { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE };
 
 export interface ScoreNote {
   /** Position in `Score.notes` (all voices, ordered by voice then time). */
@@ -108,8 +102,12 @@ export interface ScoreVoice {
   clef: Clef;
   /** Semitones the clef shifts the sound: -12 for the guitar's treble-8 clef. */
   octaveShift: number;
+  /** Staves with the same number here are one instrument's: the two of a piano. */
+  brace?: number;
   notes: ScoreNote[];
   rests: ScoreRest[];
+  /** The signs in it that say how loud. */
+  loud: LoudSign[];
 }
 
 /** One sounding of a note in playing order, with repeats unrolled. */
@@ -192,6 +190,7 @@ interface AbcElement {
   lyric?: { syllable: string; divider: string }[];
   startChar?: number;
   endChar?: number;
+  decoration?: string[];
   startTriplet?: number;
   tripletMultiplier?: number;
   tripletR?: number;
@@ -204,6 +203,7 @@ interface AbcElement {
   value?: { num: string | number; den?: string | number }[];
 }
 interface AbcStaff {
+  brace?: 'start' | 'continue' | 'end';
   clef?: { type: string };
   key?: {
     accidentals?: { acc: string; note: string }[];
@@ -232,8 +232,10 @@ interface VoiceState {
   openTies: Map<number, ScoreNote>;
   tupletLeft: number;
   tupletMultiplier: number;
+  brace: number | undefined;
   notes: ScoreNote[];
   rests: ScoreRest[];
+  loud: LoudSign[];
   /** Notes and rests carry the ordinal of their bar until numbering is known. */
   barOrdinals: Map<ScoreNote | ScoreRest | ScoreChordSymbol, number>;
 }
@@ -257,6 +259,17 @@ function heldOver(state: VoiceState, letter: Letter, octave: number): ScoreNote 
 
 function toTicks(wholeNotes: number): number {
   return Math.round(wholeNotes * TICKS_PER_WHOLE);
+}
+
+/** For each staff the number of the brace that holds it together with others, where one does. */
+export function bracesOf(
+  staves: readonly { brace?: 'start' | 'continue' | 'end' }[],
+): (number | undefined)[] {
+  let count = 0;
+  return staves.map(({ brace }) => {
+    if (brace === 'start') count += 1;
+    return brace && count;
+  });
 }
 
 function parseClef(type: string | undefined): { clef: Clef; octaveShift: number; known: boolean } {
@@ -394,6 +407,7 @@ export function parseScore(abc: string): Score {
 
   for (const line of tune.lines ?? []) {
     if (!line.staff) continue;
+    const braces = bracesOf(line.staff);
     line.staff.forEach((staff, staffIndex) => {
       staff.voices.forEach((elements, voiceIndex) => {
         const id = `${staffIndex}/${voiceIndex}`;
@@ -414,8 +428,10 @@ export function parseScore(abc: string): Score {
             openTies: new Map(),
             tupletLeft: 0,
             tupletMultiplier: 1,
+            brace: braces[staffIndex],
             notes: [],
             rests: [],
+            loud: [],
             barOrdinals: new Map(),
           };
           states.set(id, state);
@@ -483,6 +499,9 @@ export function parseScore(abc: string): Score {
                 state.tupletLeft -= 1;
               }
               const durTicks = toTicks(duration);
+              for (const name of el.decoration ?? [])
+                if (isLoudSign(name))
+                  state.loud.push({ at: state.tick, until: state.tick + durTicks, name });
 
               if (isMelody && el.chord) {
                 for (const c of el.chord) {
@@ -636,8 +655,10 @@ export function parseScore(abc: string): Score {
       staff: state.staff,
       clef: state.clef,
       octaveShift: state.octaveShift,
+      ...(state.brace === undefined ? {} : { brace: state.brace }),
       notes: state.notes,
       rests: state.rests,
+      loud: state.loud,
     };
   });
   for (const symbol of chordSymbols) symbol.bar = numberOf(chordOrdinals.get(symbol) ?? 0);

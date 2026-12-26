@@ -496,6 +496,11 @@ export function setWord(sheet: Sheet, at: Place, word: string, joined = false): 
   });
 }
 
+/** The signs that say how to play a note, in ABC writing: "!p!", "." and the like. */
+export function setSigns(sheet: Sheet, at: Place, signs: string): Sheet {
+  return change(sheet, at, (e) => ({ ...without(e, 'signs'), ...(signs ? { signs } : {}) }));
+}
+
 // ---- bar lines -----------------------------------------------------------------------------
 
 /** Whether a bar line stands right behind an event. */

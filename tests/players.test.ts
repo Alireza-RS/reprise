@@ -102,7 +102,10 @@ describe('the notes under somebody’s hands', () => {
     const hands = makeHands((midi, velocity) => {
       if (midi > 100) return null;
       log.push(`on ${midi} ${velocity}`);
-      return () => log.push(`off ${midi}`);
+      return {
+        letGo: () => log.push(`off ${midi}`),
+        louder: (times) => log.push(`${midi} x${times.toFixed(1)}`),
+      };
     });
     return { log, hands };
   };
@@ -144,6 +147,17 @@ describe('the notes under somebody’s hands', () => {
     expect(hands.keys()).toEqual([]);
     hands.lift(60);
     expect(log).toEqual(['on 60 80', 'on 62 80', 'off 60', 'off 62']);
+  });
+
+  it('a finger that slides changes the note it holds, and no other', () => {
+    const { log, hands } = played();
+    hands.press(60);
+    hands.slide(60, 1 / 3);
+    hands.slide(60, -9);
+    hands.slide(62, 1);
+    hands.lift(60);
+    hands.slide(60, 1);
+    expect(log).toEqual(['on 60 80', '60 x2.0', '60 x0.1', 'off 60']);
   });
 
   it('a harder stroke is louder, within bounds', () => {

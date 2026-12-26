@@ -31,6 +31,8 @@ export interface KeyboardProps {
   sounding?: readonly number[];
   /** Says which keys lie beyond what can be played here: they are shown faint. */
   beyond?: (midi: number) => boolean;
+  /** A finger slides on a key that it holds: by how much of the keys' length it has gone up from where it came down. */
+  onSlide?: (midi: number, up: number) => void;
 }
 
 const WHITE_ROW = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'"];
@@ -64,8 +66,8 @@ export function Keyboard(props: KeyboardProps) {
     if (sound) playNote(midi, { dur: 0.5 });
     if (!props.forShow) notes.emit({ midi, t, source, velocity: 80 });
   };
-  // The keys a finger or the mouse holds down: only these are let go by it.
-  const fingers = useRef(new Set<number>());
+  // The keys a finger or the mouse holds down, and where it came down: only these are let go by it.
+  const fingers = useRef(new Map<number, number>());
   const lift = (midi: number, source: 'screen' | 'keys', t: number) => {
     if (!props.forShow) lifts.emit({ midi, t, source });
   };
@@ -125,8 +127,16 @@ export function Keyboard(props: KeyboardProps) {
     onPointerDown: (event: PointerEvent) => {
       event.preventDefault();
       setDown(midi);
-      fingers.current.add(midi);
+      fingers.current.set(midi, event.clientY);
+      // Where sliding does something, the note stays with the finger beyond the edge of its key.
+      if (props.onSlide) (event.currentTarget as Element).setPointerCapture(event.pointerId);
       press(midi, 'screen', momentOf(event));
+    },
+    onPointerMove: (event: PointerEvent) => {
+      const from = fingers.current.get(midi);
+      if (from === undefined || !props.onSlide) return;
+      const { height } = (event.currentTarget as Element).parentElement!.getBoundingClientRect();
+      props.onSlide(midi, (from - event.clientY) / height);
     },
     onPointerUp: (event: PointerEvent) => letGo(midi, event),
     onPointerLeave: (event: PointerEvent) => letGo(midi, event),

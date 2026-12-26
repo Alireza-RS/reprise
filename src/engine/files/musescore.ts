@@ -20,6 +20,7 @@ import {
 } from '../score/sheet';
 import { spellOne } from '../score/spell';
 import { FileTrouble, type FileSong, type Placed } from './filesong';
+import { growsBy, lettersIn, type Loudness } from './loud';
 import {
   barAt,
   beat,
@@ -87,6 +88,8 @@ interface Going {
   bracket: number;
   /** Lines above or below the staff under which everything sounds one or two octaves away. */
   octaves: { from: Place; to?: Place; by: number; id: string }[];
+  /** Wedges that have no end yet, by the names that an old file gives them. */
+  wedges: Map<string, Loudness['wedges'][number]>;
   /** Small notes that wait for the note they lead to, voice by voice. */
   small: Map<number, SpelledNote[]>;
 }
@@ -155,6 +158,7 @@ export function readMuseScore(root: Xml): FileSong {
       stretch: { n: 1, of: 1 },
       bracket: 0,
       octaves: [],
+      wedges: new Map(),
       small: new Map(),
     };
     measures.forEach((measure, b) => {
@@ -480,13 +484,30 @@ function readLine(elements: readonly Xml[], where: Where): void {
       case 'Spanner':
         if (el.attrs.type === 'Trill' && child(el, 'next')) {
           if (/^(trill)?$/.test(textAt(el, 'Trill', 'subtype'))) above += '!trill!';
-        } else if (el.attrs.type === 'Ottava' && child(el, 'next')) {
+        } else if (/^(Ottava|HairPin)$/.test(el.attrs.type ?? '') && child(el, 'next')) {
           const far = child(child(el, 'next'), 'location');
           const bars = numberAt(far, 'measures') ?? 0;
           const ticks = lengthIn(child(far, 'fractions')) ?? 0;
-          octaves(child(el, 'Ottava'), '', [b, at], [b + bars, at + ticks], going);
+          const end: Place = [b + bars, at + ticks];
+          if (el.attrs.type === 'Ottava') octaves(child(el, 'Ottava'), '', [b, at], end, going);
+          else hairpin(child(el, 'HairPin'), '', [b, at], end, staff, going);
         } else if (isBracket(el) && isFirst) bracket(el, b, going, frame);
         break;
+      case 'Dynamic': {
+        const names = lettersIn(textAt(el, 'subtype'));
+        if (names.length) part.loud.letters.push({ staff: staff.number, spot: [b, at], names });
+        break;
+      }
+      case 'HairPin':
+        hairpin(el, el.attrs.id ?? '', [b, at], undefined, staff, going);
+        break;
+      case 'StaffText':
+      case 'SystemText':
+      case 'Expression': {
+        const grows = growsBy(wordsIn(child(el, 'text')));
+        if (grows !== null) part.loud.wedges.push({ staff: staff.number, grows, from: [b, at] });
+        break;
+      }
       case 'Volta':
         if (isFirst) bracket(el, b, going, frame);
         break;
@@ -494,7 +515,9 @@ function readLine(elements: readonly Xml[], where: Where): void {
         octaves(el, el.attrs.id ?? '', [b, at], undefined, going);
         break;
       case 'endSpanner': {
-        const line = going.octaves.find((o) => o.id === el.attrs.id && !o.to);
+        const line =
+          going.octaves.find((o) => o.id === el.attrs.id && !o.to) ??
+          going.wedges.get(el.attrs.id ?? '');
         if (line) line.to = [b, at];
         break;
       }
@@ -528,6 +551,21 @@ function octaves(
 ): void {
   const by = OCTAVES[textAt(el, 'subtype')];
   if (by) going.octaves.push({ from, by, id, ...(to ? { to } : {}) });
+}
+
+/** A wedge, or a line of dashes behind "cresc.": the odd kinds get softer. */
+function hairpin(
+  el: Xml | undefined,
+  id: string,
+  from: Place,
+  to: Place | undefined,
+  { part, number }: Staff,
+  going: Going,
+): void {
+  const grows = Number(textAt(el, 'subtype') || 0) % 2 === 0;
+  const wedge = { staff: number, grows, from, ...(to ? { to } : {}) };
+  part.loud.wedges.push(wedge);
+  if (id) going.wedges.set(id, wedge);
 }
 
 /** The file has the notes as the page has them. Under a line with "8va" they sound an octave higher. */

@@ -15,11 +15,21 @@ import { lifts, notes, pedal } from '../../input/hub';
 import { midiInputs, midiState, startMidi } from '../../midi/midi';
 import { Keyboard } from '../../ui/Keyboard';
 import { PageTop } from '../../ui/PageTop';
+import { RangeInput } from '../../ui/RangeInput';
 import { FAMILIES, PIANO_KEYS, PLAYABLE, type Playable, wordFor } from './families';
-import { gainOf, makeHands } from './hands';
+import { gainOf, growing, makeHands, type Growth } from './hands';
 
 /** The instrument under the keys, for as long as the app is open. */
 const chosen = signal<Playable>('piano');
+/** What a held key does by itself where it can, and within how many seconds. */
+const growth = signal<Growth>('stays');
+const within = signal(8);
+
+const GROWTHS: readonly [Growth, string][] = [
+  ['stays', 'Stays as it is'],
+  ['grows', 'Grows louder'],
+  ['swells', 'Grows and fades'],
+];
 
 /** Between which keys it was recorded, and between which it sounds at all. */
 const rangeFor = (name: Playable) => (name === 'piano' ? PIANO_KEYS : rangeOf(name));
@@ -103,7 +113,12 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
           const [bottom, top] = reachOf(plays);
           // Beyond what it sounds on there is nothing to play.
           if (midi < bottom || midi > top) return null;
-          const begun = holdHz(hz, plays, { gain });
+          const { begins, swell } = growing(growth.peek(), within.peek());
+          const begun = holdHz(
+            hz,
+            plays,
+            isHeld(plays) ? { gain: gain * begins, swell } : { gain },
+          );
           if (begun) return begun;
           // Its recordings are not there yet: the piano plays until they are.
         }
@@ -156,6 +171,7 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
     };
   }, [name, tries]);
 
+  const canGrow = name !== 'piano' && isHeld(name);
   const [bottom, top] = rangeFor(name);
   const [reachLow, reachHigh] = reachFor(name);
 
@@ -199,9 +215,9 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
               those keys are faint below.
             </>
           )}{' '}
-          {name === 'piano' || !isHeld(name)
-            ? 'A note fades by itself, as a struck or plucked string does.'
-            : 'A note lasts for as long as its key is down.'}
+          {canGrow
+            ? 'A note lasts for as long as its key is down.'
+            : 'A note fades by itself, as a struck or plucked string does.'}
         </p>
         {fetched === 'coming' && (
           <p>
@@ -267,7 +283,9 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
           hints={prefs.value.keyLetters}
           sounding={held}
           beyond={(midi) => midi < reachLow || midi > reachHigh}
+          onSlide={canGrow ? hands.slide : undefined}
         />
+        {canGrow && <HeldKey />}
       </section>
 
       <section class="card" data-testid="instruments-cable">
@@ -310,5 +328,48 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
         </p>
       </section>
     </main>
+  );
+}
+
+/** What a key does for as long as it is held, on an instrument whose player can make a note grow. */
+function HeldKey() {
+  const seconds = within.value;
+  return (
+    <div class="held-key" data-testid="held-key">
+      <div class="family">
+        <span class="family-name">A held key</span>
+        <span class="row">
+          {GROWTHS.map(([one, name]) => (
+            <button
+              type="button"
+              key={one}
+              class={`chip${one === growth.value ? ' on' : ''}`}
+              aria-pressed={one === growth.value}
+              onClick={() => (growth.value = one)}
+              data-testid={`held-${one}`}
+            >
+              {name}
+            </button>
+          ))}
+        </span>
+      </div>
+      {growth.value !== 'stays' && (
+        <label class="held-within">
+          <span>within {seconds === 1 ? 'one second' : `${seconds} seconds`}</span>
+          <RangeInput
+            min={1}
+            max={30}
+            step={1}
+            value={seconds}
+            onInput={(event) => (within.value = Number((event.target as HTMLInputElement).value))}
+            data-testid="held-within"
+          />
+        </label>
+      )}
+      <p class="small">
+        On the keys above you can do it by hand: slide your finger up while it holds a key, and the
+        note gets louder. Slide it down, and it gets softer.
+      </p>
+    </div>
   );
 }

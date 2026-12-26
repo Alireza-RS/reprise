@@ -51,6 +51,7 @@ export const CHAPTERS: readonly Chapter[] = [
   chapter('reading', 'Finding and reading notes', 'Why keys and lines are laid out as they are.', [
     'keyboard',
     'staff',
+    'loudness',
   ]),
   chapter('time', 'Time', 'Beat, bar and rhythm, and how the app hears yours.', [
     'beat',

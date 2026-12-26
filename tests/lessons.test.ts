@@ -18,6 +18,7 @@ import {
   ownChords,
   readNumeral,
 } from '../src/engine/music/degrees';
+import { LETTERS_OF_LOUDNESS } from '../src/engine/score/loudness';
 import { SCALE_STEPS, scalePitchClasses, type Key } from '../src/engine/music/scales';
 import { noteAtStaffStep, parseNoteName, staffStep } from '../src/engine/music/notes';
 import { shuffled } from '../src/engine/random';
@@ -80,9 +81,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are thirty-five, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(35);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(35);
+  it('there are thirty-six, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(36);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(36);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {
@@ -387,6 +388,15 @@ describe('the numbers the lessons quote', () => {
     expect(cs(36).indexOf(60) + 1).toBe(3);
     says('keyboard', 'the fourth C from the left', 'the third C from the left');
     expect(answerTo('keyboard', 'How many semitones is it from F')).toBe(String(71 - 65));
+  });
+
+  it('loud and soft: what the steps of the app come to, and ten decibels for twice as loud', () => {
+    const { pp, p, f, ff } = LETTERS_OF_LOUDNESS;
+    const power = (decibels: number) => 10 ** (decibels / 10);
+    expect(Math.round(power(ff - pp))).toBe(32);
+    expect(answerTo('loudness', 'If each step doubles')).toBe(`${Math.round(power(f - p))} times`);
+    expect(2 ** ((ff - pp) / 10)).toBeCloseTo(2.83, 2);
+    says('loudness', 'ff sounds not quite three times as loud as pp');
   });
 
   it('beats, bars and note lengths', () => {

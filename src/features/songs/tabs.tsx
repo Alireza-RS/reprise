@@ -19,9 +19,11 @@ import {
   toggleRepeat,
   type Place,
 } from '../../engine/score/edit';
+import type { LoudLetter } from '../../engine/score/loudness';
 import {
   alterBy,
   barLine,
+  changed,
   erase,
   goBy,
   isMidGroup,
@@ -38,6 +40,7 @@ import {
   type Pen,
 } from '../../engine/score/pen';
 import { inForce, nameAtFifth, plainMode, signatureOf, type Sheet } from '../../engine/score/sheet';
+import { letterAt, putLetter, putWedge, stretched, wedgeAt } from '../../engine/score/signs';
 import { Keyboard } from '../../ui/Keyboard';
 import { Icon } from './icons';
 import {
@@ -48,6 +51,7 @@ import {
   ShapePicture,
   TiePicture,
   TripletPicture,
+  WedgePicture,
 } from './shapes';
 
 /** What the tabs work with. */
@@ -312,7 +316,85 @@ export function SignsTab(props: Hand & { adds: boolean; onAdds: (on: boolean) =>
       >
         ↓
       </SignButton>
+      <LoudAndSoft {...props} />
     </div>
+  );
+}
+
+/** The letters that songs use, and what they are short for. */
+const LETTERS: readonly [LoudLetter, string][] = [
+  ['pp', 'very soft'],
+  ['p', 'soft'],
+  ['mp', 'half soft'],
+  ['mf', 'half loud'],
+  ['f', 'loud'],
+  ['ff', 'very loud'],
+];
+
+function LoudAndSoft({ pen, act }: Hand) {
+  const letter = letterAt(pen.sheet, pen.at);
+  const wedge = wedgeAt(pen.sheet, pen.at);
+  const stretch = (by: 1 | -1) =>
+    act(
+      (p) => wedge && changed(p, (sheet) => stretched(sheet, wedge, by)),
+      by > 0 ? 'There is no note behind it.' : 'It cannot be shorter than one note.',
+    );
+  return (
+    <>
+      <p class="signs-head small muted">
+        Loud and soft. A letter holds until the next one, a wedge gets louder or softer on the way.
+      </p>
+      {LETTERS.map(([one, means]) => (
+        <SignButton
+          key={one}
+          testId={`sign-${one}`}
+          label={means}
+          does={`${means} from this note on`}
+          on={letter === one}
+          onClick={() => act((p) => changed(p, (sheet, at) => putLetter(sheet, at, one)))}
+        >
+          <i class="sign-letter">{one}</i>
+        </SignButton>
+      ))}
+      <SignButton
+        testId="sign-louder"
+        label="Louder"
+        does="grows from this note on"
+        on={wedge?.grows === true}
+        onClick={() => act((p) => changed(p, (sheet, at) => putWedge(sheet, at, true)))}
+      >
+        <WedgePicture grows />
+      </SignButton>
+      <SignButton
+        testId="sign-softer"
+        label="Softer"
+        does="fades from this note on"
+        on={wedge?.grows === false}
+        onClick={() => act((p) => changed(p, (sheet, at) => putWedge(sheet, at, false)))}
+      >
+        <WedgePicture />
+      </SignButton>
+      {wedge && (
+        <>
+          <SignButton
+            testId="sign-longer"
+            label="Longer"
+            does="the wedge reaches over one note more"
+            onClick={() => stretch(1)}
+          >
+            +
+          </SignButton>
+          <SignButton
+            testId="sign-shorter"
+            label="Shorter"
+            does="the wedge reaches over one note less"
+            onClick={() => stretch(-1)}
+          >
+            −
+          </SignButton>
+        </>
+      )}
+    </>
   );
 }
 

@@ -369,6 +369,20 @@ input[type='text'].pen-word {
   gap: 0.4rem;
   width: 100%;
 }
+.signs-head {
+  grid-column: 1 / -1;
+  margin-top: 0.4rem;
+}
+.sign-letter {
+  font-family: var(--font-title);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.chip .sign-letter {
+  font-size: 1.35em;
+  line-height: 1;
+}
 button.sign-button {
   min-height: 3.6rem;
   padding: 0.3rem 0.4rem;

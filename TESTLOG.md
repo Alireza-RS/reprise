@@ -3450,3 +3450,26 @@ eighth of a second apart. In the search preview the words did not light up. A le
 removed their own copy of the example verse would have lost the example as well.
 
 Not proven here: a real phone, Firefox and Safari, and a sound file from outside as a beat.
+
+## Loud and soft, and notes that grow (26 December 2026)
+
+Version 1.15.0. The letters and wedges of a page are read from MusicXML and MuseScore files, worked
+out from the strokes of MIDI files, drawn, played, and changed by hand. A held key on the page
+"Instruments" grows by itself or under a finger. One more lesson explains it.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,842 passed in 105 files |
+| Browser tests of drawing, the editor, songs, the player, the piano, settings, instruments and lessons, with letters as GitHub's machine draws them | 143 passed |
+| Inside Obsidian 1.15.1: the plugin, songs, instruments, settings | 25 passed, one of them after its list of links was brought in step |
+| Every piece of the two libraries, from its file to what is handed to the sound card | 4,022 read, none fails; 2,222 of them have signs |
+| The loudest 20 seconds of four large pieces, with the signs against without | 0.5 dB softer to 2.5 dB louder; what holds a piece down at its loudest came down by 1.7 dB at most |
+| Pictures of the signs, of the editor, of the page "Instruments" and of the lesson, on a phone 320 pixels wide with the largest letters and on a wide screen | nothing broken or cut off |
+
+Found on the way, and mended: 240 songs had signs at rests that are not printed, and there the
+drawing library drops them. A wedge under a single note was drawn without any width. A long note
+pulsed every two seconds with the stretch that carries it on.
+
+Not proven here: nobody has heard any of it yet. In pieces that were played by hand the letters
+are a reckoning, not what an editor would write.

@@ -154,6 +154,17 @@ export function TiePicture() {
   );
 }
 
+/** The wedge that stands under notes that grow, or that fade. */
+export function WedgePicture({ grows = false }: { grows?: boolean }) {
+  return (
+    <Picture wide>
+      <g transform={grows ? undefined : 'translate(36 0) scale(-1 1)'}>
+        <path d="M4 18.3 32 11.6v1.6L10 18.8l22 5.6V26L4 19.3z" />
+      </g>
+    </Picture>
+  );
+}
+
 /** Three heads on one stem: keys that sound together. */
 export function ChordPicture() {
   return (

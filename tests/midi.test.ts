@@ -112,8 +112,8 @@ describe('the bytes of a MIDI file', () => {
     expect(only!.name).toBe('Song');
     expect(only!.programs).toEqual(new Map([[0, 40]]));
     expect(only!.notes).toEqual([
-      { channel: 0, midi: 60, start: 0, end: 480 },
-      { channel: 0, midi: 60, start: 480, end: 1000 },
+      { channel: 0, midi: 60, start: 0, end: 480, force: 64 },
+      { channel: 0, midi: 60, start: 480, end: 1000, force: 64 },
     ]);
     expect(only!.words).toEqual([{ at: 480, text: 'là' }]);
   });

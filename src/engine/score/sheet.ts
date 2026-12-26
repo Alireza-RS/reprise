@@ -9,6 +9,7 @@
 
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import type { DrumHit } from '../drums/kit';
+import { loudIn, type LoudSign } from './loudness';
 import { HAIR, TICKS_PER_WHOLE } from './score';
 
 /** The shape of a note as printed: 1 is a whole note, 2 a half, 4 a quarter, and so on. 0.5 is two whole notes. */
@@ -309,6 +310,24 @@ export function sounding(sheet: Sheet): Sounding[] {
     barStart += barLength(bar);
   });
   return out.sort((a, b) => a.voice - b.voice || a.start - b.start || a.midi - b.midi);
+}
+
+/** What each voice says of how loud it is to be, bar after bar as written: in ticks from the beginning. */
+export function loudnessOf(sheet: Sheet): LoudSign[][] {
+  const out: LoudSign[][] = sheet.voices.map(() => []);
+  let barStart = 0;
+  for (const bar of sheet.bars) {
+    bar.voices.forEach((events, voice) => {
+      let at = barStart;
+      for (const event of events) {
+        const until = at + eventTicks(event);
+        for (const name of loudIn(event.signs)) out[voice]?.push({ at, until, name });
+        at = until;
+      }
+    });
+    barStart += barLength(bar);
+  }
+  return out;
 }
 
 /** How many semitones a note sounds away from where its clef writes it. */

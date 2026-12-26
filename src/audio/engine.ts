@@ -6,8 +6,9 @@
 import { hzToMidi, midiToHz } from '../engine/music/pitch';
 import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
 import type { Instrument } from '../engine/score/players';
+import type { Swell } from '../engine/score/playing';
 import { vowelLevels } from '../engine/voice/vowels';
-import { holdInstrument, soundInstrument } from './instruments';
+import { holdInstrument, soundInstrument, type HeldNote } from './instruments';
 import { holdPiano, strikePiano } from './piano';
 
 let context: AudioContext | null = null;
@@ -232,6 +233,8 @@ export interface PlayOptions {
   target?: AudioNode;
   /** The recorded instrument that plays it (see instruments.ts). Until its recordings are there, the voice above does. */
   as?: Instrument;
+  /** How it grows and fades while it sounds. Only an instrument that holds its tone can do that. */
+  swell?: Swell;
 }
 
 /** Plays one tone at a frequency. Returns the time it ends. */
@@ -243,7 +246,9 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   const voice = options.voice ?? chosen.voice;
   if (options.as && !options.glideTo) {
     const target = options.target ?? output();
-    const until = soundInstrument(ctx, options.as, hz, { when, dur, gain: peak, target });
+    const { swell } = options;
+    const how = { when, dur, gain: peak, target, ...(swell ? { swell } : {}) };
+    const until = soundInstrument(ctx, options.as, hz, how);
     if (until !== null) {
       noteOwnSound(hz, when, until, options.target);
       return when + dur;
@@ -314,18 +319,23 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
 
 /**
  * Begins a note on the recorded piano or another recorded instrument, for as
- * long as somebody holds a key down. Gives back the way to let it go, or
- * nothing where its recordings are not there (yet), or do not reach so far.
+ * long as somebody holds a key down. Gives back nothing where its recordings
+ * are not there (yet), or do not reach so far.
  */
 export function holdHz(
   hz: number,
   as: Instrument | 'piano',
-  options: { gain?: number; target?: AudioNode } = {},
-): (() => void) | null {
+  options: Pick<PlayOptions, 'gain' | 'swell' | 'target'> = {},
+): { letGo: () => void; louder: (times: number) => void } | null {
   const ctx = audio();
   const how = { gain: options.gain ?? 0.28, target: options.target ?? output() };
-  const letGo = as === 'piano' ? holdPiano(ctx, hz, how) : holdInstrument(ctx, as, hz, how);
-  if (!letGo) return null;
+  const begin = (): HeldNote | null => {
+    if (as !== 'piano') return holdInstrument(ctx, as, hz, { ...how, swell: options.swell });
+    const damp = holdPiano(ctx, hz, how);
+    return damp && { letGo: damp, louder: () => undefined };
+  };
+  const held = begin();
+  if (!held) return null;
   // Nobody knows yet when it ends: it is the app's own until it is let go.
   const sound = {
     pc: ((Math.round(hzToMidi(hz)) % 12) + 12) % 12,
@@ -334,8 +344,11 @@ export function holdHz(
     into: options.target,
   };
   ownSounds.push(sound);
-  return () => {
-    if (sound.until === Infinity) sound.until = letGo();
+  return {
+    letGo() {
+      if (sound.until === Infinity) sound.until = held.letGo();
+    },
+    louder: (times) => held.louder(times),
   };
 }
 

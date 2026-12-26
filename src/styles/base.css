@@ -1203,6 +1203,24 @@ td {
 .keys-top {
   margin-bottom: 0.8rem;
 }
+/* What a held key does by itself: a choice like that of the instruments, and a slider beside its words. */
+.held-key {
+  margin-top: 1.1rem;
+}
+.held-within {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+  margin-bottom: 0.7rem;
+}
+.held-within span {
+  flex: 0 1 9.5rem;
+}
+.held-within input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
 /* A key that sounds now, whoever plays it. */
 .keys .sounds {
   background: color-mix(in srgb, var(--accent) 60%, var(--key-white));

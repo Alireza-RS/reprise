@@ -9,7 +9,7 @@ import abcjs from 'abcjs';
 import { drumsIn, drumsLine } from '../drums/kit';
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import type { Place } from './edit';
-import { beatTicksFor, HAIR, ScoreError, TICKS_PER_WHOLE } from './score';
+import { beatTicksFor, bracesOf, HAIR, ScoreError, TICKS_PER_WHOLE } from './score';
 import {
   barLength,
   eventTicks,
@@ -685,11 +685,11 @@ function readMeter(el: AbcElement): Meter | null {
 
 /** What the voices of each staff are called, and which staves a brace holds together: they have one name. */
 function readStaves(staves: readonly AbcStaff[]): { names: string[]; brace?: number }[] {
-  let braces = 0;
-  const all = staves.map(({ brace, title = [] }) => {
-    if (brace === 'start') braces += 1;
+  const braces = bracesOf(staves);
+  const all = staves.map(({ title = [] }, s) => {
     const names = title.map((name) => name.trim());
-    return brace ? { names, brace: braces } : { names };
+    const brace = braces[s];
+    return brace === undefined ? { names } : { names, brace };
   });
   return all.map((one) => {
     if (one.brace === undefined) return one;

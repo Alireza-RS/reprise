@@ -4,6 +4,7 @@
 // but this.
 
 import type { Place } from '../score/edit';
+import { levelBy, timesOf, type Level } from '../score/loudness';
 
 /** Where something stands on the page: by its place in the text of a song, or on a sheet. */
 export type Mark = number | Place;
@@ -16,6 +17,8 @@ export interface Spot {
   /** A key of the piano. For drums, which of the drums that play it is, counted from the lowest. */
   high: number;
   mark?: Mark;
+  /** How loud it is, where the page says so: at its beginning, at each corner, and at its end. */
+  loud?: readonly Level[];
 }
 
 /** A syllable, for as long as it is sung or said. */
@@ -167,9 +170,13 @@ const NARROWEST = 9;
 const FLATTEST = 14;
 const THICKEST = 34;
 
+/** A note of double the loudness is drawn this much thicker: a wedge on the page is a wedge here. */
+const thickness = (level: number) => Math.sqrt(timesOf(level));
+
 /**
- * Some notes as shapes to be drawn: a block for each, as long as it sounds, and
- * the higher the higher up. A hair is left between two that follow each other.
+ * Some notes as shapes to be drawn: a block for each, as long as it sounds, the
+ * higher the higher up, and the thicker the louder. A hair is left between two
+ * that follow each other.
  */
 export function blocksOf(
   spots: readonly Spot[],
@@ -180,15 +187,34 @@ export function blocksOf(
   const rows = high - low + 1;
   const thick = Math.min(THICKEST, Math.max(FLATTEST, HIGH / rows));
   let path = '';
-  for (const { at, dur, high: key } of spots) {
+  for (const { at, dur, high: key, loud } of spots) {
     const x = (at - from) * each;
     const end = (at + dur - from) * each;
     if (end <= 0 || x >= WIDE) continue;
     const [left, right] = [Math.max(0, x), Math.min(WIDE, Math.max(x + NARROWEST, end - 2))];
     const y = rows === 1 ? (HIGH - thick) / 2 : (HIGH - thick) * (1 - (key - low) / (rows - 1));
+    if (loud) {
+      const tall = (level: number) => (thick / 2) * thickness(level);
+      const end = { x: right, tall: tall(levelBy(loud, from + right / each)) };
+      const corners = loud
+        .map(({ at: time, level }) => ({ x: (time - from) * each, tall: tall(level) }))
+        .filter(({ x: place }) => place > left && place < right);
+      const start = { x: left, tall: tall(levelBy(loud, from + left / each)) };
+      path += about(y + thick / 2, [start, ...corners, end]);
+      continue;
+    }
     path += `M${left.toFixed(1)} ${y.toFixed(1)}h${(right - left).toFixed(1)}v${thick.toFixed(1)}H${left.toFixed(1)}z`;
   }
   return path;
+}
+
+/** A shape about a line, so tall above and below it at each place along the way. */
+function about(line: number, places: readonly { x: number; tall: number }[]): string {
+  const edge =
+    (way: 1 | -1) =>
+    ({ x, tall }: { x: number; tall: number }) =>
+      `${x.toFixed(1)} ${Math.min(HIGH, Math.max(0, line + way * tall)).toFixed(1)}`;
+  return `M${[...places.map(edge(-1)), ...places.toReversed().map(edge(1))].join('L')}z`;
 }
 
 /** How loud a recording is along a stretch, as a shape about its middle line. */
@@ -199,12 +225,12 @@ export function hillsOf(
   const first = Math.max(0, Math.floor(from / every));
   const last = Math.min(loud.length - 1, Math.ceil(to / every));
   if (last <= first) return '';
-  const x = (step: number) => (((step * every - from) / (to - from)) * WIDE).toFixed(1);
   const steps = Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  const tall = (step: number) => Math.max(1, (loud[step]! * HIGH) / 2);
-  const above = steps.map((step) => `${x(step)} ${(HIGH / 2 - tall(step)).toFixed(1)}`);
-  const below = steps
-    .toReversed()
-    .map((step) => `${x(step)} ${(HIGH / 2 + tall(step)).toFixed(1)}`);
-  return `M${[...above, ...below].join('L')}z`;
+  return about(
+    HIGH / 2,
+    steps.map((step) => ({
+      x: ((step * every - from) / (to - from)) * WIDE,
+      tall: Math.max(1, (loud[step]! * HIGH) / 2),
+    })),
+  );
 }

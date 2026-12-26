@@ -6,6 +6,7 @@
 // (Friberg and Sundberg, 1999, https://doi.org/10.1121/1.426687).
 
 import { dice } from '../random';
+import { levelBy, timesOf, type Level } from './loudness';
 import type { Instrument } from './players';
 
 /** What a key is struck for: the tune, by itself or over something else, the other notes on the page, and the low notes and chords that go with a tune of chord letters. */
@@ -19,11 +20,17 @@ export interface Key {
   part: Part;
   /** Who plays it, where it is not the piano: no pedal holds such a note, and it ends where it is written to end. */
   as?: Instrument;
+  /** How loud the page wants it, in decibels above or below an ordinary stroke, from its beginning to its end. */
+  loud?: readonly Level[];
 }
+
+/** How a note that is held grows and fades: so many seconds after its beginning it is so many times as loud as there. */
+export type Swell = readonly { at: number; times: number }[];
 
 export interface Struck extends Key {
   /** How hard: 0.28 is an ordinary stroke of the app. */
   gain: number;
+  swell?: Swell;
 }
 
 const TOUCH: Readonly<Record<Part, number>> = {
@@ -132,6 +139,33 @@ export function pacing(
   return slowsOver > 0 && last > 0 ? slowing(last, Math.min(slowsOver, last)) : (at) => at;
 }
 
+/** No change is quicker than this, in seconds: a step in the middle of a tone is a crack. */
+const SMOOTH = 0.06;
+
+/** How a key grows and fades that is held from one moment to another, or nothing where it stays as it is. */
+function swellOf(
+  { at, dur, loud = [] }: Key,
+  paced: (at: number) => number,
+  start: number,
+  lasts: number,
+): Swell | undefined {
+  if (loud.length < 2) return undefined;
+  const [first] = loud;
+  const over = at + dur;
+  const corners = [
+    ...loud.slice(1).filter((one) => one.at < over),
+    { at: over, level: levelBy(loud, over) },
+  ];
+  const out: { at: number; times: number }[] = [];
+  for (const { at: moment, level } of corners) {
+    const by = Math.max((out.at(-1)?.at ?? 0) + SMOOTH, paced(moment) - start);
+    out.push({ at: Math.min(lasts, by), times: timesOf(level - first!.level) });
+    // (Behind its end nothing may follow: it is let go there.)
+    if (by >= lasts) break;
+  }
+  return out;
+}
+
 /** The keys as somebody strikes them, in the order in which they were given. */
 export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }: Way): Struck[] {
   const last = keys.reduce((most, { at }) => Math.max(most, at), 0);
@@ -171,12 +205,19 @@ export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }
         ? Math.max(-RISE.most, Math.min(RISE.most, RISE.each * (midi - middle)))
         : 0;
     const crowd = together.get(moment(key))! ** -TOGETHER;
+    const lasts = Math.max(0.12, paced(until) - start);
+    const swell = key.as && swellOf(key, paced, start, lasts);
     return {
       ...key,
       at: start,
-      dur: Math.max(0.12, paced(until) - start),
+      dur: lasts,
       gain:
-        TOUCH[part] * (part === 'alone' ? 1 : crowd) * (1 + rise) * (1 + UNEVEN.loud * either()),
+        TOUCH[part] *
+        (part === 'alone' ? 1 : crowd) *
+        (1 + rise) *
+        (1 + UNEVEN.loud * either()) *
+        timesOf(key.loud?.[0]?.level ?? 0),
+      ...(swell ? { swell } : {}),
     };
   });
 }

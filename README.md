@@ -344,10 +344,35 @@ that page. And it plays as somebody plays, not as a machine does:
 - the end slows down as a runner does who is about to stop. That both follow the same curve
   was found by [Friberg and Sundberg](https://doi.org/10.1121/1.426687).
 
-What it cannot do is play a piece as a pianist understands it. Loud and soft are not read
-from the page yet, nor is a tempo that changes on the way. Under "Settings", "What the notes
-sound like", there are plainer sounds as well, and lessons in which the tone itself is the
-subject use their own.
+What it cannot do is play a piece as a pianist understands it. A tempo that changes on the
+way is not read from the page yet. Under "Settings", "What the notes sound like", there are
+plainer sounds as well, and lessons in which the tone itself is the subject use their own.
+
+**Loud and soft.** A page says how loud it wants to be with letters and wedges: _p_ is soft,
+_f_ loud, a wedge that opens asks for growing and one that closes for fading. They are drawn
+under the notes, played, and can be put in and changed under "Change the notes", "Signs". One
+step of the ladder, from _mf_ to _f_, is 3 decibels here (`src/engine/score/loudness.ts`).
+
+- What is struck or plucked takes the loudness of its moment and then fades as it does. What
+  is bowed, blown or sung grows while it sounds. An organ that holds one note of four seconds
+  from _pp_ to _ff_ was more than twice as loud in its fourth second as in its first, at the
+  loudspeaker (`e2e/settings.spec.ts`).
+- A letter holds until the next one, for both hands of a piano alike. A part in which nothing
+  is said goes along with its neighbour. A piece that is soft from end to end is lifted as a
+  whole, so that it is not hard to hear, and keeps its differences.
+- In the bar at the bottom the blocks of a part are thick where it is loud and thin where it
+  is soft.
+- "Loud and soft as the page says" in the settings, under "Sound", switches it off.
+
+MusicXML and MuseScore files carry these signs as signs. A MIDI file has none. It only says how
+hard each note is struck, and there the letters have to be worked out
+(`src/engine/files/strengths.ts`). The program that made all of Mutopia's files, LilyPond, gives
+each letter a strength of its own, and squeezes them for some instruments into a range. Of 2,516
+parts in the packed pieces whose strokes differ, 2,399 could be read back that way. The others
+were played by hand or typed otherwise, and there the ordinary stroke of each bar counts against
+that of the whole part. 840 of the 2,560 pieces from Mutopia have such signs now, and 1,382 of
+the 1,462 songs of OpenScore. Songs that were added before version 1.15.0 have none until they
+are added again.
 
 **Nothing is added to the sound.** Between the notes and the loudspeaker stand two guards,
 and both leave alone whatever is not too loud. A hand holds a piece down where its loudest
@@ -467,6 +492,10 @@ really is was measured, so a key is in tune even where the player was not quite.
 or blown note has to last as long as the page says, which may be longer than its
 recording. Such a note has a stretch in its middle that runs round and round, and the end
 of the stretch was faded into what stands before its beginning, so that no seam is heard.
+No player is quite steady for two seconds, so a long note also pulsed: by 1 to 4 decibels as
+a rule, and by nearly 9 at the worst. What changes slowly in the stretch is evened out when
+an instrument arrives, and less than 2 are left. What sways faster is the player's hand, and
+stays (`src/audio/steady.ts`).
 A bow and a breath also take a moment to speak, a clarinet a tenth of a second. Players
 begin that much before the beat without knowing it, and so does the app.
 
@@ -505,8 +534,9 @@ its own instrument" in the settings, under "Sound", gives every part back to the
 
 **Playing one yourself.** The page "Instruments" puts any of them under your own keys: a
 keyboard at the cable, the keys on the screen, or the letters of a computer. A note lasts
-for as long as its key is down, as on the instrument, and a pedal that holds notes works.
-Keys that an instrument has no note for are faint (`src/features/instruments/`).
+for as long as its key is down, as on the instrument, and a pedal that holds notes works. On
+what is bowed or blown a held key can also grow, or grow and fade, by itself, within 1 to 30
+seconds. And a finger that slides up on a key of the screen makes its note louder. Keys that an instrument has no note for are faint (`src/features/instruments/`).
 
 **Measured.** Two notes of each instrument were played through the page and recorded
 where the sound leaves it. Nearly all were within seven hundredths of a semitone of their
@@ -521,8 +551,8 @@ seconds after the press on the machine that tests the app, with its eight instru
 to the sound card, each at least a twentieth of a second before it was due.
 
 **Not there, and not proven.** A choir and a mandolin: no recordings free of conditions
-were found. Kettledrums and plucked violins are in the same collections and are not packed
-yet, so the piano plays the one and the harp the other. Nobody has listened to all of it
+were found. Plucked violins are in the same collections and are not packed yet, so the harp
+plays them. Nobody has listened to all of it
 with ears yet: whether a held note of ten seconds sounds alive, and whether strings are
 the right stand-in for singers. Firefox and Safari have not decoded these files here.
 
@@ -1281,7 +1311,7 @@ back leads to the page it was begun from. The rules are in `src/app/router.ts`.
 
 ## The settings
 
-There are fifty-five, in groups: what a session is made of, when things come back, how
+There are fifty-six, in groups: what a session is made of, when things come back, how
 strictly time and pitch are judged, listening to records, sound, the look, the keys.
 Each says in a sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the

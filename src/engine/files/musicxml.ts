@@ -21,6 +21,7 @@ import {
 } from '../score/sheet';
 import { spellOne } from '../score/spell';
 import type { FileSong } from './filesong';
+import { growsBy, lettersIn, type Loudness, type Spot } from './loud';
 import {
   barAt,
   beat,
@@ -213,6 +214,8 @@ function readPart(
   /** Small notes that wait for the note they lead to, voice by voice. */
   const small = new Map<string, SpelledNote[]>();
   let written: { fifths: number; mode: string } | undefined;
+  /** Wedges that have begun, by the numbers that the file gives them. */
+  const growing = new Map<string, Loudness['wedges'][number]>();
 
   let own: Meter | undefined;
 
@@ -270,6 +273,38 @@ function readPart(
     };
     ratio = ratioIn(measure);
 
+    /** The signs for loud and soft that stand at a place, under a note or by themselves. */
+    const loudness = (el: Xml, spot: Spot) => {
+      const staff = numberAt(el, 'staff') ?? 1;
+      const { letters, wedges } = out.loud;
+      const say = (names: readonly string[]) => {
+        if (names.length > 0) letters.push({ staff, spot, names });
+      };
+      for (const one of [
+        ...childrenOf(el, 'direction-type'),
+        ...childrenOf(el, 'notations'),
+      ].flatMap((kind) => kind.children)) {
+        const number = one.attrs.number ?? '1';
+        if (one.name === 'dynamics') for (const letter of one.children) say(lettersIn(letter.name));
+        else if (one.name === 'words') {
+          const grows = growsBy(one.text);
+          if (grows === null) say(lettersIn(one.text));
+          else wedges.push({ staff, grows, from: spot });
+        } else if (one.name === 'wedge') {
+          const { type } = one.attrs;
+          if (type === 'stop') {
+            const wedge = growing.get(number);
+            if (wedge) wedge.to = spot;
+            growing.delete(number);
+          } else if (type === 'crescendo' || type === 'diminuendo') {
+            const wedge = { staff, grows: type === 'crescendo', from: spot };
+            wedges.push(wedge);
+            growing.set(number, wedge);
+          }
+        }
+      }
+    };
+
     /** A note, with the further ones that sound together with it. */
     const chord = (els: readonly Xml[]) => {
       const el = els[0]!;
@@ -312,6 +347,7 @@ function readPart(
         if (key !== undefined) beat(out, b, { at: Math.round(start), key, loud: strokeOf(one) });
       }
       if (ticks <= HAIR || (!isRest && !pitches.length)) return;
+      for (const one of els) loudness(one, [b, start]);
       const grace = small.get(id);
       small.delete(id);
       const signs = [...new Set(els.flatMap(signsOf))].join('');
@@ -346,9 +382,10 @@ function readPart(
         const letter = readChord(el, shiftOf(numberAt(el, 'staff') ?? 1));
         if (letter)
           frame.marks.push({ bar: b, at: Math.max(0, at + ticksOf(el, 'offset')), chord: letter });
-      } else if (el.name === 'direction' || el.name === 'sound')
+      } else if (el.name === 'direction' || el.name === 'sound') {
         direction(el, frame, b, at, isFirst);
-      else if (el.name === 'barline' && isFirst) barLine(el, bar);
+        loudness(el, [b, at]);
+      } else if (el.name === 'barline' && isFirst) barLine(el, bar);
     }
     frame.lengths[b] = Math.max(frame.lengths[b] ?? 0, Math.round(end));
   });
