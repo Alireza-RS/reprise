@@ -284,7 +284,9 @@ test('a hummed note is read as the resting note, whatever its octave', async ({ 
   );
   await page.getByTestId('listen-back').click();
   await expect(page.getByTestId('no-verdicts')).toBeVisible();
-  await expect(page.getByTestId('judged-list')).toContainText('No complete verdict yet.');
+  await expect(page.getByTestId('judged-list')).toContainText(
+    'Liked. There is no verdict at 15 seconds.',
+  );
   const docs = await storedDocs(page, 'verdict');
   expect(docs.length).toBe(1);
   expect(docs[0]!.data).toMatchObject({
