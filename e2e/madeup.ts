@@ -2,6 +2,7 @@
 
 import type { Flow } from '../src/engine/beats/flows';
 import { dice } from '../src/engine/random';
+import type { Tracks } from '../src/engine/tracks/tracks';
 
 /**
  * Eight bars of a beat: a bass drum on one and three, a snare of hiss on two
@@ -49,5 +50,28 @@ export function madeUpFlow(bars: number, more: Partial<Flow> = {}): Flow {
     syllables,
     made: Date.UTC(2026, 11, 20),
     ...more,
+  };
+}
+
+/** A song in as many separate sound files as a studio may give, as the record keeps it. The files themselves are not there. */
+export function madeUpTracks(): Tracks {
+  const names = [
+    ...['Lead Vocal', 'Backing Vocals', 'Baritone Saxophone', 'Brass Section', 'Electric Guitar'],
+    ...['Piano', 'Pitched Percussion', 'Synth Bass', 'Drum Kit', 'Percussion', 'Click'],
+  ];
+  const loud = '0a_VLEA730'.repeat(150);
+  return {
+    title: 'Night bus',
+    seconds: 120,
+    level: 0.5,
+    added: Date.UTC(2026, 11, 20),
+    bars: Array.from({ length: 40 }, (_, i) => [2 + 2.9 * i, 4]),
+    tracks: names.map((name, i) => ({
+      name,
+      file: `sound-${i}`,
+      bytes: 5.4e6,
+      seconds: 120,
+      loud,
+    })),
   };
 }

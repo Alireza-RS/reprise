@@ -37,7 +37,7 @@ export interface PiecePart {
   name: string;
   /** In order of time. */
   spots: readonly Spot[];
-  /** For a recording of which no notes are known: how loud it is, `every` so many seconds, from 0 to 1. */
+  /** For a recording of which no notes are known: how loud it is, `every` so many seconds, from 0 to 1. Its spots are then when it sounds. */
   shape?: { every: number; loud: readonly number[] };
   /** It is seen and not heard, such as words that nobody says: there is nothing to switch. */
   isUnheard?: boolean;
@@ -70,6 +70,8 @@ export interface Piece {
   words?: readonly SungSpot[];
   /** It goes round and round until somebody stops it. */
   isRound?: boolean;
+  /** Its sound is a recording: what began before a moment is heard at it, also when the piece is begun there. */
+  isRecorded?: boolean;
   /** The page it belongs to. */
   home?: string;
   /** The parts that are silent when it begins, and who is to be told when that changes. */
@@ -217,13 +219,14 @@ function about(line: number, places: readonly { x: number; tall: number }[]): st
   return `M${[...places.map(edge(-1)), ...places.toReversed().map(edge(1))].join('L')}z`;
 }
 
-/** How loud a recording is along a stretch, as a shape about its middle line. */
+/** How loud a recording is along a stretch, as a shape about its middle line. Of all that, only what lies within some seconds is drawn. */
 export function hillsOf(
   { every, loud }: { every: number; loud: readonly number[] },
   { from, to }: Pick<Stretch, 'from' | 'to'>,
+  within = { from, to },
 ): string {
-  const first = Math.max(0, Math.floor(from / every));
-  const last = Math.min(loud.length - 1, Math.ceil(to / every));
+  const first = Math.max(0, Math.floor(Math.max(from, within.from) / every));
+  const last = Math.min(loud.length - 1, Math.ceil(Math.min(to, within.to) / every));
   if (last <= first) return '';
   const steps = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   return about(

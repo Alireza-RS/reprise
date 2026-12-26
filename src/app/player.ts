@@ -126,10 +126,9 @@ export function useLights(): void {
 function begin(piece: Piece, from: number): void {
   turn += 1;
   const mine = turn;
-  // A note that began before this moment is not struck any more, and does not light up. (What goes
-  // round is a recording: whatever sounds at this moment in it is heard.)
+  // A note that began before this moment is not struck any more, and does not light up.
   const left = <T extends Spot>(spots: readonly T[]) =>
-    alight(from > 0 && !piece.isRound ? spots.filter(({ at }) => at >= from) : spots);
+    alight(from > 0 && !piece.isRecorded ? spots.filter(({ at }) => at >= from) : spots);
   for (const [i, { spots }] of piece.parts.entries()) lights[i]!.at = left(spots);
   syllableAt = left(piece.words ?? []);
   running = piece.begin(from, {

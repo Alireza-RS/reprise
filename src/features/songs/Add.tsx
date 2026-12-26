@@ -57,10 +57,12 @@ import {
 import { Bars } from './Bars';
 import { listChanged } from './fresh';
 import { ListLine } from './ListLine';
-import { useBeatFile } from './ownbeat';
+import { takeBeat } from './ownbeat';
 import { pieceOfSheet } from './player';
 import { aboutPage, Preview, type Offer } from './Preview';
 import { Unfinished } from './screens';
+import { isSound, useSoundFiles } from './soundfiles';
+import { takeTracks } from './tracks';
 
 /** How long the words stand still before the list follows them, and before its first pieces are fetched. */
 const LIST_AFTER = 180;
@@ -561,6 +563,10 @@ const Audiveris = () => (
   </a>
 );
 
+/** How a shop says that each instrument of a song is had by itself (looked at on 26 December 2026). */
+const ONE_BY_ONE =
+  'https://www.karaoke-version.com/blog/1560-isolate-and-download-each-track-separately-on-version-karaoke.html';
+
 /**
  * Songs that are still in copyright are in no free library. People share their own versions of
  * them, often for a whole band, at MuseScore.com, which no program may search. So the way there
@@ -635,6 +641,17 @@ function NewerSong({ words, onChoose }: { words: string; onChoose: () => void })
           </p>
         </li>
       </ol>
+      <p>
+        What comes from there are notes, and the app plays them. To hear a famous song close to its
+        record, with a switch for each instrument, its sound has to come in separate files. Some
+        shops for backing tracks have that, played anew by studio musicians. At Karaoke Version, for
+        one, you buy the song once, mute everything but one instrument, download, and do the same
+        for the next:{' '}
+        <a href={ONE_BY_ONE} target="_blank" rel="noreferrer">
+          how it is done there
+        </a>
+        . Then choose all of its files at once, at “A song in separate sound files” below.
+      </p>
     </section>
   );
 }
@@ -817,7 +834,8 @@ export function AddScreen({ args }: { args: string[] }) {
   const [file, setFile] = useState<{ ok: boolean; lines: string[] } | null>(null);
   const [isOver, setIsOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  const beat = useBeatFile();
+  const beat = useSoundFiles(takeBeat, { testId: 'beat' });
+  const tracks = useSoundFiles(takeTracks, { testId: 'tracks', areMany: true });
 
   const open = async (given: File | null | undefined) => {
     if (!given) return;
@@ -861,7 +879,9 @@ export function AddScreen({ args }: { args: string[] }) {
         if (!event.dataTransfer?.files.length) return;
         // (Otherwise the browser leaves the app and opens the file itself.)
         event.preventDefault();
-        void open(event.dataTransfer.files[0]);
+        const files = [...event.dataTransfer.files];
+        if (files.length > 1 && files.every(isSound)) tracks.take(files);
+        else void open(files[0]);
       }}
     >
       <PageTop title="Add a song" label="Play" tone="rust" above="songs" />
@@ -973,10 +993,23 @@ export function AddScreen({ args }: { args: string[] }) {
             onClick={beat.choose}
             data-testid="from-beat"
           >
-            <strong>{beat.isBusy ? 'Listening to it' : 'A beat'}</strong>
+            <strong>{beat.isBusy ? beat.busy : 'A beat'}</strong>
             <span class="small muted">
               An instrumental or a loop that you have as a sound file. The app finds how fast it
               goes and where its bars begin, and it goes round for as long as you like.
+            </span>
+          </button>
+          <button
+            type="button"
+            class="tile"
+            disabled={tracks.isBusy}
+            onClick={tracks.choose}
+            data-testid="from-tracks"
+          >
+            <strong>{tracks.isBusy ? tracks.busy : 'A song in separate sound files'}</strong>
+            <span class="small muted">
+              One recording for each instrument, as shops for backing tracks sell them. Choose all
+              of them at once. They play together, and each gets a switch.
             </span>
           </button>
         </div>
@@ -993,6 +1026,7 @@ export function AddScreen({ args }: { args: string[] }) {
           data-testid="song-file"
         />
         {beat.beside}
+        {tracks.beside}
         {file && (
           <div class={`note-box ${file.ok ? 'good' : 'bad'}`} data-testid="import-message">
             {file.lines.map((line) => (

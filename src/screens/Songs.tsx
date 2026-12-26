@@ -3,6 +3,7 @@ import { href } from '../app/router';
 import {
   brokenSongs,
   catalog,
+  inTracks,
   lastRemoved,
   learner,
   prefs,
@@ -14,7 +15,8 @@ import { bpmOf, isSteady, type OwnBeat } from '../engine/beats/beats';
 import { currentSong } from '../engine/session/planner';
 import type { Song } from '../engine/songs/library';
 import { allBeats } from '../features/songs/beats';
-import { useBeatFile } from '../features/songs/ownbeat';
+import { takeBeat } from '../features/songs/ownbeat';
+import { useSoundFiles } from '../features/songs/soundfiles';
 import { PageTop } from '../ui/PageTop';
 import { rem } from '../ui/rem';
 
@@ -33,6 +35,24 @@ function progress(songId: string): string {
 /** What stands under its name. */
 const aboutSong = ({ purpose, source, spoken }: Song): string =>
   purpose ?? [source, spoken ? 'words over a beat' : ''].filter(Boolean).join(', ');
+
+/** Songs that are recordings, an instrument in each file. */
+function InTracks() {
+  return (
+    <ul class="stack plain">
+      {inTracks.value.map(({ id, song }) => (
+        <li>
+          <a class="tile" href={href(`tracks/${id}`)} data-testid={`tracks-${id}`}>
+            <strong>{song.title}</strong>
+            <span class="small muted">
+              {plural(song.tracks.length, 'recording')} that play together, each with a switch
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function List({ items, sessionSong }: { items: readonly Song[]; sessionSong: string | null }) {
   return (
@@ -58,7 +78,7 @@ const saidOwn = (own: OwnBeat): string =>
 
 /** What goes round and round: the app's own pieces, and sound files that the learner has brought. */
 function Beats() {
-  const { isBusy, choose, beside } = useBeatFile();
+  const { isBusy, busy, choose, beside } = useSoundFiles(takeBeat, { testId: 'beat' });
   return (
     <section class="card" data-testid="beats-card">
       <h2>Beats</h2>
@@ -81,7 +101,7 @@ function Beats() {
       </ul>
       <div class="row left" style={{ marginTop: rem(0.8) }}>
         <button type="button" disabled={isBusy} onClick={choose} data-testid="add-beat">
-          {isBusy ? 'Listening to it' : 'Add a sound file of your own'}
+          {isBusy ? busy : 'Add a sound file of your own'}
         </button>
       </div>
       {beside}
@@ -111,7 +131,8 @@ export function SongsScreen() {
       )}
       <section class="card">
         <h2>My songs</h2>
-        {now.length === 0 ? (
+        <InTracks />
+        {now.length === 0 && inTracks.value.length === 0 ? (
           <p class="muted" data-testid="no-songs">
             {later.length === 0
               ? 'None yet. Look one up by its name, put its notes in from a page, or bring a file.'

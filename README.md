@@ -96,8 +96,8 @@ in for them: until they are there, a song plays without its drums. The four beat
 that come with the app (see "Beats, and words over them") are fetched in the same way,
 each when it is first heard, and kept as `instrument-beat-<name>.mp3`, one file for each
 of its instruments. A sound file of your own
-that you make a beat is another matter: it is yours, and is kept with the practice
-record.
+that you make a beat, and the files of a song in separate sound files, are another matter: they
+are yours, and are kept with the practice record.
 
 Until the icon is clicked the plugin does nothing but show it. On the computer
 the tests run on, that adds about 0.05 seconds to Obsidian's own start, and
@@ -1106,6 +1106,48 @@ faded where it goes round. Firefox and Safari have not been tried.
 The sums are in `src/engine/beats/` and `src/engine/player/`, the sound in `src/audio/layers.ts`,
 the player in `src/app/player.ts` and `src/ui/PlayerBar.tsx`, the pages in
 `src/features/songs/`. `scripts/beats.py` cut the four beats.
+
+## A song in separate sound files
+
+Whoever mixes a song has a file for each instrument. Some shops for backing tracks sell famous
+songs in that way, played anew by studio musicians. Under "Add a song", at "A song in separate
+sound files", all of them are chosen at once. They play together, each with a switch that works
+while they play, and each lights up as it sounds.
+
+- **A few seconds of each at a time.** Fourteen instruments, unpacked, take five million bytes for
+  every second. A song of 2:15 would take 730 MB, and no phone gives that to a web page. So no
+  file is unpacked whole. An MP3 is a row of small frames, 1,152 samples each. The app notes where
+  each begins, unpacks a stretch of 5.12 seconds at a time, one ahead of what is heard, and lets
+  go of what is over.
+- **Why that has no seams.** A frame leans on those before it: some of its bits may lie in them,
+  and its sound is laid over the end of theirs. So a stretch is unpacked from at least twelve
+  frames earlier, and what comes out before its beginning is thrown away. The sound card may
+  also count 48,000 samples to a second where the file has 44,100. Then two stretches fit
+  together only where both counts agree. For all rates in use that is so 25 times a second, and
+  5.12 seconds are 128 of those moments.
+- **They keep together.** All files are told to begin at one and the same sample, and all are told
+  anew if the device was held up in between. Every later stretch is told some seconds ahead.
+- **Their names tell the rest.** What all file names have in common is the song, and what they
+  differ in is the instrument. Both can be changed.
+- **The bars come from the click.** Studios record to a click, a short stroke on every beat with
+  another kind of stroke on the first of each bar, and such a set often has it as a file of its
+  own. Where the tempo moves, the click moves with it. So it says for certain what can only be
+  guessed from the music, and no fixed speed has to be assumed. It is switched off to begin with.
+  Without a click the app listens for the beat, as it does with a beat of your own, and where it
+  hears no steady one, the lines in the picture stand two seconds apart and the page says so.
+- **One instrument as notes.** "Learn one of its instruments" hands its file to the page that
+  writes a recording down. One instrument by itself is easier to hear than a whole band. The
+  result is a draft all the same.
+- **The files belong to the record.** They are kept unchanged with it, up to 300 MB for a song.
+  MP3 and WAV files can be taken apart. Other kinds have to be unpacked whole, so there the limit
+  comes sooner, and the app says it.
+
+Measured, on the computer the tests run on, with made-up files: a set of 14 MP3 files of 2:15
+(76 MB) was taken in after 3.4 seconds, and after 8.5 with the browser slowed six times. One of
+6:12 (199 MB) took 14 and 29 seconds. The first sound came 0.2 to 0.6 seconds after the press. The
+page held 56 to 76 MB while they played. What reached the loudspeaker was laid over the sum of the
+files: every instrument on the same sample, across the joins too, with a difference of about a
+millionth. MP3, WAV, FLAC, M4A and Ogg files were all in step.
 
 ## Chord patterns
 

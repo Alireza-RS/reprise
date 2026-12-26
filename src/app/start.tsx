@@ -11,6 +11,7 @@ import { dropDrums } from '../audio/drums';
 import { dropInstruments } from '../audio/instruments';
 import { dropLayers } from '../audio/layers';
 import { dropPiano, fetchPiano } from '../audio/piano';
+import { dropTracks } from '../audio/tracks';
 import { midiPermission, startMidi, stopMidi } from '../midi/midi';
 import { dropTake } from '../features/recording/take';
 import { VersePage } from '../features/songs/BeatPage';
@@ -219,6 +220,7 @@ function draw(what: ComponentChildren, box: HTMLElement): () => void {
       dropInstruments();
       dropDrums();
       dropLayers();
+      dropTracks();
     }
     void flushFolder();
   };

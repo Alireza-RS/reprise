@@ -67,7 +67,11 @@ function Lines({ stretch: { bars, from, to } }: { stretch: Stretch }) {
 function Lit({ part, stretch, reach }: { part: PiecePart; stretch: Stretch; reach: Reach }) {
   const spots = lightOf(part.id).value;
   if (spots.length === 0) return null;
-  return <path class="part-lit" d={blocksOf(spots, stretch, reach)} data-testid="lit" />;
+  const { shape } = part;
+  const lit = shape
+    ? spots.map(({ at, dur }) => hillsOf(shape, stretch, { from: at, to: at + dur })).join('')
+    : blocksOf(spots, stretch, reach);
+  return <path class="part-lit" d={lit} data-testid="lit" />;
 }
 type Reach = ReturnType<typeof reachOfSpots>;
 

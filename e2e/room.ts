@@ -193,7 +193,9 @@ function buildRoom({ delaySeconds, roomGain }: { delaySeconds: number; roomGain:
       const code = `registerProcessor('test-recorder', class extends AudioWorkletProcessor {
             process(inputs) {
               const channel = inputs[0] && inputs[0][0];
-              if (channel) this.port.postMessage({ frame: currentFrame, samples: channel.slice() });
+              // (Now and then the browser gives two blocks in a row the same number.)
+              this.at = this.at === undefined ? currentFrame : Math.max(currentFrame, this.at + 128);
+              if (channel) this.port.postMessage({ frame: this.at, samples: channel.slice() });
               return true;
             }
           });`;

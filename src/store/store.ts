@@ -238,6 +238,24 @@ export class Store {
     });
   }
 
+  /** Keeps some files that belong together: all of them, or none. Gives back what each is kept under. */
+  putBlobs(kind: string, blobs: readonly Blob[]): Promise<string[]> {
+    const createdAt = this.now();
+    const records = blobs.map((blob): BlobRecord => ({
+      id: this.newId(),
+      kind,
+      createdAt,
+      mime: blob.type || 'application/octet-stream',
+      blob,
+      meta: undefined,
+    }));
+    return this.change(async () => {
+      await this.db.transaction('rw', this.db.blobs, () => this.db.blobs.bulkAdd(records));
+      this.emit({ docs: true });
+      return records.map(({ id }) => id);
+    });
+  }
+
   async getBlob(id: string): Promise<BlobRecord | undefined> {
     return this.db.blobs.get(id);
   }

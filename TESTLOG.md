@@ -3473,3 +3473,25 @@ pulsed every two seconds with the stretch that carries it on.
 
 Not proven here: nobody has heard any of it yet. In pieces that were played by hand the letters
 are a reckoning, not what an editor would write.
+
+## A song in separate sound files (26 December 2026)
+
+Version 1.16.0. Sound files that belong together, one for each instrument, are chosen at once,
+play side by side a few seconds at a time, and have a switch each. A click among them tells the bars.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,848 passed in 106 files |
+| Browser tests of the new page, beats, the player, songs, adding songs, recordings, the record, instruments and phones | 97 passed; the walk through every kind of page in 18 settings of width, letters and look, with letters as GitHub's machine draws them: 3 passed |
+| MP3 files of 2:15 in six kinds (constant and variable, with and without LAME's first frame, 48,000 and 22,050 samples a second, 320 kbit/s), taken apart in Chromium at 44,100 and 48,000 | at the file's own rate the pieces are the whole file, bit for bit; elsewhere they join to within 6 in 100 million |
+| The loudspeaker, recorded in the real app, against the sum of the files | 13 instruments: -117 dB of difference, across three joins; WAV, FLAC, M4A and Ogg: no shift |
+| 14 files of 2:15 (76 MB), and of 6:12 (199 MB) | taken in after 3.4 and 14 seconds, 8.5 and 29 with the browser slowed six times; first sound after 0.2 to 0.6; 56 to 76 MB held |
+| Inside Obsidian 1.15.1: 14 files, with a restart | taken in after 4.1 seconds, kept in the vault's folder, there after the restart, gone when removed |
+
+Found on the way, and mended: the recorder of these tests sometimes gave two blocks of sound the
+same number, which looked like a gap. In the vault's folder FLAC and some M4A files were kept with
+the ending "bin".
+
+Not proven here: a set that somebody bought (its names and its click are known from descriptions
+only), a real phone, Firefox and Safari.

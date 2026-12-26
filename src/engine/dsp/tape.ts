@@ -3,6 +3,9 @@
 // hour takes about forty megabytes.
 
 import { Halver } from './halve';
+import { headOfWave } from './wave';
+
+const ONE_CHANNEL = { form: 1, channels: 1, bits: 16 } as const;
 
 export class Tape {
   readonly sampleRate: number;
@@ -38,26 +41,7 @@ export class Tape {
       if (begin < end) samples.set(piece.subarray(begin, end), at + begin - first);
       at += piece.length;
     }
-    return new Blob([wavHead(samples.length, this.sampleRate), samples], { type: 'audio/wav' });
+    const head = headOfWave(ONE_CHANNEL, this.sampleRate, samples.byteLength);
+    return new Blob([head, samples], { type: 'audio/wav' });
   }
-}
-
-/** The 44 bytes that tell a player what follows: one channel, sixteen bits, so many samples. */
-function wavHead(samples: number, sampleRate: number): ArrayBuffer {
-  const head = new DataView(new ArrayBuffer(44));
-  const text = (at: number, word: string) =>
-    [...word].forEach((letter, i) => head.setUint8(at + i, letter.charCodeAt(0)));
-  text(0, 'RIFF');
-  head.setUint32(4, 36 + samples * 2, true);
-  text(8, 'WAVEfmt ');
-  head.setUint32(16, 16, true);
-  head.setUint16(20, 1, true);
-  head.setUint16(22, 1, true);
-  head.setUint32(24, sampleRate, true);
-  head.setUint32(28, sampleRate * 2, true);
-  head.setUint16(32, 2, true);
-  head.setUint16(34, 16, true);
-  text(36, 'data');
-  head.setUint32(40, samples * 2, true);
-  return head.buffer;
 }

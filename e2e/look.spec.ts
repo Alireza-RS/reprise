@@ -6,7 +6,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { readAbc } from '../src/engine/score/abc';
 import { midiOf } from '../tests/helpers/midi';
 import { emptyBrowserStorage, folderRecord, installFolder } from './folder';
-import { choose, keptSettings, offTheSide, openFresh, squeezed, wear } from './helpers';
+import { choose, keptSettings, offTheSide, openFresh, squeezed, wear, withDocs } from './helpers';
+import { madeUpTracks } from './madeup';
 import { installWeb } from './web';
 
 /** The colours the page is really drawn in, read from the browser. */
@@ -489,6 +490,7 @@ const EVERY_KIND = [
   'ear/own',
   'beat/dark-trap',
   'song/flow-example',
+  'tracks/night-bus',
   'chords',
   'hits',
   'chart/hit-3',
@@ -526,6 +528,13 @@ const EVERY_KIND = [
   'practise/guitar.strum.d-du-udu',
 ] as const;
 
+/** Opens the app with a record that has something for every one of these pages. */
+async function openWithEverything(page: Page): Promise<void> {
+  await installWeb(page);
+  await openFresh(page);
+  await withDocs(page, [{ kind: 'tracks', id: 'night-bus', data: madeUpTracks() }]);
+}
+
 /** A name that somebody may well look for, and one that no button has room for. */
 const LONG_NAME = 'the girl from ipanema garota de ipanema astrud gilberto and stan getz';
 
@@ -560,7 +569,7 @@ test('where a page has room, no words are pressed into a narrow column or broken
   page,
 }) => {
   test.setTimeout(240_000);
-  await installWeb(page);
+  await openWithEverything(page);
   const pressed = await pressedWords(page, [
     // The Folio looks set their buttons in capitals, widely spaced: nothing asks for more room.
     ['nocturne', 100, 600],
@@ -578,7 +587,7 @@ test('on a phone, too, no words are pressed into a narrow column or broken in tw
   page,
 }) => {
   test.setTimeout(240_000);
-  await installWeb(page);
+  await openWithEverything(page);
   const pressed = await pressedWords(page, [
     ['nocturne', 100, 320],
     ['nocturne', 100, 390],
@@ -596,7 +605,7 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
   page,
 }) => {
   test.setTimeout(180_000);
-  await installWeb(page);
+  await openWithEverything(page);
   const cut: string[] = [];
   for (const [look, textSize, width] of [
     ['folio', 100, 360],

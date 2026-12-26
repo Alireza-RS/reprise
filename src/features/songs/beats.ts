@@ -116,6 +116,7 @@ function goingRound(
     bars: barsOf(bars, bar, over.numberOf),
     seconds,
     isRound: true,
+    isRecorded: true,
     ...(over.words ? { words: over.words } : {}),
     begin: (from, { silent, onFail }) => {
       const playing = playLayers(soundOf(sounding), {
@@ -134,7 +135,7 @@ function goingRound(
 }
 
 /** By the page it has it is known again, and so are the switches that were left off in it. */
-const aboutRound = (home: string, title: string) => ({
+export const aboutPage = (home: string, title: string) => ({
   name: home,
   title,
   home,
@@ -147,7 +148,7 @@ export function pieceOfBeat(sounding: Sounding): Piece {
   const { beat } = sounding;
   const { id, title, bars, long } = beat;
   const round = { rate: 1, bar: long / bars, bars, each: bars, first: 0 };
-  return goingRound(sounding, round, aboutRound(`beat/${id}`, title));
+  return goingRound(sounding, round, aboutPage(`beat/${id}`, title));
 }
 
 /** The beat that a verse was written on, or of those that came with the app the one whose speed is nearest to it. */
@@ -197,7 +198,7 @@ export function pieceOfVerse(song: Song): Piece {
   return goingRound(
     under,
     { rate, bar, bars, each, first: (spoken?.beatBar ?? 0) % each },
-    aboutRound(`song/${song.id}`, song.title),
+    aboutPage(`song/${song.id}`, song.title),
     {
       parts: [{ id: WORDS, name: 'The words', spots: words, isUnheard: true }],
       words,

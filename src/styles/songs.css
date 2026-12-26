@@ -1140,6 +1140,9 @@ button.tile {
 .newer .steps {
   margin-bottom: 0;
 }
+.newer .steps + p {
+  margin-top: 1.1rem;
+}
 .newer .steps > li > .button,
 .newer .steps > li > button {
   margin-bottom: 0.35rem;

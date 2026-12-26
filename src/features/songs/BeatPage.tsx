@@ -26,13 +26,14 @@ import { PageTop } from '../../ui/PageTop';
 import { PartRows } from '../../ui/PartRows';
 import { WordsPicture } from '../../ui/WordsPicture';
 import { allBeats, beatNamed, beatUnder, pieceOfBeat, pieceOfVerse } from './beats';
-import { CARRIED, dropBeat, keepBeat } from './ownbeat';
+import { dropBeat, keepBeat } from './ownbeat';
+import { CARRIED, LEFT_BEHIND } from './soundfiles';
 
 /** "73.1", or "88" where it is that or nearly. */
 const saidSpeed = (bpm: number): string => String(Math.round(bpm * 10) / 10);
 
 /** Starts it and stops it. */
-function Play({ piece }: { piece: Piece }) {
+export function Play({ piece }: { piece: Piece }) {
   const isPlaying = isOn(piece.name);
   return (
     <button
@@ -47,7 +48,7 @@ function Play({ piece }: { piece: Piece }) {
 }
 
 /** Who plays, each with a switch. While it plays they are in the bar that holds it, at the bottom of the page. */
-function Players({ piece }: { piece: Piece }) {
+export function Players({ piece }: { piece: Piece }) {
   const hasSwitches = piece.parts.filter(({ isUnheard }) => !isUnheard).length > 1;
   return isOn(piece.name) ? (
     hasSwitches ? (
@@ -63,7 +64,7 @@ function Players({ piece }: { piece: Piece }) {
   );
 }
 
-function NotHere({ what }: { what: string }) {
+export function NotHere({ what }: { what: string }) {
   return (
     <main class="page" data-testid="missing-song">
       <p>{what}</p>
@@ -75,7 +76,7 @@ function NotHere({ what }: { what: string }) {
 }
 
 /** Asks once more before something is thrown away. */
-function Remove(props: { what: string; says: string; onRemove: () => Promise<void> }) {
+export function Remove(props: { what: string; says: string; onRemove: () => Promise<void> }) {
   const [asks, setAsks] = useState(false);
   return (
     <div class="row">
@@ -154,7 +155,7 @@ function Own({ id, own }: { id: string; own: OwnBeat }) {
         The sound file has {(bytes / 1_000_000).toFixed(1)} MB and is kept with your record,
         unchanged.
         {bytes > CARRIED &&
-          ' That is more than 5 MB: some ways of carrying a record from one device to another leave such large files behind, and Obsidian’s own Sync does so on its standard plan. On the other device this beat would then be listed without its sound.'}
+          ` That is more than 5 MB: ${LEFT_BEHIND} On the other device this beat would then be listed without its sound.`}
       </p>
       <Remove
         what="Remove this beat"
