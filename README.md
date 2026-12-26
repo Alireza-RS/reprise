@@ -226,8 +226,11 @@ What is not in the list comes in one of these ways:
   search box stand three steps: a button that opens MuseScore's own search with
   your words in your browser, what to save there (the kind called MuseScore;
   MusicXML and MIDI work as well, PDF and MP3 do not; for many songs the site
-  asks for its paid plan), and a button that takes the saved file. Every part with notes comes in. Drum parts are still left
-  out.
+  asks for its paid plan), and a button that takes the saved file. Every part
+  with notes comes in. Drum parts are still left out. While something is looked
+  for, the three steps stand in a row like words in a line: each keeps the width
+  it needs, and one that does not fit goes to the next line. A very long name is
+  cut on the button at the end of a word; what is looked for is all of it.
 
 - **From paper.** Press each key and tap the shape its note has on the page. The
   app draws the page as you go, counts the beats of each bar, and says when a
@@ -865,6 +868,14 @@ Firefox and Safari do not have one, and there it is not shown.) What a chosen
 colour touches is measured in the same way as the looks are: when words or a
 sign become hard to read the page says which, and offers the nearest shade that
 works. It is an offer and not a rule. The measures are in `src/app/colours.ts`.
+
+A page arranges itself by the room it has, not by the window: inside Obsidian a
+pane can be a third of a wide window. `e2e/look.spec.ts` walks one page of every
+kind at many widths from 480 px up, in a look with wide letters and in one with
+narrow ones, and reports every sentence that stands in a column of a few
+letters and every short word that is broken in two. The same is looked for
+inside Obsidian, in a pane beside a note. (On the narrowest phones with the
+largest letters a few rows are still tight. `TESTLOG.md` lists them.)
 
 Colour is never the only sign. A right answer carries a tick and a wrong one
 a cross, a key shown as right carries a dot, the note to play has a pointer

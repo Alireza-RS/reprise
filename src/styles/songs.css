@@ -794,6 +794,10 @@ button.tile {
   font-size: var(--text-small);
 }
 /* The way to a newer song: three steps, each with what is pressed in it. */
+.newer {
+  /* Its room is its own width: inside Obsidian a pane can be narrow in a wide window. */
+  container-type: inline-size;
+}
 .newer .steps {
   margin-bottom: 0;
 }
@@ -811,18 +815,23 @@ button.tile {
   margin: 0 0 0.7rem;
   font-size: var(--text-small);
 }
+/* While something is looked for, the steps stand in a row as far as there is room, like words in
+   a line. Each keeps the width it needs, and one that does not fit goes to the next line: nothing
+   is squeezed, however long the name on the first button and however wide the letters of a look.
+   (Only a step that is wider than the whole card is broken, and then it has a line to itself.) */
 .newer.is-short .steps {
-  gap: 0.5rem 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+}
+.newer.is-short .steps > li {
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 .newer.is-short .steps > li > .button,
 .newer.is-short .steps > li > button {
   margin-bottom: 0;
-}
-@media (min-width: 760px) {
-  .newer.is-short .steps {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-  }
 }
 /* The chosen kind is told by a tick as well, not by its colour alone. */
 .kinds .chip.on::before {
@@ -838,7 +847,7 @@ button.tile {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-@media (max-width: 420px) {
+@container (max-width: 24em) {
   .newer .steps > li {
     padding-left: 2rem;
   }

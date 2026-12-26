@@ -2823,3 +2823,128 @@ A file that somebody saves at MuseScore.com itself: the files that were read are
 written by the same program. Whether the piano without a room pleases: that takes ears, and a room
 can come back as a setting, built properly. The loudspeakers of a real laptop or phone. The bar in
 Obsidian on Windows. Pieces whose speed changes on the way are still played wrongly, as said above.
+
+## Three steps that were pressed together, and a check that looks for pressed words on every page (26 December 2026)
+
+An hour after the version before went out, a picture of it came back from a wide screen in the
+dark Folio look. Under the search box the three steps to a newer song stood in one row. The two
+buttons had their full width, and the sentence between them, "Save its file there, the kind called
+MuseScore.", stood in a column of about 55 px for letters of 18: twelve lines, broken in the
+middle of its words.
+
+**Why it happened, and why no test saw it**
+
+- *The row gave its width away.* While something is looked for, the steps were three columns: as
+  wide as the first button asks, what is left over, as wide as the second button asks. In the
+  Folio looks buttons are set in capitals with wide spaces. In the picture the two of them took
+  about 1,000 of 1,200 px, and nothing obliges a column of "what is left over" to be wide enough
+  to read in.
+- *The row asked the window.* The three columns were switched on where the window is 760 px wide
+  or more. Everything else in the app asks the room of the part itself, because inside Obsidian a
+  pane can be a third of a wide window. These were the only two rules in all the stylesheets that
+  asked the window. Put back in for a moment, the fault made the sentence stand on 40 lines, one
+  letter to a line, in a pane of 578 px in a window of 1,500.
+- *The checks asked the wrong question.* The one check of how a page is laid out asked whether
+  anything leaves the screen at the side, on phones. Pressed words leave nothing over the edge.
+  And the pictures that were looked at before the release were of the narrowest phone, where the
+  steps stand under one another, and of looks with narrow buttons.
+
+**The mend**
+
+The steps stand like words in a line. Each keeps the width it needs, and one that does not fit
+goes to the next line, so there is no width at which the sentence gets what the buttons leave. A
+step is only broken where it alone is wider than the card, and then it has a line to itself. A
+name of more than forty letters is cut on the button at the end of a word. What is looked for
+stays all of it. Nothing in the stylesheets asks the window's width any more.
+
+**Run**
+
+| Check | Result |
+| --- | --- |
+| Type check, also for names that nothing uses | clean |
+| Unit tests | all 1,978 pass. Before anything is published they run again in four time zones, and on Windows |
+| Browser tests of the web page | all 372 pass, in one pass: the 370 of the version before and the two new ones |
+| Tests inside the real Obsidian (1.7.7, 1.9.14 and 1.15.1) | all 58 pass in each: the 57 of the version before and the new one |
+
+**What the new tests do**
+
+1. *Pressed words, on every kind of page* (`e2e/look.spec.ts`, 1 more; the measuring is `squeezed`
+   in `e2e/helpers.ts`). It walks one page of every kind, 58 of them, in 17 settings: the dark
+   Folio look at seven widths from 480 to 1,900 px, and with the largest letters at four, and its
+   light sibling and two looks with narrow buttons at some of them. That is 986 pages in 54
+   seconds. On each it measures every run of words where it really stands on the screen. It
+   reports twenty letters or more that take four lines or more in a column under eight letters'
+   height, and every word of two to twelve letters that is broken in two. (Words that are kept
+   for screen readers alone, addresses and words with a hyphen are passed over.) The page for
+   adding a song is walked with a short name and with one of 69 letters.
+2. *The steps themselves* (`e2e/nowplaying.spec.ts`, 1 more; `stepsAmiss` in `e2e/helpers.ts`). In
+   two looks with ordinary letters and two with the largest, with a short name, a long one, a
+   single word of 58 letters and no name at all, at eight widths from 320 to 1,900 px, and then in
+   a box of 280, 420 and 620 px inside a window of 1,600: 176 arrangements. In each, no step
+   leaves its row, none comes before the one before it, none is broken into lines while it
+   shares its line with another, no button leaves the row, and no words leave their button.
+3. *Inside Obsidian* (`e2e-obsidian/plugin.spec.ts`, 1 more). The app in a pane beside a note: 578
+   px of a window of 1,500, then 328 px of a window of 1,000. Both checks, on the page for adding
+   a song with no name, a short one and a long one, and the first page, the songs and the roadmap.
+4. *The name on the button* (`tests/libraries.test.ts`, 1 more). Forty letters stay whole, one more
+   is cut at the end of a word, a single long word is cut where the room ends, a sign that is
+   stored as two halves is never cut in two, and the address that is opened holds the whole name.
+
+**Faults put in on purpose**
+
+14, each alone. Five in the cutting of the name, against the unit tests: a long name that is not
+cut, one cut in the middle of a word, one cut at a word that ends too early, a sign cut in two,
+and a search that is cut along with the button. Eight in the stylesheets, each built into the web
+page: the three columns of the version before (once against the walk over every page, once
+against the check of the steps), steps that never go to a next line, a step that may be wider than
+its card, a button whose name does not break, a name of any length on the button, a first page
+whose name gives way to its buttons, and one whose motto is given a sliver. And the three columns
+once more, built into the plugin and run in the real Obsidian.
+
+13 were noticed at once. One slipped through: the button whose name does not break. The check of
+the steps looked at each step's own box, and a button can stand out of its step. It looks at the
+buttons against the row now, and notices.
+
+**Faults found on the way**
+
+- *The name of the app itself was broken in two on the first page.* The new walk found it at once:
+  "Repri" and "se" in a window of 600 px, and with the largest letters in one of 760, in both Folio
+  looks, with the motto beside it on four lines at five and a half letters' height. The same cause
+  as above: the buttons in the corner took their full width and the name got what was left. It
+  had been so since the first page was redrawn. Now the name is never given less than its own
+  width, and where it and the buttons have no room side by side the buttons stand below it.
+- *Found, and not mended yet: tight rows on the narrowest phones.* The walk above is run from 480
+  px up. Below that it reports these, all older than this version:
+  - *The kinds of a recording* (on the page that turns a recording into notes). The words of each
+    kind stand beside the bar that says how many of its notes come out right. At 320 px, and with
+    the largest letters up to 414 px, they get as little as one letter to a line.
+  - *Two rows of the settings that end in a switch,* "End on something you know" and "Keep
+    recordings of your singing". At 320 px a word is broken in two, and with the largest letters
+    the words stand in a column under two letters' height, up to 414 px. The switch was meant to
+    stay beside its words however narrow the page. That was the wrong rule for these widths.
+  - *A line of the first card,* "It starts with bars 1 to 2.": five or six lines with the largest
+    letters, at 320 to 390 px.
+  - *Single words broken in two* with the largest letters: "more" in "24 more songs" on the page of
+    hits, at 320 px, and "Guitar" and "Treble" on two buttons of the page for writing a tune, at
+    320 and 360 px.
+  - *The button "Choose the saved file"* of the card that was mended here stands on four lines at
+    320 px with the largest letters in the dark Folio look. It is whole and inside the screen.
+  With ordinary letters a phone of 390 px or wider shows none of these, and one of 360 px shows
+  one broken word. (Looked for in two looks, at 320 to 440 px, with ordinary and with the largest
+  letters: 912 pages.)
+  They are next. Then the walk is run on phones as well.
+
+**The three standing questions**
+
+1. *Where does what it stores live, and how does it come back?* Nothing new is stored.
+2. *How does the learner's own material get in, and get corrected?* As before. The three steps that
+   lead to a newer song can be read at every width now.
+3. *Does every colour come from the list, and does every state have a sign other than colour?*
+   Nothing was added that carries a colour or a state.
+
+**Not proven here**
+
+A real Obsidian on Windows with a real pane dragged narrow: the pane here was made by opening a
+note beside the app, in Obsidian for Linux. Letters of a typeface that is not the app's own, where
+a device swaps one in: the walk uses the app's typefaces. And the rows on the narrowest phones
+that are listed above are still tight.

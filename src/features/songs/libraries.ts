@@ -231,8 +231,26 @@ export async function findPrinted(words: string): Promise<PrintedPage[]> {
     }));
 }
 
-/** The search of a site where people share what they have typed in, songs in copyright too. */
-/** Its search for a song, or its front door where no song is named yet. */
+/**
+ * A name as a button can carry it: whole, or its beginning up to the end of a word. (What is
+ * looked for stays the whole of it.)
+ */
+export function onAButton(name: string, room = 40): string {
+  const letters = Array.from(name.trim());
+  if (letters.length <= room) return letters.join('');
+  const kept = letters.slice(0, room);
+  // Not in the middle of a word, where one ends not too far back.
+  const space = kept.lastIndexOf(' ');
+  return `${kept
+    .slice(0, space > room / 2 ? space : room)
+    .join('')
+    .trimEnd()}…`;
+}
+
+/**
+ * The search of a site where people share what they have typed in, songs in copyright too: for a
+ * song, or its front door where no song is named yet.
+ */
 export const museScoreSearch = (words: string) =>
   words.trim()
     ? `https://musescore.com/sheetmusic?text=${encodeURIComponent(words.trim())}`

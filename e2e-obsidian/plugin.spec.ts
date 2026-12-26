@@ -12,6 +12,8 @@ import {
   playSession,
   runMs,
   skillTimeline,
+  squeezed,
+  stepsAmiss,
   storedEvents,
 } from '../e2e/helpers';
 import { lessonById } from '../src/content/lessons';
@@ -577,6 +579,33 @@ test('every screen opens in a tab, every link leads somewhere, and nothing is wi
   await obsidian.show('licences/third-party');
   for (const name of ['preact', 'dexie', 'abcjs', 'ts-fsrs'])
     await expect(page.getByTestId('licence')).toContainText(new RegExp(`^${name} \\d`, 'm'));
+});
+
+test('in a pane that is narrower than its window nothing is pressed together: the app goes by the room it has, not by the window', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  const app = page.getByTestId('reprise-app');
+  const longName = 'the girl from ipanema garota de ipanema astrud gilberto and stan getz';
+  for (const wide of [1500, 1000]) {
+    await page.setViewportSize({ width: wide, height: 820 });
+    if (wide === 1500) {
+      await obsidian.openApp();
+      await obsidian.openNote('A note.md', 'beside');
+    }
+    // A web page of its own would have room to spare in such a window. The pane has half of it.
+    const pane = (await app.boundingBox())!.width;
+    expect(pane, `${wide}`).toBeLessThan(0.62 * wide);
+    expect(pane, `${wide}`).toBeGreaterThan(280);
+    for (const path of ['add', 'add/all caps', `add/${longName}`, '', 'songs', 'roadmap']) {
+      await obsidian.show(path);
+      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await squeezed(page, app), `${wide} px, "${path}"`).toEqual([]);
+      if (path.startsWith('add'))
+        expect(await stepsAmiss(page, app), `${wide} px, "${path}"`).toEqual([]);
+    }
+  }
 });
 
 test('on a phone the app fits above Obsidian’s own bar, with nothing out of reach', async ({

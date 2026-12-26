@@ -41,6 +41,7 @@ import {
   findPrinted,
   isSilent,
   museScoreSearch,
+  onAButton,
   SESSION_TERMS,
   whyNoPiece,
   type FolkTune,
@@ -552,7 +553,7 @@ function NewerSong({ words, onChoose }: { words: string; onChoose: () => void })
       rel="noreferrer"
       data-testid="at-musescore"
     >
-      {named ? `Look for “${named}” at MuseScore.com` : 'Open MuseScore.com'}
+      {named ? `Look for “${onAButton(named)}” at MuseScore.com` : 'Open MuseScore.com'}
     </a>
   );
   const choose = (

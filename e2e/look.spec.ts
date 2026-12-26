@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readAbc } from '../src/engine/score/abc';
 import { midiOf } from '../tests/helpers/midi';
 import { emptyBrowserStorage, folderRecord, installFolder } from './folder';
-import { choose, keptSettings, offTheSide, openFresh, wear } from './helpers';
+import { choose, keptSettings, offTheSide, openFresh, squeezed, wear } from './helpers';
 import { installWeb } from './web';
 
 /** The colours the page is really drawn in, read from the browser. */
@@ -462,6 +462,115 @@ test('the typefaces come with the app: no other site is asked, and they are ther
   await context.setOffline(false);
 });
 
+/** One page of every kind, and every kind of drill. */
+const EVERY_KIND = [
+  '',
+  'today',
+  'week',
+  'stuck',
+  'songs',
+  'song/small-waltz',
+  'song/two-hands',
+  'add',
+  'add/clair%20de%20lune',
+  'write',
+  'edit/two-hands',
+  'setup',
+  'roadmap',
+  'about',
+  'time',
+  'listen',
+  'taste',
+  'ear',
+  'ear/own',
+  'flow',
+  'flow/record',
+  'flow/drums',
+  'flow/on/example',
+  'flow/on/example/tap',
+  'flow/beats/trap',
+  'chords',
+  'hits',
+  'chart/hit-3',
+  'sheet',
+  'recording',
+  'chords/minor/i-iv-V/A',
+  'walk/grey-morning',
+  'voice',
+  'why',
+  'why/octave',
+  'why/chord',
+  'why/gap',
+  'skills',
+  'skills/keys.treble.60',
+  'look/keys.treble.60',
+  'settings/sessions',
+  'settings/voice',
+  'settings/colours',
+  'settings/record',
+  'practise/reading.treble.60',
+  'practise/keys.treble.60',
+  'practise/rhythm.pulse',
+  'practise/song.small-waltz.notes.0-4',
+  'practise/song.small-waltz.chords.0-4',
+  'practise/song.small-waltz.time.0-4',
+  'practise/song.small-waltz.sing.0-4',
+  'practise/song.small-waltz.through',
+  'practise/voice.match',
+  'practise/ear.interval.3',
+  'practise/ear.tempo',
+  'practise/ear.tonic',
+] as const;
+
+/** A name that somebody may well look for, and one that no button has room for. */
+const LONG_NAME = 'the girl from ipanema garota de ipanema astrud gilberto and stan getz';
+
+test('where a page has room, no words are pressed into a narrow column or broken in two: every kind of page, at many widths, in a look with wide letters and in one with narrow ones', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await installWeb(page);
+  const pressed: string[] = [];
+  for (const [look, textSize, width] of [
+    // The Folio looks set their buttons in capitals, widely spaced: nothing asks for more room.
+    ['nocturne', 100, 480],
+    ['nocturne', 100, 600],
+    ['nocturne', 100, 760],
+    ['nocturne', 100, 900],
+    ['nocturne', 100, 1100],
+    ['nocturne', 100, 1316],
+    ['nocturne', 100, 1900],
+    ['nocturne', 140, 600],
+    ['nocturne', 140, 760],
+    ['nocturne', 140, 900],
+    ['nocturne', 140, 1316],
+    ['folio', 100, 600],
+    ['folio', 140, 760],
+    ['charcoal', 100, 600],
+    ['charcoal', 100, 900],
+    ['charcoal', 140, 760],
+    ['daylight', 100, 1316],
+  ] as const) {
+    await page.setViewportSize({ width, height: 720 });
+    await wear(page, look);
+    await choose(page, { textSize });
+    for (const path of [
+      ...EVERY_KIND,
+      // While a song is looked for, the way to a newer one stands in a row with two buttons.
+      'add/all%20caps',
+      `add/${encodeURIComponent(LONG_NAME)}`,
+    ]) {
+      await page.goto(`./#/${path}`);
+      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      expect(await page.locator('main[data-testid^="missing"]').count(), path).toBe(0);
+      await page.evaluate(() => document.fonts.ready);
+      for (const what of await squeezed(page))
+        pressed.push(`${look} ${textSize}, ${width} px, "${path}": ${what}`);
+    }
+  }
+  expect(pressed).toEqual([]);
+});
+
 test('on a narrow phone nothing runs off the side of any kind of page, however wide the letters', async ({
   page,
 }) => {
@@ -480,65 +589,7 @@ test('on a narrow phone nothing runs off the side of any kind of page, however w
     await choose(page, { textSize });
     // Letters that are not the app's own can be much wider on another device than the ones here.
     if (width === 320) await page.addStyleTag({ content: '* { letter-spacing: 0.08em }' });
-    // One page of every kind, and every kind of drill.
-    for (const path of [
-      '',
-      'today',
-      'week',
-      'stuck',
-      'songs',
-      'song/small-waltz',
-      'song/two-hands',
-      'add',
-      'add/clair%20de%20lune',
-      'write',
-      'edit/two-hands',
-      'setup',
-      'roadmap',
-      'about',
-      'time',
-      'listen',
-      'taste',
-      'ear',
-      'ear/own',
-      'flow',
-      'flow/record',
-      'flow/drums',
-      'flow/on/example',
-      'flow/on/example/tap',
-      'flow/beats/trap',
-      'chords',
-      'hits',
-      'chart/hit-3',
-      'sheet',
-      'recording',
-      'chords/minor/i-iv-V/A',
-      'walk/grey-morning',
-      'voice',
-      'why',
-      'why/octave',
-      'why/chord',
-      'why/gap',
-      'skills',
-      'skills/keys.treble.60',
-      'look/keys.treble.60',
-      'settings/sessions',
-      'settings/voice',
-      'settings/colours',
-      'settings/record',
-      'practise/reading.treble.60',
-      'practise/keys.treble.60',
-      'practise/rhythm.pulse',
-      'practise/song.small-waltz.notes.0-4',
-      'practise/song.small-waltz.chords.0-4',
-      'practise/song.small-waltz.time.0-4',
-      'practise/song.small-waltz.sing.0-4',
-      'practise/song.small-waltz.through',
-      'practise/voice.match',
-      'practise/ear.interval.3',
-      'practise/ear.tempo',
-      'practise/ear.tonic',
-    ]) {
+    for (const path of EVERY_KIND) {
       await page.goto(`./#/${path}`);
       await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
       expect(await page.locator('main[data-testid^="missing"]').count(), path).toBe(0);

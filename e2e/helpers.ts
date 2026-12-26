@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { OwnColours } from '../src/app/colours';
 import { lookOf } from '../src/app/looks';
 import type { Prefs } from '../src/app/prefs';
@@ -905,6 +905,119 @@ export const offTheSide = (page: Page) =>
         if (inside.width > 0 && (inside.right > box.right || inside.left < box.left || isOver))
           out.push(`the words of “${el.textContent}”`);
       }
+    }
+    return out;
+  });
+
+/**
+ * Words that are pressed into a column too narrow to read: what a row does that gives its width
+ * to the buttons and leaves the sentence between them a few letters. A column counts as too
+ * narrow where a short word is broken in two, or where twenty letters or more take four lines or
+ * more at a width under five letters' height (under eight where the page has room to give: on a
+ * phone with large letters a column of seven is simply all there is).
+ */
+export const squeezed = (page: Page, within: Locator = page.locator('body')) =>
+  within.evaluate((root: Element) => {
+    const out: string[] = [];
+    const main = root.querySelector('main');
+    if (!main) return out;
+    const roomy =
+      main.getBoundingClientRect().width >= 28 * parseFloat(getComputedStyle(main).fontSize);
+    const least = roomy ? 8 : 5;
+    const range = document.createRange();
+    // What is there for a screen reader alone is kept in a box of one dot, and is not seen.
+    const isUnseen = (el: Element) => {
+      for (let up: Element | null = el; up && up !== main; up = up.parentElement)
+        if (up.getBoundingClientRect().width <= 2 && getComputedStyle(up).overflowX === 'hidden')
+          return true;
+      return false;
+    };
+    for (const el of main.querySelectorAll('*')) {
+      if (el.closest('svg, textarea, [contenteditable]')) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || isUnseen(el)) continue;
+      const size = parseFloat(style.fontSize);
+      for (const node of el.childNodes) {
+        const text = node.nodeType === Node.TEXT_NODE ? (node.textContent ?? '') : '';
+        if (text.trim().length < 2) continue;
+        range.selectNodeContents(node);
+        const pieces = [...range.getClientRects()].filter((piece) => piece.width > 0);
+        if (pieces.length === 0) continue;
+        const lines = new Set(pieces.map((piece) => Math.round(piece.top))).size;
+        const width = range.getBoundingClientRect().width;
+        const shown = `${el.tagName.toLowerCase()} “${text.trim().slice(0, 30)}”`;
+        if (text.trim().length >= 20 && lines >= 4 && width < least * size)
+          out.push(`${shown}: ${lines} lines at ${(width / size).toFixed(1)} letters' height`);
+        else if (lines > 1 && width < 12 * size) {
+          // A word of ordinary length belongs on one line. (Not an address or a word with a
+          // hyphen: those may be broken where they are joined.)
+          for (const found of text.matchAll(
+            /(?<=^|\s)[“"(]?([\p{L}\p{N}’']{2,12})[”".,;:!?)]*(?=\s|$)/gu,
+          )) {
+            const from = found.index + found[0].indexOf(found[1]!);
+            range.setStart(node, from);
+            range.setEnd(node, from + found[1]!.length);
+            const tops = new Set([...range.getClientRects()].map((piece) => Math.round(piece.top)));
+            if (tops.size > 1) {
+              out.push(`${shown}: “${found[1]}” is broken in two`);
+              break;
+            }
+          }
+        }
+      }
+    }
+    return out;
+  });
+
+/**
+ * What is amiss with the way the steps to a newer song stand: one that is out of its row, lies
+ * beside the one before it on the wrong side, or is broken into lines while it shares its line
+ * with another. (A step is only ever broken where it is wider than the whole card, and then it has
+ * a line to itself.) And a button that stands out of the row, or words that stand out of their
+ * button.
+ */
+export const stepsAmiss = (page: Page, within: Locator = page.locator('body')) =>
+  within.evaluate((root: Element) => {
+    const list = root.querySelector('[data-testid="newer-song"] .steps');
+    if (!list) return ['there are no steps'];
+    const out: string[] = [];
+    const row = list.getBoundingClientRect();
+    const range = document.createRange();
+    const steps = [...list.children].map((li) => {
+      // From the top of its first line to the foot of its last, against the height of one line.
+      let [top, foot, line] = [Infinity, -Infinity, 0];
+      const texts = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        range.selectNodeContents(node);
+        for (const piece of range.getClientRects()) {
+          if (piece.width === 0) continue;
+          top = Math.min(top, piece.top);
+          foot = Math.max(foot, piece.bottom);
+          line = Math.max(line, piece.height);
+        }
+      }
+      return { box: li.getBoundingClientRect(), isBroken: foot - top > 1.6 * line };
+    });
+    steps.forEach((step, at) => {
+      const { box } = step;
+      if (box.left < row.left - 1 || box.right > row.right + 1)
+        out.push(`step ${at + 1} stands out of its row`);
+      const beside = steps.some(
+        (other, i) => i !== at && other.box.top < box.bottom - 1 && other.box.bottom > box.top + 1,
+      );
+      if (step.isBroken && beside) out.push(`step ${at + 1} is broken into lines beside another`);
+      const before = steps[at - 1]?.box;
+      if (before && box.top < before.bottom - 1 && box.left < before.right - 1)
+        out.push(`step ${at + 1} does not come after step ${at}`);
+    });
+    for (const button of list.querySelectorAll('button, .button')) {
+      range.selectNodeContents(button);
+      const words = range.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      if (words.left < box.left - 0.5 || words.right > box.right + 0.5)
+        out.push(`the words of “${button.textContent}” stand out of their button`);
+      if (box.left < row.left - 1 || box.right > row.right + 1)
+        out.push(`the button “${button.textContent}” stands out of its row`);
     }
     return out;
   });

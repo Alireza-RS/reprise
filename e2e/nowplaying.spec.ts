@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { find, kindsOf, readCatalogue, searchedPiece, type Kind } from '../src/engine/songs/pieces';
 import { installEar, sounded } from './ear';
-import { choose, openFresh } from './helpers';
+import { choose, openFresh, stepsAmiss, wear } from './helpers';
 import { audioNow, installRoom, recordedSound, recordStart } from './room';
 import { EASY, inKind, installWeb, isFolk, isPrinted, mxl, nothing } from './web';
 
@@ -321,4 +321,61 @@ test('the way to a newer song stands at the top, before anything is looked for',
   });
   await expect(page.getByTestId('offer')).toContainText('G major, 3/4, 8 bars');
   await expect(page.getByTestId('offer-title')).toHaveValue('A Made-up Tune');
+});
+
+/** A name that somebody may well look for, and a single word that no button has room for. */
+const LONG_NAME = 'the girl from ipanema garota de ipanema astrud gilberto and stan getz';
+const LONG_WORD = 'Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen';
+
+test('the steps to a newer song keep the width they need: at every width of the page, in a pane narrower than its window, with large letters, and with a name no button has room for', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await installWeb(page, nothing);
+  await openFresh(page);
+  const amiss: string[] = [];
+  for (const [look, textSize] of [
+    // Capitals, widely spaced: the widest buttons there are.
+    ['nocturne', 100],
+    ['nocturne', 140],
+    ['charcoal', 100],
+    ['daylight', 140],
+  ] as const) {
+    await wear(page, look);
+    await choose(page, { textSize });
+    for (const name of ['all caps', LONG_NAME, LONG_WORD, '']) {
+      await page.goto(name ? `./#/add/${encodeURIComponent(name)}` : './#/add');
+      await expect(page.getByTestId('newer-song')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const narrowed = (room: number | null) =>
+        page.locator('main').evaluate((main, room) => {
+          (main as HTMLElement).style.maxWidth = room === null ? '' : `${room}px`;
+        }, room);
+      for (const width of [320, 390, 600, 759, 760, 900, 1316, 1900]) {
+        await page.setViewportSize({ width, height: 720 });
+        for (const what of await stepsAmiss(page))
+          amiss.push(`${look} ${textSize}, ${width} px, “${name}”: ${what}`);
+      }
+      // Inside Obsidian a pane can be narrow in a wide window: the steps go by the room they have.
+      await page.setViewportSize({ width: 1600, height: 720 });
+      for (const room of [280, 420, 620]) {
+        await narrowed(room);
+        for (const what of await stepsAmiss(page))
+          amiss.push(`${look} ${textSize}, ${room} px of 1600, “${name}”: ${what}`);
+      }
+      await narrowed(null);
+    }
+  }
+  expect(amiss).toEqual([]);
+
+  // A button carries the beginning of a long name, up to the end of a word. What is looked for is all of it.
+  await page.goto(`./#/add/${encodeURIComponent(LONG_NAME)}`);
+  const link = page.getByTestId('at-musescore');
+  await expect(link).toHaveText(
+    'Look for “the girl from ipanema garota de ipanema…” at MuseScore.com',
+  );
+  await expect(link).toHaveAttribute(
+    'href',
+    `https://musescore.com/sheetmusic?text=${encodeURIComponent(LONG_NAME)}`,
+  );
 });
