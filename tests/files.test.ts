@@ -154,12 +154,15 @@ describe('MusicXML from the wild', () => {
     expect(heard(song)).toEqual(['0:52 0+4']);
   });
 
-  it('leaves the drums out, and says so', () => {
+  it('leaves drums out that it cannot tell apart, and says so', () => {
     const drum =
       '<note><unpitched><display-step>C</display-step></unpitched><duration>48</duration></note>';
     const song = page([[note('C4', 48)], [drum]]);
     expect(song.parts).toEqual([{ name: 'Part 0', voices: [0] }]);
-    expect(song.remarks).toEqual(['The drums are left out.']);
+    expect(song.remarks).toEqual([
+      'The drums are left out: the file does not say which drum each of their notes is.',
+    ]);
+    expect(song.sheet.bars[0]!.drums).toBeUndefined();
   });
 
   it('says when the page sends the reader back', () => {
@@ -545,7 +548,9 @@ describe('a small band in one file', () => {
       { name: 'Bass Guitar', voices: [4] },
     ]);
     expect(heard(song, song.sheet)).toEqual(SOUNDS);
-    expect(song.remarks).toContain('The drums are left out.');
+    // The drums are no part of the page, and they are kept: on its staff a note's height is the drum's number.
+    expect(song.remarks).toEqual([]);
+    expect(song.sheet.bars.map(({ drums }) => drums)).toEqual([[{ at: 0, key: 36, loud: 100 }]]);
   });
 
   it('is heard where it sounds: MusicXML', () => {
@@ -570,7 +575,9 @@ describe('a small band in one file', () => {
     ]);
     expect(song.parts.map((part) => part.voices)).toEqual([[0, 1], [2], [3], [4]]);
     expect(heard(song, song.sheet)).toEqual(SOUNDS);
-    expect(song.remarks).toContain('The drums are left out.');
+    // Where the file does not say which drum a note is, the place on the staff says it: the lowest space is the kick.
+    expect(song.remarks).toEqual([]);
+    expect(song.sheet.bars.map(({ drums }) => drums)).toEqual([[{ at: 0, key: 36, loud: 100 }]]);
   });
 });
 

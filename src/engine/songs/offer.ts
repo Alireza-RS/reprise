@@ -15,6 +15,8 @@ export interface Picked {
   tune: number;
   /** The other voices that come along. */
   others: readonly number[];
+  /** The drums come along, where the file has drums: unless this says no. */
+  drums?: boolean;
 }
 
 /** What is taken when nobody chooses: the likeliest tune, and what the same player plays besides. */
@@ -26,10 +28,21 @@ export const usualPick = (song: FileSong): Picked => ({
 });
 
 /** The page as it would be in the library. */
-export const pageOf = (song: FileSong, { title, composer, tune, others }: Picked): Sheet => ({
-  ...withoutWaiting(songOf(song, tune, others)),
+export const pageOf = (
+  song: FileSong,
+  { title, composer, tune, others, drums }: Picked,
+): Sheet => ({
+  ...withoutWaiting(
+    drums === false ? withoutDrums(songOf(song, tune, others)) : songOf(song, tune, others),
+  ),
   title: title.trim(),
   composer: composer.trim(),
+});
+
+/** The same page with nobody at the drums. */
+export const withoutDrums = (sheet: Sheet): Sheet => ({
+  ...sheet,
+  bars: sheet.bars.map(({ drums: _drums, ...bar }) => bar),
 });
 
 /** Everything that is in the file, for the ear: the tune first, and nothing left out. */
@@ -43,10 +56,11 @@ export const wholeOf = (song: FileSong, tune = song.tune): Sheet =>
 /**
  * Leaves out the bars at both ends in which nothing that was taken sounds. A
  * singer waits there for the piano: without the piano there is nothing to wait
- * for.
+ * for. Drums that come along are something to wait for.
  */
 function withoutWaiting(sheet: Sheet): Sheet {
   const isEmpty = (bar: SheetBar) =>
+    !bar.drums?.length &&
     bar.voices.every((events) => events.every((e) => e.pitches.length === 0 && !e.chord));
   const from = sheet.bars.findIndex((bar) => !isEmpty(bar));
   if (from < 0) return sheet;

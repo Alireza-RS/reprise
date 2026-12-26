@@ -179,14 +179,15 @@ describe('the looks', () => {
     const rest = [...used].filter((name) => !defined.has(name) && !own.has(name));
     // And some that are set from outside: how far along a slider stands, by the slider; how many bars
     // a section of a song has, by its box; how many bars a line of a hit has, how wide each of them
-    // is and how high its chords stand, by the line; the text of a card whose colour is the learner's
-    // own; and one that Obsidian sets on a phone. Each rule that uses one has something to fall back on.
+    // is and how high its chords stand, by the line; how many steps a bar of drums has, by its grid;
+    // the text of a card whose colour is the learner's own; and one that Obsidian sets on a phone.
+    // Each rule that uses one has something to fall back on.
     const added = ADDED_NAMES.map((name) => `--${name}`);
-    const boxes = ['--long', '--share', '--bars', '--rows', '--wide', '--far', '--need'];
+    const boxes = ['--long', '--share', '--bars', '--rows', '--wide', '--far', '--need', '--steps'];
     expect(rest.sort()).toEqual([...added, ...boxes, '--view-bottom-spacing'].sort());
     for (const name of rest)
       expect(
-        css.match(new RegExp(`var\\(${name}(?!, (0|1|0px|var\\(--tone-ink\\))\\))`, 'g')),
+        css.match(new RegExp(`var\\(${name}(?!, (0|1|16|0px|var\\(--tone-ink\\))\\))`, 'g')),
       ).toBeNull();
   });
 

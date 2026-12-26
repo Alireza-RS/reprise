@@ -53,6 +53,7 @@ describe('the list of settings', () => {
     const beside = [
       'micOk',
       'songId',
+      'resting',
       'voice',
       'timing',
       'quietUntil',

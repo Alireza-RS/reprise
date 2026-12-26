@@ -6,6 +6,7 @@
 // (or of more, if the learner wants more) comes before that bar line.
 
 import { rhythmAbc } from '../../content/rhythms';
+import type { DrumHit } from '../drums/kit';
 import type { Chord } from '../music/chords';
 import { noteName } from '../music/notes';
 import { rules } from '../rules';
@@ -68,6 +69,25 @@ const barsBetween = (score: Score, fromBar: number, toBar: number) =>
  */
 const originOf = (first: ScoreBar) =>
   first.startTick - Math.max(0, first.nominalTicks - first.lengthTicks);
+
+/** The strokes on the drums in the written bars `fromBar` to `toBar`, in milliseconds from where the passage is counted from. */
+export function passageDrums(
+  score: Score,
+  fromBar: number,
+  toBar: number,
+  bpm: number,
+): { ms: number; hit: DrumHit }[] {
+  const { drums } = score;
+  const bars = barsBetween(score, fromBar, toBar);
+  if (!drums || !bars[0]) return [];
+  const origin = originOf(bars[0]);
+  const per = beatMs(bpm);
+  return bars.flatMap((bar) =>
+    (drums[score.bars.indexOf(bar)] ?? [])
+      .filter(({ at }) => at < bar.lengthTicks)
+      .map((hit) => ({ ms: ((bar.startTick + hit.at - origin) / score.beatTicks) * per, hit })),
+  );
+}
 
 /** The moments at which the bars of a passage begin, in milliseconds from its first bar line. */
 export function barStarts(score: Score, fromBar: number, toBar: number, bpm: number): number[] {

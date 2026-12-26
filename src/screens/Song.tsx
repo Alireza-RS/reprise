@@ -22,8 +22,10 @@ import { sectionsOf, stepsOf } from '../engine/songs/glance';
 import {
   heardIn,
   instrumentsOf,
+  namesOfSong,
   playersOfSong,
   playSong,
+  restingIn,
   type Playing,
 } from '../features/songs/player';
 import { Notation } from '../ui/Notation';
@@ -148,6 +150,12 @@ export function SongScreen(props: { songId: string }) {
     [song, ownSounds],
   );
   const cast = instrumentsOf(players);
+  // Who of them is silent, so that the learner can be that one: chosen here, and kept song by song.
+  const hasDrums = !!song.score.drums;
+  const names = useMemo(() => namesOfSong(song.score, song.instrument === 'guitar'), [song]);
+  const resting = restingIn(song.id);
+  const isResting = (who: number | 'drums') =>
+    who === 'drums' ? resting.drums : resting.voices.includes(who);
   const isSessionSong = currentSong(model, catalog.value, prefs.value.songId) === song.id;
   const { parts, notes, time, fresh } = songProgress(model, catalog.value, song.id, now())!;
   const begun = path.steps.findLastIndex((step) =>
@@ -179,7 +187,19 @@ export function SongScreen(props: { songId: string }) {
         setPlaying(null);
         setIsOn(false);
       },
+      resting: restingIn(song.id),
     });
+  };
+  /** Lets somebody rest, or play again. What is playing goes on from its beginning with who is left. */
+  const toggle = (who: number | 'drums') => {
+    const { voices, drums } = restingIn(song.id);
+    const before: (number | 'drums')[] = [...voices, ...(drums ? (['drums'] as const) : [])];
+    const after = before.includes(who) ? before.filter((one) => one !== who) : [...before, who];
+    const { [song.id]: _gone, ...others } = prefs.value.resting ?? {};
+    const wasOn = isOn;
+    if (wasOn) stop();
+    void savePrefs({ resting: after.length > 0 ? { ...others, [song.id]: after } : others });
+    if (wasOn) play(section?.fromBar);
   };
 
   /** What sounds now, in the picture of the song. */
@@ -288,16 +308,50 @@ export function SongScreen(props: { songId: string }) {
           <a class="button" href={href(`edit/${song.id}`)} data-testid="change-notes">
             Change the notes
           </a>
+          <a class="button" href={href(`drums/${song.id}`)} data-testid="change-drums">
+            {hasDrums ? 'Change the drums' : 'Give it drums'}
+          </a>
           {song.score.chordSymbols.length > 1 && (
             <a class="button" href={href(`walk/${song.id}`)} data-testid="to-walk">
               What its chords do
             </a>
           )}
         </div>
-        {cast.length > 0 && (
+        {(cast.length > 0 || hasDrums) && (
           <p class="small muted played-by" data-testid="song-players">
-            Played by {heardIn(players)}.
+            Played by {heardIn(players, hasDrums)}.
           </p>
+        )}
+        {names.length + (hasDrums ? 1 : 0) > 1 && (
+          <div class="who-plays" data-testid="song-parts">
+            <span class="small muted">
+              Who plays it. Switch off the part that you want to play yourself:
+            </span>
+            <div class="row">
+              {names.map((name, v) => (
+                <button
+                  type="button"
+                  class={`chip ${isResting(v) ? '' : 'on'}`}
+                  aria-pressed={!isResting(v)}
+                  onClick={() => toggle(v)}
+                  data-testid={`song-part-${v}`}
+                >
+                  {name}
+                </button>
+              ))}
+              {hasDrums && (
+                <button
+                  type="button"
+                  class={`chip ${isResting('drums') ? '' : 'on'}`}
+                  aria-pressed={!isResting('drums')}
+                  onClick={() => toggle('drums')}
+                  data-testid="song-drums"
+                >
+                  Drums
+                </button>
+              )}
+            </div>
+          </div>
         )}
       </div>
 

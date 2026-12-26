@@ -6,6 +6,7 @@ import { normalizePath, Notice, Platform, requestUrl } from 'obsidian';
 import captureCode from '../../public/worklets/capture.js?raw';
 import { APP_NAME } from '../app/brand';
 import { asRequest, configureHost, followKeys, type RecordPlace } from '../app/host';
+import { DRUMS_FILE } from '../engine/drums/kit';
 import { CALLED, type Instrument } from '../engine/score/players';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
@@ -170,10 +171,17 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
         if (names.length === 0) continue;
         const list =
           names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+        // Nothing can stand in for the drums: without their recordings a song plays without them.
+        const noDrums = names.includes(`the ${DRUMS_FILE}`);
+        const meanwhile = !noDrums
+          ? 'The piano plays instead'
+          : names.length === 1
+            ? 'A song plays without them'
+            : 'The piano plays instead, and a song plays without its drums,';
         new Notice(
           kind === 'fetched'
             ? `${APP_NAME} has fetched the recordings of ${list} and keeps them beside the plugin.`
-            : `${APP_NAME} could not fetch the recordings of ${list}. The piano plays instead until there is a connection.`,
+            : `${APP_NAME} could not fetch the recordings of ${list}. ${meanwhile} until there is a connection.`,
           8000,
         );
       }

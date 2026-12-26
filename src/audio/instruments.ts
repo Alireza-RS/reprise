@@ -141,15 +141,19 @@ const WAIT_MS = 5000;
 /**
  * Begins to play as soon as the instruments of the piece are there, and the
  * piano: nobody should hear the first bars of a quartet on a piano. What has
- * not come in time is played by the piano until it has.
+ * not come in time is played by the piano until it has, and drums that have
+ * not come are not heard until they have.
  */
 export function withInstruments(
   names: readonly Instrument[],
   begin: () => { stop: () => void },
+  /** Something else that the piece needs, such as the drums. */
+  also?: { isThere: () => boolean; fetch: () => Promise<void> },
 ): { stop: () => void } {
   wanted = new Set(names);
   const missing = names.filter((name) => !packs.has(name));
-  if (missing.length === 0) return withPiano(begin);
+  const more = also && !also.isThere() ? [also.fetch()] : [];
+  if (missing.length === 0 && more.length === 0) return withPiano(begin);
   let playing: { stop: () => void } | null = null;
   let isOver = false;
   const start = () => {
@@ -157,7 +161,7 @@ export function withInstruments(
     if (!isOver) playing ??= begin();
   };
   const limit = window.setTimeout(start, WAIT_MS);
-  void Promise.allSettled([fetchPiano(), ...missing.map(fetchInstrument)]).then(start);
+  void Promise.allSettled([fetchPiano(), ...missing.map(fetchInstrument), ...more]).then(start);
   return {
     stop() {
       isOver = true;

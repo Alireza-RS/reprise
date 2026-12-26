@@ -26,6 +26,20 @@ They are made by `scripts/instruments.py` from
 
 `LICENSE` says which instrument comes from which, and what was changed.
 
+## The drums
+
+`drums.mp3` is the kit that plays the drums of a song: 45 sounds, one after
+the other, from the kick to the triangle. `drums.json` says of each sound
+where in the file it begins, how long it is, and how loud it is beside a firm
+stroke on the snare (every sound is stored as loud as the file allows, so
+that the quiet ones lose nothing to the packing). `src/audio/drums.ts` plays
+them, and `src/engine/drums/kit.ts` says which drum of a file is which sound
+at which strength. They are made by `scripts/drums.py` from
+
+- [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), CC0
+- the hand clap of [Body Percussion](https://github.com/sfzinstruments/body_percussion),
+  CC0, as [kringel-samples](https://github.com/Gradigang-Solutions/kringel-samples) keeps it
+
 Not here, because no recording free of conditions was found for them: a
 choir and a mandolin. Sung parts are played by a violin, a viola or a cello,
 whichever has their range, and a mandolin or a lute by the guitar.

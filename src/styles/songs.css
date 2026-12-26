@@ -862,8 +862,20 @@ button.tile {
   margin-bottom: 0;
 }
 /* The chosen kind is told by a tick as well, not by its colour alone. */
-.kinds .chip.on::before {
+.kinds .chip.on::before,
+.who-plays .chip.on::before {
   content: '✓ ';
+}
+/* Who plays a song: a line of words, and under it one switch for each part. */
+.who-plays {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+.who-plays .chip:not(.on) {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
 }
 /* On the narrowest phone, with large letters, a long name must break and not push the page wide. */
 .newer .steps > li {
@@ -891,4 +903,184 @@ button.tile {
   .newer .steps > li > button {
     padding-inline: 0.6rem;
   }
+}
+
+/* ---- The drums of a song as a grid: a row for each drum, a column for each step of the bar ---- */
+.drum-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0.9rem 0;
+}
+/* The bar before, which bar it is, the next bar: they stay side by side on the narrowest phone. */
+.drum-bars > .row {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.drum-bars > .row > button {
+  flex: none;
+  min-width: 2.6rem;
+  padding-inline: 0.5rem;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+/* Every bar of the song as a small block: filled where it has drums. After every fourth one there
+   is a little more room, so that they can be counted. */
+.drum-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.drum-dot {
+  width: 0.8rem;
+  height: 1.5rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  background: transparent;
+}
+.drum-dot:nth-child(4n) {
+  margin-right: 5px;
+}
+.drum-dot.has {
+  background: var(--muted);
+  border-color: var(--muted);
+}
+.drum-dot.is-twin {
+  background: var(--gilt);
+  border-color: var(--gilt);
+}
+.drum-dot.is-at {
+  background: var(--accent);
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.drum-strength {
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+/* The steps share the room that the names of the drums leave. Where that is too little for a
+   finger (a phone, a narrow pane), the grid is pushed sideways and the names stay in sight. */
+.drum-scroll {
+  container-type: inline-size;
+  overflow-x: auto;
+  margin-bottom: 0.7rem;
+}
+.drum-table {
+  border-collapse: separate;
+  border-spacing: 2px;
+  width: 100%;
+  /* A short bar does not spread over the whole page. */
+  max-width: calc(11rem + var(--steps, 16) * 3rem);
+}
+.drum-table th,
+.drum-table td {
+  padding: 0;
+  border-bottom: 0;
+  vertical-align: middle;
+}
+.drum-table th {
+  font-family: var(--font-label);
+  font-size: var(--text-small);
+  font-weight: normal;
+  text-align: center;
+  color: var(--muted);
+}
+.drum-table thead th {
+  padding-bottom: 0.25rem;
+}
+.drum-table thead th.is-beat {
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+}
+.drum-table .drum-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  /* As narrow as its longest name: the steps take the rest. */
+  width: 1%;
+  padding-right: 0.7rem;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--paper);
+}
+/* A beat begins a little apart from the one before it. */
+.drum-table td.is-beat:not(:nth-child(2)),
+.drum-table th.is-beat:not(:nth-child(2)) {
+  padding-left: 0.5rem;
+}
+.drum-step {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-width: 26px;
+  max-width: 2.75rem;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  padding: 0;
+  border-radius: var(--radius-key);
+  box-shadow: none;
+  background: var(--card);
+}
+/* Little room: the names take two lines and smaller letters, so that more steps are in sight. */
+@container (max-width: 44em) {
+  .drum-table .drum-name {
+    padding-right: 0.4rem;
+    font-size: 0.68rem;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    white-space: normal;
+  }
+}
+/* A stroke is a dot: small for a soft one, larger for a firm one, and with a ring round it for a hard one. */
+.drum-step::after {
+  content: '';
+  position: absolute;
+  inset: 50%;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.drum-step.soft::after {
+  inset: 38%;
+  opacity: 0.75;
+}
+.drum-step.firm::after {
+  inset: 27%;
+}
+.drum-step.hard::after {
+  inset: 22%;
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--accent);
+}
+/* One that lies between two steps is a square standing on its corner. */
+.drum-step.between::after {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.drum-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+/* The tick stays beside the first line of what it says. */
+.drum-alike {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.drum-alike > input {
+  flex: none;
+  margin-top: 0.3em;
+}
+.drum-save {
+  align-items: center;
+  margin-top: 0.9rem;
 }

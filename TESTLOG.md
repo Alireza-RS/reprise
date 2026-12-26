@@ -3225,3 +3225,41 @@ new page, a slow connection, and the last five minutes of that movement.
 GitHub's first pass of this version stopped at one browser test, and nothing was published. An
 older test listened for the sung line of a song on the piano. That line is played by a violin
 now, which is what this version is for, and the test listens for that instead.
+
+## The drums of a file: kept, played on a recorded kit, switched off, put right on a grid (26 December 2026)
+
+Version 1.8.0. The drums of a MuseScore, MusicXML or MIDI file come in with its notes. A song
+keeps them in one line of its text, and a kit of 45 recorded sounds plays them. Every part and
+the drums have a switch on the song's page, the song's own drums keep the beat in timed practice
+in place of the click, and a grid of sixteen steps changes them or gives a song drums.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,174 passed in 101 files |
+| Browser tests: the main path (a file with drums is added, heard, each part switched off, a bar changed on the grid and kept), the two new settings, the older tests that listen to pieces, the lists that go through every page | passed |
+| Inside Obsidian 1.15.1 | 2 passed: without a connection a song plays without its drums and says so, with one the kit is fetched once and kept |
+| A made-up song of six minutes with drums, played to its end | first stroke 0.6 s after the press, 2,340 strokes and 900 notes, none handed over late, the last stroke where it belongs, memory from 19 to 49 MB |
+| A plain groove against a plain phrase of the piano, by the broadcasters' measure of loudness | about 3 units under the piano, the guard at the loudspeaker idle |
+| Pictures of the grid, the switches and the offer, wide, in a narrow pane, on a phone and on the narrowest phone with large letters | looked at; the grid was built again after the first look (below) |
+
+Found by its own tests, and mended: a last stroke that falls on the first beat after everything
+else got no bar in a MIDI file. The rimshot was packed and no drum played it. A strength outside
+what MIDI allows was kept as it came.
+
+Found by looking at the pictures, and mended: on a wide screen twelve of the sixteen steps of a
+bar were in sight, and on the narrowest phone one. The steps now share the room that the names
+leave, the names take two lines and small letters where room is short, and a phone shows ten
+steps with the rest a push of the thumb away. The plugin told of missing drums that the piano
+would play instead, which it cannot.
+
+Found by the checks of the style sheets, and mended: the grid asked the width of its box in a
+measure that means Obsidian's page inside Obsidian.
+
+Two settings were added, and who rests in each song is kept beside them. A record without them
+reads as before, and the shape of the practice record is unchanged. A song's drums are a comment
+line in its own text, so an older version of the app plays such a song without them.
+
+Not proven here: how the kit sounds to ears, files with drums from MuseScore itself (only made-up
+ones in its format were read), Firefox and Safari decoding the kit's file, Obsidian on a phone,
+and drums beside a real microphone.

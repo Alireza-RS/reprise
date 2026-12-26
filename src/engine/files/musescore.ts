@@ -3,7 +3,8 @@
 // bar one voice after the other. Files of version 2 mix the voices of a bar
 // and say with every note which one it belongs to.
 
-import type { SpelledNote } from '../music/notes';
+import { ACCENT, FIRM } from '../drums/kit';
+import { spelledToMidi, type SpelledNote } from '../music/notes';
 import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE, beatTicksFor } from '../score/score';
 import {
   eventTicks,
@@ -21,6 +22,7 @@ import { spellOne } from '../score/spell';
 import { FileTrouble, type FileSong, type Placed } from './filesong';
 import {
   barAt,
+  beat,
   known,
   newFrame,
   newPart,
@@ -69,6 +71,8 @@ interface Staff {
   /** Which staff of its part, counted from 1. */
   number: number;
   shift: Shift;
+  /** A staff of drums: its notes are strokes, and it says nothing about the key. */
+  isKit?: boolean;
 }
 
 /** A place on a staff: a bar, and the ticks from its beginning. */
@@ -96,6 +100,7 @@ export function readMuseScore(root: Xml): FileSong {
   const frame = newFrame();
   const parts: PartReading[] = [];
   const staves: (Staff | null)[] = [];
+  const kits: { kit: PartReading; part: PartReading }[] = [];
   childrenOf(score, 'Part').forEach((el, i) => {
     const instrument = child(el, 'Instrument');
     const name =
@@ -114,7 +119,18 @@ export function readMuseScore(root: Xml): FileSong {
       if (isDrums) part.drums = true;
       // A linked staff has the same notes once more, mostly as numbers on strings.
       const isCopy = child(staff, 'linkedTo') !== undefined && k > 0;
-      staves.push(isDrums || isCopy ? null : { part, number: k + 1, shift });
+      // A staff of drums is read like any other, into a part that is never printed: where its
+      // notes stand is all that is wanted of them, and a note's height there is the drum's number.
+      const kit = isDrums && !isCopy ? newPart('') : null;
+      if (kit) kits.push({ kit, part });
+      staves.push(
+        isCopy
+          ? null
+          : kit
+            ? { part: kit, number: 1, shift: NO_SHIFT, isKit: true }
+            : { part, number: k + 1, shift },
+      );
+      if (kit) return;
       if (group === 'tablature') part.tablature.add(k + 1);
       const clef = textAt(staff, 'defaultClef') || textAt(staff, 'defaultConcertClef');
       setClef(part, k + 1, 0, clefOf(clef));
@@ -128,7 +144,9 @@ export function readMuseScore(root: Xml): FileSong {
   // Staves may have keys of their own. The first one that has a key says it for all.
   const keyed = music.findIndex(
     (measures, s) =>
-      staves[s] && measures.some((m) => insideOf(m).some((el) => el.name === 'KeySig')),
+      staves[s] &&
+      !staves[s].isKit &&
+      measures.some((m) => insideOf(m).some((el) => el.name === 'KeySig')),
   );
   music.forEach((measures, s) => {
     const staff = staves[s];
@@ -162,6 +180,16 @@ export function readMuseScore(root: Xml): FileSong {
     });
     moveOctaves(staff, going);
   });
+  for (const { kit, part } of kits)
+    for (const { bars } of kit.voices.values())
+      for (const [b, list] of bars)
+        for (const { at, event } of list)
+          for (const pitch of event.pitches) {
+            // A note that a curve leads onto is the same stroke still.
+            if (kit.held.has(pitch)) continue;
+            const loud = /!accent!|!marcato!/.test(event.signs ?? '') ? ACCENT : FIRM;
+            beat(part, b, { at: Math.round(at), key: spelledToMidi(pitch), loud });
+          }
   return putTogether(parts, frame, namesIn(score));
 }
 

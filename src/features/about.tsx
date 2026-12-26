@@ -367,6 +367,12 @@ function AboutScreen() {
           for a choir, so what is sung is played by bowed strings.
         </p>
         <p>
+          The drums of a song are a jazz kit that the drummer Austin McMahon played for Virtuosity
+          Drums of Versilian Studios, with hand percussion from the same collection and a hand clap
+          from an open collection of body percussion. All of it was given away free of any
+          condition.
+        </p>
+        <p>
           Many of the free pieces come with the app. People of the Mutopia Project have typed them
           in and given them away, or ask only to be named, as they are beside each piece.
         </p>

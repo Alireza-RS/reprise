@@ -2,8 +2,9 @@
 // its time, which part of it is the tune, and what it asks for.
 
 import { useMemo, useState } from 'preact/hooks';
-import { plural } from '../../app/format';
+import { listed, plural } from '../../app/format';
 import { prefs } from '../../app/state';
+import { drumName, drumsUsed } from '../../engine/drums/kit';
 import { namesOf, partnersOf, type FileSong } from '../../engine/files/filesong';
 import { namesIn } from '../../engine/music/notes';
 import { writeSheet } from '../../engine/score/abc';
@@ -22,7 +23,7 @@ import { Notation } from '../../ui/Notation';
 import { Sheet as Overlay } from '../../ui/Sheet';
 import { Terms } from '../../ui/Terms';
 import { keyName } from './Head';
-import { heardIn, playersOfSheet, sungIn, usePlayer } from './player';
+import { hasDrumsIn, heardIn, playersOfSheet, sungIn, usePlayer } from './player';
 import { PlayerBar } from './PlayerBar';
 
 /** Something found or opened that can be added. */
@@ -155,6 +156,59 @@ function Parts(props: {
   );
 }
 
+/** The drums of a file: they are not a part on the page, and they can come along all the same. */
+function Drums(props: {
+  sheet: Sheet;
+  comes: boolean;
+  isPlaying: boolean;
+  onComes: (comes: boolean) => void;
+  onPlay: () => void;
+}) {
+  const { sheet } = props;
+  const about = useMemo(() => {
+    const bars = sheet.bars.map(({ drums }) => drums);
+    const strokes = bars.reduce((sum, bar) => sum + (bar?.length ?? 0), 0);
+    const used = drumsUsed(bars).map((key) => drumName(key).toLowerCase());
+    const named = used.length > MANY_DRUMS ? [...used.slice(0, MANY_DRUMS), 'more'] : used;
+    return `${plural(strokes, 'stroke')}: ${listed(named)}`;
+  }, [sheet]);
+  return (
+    <section class="offer-parts offer-drums" data-testid="offer-drums">
+      <h3>Its drums</h3>
+      <p class="small muted">
+        They are not printed. They are heard when the song plays, and they can keep the beat while
+        you practise, in place of the click.
+      </p>
+      <ul>
+        <li>
+          <span class="part-name">
+            <span>
+              <strong>Drums</strong>{' '}
+              <span class="small muted" data-testid="drums-about">
+                {about}
+              </span>
+            </span>
+          </span>
+          <label class="part-comes">
+            <input
+              type="checkbox"
+              checked={props.comes}
+              onChange={(event) => props.onComes(event.currentTarget.checked)}
+              data-testid="comes-drums"
+            />
+            <span>come along</span>
+          </label>
+          <button type="button" class="quiet" onClick={props.onPlay} data-testid="hear-drums">
+            {props.isPlaying ? 'Stop' : 'Hear them'}
+          </button>
+        </li>
+      </ul>
+    </section>
+  );
+}
+/** As many drums are named before "and more". */
+const MANY_DRUMS = 5;
+
 /** For a file that has no bar lines of its own: they can be moved until the strong beats are right. */
 function BarLines(props: { song: FileSong; onMove: (before: number) => void }) {
   const { lines } = props.song;
@@ -244,6 +298,7 @@ export function Preview(props: {
     [song, ownSounds],
   );
   const sung = useMemo(() => sungIn(song.sheet), [song]);
+  const hasDrums = useMemo(() => hasDrumsIn(song.sheet), [song]);
   const standsIn = players.some((one, v) => one && sung[v]);
 
   const page = useMemo(() => pageOf(song, pick), [song, pick]);
@@ -262,7 +317,13 @@ export function Preview(props: {
     stop();
     const read = await offer.again!(before);
     setSongs(read);
-    setPick(({ title, composer, tune, others }) => ({ title, composer, tune, others }));
+    setPick(({ title, composer, tune, others, drums }) => ({
+      title,
+      composer,
+      tune,
+      others,
+      ...(drums === undefined ? {} : { drums }),
+    }));
   };
   const add = async (waits: boolean) => {
     stop();
@@ -334,9 +395,9 @@ export function Preview(props: {
             </button>
           )}
         </div>
-        {players.some(Boolean) && (
+        {(players.some(Boolean) || hasDrums) && (
           <p class="small muted" data-testid="offer-players">
-            Played by {heardIn(players)}.
+            Played by {heardIn(players, hasDrums)}.
             {standsIn &&
               ' What is sung is bowed: nobody has given away recordings of singers without conditions.'}
           </p>
@@ -372,6 +433,21 @@ export function Preview(props: {
                 : play(`part-${voice}`, onlyVoices(song.sheet, [voice]), undefined, [
                     players[voice] ?? null,
                   ])
+            }
+          />
+        )}
+        {hasDrums && (
+          <Drums
+            sheet={song.sheet}
+            comes={pick.drums !== false}
+            isPlaying={playing === 'drums'}
+            onComes={(comes) => setPick({ ...pick, drums: comes })}
+            onPlay={() =>
+              playing === 'drums'
+                ? stop()
+                : play('drums', song.sheet, undefined, undefined, {
+                    voices: song.sheet.voices.map((_, v) => v),
+                  })
             }
           />
         )}

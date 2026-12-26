@@ -195,8 +195,10 @@ describe('the bytes of a MIDI file', () => {
     const both = readMidi(
       midiFile([track([on(0, 38, 9), off(100, 38, 9), on(0, 60), off(480, 60)])]),
     );
+    // The drums are no part of the page, and they are kept: which drum, where in its bar, how hard.
     expect(both.parts).toHaveLength(1);
-    expect(both.remarks).toContain('The drums are left out.');
+    expect(both.remarks.join(' ')).not.toMatch(/drum/i);
+    expect(both.sheet.bars[0]!.drums).toEqual([{ at: 0, key: 38, loud: 64 }]);
   });
 });
 

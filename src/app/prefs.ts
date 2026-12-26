@@ -84,6 +84,12 @@ export interface Prefs {
   easeOff: boolean;
   /** Go on clicking after the count-in. */
   clickThrough: boolean;
+  /**
+   * A song that has drums is practised in time to them, and not to the click:
+   * never, unless the microphone listens for the notes (it would hear the drums
+   * as well), or always, for whoever wears headphones.
+   */
+  drumsKeepTime: 'never' | 'cable' | 'always';
   /** Click higher on the first beat of a bar. */
   clickAccent: boolean;
 
@@ -108,6 +114,8 @@ export interface Prefs {
   noteVoice: Voice;
   /** A piece for several instruments is played by recordings of them, and not all of it by the piano. */
   ownSounds: boolean;
+  /** How loud the drums of a piece are beside its other instruments: 1 as they come. */
+  drumVolume: number;
   /** Tuning reference: the frequency of the A above middle C. */
   a4: number;
 
@@ -164,6 +172,8 @@ export interface Prefs {
   micOk: boolean;
   /** The song the one-tap session works on, or null to let the app choose. */
   songId: string | null;
+  /** Who is silent when a song plays, song by song: voices by their numbers, and `drums`. */
+  resting: Readonly<Record<string, readonly (number | 'drums')[]>>;
   /** Comfortable singing range as MIDI numbers, once measured. */
   voice: { low: number; high: number; measuredAt: number } | null;
   /** Usual lateness of each kind of input on this device (see engine/time/calibrate for the kinds). */
@@ -207,6 +217,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   tempoSteps: 4,
   easeOff: true,
   clickThrough: true,
+  drumsKeepTime: 'cable',
   clickAccent: true,
 
   singWithin: 50,
@@ -219,6 +230,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   chime: true,
   noteVoice: 'keys',
   ownSounds: true,
+  drumVolume: 1,
   a4: 440,
 
   listenAlong: false,
@@ -245,6 +257,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
 
   micOk: false,
   songId: null,
+  resting: {},
   voice: null,
   timing: {},
   quietUntil: 0,
@@ -259,6 +272,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
 type Beside =
   | 'micOk'
   | 'songId'
+  | 'resting'
   | 'voice'
   | 'timing'
   | 'quietUntil'

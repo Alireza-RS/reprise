@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
 import { catalog, learner, prefs } from '../../app/state';
-import { feedbackSound, playSequence, type Sequence } from '../../audio/engine';
+import { fetchDrums, hasDrums, hitDrum } from '../../audio/drums';
+import { audio, feedbackSound, playSequence, type Sequence } from '../../audio/engine';
+import { micState } from '../../audio/mic';
 import { Outcome } from '../../drills/common';
 import type { DrillProps, DrillResult } from '../../drills/types';
 import { keysForSong } from '../../drills/WaitChunk';
@@ -12,11 +14,12 @@ import { melodyRange } from '../../engine/score/score';
 import { lookInside } from '../../engine/session/inside';
 import { findingSkill } from '../../engine/skills/catalog';
 import type { Song } from '../../engine/songs/library';
+import { restingIn } from '../songs/player';
 import { gradeWithChords, judgeChords, type ChordSpotResult } from '../../engine/time/chordplay';
 import { isLoose, windowFor } from '../../engine/time/match';
 import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { judgeThrough, type Through } from '../../engine/time/through';
-import { passageTimeline, type ChordSpot } from '../../engine/time/timeline';
+import { passageDrums, passageTimeline, type ChordSpot } from '../../engine/time/timeline';
 import { midiChannel } from '../../midi/midi';
 import { IslandMap } from '../../screens/skills/IslandMap';
 import { mountainNow } from '../../screens/skills/now';
@@ -261,6 +264,42 @@ function TimedPassage({
     return () => player.current?.stop();
   }, []);
 
+  // A song that has drums is practised in time to them, where the learner wants that and they are not resting.
+  const beaten = useMemo(
+    () => passageDrums(song.score, fromBar, toBar, bpm),
+    [song, fromBar, toBar, bpm],
+  );
+  const { drumsKeepTime } = prefs.value;
+  const drumsWanted =
+    beaten.length > 0 &&
+    !restingIn(song.id).drums &&
+    (drumsKeepTime === 'always' || (drumsKeepTime === 'cable' && micState.value !== 'on'));
+  useEffect(() => {
+    if (drumsWanted) void fetchDrums().catch(() => undefined);
+  }, [drumsWanted]);
+  /** (Where their recordings could not be fetched, the click keeps the beat as before.) */
+  const drumsNow = () => drumsWanted && hasDrums();
+  const strokes = () =>
+    beaten.map(({ ms, hit }) => ({
+      at: ms / 1000,
+      dur: 0.2,
+      midi: [],
+      play: (when: number, into: AudioNode) =>
+        void hitDrum(audio(), hit, when, into, prefs.value.drumVolume),
+    }));
+  const begin = () =>
+    void run.start(
+      timeline,
+      drumsNow()
+        ? {
+            clickThrough: false,
+            sound: (origin) => {
+              player.current = playSequence(strokes(), { startAt: origin });
+            },
+          }
+        : {},
+    );
+
   const active = run.phase === 'count' || run.phase === 'play';
   const charOf = (startChar: number) => cut.charAt(startChar);
   const chars = (list: readonly number[]) =>
@@ -293,13 +332,19 @@ function TimedPassage({
           midi: leftHandShape(spot.chord, split),
         }))
       : [];
+    const withDrums = drumsNow();
     void run.start(timeline, {
       demo: true,
+      ...(withDrums ? { clickThrough: false } : {}),
       sound: (origin) => {
-        player.current = playSequence([...melody, ...under], {
+        player.current = playSequence([...melody, ...under, ...(withDrums ? strokes() : [])], {
           startAt: origin,
           voice: song.instrument === 'guitar' ? 'pluck' : 'keys',
-          onNote: (i) => setDemoKeys(i < melody.length ? [melody[i]!.midi] : []),
+          onNote: (i) => {
+            // (A stroke on a drum is no key.)
+            if (i < melody.length + under.length)
+              setDemoKeys(i < melody.length ? [melody[i]!.midi] : []);
+          },
           onEnd: () => setDemoKeys([]),
         });
       },
@@ -326,9 +371,11 @@ function TimedPassage({
           ? `All of it, from the first note to the last, after ${countInWords()} of clicks.`
           : chords
             ? 'Play the tune in time and add each chord with the left hand, on the beat where it changes.'
-            : prefs.value.clickThrough
-              ? `Play it in time with the click. First, ${countInWords()} of clicks to count you in.`
-              : `Play it in time. You hear ${countInWords()} of clicks, and then you keep the beat yourself.`}
+            : drumsWanted
+              ? `Play it in time with its drums. First, ${countInWords()} of clicks to count you in.`
+              : prefs.value.clickThrough
+                ? `Play it in time with the click. First, ${countInWords()} of clicks to count you in.`
+                : `Play it in time. You hear ${countInWords()} of clicks, and then you keep the beat yourself.`}
       </p>
       {mode === 'through' && !finished && (
         <p class="small left" data-testid="through-how">
@@ -400,7 +447,7 @@ function TimedPassage({
                 type="button"
                 class="primary big"
                 ref={startButton}
-                onClick={() => void run.start(timeline)}
+                onClick={begin}
                 data-testid="start-run"
               >
                 Start

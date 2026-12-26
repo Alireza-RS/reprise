@@ -21,4 +21,22 @@ All of them are under CC0 1.0, which puts them into the public domain
   project: https://github.com/freepats/spanish-classical-guitar
   From it: guitar.
 
+The file drums.mp3 holds a drum kit and hand percussion, packed by
+scripts/drums.py: one or a few strengths of each drum, brought to one channel,
+each from its first moment on and one after the other, the long ring of a
+cymbal faded out after a few seconds, and the rumble of the room taken away
+under cymbals and small percussion. Of the kick and the snare the microphone
+close to the drum and the pair above the kit are laid on each other as they
+were recorded. Nothing was added. These recordings are under CC0 1.0 as well:
+
+- Virtuosity Drums, by Versilian Studios LLC: a kit played with sticks by
+  Austin McMahon and recorded at Virtuosity Musical Instruments in Boston,
+  with hand percussion of Versilian Studios and of Karoryfer Samples:
+  https://github.com/sfzinstruments/virtuosity_drums
+  From it: everything in drums.mp3 but the hand clap.
+- Body Percussion: https://github.com/sfzinstruments/body_percussion
+  From it: the hand clap, in the form in which
+  https://github.com/Gradigang-Solutions/kringel-samples keeps it (16 bits,
+  made as loud as its neighbours there).
+
 CC0 asks for no credit. They are named because they are owed thanks.

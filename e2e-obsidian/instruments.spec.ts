@@ -3,9 +3,10 @@
 // the app's code is kept when a piece first needs it, and kept beside the
 // plugin from then on.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { installEar, sounded } from '../e2e/ear';
+import { drummed, installEar, sounded } from '../e2e/ear';
+import { withDrums } from '../src/engine/drums/kit';
 import { expect, test } from './obsidian';
 
 const BESIDE = '.obsidian/plugins/reprise';
@@ -114,4 +115,75 @@ test('a piece for a flute and a cello fetches the recordings of the two when it 
   expect(blown.rounds).toHaveLength(1);
   expect(blown.rounds[0]!.until - blown.rounds[0]!.at).toBeGreaterThan(0.6);
   expect(asked()).toHaveLength(2);
+});
+
+// Made up: a tune over a kick on one and three and a snare on two and four.
+const BEATEN = withDrums(
+  ['X:1', 'T:Made up with drums', 'M:4/4', 'L:1/4', 'Q:1/4=120', 'K:C'].join('\n') +
+    '\nc d e g | a g e c | d e d c | c4 |]\n',
+  Array<{ at: number; key: number; loud: number }[]>(4).fill(
+    [36, 38, 36, 38].map((key, beat) => ({ at: beat * 20160, key, loud: 100 })),
+  ),
+);
+
+test('the drums of a song are fetched like an instrument: without a connection the song plays without them and says so, and with one they are fetched once and kept', async ({
+  obsidian,
+}) => {
+  const { page, web } = obsidian;
+  let isConnected = false;
+  web.answer = (url) =>
+    isConnected && /instruments\/drums\.mp3$/.test(url) ? new Uint8Array(fileOf('drums')) : 404;
+  await installEar(page, 'now');
+  await obsidian.openApp();
+  await obsidian.show('add');
+  await page
+    .getByTestId('song-file')
+    .setInputFiles({ name: 'beaten.abc', mimeType: 'text/plain', buffer: Buffer.from(BEATEN) });
+  const button = page.getByTestId('offer-hear');
+  await expect(page.getByTestId('drums-about')).toHaveText('16 strokes: kick and snare');
+  const asked = () => web.asked.filter((url) => url.includes('/instruments/'));
+  const kept = () =>
+    readdirSync(join(obsidian.vault, BESIDE)).filter((name) => name.includes('drums'));
+
+  /** Plays it until its tune is heard, and says how many notes and strokes went to the sound card. */
+  const hear = async () => {
+    const all = { tones: 0, strokes: 0 };
+    const take = async () => {
+      const heard = await sounded(page);
+      all.tones += heard.tones.length;
+      all.strokes += drummed(heard).length;
+      return all.tones;
+    };
+    await sounded(page);
+    await button.click();
+    await expect(button).toHaveText('Stop');
+    await expect.poll(take, { timeout: 15_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(400);
+    await take();
+    await button.click();
+    await expect(button).not.toHaveText('Stop');
+    return all;
+  };
+
+  // No connection: the tune plays, the drums are silent, and one notice says why.
+  expect((await hear()).strokes).toBe(0);
+  await expect(page.locator('.notice')).toHaveText([
+    /^Reprise could not fetch the recordings of the drums\. A song plays without them until there is a connection\.$/,
+  ]);
+  expect(kept()).toEqual([]);
+
+  // With one they are fetched when the song is played again, and kept beside the plugin.
+  isConnected = true;
+  expect((await hear()).strokes).toBeGreaterThan(0);
+  expect(kept()).toEqual(['instrument-drums.mp3']);
+  expect(
+    readFileSync(join(obsidian.vault, BESIDE, 'instrument-drums.mp3')).equals(fileOf('drums')),
+  ).toBe(true);
+  await expect(page.locator('.notice').filter({ hasText: 'has fetched' })).toHaveText(
+    /^Reprise has fetched the recordings of the drums and keeps them beside the plugin\.$/,
+  );
+  // From then on they are read from there.
+  const before = asked().length;
+  expect((await hear()).strokes).toBeGreaterThan(0);
+  expect(asked()).toHaveLength(before);
 });

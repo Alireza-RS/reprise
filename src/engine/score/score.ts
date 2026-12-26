@@ -13,6 +13,7 @@
 // This module has no DOM dependency and runs in Node.
 
 import abcjs from 'abcjs';
+import { drumsIn, type DrumHit } from '../drums/kit';
 import {
   LETTERS,
   spelledToMidi,
@@ -150,6 +151,8 @@ export interface Score {
   hasLyrics: boolean;
   /** Things the interpreter met and could not honour. */
   warnings: string[];
+  /** What the drums do in each of `bars`, where the song has drums: heard, and not printed. */
+  drums?: (readonly DrumHit[] | undefined)[];
 }
 
 export class ScoreError extends Error {}
@@ -618,6 +621,8 @@ export function parseScore(abc: string): Score {
   const hasPickup = !!first && rawBars.length > 1 && first.lengthTicks < first.nominalTicks - HAIR;
   const numberOf = (ordinal: number) => (hasPickup ? ordinal : ordinal + 1);
   const bars: ScoreBar[] = rawBars.map((b, i) => ({ number: numberOf(i), ...b }));
+  // The drums stand in a line of their own that the notation does not read: bar by bar, as written.
+  const drums = drumsIn(abc).slice(0, bars.length);
 
   const voices: ScoreVoice[] = voiceStates.map((state) => {
     for (const note of state.notes) note.bar = numberOf(state.barOrdinals.get(note) ?? 0);
@@ -679,6 +684,7 @@ export function parseScore(abc: string): Score {
     playOrder: unrollRepeats(bars),
     hasLyrics: notes.some((n) => n.lyric !== undefined),
     warnings,
+    ...(drums.some((bar) => bar?.length) ? { drums } : {}),
   };
 }
 
@@ -768,6 +774,28 @@ function performNotes(score: Score, source: readonly ScoreNote[]): PerformedNote
     for (const note of byBar.get(barIndex) ?? []) {
       out.push({ note, startTick: clock + (note.startTick - bar.startTick), pass });
     }
+    clock += bar.lengthTicks;
+  }
+  return out;
+}
+
+/** A stroke on a drum where it falls as the song is played. */
+export interface PerformedHit {
+  hit: DrumHit;
+  startTick: number;
+  /** The written number of its bar. */
+  bar: number;
+}
+
+/** The strokes on the drums in playing order: a bar that is played twice is drummed twice. */
+export function performDrums(score: Score): PerformedHit[] {
+  if (!score.drums) return [];
+  const out: PerformedHit[] = [];
+  let clock = 0;
+  for (const barIndex of score.playOrder) {
+    const bar = score.bars[barIndex]!;
+    for (const hit of score.drums[barIndex] ?? [])
+      if (hit.at < bar.lengthTicks) out.push({ hit, startTick: clock + hit.at, bar: bar.number });
     clock += bar.lengthTicks;
   }
   return out;

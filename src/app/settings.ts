@@ -393,6 +393,19 @@ export const GROUPS: readonly Group[] = [
         control: { kind: 'switch' },
       },
       {
+        key: 'drumsKeepTime',
+        name: "A song's own drums in place of the click",
+        text: 'A song that has drums can be practised in time to them: the click counts you in, and then its drummer keeps the beat. A microphone that listens for your notes hears the drums as well, unless you wear headphones.',
+        control: {
+          kind: 'choice',
+          options: [
+            { value: 'never', label: 'Never' },
+            { value: 'cable', label: 'Unless the microphone listens' },
+            { value: 'always', label: 'Always (headphones)' },
+          ],
+        },
+      },
+      {
         key: 'clickAccent',
         name: 'A higher click on the first beat',
         text: 'It says where each bar begins.',
@@ -502,6 +515,20 @@ export const GROUPS: readonly Group[] = [
         name: 'Each part on its own instrument',
         text: 'A piece for several instruments is played by recordings of them: a violin, a flute, a plucked bass. An instrument is fetched when a piece first needs it. What is sung is bowed, because nobody has given away recordings of a choir. Switched off, the piano plays every part.',
         control: { kind: 'switch' },
+      },
+      {
+        key: 'drumVolume',
+        name: 'The drums',
+        text: 'The drums of a song, against its other instruments.',
+        control: {
+          kind: 'slider',
+          min: 0,
+          max: 150,
+          step: 5,
+          unit: '%',
+          per: 100,
+          phrase: (n) => (n === 0 ? 'no drums are heard' : ''),
+        },
       },
       {
         key: 'chime',

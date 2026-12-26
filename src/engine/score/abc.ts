@@ -6,6 +6,7 @@
 // beat joined together, words under their notes.
 
 import abcjs from 'abcjs';
+import { drumsIn, drumsLine } from '../drums/kit';
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import { beatTicksFor, HAIR, ScoreError, TICKS_PER_WHOLE } from './score';
 import {
@@ -321,6 +322,9 @@ function header(sheet: Sheet, isBare: boolean): string {
     ...(isBare ? [] : [`T:${plain(sheet.title) || 'Untitled'}`]),
     ...(plain(sheet.composer) && !isBare ? [`C:${plain(sheet.composer)}`] : []),
     ...(isBare ? [] : partsLine(sheet.voices)),
+    ...(isBare
+      ? []
+      : [drumsLine(sheet.bars.map(({ drums }) => drums))].filter((line) => line !== null)),
     `M:${sheet.meter.num}/${sheet.meter.den}`,
     'L:1/8',
     ...(sheet.tempo ? [`Q:${beats}/${den}=${Math.round(sheet.tempo)}`] : []),
@@ -826,6 +830,7 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
   const count = Math.max(...read.map((voice) => voice.bars.length));
   // What a tune opens with is said once, at its head, and not again as a change in the first bar.
   const { key: firstKey = lead.key, meter: firstMeter = meter } = lead.bars[0] ?? NO_BAR;
+  const drums = drumsIn(abc);
   const bars: SheetBar[] = Array.from({ length: count }, (_, b) => {
     const {
       events: _events,
@@ -843,6 +848,7 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
       ...(b > 0 && key ? { key } : {}),
       ...(b > 0 && beat ? { meter: beat } : {}),
       ...(clefs.some(Boolean) ? { clefs } : {}),
+      ...(drums[b]?.length ? { drums: drums[b] } : {}),
     };
   });
   const tempo = typeof tune.metaText?.tempo?.bpm === 'number' ? tune.getBpm() : 0;

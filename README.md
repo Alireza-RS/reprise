@@ -86,7 +86,9 @@ The other instruments never travel with the plugin. Each is fetched in the same
 way, with the same check of length and fingerprint, when a piece or the page
 "Instruments" first needs it, and is kept beside the plugin as
 `instrument-<name>.mp3`. A piece waits five seconds at most for them, and the
-piano plays whatever part has not got its instrument by then.
+piano plays whatever part has not got its instrument by then. The recordings
+of the drums are one more such file, `instrument-drums.mp3`. Nothing can stand
+in for them: until they are there, a song plays without its drums.
 
 Until the icon is clicked the plugin does nothing but show it. On the computer
 the tests run on, that adds about 0.05 seconds to Obsidian's own start, and
@@ -260,7 +262,7 @@ What is not in the list comes in one of these ways:
   your words in your browser, what to save there (the kind called MuseScore;
   MusicXML and MIDI work as well, PDF and MP3 do not; for many songs the site
   asks for its paid plan), and a button that takes the saved file. Every part
-  with notes comes in. Drum parts are still left out. While something is looked
+  with notes comes in, and so do the drums (see "The drums of a song"). While something is looked
   for, the three steps stand in a row like words in a line: each keeps the width
   it needs, and one that does not fit goes to the next line. A very long name is
   cut on the button at the end of a word; what is looked for is all of it.
@@ -409,7 +411,8 @@ name of a song and of who sang it, and only when somebody presses "Fetch the wor
 their own search for you. The piano asks no other site on the web page. Inside Obsidian it
 asks `raw.githubusercontent.com` once, and only where its recordings do not lie beside the
 plugin, when a note is first wanted. The other instruments are fetched in the same two
-ways, each once, when a piece or the page "Instruments" first needs it.
+ways, each once, when a piece or the page "Instruments" first needs it, and so are the
+recordings of the drums, when a song with drums is first played.
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. Of Mutopia this is
@@ -486,6 +489,75 @@ were found. Kettledrums and plucked violins are in the same collections and are 
 yet, so the piano plays the one and the harp the other. Nobody has listened to all of it
 with ears yet: whether a held note of ten seconds sounds alive, and whether strings are
 the right stand-in for singers. Firefox and Safari have not decoded these files here.
+
+### The drums of a song
+
+A file from MuseScore, a MusicXML file or a MIDI file often has a part for drums. It comes
+in with the notes, so that the piano part of a song can be learned over the song's own
+drums.
+
+**What a drum part is.** For a piano a note says which key. For drums it says which drum is
+struck, and how hard. All three kinds of file say which drum with the numbers that MIDI
+gave them: 36 is the kick, 38 the snare, 42 the closed hi-hat, 46 the open one, 49 a crash,
+and so on. The kit here knows 56 of them. A MIDI file keeps the drums on its tenth channel,
+with the force of every stroke. A MuseScore file gives each note of a drum staff its
+number. A MusicXML file does the same, or names only the note's place on the five lines,
+which the app then reads as drummers write: the kick in the lowest space, the snare in the
+third, the hi-hat above the top line as a cross. An accent is a hard stroke, and a note in
+brackets a ghost stroke, the kind that is felt more than heard. A noise that the kit has
+not, such as a record scratch, is left out and counted in a remark
+(`src/engine/files/`, `src/engine/drums/kit.ts`).
+
+**How they are kept.** The drums of a song are one line of its text (`% reprise-drums`):
+each kind of bar once, and for every bar which kind it is. A groove that goes on for six
+minutes is a few hundred letters. They are not printed: the page stays the page of the part
+that is learned.
+
+**How they sound.** A jazz kit that the drummer Austin McMahon played with sticks, and hand
+percussion: 45 sounds in one file of 0.8 MB, fetched like an instrument when a song with
+drums is first played (`borrowed/instruments/drums.mp3`, made by `scripts/drums.py`). A
+soft stroke is not a hard one turned down. The snare was recorded softly, firmly and as a
+ghost stroke, and the strength of a stroke chooses the recording. An open hi-hat stops
+ringing when the closed one is struck, as it does on the kit. Nothing is added to the
+sound: no room, no pressing together. A song with drums does not slow down at its end,
+because a drummer does not.
+
+**How loud.** Beside drums everybody else steps back by three tenths, and the drums stand a
+quarter above their file's own level. Measured as broadcasters measure loudness, a plain
+groove then lies about three units under a plain phrase of the piano, and the guard at the
+loudspeaker stays idle. "The drums" in the settings, under "Sound", goes from nothing to
+one and a half times that.
+
+**Who plays.** On a song's page every part and the drums have a switch. Switch off the
+piano and play it yourself over the drums, or switch off the drums and hear the notes
+alone. The page still follows a part that rests. The choice is kept with the song.
+
+**In timed practice** the song's own drums keep the beat in place of the click, after four
+clicks that count you in. A microphone hears the drums as well as your keys, so they stay
+silent while the microphone listens, and the click goes on. "A song's own drums in place of
+the click" in the settings has three answers: never, unless the microphone listens, and
+always, which is for headphones.
+
+**Putting them right.** "Change the drums" on a song's page shows one bar as a grid: a row
+for each drum, a column for each sixteenth. A touch puts a stroke in or takes it away, soft,
+firm or hard. Bars that are beaten exactly alike change together unless you say otherwise,
+so a groove is put right once. A stroke that lies between two steps, as in a roll or in
+threes, is drawn as a square on its corner and stays where the file has it. A song without
+drums can be given some in the same way (`src/features/songs/DrumGrid.tsx`).
+
+**Measured.** A made-up song of six minutes (180 bars, 900 notes, 2,340 strokes on five
+drums) was played through the page from its first bar to its last. The first stroke came
+0.6 seconds after the press, with the kit fetched from the same machine. All 2,340 strokes
+and all 900 notes were handed to the sound card, each stroke at least a twentieth of a
+second before it was due, and the last one 359.75 seconds after the first, which is where
+it belongs. The drums of the whole song are 705 letters of its text. Memory went from 19 to
+49 MB. At half of "The drums" in the settings, half as much reaches the loudspeaker
+(`e2e/settings.spec.ts`).
+
+**Not there, and not proven.** Nobody has listened to the kit with ears yet. Files with
+drums from MuseScore itself have not been read here, only made-up ones in its format. A
+roll that is written as one note with strokes through its stem is one stroke. The drums
+are not practised: there is no lesson for playing them.
 
 ## Long songs
 
@@ -969,7 +1041,7 @@ back leads to the page it was begun from. The rules are in `src/app/router.ts`.
 
 ## The settings
 
-There are fifty-two, in groups: what a session is made of, when things come back, how
+There are fifty-four, in groups: what a session is made of, when things come back, how
 strictly time and pitch are judged, listening to records, sound, the look, the keys.
 Each says in a sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the
@@ -1040,8 +1112,12 @@ app. The pieces in `borrowed/mutopia` were typed in by the people of the Mutopia
 instruments are from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and
 [VCSL](https://github.com/sgossner/VCSL) of Versilian Studios and from the
 [Spanish classical guitar](https://github.com/freepats/spanish-classical-guitar) of the FreePats
-project, all three free of any condition (CC0). Everything of this kind has a folder of its own
-under `borrowed/`, with its licence and what was changed.
+project, all three free of any condition (CC0). The drums of a song are
+[Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) of Versilian Studios, a kit
+played by Austin McMahon, with a hand clap from
+[Body Percussion](https://github.com/sfzinstruments/body_percussion), both free of any condition
+as well. Everything of this kind has a folder of its own under `borrowed/`, with its licence and
+what was changed.
 
 Every build also writes `licences/third-party.txt`, which lists each package
 whose code ends up in the app with its version and the full text of its

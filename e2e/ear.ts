@@ -400,3 +400,23 @@ export function bowedOrBlown({ strokes }: Sounded): { by: string; midi: number; 
       : [];
   });
 }
+
+/** What is known of the drums' file: how long it is, and where each sound lies in it. */
+const DRUMS = JSON.parse(
+  readFileSync(new URL('../borrowed/instruments/drums.json', import.meta.url), 'utf8'),
+) as { seconds: number; sounds: Record<string, number[]> };
+
+/**
+ * The strokes on the drums: which recording of the kit each one was, and when. A stroke is begun
+ * where its sound lies in the file, a moment later by what the coder of the file put before
+ * everything.
+ */
+export function drummed({ strokes }: Sounded): { sound: string; at: number }[] {
+  const sounds = Object.entries(DRUMS.sounds).sort(([, a], [, b]) => a[0]! - b[0]!);
+  return strokes
+    .filter(({ samples }) => Math.abs(samples / 48000 - DRUMS.seconds) < 0.2)
+    .flatMap(({ from, at }) => {
+      const found = sounds.findLast(([, [begins]]) => begins! < from + 0.001);
+      return found && from - found[1][0]! < 0.08 ? [{ sound: found[0], at }] : [];
+    });
+}

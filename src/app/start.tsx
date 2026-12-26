@@ -7,6 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { render } from 'preact';
 import { endAudio, restAudio } from '../audio/engine';
 import { stopMic } from '../audio/mic';
+import { dropDrums } from '../audio/drums';
 import { dropInstruments } from '../audio/instruments';
 import { dropPiano, fetchPiano } from '../audio/piano';
 import { midiPermission, startMidi, stopMidi } from '../midi/midi';
@@ -204,6 +205,7 @@ function draw(what: ComponentChildren, box: HTMLElement): () => void {
       restAudio();
       dropPiano();
       dropInstruments();
+      dropDrums();
     }
     void flushFolder();
   };

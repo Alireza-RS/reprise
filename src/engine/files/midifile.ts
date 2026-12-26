@@ -4,6 +4,9 @@
 
 import { decodeText } from './xml';
 
+/** The channel on which every note is a drum: the tenth, counted from 0. */
+export const DRUM_CHANNEL = 9;
+
 export interface MidiNote {
   channel: number;
   /** The key, counted in half steps: 60 is middle C. */
@@ -13,6 +16,8 @@ export interface MidiNote {
   end: number;
   /** It belongs to the tune, where somebody knows which notes do. */
   isTune?: boolean;
+  /** How hard it was struck, from 1 to 127: kept for drums, whose sound it makes. */
+  force?: number;
 }
 
 export interface MidiTrack {
@@ -123,7 +128,13 @@ function readTrack(data: Uint8Array, file: MidiFile): MidiTrack {
       const midi = byte() & 0x7f;
       const force = byte();
       if (kind === 9 && force > 0) {
-        const note: MidiNote = { channel, midi, start: time, end: time };
+        const note: MidiNote = {
+          channel,
+          midi,
+          start: time,
+          end: time,
+          ...(channel === DRUM_CHANNEL ? { force } : {}),
+        };
         track.notes.push(note);
         const id = channel * 128 + midi;
         down.set(id, [...(down.get(id) ?? []), note]);

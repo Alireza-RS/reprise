@@ -2,6 +2,7 @@
 // file and puts every note where it belongs: into a voice of a part, into a
 // bar, at a place. How that becomes a sheet is the same for all of them.
 
+import { keptDrums, type DrumHit } from '../drums/kit';
 import { spelledToMidi, type SpelledNote } from '../music/notes';
 import { HAIR } from '../score/score';
 import {
@@ -84,6 +85,8 @@ export interface PartReading {
   clefs: Map<number, Map<number, SheetClef>>;
   tablature: Set<number>;
   drums: boolean;
+  /** The strokes of its drums, by bar. */
+  beaten: Map<number, DrumHit[]>;
 }
 
 export const newPart = (name: string): PartReading => ({
@@ -94,7 +97,16 @@ export const newPart = (name: string): PartReading => ({
   clefs: new Map(),
   tablature: new Set(),
   drums: false,
+  beaten: new Map(),
 });
+
+/** Notes a stroke on a drum, at its place in a bar. */
+export function beat(part: PartReading, b: number, hit: DrumHit): void {
+  part.drums = true;
+  const list = part.beaten.get(b) ?? [];
+  part.beaten.set(b, list);
+  list.push(hit);
+}
 
 /** What is said once for all parts. */
 export interface Frame {
@@ -299,7 +311,17 @@ export function putTogether(
 ): FileSong {
   if (frame.bars.length === 0) throw new FileTrouble('There are no bars in this file.');
   const remarks: string[] = [];
-  if (readings.some((r) => r.drums)) remarks.push('The drums are left out.');
+  const beaten = frame.bars.map((_, b) => readings.flatMap((r) => r.beaten.get(b) ?? []));
+  const drums = keptDrums(beaten, frame.lengths);
+  const hasDrums = drums.bars.some(Boolean);
+  if (readings.some((r) => r.drums) && !hasDrums)
+    remarks.push(
+      'The drums are left out: the file does not say which drum each of their notes is.',
+    );
+  if (drums.left)
+    remarks.push(
+      `${drums.left} ${drums.left === 1 ? 'stroke is' : 'strokes are'} of noises that the drum kit has not, and left out.`,
+    );
   if (frame.jumps)
     remarks.push(
       'The page sends you back to an earlier place (D.C. or D.S.). Reprise shows the sign but plays straight on.',
@@ -350,6 +372,7 @@ export function putTogether(
         return clefAt(clefs, b) === 'treble-8' ? all.map(octaveUp) : all;
       }),
       ...(changed.some(Boolean) ? { clefs: changed } : {}),
+      ...(drums.bars[b] ? { drums: drums.bars[b] } : {}),
     };
   });
   if (odd.size)
@@ -366,7 +389,10 @@ export function putTogether(
     voices,
     bars,
   });
-  if (sheet.voices.length === 0) throw new FileTrouble('There are no notes in this file.');
+  if (sheet.voices.length === 0)
+    throw new FileTrouble(
+      hasDrums ? 'There are only drums in this file.' : 'There are no notes in this file.',
+    );
   const shown = parts
     .map((p) => ({ ...p, voices: p.voices.map((v) => kept.indexOf(v)).filter((v) => v >= 0) }))
     .filter((p) => p.voices.length > 0);

@@ -3,6 +3,7 @@
 // beats fall that the player meant, which notes make up one line, how each
 // length is written, and what the notes are called.
 
+import { FIRM, keptDrums } from '../drums/kit';
 import { noteWeights, rankKeys } from '../listen/keyfind';
 import type { SpelledNote } from '../music/notes';
 import type { Mode } from '../music/scales';
@@ -33,7 +34,7 @@ import {
   type Stretch,
 } from '../score/spell';
 import { FileTrouble, likelyTune, withBraces, type FileSong, type Part } from './filesong';
-import { parseMidi, type MidiFile } from './midifile';
+import { DRUM_CHANNEL, parseMidi, type MidiFile } from './midifile';
 import { syllable, titleOf } from './reading';
 
 /** Sixteen families of sounds, eight numbers each. */
@@ -55,7 +56,7 @@ const FAMILIES = [
   'Steel drums',
 ];
 const GUITAR = 3;
-const DRUMS = 9;
+const DRUMS = DRUM_CHANNEL;
 /** From this number on the sounds are drums and noises. */
 const NOISES = 115;
 
@@ -64,6 +65,8 @@ interface Note {
   midi: number;
   start: number;
   end: number;
+  /** For a stroke on a drum: how hard. */
+  force?: number;
   /** Little notes squeezed in before it. */
   grace?: number[];
   /** It is known to belong to the tune. */
@@ -125,18 +128,20 @@ export const readMidi = (data: Uint8Array, hints: MidiHints = {}): FileSong =>
 export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   const remarks: string[] = [];
   const scale = QUARTER / file.perQuarter;
-  const { players, drums } = playersOf(file, scale);
+  const { players, drums, kit } = playersOf(file, scale);
   if (players.length === 0)
     throw new FileTrouble(
       drums ? 'There are only drums in this file.' : 'There are no notes in this file.',
     );
-  if (drums) remarks.push('The drums are left out.');
+  // Whatever is done to the times of the notes is done to the drums' as well: they go together.
+  const everybody = kit ? [...players, kit] : players;
+  if (drums && !kit) remarks.push('The noises in this file are left out.');
 
   // Notation programs write every note exactly on its beat, hands do not.
   const near = Math.max(0.6 * scale, Math.min(1.1 * scale, QUARTER / 200));
   const lead = leadOf(players, near);
-  if (lead) later(file, players, -lead, scale);
-  const last = Math.max(...players.flatMap((p) => p.notes.map((n) => n.end)));
+  if (lead) later(file, everybody, -lead, scale);
+  const last = Math.max(...everybody.flatMap((p) => p.notes.map((n) => n.end)));
   const pickup = hints.pickup ?? likelyPickup(file, scale, players);
   if (hints.pickup === undefined && pickup > 0)
     remarks.push(
@@ -149,7 +154,7 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
       'This was played freely, without a beat to go by, so the lengths of the notes are a guess.',
     );
   if (swings(players, early)) {
-    unswing(players, early);
+    unswing(everybody, early);
     remarks.push(
       'It is played with a swing: long, short, long, short. As usual in print, the notes are written even.',
     );
@@ -158,7 +163,7 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
     if (slack) player.notes = withLittle(player.notes, slack);
     return snap(player.notes, early, slack);
   });
-  const bars = trimmed(early, players, hints.pickup === undefined && pickup === 0);
+  const bars = trimmed(early, everybody, hints.pickup === undefined && pickup === 0);
   const { key } = hints;
   const keys = key ? bars.map(() => key) : keysOf(file, scale, players, bars, remarks);
 
@@ -172,9 +177,37 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   // The tune stays a line of its own. Elsewhere two voices that move together are chords.
   const lines = alone.map((some) => asChords(some, bars, tune));
   // (A last note that was held a little too long had opened a bar in which nothing happens.)
-  const end = Math.max(...lines.flat().flatMap(({ groups }) => groups.map((group) => group.end)));
+  const end = Math.max(
+    ...lines.flat().flatMap(({ groups }) => groups.map((group) => group.end)),
+    ...(kit?.notes.map((n) => n.end) ?? []),
+  );
   const used = bars.filter(({ start }, i) => i === 0 || start < end - HAIR);
-  const { sheet, parts } = pageOf(file, players, lines, used, keys);
+  const page = pageOf(file, players, lines, used, keys);
+  const { parts } = page;
+  // The drums, each stroke in its bar.
+  const beaten = used.map(({ start, length }) =>
+    (kit?.notes ?? [])
+      .filter((n) => n.start >= start - HAIR && n.start < start + length - HAIR)
+      .map((n) => ({
+        at: Math.max(0, Math.round(n.start - start)),
+        key: n.midi,
+        loud: n.force ?? FIRM,
+      })),
+  );
+  const drumsKept = keptDrums(
+    beaten,
+    used.map(({ length }) => length),
+  );
+  if (drumsKept.left)
+    remarks.push(
+      `${drumsKept.left} ${drumsKept.left === 1 ? 'stroke is' : 'strokes are'} of noises that the drum kit has not, and left out.`,
+    );
+  const sheet = {
+    ...page.sheet,
+    bars: page.sheet.bars.map((bar, b) =>
+      drumsKept.bars[b] ? { ...bar, drums: drumsKept.bars[b] } : bar,
+    ),
+  };
   const [opening] = bars;
   const full = meterTicks(opening!.meter);
   const barLines = {
@@ -249,9 +282,14 @@ const LOWER = /left|lower|\bdown\b|\blh\b|bottom|\bbass\b|izquierda|gauche|links
 const PIANO = 0;
 const ORGAN = 2;
 
-function playersOf(file: MidiFile, scale: number): { players: Player[]; drums: boolean } {
+function playersOf(
+  file: MidiFile,
+  scale: number,
+): { players: Player[]; drums: boolean; kit: Player | null } {
   const players: Player[] = [];
   let drums = false;
+  /** The strokes on drums: as notes that are over in a moment, whose height is the drum's number. */
+  const struck: Note[] = [];
   // A sound may be set in one track and used in another.
   const programs = new Map(file.tracks.flatMap((t) => [...t.programs]));
   /** Words in tracks that hold nothing else. */
@@ -264,6 +302,15 @@ function playersOf(file: MidiFile, scale: number): { players: Player[]; drums: b
     const channels = [...new Set(track.notes.map((n) => n.channel))];
     const own = channels.filter((c) => c !== DRUMS && programOf(c) < NOISES);
     drums ||= own.length < channels.length;
+    for (const { channel, midi, start, force } of track.notes)
+      if (channel === DRUMS)
+        struck.push({
+          midi,
+          start: start * scale,
+          // (Long enough for a last stroke, on the first beat of a bar after everything else, to have its bar.)
+          end: start * scale + 2 * BREATH,
+          ...(force === undefined ? {} : { force }),
+        });
     const words = track.words.map((w) => ({ ...w, at: w.at * scale }));
     if (own.length !== 1 && words.length) alone.push(words);
     for (const channel of own) {
@@ -305,7 +352,10 @@ function playersOf(file: MidiFile, scale: number): { players: Player[]; drums: b
     if (fits[best]! > words.length / 2) players[best]!.words = words;
   }
   joinHands(players, labels);
-  return { players, drums };
+  const kit: Player | null = struck.length
+    ? { name: 'Drums', family: -1, notes: struck, words: [] }
+    : null;
+  return { players, drums, kit };
 }
 
 /** Finds the two hands of one keyboard among players that follow each other. */

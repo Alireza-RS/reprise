@@ -2,6 +2,7 @@
 // says for every note both what it looks like and how long it lasts, and it
 // goes through a bar voice by voice, stepping back to the beginning in between.
 
+import { ACCENT, FIRM, GHOST } from '../drums/kit';
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE, beatTicksFor } from '../score/score';
 import {
@@ -22,6 +23,7 @@ import { spellOne } from '../score/spell';
 import type { FileSong } from './filesong';
 import {
   barAt,
+  beat,
   meterAt,
   newFrame,
   newPart,
@@ -105,7 +107,14 @@ export function readMusicXml(document: Xml): FileSong {
   const readings = childrenOf(root, 'part').map((part, i) => {
     const about = childrenOf(list, 'score-part').find((p) => p.attrs.id === part.attrs.id);
     const name = textAt(about, 'part-name') || `Part ${i + 1}`;
-    const reading = readPart(part, name, frame, i === 0);
+    // Each drum of a kit is an instrument of its own here, with its number in the shared list, counted from 1.
+    const drums = new Map<string, number>();
+    for (const one of childrenOf(about, 'midi-instrument')) {
+      const key = numberAt(one, 'midi-unpitched');
+      if (one.attrs.id && key !== undefined && Number.isInteger(key))
+        drums.set(one.attrs.id, key - 1);
+    }
+    const reading = readPart(part, name, frame, i === 0, drums);
     // Which sound it is given. Here they are counted from 1, and channel 10 is the drums'.
     const sound = numberAt(about, 'midi-instrument', 'midi-program');
     const isDrums = numberAt(about, 'midi-instrument', 'midi-channel') === 10;
@@ -149,7 +158,55 @@ function namesIn(root: Xml): { title: string; composer: string } {
 
 // ---- one part -----------------------------------------------------------------
 
-function readPart(part: Xml, name: string, frame: Frame, isFirst: boolean): PartReading {
+/**
+ * Where the drums of a kit stand on their staff, as nearly every program prints
+ * them, for a file that does not say which drum a note is: the kick in the
+ * lowest space, the snare in the third, the hi-hat above the top line. Read as
+ * if the staff had a treble clef.
+ */
+const DRUM_PLACES: Readonly<Record<string, number>> = {
+  D4: 44,
+  E4: 35,
+  F4: 36,
+  G4: 41,
+  A4: 43,
+  B4: 45,
+  C5: 38,
+  D5: 47,
+  E5: 48,
+  F5: 51,
+  G5: 42,
+  A5: 49,
+  B5: 57,
+};
+
+/** Which drum a note without a pitch is: as the file says, or by where it stands. */
+function drumOf(note: Xml, drums: ReadonlyMap<string, number>): number | undefined {
+  const said = drums.get(child(note, 'instrument')?.attrs.id ?? '');
+  if (said !== undefined) return said;
+  const place = child(note, 'unpitched');
+  const key = DRUM_PLACES[`${textAt(place, 'display-step')}${textAt(place, 'display-octave')}`];
+  // A cross on the snare's or a tom's place is its rim, and an open circle over the hi-hat's is the open one.
+  if (key === 42 && /circle/.test(textAt(note, 'notehead'))) return 46;
+  return key === 38 && textAt(note, 'notehead') === 'x' ? 37 : key;
+}
+
+/** How hard a stroke is: an accent is written over a hard one, and a soft one stands in brackets. */
+function strokeOf(note: Xml): number {
+  if (child(note, 'notehead')?.attrs.parentheses === 'yes') return GHOST;
+  const signs = childrenOf(note, 'notations').flatMap((n) => childrenOf(n, 'articulations'));
+  return signs.some((group) => child(group, 'accent') || child(group, 'strong-accent'))
+    ? ACCENT
+    : FIRM;
+}
+
+function readPart(
+  part: Xml,
+  name: string,
+  frame: Frame,
+  isFirst: boolean,
+  drums: ReadonlyMap<string, number> = new Map(),
+): PartReading {
   const out = newPart(name);
   let perDivision = TICKS_PER_QUARTER;
   const shifts = new Map<number, Shift>();
@@ -247,6 +304,13 @@ function readPart(part: Xml, name: string, frame: Frame, isFirst: boolean): Part
       const ticks = read ? eventTicks(read) : ratio ? (given * ratio.of) / ratio.n : given;
       const start = at;
       move(ticks);
+      // A stroke on a drum. One that a curve leads onto is the same stroke still.
+      for (const one of els) {
+        if (!child(one, 'unpitched') || child(one, 'cue')) continue;
+        if (childrenOf(one, 'tie').some((t) => t.attrs.type === 'stop')) continue;
+        const key = drumOf(one, drums);
+        if (key !== undefined) beat(out, b, { at: Math.round(start), key, loud: strokeOf(one) });
+      }
       if (ticks <= HAIR || (!isRest && !pitches.length)) return;
       const grace = small.get(id);
       small.delete(id);

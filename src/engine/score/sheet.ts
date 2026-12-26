@@ -8,6 +8,7 @@
 // change gives a new sheet that shares all untouched bars with the old one.
 
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
+import type { DrumHit } from '../drums/kit';
 import { HAIR, TICKS_PER_WHOLE } from './score';
 
 /** The shape of a note as printed: 1 is a whole note, 2 a half, 4 a quarter, and so on. 0.5 is two whole notes. */
@@ -97,6 +98,8 @@ export interface SheetBar {
   ending?: string;
   /** A double line after it: a section ends, and with it a bracket that is still open. */
   double?: boolean;
+  /** What the drums do in it, where the piece has drums: they are heard, and not printed. */
+  drums?: readonly DrumHit[];
 }
 
 export interface Sheet {

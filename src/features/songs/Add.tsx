@@ -609,8 +609,8 @@ function NewerSong({ words, onChoose }: { words: string; onChoose: () => void })
         <li>
           {choose}
           <p class="small muted">
-            Or drop it anywhere on this page. Every part with notes comes in, and you see and hear
-            it before it is added. Drum parts are still left out.
+            Or drop it anywhere on this page. Every part with notes comes in, and so do its drums.
+            You see and hear it before it is added.
           </p>
         </li>
       </ol>

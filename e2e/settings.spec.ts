@@ -9,10 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { PAINTS } from '../src/app/colours';
 import { isDeviceKey, type Prefs } from '../src/app/prefs';
 import { GROUPS, isPreset } from '../src/app/settings';
+import { withDrums, type DrumHit } from '../src/engine/drums/kit';
 import { learnerDay } from '../src/engine/schedule/scheduler';
 import { patternTimeline } from '../src/engine/time/timeline';
 import type { OnThePage } from '../tests/helpers/settings';
-import { installEar, sounded } from './ear';
+import { drummed, installEar, sounded } from './ear';
 import { folderList, folderWrite, installFolder } from './folder';
 import { levelAt } from './hearing';
 import {
@@ -28,6 +29,7 @@ import {
   storedDocs,
   travelDays,
   wear,
+  withDocs,
   withLog,
 } from './helpers';
 import { clips, installPlayer, play, pressed as pressedRecord } from './records';
@@ -399,8 +401,91 @@ const colours: Check = {
   },
 };
 
+/** A made-up song of four bars with drums: the kick on one and three, the snare on two and four. */
+const BEATEN = (() => {
+  const beat = (at: number, key: number): DrumHit => ({ at: at * 20160, key, loud: 100 });
+  const bar = [beat(0, 36), beat(1, 38), beat(2, 36), beat(3, 38)];
+  const abc = ['X:1', 'T:Beaten', 'M:4/4', 'L:1/4', 'Q:1/4=176', 'K:C', 'c4 | d4 | e4 | c4 |]', ''];
+  return {
+    id: 'beaten',
+    title: 'Beaten',
+    abc: withDrums(abc.join('\n'), [bar, bar, bar, bar]),
+    source: 'made up',
+    origin: 'mine',
+    instrument: 'keys',
+    addedAt: 1,
+  };
+})();
+
+const drums: Check = {
+  title:
+    "a song's own drums: how loud they are, and whether they keep the beat in place of the click",
+  run: async (page) => {
+    await installRoom(page);
+    await installEar(page);
+    await openFresh(page);
+    await withDocs(page, [{ kind: 'song', id: BEATEN.id, data: BEATEN }]);
+
+    // How loud: the tune rests, so that the drums are heard alone.
+    const drumsAlone = async () => {
+      await page.goto('./#/');
+      await page.goto('./#/song/beaten');
+      await expect(page.getByTestId('song-drums')).toBeVisible();
+      await recordStart(page);
+      await page.getByTestId('play-song').click();
+      await page.waitForTimeout(1300);
+      const { peak } = await recordedSound(page);
+      await page.getByTestId('play-song').click();
+      await page.waitForTimeout(500);
+      return peak;
+    };
+    await page.goto('./#/song/beaten');
+    await page.getByTestId('song-part-0').click();
+    await expect(page.getByTestId('song-part-0')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('play-song').click(); // wakes the sound card, and fetches the kit
+    await expect.poll(async () => drummed(await sounded(page)).length).toBeGreaterThan(0);
+    await page.getByTestId('play-song').click();
+    await page.waitForTimeout(700);
+    const full = await drumsAlone();
+    expect(full).toBeGreaterThan(0.2);
+    await choose(page, { drumVolume: 0.5 });
+    const half = await drumsAlone();
+    expect(half / full).toBeGreaterThan(0.45);
+    expect(half / full).toBeLessThan(0.55);
+    await choose(page, { drumVolume: 1 });
+
+    // In timed practice: four clicks count in, and then the song's drums keep the beat.
+    const run = async () => {
+      await page.goto('./#/');
+      await page.goto('./#/practise/song.beaten.time.1-4');
+      const drill = page.getByTestId('drill-play-time');
+      await expect(page.getByTestId('start-run')).toBeVisible();
+      const beat = 60 / Number(await drill.getAttribute('data-bpm'));
+      await sounded(page);
+      await page.getByTestId('start-run').click();
+      await page.waitForTimeout(250 + beat * 6600);
+      const heard = await sounded(page);
+      await page.goto('./#/'); // which ends the run
+      await page.waitForTimeout(500);
+      const [first] = heard.clicks;
+      const after = (at: number) => Math.round(((at - first!) / beat) * 10) / 10;
+      return {
+        clicks: heard.clicks.map(after).filter((beats) => beats < 5.5),
+        strokes: drummed(heard)
+          .map(({ sound, at }) => `${sound.split('-')[0]} ${after(at)}`)
+          .filter((_, i) => i < 2),
+      };
+    };
+    expect(await run()).toEqual({ clicks: [0, 1, 2, 3], strokes: ['kick 4', 'snare 5'] });
+    await choose(page, { drumsKeepTime: 'never' });
+    expect(await run()).toEqual({ clicks: [0, 1, 2, 3, 4, 5], strokes: [] });
+  },
+};
+
 /** For every setting that needs a page: that it does what its row says. */
 const DOES: Record<OnThePage, Check> = {
+  drumVolume: drums,
+  drumsKeepTime: drums,
   loudness: heard,
   noteVoice: heard,
   keySound: heard,

@@ -43,3 +43,25 @@ export function stage(): AudioNode {
   made = { ctx, into };
   return into;
 }
+
+/**
+ * Beside drums everybody else steps back a little, as in any band: a kick and
+ * a chord that fall on the same beat then still fit under what a sound card
+ * takes, and the hand on the desk has nothing to do. Measured on a plain
+ * groove under a plain piano phrase (kick, snare and hi-hat; a tune over
+ * chords), the drums then stand about 3 units of loudness under the piano.
+ */
+export const BESIDE_DRUMS = 0.71;
+
+let band: { ctx: BaseAudioContext; into: GainNode } | null = null;
+
+/** Where the notes of a piece with drums go. */
+export function stageWithDrums(): AudioNode {
+  const ctx = audio();
+  if (band?.ctx === ctx) return band.into;
+  const into = ctx.createGain();
+  into.gain.value = BESIDE_DRUMS;
+  into.connect(stage());
+  band = { ctx, into };
+  return into;
+}

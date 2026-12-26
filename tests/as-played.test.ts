@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { accompanyScore } from '../src/engine/score/accompany';
+import { withDrums } from '../src/engine/drums/kit';
 import { readAbc } from '../src/engine/score/abc';
 import { sounding } from '../src/engine/score/sheet';
-import { performAllNotes, TICKS_PER_QUARTER, ticksToSeconds } from '../src/engine/score/score';
+import {
+  parseScore,
+  performAllNotes,
+  TICKS_PER_QUARTER,
+  ticksToSeconds,
+} from '../src/engine/score/score';
 import { builtInSongs } from '../src/engine/songs/library';
 import { asPlayed, secondsPerQuarter, songAsPlayed } from '../src/features/songs/player';
 
@@ -148,7 +154,63 @@ describe('a page that is played', () => {
 
   it('is nothing where nothing is left to play', () => {
     const page = abc('M:4/4\nL:1/4\nK:C', 'c4 | z4 | z4 |]');
-    expect(asPlayed(page, 1)).toEqual({ events: [], marks: [], players: [null] });
+    expect(asPlayed(page, 1)).toEqual({ events: [], marks: [], players: [null], hasDrums: false });
+  });
+});
+
+describe('a song with drums that is played', () => {
+  // Two voices and a drummer, at 120 beats a minute: the first two bars are played twice.
+  const TEXT = withDrums(
+    'X:1\nT:Listen\n%%score 1 2\nM:4/4\nL:1/4\nQ:1/4=120\nK:C\nV:1\nV:2 clef=bass\n[V:1] |: c d e f | g4 :| c4 |]\n[V:2] |: C,4 | G,4 :| C,4 |]\n',
+    [
+      [
+        { at: 0, key: 36, loud: 100 },
+        { at: 2 * TICKS_PER_QUARTER, key: 38, loud: 110 },
+      ],
+      [{ at: 0, key: 36, loud: 100 }],
+      [{ at: 0, key: 49, loud: 120 }],
+    ],
+  );
+  const score = parseScore(TEXT);
+  const beats = (events: readonly { at: number }[]) => events.map(({ at }) => at / 0.5);
+
+  it('has the strokes of its drums after its notes, each on its beat, as often as its bar is played', () => {
+    const { events, marks, hasDrums } = songAsPlayed(score, 0, false);
+    expect(hasDrums).toBe(true);
+    expect(marks).toHaveLength(16);
+    const strokes = events.slice(marks.length);
+    expect(
+      strokes.every(({ midi, play }) => Array.isArray(midi) && midi.length === 0 && !!play),
+    ).toBe(true);
+    expect(beats(strokes)).toEqual([0, 2, 4, 8, 10, 12, 16]);
+    // A drummer keeps the time to the end: the last note is where it is written, within what a hand strays.
+    const last = events[marks.length - 1]!;
+    expect(Math.abs(last.at - 16 * 0.5)).toBeLessThan(HAND);
+    // The same from a page, straight through.
+    const page = asPlayed(readAbc(TEXT));
+    expect(page.hasDrums).toBe(true);
+    expect(beats(page.events.slice(page.marks.length))).toEqual([0, 2, 4, 8]);
+  });
+
+  it('lets anybody rest: a voice that rests is not struck and still says where the piece is', () => {
+    const all = songAsPlayed(score, 0, false);
+    const without = songAsPlayed(score, 0, false, { voices: [0] });
+    expect(without.marks).toHaveLength(all.marks.length);
+    const tune = without.marks.flatMap(({ voice }, i) => (voice === 0 ? [without.events[i]!] : []));
+    expect(tune).toHaveLength(11);
+    expect(tune.every(({ midi, play }) => Array.isArray(midi) && midi.length === 0 && !play)).toBe(
+      true,
+    );
+    const low = without.marks.flatMap(({ voice }, i) => (voice === 1 ? [without.events[i]!] : []));
+    expect(low.map(({ midi }) => midi)).toEqual([48, 55, 48, 55, 48]);
+    // Without the drums nothing of them is left, and the end slows down again.
+    const quiet = songAsPlayed(score, 0, false, { drums: true });
+    expect(quiet.hasDrums).toBe(false);
+    expect(quiet.events).toHaveLength(quiet.marks.length);
+    expect(quiet.events[quiet.marks.length - 1]!.at).toBeGreaterThan(16 * 0.5 + 0.2);
+    // From the last bar on it begins with that bar's first stroke.
+    const end = songAsPlayed(score, 3, false, { voices: [0, 1] });
+    expect(beats(end.events.slice(end.marks.length))).toEqual([0]);
   });
 });
 
