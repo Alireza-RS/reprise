@@ -3373,3 +3373,34 @@ in that shape. The report on the libraries, which runs with every release, now a
 fetches the first sound file it names. Whether the sites behind it let a web page copy their
 files is not known, so on the web copy a find may be heard and still not be kept. Tidal's search
 was not opened from here either.
+
+## Both hands (26 December 2026)
+
+Version 1.12.0. Seven rhythms for two fingers on the page "Time", songs on two staves that
+are first waited for place by place and then played in time, and an ear that follows both
+hands through the microphone where there is no cable. It was written on 25 December on top of
+version 1.6.0 and is brought onto the present version here, with the recorded piano, the
+instruments, the drums and the guitar. The README says the rest under "Both hands".
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,276 passed in 107 files |
+| Browser tests: the eight of both hands (two fingers, the app waits, the cable, the microphone with the metronome coming back through the room, a hand that is left out, a small phone), and the 65 of the pages it shares with other parts: a recording into notes, time, the home page, phones | 73 passed |
+| Inside Obsidian 1.15.1 | 2 passed: without a cable the app hears both hands and waits for them, and in a window of its own both hands are heard in time |
+| Pictures of the rhythms, the two pads, both ways through a song with the microphone on, a run and what is said after it, the song's page and the lesson, wide in the dark look and on the narrowest phone with large letters | looked at |
+
+Found while bringing it over, and mended: the test that counts the lessons (there are
+thirty-five now), and the first two-hand piece still said that it needs the cable.
+
+How well the ear follows two hands was measured on 25 December on 30 made-up recordings of a
+piano, as they are, as a laptop's microphone hears them beside a metronome, and from across a
+loud room. The figures are in the README and on the page "About". They were not measured
+again: the ear's code is the same.
+
+Nothing in the stored record has changed its shape. There is one new setting, whether the
+microphone may listen for keys, and it is off until it is chosen.
+
+Not proven here: a real piano, a real microphone or a real cable. Where both hands play the
+same note an octave apart, the upper one cannot be told for certain, and an organ sound
+cannot be followed at all.

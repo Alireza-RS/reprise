@@ -444,7 +444,8 @@ export function SongScreen(props: { songId: string }) {
         </p>
         {song.score.voices.length > 1 && (
           <p class="small muted">
-            Both hands together need the cable: a microphone cannot follow two notes at once.
+            Both hands together are heard exactly through the cable. Without one the microphone can
+            follow them too, less surely.
           </p>
         )}
       </section>

@@ -4,16 +4,14 @@
 
 import { batch, signal } from '@preact/signals';
 import { lengthOf, NoSound, soundOf } from '../../audio/decode';
-import { CalledOff, NoEars, theEars, type Ears } from '../../audio/ears';
-import { holdNotes, micSampleRate, micState, onMicFrame, startMic, stopMic } from '../../audio/mic';
-import { MIC_TEXT } from '../../app/micwords';
+import { CalledOff, theEars, type Ears } from '../../audio/ears';
+import { inWords, listen } from '../../audio/listen';
 import { titleFromName } from '../../engine/files/read';
 import type { Heard, Reading, Wishes } from '../../engine/transcribe/reading';
-import { Growing, type SoFar } from '../../engine/transcribe/live';
+import type { SoFar } from '../../engine/transcribe/live';
 import { secondsAt, type Activity } from '../../engine/transcribe/net';
 import type { HeardNote } from '../../engine/transcribe/notes';
 import { RATE } from '../../engine/transcribe/picture';
-import { Resampler } from '../../engine/transcribe/rate';
 import { takeDown } from '../../engine/transcribe/whole';
 
 /**
@@ -23,8 +21,6 @@ import { takeDown } from '../../engine/transcribe/whole';
 export const LONGEST = 30;
 /** What comes through the microphone needs no unpacking. */
 const LONGEST_LIVE = 60;
-/** So much new sound is waited for before the notes are brought up to date, in seconds. */
-const SOME = 0.12;
 
 /** What the app is doing with it. */
 export type Stage =
@@ -110,17 +106,10 @@ export function dropTake(): void {
   take.value = null;
 }
 
-/** What went wrong, in words for the page. */
-function inWords(error: unknown): string {
-  const why = error instanceof Error ? error.message : String(error);
-  return error instanceof NoSound || error instanceof NoEars
-    ? why
-    : `Something went wrong. (${why})`;
-}
-
 function failed(id: number, error: unknown): void {
   if (error instanceof CalledOff) return;
-  change(id, { stage: 'failed', trouble: inWords(error) });
+  const trouble = error instanceof NoSound ? error.message : inWords(error);
+  change(id, { stage: 'failed', trouble });
 }
 
 /** From the sound to the notes, with as many helpers as this device has room for. */
@@ -207,83 +196,60 @@ function joined(pieces: readonly Float32Array[]): Float32Array {
 /** Listens through the microphone and tells the notes as they come. */
 export async function listenLive(): Promise<void> {
   const id = begin('', 'live', true);
-  // (Whoever leaves the page while the browser still asks about the microphone does not want it any more.)
-  finish = dropTake;
-  const wasOn = micState.value === 'on';
-  const coming = theEars(1).catch((error: unknown) => inWords(error));
-  const isOn = await startMic();
-  const helper = await coming;
-  if (!isOn) change(id, { stage: 'failed', trouble: MIC_TEXT[micState.value] });
-  else if (typeof helper === 'string') change(id, { stage: 'failed', trouble: helper });
-  if (!isOn || typeof helper === 'string' || take.value?.id !== id) {
-    // Nobody listens, so the microphone is let go again.
-    if (isOn && !wasOn) stopMic();
-    if (typeof helper !== 'string') helper.end();
-    return;
-  }
-  ears = helper;
-  const letGo = holdNotes();
-  const rate = new Resampler(micSampleRate());
-  const picture = new Growing();
   const known = new Map<number, Certain>();
   const pieces: Float32Array[] = [];
-  let [told, isBusy] = [0, false];
   samples = 0;
-
-  const bringUpToDate = async () => {
-    if (isBusy || samples - told < SOME * RATE) return;
-    isBusy = true;
-    const isFirst = told === 0;
-    // Everything that came in since the last time.
-    let from = pieces.length;
-    for (let missing = samples - told; missing > 0; missing -= pieces[from]!.length) from -= 1;
-    told = samples;
-    try {
-      const so = await helper.do('live', { sound: joined(pieces.slice(from)), isFirst });
-      for (const one of so.certain) known.set(one.index, one);
-      picture.take(so);
-      batch(() => {
-        const now = take.value;
-        if (now?.id !== id) return;
-        change(id, {
-          activity: picture,
-          length: told / RATE,
-          soFar: now.soFar.filter((note) => note.from < so.since).concat(so.notes),
-          certain: secondsAt(so.guess.from),
+  const goOn = () => void work(id, joined(pieces), known);
+  const hearing = listen(
+    {
+      onSound(some) {
+        pieces.push(some);
+        samples += some.length;
+        if (samples > LONGEST_LIVE * 60 * RATE) endLive();
+      },
+      onMore(so) {
+        for (const one of so.certain) known.set(one.index, one);
+        batch(() => {
+          const now = take.value;
+          if (now?.id !== id) return;
+          change(id, {
+            activity: hearing.picture,
+            length: samples / RATE,
+            soFar: now.soFar.filter((note) => note.from < so.since).concat(so.notes),
+            certain: secondsAt(so.guess.from),
+          });
+          drawn.value += 1;
         });
-        drawn.value += 1;
-      });
-    } catch (error) {
-      if (!(error instanceof CalledOff)) stop(() => failed(id, error));
-    }
-    isBusy = false;
-  };
-  const off = onMicFrame((frame) => {
-    const some = rate.push(frame.samples);
-    if (some.length === 0) return;
-    pieces.push(some);
-    samples += some.length;
-
-    if (samples > LONGEST_LIVE * 60 * RATE) return endLive();
-    void bringUpToDate();
-  });
-  const watch = micState.subscribe((state) => {
-    // (The microphone was unplugged, or something else has taken it.)
-    if (state === 'off' && going) setTimeout(endLive, 0);
-  });
-  const stop = (then: () => void) => {
+      },
+      onOver(why) {
+        going = null;
+        finish = null;
+        if (why === null) goOn();
+        else change(id, { stage: 'failed', trouble: why });
+      },
+    },
+    { letsGo: true },
+  );
+  const stop = () => {
     going = null;
     finish = null;
-    off();
-    watch();
-    letGo();
-    stopMic();
-    helper.end();
-    if (ears === helper) ears = null;
-    then();
+    hearing.end();
   };
-  going = () => stop(() => undefined);
-  finish = () => stop(() => void work(id, joined(pieces), known));
+  going = stop;
+  // (Whoever leaves the page while the browser still asks about the microphone does not want it any more.)
+  finish = dropTake;
+  const trouble = await hearing.begun;
+  if (take.value?.id !== id) return;
+  if (trouble === null) {
+    finish = () => {
+      stop();
+      goOn();
+    };
+    return;
+  }
+  going = null;
+  finish = null;
+  change(id, { stage: 'failed', trouble });
 }
 
 /** That was all. Now everything is looked at once more as a whole. */

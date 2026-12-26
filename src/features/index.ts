@@ -8,6 +8,7 @@ import './flow';
 import './guitar';
 import './instruments';
 import './chords';
+import './hands';
 import './listening';
 import './recording';
 import './songs';

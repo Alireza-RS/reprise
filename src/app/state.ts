@@ -505,6 +505,11 @@ export function canRun(def: SkillDef): boolean {
       return micState.value === 'on' || prefs.value.micOk;
     case 'cable':
       return midiInputs.value.length > 0;
+    case 'several':
+      return (
+        midiInputs.value.length > 0 ||
+        (prefs.value.micKeys && (micState.value === 'on' || prefs.value.micOk))
+      );
     default:
       return true;
   }

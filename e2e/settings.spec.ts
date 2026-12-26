@@ -11,6 +11,8 @@ import { isDeviceKey, type Prefs } from '../src/app/prefs';
 import { GROUPS, isPreset } from '../src/app/settings';
 import { withDrums, type DrumHit } from '../src/engine/drums/kit';
 import { learnerDay } from '../src/engine/schedule/scheduler';
+import { Catalog } from '../src/engine/skills/catalog';
+import { builtInSongs } from '../src/engine/songs/library';
 import { patternTimeline } from '../src/engine/time/timeline';
 import type { OnThePage } from '../tests/helpers/settings';
 import { drummed, installEar, sounded } from './ear';
@@ -19,12 +21,14 @@ import { levelAt } from './hearing';
 import {
   answerNote,
   choose,
+  HandLog,
   hz,
   installClock,
   installMidi,
   keptSettings,
   midiSend,
   openFresh,
+  planned,
   playSession,
   storedDocs,
   travelDays,
@@ -44,7 +48,16 @@ import {
   type Recording,
   type RoomTone,
 } from './room';
-import { openSinging, partOnPage, singNow, singPart, startOf, withRange, yourTurn } from './voice';
+import {
+  openSinging,
+  partOnPage,
+  singNow,
+  singPart,
+  startOf,
+  withPrefs,
+  withRange,
+  yourTurn,
+} from './voice';
 import { installWeb, isForTheList, nothing } from './web';
 
 const look = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
@@ -520,6 +533,43 @@ const DOES: Record<OnThePage, Check> = {
       expect(await drawn()).toBe(true);
       await choose(page, { grain: false });
       expect(await drawn()).toBe(false);
+    },
+  },
+
+  micKeys: {
+    title:
+      'both hands through the microphone: it listens by itself, and sessions bring such parts without a cable',
+    run: async (page) => {
+      await installClock(page);
+      await installRoom(page, { gain: 0 });
+      await openFresh(page);
+      // Everything that comes before both hands in the first two bars is known already.
+      const part = 'song.two-hands.hands.1-2';
+      const all = new Catalog(builtInSongs());
+      const before = new Set<string>();
+      const add = (id: string): void =>
+        all.get(id)!.prereqs.forEach((one) => {
+          if (before.has(one)) return;
+          before.add(one);
+          add(one);
+        });
+      add(part);
+      // And these bars in time with one hand, which would come first.
+      const time = 'song.two-hands.time.1-2';
+      before.add(time);
+      add(time);
+      const log = new HandLog(new Date(2027, 0, 4)).learned(...before);
+      await withLog(page, log.events, log.noon(5));
+      await withPrefs(page, { songId: 'two-hands', micOk: true, areasOff: ['voice'] });
+      const { title } = all.get(part)!;
+      const input = page.getByTestId('hands-input');
+      expect(await planned(page)).not.toContain(title);
+      await page.goto(`./#/practise/${part}`);
+      await expect(input).toHaveAttribute('data-by', 'screen');
+      await choose(page, { micKeys: true });
+      expect(await planned(page)).toContain(title);
+      await page.goto(`./#/practise/${part}`);
+      await expect(input).toHaveAttribute('data-by', 'microphone');
     },
   },
 

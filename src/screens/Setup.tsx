@@ -136,7 +136,8 @@ export function SetupScreen() {
             Put the device close to the instrument and keep the room quiet. On a keyboard, choose a
             piano-like voice that fades after each key: the app can then hear the same key struck
             twice. With an organ or strings voice, repeated notes run together and cannot be told
-            apart. The microphone follows one note at a time, so it cannot check chords.
+            apart. Here the microphone follows one note at a time. Several at once it can follow
+            only where the app knows what ought to come: in a song for both hands.
           </p>
         </details>
       </section>

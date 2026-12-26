@@ -16,6 +16,7 @@ import {
 import { audioReady, click, perfTimeOf } from '../../audio/engine';
 import { micError, micState, onMicFrame, setMicTaps, startMic } from '../../audio/mic';
 import { startTransport, type Transport } from '../../audio/transport';
+import { HANDS_SETS } from '../../content/hands';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { toneLevel } from '../../engine/dsp/biquad';
 import { paceWord, tapTempo } from '../../engine/listen/tempo';
@@ -710,6 +711,28 @@ export function TimeScreen() {
               </span>
               <span>
                 <Status skill={`rhythm.${set.id}`} />
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section class="card" data-testid="two-hands-card">
+        <h2>Two hands, one rhythm</h2>
+        <p class="small muted">
+          One finger of each hand, on two buttons. No instrument is needed, so a phone will do. What
+          you learn is whose turn it is, before ten fingers have to find their keys.{' '}
+          <a href={href('why/two-hands')}>Why both hands are hard</a>
+        </p>
+        <div class="tiles">
+          {HANDS_SETS.map((set) => (
+            <a class="tile" href={href(`practise/hands.${set.id}`)} data-testid={`hands-${set.id}`}>
+              <strong>{set.title}</strong>
+              <span class="small muted">
+                {set.meter}, {set.bpm} beats a minute
+              </span>
+              <span>
+                <Status skill={`hands.${set.id}`} />
               </span>
             </a>
           ))}

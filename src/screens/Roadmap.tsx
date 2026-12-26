@@ -17,7 +17,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'songs',
         title: 'Songs',
-        text: 'Your songs and the tunes that come with the app, part by part.',
+        text: 'Your songs and the tunes that come with the app, part by part, and with both hands.',
       },
       {
         path: 'hits',
@@ -32,7 +32,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'time',
         title: 'Time',
-        text: 'Metronome, rhythm tapping, and the calibration that makes timing marks fair.',
+        text: 'Metronome, rhythms to tap with one hand or with two, and the calibration that makes timing marks fair.',
       },
       {
         path: 'guitar',

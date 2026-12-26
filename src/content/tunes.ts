@@ -77,7 +77,7 @@ K:Am
   },
   {
     id: 'two-hands',
-    purpose: 'A melody over held left-hand notes, on two staves. Needs the cable.',
+    purpose: 'A melody over held left-hand notes, on two staves: the first piece for both hands.',
     instrument: 'keys',
     abc: `X:1
 T:Two Hands

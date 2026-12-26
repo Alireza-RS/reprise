@@ -21,7 +21,9 @@ Version 1.9 brought the guitar: a tuner, the first chords, and changes and
 strumming that the app hears through the microphone. Version 1.10 brought recorded
 beats to rap over: four that come with the app, and any sound file of your own,
 whose speed and bars the app finds by listening. Version 1.11 added a search
-for beats that their makers share with everybody. The next parts are being
+for beats that their makers share with everybody, and version 1.12 both hands:
+rhythms for two fingers, and songs on two staves that the app follows through a
+cable, on the keys of the screen, or by ear through the microphone. The next parts are being
 built, and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what has
 been tested, and how.
 
@@ -611,6 +613,49 @@ measurements in Chromium, on a computer with four cores, with made-up songs for 
 A made-up learner with five minutes a day, who forgets as people do, could play all 540 notes
 of the six-minute song after 88 days. Another one with half an hour a day needed 41. How long
 it takes a person nobody has measured yet.
+
+## Both hands
+
+Playing with both hands is not twice as hard as playing with one. It is something else:
+nobody can follow two rhythms at once. What a pianist does is one rhythm, made of
+everything that begins, and at each place of it somebody has a turn: the right hand, the
+left hand, or both. That is what the app draws. A row of tiles goes from left to right,
+one for each place, with the right hand above, the left hand below, and a longer tile
+where a hand holds its note. The lesson "Why both hands are hard" says where this comes
+from, with its sources.
+
+- **Seven rhythms for two fingers**, on the page "Time": one hand holds while the other
+  walks, taking turns, a waltz, eighths against quarters, a dotted note, notes between the
+  beats, and three against two. Two buttons or the keys F and J are enough, so a phone will do.
+- **Songs with two staves.** First the app waits at every place until all of its keys are
+  down, in whatever order. After that the same bars come in time, from a slow speed up to the
+  one the song is marked at. Each hand has to get through by itself, or a quick tune would
+  hide a left hand that is hardly there.
+- **How far apart the hands land** where they are meant to land together. The keys of skilled
+  pianists sound about 30 thousandths of a second apart, and nobody notices their own habit
+  without being told.
+
+The keyboard's cable tells every key exactly. Without a cable the **microphone** can listen,
+and bars over the keys show what it hears. Finding out which of 88 keys are in a sound is
+hard. But here the app knows what ought to come, and has to ask only: is it this one? Of 100
+keys, on made-up recordings of a piano:
+
+|                                                   | Quiet room | Laptop, with clicks | Across a loud room |
+| ------------------------------------------------- | ---------- | ------------------- | ------------------ |
+| Keys that were played in time, found              | 97         | 95                  | 90                 |
+| Hands that were left out, noticed                 | 94         | 93                  | 94                 |
+| Wrong keys, not taken for the right ones          | 92         | 94                  | 94                 |
+| Places taken at the first go, where the app waits | 98         | 95                  | 90                 |
+
+It hears a key about a third of a second after it was struck, and tells to about two
+hundredths of a second when that was. One thing it cannot tell for certain: whether both
+hands came where they play the same note an octave apart, because the upper one is among
+the overtones of the lower one. An organ sound has the octaves built in and cannot be
+followed at all. It has not been tried on a real instrument yet.
+
+The code is in `src/engine/hands/` (one rhythm out of two staves, what is judged),
+`src/engine/listen/` (the ear for keys that are known beforehand), `src/audio/listen.ts`
+and `src/features/hands/`.
 
 ## Singing
 
@@ -1325,7 +1370,7 @@ back leads to the page it was begun from. The rules are in `src/app/router.ts`.
 
 ## The settings
 
-There are fifty-four, in groups: what a session is made of, when things come back, how
+There are fifty-five, in groups: what a session is made of, when things come back, how
 strictly time and pitch are judged, listening to records, sound, the look, the keys.
 Each says in a sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the

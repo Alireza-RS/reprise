@@ -518,6 +518,8 @@ const EVERY_KIND = [
   'practise/reading.treble.60',
   'practise/keys.treble.60',
   'practise/rhythm.pulse',
+  'practise/hands.hold',
+  'practise/song.two-hands.hands.1-2',
   'practise/song.small-waltz.notes.0-4',
   'practise/song.small-waltz.chords.0-4',
   'practise/song.small-waltz.time.0-4',

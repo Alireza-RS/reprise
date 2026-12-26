@@ -117,7 +117,11 @@ export function useTimedRun(options: TimedRunOptions) {
     const offTaps = taps.subscribe((event) => {
       const run = live.current;
       if (!run || run.demo || latest.current.accept !== 'taps') return;
-      run.played.push({ ms: at(run, event.t), source: event.source });
+      run.played.push({
+        ms: at(run, event.t),
+        source: event.source,
+        ...(event.midi !== undefined ? { key: event.midi } : {}),
+      });
     });
     const offNotes = notes.subscribe((event) => {
       const run = live.current;

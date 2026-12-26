@@ -697,6 +697,12 @@ export const GROUPS: readonly Group[] = [
         control: { kind: 'switch' },
         more: { words: 'Measure how late your taps and keys run', at: 'time' },
       },
+      {
+        key: 'micKeys',
+        name: 'Both hands through the microphone',
+        text: 'Without a cable, the microphone can follow several keys at once where the app knows what ought to come. It is a third of a second late and misses a key now and then. Sessions bring you such parts only with a cable, or when this is on.',
+        control: { kind: 'switch' },
+      },
     ],
   },
   {

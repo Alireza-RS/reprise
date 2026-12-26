@@ -17,6 +17,7 @@ import './styles/ear.css';
 import './styles/flow.css';
 import './styles/charts.css';
 import './styles/recording.css';
+import './styles/hands.css';
 import './styles/chords.css';
 import './styles/guitar.css';
 import './styles/skills.css';

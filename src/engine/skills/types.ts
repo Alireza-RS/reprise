@@ -30,9 +30,10 @@ export const AREA_LABEL: Readonly<Record<Area, string>> = {
  *  - note: any way of playing a note (cable, microphone or the on-screen keys)
  *  - tap: any way of marking a moment (a key, a tap, a note)
  *  - mic: the microphone (singing, guitar)
- *  - cable: the MIDI cable (two hands, chords with a melody)
+ *  - several: more than one key at once (the cable, or the microphone where the learner lets it)
+ *  - cable: the MIDI cable (chords with a melody)
  */
-export type InputNeed = 'none' | 'note' | 'tap' | 'mic' | 'cable';
+export type InputNeed = 'none' | 'note' | 'tap' | 'mic' | 'several' | 'cable';
 
 export interface SkillDef {
   id: string;

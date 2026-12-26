@@ -8,6 +8,18 @@ import { ALL_PLACES } from '../screens/Roadmap';
 import { isBuilt, registerScreen } from '../screens/registry';
 import { PageTop } from '../ui/PageTop';
 
+/**
+ * How well both hands were followed by ear: measured on 30 recordings that were made up for it, as
+ * they are, as a laptop's microphone hears them beside a metronome, and from across a noisy room.
+ */
+const ROOMS = ['Quiet room', 'Laptop, with clicks', 'Across a loud room'];
+const BY_EAR: [string, number, number, number][] = [
+  ['Keys that were played in time, found', 97, 95, 90],
+  ['Hands that were left out, noticed', 94, 93, 94],
+  ['Wrong keys, not taken for the right ones', 92, 94, 94],
+  ['Places taken at the first go, where the app waits', 98, 95, 90],
+];
+
 /** Opens a licence text: a file beside the web page, or a screen of its own inside Obsidian. */
 function LicenceLink({ of, children }: { of: string; children: ComponentChildren }) {
   return HOST === 'obsidian' ? (
@@ -41,13 +53,13 @@ function AboutScreen() {
         <p>
           <strong>Through the microphone</strong> the app works the note out from the sound. About
           ninety times a second it takes the last twentieth of a second of sound and finds how long
-          the wave takes to repeat; that length is the pitch. This follows one note at a time. It
-          cannot separate notes that sound together, so it cannot check two hands. Two strikes of
-          the same key are heard as two only if the sound dies away in between. Its commonest
-          mistake is the right note name in the wrong octave. Talking, a television or the
+          the wave takes to repeat; that length is the pitch. This follows one note at a time. Two
+          strikes of the same key are heard as two only if the sound dies away in between. Its
+          commonest mistake is the right note name in the wrong octave. Talking, a television or the
           keyboard's own backing band will confuse it. For{' '}
-          <a href={href('recording')}>recordings</a> there is a second ear, which does tell apart
-          what sounds together. It takes a third of a second to do so, and is less sure of it.
+          <a href={href('recording')}>recordings</a> and for songs with both hands there is a second
+          ear, which does tell apart what sounds together. It takes a third of a second to do so,
+          and is less sure of it.
         </p>
         <p>
           <strong>The on-screen keys</strong> are exact, but they show only that you know which key
@@ -91,6 +103,54 @@ function AboutScreen() {
           the major chord; with a black key to its left, minor; with a white key to its left, a
           seventh; with both, a minor seventh). Other makes may differ, and none of it has been
           tried on a real keyboard.
+        </p>
+      </section>
+
+      <section class="card" data-testid="about-hands">
+        <h2>How it follows two hands by ear</h2>
+        <p>
+          Which of the 88 keys are in this sound? No program answers that for certain. But with the
+          page in front of it the app may ask something easier: is it this key? For every key that
+          ought to come it looks at three things: how surely that key seems to begin, how strongly
+          it sounds on, and what else could explain the same sound.
+        </p>
+        <p>
+          What else, that is mostly another string. A string swings as a whole and at the same time
+          in halves, thirds and quarters. So a low C sounds the C above it as well, and the G above
+          that. A left hand that plays C alone may look like two hands. Where everything that a hand
+          has to play could be such a shadow of the other one, the app asks for more before it
+          believes it.
+        </p>
+        <div class="fit">
+          <table class="parts" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">Of 100, on 30 made-up recordings of a piano</th>
+                {ROOMS.map((room) => (
+                  <th role="columnheader">{room}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {BY_EAR.map(([what, ...shares]) => (
+                <tr role="row">
+                  <td role="cell">{what}</td>
+                  {shares.map((share, i) => (
+                    <td role="cell" data-label={ROOMS[i]}>
+                      {share}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          One thing it cannot tell for certain: whether both came where the two hands play the same
+          note an octave apart. Of 100 upper notes that were left out there, it took about 25 for
+          played. An organ sounds several octaves with every key and cannot be followed at all, so
+          choose a piano sound. None of this has been tried on a real instrument yet. The cable has
+          nothing to guess.
         </p>
       </section>
 

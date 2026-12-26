@@ -131,14 +131,21 @@ const WIDEN_ORDER = [
   'ear.tonic',
   'rhythm.eighths',
   'rhythm.rest',
+  'hands.hold',
   'ear.pace',
   'ear.bright',
   'rhythm.dotted',
+  'hands.turns',
   'ear.interval.2',
   'ear.busy',
   'rhythm.waltz',
+  'hands.eighths',
   'ear.swing',
+  'hands.waltz',
   'ear.interval.3',
+  'hands.dotted',
+  'hands.offbeat',
+  'hands.three-two',
 ];
 
 /** What singing is made of, in the order in which sessions bring it in once a note can be matched. */
@@ -312,9 +319,14 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
             push(step.sing);
         }
         if (step.chords && ready(step.time)) push(step.chords);
-        if (step.hands) {
-          const handsDef = catalog.get(step.hands);
-          if (handsDef && handsDef.prereqs.filter((p) => p.includes('.hands.')).every(ready))
+        const handsDef = step.hands ? catalog.get(step.hands) : null;
+        if (step.hands && handsDef && can(handsDef) && !learner.introduced(step.hands)) {
+          // As above: whose turn it is comes first, with one finger of each hand.
+          const missing = handsDef.prereqs.filter(
+            (p) => p.startsWith('hands.') && isHere(p, input) && !learner.introduced(p),
+          );
+          if (missing.length > 0) missing.forEach(push);
+          else if (handsDef.prereqs.filter((p) => p.includes('.hands.')).every(ready))
             push(step.hands);
         }
       }

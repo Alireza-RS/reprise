@@ -553,6 +553,204 @@ export const TIME_LESSONS: Lesson[] = [
     builds: ['note-values'],
   },
   {
+    id: 'two-hands',
+    title: 'Two hands, one rhythm',
+    short: 'Hands',
+    gist: 'Nobody follows two rhythms at once. Laid over each other they are one.',
+    opening:
+      'You can play the right hand without thinking. You can play the left hand without thinking. Then both together, and everything falls apart. Not one note was added. So what is it that you cannot do yet?',
+    steps: [
+      {
+        title: 'It is not your hands',
+        guess: {
+          prompt:
+            'Two different rhythms run at the same time. Somebody only listens, moves nothing at all, and says when one of the two has stopped. Is that easy?',
+          options: ['Yes, without hands it is easy', 'No, it is hard as well'],
+          answer: 1,
+        },
+        text: [
+          'It looks like a question of fingers: the left hand wants to do what the right hand does. But take the hands away and the trouble stays. In experiments people had difficulty with two conflicting rhythms when they tapped both of them with one hand, and even when they only had to listen for the end of one.',
+          'What is hard is *following two rhythms at once*. Two that fit into each other, one twice as fast as the other, are no trouble: then there is only one to follow.',
+        ],
+      },
+      {
+        title: 'So make one out of two',
+        text: [
+          'Do not try to follow better. Leave yourself only one thing to follow. Lay the two rhythms over each other and read across: at every moment where something begins, it is the right hand’s turn, the left hand’s, or both. That is a single row, and a single row is something you can learn like any other rhythm.',
+        ],
+        demo: 'two-hands',
+        hint: 'Hear each hand alone, then both. Watch the tiles at the bottom while both are playing, and say along: both, right, left, right.',
+        after: [
+          'Three against two sounds like the hardest thing in the world as two rhythms. As one it is four places long: *both*, right, left, right. “Nice cup of tea” has the same rhythm.',
+          'This is also what practised players do. When musicians tapped three with one hand against two with the other, the small unevennesses in their taps hung together as they would in one pattern. Two hands that each kept their own time would have wavered separately.',
+        ],
+      },
+      {
+        title: 'The row is new, even when both hands know their part',
+        guess: {
+          prompt:
+            'For four days people practised short runs of key presses, each hand by itself. Then they played the same runs with both hands at once. How much did the practice help?',
+          options: ['Nearly as much as on one hand', 'About half as much', 'Hardly at all'],
+          answer: 2,
+          inOrder: true,
+        },
+        text: [
+          'Hardly anything carried over, in either direction. When it was pointed out how the runs belonged together, about a tenth did.',
+          'That is no reason to leave out the single hands: a finger has to know its key before it can be on time. But it is a reason not to wait until each hand is perfect. “Right hand perfect, left hand perfect, now together” leaves the real work until last. As soon as both hands roughly know their keys, play the row itself, as slowly as you like.',
+        ],
+      },
+      {
+        title: 'How close together is together?',
+        guess: {
+          prompt:
+            'Skilled pianists played Chopin on a piano that measures every hammer. How far apart did notes sound that are written at the same moment?',
+          options: [
+            'Not at all',
+            'About three hundredths of a second',
+            'About three tenths of a second',
+          ],
+          answer: 1,
+          inOrder: true,
+        },
+        text: [
+          'The tune came about 30 thousandths of a second before the rest. Mostly nobody had meant it to. Their fingers reached the keys almost together, but the tune was played louder, and a key that is struck harder throws its hammer faster, so that it arrives first.',
+          'From 15 to 20 thousandths on, a listener can say which of two sounds came first. So good playing is close and not exact, and the app counts anything within 30 as together.',
+        ],
+        demo: 'together',
+        hint: 'Start at 0 and push the two notes apart. When do you hear that there are two? When can you say which one was first?',
+      },
+      {
+        title: 'What follows for practising',
+        text: [
+          'First without any clock: the app waits at every tile until all of its keys are down. You can stop and think as long as you like, because at this point it is the order that is learned, not the speed.',
+          'Then in time, slowly, and faster only when it holds. Each hand is counted by itself, and both have to get through. Otherwise a strong right hand would cover up a left one that is only guessing.',
+        ],
+      },
+    ],
+    chain: [
+      'Two rhythms at once are hard to follow, even for somebody who only listens.',
+      'Laid over each other they are one row of moments: both, right or left.',
+      'What the hands learned separately hardly carries over, so the row has to be practised itself.',
+      'First in the right order at any speed, then in time.',
+      'Together means within a few hundredths of a second, which is as close as good pianists are.',
+    ],
+    say: {
+      prompt:
+        'Somebody plays each hand of a song well, and both together fall apart. Why, and what would you tell them to do?',
+      points: [
+        'It is not the fingers: following two different rhythms at once is hard even by ear',
+        'The two can be laid over each other, and then there is one row: both, right or left',
+        'Practising the hands separately hardly prepares that row, so it needs practice of its own',
+        'Slowly enough to get every moment right, and only then faster',
+      ],
+    },
+    questions: [
+      {
+        prompt:
+          'In 4/4 the right hand plays on every beat, the left hand on one and three. How does one bar read as a single row?',
+        options: [
+          'Both, right, both, right',
+          'Right, left, right, left',
+          'Both, both, both, both',
+          'Right, right, right, right, then left, left',
+        ],
+        answer: 0,
+        explain:
+          'On one and three something begins in both hands, on two and four only in the right one.',
+        because: [
+          '',
+          'That would be hands that take turns. Here the right one never pauses.',
+          'The left hand holds its note on two and four. Nothing begins there.',
+          'Those are the two lines one after the other. The row has them in the order in which they happen.',
+        ],
+      },
+      {
+        prompt: 'Why is it that a conflicting rhythm is hard even when you tap it with one hand?',
+        options: [
+          'Because one hand gets tired sooner',
+          'Because the trouble is in following two rhythms, not in moving two hands',
+          'Because it has to be faster',
+          'It is not, with one hand it is easy',
+        ],
+        answer: 1,
+        explain:
+          'The trouble was still there with one hand, and even without any. What helps is to hear the two as one.',
+        because: [
+          'The effect is there from the first bar.',
+          '',
+          'It can be as slow as you like.',
+          'That was tried. It was hard as well.',
+        ],
+      },
+      {
+        prompt:
+          'You know the keys of both hands for four bars, but they are not perfect yet. What is the best next step?',
+        options: [
+          'Polish each hand until it is perfect',
+          'Both hands together at full speed',
+          'Both hands together, as slowly as you need',
+          'Go on to the next four bars',
+        ],
+        answer: 2,
+        explain:
+          'Playing together is a skill of its own, and what the single hands have learned hardly carries over. So begin with it early, and slowly.',
+        because: [
+          'More of what is already there. In the experiment hardly anything of it carried over to both hands.',
+          'Then you practise falling apart. The order comes first, the speed later.',
+          '',
+          'You can. These four bars would still have to be put together.',
+        ],
+      },
+      {
+        prompt: 'Why did the pianists’ tune notes sound a little before the others?',
+        options: [
+          'They counted wrongly',
+          'The tune was louder, and a hammer that is thrown harder arrives sooner',
+          'The right hand is always quicker than the left',
+          'The piano was out of tune',
+        ],
+        answer: 1,
+        explain:
+          'At the keys the fingers were nearly together. The difference came about on the way of the hammer to the string.',
+        because: [
+          'It was the same with 22 skilled pianists.',
+          '',
+          'At the keys the hands were almost exactly together.',
+          'That changes how high a note is, not when it comes.',
+        ],
+      },
+    ],
+    limits:
+      'The experiment with single hands used short runs of key presses over four days, not pieces of music over months. And skilled drummers do show signs of two rhythms that run side by side, more between a hand and a foot than between the two hands, and more so when they play fast.',
+    sources: [
+      {
+        text: 'Klapp and others (1985), On marching to two different drummers: perceptual aspects of the difficulties',
+        doi: '10.1037/0096-1523.11.6.814',
+      },
+      {
+        text: 'Jagacinski and others (1988), Tests of parallel versus integrated structure in polyrhythmic tapping',
+        doi: '10.1080/00222895.1988.10735455',
+      },
+      {
+        text: 'Yokoi, Bai and Diedrichsen (2017), Restricted transfer of learning between unimanual and bimanual finger sequences',
+        doi: '10.1152/jn.00387.2016',
+      },
+      {
+        text: 'Goebl (2001), Melody lead in piano performance: expressive device or artifact?',
+        doi: '10.1121/1.1376133',
+      },
+      {
+        text: 'Hirsh (1959), Auditory perception of temporal order',
+        doi: '10.1121/1.1907782',
+      },
+      {
+        text: 'Jagacinski and others (2016), Parallel streams versus integrated timing in multilimb pattern generation',
+        doi: '10.1037/xhp0000263',
+      },
+    ],
+    builds: ['note-values', 'meter'],
+  },
+  {
     id: 'swing',
     title: 'Swing',
     short: 'Swing',

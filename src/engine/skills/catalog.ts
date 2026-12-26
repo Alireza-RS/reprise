@@ -7,8 +7,11 @@
 
 import { LESSONS, lessonById } from '../../content/lessons';
 import { nextPart, type LessonPart } from '../../content/lessons/parts';
+import { HANDS_SETS } from '../../content/hands';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { throughByLuck } from '../ear/round';
+import { handsPassage } from '../hands/meet';
+import { handsNeeds } from '../hands/needs';
 import { noteName, spelledToMidi } from '../music/notes';
 import { allOfIt, chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
 import type { ScoreNote } from '../score/score';
@@ -392,6 +395,20 @@ function fixedSkills(): SkillDef[] {
       needs: 'tap' as const,
     })),
   );
+  add(
+    'rhythm',
+    HANDS_SETS.map(({ id, title, short, builds }) => ({
+      id: `hands.${id}`,
+      title: `Two hands: ${title.charAt(0).toLowerCase()}${title.slice(1)}`,
+      short,
+      drill: 'hands-tap',
+      params: { set: id },
+      prereqs: builds,
+      why: 'two-hands',
+      seconds: 30,
+      needs: 'tap' as const,
+    })),
+  );
   add('voice', VOICE_SKILLS);
   add('ear', EAR_SKILLS);
   add('guitar', guitarSkills());
@@ -638,6 +655,7 @@ export class Catalog {
       const path = song && this.path(song.id);
       const chunk = song?.plan.chunks.find((c) => c.id === part[3]);
       if (!song || !path || !chunk) return null;
+      if (kind === 'hands' && song.score.voices.length < 2) return null;
       const label = chunkLabel(chunk);
       const notes = song.score.melody.filter((n) => n.bar >= chunk.fromBar && n.bar <= chunk.toBar);
       const params = {
@@ -704,10 +722,14 @@ export class Catalog {
             prereqs: [
               `song.${song.id}.notes.${chunk.id}`,
               ...children.map((c) => `song.${song.id}.hands.${c}`),
+              ...handsNeeds(
+                handsPassage(song.score, chunk.fromBar, chunk.toBar, 60).moments,
+                song.score.meter.num,
+              ),
             ],
-            why: 'staff',
+            why: 'two-hands',
             seconds: seconds + 15,
-            needs: 'cable',
+            needs: 'several',
           };
       }
     }
@@ -725,6 +747,7 @@ export class Catalog {
           'sing-chunk',
           'chords-chunk',
           'hands-chunk',
+          'hands-tap',
           'whole-song',
           'play-through',
           'tap-rhythm',

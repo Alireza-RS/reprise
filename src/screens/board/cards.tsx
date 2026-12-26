@@ -9,6 +9,7 @@ import { href } from '../../app/router';
 import { catalog, learner, now, prefs, songs, today } from '../../app/state';
 import { micState } from '../../audio/mic';
 import { LESSONS } from '../../content/lessons';
+import { HANDS_SETS } from '../../content/hands';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { summarise, type TrackVerdicts } from '../../engine/listen/verdicts';
 import { noteName } from '../../engine/music/notes';
@@ -237,6 +238,7 @@ export function WhyCard() {
 export function TimeCard() {
   const model = learner();
   const known = RHYTHM_SETS.filter((set) => model.known(`rhythm.${set.id}`)).length;
+  const inHands = HANDS_SETS.filter((set) => model.known(`hands.${set.id}`)).length;
   return (
     <Card tone="slate" label="Play" title="Time" to="time" testId="time-card">
       <p>
@@ -247,6 +249,11 @@ export function TimeCard() {
           name="Rhythms"
           says={`${known} of ${RHYTHM_SETS.length}`}
           share={known / RHYTHM_SETS.length}
+        />
+        <Gauge
+          name="Two hands"
+          says={`${inHands} of ${HANDS_SETS.length}`}
+          share={inHands / HANDS_SETS.length}
         />
       </div>
     </Card>

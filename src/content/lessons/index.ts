@@ -57,6 +57,7 @@ export const CHAPTERS: readonly Chapter[] = [
     'meter',
     'note-values',
     'tie',
+    'two-hands',
     'swing',
     'latency',
     'flow',

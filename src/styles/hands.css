@@ -1,0 +1,210 @@
+/* Two hands: their picture as one rhythm, the two pads, and what came of a run. */
+
+.braid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem 0;
+  width: 100%;
+}
+.braid svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.braid-bar {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.braid-beat {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.braid-block rect {
+  stroke: var(--ink);
+  stroke-width: 0.8;
+}
+.braid-block.is-right rect {
+  fill: var(--accent);
+}
+.braid-block.is-left rect {
+  fill: var(--sage);
+}
+.braid-block text {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  dominant-baseline: central;
+  fill: var(--accent-ink);
+}
+.braid-block.is-left text {
+  fill: var(--sage-ink, var(--tone-ink));
+}
+.braid-block.is-now rect {
+  stroke-width: 2.4;
+}
+.braid-block[data-outcome='missed'] rect {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
+.braid-block[data-outcome='wrong'] rect {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 1.6;
+}
+.braid-cross {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.braid-tile rect {
+  fill: var(--card);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.braid-tile circle {
+  fill: var(--muted);
+}
+.braid-tile circle.is-on {
+  fill: var(--ink);
+}
+.braid-tile.is-now rect {
+  fill: var(--ink);
+}
+.braid-tile.is-now circle {
+  fill: var(--card);
+}
+
+/* The rhythm of both and the notes it is written in: brought into sight as one thing. */
+.hands-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  width: 100%;
+}
+
+/* ---- two fingers ---- */
+.two-pads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  width: min(100%, 34rem);
+  margin: 0 auto;
+}
+.two-pads .tap-pad {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 7.5rem;
+  touch-action: none;
+}
+.two-pads kbd {
+  padding: 0 0.5em;
+  font-size: 0.85rem;
+  border: 1px solid currentColor;
+  border-radius: 0.3em;
+}
+
+/* ---- afterwards ---- */
+.hands-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  width: 100%;
+}
+.hands-scores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 2.4rem;
+}
+.hands-scores p {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+}
+.hands-scores strong {
+  font-family: var(--number-font);
+  font-size: 1.5rem;
+}
+.apart {
+  width: min(100%, 30rem);
+  margin: 0 auto;
+}
+.apart-line {
+  position: relative;
+  height: 2.2rem;
+  border-bottom: 1px solid var(--edge);
+}
+.apart-one {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--soft);
+}
+.apart-line i {
+  position: absolute;
+  bottom: 0.5rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-left: -0.35rem;
+  background: var(--accent);
+  border: 1.5px solid var(--card);
+  border-radius: 50%;
+}
+.apart-line b {
+  position: absolute;
+  top: 0.1rem;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.apart-ends {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.apart-ends span:last-child {
+  text-align: right;
+}
+
+/* ---- listening through the microphone ---- */
+.hands-input {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+.hands-input p {
+  max-width: 40rem;
+  margin: 0;
+  text-align: center;
+}
+.ear-strip {
+  display: block;
+  height: 2.4rem;
+  margin: 0 auto -0.35rem;
+}
+.ear-place {
+  fill: var(--soft);
+  stroke: var(--edge);
+  stroke-width: 0.6;
+}
+.ear-bar {
+  fill: var(--muted);
+}
+.ear-strip .is-asked .ear-bar {
+  fill: var(--accent);
+}
+.ear-floor {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 0.8;
+}

@@ -46,6 +46,8 @@ export interface PlayedEvent {
   midi?: number;
   /** Microphone notes only: false while the note has not been held long enough to be certain of. */
   sure?: boolean;
+  /** For a tap: the key it was made with, where it was one. (A tap has no pitch that could be wrong.) */
+  key?: number;
 }
 
 export interface Hit {

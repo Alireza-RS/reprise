@@ -158,6 +158,8 @@ export interface Prefs {
   midiChannel: number;
   /** Let claps and taps heard by the microphone count in rhythm tapping. */
   micTaps: boolean;
+  /** Without a cable the microphone follows drills in which several keys go down at once. */
+  micKeys: boolean;
 
   // This app
   /** Look once a day, when a song is to be added, whether the free libraries have anything new. */
@@ -252,6 +254,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   keySound: true,
   midiChannel: 1,
   micTaps: false,
+  micKeys: false,
 
   newPieces: true,
 
@@ -305,6 +308,7 @@ const DEVICE_KEYS = [
   'guitarlessUntil',
   'clickVolume',
   'micTaps',
+  'micKeys',
   'areasOff',
   'loudness',
   'chime',

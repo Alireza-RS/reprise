@@ -58,7 +58,8 @@ export function PractiseScreen(props: { skillId: string }) {
     );
   }
   // What is sung or strummed asks for the microphone itself, at the moment it wants it.
-  const blocked = !isSung(def) && !isStrummed(def) && !canRun(def);
+  // (A drill for several keys at once offers the microphone and the keys on the screen by itself.)
+  const blocked = !isSung(def) && !isStrummed(def) && def.needs !== 'several' && !canRun(def);
 
   const onDone = async (result: DrillResult) => {
     // Somebody who sings of their own accord can sing where they are, and who plays by ear can hear.
@@ -105,7 +106,7 @@ export function PractiseScreen(props: { skillId: string }) {
         <p class="note-box bad" data-testid="needs-input">
           {def.needs === 'mic'
             ? 'This one listens through the microphone. Switch it on in the Set-up check first.'
-            : 'This one needs the keyboard cable: the microphone cannot follow several notes at once.'}{' '}
+            : 'This one needs the keyboard cable: it is how the app reads the chords of your left hand.'}{' '}
           <a href={href('setup')}>Open the Set-up check</a>
         </p>
       )}

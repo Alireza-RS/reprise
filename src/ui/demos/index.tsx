@@ -15,6 +15,7 @@ import {
   Triads,
   TwoHomes,
 } from './harmony';
+import { Together, TwoHands } from './hands';
 import { Flux, Forgetting, HiddenTest, KeyBars, Squeeze } from './machine';
 import {
   AddOrMultiply,
@@ -92,9 +93,11 @@ const DEMOS: Record<string, ComponentType> = {
   strum: Strum,
   swing: Swing,
   tie: Tie,
+  together: Together,
   transpose: Transpose,
   triads: Triads,
   'twenty-looks': TwentyLooks,
+  'two-hands': TwoHands,
   'two-homes': TwoHomes,
   values: Values,
   'vowel-beat': VowelBeat,
