@@ -7,9 +7,11 @@ import { href } from '../../app/router';
 import { EXAMPLE, EXAMPLE_ID } from '../../content/flows';
 import { shapeOf, slotsIn, type Bars, type Flow } from '../../engine/flow/flow';
 import { grooveOf, GROOVES, STEPS, type GrooveId, type Row } from '../../engine/flow/grooves';
+import { bpmOfLoop } from '../../engine/flow/loops';
 import { PageTop } from '../../ui/PageTop';
 import { BeatsPage } from './BeatsPage';
 import { FLOWS } from './keep';
+import { saidSpeed, useLoops } from './loops';
 import { nameOf, SheetPage } from './SheetPage';
 import { TakeDown } from './TakeDown';
 import { TapBackPage } from './TapBack';
@@ -18,6 +20,7 @@ export function FlowScreen({ args }: { args: string[] }) {
   const [kind, id, what, bar] = args;
   if (kind === 'record' || kind === 'drums')
     return <TakeDown key={kind} withDrums={kind === 'drums'} />;
+  if (kind === 'over') return <TakeDown key={`over ${id ?? ''}`} withDrums recorded={id ?? ''} />;
   if (kind === 'beats') return <BeatsPage key={id} first={id} />;
   if (kind === 'on' && id)
     return what === 'tap' ? (
@@ -103,6 +106,7 @@ function FlowTile({ id, flow }: { id: string; flow: Flow }) {
 
 function Flows() {
   const docs = useDocs<Flow>(FLOWS);
+  const loops = useLoops();
   const mine = (docs ?? [])
     .filter((doc) => doc.id !== EXAMPLE_ID)
     .sort((a, b) => b.data.made - a.data.made);
@@ -120,7 +124,7 @@ function Flows() {
           <a class="button primary" href={href('flow/record')} data-testid="to-record">
             Along with a record
           </a>
-          <a class="button" href={href('flow/drums')} data-testid="to-drums">
+          <a class="button" href={href('flow/over')} data-testid="to-drums">
             Your own words, over a beat
           </a>
         </div>
@@ -137,7 +141,30 @@ function Flows() {
         </p>
       </section>
       <section>
-        <h2>Five beats to rap over, and to take apart</h2>
+        <h2>Beats to rap over</h2>
+        <div class="tiles beat-tiles">
+          {loops.all.map((loop) => (
+            <a
+              class="tile"
+              href={href(`flow/over/${loop.id}`)}
+              data-testid={`loop-tile-${loop.id}`}
+            >
+              <strong>{loop.title}</strong>
+              <span class="small muted">
+                {loop.about && `${loop.about} `}
+                {saidSpeed(bpmOfLoop(loop))} beats a minute.
+              </span>
+            </a>
+          ))}
+        </div>
+        <p class="small">
+          <a href={href('beats')} data-testid="to-shelf">
+            Hear them, and add a beat of your own
+          </a>
+        </p>
+      </section>
+      <section>
+        <h2>Five drum patterns to rap over, and to take apart</h2>
         <div class="tiles beat-tiles">
           {GROOVES.map((id) => (
             <BeatTile id={id} />

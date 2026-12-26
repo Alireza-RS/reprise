@@ -491,6 +491,8 @@ const EVERY_KIND = [
   'flow',
   'flow/record',
   'flow/drums',
+  'flow/over',
+  'beats',
   'flow/on/example',
   'flow/on/example/tap',
   'flow/beats/trap',

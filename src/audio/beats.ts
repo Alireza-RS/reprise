@@ -41,9 +41,13 @@ export interface BeatSaid extends Changes {
 /** A beat that can be played at once. */
 export interface ReadyBeat {
   buffer: AudioBuffer;
-  /** How long one round of it is, and one bar as it is counted, in seconds. */
+  /** How long one round of it is, and one bar as it is counted, in seconds, as they are heard. */
   seconds: number;
   bar: number;
+  /** Where in the sound the round begins, in seconds. A drum pattern is all round: 0. */
+  lead?: number;
+  /** How many times as fast as it was recorded a recording is played, and so how much higher. */
+  rate?: number;
 }
 
 /** Those that were made last, by what was said. */
@@ -75,7 +79,7 @@ async function make({ id, bpm, cut = 4, ...changes }: BeatSaid): Promise<ReadyBe
   const groove = grooveOf(id);
   const counted = countedAt(groove, bpm);
   const { sampleRate } = audio();
-  const { left, right, seconds } = roundOf(sounds, changed(groove, changes), {
+  const { left, right } = roundOf(sounds, changed(groove, changes), {
     bpm: counted.bpm,
     feel: feelOf(groove, cut, counted.of),
     rate: sampleRate,
@@ -83,6 +87,11 @@ async function make({ id, bpm, cut = 4, ...changes }: BeatSaid): Promise<ReadyBe
   const buffer = audio().createBuffer(2, left.length, sampleRate);
   buffer.getChannelData(0).set(left);
   buffer.getChannelData(1).set(right);
+  // The round is as long as what was worked out, which is a whole number of samples: up to one
+  // sample more than the bars are by the clock. Told to go round a fraction of a sample earlier, the
+  // sound card would make every sample after the first round anew from its two neighbours (see
+  // ./loops), and the hi-hats would come out duller than they were worked out.
+  const seconds = left.length / sampleRate;
   return { buffer, seconds, bar: seconds / counted.bars };
 }
 
@@ -97,7 +106,7 @@ const LOUD = 0.6;
 
 /** Plays a beat from a moment on the audio clock on, until that of `until` or until it is stopped. */
 export function startBeat(
-  { buffer, seconds, bar }: ReadyBeat,
+  { buffer, seconds, bar, ...its }: ReadyBeat,
   options: {
     at: number;
     until?: number;
@@ -108,17 +117,25 @@ export function startBeat(
     gain?: number;
   },
 ): Beating {
-  const { at, until, before = 0, from = 0, gain = LOUD } = options;
+  const { until, before = 0, from = 0, gain = LOUD } = options;
+  const { lead = 0, rate = 1 } = its;
   const ctx = audio();
+  // A beat begins on a whole sample, of the sound card's and of its own (see ./loops for why): that
+  // moves it by one sample at the most, a forty-thousandth of a second or less.
+  const at = Math.ceil(options.at * ctx.sampleRate) / ctx.sampleRate;
   const source = ctx.createBufferSource();
   const level = ctx.createGain();
   level.gain.value = gain;
   source.buffer = buffer;
   source.loop = true;
-  // A round is hardly ever a whole number of samples long. This keeps every one of them exact all the same.
-  source.loopEnd = Math.min(buffer.duration, seconds);
+  source.playbackRate.value = rate;
+  source.loopStart = lead;
+  source.loopEnd = Math.min(buffer.duration, lead + seconds * rate);
   source.connect(level).connect(output());
-  source.start(at, (((from - before * bar) % seconds) + seconds) % seconds);
+  // Where in the round it begins is said as it is heard; the sound card wants it as it was recorded.
+  const into = ((((from - before * bar) % seconds) + seconds) % seconds) * rate;
+  const hz = buffer.sampleRate;
+  source.start(at, lead + Math.round(into * hz) / hz);
   if (until !== undefined) source.stop(until);
   noteOwnSound(null, at, until ?? Infinity, level);
   let isOn = true;

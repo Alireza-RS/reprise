@@ -3303,3 +3303,41 @@ plucked strings that a computer made up. A film or talk beside the guitar is hea
 be taken for strumming. A very light up-stroke over a chord that rings is missed (8 of 52 found
 where it had under a quarter of the down-stroke's strength). Firefox and Safari, and Obsidian on a
 phone, have not run it.
+
+## Beats: four recorded ones to rap over, and any sound file of your own as one (26 December 2026)
+
+Version 1.10.0. "Rap flow" plays a recorded beat under your words: one of four that come with the
+app, or a sound file of your own, whose speed and bars the app finds by listening. The page
+"Beats" is their shelf, and "Add a song" leads to it. How the listening works, and every figure
+measured, is in the README under "Beats".
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,214 passed in 104 files |
+| Browser tests: the two new ones (a verse rapped over a recorded beat and heard again over the same bars; a sound file of one's own found, put right, kept with the record and removed), the 19 of the flow lab and the drum patterns, the long flows, the four that walk every kind of page, and four older ones that the change touches | all passed |
+| Inside Obsidian 1.15.1 | 5 passed: the flow lab, the instruments, and a beat that is fetched once, when it is first heard, and kept beside the plugin |
+| The ear for beats on sound files | the five drum patterns at three speeds, the four beats as whole pieces, six minutes at 91.3 beats a minute: the speed right every time, to a few parts in 100,000 |
+| A six-minute file of 7.2 MB as a beat | added in 2.3 seconds, plays after 1 second, sample for sample; the browser holds 500 MB more while it plays |
+| Pictures of the shelf, the page of a beat and the page for rapping over one, wide in the dark look and on the narrowest phone with large letters | looked at; mended as below |
+
+Found by its own tests and measurements, and mended. A recording that goes round is made anew by
+the browser, every sample from its two neighbours, unless it begins on a whole sample and its
+round is a whole number of samples long: both are now so. The five drum patterns had the same
+fault since they were built, which dulled their hi-hats a little from the second round on: they
+too go round untouched now, and a test holds every beat to it. A six-minute file lost its last
+bar, because its first bar line is heard four thousandths of a second late. A flow kept its speed
+as a rounded figure and so drifted away from a recorded beat. A verse rapped over the second half
+of a beat was heard again over its first. And on a phone the page of a beat did not show the
+beat's name.
+
+Nothing in the stored record has changed its shape. A flow may now name a recorded beat and the
+bar of it that the verse began on, one setting remembers the beat chosen last, and an own beat is
+a new kind of stored item with its sound file beside the recordings. A backup made without
+recordings leaves that sound file behind, and the beat then says that its file is missing.
+
+Not proven here: no instrumental from outside has been tried, only the app's own beats and
+made-up ones. Music in three beats to a bar is counted as if it had four. An own file is not
+faded where it goes round. Tapping the count right is tested in its sums, not in a browser.
+Firefox and Safari, a phone, and a whole song as a beat on a phone have not run it. Not built
+yet: a search for free beats, the drums of a song with notes as a beat, a beat under singing.

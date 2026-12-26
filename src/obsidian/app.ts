@@ -7,6 +7,7 @@ import captureCode from '../../public/worklets/capture.js?raw';
 import { APP_NAME } from '../app/brand';
 import { asRequest, configureHost, followKeys, type RecordPlace } from '../app/host';
 import { DRUMS_FILE } from '../engine/drums/kit';
+import { loopOfFile } from '../engine/flow/loops';
 import { CALLED, type Instrument } from '../engine/score/players';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
@@ -163,15 +164,30 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   const instruments = new Map<string, (mayAsk: boolean) => Promise<ArrayBuffer>>();
   /** A quartet fetches three at once: they are told in one notice, not in three. */
   const told = { fetched: [] as string[], missing: [] as string[], soon: 0 };
+  const listed = (names: readonly string[]) =>
+    names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
   const tell = (what: 'fetched' | 'missing', name: string) => {
-    told[what].push(`the ${CALLED[name as Instrument] ?? name}`);
+    told[what].push(name);
     window.clearTimeout(told.soon);
     told.soon = window.setTimeout(() => {
       for (const kind of ['fetched', 'missing'] as const) {
-        const names = told[kind].splice(0);
+        const files = told[kind].splice(0);
+        // A recorded beat is one recording, and nothing can stand in for it.
+        const beats = files.flatMap((one) => loopOfFile(one)?.title ?? []);
+        if (beats.length > 0) {
+          const those = listed(beats.map((title) => `the beat “${title}”`));
+          new Notice(
+            kind === 'fetched'
+              ? `${APP_NAME} has fetched ${those} and keeps ${beats.length > 1 ? 'them' : 'it'} beside the plugin.`
+              : `${APP_NAME} could not fetch ${those}. ${beats.length > 1 ? 'They play' : 'It plays'} once there is a connection.`,
+            8000,
+          );
+        }
+        const names = files
+          .filter((one) => !loopOfFile(one))
+          .map((one) => `the ${CALLED[one as Instrument] ?? one}`);
         if (names.length === 0) continue;
-        const list =
-          names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+        const list = listed(names);
         // Nothing can stand in for the drums: without their recordings a song plays without them.
         const noDrums = names.includes(`the ${DRUMS_FILE}`);
         const meanwhile = !noDrums

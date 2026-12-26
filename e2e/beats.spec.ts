@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Flow } from '../src/engine/flow/flow';
 import { GROOVES, grooveOf } from '../src/engine/flow/grooves';
-import { installEar, nextPiece, sounded, type Sounded } from './ear';
+import { installEar, madeAnew, nextPiece, sounded, type Sounded } from './ear';
 import { sheet, stage } from './flow';
 import { openFresh, storedDocs } from './helpers';
 
@@ -19,6 +19,8 @@ const roundAt = (bpm: number) => (16 * 60) / bpm;
 const theBeat = async (page: Page): Promise<Sounded['rounds'][number]> => {
   const { rounds, tones, clicks } = await nextPiece(page);
   expect([tones.length, clicks.length, rounds.length]).toEqual([0, 0, 1]);
+  // Drums go round on whole samples, so the sound card hands them on as they were worked out.
+  expect(madeAnew(rounds[0]!)).toEqual([]);
   return rounds[0]!;
 };
 /** How far into its round a beat is at a moment, as a share of it. */
@@ -164,6 +166,10 @@ test('a flow keeps the beat that is put under it, and it is heard over that one'
   await page.goto('./#/flow/on/example');
   await expect(sheet(page)).toBeVisible();
   const hear = page.getByTestId('flow-hear');
+  // The example comes over the recorded beat that was written for it. A drum pattern is one press away.
+  await expect(page.getByTestId('loop-skip-the-one')).toHaveAttribute('aria-pressed', 'true');
+  await expect(hear.getByTestId('beat-picture')).toHaveCount(0);
+  await page.getByTestId('beat-boombap').click();
   await expect(hear.getByTestId('beat-picture')).toHaveAttribute('data-beat', 'boombap');
   await page.getByTestId('hear-flow').click();
   const before = (await nextPiece(page)).rounds[0]!;
@@ -234,6 +240,7 @@ test.describe('without a connection', () => {
     // A flow is heard without its beat, and tapped back to a metronome.
     await page.goto('./#/flow/on/example');
     await expect(sheet(page)).toBeVisible();
+    await page.getByTestId('beat-boombap').click();
     await page.getByTestId('rap-it').click();
     await expect(page.getByTestId('no-beat')).toBeVisible();
     await expect(page.getByTestId('flow-hear')).toHaveAttribute('data-on', 'no');

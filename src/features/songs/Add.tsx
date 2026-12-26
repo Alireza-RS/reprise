@@ -946,6 +946,13 @@ export function AddScreen({ args }: { args: string[] }) {
               a first draft of its notes, which you put right.
             </span>
           </a>
+          <a class="tile" href={href('beats')} data-testid="from-beat">
+            <strong>A beat</strong>
+            <span class="small muted">
+              An instrumental or a loop to rap or sing over. The app finds how fast it goes and
+              where its bars begin, and plays it round under your words.
+            </span>
+          </a>
         </div>
         <input
           ref={picker}

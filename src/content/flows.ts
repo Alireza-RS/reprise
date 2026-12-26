@@ -22,6 +22,8 @@ export const EXAMPLE_ID = 'example';
 export const EXAMPLE: Flow = {
   title: 'Skip the one',
   artist: 'Written for this app',
+  // The recorded beat of the same name was written for it (see borrowed/beats).
+  beat: 'skip-the-one',
   bpm: 88,
   cut: 4,
   bars: BARS.length,

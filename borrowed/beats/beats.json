@@ -1,0 +1,46 @@
+[
+  {
+    "id": "dark-trap",
+    "title": "Dark trap",
+    "about": "A piano loop, a long gliding bass drum, a clap on the third beat, hats in eighths with rolls. G minor.",
+    "bpm": 70.0,
+    "bars": 8,
+    "from": 0.4,
+    "long": 27.428571,
+    "whole": 28.078571,
+    "bytes": 675257
+  },
+  {
+    "id": "hard-piano",
+    "title": "Hard piano",
+    "about": "Two bars of low piano that never let go, a bass drum under its accents, few hats. C sharp minor.",
+    "bpm": 75.0,
+    "bars": 8,
+    "from": 0.4,
+    "long": 25.6,
+    "whole": 26.25,
+    "bytes": 631371
+  },
+  {
+    "id": "soul-sample",
+    "title": "Soul sample",
+    "about": "A slow record that never was, played too fast and cut into pieces, under half-time drums. A flat major.",
+    "bpm": 73.075,
+    "bars": 8,
+    "from": 0.4,
+    "long": 26.274218,
+    "whole": 26.924218,
+    "bytes": 647671
+  },
+  {
+    "id": "skip-the-one",
+    "title": "Skip the one",
+    "about": "Boom bap: a warm electric piano, a plucked double bass and a drummer who leans back.",
+    "bpm": 88.0,
+    "bars": 8,
+    "from": 0.4,
+    "long": 21.818186,
+    "whole": 22.468186,
+    "bytes": 541092
+  }
+]

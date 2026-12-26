@@ -14,15 +14,32 @@ import { source } from './facts.ts';
 import { addressesOf, builtFrom, fingerprintOf, type PianoFacts } from './piano.ts';
 
 export const INSTRUMENTS_FOLDER = 'borrowed/instruments';
+/**
+ * The app's own beats (see borrowed/beats) are files of the same kind and are fetched and kept
+ * the same way. Among the instruments each goes by its name with this before it.
+ */
+export const BEATS_FOLDER = 'borrowed/beats';
+const BEAT = 'beat-';
 
-/** The names of the instruments that have a file. */
-export const instrumentNames = (): string[] =>
-  readdirSync(INSTRUMENTS_FOLDER)
+const filesIn = (folder: string): string[] =>
+  readdirSync(folder)
     .filter((one) => one.endsWith('.mp3'))
     .map((one) => one.slice(0, -'.mp3'.length))
     .sort();
 
-const fileOf = (name: string) => join(INSTRUMENTS_FOLDER, `${name}.mp3`);
+/** The names of the instruments that have a file, and of the beats. */
+export const instrumentNames = (): string[] => [
+  ...filesIn(INSTRUMENTS_FOLDER),
+  ...filesIn(BEATS_FOLDER).map((one) => BEAT + one),
+];
+
+/** Where a file lies in the repository, from its top. */
+const placeOf = (name: string) =>
+  name.startsWith(BEAT)
+    ? `${BEATS_FOLDER}/${name.slice(BEAT.length)}.mp3`
+    : `${INSTRUMENTS_FOLDER}/${name}.mp3`;
+
+const fileOf = (name: string) => join(...placeOf(name).split('/'));
 
 /** What the file of an instrument is called beside the web page: by its content, so that a kept copy is never an older one. */
 const besideThePage = (name: string, sha256: string) =>
@@ -46,7 +63,7 @@ export function instrumentsOfThePlugin(): Record<string, PianoFacts> {
       name,
       {
         ...fingerprintOf(readFileSync(fileOf(name))),
-        from: addressesOf(source, builtAt, `${INSTRUMENTS_FOLDER}/${name}.mp3`),
+        from: addressesOf(source, builtAt, placeOf(name)),
       },
     ]),
   );

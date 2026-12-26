@@ -3,10 +3,10 @@
 
 import type { ComponentChildren } from 'preact';
 import { href } from '../../app/router';
-import { beatUnder, type Flow } from '../../engine/flow/flow';
-import type { GrooveId } from '../../engine/flow/grooves';
+import type { Flow } from '../../engine/flow/flow';
 import { BeatPicture, BeatStyles, chosenBeat } from './Beat';
 import { NoBeat } from './fetched';
+import { isPattern, LoopChips, LoopSays, useLoops } from './loops';
 import type { Playing } from './sound';
 
 export const SPEEDS = [60, 75, 90, 100] as const;
@@ -53,7 +53,8 @@ export function Hear(props: {
   sound: Playing;
   how: HearHow;
   onHow: (how: HearHow) => void;
-  onBeat: (id: GrooveId) => void;
+  /** Another beat under it: a drum pattern or a recorded beat, by its id. */
+  onBeat: (id: string) => void;
   onHear: () => void;
   /** Only the beat, with room for one's own words so many times. */
   onRap: () => void;
@@ -63,7 +64,9 @@ export function Hear(props: {
   children?: ComponentChildren;
 }) {
   const { flow, sound, how, onHow, onBeat, onStop } = props;
-  const id = beatUnder(flow);
+  const loops = useLoops();
+  const id = loops.under(flow);
+  const loop = loops.called(id);
   const isOn = sound.at !== null;
   const isUneven = flow.syllables.some((one) => one.off);
   const change = (more: Partial<HearHow>) => {
@@ -126,19 +129,38 @@ export function Hear(props: {
       </div>
       {how.drums && (
         <div class="beat-under">
-          <BeatStyles
+          <LoopChips
             id={id}
+            loops={loops.all}
+            onPick={(next) => {
+              onStop();
+              onBeat(next.id);
+            }}
+          />
+          {!isPattern(id) && loop && <LoopSays loop={loop} bpm={(flow.bpm * how.percent) / 100} />}
+          <p class="small muted beat-kind">
+            Or only drums, which keep their sound at any speed.{' '}
+            <a href={href('beats')} data-testid="to-shelf">
+              All beats, and your own
+            </a>
+          </p>
+          <BeatStyles
+            id={isPattern(id) ? id : null}
             onPick={(next) => {
               onStop();
               onBeat(next);
             }}
           />
-          <BeatPicture id={id} changes={{ without: chosenBeat().without }} at={sound.step} />
-          <p class="small">
-            <a href={href('flow/beats')} data-testid="to-beats">
-              Take it apart, or leave out the bass
-            </a>
-          </p>
+          {isPattern(id) && (
+            <>
+              <BeatPicture id={id} changes={{ without: chosenBeat().without }} at={sound.step} />
+              <p class="small">
+                <a href={href('flow/beats')} data-testid="to-beats">
+                  Take it apart, or leave out the bass
+                </a>
+              </p>
+            </>
+          )}
         </div>
       )}
       <p class="small muted">

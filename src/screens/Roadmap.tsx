@@ -94,6 +94,11 @@ const GROUPS: { title: string; places: Place[] }[] = [
         title: 'Rap flow lab',
         text: 'Tap the beat, then every syllable of a verse or a whole song, and see its rhythm.',
       },
+      {
+        path: 'beats',
+        title: 'Beats',
+        text: 'Four recorded beats to rap over, and any sound file of your own as one.',
+      },
     ],
   },
   {

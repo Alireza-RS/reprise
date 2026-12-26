@@ -25,7 +25,7 @@ export function chosenBeat(): { id: GrooveId; without: readonly Lane[] } {
   return { id: isGroove(id) ? id : GROOVES[0], without };
 }
 export const chooseBeat = (more: Partial<ReturnType<typeof chosenBeat>>) =>
-  void savePrefs({ beat: { ...chosenBeat(), ...more } });
+  void savePrefs({ beat: { ...prefs.value.beat, ...chosenBeat(), ...more } });
 
 /** What is left out once a line has been pressed. */
 export const toggled = (without: readonly Lane[], lane: Lane): Lane[] =>
@@ -33,7 +33,8 @@ export const toggled = (without: readonly Lane[], lane: Lane): Lane[] =>
 
 /** The buttons for the style. */
 export function BeatStyles(props: {
-  id: GrooveId;
+  /** The one that is chosen. None of them where a recorded beat is. */
+  id: GrooveId | null;
   disabled?: boolean;
   onPick: (id: GrooveId) => void;
 }) {

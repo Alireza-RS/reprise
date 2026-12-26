@@ -186,8 +186,8 @@ export interface Prefs {
   guitarlessUntil: number;
   /** Show the taste lab's findings although songs are still waiting for a verdict. */
   seeTaste: boolean;
-  /** The beat that was chosen last in the rap flow lab, and what is left out of it. */
-  beat: { id: GrooveId; without: readonly Lane[] };
+  /** The drum pattern that was chosen last in the rap flow lab, what is left out of it, and the recorded beat that was chosen last. */
+  beat: { id: GrooveId; without: readonly Lane[]; over?: string };
   /** The chords the learner says they can play, as "Play a hit" writes them: "0" is C, "9m" is A minor. */
   knownChords: readonly string[];
 }

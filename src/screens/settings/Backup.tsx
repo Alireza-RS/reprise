@@ -196,7 +196,7 @@ export function Backup({ onCount }: { onCount: (count: number) => void }) {
               checked={withRecordings}
               onChange={(e) => setWithRecordings((e.target as HTMLInputElement).checked)}
             />
-            include my recordings
+            include my recordings and my own beats
           </label>
         </div>
         <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: `${rem(1)} 0` }} />

@@ -6,7 +6,7 @@
 // be looked at, changed and tapped again.
 
 import { fasterBeat, type Beat } from './beat';
-import { fitting, isGroove, type GrooveId } from './grooves';
+import { fitting, isGroove } from './grooves';
 import { follow, followAny } from './follow';
 import { clean, type Cut, type Hand } from './snap';
 
@@ -59,8 +59,14 @@ export interface Flow extends Bars {
   made: number;
   /** Whether it was tapped along with a record, or over the app's own beat. Neither for one that came with the app. */
   by?: 'record' | 'app';
-  /** The beat that is played under it, once one has been chosen. */
-  beat?: GrooveId;
+  /**
+   * The beat that is played under it, once one has been chosen: a drum pattern
+   * (see ./grooves), one of the app's recorded beats or one of the learner's
+   * own (see ./loops).
+   */
+  beat?: string;
+  /** On which bar of that beat's round its first bar lay when it was taken down over a recorded beat, counted from 0. */
+  beatBar?: number;
   taken?: Taken;
   /** Where it may lie too early or too late, in order: nobody has said yet that it is right. */
   doubts?: readonly Doubt[];
@@ -72,9 +78,15 @@ export interface Flow extends Bars {
   best?: { percent: number; hits: number; of: number; at: number };
 }
 
-/** The beat under a flow: the one that was chosen, or else the one its tempo suits. */
-export const beatUnder = ({ beat, bpm }: Pick<Flow, 'beat' | 'bpm'>): GrooveId =>
-  isGroove(beat) ? beat : fitting(bpm);
+/**
+ * The beat under a flow: the one that was chosen, or else the drum pattern its
+ * tempo suits. A chosen one may be gone: a later version may know beats that
+ * this one does not, and a beat of the learner's own may have been removed.
+ */
+export const beatUnder = (
+  { beat, bpm }: Pick<Flow, 'beat' | 'bpm'>,
+  isKnown: (id: string) => boolean = () => false,
+): string => (beat !== undefined && (isGroove(beat) || isKnown(beat)) ? beat : fitting(bpm));
 
 export const BEATS = 4;
 export const slotsIn = (cut: Cut): number => BEATS * cut;

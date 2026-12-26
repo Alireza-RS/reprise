@@ -30,6 +30,10 @@ interface Source {
   seconds?: number;
   /** For either of them: where in it it begins, in seconds. */
   from?: number;
+  /** For a round: where in its sound the round begins, and how many samples a second that sound and the sound card have. */
+  start?: number;
+  perSecond?: number;
+  clock?: number;
 }
 
 export interface Tone {
@@ -63,7 +67,18 @@ export interface Sounded {
     rate: number;
   }[];
   /** What is played round and round, as a beat is: how long it takes once, where in it it begins, how strong it is, and from when until when it went on. */
-  rounds: { seconds: number; from: number; level: number; at: number; until: number }[];
+  rounds: {
+    seconds: number;
+    from: number;
+    level: number;
+    at: number;
+    until: number;
+    /** Where in its sound the round begins, how many times as fast it is played, and how many samples a second its sound and the sound card have. */
+    start: number;
+    rate: number;
+    perSecond: number;
+    clock: number;
+  }[];
 }
 
 type EarWindow = Window & { __sources?: Source[] };
@@ -131,6 +146,10 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
           seconds: this.loopEnd,
           from: more[0] ?? 0,
           level: levelOf(this.buffer!),
+          start: this.loopStart,
+          rate: this.playbackRate.value,
+          perSecond: this.buffer!.sampleRate,
+          clock: this.context.sampleRate,
         };
         all.push(round);
         open.set(this, round);
@@ -235,14 +254,52 @@ export async function sounded(page: Page): Promise<Sounded> {
     .sort((a, b) => a.at - b.at);
   const rounds = all
     .filter(({ type }) => type === 'round')
-    .map(({ seconds = 0, from = 0, level = 0, at, until }) => ({
-      seconds,
-      from,
-      level,
-      at,
-      until,
-    }));
+    .map(
+      ({
+        seconds = 0,
+        from = 0,
+        level = 0,
+        at,
+        until,
+        start = 0,
+        rate = 1,
+        perSecond = 0,
+        clock = 0,
+      }) => ({
+        seconds,
+        from,
+        level,
+        at,
+        until,
+        start,
+        rate,
+        perSecond,
+        clock,
+      }),
+    );
   return { tones, taps, clicks, firsts, recordings, strokes, rounds };
+}
+
+/** A number of samples that is whole, give or take what a division leaves behind. */
+const isWhole = (samples: number) => Math.abs(samples - Math.round(samples)) < 1e-6;
+/**
+ * Is a round handed to the sound card so that nothing of it has to be made
+ * anew? Then it is at its own speed, and its start, the place in it and its
+ * length are all on whole samples. Says what is not, and nothing if all is.
+ */
+export function madeAnew(round: Sounded['rounds'][number]): string[] {
+  const wrong: string[] = [];
+  if (round.rate !== 1) wrong.push(`played ${round.rate} times as fast`);
+  if (round.perSecond !== round.clock)
+    wrong.push(`${round.perSecond} samples a second for a sound card with ${round.clock}`);
+  for (const [name, seconds] of [
+    ['begins', round.at],
+    ['its round begins', round.start],
+    ['its round takes', round.seconds],
+    ['it begins in its round', round.from],
+  ] as const)
+    if (!isWhole(seconds * round.clock)) wrong.push(`${name} at ${seconds} s, between two samples`);
+  return wrong;
 }
 
 /** Tells a tune from the chords that are played with it: its notes in their order, and everything else. */

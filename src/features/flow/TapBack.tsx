@@ -8,7 +8,7 @@ import { href } from '../../app/router';
 import { now } from '../../app/state';
 import { startBeat, type Beating } from '../../audio/beats';
 import { audioReady, feedbackSound, playSequence, type Sequence } from '../../audio/engine';
-import { beatUnder, someBars, type Flow } from '../../engine/flow/flow';
+import { someBars, type Flow } from '../../engine/flow/flow';
 import { flowAbc, perLine } from '../../engine/flow/written';
 import { parseScore } from '../../engine/score/score';
 import { passageTimeline, type Timeline } from '../../engine/time/timeline';
@@ -20,6 +20,7 @@ import { BeatLights, RunReport, RunStatus } from '../time/parts';
 import { EMPTY_TIMELINE, useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
 import { chosenBeat } from './Beat';
 import { fetchBeat, NoBeat } from './fetched';
+import { speedUnder, useLoops } from './loops';
 import { Speeds, SPEEDS } from './Hear';
 import { useFlow } from './keep';
 import { AT_ONCE, partAt, partName, Parts, partsOf, type Part } from './Parts';
@@ -62,7 +63,10 @@ function TapBack(props: { id: string; flow: Flow; bar: number; change: (next: Fl
   const [percent, setPercent] = useState<number>(SPEEDS[0]);
   const [outcome, setOutcome] = useState<RunOutcome | null>(null);
   const shown = useMemo(() => (part ? someBars(flow, part.from, part.count) : flow), [flow, part]);
-  const bpm = (flow.bpm * percent) / 100;
+  const loops = useLoops();
+  const beatId = loops.under(flow);
+  // Under a recorded beat everything is counted as that recording goes, to the hair.
+  const bpm = speedUnder(loops.called(beatId), (flow.bpm * percent) / 100);
   const box = useRef<HTMLDivElement>(null);
   const { width } = useBoxSize(box);
   const bars = perLine(width, flow.words.trim() !== '');
@@ -71,12 +75,12 @@ function TapBack(props: { id: string; flow: Flow; bar: number; change: (next: Fl
     () => (shown.syllables.length > 0 ? timelineOf(abc, bpm) : null),
     [abc, bpm],
   );
-  const under = { id: beatUnder(flow), bpm, cut: flow.cut, without: chosenBeat().without };
+  const under = { id: beatId, bpm, cut: flow.cut, without: chosenBeat().without };
   const beating = useRef<Beating | null>(null);
   /** Counts what was asked for: a start that had to wait for the beat may have been overtaken. */
   const asked = useRef(0);
   // The beat is worked out as soon as the speed is known, so that it is there when it is wanted.
-  useEffect(() => void fetchBeat(under), [bpm]);
+  useEffect(() => void fetchBeat(under), [bpm, beatId]);
   const taps = useRef<Sequence | null>(null);
   const main = useRef<HTMLButtonElement>(null);
   const fold = useRef<HTMLDetailsElement>(null);
@@ -123,16 +127,12 @@ function TapBack(props: { id: string; flow: Flow; bar: number; change: (next: Fl
       clickThrough: !beat,
       sound: (origin) => {
         const until = origin + timeline.lengthMs / 1000;
-        const before = -(part?.from ?? 0);
+        // The beat is where it was when the flow was taken down over it.
+        const before = -(part?.from ?? 0) - (beatId === flow.beat ? (flow.beatBar ?? 0) : 0);
         beating.current = beat && startBeat(beat, { at: origin, until, before });
         if (!demo) return;
-        const { syllables } = layOut(shown, {
-          percent,
-          syllables: true,
-          asTapped: false,
-          countIn: 0,
-          times: 1,
-        });
+        const how = { percent, syllables: true, asTapped: false, countIn: 0, times: 1 };
+        const { syllables } = layOut(shown, how, bpm);
         taps.current = playSequence(tapped(syllables), { startAt: origin });
       },
     });

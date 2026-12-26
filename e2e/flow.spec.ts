@@ -532,6 +532,8 @@ test('a flow is heard on its slots, slower, in part, without the drums, and as i
   await openFresh(page);
   await page.goto('./#/flow/on/example');
   await expect(sheet(page)).toBeVisible();
+  // This is about the drum patterns, which have a speed for every flow. The example comes over a recorded beat.
+  await page.getByTestId('beat-boombap').click();
   const hear = page.getByTestId('flow-hear');
   /** Long before it would have ended by itself. */
   const isStopped = () => expect(hear).toHaveAttribute('data-on', 'no', { timeout: 1500 });

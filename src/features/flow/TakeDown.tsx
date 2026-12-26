@@ -1,6 +1,7 @@
 // Taking a flow down. With a record, which plays somewhere else, the beat is
-// tapped first and then the syllables. Over one of the app's own beats the beat is
-// known, and only the syllables are tapped.
+// tapped first and then the syllables. Over a beat that the app plays, a
+// recorded one or a drum pattern, the beat is known, and only the syllables
+// are tapped.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
@@ -13,6 +14,7 @@ import { audio, audioReady, audioTimeOf } from '../../audio/engine';
 import { barsAhead, bpmOf, type Beat } from '../../engine/flow/beat';
 import { flowFrom } from '../../engine/flow/flow';
 import { grooveOf } from '../../engine/flow/grooves';
+import { barOfLoop, bpmOfLoop } from '../../engine/flow/loops';
 import type { Hand } from '../../engine/flow/snap';
 import {
   barAt,
@@ -33,8 +35,9 @@ import { BeatLights } from '../time/parts';
 import { storedOffsets } from '../time/run';
 import { BeatPicture, BeatStyles, chooseBeat, chosenBeat } from './Beat';
 import { useBeatSound } from './beatsound';
-import { fetchBeat, NoBeat } from './fetched';
+import { fetchBeat, NoBeat, type AskedBeat } from './fetched';
 import { keepFlow, newFlowId } from './keep';
+import { chooseLoop, LoopChips, LoopSays, useLoops } from './loops';
 import { Pads, type PadTap } from './Pads';
 import { useTiles, type Mark } from './Parts';
 
@@ -97,10 +100,21 @@ function useBeat(beat: Beat | null, clock: Clock, isOn: boolean): number | null 
 
 type Phase = 'ready' | 'on' | 'over' | 'again';
 
-export function TakeDown({ withDrums }: { withDrums: boolean }) {
+export function TakeDown(props: {
+  /** The app plays the beat. */
+  withDrums: boolean;
+  /** And the beat is a recorded one: this one, or where none is named the one that was chosen last. */
+  recorded?: string;
+}) {
+  const { withDrums, recorded } = props;
   const [phase, setPhase] = useState<Phase>(withDrums ? 'ready' : 'on');
   const [id, setId] = useState(chosenBeat().id);
   const [bpm, setBpm] = useState(grooveOf(id).bpm);
+  const loops = useLoops();
+  /** The recorded beat that was picked on this page. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const loop =
+    recorded === undefined ? undefined : (loops.called(picked ?? recorded) ?? loops.chosen);
 
   const preview = useBeatSound();
   const [clock, setClock] = useState<Clock>(PAGE);
@@ -116,7 +130,10 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
   const [marks, setMarks] = useState<readonly Mark[]>([]);
   const start = useRef<HTMLButtonElement>(null);
   const isGone = useRef(false);
-  const said = { id, bpm, without: chosenBeat().without };
+  // A recording is played as fast as it was recorded: that is how it sounds as it was made.
+  const said: AskedBeat = loop
+    ? { id: loop.id, bpm: bpmOfLoop(loop) }
+    : { id, bpm, without: chosenBeat().without };
   const beat = useBeat(take.beat, clock, phase !== 'ready');
   useAwake(phase !== 'ready');
 
@@ -157,7 +174,12 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
 
     const made = now().getTime();
     const by = withDrums ? 'app' : 'record';
-    const under = withDrums ? { beat: id } : {};
+    // Over a recording it matters where in it the words came: a flow is heard again over the same bars.
+    const under = !withDrums
+      ? {}
+      : loop
+        ? { beat: loop.id, beatBar: barOfLoop(loop, flow) }
+        : { beat: id };
     const name = newFlowId();
     void keepFlow(name, { ...flow, title: '', artist: '', words: '', made, by, ...under }).then(
       () => go(`flow/on/${name}`),
@@ -185,7 +207,8 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
     beating.current = startBeat(beat, { at });
     const of = (t: number) => (audioTimeOf(t) - at) * 1000;
     setClock({ now: () => of(performance.now()), of });
-    anew(exactBeat(0, 60_000 / bpm));
+    // A recording counts as it goes, to the hair.
+    anew(exactBeat(0, loop ? (beat.bar * 1000) / 4 : 60_000 / bpm));
     setPhase('on');
   };
 
@@ -251,7 +274,30 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
         <div class="flow-says" role="status" data-testid="flow-says">
           <Says stage={stage} take={take} bar={bar} withDrums={withDrums} />
         </div>
-        {stage === 'ready' ? (
+        {stage === 'ready' && loop ? (
+          <>
+            <LoopChips
+              id={loop.id}
+              loops={loops.all}
+              onPick={(next) => {
+                setPicked(next.id);
+                chooseLoop(next.id);
+                void preview.change({ id: next.id, bpm: bpmOfLoop(next) });
+              }}
+            />
+            <LoopSays loop={loop} />
+            <BeatLights beatsPerBar={4} beat={preview.beat} countIn={Infinity} phase="count" />
+            <p class="small">
+              <a href={href('flow/drums')} data-testid="to-plain">
+                Only drums, at any speed
+              </a>
+              {' · '}
+              <a href={href('beats')} data-testid="to-shelf">
+                All beats, and your own
+              </a>
+            </p>
+          </>
+        ) : stage === 'ready' ? (
           <>
             <BeatStyles
               id={id}
@@ -263,12 +309,17 @@ export function TakeDown({ withDrums }: { withDrums: boolean }) {
                 void preview.change({ ...said, id: next, bpm: its });
               }}
             />
-            <BeatPicture id={id} changes={{ without: said.without }} at={preview.at} />
+            <BeatPicture id={id} changes={{ without: chosenBeat().without }} at={preview.at} />
             <Tempo
               bpm={bpm}
               onChange={setBpm}
               onSettled={(next) => void preview.change({ ...said, bpm: next })}
             />
+            <p class="small">
+              <a href={href('flow/over')} data-testid="to-over">
+                Or over a recorded beat
+              </a>
+            </p>
           </>
         ) : (
           <BeatLights beatsPerBar={4} beat={beat} countIn={Infinity} phase="count" />

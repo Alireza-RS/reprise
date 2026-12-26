@@ -18,7 +18,9 @@ common, and since version 1.2 it trains your ear. Version 1.3 brought the rap
 flow lab, version 1.4 the chord patterns, and version 1.5 the chords of 742 hits,
 and of any song whose chords you paste, with a small band to play them with.
 Version 1.9 brought the guitar: a tuner, the first chords, and changes and
-strumming that the app hears through the microphone. The next parts are being
+strumming that the app hears through the microphone. Version 1.10 brought recorded
+beats to rap over: four that come with the app, and any sound file of your own,
+whose speed and bars the app finds by listening. The next parts are being
 built, and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what has
 been tested, and how.
 
@@ -89,7 +91,11 @@ way, with the same check of length and fingerprint, when a piece or the page
 `instrument-<name>.mp3`. A piece waits five seconds at most for them, and the
 piano plays whatever part has not got its instrument by then. The recordings
 of the drums are one more such file, `instrument-drums.mp3`. Nothing can stand
-in for them: until they are there, a song plays without its drums.
+in for them: until they are there, a song plays without its drums. The four beats
+that come with the app (see "Beats") are fetched in the same way, each when it is
+first heard, and kept as `instrument-beat-<name>.mp3`. A sound file of your own
+that you make a beat is another matter: it is yours, and is kept with the practice
+record.
 
 Until the icon is clicked the plugin does nothing but show it. On the computer
 the tests run on, that adds about 0.05 seconds to Obsidian's own start, and
@@ -413,7 +419,8 @@ their own search for you. The piano asks no other site on the web page. Inside O
 asks `raw.githubusercontent.com` once, and only where its recordings do not lie beside the
 plugin, when a note is first wanted. The other instruments are fetched in the same two
 ways, each once, when a piece or the page "Instruments" first needs it, and so are the
-recordings of the drums, when a song with drums is first played.
+recordings of the drums, when a song with drums is first played, and each of the four beats,
+when it is first heard.
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. Of Mutopia this is
@@ -945,11 +952,13 @@ that down.
   it knows the speed far better than any single tap could say, and looks for the way to lay
   the syllables on their slots that fits all of them best. The hand is always a little
   late. That does no harm here, because it is late on the beat and on the syllables alike.
-- **Your own words, over a beat.** The app has five: boom bap, West Coast, trap, drill and old
-  school. Now it knows the beat exactly but not how late your taps arrive, so what the page
-  "Time" has measured for your device is taken off.
-- **The beats can be taken apart.** "Rap beats" shows each one as the machines show it that
-  such beats are made with: a line for every sound, sixteen steps to a bar, and a light that
+- **Your own words, over a beat.** The beat is a recording, one of the four that come with the
+  app or a sound file of your own (see "Beats" below), or one of five drum patterns, which
+  keep their sound at any speed: boom bap, West Coast, trap, drill and old school. Now the app
+  knows the beat exactly but not how late your taps arrive, so what the page "Time" has
+  measured for your device is taken off.
+- **The drum patterns can be taken apart.** "Rap beats" shows each of the five as the machines
+  show it that such beats are made with: a line for every sound, sixteen steps to a bar, and a light that
   runs along. Press the name of a line and it is left out; choose "Nothing comes late" or
   "Every stroke equally loud", and hear what a hand puts into a beat. The patterns follow
   what is published about each style, and each beat names its sources. How loud and how late
@@ -993,6 +1002,96 @@ shuffle, or counted twice as fast. One flow holds up to 480 bars, which are 21 m
 beats a minute, and has one cut for all of them: a verse in triplets in the middle of a song in
 sixteenths is written down in sixteenths. The sums are in
 `src/engine/flow/`, the pages in `src/features/flow/`.
+
+## Beats
+
+A beat here is a recording that goes round: some bars of music that end where they begin, so
+that they can play for as long as a verse needs. "Rap flow" plays them under your words. The
+shelf where they all stand is the page "Beats", which "Add a song" leads to as well ("A beat").
+
+- **Four come with the app.** "Dark trap", "Hard piano", "Soul sample" and "Skip the one" are
+  eight bars each, cut from four pieces of music that were written for the app and played by
+  recorded instruments. Nothing in them is taken from a record. Each is a file of 0.5 to 0.7 MB
+  that is fetched when it is first heard, and kept from then on.
+- **Any sound file of your own becomes one.** "Add a sound file" takes MP3, M4A, WAV and
+  whatever else the browser can play, up to 50 MB and twelve minutes. A sound file does not say
+  how fast its music is, nor where a bar begins, so the app listens for both. Two hundred times a
+  second it asks whether a sound begins there, and it asks that three times over: for the low
+  sounds, where the bass drum is, for the sharp ones, where the snare and the clap are, and for
+  everything together. Music with a beat repeats itself from bar to bar. So the app looks for
+  the length of time after which this row of beginnings is most like itself, and then lays all
+  bars of the file on top of each other to make that length exact: an error too small to see
+  in one bar pushes the hundredth bar visibly out of place. Where a bar begins it takes from how
+  a bar of rap is built, with the bass drum on the one and the sharp stroke on the two and the
+  four.
+- **You see what it heard, and can put it right.** The page of a beat draws the whole file
+  with its bar lines, and one bar as the app heard it: three rows of sixteen steps, as the
+  drum patterns are drawn, with a light that runs along while it plays. If the first light does
+  not come on where you would say "one", there are three buttons, "The one is a beat later",
+  "Half as fast" and "Twice as fast". Or you tap along with it, four times or more, and the app
+  looks for the beat near your taps. Where it found no steady beat at all it says that its
+  count is a guess.
+- **It plays as it was recorded.** At its own speed, a beat goes to the sound card sample for
+  sample: nothing is worked out anew, also where the recording goes round. That takes care,
+  because a browser that is told to begin between two samples, or to go round after a length
+  that is no whole number of samples, makes up every sample from its two neighbours from then
+  on. The app therefore begins a beat on a whole sample and makes its round a whole number of
+  samples long, which moves either by one sample at most: a forty-thousandth of a second or
+  less on a usual sound card.
+- **Slower means lower.** A recorded beat can only be slowed down as a record is on a slower
+  turntable: the same samples take longer, every wave with them, and so everything sounds
+  lower as well, by nearly two semitones at nine tenths of the speed. The page says so wherever
+  it happens, and by how much. The other way, keeping the pitch, has to cut the sound into
+  slices and make up what lies between them, and drums are the first to suffer from that. The
+  app does not do it. A beat that is wanted at any speed without a change of sound is what the
+  five drum patterns are for.
+- **A flow remembers what it was rapped over.** It keeps the beat and the bar of its round that
+  the verse began on, so a verse that was rapped over the second half of a beat is heard again
+  over those very bars. And it takes its speed from the recording itself, not from a rounded
+  figure, so the syllables do not drift away from the drums however long it goes on.
+- **Your own beats belong to the record.** The file is kept unchanged with the practice record,
+  in the record's folder as `recordings/<name>` beside your recordings, and comes back with it.
+  Some ways of carrying a record between devices leave large files behind. Obsidian's own Sync
+  does so above 5 MB on its standard plan, and the page of such a beat says it.
+
+What was measured, on the computer the tests run on:
+
+- The app's five drum patterns, each at three speeds, as sound files: the speed came out right in
+  all fifteen, within 0.014 per cent, the first bar line 1 to 5 thousandths of a second late.
+  The four beats above as the whole pieces they were cut from, 35 to 44 seconds each: 70.0000,
+  75.0000 and 88.0000 beats a minute for exactly those, 73.0808 for 73.0754, and the one in the
+  right place in all four.
+- Six minutes at 91.3 beats a minute were heard as 91.2995, so the last of 137 bars lies less
+  than two thousandths of a second off.
+- A file that begins in the middle of a bar: the speed is still right every time, the one only
+  about every second time, mostly off by whole beats. That is what "The one is a beat later"
+  and the taps are for.
+- Music whose speed wanders, and strokes at random: the app says that its count is a guess.
+- A six-minute MP3 of 7.2 MB was added in 2.3 seconds, and played 1 second after "Hear it" was
+  pressed, sample for sample. Unpacked it takes 127 MB, and the browser as a whole held 500 MB
+  more while it played than before the file was added. A computer has that. A phone may not: a
+  whole song as a beat is unproven there, and a loop of some bars is the safer file.
+- In Chromium, a recording that goes round came out of the sound card's side of the browser
+  with every sample as it went in, also after five rounds, when it began on a whole sample and
+  its round was a whole number of samples long. With a round that was not, every sample after
+  the first join was made up from its neighbours, and on plain hiss that was wrong by nearly a
+  third of the sound's own strength.
+
+Not there, and not proven:
+
+- No instrumental from outside has been tried, only the app's own beats and made-up ones.
+  Whatever has a bass drum and a snare should be counted right. Music in three or six beats to
+  a bar is counted as if it had four, and a triplet feel has not been tried.
+- An own file is not faded where it goes round. If it does not end where it begins, the join can
+  be heard as a small jump.
+- The speed must lie between 58 and 116 beats a minute as the app counts it. Faster music is
+  counted half as fast at first, and "Twice as fast" puts that right.
+- A search for free beats, the drums of a song with notes as a beat, and a beat under singing
+  are not built yet. Firefox and Safari unpack sound files a little differently and have not
+  been tried. Tapping the count right is tested in its sums, not in a browser.
+
+The sums are in `src/engine/flow/findbeat.ts` and `src/engine/flow/loops.ts`, the sound in
+`src/audio/loops.ts`, the pages in `src/features/beats/`. `scripts/beats.py` cut the four loops.
 
 ## Chord patterns
 
@@ -1273,7 +1372,12 @@ project, all three free of any condition (CC0). The drums of a song are
 [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) of Versilian Studios, a kit
 played by Austin McMahon, with a hand clap from
 [Body Percussion](https://github.com/sfzinstruments/body_percussion), both free of any condition
-as well. Everything of this kind has a folder of its own under `borrowed/`, with its licence and
+as well. The four beats are played by these same recordings and by a few more: a Roland TR-808
+recorded by Michael Fischer, a double bass plucked by D. Smolken and a kick by Rodrigo The Mad,
+all three free of any condition, and an electric piano based on
+[jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeffrey Learman, under the
+Creative Commons licence Attribution 4.0. `borrowed/beats/LICENSE` names every one of them and
+says what was changed. Everything of this kind has a folder of its own under `borrowed/`, with its licence and
 what was changed.
 
 Every build also writes `licences/third-party.txt`, which lists each package

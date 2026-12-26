@@ -1,0 +1,52 @@
+The four files here are loops of four pieces of music that were written for
+this app. Nothing in them is taken from a record. They are played by
+recordings of real instruments, made by the people named here. Those
+recordings were played as the notes and strokes of the pieces: cut, tuned to
+the notes, laid over each other, given the sound of a room and mixed. The
+loops were then cut from the pieces and packed in the MP3 format by
+scripts/beats.py.
+
+Under CC0 1.0, which puts them into the public domain
+(https://creativecommons.org/publicdomain/zero/1.0/):
+
+- The Roland TR-808, recorded by Michael Fischer in 1994:
+  https://github.com/tidalcycles/sounds-tr808-fischer
+- A drum kit played by Austin McMahon, recorded at Virtuosity Musical
+  Instruments in Boston: https://github.com/sfzinstruments/virtuosity_drums
+- A kick by Rodrigo The Mad
+  (http://freesound.org/people/Rodrigo%20The%20Mad/sounds/137722/), by way of
+  Sonic Pi and https://github.com/gradigang-solutions/kringel-samples
+- A double bass by Otto Rubner of 1958, plucked by D. Smolken:
+  https://github.com/sfzinstruments/dsmolken.double-bass
+- An upright piano, violins, violas, cellos, a flute and a harp: the Versilian
+  Studios Chamber Orchestra 2, Community Edition, by Versilian Studios LLC
+  (Sam Gossner) and the players it names:
+  https://github.com/sgossner/VSCO-2-CE
+- A tenor saxophone, a vibraphone, a glockenspiel, a tambourine and hand
+  claps: the Versilian Community Sample Library, by Versilian Studios LLC and
+  those who gave their recordings to it: https://github.com/sgossner/VCSL
+
+Under the Creative Commons licence Attribution 3.0 Unported
+(https://creativecommons.org/licenses/by/3.0/):
+
+- The grand piano in dark-trap.mp3 and hard-piano.mp3, a Yamaha C5 recorded
+  by Alexander Holm: the Salamander Grand Piano, version 3.
+  https://github.com/sfzinstruments/SalamanderGrandPiano
+  Changed: single notes at one strength were played as the notes of the
+  pieces, some of them faster or slower than recorded to reach their pitch,
+  and mixed with the other instruments.
+
+Under the Creative Commons licence Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/):
+
+- The electric piano in soul-sample.mp3 and skip-the-one.mp3, a Rhodes Mark I
+  of 1977, recorded by Jeffrey Learman. The samples are based on
+  jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d
+  Changed: single notes were played as the chords of the pieces, some of them
+  faster or slower than recorded to reach their pitch, and mixed with the
+  other instruments. In soul-sample.mp3 the whole was then played four
+  semitones higher, and so a quarter faster, and cut into pieces.
+
+The two licences ask for no more than this credit, and that it is said what
+was changed. The recordings come without a warranty of any kind, and none of
+the people named has anything to do with this app.

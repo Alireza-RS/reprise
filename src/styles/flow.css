@@ -553,3 +553,89 @@ button.big.flow-stop::after {
 .beat-mini i.on.loud {
   background: var(--ink);
 }
+
+/* The shelf of beats: one beat to a row. What it is stands on the left where there is room, and what can be done with it beside or under that. */
+.beat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+.beat-row-says {
+  display: grid;
+  gap: 0.15rem;
+  flex: 1 1 16em;
+  min-width: 0;
+}
+.beat-row .row {
+  margin: 0;
+}
+.beat-row .beat-lights {
+  flex-basis: 100%;
+}
+.beat-row + p {
+  margin-top: 0.9rem;
+}
+/* A whole recording: how loud it is from its beginning to its end, the part that goes round, and where it is now. */
+.beat-whole {
+  display: block;
+  width: 100%;
+  height: 4.5rem;
+  margin-block: 0.6rem 1rem;
+  cursor: pointer;
+  border-block: 1px solid var(--line);
+}
+.beat-whole rect {
+  fill: var(--accent);
+}
+.beat-whole .beat-round {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.beat-whole line {
+  stroke: var(--muted);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.beat-whole line.now {
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.beat-heard {
+  margin-block: 0.8rem 1.1rem;
+}
+.beat-name {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.8rem;
+}
+.beat-name input {
+  width: 100%;
+  max-width: 28em;
+}
+.loop-says {
+  margin: 0;
+}
+/* The link under a row of tiles. */
+.beat-tiles + p {
+  margin-top: 0.8rem;
+}
+/* The pad for tapping a beat, and what stands under it. */
+.beat-taps {
+  margin-block: 0.7rem;
+}
+/* In a narrow place the name of a line stands over it, and the bar has the whole width. */
+@container (max-width: 26em) {
+  .beat-heard .beat-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.15rem;
+  }
+  .beat-heard .beat-lane {
+    padding: 0;
+  }
+  .beat-heard .beat-count > span {
+    display: none;
+  }
+}

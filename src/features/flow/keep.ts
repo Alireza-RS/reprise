@@ -22,9 +22,19 @@ export async function dropFlow(id: string): Promise<void> {
   docsVersion.value += 1;
 }
 
-/** A flow by its name. The example is there without having been kept, until it is changed. */
-export const openFlow = async (id: string): Promise<Flow | null> =>
-  (await store.getDoc<Flow>(FLOWS, id)) ?? (id === EXAMPLE_ID ? EXAMPLE : null);
+/**
+ * A flow by its name. The example is there without having been kept, until it
+ * is changed. A copy of it that was kept before it had a beat of its own
+ * plays over that beat as well.
+ */
+export async function openFlow(id: string): Promise<Flow | null> {
+  const kept = await store.getDoc<Flow>(FLOWS, id);
+  if (id !== EXAMPLE_ID) return kept ?? null;
+  if (!kept) return EXAMPLE;
+  return kept.beat === undefined && EXAMPLE.beat !== undefined
+    ? { ...kept, beat: EXAMPLE.beat }
+    : kept;
+}
 
 export interface OpenFlow {
   /** Undefined while it is fetched, null where there is none. */

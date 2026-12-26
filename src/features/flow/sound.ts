@@ -12,8 +12,7 @@ import {
   type SequenceEvent,
 } from '../../audio/engine';
 import { tap, TAP_SECONDS } from '../../audio/tap';
-import { slotsIn, type Bars, type Syllable } from '../../engine/flow/flow';
-import type { GrooveId } from '../../engine/flow/grooves';
+import { BEATS, slotsIn, type Bars, type Syllable } from '../../engine/flow/flow';
 import { chosenBeat } from './Beat';
 import { stepAt } from './beatsound';
 import { fetchBeat } from './fetched';
@@ -43,10 +42,12 @@ export interface Playing {
 export interface PlayHow {
   /** Its speed, in per cent. */
   percent: number;
-  /** The beat under it, or none. */
-  beat: GrooveId | null;
+  /** The beat under it, or none: a drum pattern or a recorded beat, by its id. */
+  beat: string | null;
   /** The bar of the whole flow it begins with: the beat has got that far in its own round by then. */
   first: number;
+  /** The bar of the beat's round on which the flow's first bar lies, where it was taken down over that beat. */
+  beatBar?: number;
   syllables: boolean;
   /** Each syllable where the hand put it, and not on its slot. */
   asTapped: boolean;
@@ -60,8 +61,9 @@ export interface PlayHow {
 export function layOut(
   flow: Bars,
   how: Pick<PlayHow, 'percent' | 'countIn' | 'times' | 'syllables' | 'asTapped'>,
+  /** How fast it is counted, where a recorded beat under it says so to the hair. */
+  bpm = (flow.bpm * how.percent) / 100,
 ) {
-  const bpm = (flow.bpm * how.percent) / 100;
   const slot = 60 / bpm / flow.cut;
   const wide = slotsIn(flow.cut);
   const before = how.countIn * wide * slot;
@@ -102,15 +104,18 @@ export function useFlowSound(): Playing {
       stop();
       const mine = turn;
       await audioReady();
-      const plan = layOut(flow, how);
       const { without } = chosenBeat();
+      const asked = (flow.bpm * how.percent) / 100;
       const beat = how.beat
-        ? await fetchBeat({ id: how.beat, bpm: plan.bpm, cut: flow.cut, without })
+        ? await fetchBeat({ id: how.beat, bpm: asked, cut: flow.cut, without })
         : null;
       // Without its beat a flow can still be heard. Only the beat without the beat cannot.
       if (mine !== turn || (!beat && !how.syllables)) return;
+      // A recording has its own speed, and the syllables keep to its bars.
+      const isRecorded = beat?.rate !== undefined;
+      const plan = layOut(flow, how, isRecorded ? (BEATS * 60) / beat!.bar : asked);
       const start = audio().currentTime + 0.12;
-      const before = how.countIn - how.first;
+      const before = how.countIn - how.first - (how.beatBar ?? 0);
       if (beat) beating = startBeat(beat, { at: start, until: start + plan.end, before });
       taps = playSequence(tapped(plan.syllables), { startAt: start });
       const wide = slotsIn(flow.cut);
@@ -119,7 +124,8 @@ export function useFlowSound(): Playing {
         if (now >= plan.end) return stop();
         const slot = Math.floor((now - plan.before) / plan.slot + 1e-6);
         setAt(slot < 0 ? -1 : slot % (flow.bars * wide));
-        if (beat) setBeatStep(stepAt(now - before * beat.bar, beat.seconds));
+        // Only a drum pattern has steps to light up.
+        if (beat && !isRecorded) setBeatStep(stepAt(now - before * beat.bar, beat.seconds));
         frame = viewWindow().requestAnimationFrame(step);
       };
       step();

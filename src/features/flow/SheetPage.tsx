@@ -8,7 +8,6 @@ import { useBoxSize } from '../../app/hooks';
 import { showWhole } from '../../app/host';
 import { go, href } from '../../app/router';
 import {
-  beatUnder,
   doubtsOf,
   isSameRhythm,
   moveAll,
@@ -28,6 +27,7 @@ import { Grid, Tools } from './Grid';
 import { FIRST_HEARD, Hear, type HearHow } from './Hear';
 import { useFlow, type OpenFlow } from './keep';
 import { AT_ONCE, partAt, partName, Parts, type Part } from './Parts';
+import { useLoops } from './loops';
 import { useFlowSound } from './sound';
 
 /** What a flow is called: as the learner has named it, or by its day. */
@@ -64,6 +64,7 @@ function Sheet({ id, open, flow }: { id: string; open: OpenFlow; flow: Flow }) {
   const [how, setHow] = useState(FIRST_HEARD);
   const [isDropping, setDropping] = useState(false);
   const sound = useFlowSound();
+  const loops = useLoops();
   /** The bar that what is played begins with. */
   const [begun, setBegun] = useState(0);
   const wide = slotsIn(flow.cut);
@@ -111,8 +112,11 @@ function Sheet({ id, open, flow }: { id: string; open: OpenFlow; flow: Flow }) {
     const { drums, percent, syllables, asTapped } = { ...how, ...more };
     const first = what?.from ?? 0;
     setBegun(first);
+    const beat = drums ? loops.under(flow) : null;
     void sound.play(what ? someBars(flow, what.from, what.count) : flow, {
-      beat: drums ? beatUnder(flow) : null,
+      beat,
+      // It is heard over the part of the beat that it was taken down over.
+      ...(beat === flow.beat && flow.beatBar ? { beatBar: flow.beatBar } : {}),
       ...{ first, percent, syllables, asTapped, times, countIn },
     });
   };
@@ -236,7 +240,11 @@ function Sheet({ id, open, flow }: { id: string; open: OpenFlow; flow: Flow }) {
         sound={sound}
         how={how}
         onHow={setHow}
-        onBeat={(beat) => change({ ...flow, beat })}
+        onBeat={(beat) => {
+          // Where in another beat it began nobody knows.
+          const { beatBar: _, ...rest } = flow;
+          change({ ...rest, beat });
+        }}
         onHear={() => play(heard, { syllables: true })}
         onRap={() => play(heard, { syllables: false, drums: true }, times, 1)}
         times={times}
