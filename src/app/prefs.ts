@@ -179,6 +179,18 @@ export interface Prefs {
   resting: Readonly<Record<string, readonly (number | string)[]>>;
   /** Whether the bar shows who plays, with a switch for each. */
   partsOpen: boolean;
+  /**
+   * How the learner plays into songs: on which instrument, whether the keys that fit are shown, whether the black
+   * ones are the five safe notes, whether their own keyboard is heard instead of the app, and in which key a song
+   * is, by its page, where they know that better than the app.
+   */
+  freestyle: {
+    as: string;
+    fits: boolean;
+    black: boolean;
+    mute: boolean;
+    keys: Readonly<Record<string, string>>;
+  };
   /** Comfortable singing range as MIDI numbers, once measured. */
   voice: { low: number; high: number; measuredAt: number } | null;
   /** Usual lateness of each kind of input on this device (see engine/time/calibrate for the kinds). */
@@ -266,6 +278,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   songId: null,
   resting: {},
   partsOpen: true,
+  freestyle: { as: 'saxophone', fits: true, black: false, mute: false, keys: {} },
   voice: null,
   timing: {},
   quietUntil: 0,
@@ -282,6 +295,7 @@ type Beside =
   | 'songId'
   | 'resting'
   | 'partsOpen'
+  | 'freestyle'
   | 'voice'
   | 'timing'
   | 'quietUntil'

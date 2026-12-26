@@ -133,6 +133,12 @@ function placeOf(name: string): number {
   return /bass/i.test(name) ? 6 : 5;
 }
 
+/** Who sings is in front of the band. */
+function roleOf(name: string): Pick<PiecePart, 'role'> {
+  const place = placeOf(name);
+  return place === 7 ? { role: 'drums' } : place < 1 ? { role: 'tune' } : {};
+}
+
 /** Whether a part has notes that could be written down. */
 export const hasNotes = (name: string): boolean => placeOf(name) < 7;
 
@@ -213,6 +219,7 @@ export const partsOf = ({ tracks }: Pick<Tracks, 'tracks'>): PiecePart[] =>
     return {
       id: file,
       name,
+      ...roleOf(name),
       spots: soundsIn(levels, STEP),
       shape: { every: STEP, loud: levels },
     };

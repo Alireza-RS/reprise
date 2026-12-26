@@ -1,7 +1,7 @@
 {
   "name": "reprise",
   "private": true,
-  "version": "1.16.0",
+  "version": "1.17.0",
   "type": "module",
   "description": "A practice coach with a memory: learn music by reading, playing, singing and listening, with reviews that come back just before you would forget.",
   "engines": {

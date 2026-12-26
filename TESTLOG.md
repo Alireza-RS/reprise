@@ -3495,3 +3495,31 @@ the ending "bin".
 
 Not proven here: a set that somebody bought (its names and its click are known from descriptions
 only), a real phone, Firefox and Safari.
+
+## Freestyle (26 December 2026)
+
+Version 1.17.0. Somebody plays their own part into a song, a beat, a hit or a set of sound files:
+over it while it steps back, or in a gap that opens at a bar line. It comes round, and every time
+round is a take, which can be heard again in its place, kept, and written down as notes.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,858 passed in 107 files |
+| Browser tests: two new ones, and those of beats, sets of files, songs, loudness, instruments, the player, recordings, hits, the piano, settings, chord patterns and both hands | 113 passed |
+| Browser tests of layout, colours, phones, the first page and the ways back, with letters as GitHub's machine draws them | 44 passed |
+| Inside Obsidian 1.15.1: a note on the saxophone, kept in the vault, heard again after a restart | passed |
+| The loudspeaker, recorded in the real app: a beat with a silent gap of two bars, against the beat without one | -129 dB of difference before the gap, -93 after it; silent for exactly two bars |
+| A song of written notes with a gap, against the song without one | after the gap -60 dB of difference, ringing notes included |
+| 14 sound files of 6:12 with a gap | cut at the bar line, and to within -110 dB the files themselves after it |
+| Notes from the cable, heard again | within 1 to 2 thousandths of a second of where they were heard |
+| The ten largest pieces that come with the app (up to 23,133 notes, 31 minutes) | ready after 0.25 seconds at most; the key found for each is right |
+
+Found on the way, and mended: sound files that were begun ahead of time came in up to two seconds
+early after a cut. Wherever a piece was taken up again, after a pause as well, notes that were
+still ringing were struck again, up to ten of them at once; now they ring on from where they would
+be. While the record was read anew, what was played was not written down.
+
+Not proven here: the saxophone's sway and its joined notes by anybody's ear, the delay from key to
+sound on a real computer (30 thousandths of a second on this one, without a loudspeaker), a real
+keyboard at the cable.

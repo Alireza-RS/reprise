@@ -60,13 +60,20 @@ function Far({ of }: { of: number }) {
   );
 }
 
+/** The piece whose rows were opened though its page needs the room. */
+const opened = signal<string | null>(null);
+
 export function PlayerBar() {
   const plays = now.value;
   if (!plays) return null;
   const { piece, isPaused } = plays;
   const says = isPaused ? 'Go on' : 'Pause';
   const hasParts = piece.parts.filter(({ isUnheard }) => !isUnheard).length > 1;
-  const isOpen = hasParts && prefs.value.partsOpen;
+  const isOpen = hasParts && (piece.isAlong ? opened.value === piece.name : prefs.value.partsOpen);
+  const turnRows = () => {
+    if (piece.isAlong) opened.value = isOpen ? null : piece.name;
+    else void savePrefs({ partsOpen: !isOpen });
+  };
   return (
     <div
       class={`now-playing${isPaused ? ' is-paused' : ''}`}
@@ -118,7 +125,7 @@ export function PlayerBar() {
             aria-expanded={isOpen}
             aria-label="Who plays"
             title="Who plays"
-            onClick={() => void savePrefs({ partsOpen: !isOpen })}
+            onClick={turnRows}
             data-testid="now-parts"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">

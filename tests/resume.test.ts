@@ -40,28 +40,24 @@ describe('a piece taken up in the middle', () => {
     }
   });
 
-  it('strikes again, softly, a note that is held across that place', () => {
+  it('lets a note go on that is held across that place, and does not strike it again', () => {
     const held = [note(0, 8, 50), note(4, 1, 500)];
     const [bass, tune] = since(held, 3);
-    expect(bass).toMatchObject({ at: 0, dur: 5, hz: 50 });
     // (An ordinary stroke is 0.28.)
-    expect(bass!.how!.gain).toBeCloseTo(0.28 * 0.6, 9);
+    expect(bass).toEqual({ at: 0, dur: 5, hz: 50, how: { gain: 0.28, already: 3 } });
     expect(tune).toEqual(note(1, 1, 500));
-    const loud = since([note(0, 8, 50, 0.5)], 3)[0]!;
-    expect(loud.how!.gain).toBeCloseTo(0.3, 9);
+    expect(since([note(0, 8, 50, 0.5)], 3)[0]).toMatchObject({ how: { gain: 0.5, already: 3 } });
   });
 
-  it('lets a note go of which only the end is left', () => {
-    expect(since([note(0, 3.3, 50)], 3)).toEqual([]);
-    expect(since([note(0, 3.5, 50)], 3)).toHaveLength(1);
+  it('leaves out a stroke on a drum that is over', () => {
+    expect(since([{ at: 2.9, dur: 0.2, play: () => undefined }], 3)).toEqual([]);
   });
 
   it('keeps everything else that is said of a note', () => {
     const events = [{ at: 5, dur: 1, hz: 220, how: { voice: 'keys', gain: 0.2 }, bar: 7 }];
     expect(since(events, 2)).toEqual([{ ...events[0]!, at: 3 }]);
     const across = since([{ ...events[0]!, at: 0, dur: 9 }], 2)[0]!;
-    expect(across).toMatchObject({ bar: 7, hz: 220, how: { voice: 'keys' } });
-    expect(across.how.gain).toBeCloseTo(0.12, 9);
+    expect(across).toMatchObject({ bar: 7, hz: 220, how: { voice: 'keys', gain: 0.2 } });
   });
 
   it('leaves the piece it was given as it was', () => {

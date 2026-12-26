@@ -3,7 +3,7 @@
 // borrowed/beats), and whatever the learner brings as a sound file.
 
 import kept from '../../../borrowed/beats/beats.json' with { type: 'json' };
-import type { PieceBar, PiecePart, Spot } from '../player/piece';
+import type { Home, PieceBar, PiecePart, Spot } from '../player/piece';
 import { barsIn, IN_A_BAR, SURELY } from './find';
 
 /** Some recordings that run side by side, of which a stretch goes round and round. */
@@ -19,6 +19,8 @@ export interface Beat {
   long: number;
   /** Each instrument that has a file of its own. One of the learner's own beats is one file: one part. */
   parts: readonly PiecePart[];
+  /** Its key, where that was written down. */
+  key?: Home;
   /** The soft clip behind the sum of the parts: how far that is turned up before each round of it after the first (see audio/layers). */
   clip?: readonly number[];
 }
@@ -35,6 +37,15 @@ const spotsOf = (strokes: readonly number[]): Spot[] =>
     high: strokes[3 * i + 2]!,
   }));
 
+/** The parts of the four that are struck and have no notes, and the one whose strokes are slices of a record. */
+const DRUMS: ReadonlySet<string> = new Set(['kick', 'snare', 'clap', 'hats']);
+const SLICES = 'sample';
+/** In which key those are whose notes do not tell it well enough. */
+const KEYS: Readonly<Record<string, Home>> = {
+  'hard-piano': { pc: 1, mode: 'minor' },
+  'soul-sample': { pc: 8, mode: 'major' },
+};
+
 /** The four that come with the app. */
 export const BEATS: readonly Beat[] = kept.map(
   ({ id, title, about, bars, from, long, clip, parts }) => ({
@@ -45,9 +56,12 @@ export const BEATS: readonly Beat[] = kept.map(
     from,
     long,
     clip,
+    ...(KEYS[id] ? { key: KEYS[id] } : {}),
     parts: parts.map((part) => ({
       id: part.id,
       name: part.name,
+      ...(DRUMS.has(part.id) ? { role: 'drums' as const } : {}),
+      ...(part.id === SLICES ? { isUnpitched: true } : {}),
       spots: spotsOf(part.strokes),
     })),
   }),

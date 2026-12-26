@@ -7,19 +7,12 @@
 import { listed } from '../../app/format';
 import { prefs, savePrefs } from '../../app/state';
 import { DRUM_KIT, hitDrum } from '../../audio/drums';
-import { audio, playSequence, type SequenceEvent } from '../../audio/engine';
+import { audio, type SequenceEvent } from '../../audio/engine';
 import { fetchInstrument, wantNow, withInstruments } from '../../audio/instruments';
+import { beginLanes } from '../../audio/lanes';
 import { BESIDE_DRUMS, stage, stageWithDrums } from '../../audio/stage';
 import { drumsUsed, type DrumHit } from '../../engine/drums/kit';
-import type {
-  Mark,
-  Piece,
-  PieceBar,
-  PiecePart,
-  Running,
-  Spot,
-  SungSpot,
-} from '../../engine/player/piece';
+import type { Mark, Piece, PieceBar, PiecePart, Spot, SungSpot } from '../../engine/player/piece';
 import { accompanyScore, accompanySheet, type Touch } from '../../engine/score/accompany';
 import type { Place } from '../../engine/score/edit';
 import { heard } from '../../engine/score/pen';
@@ -40,7 +33,7 @@ import {
   type Instrument,
   type Span,
 } from '../../engine/score/players';
-import { lengthOf, since } from '../../engine/score/resume';
+import { lengthOf } from '../../engine/score/resume';
 import {
   beatTicksFor,
   parseScore,
@@ -62,6 +55,10 @@ export function secondsPerQuarter(sheet: Sheet): number {
   const beat = beatTicksFor(sheet.meter) / TICKS_PER_QUARTER;
   return 60 / (sheet.tempo ?? USUAL_TEMPO) / beat;
 }
+
+/** What a bar says of its beats where each of them falls into three. */
+const inThrees = (beat: number): Pick<PieceBar, 'isThrees'> =>
+  beat === (3 * TICKS_PER_QUARTER) / 2 ? { isThrees: true } : {};
 
 /** How long a piece takes to come to its end, in quarter notes. */
 const LAST_STRETCH = 5;
@@ -285,18 +282,22 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
   const used = drumsUsed([strokes.map(({ hit }) => hit)]);
   for (const { at, hit } of strokes)
     spots[drums]!.push({ at, dur: LIT, high: used.indexOf(hit.key) });
-  const partAt = (lane: number, id: string, name: string): PiecePart => ({
+  const partAt = (lane: number, id: string, name: string, role?: PiecePart['role']): PiecePart => ({
     id,
     name,
+    ...(role ? { role } : {}),
     spots: spots[lane]!.sort(byTime),
   });
   return {
     events: [...events, ...drumEvents(strokes, drums)],
     marks: lines.map(({ mark }) => mark),
     parts: [
-      ...names.map((name, lane) => partAt(lane, String(heads[lane]), name)),
+      // (The first one has the tune, where there are others that go with it.)
+      ...names.map((name, lane) =>
+        partAt(lane, String(heads[lane]), name, lane === 0 && drums > 1 ? 'tune' : undefined),
+      ),
       ...(under.length > 0 ? [partAt(chords, CHORDS, 'Chords')] : []),
-      ...(strokes.length > 0 ? [partAt(drums, DRUMS, 'Drums')] : []),
+      ...(strokes.length > 0 ? [partAt(drums, DRUMS, 'Drums', 'drums')] : []),
     ],
     players: under.length > 0 ? [...cast, under[0]!.as ?? null] : cast,
     hasDrums: strokes.length > 0,
@@ -361,7 +362,8 @@ export function asPlayed(
   sheet.bars.forEach((bar, b) => {
     const length = barLength(bar);
     const at = (clock / TICKS_PER_QUARTER) * pace;
-    bars.push({ at, number: barNumber(sheet, b), beats: length / beatTicksFor(holds[b]!.meter) });
+    const beat = beatTicksFor(holds[b]!.meter);
+    bars.push({ at, number: barNumber(sheet, b), beats: length / beat, ...inThrees(beat) });
     for (const hit of bar.drums ?? [])
       if (hit.at < length) strokes.push({ at: at + (hit.at / TICKS_PER_QUARTER) * pace, hit });
     clock += length;
@@ -455,6 +457,28 @@ function namesFor(voices: readonly VoiceSeen[], players: readonly (Instrument | 
   });
 }
 
+/** The same performance so many times as fast. What swells takes as much longer, or shorter. */
+export function atPace<M extends Mark>(its: Performance<M>, pace: number): Performance<M> {
+  if (pace === 1) return its;
+  const sooner = <T extends { at: number }>(one: T): T => ({ ...one, at: one.at / pace });
+  const spot = <T extends Spot>(one: T): T => ({
+    ...sooner(one),
+    dur: one.dur / pace,
+    ...(one.loud ? { loud: one.loud.map(sooner) } : {}),
+  });
+  return {
+    ...its,
+    events: its.events.map(({ how, ...event }) => ({
+      ...sooner(event),
+      dur: event.dur / pace,
+      ...(how ? { how: how.swell ? { ...how, swell: how.swell.map(sooner) } : how } : {}),
+    })),
+    parts: its.parts.map((part) => ({ ...part, spots: part.spots.map(spot) })),
+    bars: its.bars.map(sooner),
+    words: its.words.map(spot),
+  };
+}
+
 /** The same for a song of the library, in the order in which its bars are played. */
 export function songAsPlayed(known: Known): Performance<number> {
   const { score, said, isGuitar } = known;
@@ -479,7 +503,7 @@ export function songAsPlayed(known: Known): Performance<number> {
     const { number, lengthTicks } = score.bars[index]!;
     const at = clock * pace;
     clock += lengthTicks;
-    return { at, number, beats: lengthTicks / score.beatTicks };
+    return { at, number, beats: lengthTicks / score.beatTicks, ...inThrees(score.beatTicks) };
   });
   return performed({
     lines: all.map(({ startTick, voice, note }) => {
@@ -540,54 +564,34 @@ interface About extends Pick<Piece, 'name' | 'title' | 'home' | 'silent' | 'onSw
 
 /** A bar begins this much before its first note: no hand is exact, and none of its notes is to be missed. */
 const EARLY = 0.02;
-
 /** A performance as something that can be played from any place, with a switch for each part. */
 export function pieceOf(performance: Performance<Mark>, about: About): Piece {
   const { events, parts, players, hasDrums, bars, words } = performance;
   const { voice = 'keys', ...rest } = about;
   const seconds = lengthOf(events);
   const laneOf = new Map(parts.map(({ id }, lane) => [id, lane]));
-  const begin: Piece['begin'] = (from, { silent, onEnd }): Running => {
-    // A browser lets a page sound only from a click on.
-    const ctx = audio();
-    /** Who is silent now: it may change before the first note has been handed over. */
-    const without = new Set([...silent].flatMap((id) => laneOf.get(id) ?? []));
-    /** The sounds that are on their way are waited for, unless nobody would hear them. */
-    const wanted = players.filter((_, lane) => !without.has(lane));
-    let sequence: ReturnType<typeof playSequence> | null = null;
-    const drums = laneOf.get(DRUMS);
-    const playing = withInstruments(
-      wanted.length > 0 ? wanted : [null],
-      () => {
-        // Whoever is silent may be switched on in a moment.
-        for (const one of players) if (one) void fetchInstrument(one).catch(() => undefined);
-        sequence = playSequence(since(events, from), {
-          target: hasDrums ? stageWithDrums() : stage(),
-          voice,
-          onEnd,
-          isPiece: true,
-          without,
-        });
-        return sequence;
-      },
-      drums !== undefined && !without.has(drums) ? DRUM_KIT : undefined,
-    );
-    return {
-      stop: () => playing.stop(),
-      at: () =>
-        sequence
-          ? Math.min(seconds, Math.max(from, from + ctx.currentTime - sequence.start))
-          : from,
-      turn: (part, isOn) => {
-        const lane = laneOf.get(part);
-        if (lane === undefined) return;
-        if (isOn) without.delete(lane);
-        else without.add(lane);
-        sequence?.turn(lane, isOn);
-        if (isOn) wantNow(lane === drums ? DRUM_KIT : (players[lane] ?? null));
-      },
-    };
-  };
+  const drums = laneOf.get(DRUMS);
+  const begin = beginLanes({
+    events,
+    laneOf,
+    seconds,
+    whenReady: (isHeard, start) => {
+      /** The sounds that are on their way are waited for, unless nobody would hear them. */
+      const wanted = players.filter((_, lane) => isHeard(lane));
+      return withInstruments(
+        wanted.length > 0 ? wanted : [null],
+        () => {
+          // Whoever is silent may be switched on in a moment.
+          for (const one of players) if (one) void fetchInstrument(one).catch(() => undefined);
+          return start();
+        },
+        drums !== undefined && isHeard(drums) ? DRUM_KIT : undefined,
+      );
+    },
+    wants: (lane) => wantNow(lane === drums ? DRUM_KIT : (players[lane] ?? null)),
+    into: hasDrums ? stageWithDrums : stage,
+    voice,
+  });
   return {
     ...rest,
     parts,
@@ -622,8 +626,8 @@ export function keepResting(songId: string, silent: readonly string[]): void {
 export const pieceNameOf = (songId: string): string => `song ${songId}`;
 
 /** A song of the library as a piece, with those of its parts silent that the learner has switched off before. */
-export function pieceOfSong(song: Song, known = knownOf(song)): Piece {
-  return pieceOf(songAsPlayed(known), {
+export function pieceOfSong(song: Song, known = knownOf(song), pace = 1): Piece {
+  return pieceOf(atPace(songAsPlayed(known), pace), {
     name: pieceNameOf(song.id),
     title: song.title,
     home: `song/${song.id}`,

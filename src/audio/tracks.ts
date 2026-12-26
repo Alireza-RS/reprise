@@ -6,9 +6,9 @@
 // the one before it ends.
 
 import { headOfWave } from '../engine/dsp/wave';
-import type { Running } from '../engine/player/piece';
+import type { Cue, Running } from '../engine/player/piece';
 import { STRETCH, type Cut } from '../engine/tracks/cut';
-import { audio, endOwnSounds, noteOwnSound, output, turnWay } from './engine';
+import { audio, endOwnSounds, noteOwnSound, output, wayInto } from './engine';
 import { lacking } from './instruments';
 
 /** Gives a stretch of a sound, unpacked: null where it is silent, or over. */
@@ -138,29 +138,30 @@ const UNREADABLE =
 /** Plays all of them from a moment on, in seconds. */
 export function playTracks(
   { key, tracks, seconds, level: loud }: Tracked,
-  options: { from: number; silent: ReadonlySet<string>; onEnd: () => void; onFail: () => void },
+  options: {
+    from: number;
+    silent: ReadonlySet<string>;
+    onEnd: () => void;
+    onFail: () => void;
+    cue?: Cue;
+  },
 ): Running {
   // A browser lets a page sound only from a click on.
   const ctx = audio();
   const hz = ctx.sampleRate;
-  const { from, onEnd, onFail } = options;
+  const { from, onEnd, onFail, cue } = options;
   /** In samples, as the sound card counts them: how long a stretch is, and where in the song it begins to play. */
   const each = Math.round(STRETCH * hz);
   const into = Math.round(from * hz);
-  const count = Math.ceil(seconds / STRETCH);
+  /** Where it ends, in seconds, and how many stretches there are until then. */
+  const ends = cue ? Math.min(seconds, from + cue.long) : seconds;
+  const count = Math.ceil(ends / STRETCH);
 
   const off = new Set(options.silent);
   const level = ctx.createGain();
   level.gain.value = loud;
   level.connect(output());
-  const ways = new Map(
-    tracks.map(({ id }) => {
-      const way = ctx.createGain();
-      way.gain.value = off.has(id) ? 0 : 1;
-      way.connect(level);
-      return [id, way];
-    }),
-  );
+  const ways = new Map(tracks.map(({ id }) => [id, wayInto(level, !off.has(id))]));
 
   const voices: { id: string; stretch: Stretches }[] = [];
   const sounding = new Set<AudioBufferSourceNode>();
@@ -173,7 +174,7 @@ export function playTracks(
   let timer = 0;
 
   const at = () =>
-    zero === null ? from : Math.min(seconds, Math.max(from, ctx.currentTime - zero / hz));
+    zero === null ? from : Math.min(ends, Math.max(from, ctx.currentTime - zero / hz));
 
   /** What the page says: nothing, or how many files are ready, or what went wrong. */
   const say = (failed: string | null = null) =>
@@ -206,14 +207,15 @@ export function playTracks(
       }
       const asked = performance.now();
       const soon = Math.ceil((ctx.currentTime + ahead) * hz);
-      if (isFirst) zero = soon - into;
+      if (isFirst) zero = (cue ? Math.ceil(cue.when(soon / hz) * hz) : soon) - into;
       const due = zero! + k * each;
-      const begin = Math.max(due, soon);
+      // (The first stretch begins in its middle, wherever the song does. That may still be some seconds away.)
+      const begin = Math.max(due, soon, zero! + into);
       told = sounds.flatMap(({ id, sound }) => {
         if (!sound || begin - due >= each) return [];
         const source = ctx.createBufferSource();
         source.buffer = sound;
-        source.connect(ways.get(id)!);
+        source.connect(ways.get(id)!.into);
         return [source];
       });
       for (const source of told) source.start(begin / hz, (begin - due) / hz);
@@ -227,7 +229,15 @@ export function playTracks(
         sounding.delete(source);
       };
     }
-    if (isFirst) noteOwnSound(null, (zero! + into) / hz, Infinity, level);
+    if (!isFirst) return;
+    noteOwnSound(null, (zero! + into) / hz, Infinity, level);
+    if (cue) fall(zero! / hz + ends);
+  };
+  /** Lets all of it fade out until some moment. */
+  const fall = (t: number, from = loud) => {
+    level.gain.setValueAtTime(from, Math.max(ctx.currentTime, t - FADE));
+    level.gain.linearRampToValueAtTime(0, t);
+    endOwnSounds(level, t);
   };
 
   /** Gets the stretch that comes next ready while the one before it is heard. */
@@ -247,7 +257,7 @@ export function playTracks(
     isFilling = false;
     if (next < count) return;
     window.clearInterval(timer);
-    timer = window.setTimeout(onEnd, (seconds - at()) * 1000 + 50);
+    timer = window.setTimeout(onEnd, (ends - at()) * 1000 + 50);
   };
 
   const fail = (why: string) => {
@@ -280,9 +290,9 @@ export function playTracks(
     turn(id, isOn) {
       if (isOn) off.delete(id);
       else off.add(id);
-      const way = ways.get(id);
-      if (way) turnWay(way, isOn);
+      ways.get(id)?.turn(isOn);
     },
+    fade: (id, steps) => ways.get(id)?.fade(steps),
     stop() {
       if (isOver) return;
       isOver = true;
@@ -291,11 +301,11 @@ export function playTracks(
       sayNothing();
       window.clearTimeout(dropping);
       dropping = window.setTimeout(dropTracks, KEPT_FOR);
-      const t = ctx.currentTime;
-      level.gain.setValueAtTime(loud, t);
-      level.gain.linearRampToValueAtTime(0, t + FADE);
-      for (const source of sounding) source.stop(t + FADE + 0.01);
-      endOwnSounds(level, t + FADE);
+      const t = ctx.currentTime + FADE;
+      const now = level.gain.value;
+      level.gain.cancelScheduledValues(ctx.currentTime);
+      fall(t, now);
+      for (const source of sounding) source.stop(t + 0.01);
       window.setTimeout(() => level.disconnect(), 100);
     },
   };

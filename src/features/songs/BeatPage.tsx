@@ -25,6 +25,7 @@ import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
 import { PartRows } from '../../ui/PartRows';
 import { WordsPicture } from '../../ui/WordsPicture';
+import { ToFreestyle } from '../freestyle/way';
 import { allBeats, beatNamed, beatUnder, pieceOfBeat, pieceOfVerse } from './beats';
 import { dropBeat, keepBeat } from './ownbeat';
 import { CARRIED, LEFT_BEHIND } from './soundfiles';
@@ -185,6 +186,7 @@ export function BeatScreen({ args }: { args: string[] }) {
       <section class="card">
         <div class="row">
           <Play piece={piece} />
+          <ToFreestyle home={piece.name} />
           {spoken.map((song) => (
             <a class="button" href={href(`song/${song.id}`)}>
               With the words of “{song.title}”
@@ -309,6 +311,7 @@ export function VersePage({ song }: { song: Song }) {
         <WordsPicture piece={piece} />
         <div class="row">
           <Play piece={piece} />
+          <ToFreestyle home={piece.name} />
         </div>
         <Under song={song} />
         <Players piece={piece} />

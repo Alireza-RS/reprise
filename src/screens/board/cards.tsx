@@ -340,6 +340,9 @@ export function SongsCard() {
         <a class="card-aside" href={href('instruments')} data-testid="to-instruments">
           Instruments
         </a>
+        <a class="card-aside" href={href('freestyle')} data-testid="to-freestyle-page">
+          Freestyle
+        </a>
       </p>
     </Card>
   );

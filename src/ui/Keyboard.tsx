@@ -3,6 +3,7 @@ import { listenToKeys, momentOf } from '../app/host';
 import type { Prefs } from '../app/prefs';
 import { prefs } from '../app/state';
 import { playNote } from '../audio/engine';
+import type { Fit } from '../engine/freestyle/fitting';
 import { isNatural, noteName } from '../engine/music/notes';
 import { pitchClass } from '../engine/music/pitch';
 import { lifts, notes } from '../input/hub';
@@ -29,6 +30,8 @@ export interface KeyboardProps {
   forShow?: boolean;
   /** Keys that sound at this moment, whoever plays them. */
   sounding?: readonly number[];
+  /** Says how well each key fits what is played just now: the best ones carry a full dot, those that do no harm a hollow one. */
+  fit?: (midi: number) => Fit;
   /** Says which keys lie beyond what can be played here: they are shown faint. */
   beyond?: (midi: number) => boolean;
   /** A finger slides on a key that it holds: by how much of the keys' length it has gone up from where it came down. */
@@ -117,8 +120,12 @@ export function Keyboard(props: KeyboardProps) {
     if (i < whites.length - 1 && !isNatural(m + 1))
       blacks.push({ midi: m + 1, left: (i + 1) * width - width * 0.3 });
   });
+  const fitOf = (midi: number) => {
+    const fit = props.fit?.(midi);
+    return fit ? ` fits ${fit}` : '';
+  };
   const classes = (midi: number, base: string) =>
-    `${base}${down === midi ? ' down' : ''}${props.marked?.includes(midi) ? ' mark' : ''}${props.missed === midi ? ' miss' : ''}${props.sounding?.includes(midi) ? ' sounds' : ''}${props.beyond?.(midi) ? ' beyond' : ''}`;
+    `${base}${fitOf(midi)}${down === midi ? ' down' : ''}${props.marked?.includes(midi) ? ' mark' : ''}${props.missed === midi ? ' miss' : ''}${props.sounding?.includes(midi) ? ' sounds' : ''}${props.beyond?.(midi) ? ' beyond' : ''}`;
   const letGo = (midi: number, event: PointerEvent) => {
     setDown((d) => (d === midi ? null : d));
     if (fingers.current.delete(midi)) lift(midi, 'screen', momentOf(event));

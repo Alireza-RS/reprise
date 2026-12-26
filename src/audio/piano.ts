@@ -135,7 +135,12 @@ export interface Struck {
   /** As for the app's own tones: 0.28 is an ordinary stroke. */
   gain: number;
   target: AudioNode;
+  /** It was struck so many seconds before, and is heard from there on. */
+  already?: number;
 }
+
+/** What is begun in the middle of its sound fades in over this, or it would click. */
+const FADE_IN = 0.012;
 
 /** Makes an ordinary stroke of the recordings as loud as the app's own tones are (scripts/piano.py says how it is worked out). */
 const LEVEL = 2.5;
@@ -158,7 +163,7 @@ function ring(
       void fetchPiano().catch(() => undefined);
     return null;
   }
-  const { when, gain, target } = how;
+  const { when, gain, target, already = 0 } = how;
   const { track, late } = piano;
   const key = keyAt(hz);
   const place = Math.round((key - LOWEST) / STEP);
@@ -167,8 +172,12 @@ function ring(
   source.buffer = track;
   const speed = 2 ** ((key - note.midi) / 12);
   source.playbackRate.value = speed;
+  const past = Math.min(note.long, already * speed);
   const level = ctx.createGain();
-  level.gain.setValueAtTime(LEVEL * gain, when);
+  if (past > 0) {
+    level.gain.setValueAtTime(0, when);
+    level.gain.linearRampToValueAtTime(LEVEL * gain, when + FADE_IN);
+  } else level.gain.setValueAtTime(LEVEL * gain, when);
   if (gain < FULL_TONE) {
     const felt = ctx.createBiquadFilter();
     felt.type = 'lowpass';
@@ -177,12 +186,12 @@ function ring(
     source.connect(felt).connect(level);
   } else source.connect(level);
   level.connect(target);
-  source.start(when, note.at + late, note.long);
+  source.start(when, note.at + late + past, note.long - past);
   // The damper falls back on the string. The highest strings have none.
   const fall = key > 88 ? 0.3 : key < 45 ? 0.11 : 0.075;
   return (at) => {
     level.gain.setTargetAtTime(0, at, fall);
-    const until = Math.min(at + 7 * fall, when + note.long / speed);
+    const until = Math.min(at + 7 * fall, when + (note.long - past) / speed);
     source.stop(until);
     return until;
   };

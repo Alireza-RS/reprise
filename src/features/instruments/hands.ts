@@ -11,8 +11,8 @@ export interface Held {
   louder(times: number): void;
 }
 
-/** Begins a note, or gives back nothing where it cannot be played. */
-export type Begin = (midi: number, velocity: number) => Held | null;
+/** Begins a note, or gives back nothing where it cannot be played. A joined one takes over from the one before it. */
+export type Begin = (midi: number, velocity: number, isJoined: boolean) => Held | null;
 
 export interface Hands {
   /** A key goes down. Struck again while it still sounds, the old note ends first. */
@@ -29,25 +29,55 @@ export interface Hands {
   keys(): number[];
 }
 
-export function makeHands(begin: Begin, changed: () => void = () => undefined): Hands {
+/** Keys that go down within this time are meant as one chord, in ms. */
+const TOGETHER = 50;
+
+/**
+ * `hasOneBreath` says whether the instrument has one breath for all its notes.
+ * Then a key that goes down while another is held takes the note over without a
+ * new stroke, and when it comes up again the one that is still held has it back:
+ * so a player slurs, and trills. Keys that go down together still sound together.
+ */
+export function makeHands(
+  begin: Begin,
+  changed: () => void = () => undefined,
+  hasOneBreath: () => boolean = () => false,
+): Hands {
   const sounding = new Map<number, Held>();
-  const down = new Set<number>();
+  /** The keys that are down, in the order in which they went down, and how hard. */
+  const down = new Map<number, number>();
   let isPedalDown = false;
+  let last = -Infinity;
   const end = (midi: number) => {
     sounding.get(midi)?.letGo();
     sounding.delete(midi);
   };
+  const start = (midi: number, velocity: number, isJoined: boolean) => {
+    const held = begin(midi, velocity, isJoined);
+    if (held) sounding.set(midi, held);
+  };
   return {
     press(midi, velocity = 80) {
       end(midi);
-      down.add(midi);
-      const held = begin(midi, velocity);
-      if (held) sounding.set(midi, held);
+      const now = performance.now();
+      const takesOver = hasOneBreath() && now - last > TOGETHER;
+      const isJoined = takesOver && [...sounding.keys()].some((other) => down.has(other));
+      if (takesOver) for (const other of [...sounding.keys()]) end(other);
+      last = now;
+      down.delete(midi);
+      down.set(midi, velocity);
+      start(midi, velocity, isJoined);
       changed();
     },
     lift(midi) {
       if (!down.delete(midi)) return;
-      if (!isPedalDown) end(midi);
+      const sounded = sounding.has(midi);
+      const before =
+        hasOneBreath() && sounded && sounding.size === 1 ? [...down].at(-1) : undefined;
+      if (before) {
+        end(midi);
+        start(before[0], before[1], true);
+      } else if (!isPedalDown) end(midi);
       changed();
     },
     slide(midi, up) {
@@ -71,12 +101,25 @@ export function makeHands(begin: Begin, changed: () => void = () => undefined): 
 /** What the note of a key does by itself for as long as the key is down, where it is bowed or blown. */
 export type Growth = 'stays' | 'grows' | 'swells';
 
+const BREATH = {
+  begins: 0.9,
+  swell: [
+    { at: 0.9, times: 1.3 },
+    { at: 2.6, times: 1.15 },
+  ],
+};
+
 /**
  * How it does that: with how much of its stroke it begins, and where it goes from there. One that
  * grows begins as softly as a page asks for with pp, and ends a little louder than it was struck.
  */
-export function growing(growth: Growth, seconds: number): { begins: number; swell: Swell } {
-  if (growth === 'stays') return { begins: 1, swell: [] };
+export function growing(
+  growth: Growth,
+  seconds: number,
+  sways = false,
+): { begins: number; swell: Swell } {
+  // (A breath that sways also gives a little when a note is held.)
+  if (growth === 'stays') return sways ? BREATH : { begins: 1, swell: [] };
   const [soft, loud] = [timesOf(-13), timesOf(3)];
   const times = loud / soft;
   return {

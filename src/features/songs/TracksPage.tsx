@@ -12,6 +12,7 @@ import { hasNotes, type Track, type Tracks } from '../../engine/tracks/tracks';
 import { PageTop } from '../../ui/PageTop';
 import { clock } from '../../ui/PlayerBar';
 import { openRecording } from '../recording/take';
+import { ToFreestyle } from '../freestyle/way';
 import { NotHere, Play, Players, Remove } from './BeatPage';
 import { CARRIED, LEFT_BEHIND } from './soundfiles';
 import { dropTracks, keepTracks, pieceOfTracks } from './tracks';
@@ -159,6 +160,7 @@ export function TracksScreen({ args }: { args: string[] }) {
       <section class="card">
         <div class="row">
           <Play piece={piece} />
+          <ToFreestyle home={piece.name} />
         </div>
         <Players piece={piece} />
       </section>

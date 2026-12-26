@@ -3,6 +3,7 @@
 // of the page, the switches in it and the pictures that light up know nothing
 // but this.
 
+import type { Mode } from '../music/scales';
 import type { Place } from '../score/edit';
 import { levelBy, timesOf, type Level } from '../score/loudness';
 
@@ -35,6 +36,10 @@ export interface PiecePart {
   /** What it is kept under when it is switched off: the number of a voice, "chords", "drums", or its name in a recording. */
   id: string;
   name: string;
+  /** What it is in the band: the one in front, or the drums. Everybody else goes with them. */
+  role?: 'tune' | 'drums';
+  /** Its spots do not say which notes it plays. */
+  isUnpitched?: boolean;
   /** In order of time. */
   spots: readonly Spot[];
   /** For a recording of which no notes are known: how loud it is, `every` so many seconds, from 0 to 1. Its spots are then when it sounds. */
@@ -49,6 +54,27 @@ export interface PieceBar {
   /** The number printed at it. A bar that is played twice has it twice. */
   number: number;
   beats: number;
+  /** Each of its beats falls into three. */
+  isThrees?: boolean;
+  /** What begins with it: "Verse 1", "Chorus". */
+  part?: string;
+}
+
+/** A key by its home note, 0 for C to 11 for B. */
+export interface Home {
+  pc: number;
+  mode: Mode;
+}
+
+/** The key of a piece, and its chords. */
+export interface Harmony {
+  /** Null where nobody knows it. */
+  key: Home | null;
+  /**
+   * Each chord from the second on at which it begins, as a songbook prints it, and the names of its notes. Where
+   * nothing sounds it has none. A song may change its key on the way: then each of them says in which it stands.
+   */
+  chords: readonly { at: number; symbol: string; tones: readonly number[]; key?: Home }[];
 }
 
 export interface Running {
@@ -57,6 +83,25 @@ export interface Running {
   at: () => number;
   /** Lets a part be heard, or not, while all of it goes on. */
   turn: (part: string, isOn: boolean) => void;
+  /** Lets a part step back, and come forward again: how loud it is from each of these moments on, whatever was said before. */
+  fade: (part: string, steps: readonly Step[]) => void;
+}
+
+/** From a second of the sound card's clock on, something is so many times as loud as it is by itself. */
+export interface Step {
+  at: number;
+  level: number;
+}
+
+/** For a piece that plays only for a while, as a part of something larger. */
+export interface Cue {
+  /** For how many seconds it plays. One that goes round goes on doing so. */
+  long: number;
+  /**
+   * Asked when everything is there that it needs: at which second of the sound card's clock it is due to begin. It is
+   * told the soonest that can be kept. Where that is later than what it says, the piece comes in late, and in step.
+   */
+  when: (soonest: number) => number;
 }
 
 export interface Piece {
@@ -68,12 +113,16 @@ export interface Piece {
   /** How long it takes. */
   seconds: number;
   words?: readonly SungSpot[];
+  /** What was written down of its key and its chords. What was not can be told from its notes (see engine/freestyle/fitting). */
+  harmony?: Partial<Harmony>;
   /** It goes round and round until somebody stops it. */
   isRound?: boolean;
   /** Its sound is a recording: what began before a moment is heard at it, also when the piece is begun there. */
   isRecorded?: boolean;
   /** The page it belongs to. */
   home?: string;
+  /** Somebody plays along on its page and needs the room there: who plays is shown only when it is asked for. */
+  isAlong?: boolean;
   /** The parts that are silent when it begins, and who is to be told when that changes. */
   silent?: () => readonly string[];
   onSwitch?: (silent: readonly string[]) => void;
@@ -85,6 +134,7 @@ export interface Piece {
       onEnd: () => void;
       /** Its sound could not be had. */
       onFail: () => void;
+      cue?: Cue;
     },
   ) => Running;
 }

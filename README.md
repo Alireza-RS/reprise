@@ -22,6 +22,8 @@ Version 1.12 brought both hands: rhythms for two fingers, and songs on two stave
 the app follows through a cable, on the keys of the screen, or by ear through the
 microphone. Since version 1.14 everything that plays is held in one player, with a switch
 for each instrument, and any song with words lights them up on the beat, sung or spoken.
+Since version 1.17 you can play your own part into any of it, over the song or in a gap that
+is opened between two of its bars.
 The next parts are being built, and are marked "Not built yet" on the app's Roadmap page.
 `TESTLOG.md` records what has been tested, and how.
 
@@ -1148,6 +1150,57 @@ Measured, on the computer the tests run on, with made-up files: a set of 14 MP3 
 page held 56 to 76 MB while they played. What reached the loudspeaker was laid over the sum of the
 files: every instrument on the same sample, across the joins too, with a difference of about a
 millionth. MP3, WAV, FLAC, M4A and Ogg files were all in step.
+
+## Freestyle: your own part, played into a song
+
+The pages of a song, a beat, a hit and a set of sound files have a button "Freestyle". It starts
+the piece at once, and the keys under it play along on an instrument of your choice, a saxophone
+to begin with. They are the keys of a keyboard at the cable, those on the screen, or the letters
+of a computer (`src/engine/freestyle/`, `src/features/freestyle/`).
+
+- **Over the song, or in a gap.** A strip shows the bars, and a tap says where you come in. You
+  play over all of the song, or over some of its bars, and there the song steps back as far as a
+  slider says, down to silence, each instrument by itself if you like. Or the song is cut in two:
+  a gap of 2, 4 or 8 bars opens before a bar line, with nothing under it, with the drums, or with
+  the band repeating its last bars. After it the song goes on where it stopped.
+- **Why the cuts lie on bar lines.** A listener counts along without noticing it, and expects the
+  next strong beat after so many weak ones. What is put in between two bars, and is itself whole
+  bars long, leaves that count as it was. The same gap one beat later would make everybody stumble.
+- **It comes round.** It begins two bars before your place, goes on for two bars after it, and
+  begins again until you stop it. Every time round is a take of its own. There is nothing to press
+  for that: what you played is there when you want it, and what you do not keep is forgotten.
+- **Which keys fit.** The notes of the chord that sounds are marked strongly, the other notes of
+  the key faintly. Where only the key is known, as with a beat, five of its seven notes are
+  marked. The two that are left out are the ones that lie a half step beside another, and half
+  steps are what grates when it is met by chance. The black keys of a piano are such a row of
+  five, so on request the keyboard is shifted until they are the ones that fit. The key is read
+  off the page. Where none is written the app works it out from the notes, says so, and can be
+  corrected.
+- **A take is notes, not sound.** Which key, how hard, when and for how long, counted in bars from
+  the beginning of your place. So it can be heard again with the song, on another instrument too,
+  and be written down as sheet music. It takes a few kilobytes, and the song itself is neither
+  changed nor copied.
+- **It is kept as you heard it.** From the press of a key to its sound some hundredths of a second
+  go by, and the page shows how many. Whoever plays listens, and brings the sound, not the finger,
+  onto the beat. So a note is put down for the moment at which it sounded.
+- **Slower.** What comes from written notes also goes at 50 to 100 percent of its speed. A
+  recording would sound lower with that, so recordings keep theirs.
+
+The saxophone's players held their notes still when they were recorded. In this app a held note of
+it sways after half a second, about five times a second and a fifth of a half step to each side, as
+most players do. A note that is struck while the last one is still held takes over from it
+without a new stroke of the tongue. The page "Instruments" does both as well.
+
+Measured, on the computer the tests run on: with a silent gap of two bars in a beat, what reached
+the loudspeaker after the gap was the beat itself, to within a forty-thousandth. A song of written
+notes went on after its gap just as it sounds without one, the strings that were still ringing
+included. What was played at the cable came back within two thousandths of a second of where it had
+been heard. A symphony movement of 31 minutes was ready to be played into after a quarter of a
+second, and fourteen sound files of 6:12 after a fifth.
+
+Not there: a voice or an instrument through the microphone, the result as a sound file, and a
+brighter recording for a harder stroke. Nobody has judged the saxophone's new way of playing by
+ear yet, and the delay from key to sound is only known from the test computer.
 
 ## Chord patterns
 

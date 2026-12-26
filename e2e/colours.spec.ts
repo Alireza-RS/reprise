@@ -368,6 +368,8 @@ test('the gear leads to the settings from every page, and a link there works a s
       'ear',
       'beat/dark-trap',
       'song/flow-example',
+      'freestyle',
+      'freestyle/song/small-waltz',
       'chords',
       'hits',
       'chart/hit-3',

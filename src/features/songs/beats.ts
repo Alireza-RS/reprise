@@ -87,6 +87,8 @@ function partsIn({ parts }: Beat, { rate, bar, bars, each, first }: Round): Piec
   const rounds = Math.ceil(bars / each) + 1;
   return parts.map(({ shape, ...part }) => ({
     ...part,
+    // (Played faster it is higher too, and its notes are no longer those that are written down.)
+    ...(rate === 1 ? {} : { isUnpitched: true }),
     spots: Array.from({ length: rounds }, (_, r) =>
       part.spots.map((spot) => ({
         ...spot,
@@ -118,18 +120,16 @@ function goingRound(
     isRound: true,
     isRecorded: true,
     ...(over.words ? { words: over.words } : {}),
-    begin: (from, { silent, onFail }) => {
-      const playing = playLayers(soundOf(sounding), {
+    ...(rate === 1 && beat.key ? { harmony: { key: beat.key } } : {}),
+    begin: (from, { silent, onFail, cue }) => {
+      const { elapsed, ...playing } = playLayers(soundOf(sounding), {
         from: (from + first * bar) % (each * bar),
         rate,
         silent,
         onFail,
+        cue,
       });
-      return {
-        stop: playing.stop,
-        turn: playing.turn,
-        at: () => (from + playing.elapsed()) % seconds,
-      };
+      return { ...playing, at: () => (from + elapsed()) % seconds };
     },
   };
 }

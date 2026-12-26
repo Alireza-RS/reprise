@@ -3,8 +3,8 @@
 // the others go on. A stretch of them goes round and round, and the sound card
 // itself does the turning, so that nothing can drift.
 
-import type { Running } from '../engine/player/piece';
-import { audio, endOwnSounds, noteOwnSound, output, turnWay } from './engine';
+import type { Cue, Running } from '../engine/player/piece';
+import { audio, endOwnSounds, noteOwnSound, output, wayInto, type Way } from './engine';
 import { lacking, latenessOf } from './instruments';
 
 export interface Layered {
@@ -151,13 +151,15 @@ export function playLayers(
     rate: number;
     silent: ReadonlySet<string>;
     onFail: () => void;
+    cue?: Cue | undefined;
   },
 ): Omit<Running, 'at'> & { elapsed: () => number } {
   // A browser lets a page sound only from a click on.
   const ctx = audio();
-  const { from, rate, onFail } = options;
+  const { from, rate, onFail, cue } = options;
   const off = new Set(options.silent);
-  const ways = new Map<string, GainNode>();
+  const ways = new Map<string, Way>();
+  const faded = new Map<string, Parameters<Way['fade']>[0]>();
   const level = ctx.createGain();
   level.gain.value = LOUD;
   level.connect(output());
@@ -181,16 +183,17 @@ export function playLayers(
       Math.round(sound.long * hz),
       ...all.map(({ buffer }, i) => buffer.length - leads[i]!),
     );
-    const into = Math.round(from * rate * hz) % long;
+    const into = Math.round(from * rate * hz);
     for (const { id } of all) {
-      const way = ctx.createGain();
-      way.gain.value = off.has(id) ? 0 : 1;
-      way.connect(first);
+      const way = wayInto(first, !off.has(id));
+      way.fade(faded.get(id) ?? []);
       ways.set(id, way);
     }
     // One that is told to begin at a moment that has gone by begins at once, and lags behind the others for good. The
     // page may be held up between telling the first and the last, on a busy phone above all: then they are told anew.
     let at: number;
+    /** When it was due to begin: that may have gone by. */
+    let due: number;
     let isInTime: boolean;
     let ahead = SOON;
     do {
@@ -205,17 +208,28 @@ export function playLayers(
         source.playbackRate.value = rate;
         source.loopStart = leads[i]! / hz;
         source.loopEnd = (leads[i]! + long) / hz;
-        source.connect(ways.get(id)!);
+        source.connect(ways.get(id)!.into);
         return source;
       });
       const asked = performance.now();
-      at = Math.ceil((ctx.currentTime + ahead) * hz) / hz;
-      sources.forEach((source, i) => source.start(at, (leads[i]! + into) / hz));
+      const soonest = Math.ceil((ctx.currentTime + ahead) * hz) / hz;
+      due = cue ? Math.ceil(cue.when(soonest) * hz) / hz : soonest;
+      at = Math.max(due, soonest);
+      const begins = (into + Math.round((at - due) * rate * hz)) % long;
+      sources.forEach((source, i) => source.start(at, (leads[i]! + begins) / hz));
       isInTime = performance.now() - asked < (ahead - NOTICE) * 1000;
       ahead *= 2;
     } while (!isInTime && ahead <= LONGEST_NOTICE);
     noteOwnSound(null, at, Infinity, level);
-    start = at;
+    start = due;
+    if (cue) end(due + cue.long);
+  };
+  /** Lets all of it fade out until some moment. */
+  const end = (t: number, loud = LOUD) => {
+    level.gain.setValueAtTime(loud, Math.max(ctx.currentTime, t - FADE));
+    level.gain.linearRampToValueAtTime(0, t);
+    for (const source of sources) source.stop(t + 0.01);
+    endOwnSounds(level, t);
   };
 
   const mine = soundsOf(sound);
@@ -237,8 +251,11 @@ export function playLayers(
     turn(id, isOn) {
       if (isOn) off.delete(id);
       else off.add(id);
-      const way = ways.get(id);
-      if (way) turnWay(way, isOn);
+      ways.get(id)?.turn(isOn);
+    },
+    fade(id, steps) {
+      faded.set(id, steps);
+      ways.get(id)?.fade(steps);
     },
     stop() {
       if (isOver) return;
@@ -248,11 +265,9 @@ export function playLayers(
         lacking.value = null;
         return level.disconnect();
       }
-      const t = ctx.currentTime;
-      level.gain.setValueAtTime(LOUD, t);
-      level.gain.linearRampToValueAtTime(0, t + FADE);
-      for (const source of sources) source.stop(t + FADE + 0.01);
-      endOwnSounds(level, t + FADE);
+      const loud = level.gain.value;
+      level.gain.cancelScheduledValues(ctx.currentTime);
+      end(ctx.currentTime + FADE, loud);
       window.setTimeout(() => level.disconnect(), 100);
     },
   };

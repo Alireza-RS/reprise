@@ -3,6 +3,7 @@
 import './about';
 import './charts';
 import './ear';
+import './freestyle';
 import './guitar';
 import './instruments';
 import './chords';

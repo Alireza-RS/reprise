@@ -6,6 +6,7 @@
 import { hzToMidi, midiToHz } from '../engine/music/pitch';
 import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
 import type { Instrument } from '../engine/score/players';
+import type { Step } from '../engine/player/piece';
 import type { Swell } from '../engine/score/playing';
 import { vowelLevels } from '../engine/voice/vowels';
 import { holdInstrument, soundInstrument, type HeldNote } from './instruments';
@@ -235,19 +236,27 @@ export interface PlayOptions {
   as?: Instrument;
   /** How it grows and fades while it sounds. Only an instrument that holds its tone can do that. */
   swell?: Swell;
+  /** It takes over from the note before it, or it sways after a moment (see instruments.ts). */
+  isJoined?: boolean;
+  sways?: boolean;
+  /** It was begun so many seconds before and goes on from there, without a stroke. */
+  already?: number;
 }
+
+/** How loud a struck string of the app's own tones still is after a quarter of a second. */
+const RINGS = 0.35;
 
 /** Plays one tone at a frequency. Returns the time it ends. */
 export function playHz(hz: number, options: PlayOptions = {}): number {
   const ctx = audio();
   const when = Math.max(ctx.currentTime, options.when ?? ctx.currentTime);
   const dur = options.dur ?? 0.6;
-  const peak = options.gain ?? 0.28;
+  const { gain = 0.28, already = 0 } = options;
   const voice = options.voice ?? chosen.voice;
   if (options.as && !options.glideTo) {
     const target = options.target ?? output();
-    const { swell } = options;
-    const how = { when, dur, gain: peak, target, ...(swell ? { swell } : {}) };
+    const { swell, isJoined = false, sways = false } = options;
+    const how = { when, dur, gain, target, isJoined, sways, already, ...(swell ? { swell } : {}) };
     const until = soundInstrument(ctx, options.as, hz, how);
     if (until !== null) {
       noteOwnSound(hz, when, until, options.target);
@@ -256,19 +265,21 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   }
   if (voice === 'keys' && !options.glideTo) {
     const target = options.target ?? output();
-    const until = strikePiano(ctx, hz, { when, dur, gain: peak, target });
+    const until = strikePiano(ctx, hz, { when, dur, gain, target, already });
     if (until !== null) {
       noteOwnSound(hz, when, until, options.target);
       return when + dur;
     }
   }
+  const dies = voice === 'keys' || voice === 'pluck';
+  const peak = dies && already > 0 ? gain * RINGS : gain;
   const env = ctx.createGain();
   env.gain.setValueAtTime(0.0001, when);
   env.gain.exponentialRampToValueAtTime(peak, when + 0.008);
   let tail = 0.08;
-  if (voice === 'keys' || voice === 'pluck') {
+  if (dies) {
     // A struck or plucked string: loud at once, then dying away.
-    env.gain.exponentialRampToValueAtTime(peak * 0.35, when + Math.min(dur, 0.25));
+    env.gain.exponentialRampToValueAtTime(peak * RINGS, when + Math.min(dur, 0.25));
     env.gain.exponentialRampToValueAtTime(0.0001, when + dur + 0.25);
     tail = 0.3;
   } else {
@@ -325,12 +336,13 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
 export function holdHz(
   hz: number,
   as: Instrument | 'piano',
-  options: Pick<PlayOptions, 'gain' | 'swell' | 'target'> = {},
+  options: Pick<PlayOptions, 'gain' | 'swell' | 'target' | 'isJoined' | 'sways'> = {},
 ): { letGo: () => void; louder: (times: number) => void } | null {
   const ctx = audio();
   const how = { gain: options.gain ?? 0.28, target: options.target ?? output() };
+  const { swell, isJoined, sways } = options;
   const begin = (): HeldNote | null => {
-    if (as !== 'piano') return holdInstrument(ctx, as, hz, { ...how, swell: options.swell });
+    if (as !== 'piano') return holdInstrument(ctx, as, hz, { ...how, swell, isJoined, sways });
     const damp = holdPiano(ctx, hz, how);
     return damp && { letGo: damp, louder: () => undefined };
   };
@@ -520,6 +532,8 @@ export interface Sequence {
   end: number;
   /** Lets everything that belongs to one lane be heard, or not, while all of it goes on. */
   turn(lane: number, isOn: boolean): void;
+  /** Lets a lane step back, and come forward again. */
+  fade(lane: number, steps: readonly Step[]): void;
 }
 
 export interface SequenceEvent {
@@ -557,13 +571,47 @@ export const onOtherSound = (how: () => void): void => void (makeWay = how);
 
 /** How fast something is switched on or off, in seconds: at once for an ear, and slowly enough not to crack. */
 const SWITCHED_IN = 0.012;
+/** And how fast it steps back, or comes forward. */
+const STEPPED_IN = 0.04;
 
-/** Opens or closes a way that sound goes through. */
-export function turnWay(way: GainNode, isOn: boolean): void {
-  const t = audio().currentTime;
-  way.gain.cancelScheduledValues(t);
-  way.gain.setValueAtTime(way.gain.value, t);
-  way.gain.linearRampToValueAtTime(isOn ? 1 : 0, t + SWITCHED_IN);
+/** The way that the sound of one part goes: a switch, and behind it a hand that turns it down and up. */
+export interface Way {
+  into: AudioNode;
+  turn(isOn: boolean): void;
+  fade(steps: readonly Step[]): void;
+}
+
+export function wayInto(target: AudioNode, isOn: boolean): Way {
+  const ctx = audio();
+  const [open, hand] = [ctx.createGain(), ctx.createGain()];
+  open.gain.value = isOn ? 1 : 0;
+  open.connect(hand).connect(target);
+  /** From what it is now, without a crack. */
+  const hold = ({ gain }: GainNode, t: number) => {
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(gain.value, t);
+  };
+  return {
+    into: open,
+    turn(opens) {
+      const t = ctx.currentTime;
+      hold(open, t);
+      open.gain.linearRampToValueAtTime(opens ? 1 : 0, t + SWITCHED_IN);
+    },
+    fade(steps) {
+      const t = ctx.currentTime;
+      hold(hand, t);
+      let level = steps.findLast(({ at }) => at <= t + STEPPED_IN)?.level ?? 1;
+      hand.gain.linearRampToValueAtTime(level, t + STEPPED_IN);
+      for (const step of steps) {
+        if (step.at <= t + STEPPED_IN) continue;
+        // (It is there when the moment comes: what begins at a bar line begins as loud as it is to be.)
+        hand.gain.setValueAtTime(level, Math.max(t + STEPPED_IN, step.at - STEPPED_IN));
+        ({ level } = step);
+        hand.gain.linearRampToValueAtTime(level, step.at);
+      }
+    },
+  };
 }
 
 /**
@@ -604,15 +652,12 @@ export function playSequence(
   const tap = ctx.createGain();
   tap.connect(options.target ?? output());
   /** The ways of the lanes into that tap, and which of them are closed. */
-  const lanes = new Map<number, GainNode>();
+  const lanes = new Map<number, Way>();
   const closed = new Set(options.without);
-  const wayOf = (lane: number | undefined): GainNode => {
-    if (lane === undefined) return tap;
+  const wayOf = (lane: number): Way => {
     let way = lanes.get(lane);
     if (!way) {
-      way = ctx.createGain();
-      way.gain.value = closed.has(lane) ? 0 : 1;
-      way.connect(tap);
+      way = wayInto(tap, !closed.has(lane));
       lanes.set(lane, way);
     }
     return way;
@@ -633,7 +678,7 @@ export function playSequence(
     const when = start + e.at;
     if (when < ctx.currentTime - TOO_LATE) return;
     const midis = typeof e.midi === 'number' ? [e.midi] : e.midi;
-    const into = wayOf(e.lane);
+    const into = e.lane === undefined ? tap : wayOf(e.lane).into;
     const how = { ...options, ...e.how, when, dur: e.dur, target: into };
     if (e.click) click(when, e.click === 'first', 0.35, into);
     e.play?.(when, into);
@@ -660,8 +705,9 @@ export function playSequence(
   return {
     start,
     end,
+    fade: (lane, steps) => wayOf(lane).fade(steps),
     turn(lane, isOn) {
-      turnWay(wayOf(lane), isOn);
+      wayOf(lane).turn(isOn);
       if (!isOn) return void closed.add(lane);
       // Whoever comes back comes in with the next note.
       closed.delete(lane);
@@ -677,7 +723,8 @@ export function playSequence(
       const t = ctx.currentTime;
       tap.gain.setValueAtTime(1, t);
       tap.gain.linearRampToValueAtTime(0, t + 0.03);
-      for (const way of [tap, ...lanes.values()]) endOwnSounds(way, t + 0.03);
+      for (const way of [tap, ...Array.from(lanes.values(), ({ into }) => into)])
+        endOwnSounds(way, t + 0.03);
       window.setTimeout(() => tap.disconnect(), 100);
     },
   };

@@ -450,6 +450,7 @@
   max-width: 100%;
 }
 .chart-settings label {
+  flex-wrap: wrap;
   min-width: 0;
 }
 .chart-settings fieldset {

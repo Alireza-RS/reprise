@@ -105,8 +105,8 @@ test('what plays is held, taken up where it was, moved to another place, and end
   expect((await recordedSound(page)).peak).toBeGreaterThan(0.02);
   const after = (await sounded(page)).tones;
   const from = WHITE.indexOf(after[0]!.midi);
-  // (The note it was held in is struck again only if most of it was still to come.)
-  expect([begun.length - 1, begun.length]).toContain(from);
+  // (The note it was held in goes on, and is not struck a second time.)
+  expect(from).toBe(begun.length);
   expect(after.slice(0, 8).map(({ midi }) => midi)).toEqual(
     Array.from({ length: 8 }, (_, i) => WHITE[(from + i) % WHITE.length]),
   );

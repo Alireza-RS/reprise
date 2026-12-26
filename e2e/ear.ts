@@ -49,6 +49,8 @@ export interface Tone {
 
 export interface Sounded {
   tones: Tone[];
+  /** Notes of the piano that were struck before and go on from there: where a piece is taken up again. */
+  goingOn: Tone[];
   /** When a click of the metronome came, and which of them were the high ones that begin a bar. */
   clicks: number[];
   firsts: number[];
@@ -192,12 +194,13 @@ const PIANO = JSON.parse(
 ) as { seconds: number; notes: { midi: number; at: number }[] };
 const isPiano = ({ type, at, until }: Source) =>
   type === 'recording' && Math.abs(until - at - PIANO.seconds) < 1;
+const noteOf = ({ from = 0 }: Source) => PIANO.notes.findLast((note) => note.at < from + 0.01)!;
+/** Whether it is a stroke, and is heard from its beginning on. (Coders put up to a twentieth of a second of silence before everything.) */
+const isStroke = (source: Source) => (source.from ?? 0) <= noteOf(source).at + 0.06;
 /** A key of the piano: from where in the recording it was played, and how fast. */
-const struck = ({ at, ended, until, from = 0, rate = 1 }: Source): Tone => {
-  const { midi, at: begins } = PIANO.notes.findLast((note) => note.at < from + 0.01)!;
-  // (Coders put up to a twentieth of a second of silence before everything.)
-  if (from > begins + 0.06) throw new Error(`Key ${midi} is played without its beginning`);
-  const key = Math.round((midi + 12 * Math.log2(rate)) * 1000) / 1000;
+const struck = (source: Source): Tone => {
+  const { at, ended, until, rate = 1 } = source;
+  const key = Math.round((noteOf(source).midi + 12 * Math.log2(rate)) * 1000) / 1000;
   return { at, dur: (ended ?? until) - at, midi: key, to: key, levels: null, isLow: false };
 };
 const TAP_SECONDS = 0.0715;
@@ -226,8 +229,9 @@ export async function sounded(page: Page): Promise<Sounded> {
         isLow: type === 'sawtooth',
       };
     })
-    .concat(everything.filter(isPiano).map(struck))
+    .concat(everything.filter((one) => isPiano(one) && isStroke(one)).map(struck))
     .sort((a, b) => a.at - b.at || a.midi - b.midi);
+  const goingOn = everything.filter((one) => isPiano(one) && !isStroke(one)).map(struck);
   const taps = everything
     .filter(isTap)
     .map(({ at, rate }) => ({ at, isHand: rate !== 1 }))
@@ -282,7 +286,7 @@ export async function sounded(page: Page): Promise<Sounded> {
         clock,
       }),
     );
-  return { tones, taps, clicks, firsts, recordings, strokes, rounds };
+  return { tones, goingOn, taps, clicks, firsts, recordings, strokes, rounds };
 }
 
 /** A number of samples that is whole, give or take what a division leaves behind. */

@@ -17,12 +17,14 @@ import { PageTop } from '../../ui/PageTop';
 import { RangeInput } from '../../ui/RangeInput';
 import { addressOf } from '../chords/address';
 import { nameOfKey, patternName } from '../chords/words';
+import { ToFreestyle } from '../freestyle/way';
 import { chartNamed } from './book';
 import { ChordKeys, keysOf } from './ChordKeys';
 import { Dock } from './Dock';
 import { hillsOf, SKY } from './hills';
 import { Landscape, placed, toneOf, type Placed } from './Landscape';
 import { isOwn, useSheet, type Kept } from './own';
+import { CALLED, USUAL_TEMPO } from './piece';
 import { LineEditor, PutRight } from './PutRight';
 import { useRunner, type Round, type Runner } from './running';
 import { SongMap } from './SongMap';
@@ -94,11 +96,6 @@ function OwnChart({ args: [id = '', by, plain] }: { args: string[] }) {
   return <Opened chart={chart} begins={begins} kept={kept} key={`${id} ${capo}`} />;
 }
 
-const CALLED: Readonly<Record<Player, string>> = {
-  drums: 'Drums',
-  bass: 'Bass',
-  piano: 'Piano',
-};
 /** The band can go at half the speed of the record, or a quarter faster. */
 const [SLOWEST, FASTEST] = [50, 125];
 
@@ -127,7 +124,7 @@ function Opened(props: {
   const stays = useMemo(() => staysOf(spansOf(plain)), [plain]);
   const used = useMemo(() => chordsUsed(stays), [stays]);
   const ways = useMemo(() => goings(stays), [stays]);
-  const tempo = useMemo(() => tempoOf(chart) ?? 100, [chart]);
+  const tempo = useMemo(() => tempoOf(chart) ?? USUAL_TEMPO, [chart]);
   const runner = useRunner(plain);
   const words = useWords(shown, bars);
 
@@ -182,7 +179,9 @@ function Opened(props: {
             runner={runner}
             onPlay={() => play(round ? round.from : from)}
             onRecord={() => runner.tap(0)}
-          />
+          >
+            <ToFreestyle home={`chart/${chart.id}`} />
+          </PlayButtons>
         </div>
         <KeyRow chart={chart} by={by} onBy={setBy} capoOfText={kept ? kept.opened.capo : null} />
         <div class="chart-settings">
@@ -399,18 +398,27 @@ function Legend() {
 
 // ---- hearing it -------------------------------------------------------------------------
 
-function PlayButtons(props: { runner: Runner; onPlay: () => void; onRecord: () => void }) {
+/** `children` are the other ways to go on from here. */
+function PlayButtons(props: {
+  runner: Runner;
+  onPlay: () => void;
+  onRecord: () => void;
+  children: ComponentChildren;
+}) {
   const running = props.runner.running.value;
   if (running)
     return (
-      <button
-        type="button"
-        class="primary"
-        onClick={() => props.runner.stop()}
-        data-testid="chart-stop"
-      >
-        Stop
-      </button>
+      <>
+        <button
+          type="button"
+          class="primary"
+          onClick={() => props.runner.stop()}
+          data-testid="chart-stop"
+        >
+          Stop
+        </button>
+        {props.children}
+      </>
     );
   return (
     <>
@@ -426,6 +434,7 @@ function PlayButtons(props: { runner: Runner; onPlay: () => void; onRecord: () =
       <button type="button" onClick={props.onRecord} data-testid="chart-record">
         The record begins now
       </button>
+      {props.children}
       <p class="small muted chart-how">
         You have the record? Start it, and press this the moment the first chord comes. Then the
         light runs along with it.

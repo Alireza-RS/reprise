@@ -24,7 +24,7 @@ export function meterOf({ beats, count }: Pick<Reading, 'beats' | 'count'>): Met
 }
 
 /** A key as it is written: with as few signs as it can be. */
-function written({ pc, mode }: KeyGuess) {
+export function written({ pc, mode }: Pick<KeyGuess, 'pc' | 'mode'>) {
   const major = mode === 'major' ? pc : (pc + 3) % 12;
   const fifths = (major * 7) % 12;
   return keyWith(fifths > 6 ? fifths - 12 : fifths, mode);

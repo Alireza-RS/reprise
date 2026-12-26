@@ -33,6 +33,7 @@ import {
 import { Notation } from '../ui/Notation';
 import { PartRows } from '../ui/PartRows';
 import { Gauge } from './board/parts';
+import { ToFreestyle } from '../features/freestyle/way';
 import { PageTop } from '../ui/PageTop';
 import { Terms } from '../ui/Terms';
 import { WordsPicture } from '../ui/WordsPicture';
@@ -243,6 +244,7 @@ export function SongScreen(props: { songId: string }) {
           >
             {isPlaying ? 'Stop' : section ? `Play from bar ${section.fromBar}` : 'Play it'}
           </button>
+          <ToFreestyle home={`song/${song.id}`} />
           {isSessionSong ? (
             <span class="pill good" data-testid="session-song">
               Your sessions work on this song

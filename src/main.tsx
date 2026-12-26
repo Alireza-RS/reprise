@@ -19,6 +19,7 @@ import './styles/recording.css';
 import './styles/hands.css';
 import './styles/chords.css';
 import './styles/guitar.css';
+import './styles/freestyle.css';
 import './styles/skills.css';
 
 /** Where each of the other instruments lies beside the page (build/instruments.ts). */

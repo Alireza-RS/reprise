@@ -30,6 +30,11 @@ const GROUPS: { title: string; places: Place[] }[] = [
         text: 'A violin, a flute, a plucked bass and twenty more, recorded note by note, under your own keys.',
       },
       {
+        path: 'freestyle',
+        title: 'Freestyle',
+        text: 'Play your own part into a song: over some of its bars while the rest steps back, or in a gap that you open in it. The keys that fit are marked.',
+      },
+      {
         path: 'time',
         title: 'Time',
         text: 'Metronome, rhythms to tap with one hand or with two, and the calibration that makes timing marks fair.',

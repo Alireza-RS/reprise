@@ -316,7 +316,40 @@ export interface Sounded {
   gain: number;
   /** How it grows and fades from there. A string that is plucked, or a key that is struck, cannot. */
   swell?: Swell;
+  /** It takes over from the note before it without a new stroke, as a player slurs: the breath goes on. */
+  isJoined?: boolean;
+  /** It sways after a moment, as a player's breath does. For recordings of players who held their notes still. */
+  sways?: boolean;
+  /** It was begun so many seconds before, and is heard from there on. */
+  already?: number;
   target: AudioNode;
+}
+
+/** A note that takes over begins where its tone has settled, this far into the recording, and fades in while the other fades out, in seconds. */
+const SETTLED = 0.3;
+const TAKES_OVER = 0.05;
+
+/** When a held note begins to sway, in seconds, and how long it takes to come to its full width. */
+const SWAYS_AFTER = 0.45;
+const SWAYS_IN = 0.7;
+/** How far it sways to each side, as a share of its pitch: a fifth of a half step. And about how many times a second. */
+const SWAYS_BY = 2 ** (20 / 1200) - 1;
+const SWAYS_AT = 5.1;
+
+/** Lets a note sway from some moment on. No two of them do it alike. */
+function sway(ctx: BaseAudioContext, source: AudioBufferSourceNode, start: number): void {
+  const wave = ctx.createOscillator();
+  wave.frequency.value = SWAYS_AT * (0.94 + 0.12 * Math.random());
+  const wide = ctx.createGain();
+  wide.gain.value = 0;
+  wide.gain.setValueAtTime(0, start + SWAYS_AFTER);
+  wide.gain.linearRampToValueAtTime(
+    source.playbackRate.value * SWAYS_BY,
+    start + SWAYS_AFTER + SWAYS_IN,
+  );
+  wave.connect(wide).connect(source.playbackRate);
+  wave.start(start + SWAYS_AFTER);
+  source.addEventListener('ended', () => wave.stop());
 }
 
 /** Begins a note. Gives back the way to let it go, which says until when it is heard, or nothing where there are no recordings of it (yet). */
@@ -348,21 +381,26 @@ function begin(
   const from = note.at + pack.late;
 
   // In seconds of the recording: what of its beginning lies before the beat, or is left out.
+  const { already = 0 } = how;
+  const joins = (how.isJoined === true || already > 0) && note.turn !== undefined;
   const slow = Math.min(MOST_EARLY, Math.max(0, (note.rises ?? 0) - SPEAKS));
-  const early = Math.min(slow / speed, Math.max(0, how.when - ctx.currentTime - 0.005));
-  const skipped = Math.max(0, slow - early * speed);
+  const early =
+    joins || already > 0
+      ? 0
+      : Math.min(slow / speed, Math.max(0, how.when - ctx.currentTime - 0.005));
+  const skipped = joins ? SETTLED : Math.min(note.long, slow + (already - early) * speed);
   const start = how.when - early;
 
   const loud = ctx.createGain();
   const full = level * how.gain;
-  const fadesIn = skipped > 0.002;
-  if (fadesIn) {
+  const fadeIn = joins ? TAKES_OVER : skipped > 0.002 ? FADE_IN : 0;
+  if (fadeIn > 0) {
     loud.gain.setValueAtTime(0, start);
-    loud.gain.linearRampToValueAtTime(full, start + FADE_IN);
+    loud.gain.linearRampToValueAtTime(full, start + fadeIn);
   } else loud.gain.setValueAtTime(full, start);
   if (kind === 'held')
     for (const { at, times } of how.swell ?? [])
-      if (how.when + at > start + FADE_IN)
+      if (how.when + at > start + fadeIn)
         loud.gain.exponentialRampToValueAtTime(full * times, how.when + at);
   source.connect(loud).connect(how.target);
 
@@ -377,12 +415,14 @@ function begin(
     source.loopEnd = from + turn[1]!;
     source.start(start, from + skipped);
   } else source.start(start, from + skipped, note.long - skipped);
+  if (how.sways && kind === 'held' && (lasts === undefined || lasts > SWAYS_AFTER))
+    sway(ctx, source, start);
   const itsEnd = runsRound ? Infinity : start + (note.long - skipped) / speed;
 
   const fall: number | null = name in FALLS ? (FALLS[name] ?? null) : HELD_FALL;
   return (at) => {
     if (fall === null) return itsEnd;
-    const lets = Math.max(at, start + (fadesIn ? FADE_IN : 0));
+    const lets = Math.max(at, start + fadeIn);
     loud.gain.setTargetAtTime(0, lets, fall);
     const until = Math.min(itsEnd, lets + 7 * fall);
     source.stop(until);
@@ -417,13 +457,13 @@ export function holdInstrument(
   ctx: BaseAudioContext,
   name: Instrument,
   hz: number,
-  { gain, swell = [], target }: Omit<Sounded, 'when'>,
+  { swell = [], target, ...how }: Omit<Sounded, 'when'>,
 ): HeldNote | null {
   const now = ctx.currentTime;
   // Growing by itself and following a finger each have a place of their own on the way to the
   // loudspeaker, so that neither disturbs the other, nor how the note ends.
   const [grows, follows] = [ctx.createGain(), ctx.createGain()];
-  const letGo = begin(ctx, name, hz, { when: now, gain, target: grows });
+  const letGo = begin(ctx, name, hz, { ...how, when: now, target: grows });
   if (!letGo) return null;
   grows.connect(follows).connect(target);
   const canGrow = isHeld(name);
