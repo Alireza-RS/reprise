@@ -102,7 +102,8 @@ function Row(props: {
                 width: share(Math.min(dur / wide, 1 - x(at))),
                 // (So much of its room lies above it, and so much of its own height is taken off that.)
                 top: share(under(high)),
-                translate: `0 -${share(under(high))}`,
+                // And a last word that is wider than its room moves back by what it lacks.
+                translate: `min(0px, ${(100 * (1 - x(at))).toFixed(2)}cqw - 100%) -${share(under(high))}`,
                 fontSize: `${sizes[i]!.toFixed(2)}em`,
               }}
               data-testid={i === lit ? 'word-now' : undefined}

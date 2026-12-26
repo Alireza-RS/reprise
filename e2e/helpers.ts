@@ -902,8 +902,9 @@ export const offTheSide = (page: Page) =>
         // The arrow on a large button is drawn beside the words, and is no word: it shows in the width of what scrolls.
         const isOver =
           el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible';
-        if (inside.width > 0 && (inside.right > box.right || inside.left < box.left || isOver))
-          out.push(`the words of “${el.textContent}”`);
+        // (Browsers reckon in sixty-fourths of a pixel, and round the letters otherwise than the box.)
+        const isOut = inside.right > box.right + 0.5 || inside.left < box.left - 0.5;
+        if (inside.width > 0 && (isOut || isOver)) out.push(`the words of “${el.textContent}”`);
       }
     }
     return out;

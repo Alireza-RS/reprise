@@ -1021,6 +1021,7 @@ button.tile {
   border-left-color: color-mix(in srgb, var(--ink) 34%, transparent);
 }
 .words-sung {
+  container-type: inline-size;
   position: absolute;
   inset: 0.3rem 0 var(--under);
 }
