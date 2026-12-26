@@ -52,7 +52,7 @@ function WaysOut({ above }: { above: string | undefined }) {
         {!before && <span class="back-to">Home</span>}
       </a>
       {before && (
-        <a class="back" {...backTo(before)} data-testid="page-back">
+        <a class="back" {...backTo(before)} title={nameOfPage(before)} data-testid="page-back">
           <ArrowBack />
           <span class="back-to">{nameOfPage(before)}</span>
         </a>

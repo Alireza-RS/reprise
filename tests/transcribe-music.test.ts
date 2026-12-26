@@ -913,7 +913,7 @@ function textOf(reading: Reading, wanted: Wanted) {
   const { abc } = writeSheet(songOf(file, file.tune, wanted === 'hands' ? partnersOf(file) : []));
   return abc
     .split('\n')
-    .filter((line) => line && !/^(X|T|L|%%score.*)[:]?/.test(line))
+    .filter((line) => line && !/^(X|T|L|%%score.*|% reprise-parts.*)[:]?/.test(line))
     .join('\n');
 }
 

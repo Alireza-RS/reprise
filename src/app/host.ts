@@ -67,6 +67,12 @@ interface Setup {
    * hand. Rejects where it cannot be had.
    */
   piano: (mayAsk: boolean) => Promise<ArrayBuffer>;
+  /**
+   * The recordings of another instrument, as the file they lie in (see
+   * borrowed/instruments). Fetched when a piece first needs them. Rejects
+   * where they cannot be had.
+   */
+  instrument: (name: string, mayAsk: boolean) => Promise<ArrayBuffer>;
 }
 
 /** What goes to another site along with a question, beside its address. */
@@ -118,6 +124,7 @@ const setup: Setup = {
   },
   // Each host says where it keeps them: the file itself is no part of the code they share.
   piano: () => Promise.reject(new Error('No piano')),
+  instrument: () => Promise.reject(new Error('No instruments')),
 };
 
 /** Tells the app about the place it runs in. Called by the host before the app starts. */
@@ -127,6 +134,10 @@ export function configureHost(next: Partial<Setup>): void {
 
 /** The file of the piano's recordings. */
 export const pianoFile = (mayAsk: boolean): Promise<ArrayBuffer> => setup.piano(mayAsk);
+
+/** The file of another instrument's recordings. */
+export const instrumentFile = (name: string, mayAsk: boolean): Promise<ArrayBuffer> =>
+  setup.instrument(name, mayAsk);
 
 /** The element that carries the look and does the scrolling: the app's own box, or the whole page. */
 export function appRoot(): HTMLElement {

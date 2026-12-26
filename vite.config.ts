@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { brand, builtAt, commit, facts, version } from './build/facts.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
 import { packedText } from './build/packed.ts';
+import { instruments, instrumentsOfThePage } from './build/instruments.ts';
 import { pieces } from './build/pieces.ts';
 
 // The build is fully relative (base './') so the same files work from a
@@ -62,7 +63,7 @@ function thirdPartyNotices(): Plugin {
 
 export default defineConfig({
   base: './',
-  define: facts('web'),
+  define: { ...facts('web'), __INSTRUMENTS__: JSON.stringify(instrumentsOfThePage()) },
   build: {
     target: 'es2022',
     sourcemap: false,
@@ -71,6 +72,7 @@ export default defineConfig({
   plugins: [
     packedText(),
     pieces(),
+    instruments(),
     buildInfo(),
     thirdPartyNotices(),
     VitePWA({
@@ -103,7 +105,15 @@ export default defineConfig({
         // woff2: the typefaces of the Folio looks, so that they are there without a connection.
         // mp3: the piano's recordings, for the same reason.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest,wasm,bin,woff2,txt,mp3}'],
-        globIgnores: ['pieces/**'],
+        // The instruments beside the piano are fetched when a piece needs one, and kept from then on.
+        globIgnores: ['pieces/**', 'instruments/**'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/instruments\/[^/]+\.mp3$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'reprise-instruments-v1' },
+          },
+        ],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,

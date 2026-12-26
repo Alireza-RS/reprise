@@ -82,6 +82,12 @@ file cut short on the way or the page of a network that wants a sign-in
 first. Until the piano is there the app's own plain tones play. A piece that
 is begun waits for it, three seconds at most.
 
+The other instruments never travel with the plugin. Each is fetched in the same
+way, with the same check of length and fingerprint, when a piece or the page
+"Instruments" first needs it, and is kept beside the plugin as
+`instrument-<name>.mp3`. A piece waits five seconds at most for them, and the
+piano plays whatever part has not got its instrument by then.
+
 Until the icon is clicked the plugin does nothing but show it. On the computer
 the tests run on, that adds about 0.05 seconds to Obsidian's own start, and
 the first click takes about 0.13 seconds to show the app. Obsidian will tell
@@ -318,8 +324,7 @@ that page. And it plays as somebody plays, not as a machine does:
   was found by [Friberg and Sundberg](https://doi.org/10.1121/1.426687).
 
 What it cannot do is play a piece as a pianist understands it. Loud and soft are not read
-from the page yet, nor is a tempo that changes on the way. Every part sounds as the grand,
-whatever instrument it was written for. Under "Settings", "What the notes
+from the page yet, nor is a tempo that changes on the way. Under "Settings", "What the notes
 sound like", there are plainer sounds as well, and lessons in which the tone itself is the
 subject use their own.
 
@@ -403,7 +408,8 @@ name of a song and of who sang it, and only when somebody presses "Fetch the wor
 "Chord patterns".) Sites with chord sheets are not read by the app at all: it only opens
 their own search for you. The piano asks no other site on the web page. Inside Obsidian it
 asks `raw.githubusercontent.com` once, and only where its recordings do not lie beside the
-plugin, when a note is first wanted.
+plugin, when a note is first wanted. The other instruments are fetched in the same two
+ways, each once, when a piece or the page "Instruments" first needs it.
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. Of Mutopia this is
@@ -416,6 +422,70 @@ The code is in `src/engine/files/` (the readers), `src/engine/score/` (the page,
 how it is written down, and how it is changed), `src/engine/songs/` (the list,
 what is hard about a song, and what a change does to its history) and
 `src/features/songs/` (the pages).
+
+### The other instruments
+
+A part that was written for another instrument is played by recordings of that
+instrument. There are twenty-three: violin, viola, cello and double bass, the double bass
+plucked, flute, recorder, oboe, clarinet, bassoon and saxophone, trumpet, horn, trombone
+and tuba, organ and harpsichord, guitar and harp, marimba, xylophone, vibraphone and
+glockenspiel. Their makers gave the recordings away free of any condition
+(`borrowed/instruments/`).
+
+**How one sounds.** Of each instrument a few notes in every octave were recorded. A key
+in between is the nearest recorded note, run a little faster or slower: twice as fast is
+an octave higher, so one key is the twelfth root of two. How high each recorded note
+really is was measured, so a key is in tune even where the player was not quite. A bowed
+or blown note has to last as long as the page says, which may be longer than its
+recording. Such a note has a stretch in its middle that runs round and round, and the end
+of the stretch was faded into what stands before its beginning, so that no seam is heard.
+A bow and a breath also take a moment to speak, a clarinet a tenth of a second. Players
+begin that much before the beat without knowing it, and so does the app.
+
+**Who plays a part.** A file says it in one of two ways: with the number of a sound from
+the list that all MIDI instruments share, or with a name such as "Violino II", "Bratsche"
+or "Cor en fa". The number is believed first, and names are read in English, German,
+French, Italian and Spanish (`src/engine/score/players.ts`). Where a file only says
+"strings", "brass" or "choir", the size is taken from where the part lies: a line around
+middle C is the viola's. An instrument that has not the notes of its part leaves it to the
+size that has. Whoever types a score in often gives every string the sound of the violin,
+and a violin has nothing below the G under middle C. What is sung is played by a violin, a
+viola or a cello, because nobody has given away recordings of a choir without conditions,
+and the page says so where it happens. One sung line by itself stays with the piano: it is
+a tune to learn, and there is nothing beside it that it would have to stand out from. A
+song keeps what its file said in a line of its text (`% reprise-parts`). Songs that were
+added before version 1.7.0 have no such line and stay with the piano until they are added
+again.
+
+**Where the recordings are.** Each instrument is one file of 0.07 to 0.8 MB, 9.9 MB
+together, and none of them travels with the app. The web page fetches one from beside
+itself when a piece first needs it, and the browser keeps it from then on. The plugin
+fetches it from where this code is kept, says so once, and keeps it beside itself as
+`instrument-<name>.mp3`. Where one cannot be had, the piano plays its part. "Each part on
+its own instrument" in the settings, under "Sound", gives every part back to the piano.
+
+**Playing one yourself.** The page "Instruments" puts any of them under your own keys: a
+keyboard at the cable, the keys on the screen, or the letters of a computer. A note lasts
+for as long as its key is down, as on the instrument, and a pedal that holds notes works.
+Keys that an instrument has no note for are faint (`src/features/instruments/`).
+
+**Measured.** Two notes of each instrument were played through the page and recorded
+where the sound leaves it. Nearly all were within seven hundredths of a semitone of their
+key. A violin and a cello that waver on purpose read up to 17, and a plucked string of the
+double bass, which drifts as it rings, 25. Most began within four hundredths of a second
+after the beat, the slowest, a low note of the double bass, nine. By a plain measure most
+were within 4 dB of the piano's middle C. The deepest read up to 7 dB more and the short
+bright bars up to 10 dB less, as the ear's own weighting makes them, by which they were
+matched. The first movement of Beethoven's fifth symphony, as Mutopia has it, began 0.45
+seconds after the press on the machine that tests the app, with its eight instruments
+(3.6 MB) fetched from that same machine. In its first 90 seconds 2,137 notes were handed
+to the sound card, each at least a twentieth of a second before it was due.
+
+**Not there, and not proven.** A choir and a mandolin: no recordings free of conditions
+were found. Kettledrums and plucked violins are in the same collections and are not packed
+yet, so the piano plays the one and the harp the other. Nobody has listened to all of it
+with ears yet: whether a held note of ten seconds sounds alive, and whether strings are
+the right stand-in for singers. Firefox and Safari have not decoded these files here.
 
 ## Long songs
 
@@ -899,7 +969,7 @@ back leads to the page it was begun from. The rules are in `src/app/router.ts`.
 
 ## The settings
 
-There are fifty, in groups: what a session is made of, when things come back, how
+There are fifty-two, in groups: what a session is made of, when things come back, how
 strictly time and pitch are judged, listening to records, sound, the look, the keys.
 Each says in a sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the
@@ -966,8 +1036,12 @@ SIL Open Font License 1.1. Their licence texts are in `public/licences/`.
 
 The piano is the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
 by Alexander Holm, under the Creative Commons licence Attribution 3.0, cut and evened out for the
-app. The pieces in `borrowed/mutopia` were typed in by the people of the Mutopia Project. Everything
-of this kind has a folder of its own under `borrowed/`, with its licence and what was changed.
+app. The pieces in `borrowed/mutopia` were typed in by the people of the Mutopia Project. The other
+instruments are from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and
+[VCSL](https://github.com/sgossner/VCSL) of Versilian Studios and from the
+[Spanish classical guitar](https://github.com/freepats/spanish-classical-guitar) of the FreePats
+project, all three free of any condition (CC0). Everything of this kind has a folder of its own
+under `borrowed/`, with its licence and what was changed.
 
 Every build also writes `licences/third-party.txt`, which lists each package
 whose code ends up in the app with its version and the full text of its

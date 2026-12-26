@@ -1169,6 +1169,46 @@ td {
 .keys .down {
   filter: brightness(0.8);
 }
+/* The instruments to choose from, family by family: a name and its row, which wraps under the name where there is no room beside it. */
+.family {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.8rem;
+  margin-bottom: 0.7rem;
+}
+.family-name {
+  flex: 0 0 7.2rem;
+  font-family: var(--font-label);
+  color: var(--muted);
+}
+.family .row {
+  flex: 1 1 14rem;
+  gap: 0.4rem;
+}
+/* Names, and many of them: written as words are, so that several fit beside each other on a phone. */
+.family .chip,
+.keys-top .chip {
+  padding: 0.3rem 0.65rem;
+  font-size: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.keys-top {
+  margin-bottom: 0.8rem;
+}
+/* A key that sounds now, whoever plays it. */
+.keys .sounds {
+  background: color-mix(in srgb, var(--accent) 60%, var(--key-white));
+}
+.keys .black.sounds {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+/* A key beyond what the chosen instrument can play. */
+.keys .beyond {
+  opacity: 0.38;
+}
 .keys .mark {
   background: color-mix(in srgb, var(--good) 55%, var(--key-white));
 }

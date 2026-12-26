@@ -6,6 +6,7 @@ import { normalizePath, Notice, Platform, requestUrl } from 'obsidian';
 import captureCode from '../../public/worklets/capture.js?raw';
 import { APP_NAME } from '../app/brand';
 import { asRequest, configureHost, followKeys, type RecordPlace } from '../app/host';
+import { CALLED, type Instrument } from '../engine/score/players';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
 import boardCss from '../styles/board.css?inline';
@@ -43,8 +44,9 @@ interface TabHistory {
   back?: () => void;
 }
 
-/** What the build knows of the piano's file (build/piano.ts). */
+/** What the build knows of the piano's file (build/piano.ts), and of the other instruments' (build/instruments.ts). */
 declare const __PIANO__: PianoFacts;
+declare const __INSTRUMENTS__: Record<string, PianoFacts>;
 
 const FONTS_ID = 'reprise-typefaces';
 
@@ -154,6 +156,45 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   let opens = opensIn;
   const place = placeIn(plugin, folder);
   captureUrl ||= URL.createObjectURL(new Blob([captureCode], { type: 'text/javascript' }));
+  const beside = plugin.manifest.dir ?? `${app.vault.configDir}/plugins/${plugin.manifest.id}`;
+  /** Each instrument's file is looked for beside the plugin and fetched there once, as the piano's is. */
+  const instruments = new Map<string, (mayAsk: boolean) => Promise<ArrayBuffer>>();
+  /** A quartet fetches three at once: they are told in one notice, not in three. */
+  const told = { fetched: [] as string[], missing: [] as string[], soon: 0 };
+  const tell = (what: 'fetched' | 'missing', name: string) => {
+    told[what].push(`the ${CALLED[name as Instrument] ?? name}`);
+    window.clearTimeout(told.soon);
+    told.soon = window.setTimeout(() => {
+      for (const kind of ['fetched', 'missing'] as const) {
+        const names = told[kind].splice(0);
+        if (names.length === 0) continue;
+        const list =
+          names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+        new Notice(
+          kind === 'fetched'
+            ? `${APP_NAME} has fetched the recordings of ${list} and keeps them beside the plugin.`
+            : `${APP_NAME} could not fetch the recordings of ${list}. The piano plays instead until there is a connection.`,
+          8000,
+        );
+      }
+    }, 1200);
+  };
+  const instrument = (name: string, mayAsk: boolean): Promise<ArrayBuffer> => {
+    const facts = __INSTRUMENTS__[name];
+    if (!facts) return Promise.reject(new Error(`There are no recordings of the ${name}`));
+    let from = instruments.get(name);
+    if (!from) {
+      from = pianoFrom({
+        files: app.vault.adapter,
+        path: normalizePath(`${beside}/instrument-${name}.mp3`),
+        facts,
+        ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
+        say: (what) => tell(what, name),
+      });
+      instruments.set(name, from);
+    }
+    return from(mayAsk);
+  };
   configureHost({
     // Every vault on this device shares one storage area, so the database carries the vault's own id.
     database: `reprise-practice-v1-${(app as unknown as { appId?: string }).appId ?? app.vault.getName()}`,
@@ -172,11 +213,10 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       const answer = await requestUrl({ url, throw: false, ...asRequest(sent) });
       return { status: answer.status, data: answer.arrayBuffer };
     },
+    instrument,
     piano: pianoFrom({
       files: app.vault.adapter,
-      path: normalizePath(
-        `${plugin.manifest.dir ?? `${app.vault.configDir}/plugins/${plugin.manifest.id}`}/piano.mp3`,
-      ),
+      path: normalizePath(`${beside}/piano.mp3`),
       facts: __PIANO__,
       ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
       say: (what) =>

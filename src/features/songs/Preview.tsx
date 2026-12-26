@@ -3,6 +3,7 @@
 
 import { useMemo, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
+import { prefs } from '../../app/state';
 import { namesOf, partnersOf, type FileSong } from '../../engine/files/filesong';
 import { namesIn } from '../../engine/music/notes';
 import { writeSheet } from '../../engine/score/abc';
@@ -21,7 +22,7 @@ import { Notation } from '../../ui/Notation';
 import { Sheet as Overlay } from '../../ui/Sheet';
 import { Terms } from '../../ui/Terms';
 import { keyName } from './Head';
-import { usePlayer } from './player';
+import { heardIn, playersOfSheet, sungIn, usePlayer } from './player';
 import { PlayerBar } from './PlayerBar';
 
 /** Something found or opened that can be added. */
@@ -61,6 +62,8 @@ const FEW = 5;
 function Parts(props: {
   song: FileSong;
   pick: Picked;
+  /** For each voice: who plays it, in words, where it is not the piano. */
+  cast: readonly string[];
   playing: string | null;
   onTune: (voice: number) => void;
   onOther: (voice: number, comes: boolean) => void;
@@ -105,7 +108,11 @@ function Parts(props: {
                   data-testid={`tune-${v}`}
                 />
                 <span>
-                  <strong>{names[v]}</strong> <span class="small muted">{about[v]}</span>
+                  <strong>{names[v]}</strong>{' '}
+                  <span class="small muted">
+                    {about[v]}
+                    {props.cast[v] && <span data-testid={`cast-${v}`}>, {props.cast[v]}</span>}
+                  </span>
                 </span>
               </label>
               {isTune ? (
@@ -230,6 +237,14 @@ export function Preview(props: {
   const [problem, setProblem] = useState('');
   const player = usePlayer();
   const { playing, play, stop } = player;
+  // Who plays each part, where the learner has not asked for the piano throughout.
+  const { ownSounds } = prefs.value;
+  const players = useMemo(
+    () => (ownSounds ? playersOfSheet(song.sheet) : song.sheet.voices.map(() => null)),
+    [song, ownSounds],
+  );
+  const sung = useMemo(() => sungIn(song.sheet), [song]);
+  const standsIn = players.some((one, v) => one && sung[v]);
 
   const page = useMemo(() => pageOf(song, pick), [song, pick]);
   const nameOf = namesIn(signatureOf(song.sheet.key));
@@ -319,6 +334,13 @@ export function Preview(props: {
             </button>
           )}
         </div>
+        {players.some(Boolean) && (
+          <p class="small muted" data-testid="offer-players">
+            Played by {heardIn(players)}.
+            {standsIn &&
+              ' What is sung is bowed: nobody has given away recordings of singers without conditions.'}
+          </p>
+        )}
         {[...song.remarks, ...(lost ? [LOST(lost)] : [])].map((remark) => (
           <p class="note-box" data-testid="offer-remark">
             {remark}
@@ -328,6 +350,9 @@ export function Preview(props: {
           <Parts
             song={song}
             pick={pick}
+            cast={players.map((one, v) =>
+              one ? `${sung[v] ? 'sung, played here by' : 'played by'} ${heardIn([one])}` : '',
+            )}
             playing={playing}
             onTune={(tune) => {
               stop();
@@ -344,7 +369,9 @@ export function Preview(props: {
             onPlay={(voice) =>
               playing === `part-${voice}`
                 ? stop()
-                : play(`part-${voice}`, onlyVoices(song.sheet, [voice]))
+                : play(`part-${voice}`, onlyVoices(song.sheet, [voice]), undefined, [
+                    players[voice] ?? null,
+                  ])
             }
           />
         )}

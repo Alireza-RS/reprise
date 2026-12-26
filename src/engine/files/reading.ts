@@ -72,6 +72,8 @@ export interface Reading {
 
 export interface PartReading {
   name: string;
+  /** The sound it is given, as a number in General MIDI's list counted from 0. */
+  program?: number;
   /** By staff and voice, such as "2/1". Staves are counted from 1. */
   voices: Map<string, Reading>;
   /** The notes on which a curve from the note before ends. */
@@ -318,7 +320,12 @@ export function putTogether(
     parts.push({ name: part.name, voices: own.map((_, i) => voices.length + i) });
     for (const reading of own) {
       const clefs = part.clefs.get(reading.staff) ?? new Map<number, SheetClef>();
-      voices.push({ staff: staves + reading.staff - 1, clef: clefAt(clefs, 0), name: part.name });
+      voices.push({
+        staff: staves + reading.staff - 1,
+        clef: clefAt(clefs, 0),
+        name: part.name,
+        ...(part.program === undefined ? {} : { program: part.program }),
+      });
       sources.push({ reading, clefs });
     }
     staves += Math.max(1, ...own.map((v) => v.staff));

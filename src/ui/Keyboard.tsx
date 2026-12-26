@@ -1,11 +1,11 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { listenToKeys, momentOf } from '../app/host';
 import type { Prefs } from '../app/prefs';
 import { prefs } from '../app/state';
 import { playNote } from '../audio/engine';
 import { isNatural, noteName } from '../engine/music/notes';
 import { pitchClass } from '../engine/music/pitch';
-import { notes } from '../input/hub';
+import { lifts, notes } from '../input/hub';
 import { rem } from './rem';
 
 export interface KeyboardProps {
@@ -27,6 +27,10 @@ export interface KeyboardProps {
   sound?: boolean;
   /** Only to show what the keys look like: they sound, but nothing is told that they were played. */
   forShow?: boolean;
+  /** Keys that sound at this moment, whoever plays them. */
+  sounding?: readonly number[];
+  /** Says which keys lie beyond what can be played here: they are shown faint. */
+  beyond?: (midi: number) => boolean;
 }
 
 const WHITE_ROW = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'"];
@@ -60,6 +64,11 @@ export function Keyboard(props: KeyboardProps) {
     if (sound) playNote(midi, { dur: 0.5 });
     if (!props.forShow) notes.emit({ midi, t, source, velocity: 80 });
   };
+  // The keys a finger or the mouse holds down: only these are let go by it.
+  const fingers = useRef(new Set<number>());
+  const lift = (midi: number, source: 'screen' | 'keys', t: number) => {
+    if (!props.forShow) lifts.emit({ midi, t, source });
+  };
   const named = (midi: number) =>
     props.labels || props.names === 'all' || (props.names === 'c' && pitchClass(midi) === 0);
   const [down, setDown] = useState<number | null>(null);
@@ -68,7 +77,9 @@ export function Keyboard(props: KeyboardProps) {
 
   useLayoutEffect(() => {
     if (props.computerKeys === false) return;
-    return listenToKeys((event) => {
+    // What still waits for a key of the computer to come up again.
+    const waiting = new Set<() => void>();
+    const stop = listenToKeys((event) => {
       if (event.repeat) return;
       const midi = keyMap.get(event.key.toLowerCase());
       if (midi === undefined) return;
@@ -76,7 +87,24 @@ export function Keyboard(props: KeyboardProps) {
       setDown(midi);
       window.setTimeout(() => setDown((d) => (d === midi ? null : d)), 150);
       press(midi, 'keys', momentOf(event));
+      // The same key of the computer, whatever it would type by then (Shift may have come or gone).
+      const view = event.view ?? window;
+      const up = (after: KeyboardEvent) => {
+        if (after.code !== event.code) return;
+        forget();
+        lift(midi, 'keys', momentOf(after));
+      };
+      const forget = () => {
+        view.removeEventListener('keyup', up);
+        waiting.delete(forget);
+      };
+      view.addEventListener('keyup', up);
+      waiting.add(forget);
     });
+    return () => {
+      stop();
+      for (const forget of [...waiting]) forget();
+    };
   }, [low, high, props.computerKeys, sound]);
 
   const whites: number[] = [];
@@ -88,15 +116,21 @@ export function Keyboard(props: KeyboardProps) {
       blacks.push({ midi: m + 1, left: (i + 1) * width - width * 0.3 });
   });
   const classes = (midi: number, base: string) =>
-    `${base}${down === midi ? ' down' : ''}${props.marked?.includes(midi) ? ' mark' : ''}${props.missed === midi ? ' miss' : ''}`;
+    `${base}${down === midi ? ' down' : ''}${props.marked?.includes(midi) ? ' mark' : ''}${props.missed === midi ? ' miss' : ''}${props.sounding?.includes(midi) ? ' sounds' : ''}${props.beyond?.(midi) ? ' beyond' : ''}`;
+  const letGo = (midi: number, event: PointerEvent) => {
+    setDown((d) => (d === midi ? null : d));
+    if (fingers.current.delete(midi)) lift(midi, 'screen', momentOf(event));
+  };
   const handlers = (midi: number) => ({
     onPointerDown: (event: PointerEvent) => {
       event.preventDefault();
       setDown(midi);
+      fingers.current.add(midi);
       press(midi, 'screen', momentOf(event));
     },
-    onPointerUp: () => setDown(null),
-    onPointerLeave: () => setDown((d) => (d === midi ? null : d)),
+    onPointerUp: (event: PointerEvent) => letGo(midi, event),
+    onPointerLeave: (event: PointerEvent) => letGo(midi, event),
+    onPointerCancel: (event: PointerEvent) => letGo(midi, event),
   });
 
   return (

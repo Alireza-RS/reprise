@@ -332,6 +332,11 @@ export function SongsCard() {
         {mine > 0 ? `${mine} of your own, ` : ''}
         {songs.value.length - mine} that come with {APP_NAME}.
       </p>
+      <p class="card-asides">
+        <a class="card-aside" href={href('instruments')} data-testid="to-instruments">
+          Instruments
+        </a>
+      </p>
     </Card>
   );
 }

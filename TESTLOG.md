@@ -3183,3 +3183,41 @@ the song page the button said "Play it" until the first note sounded, so a secon
 moment began the piece anew instead of stopping it, and the test pressed in that moment on
 GitHub's machine. The button now turns to "Stop" at the press. The seven tests on it pass here,
 and the four inside Obsidian.
+
+## Each part on its own instrument, and every instrument under your own keys (26 December 2026)
+
+Twenty-three instruments, each a few recorded notes in one small file (`borrowed/instruments/`,
+made by `scripts/instruments.py` from three collections that were given away free of any
+condition). A part of a piece is played by the instrument its file names
+(`src/engine/score/players.ts`), and "Each part on its own instrument" in the settings gives every
+part back to the piano. The page "Instruments" puts any of them under a keyboard at the cable, the
+keys on the screen or the letters of a computer, and a note lasts while its key is down
+(`src/features/instruments/`). No instrument travels with the app: a file is fetched when it is
+first needed, and where it cannot be had the piano plays.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,160 passed in 100 files |
+| Browser tests: the new page (cable, pedal, screen keys, a cut connection), the setting, the lists that go through every page | passed, after two mends (below) |
+| Inside Obsidian 1.15.1 | 5 passed: a trio fetches its three instruments once and checks each fingerprint, the page plays from the kept file, the piano as before |
+| Two notes of each instrument, recorded where the sound leaves the page | pitch, start and loudness as the README says under "Measured" |
+| A whole movement (Beethoven's fifth, the first, as Mutopia has it), its first 90 seconds | first sound 0.45 s after the press, 2,137 notes, none handed over late, memory from 59 to about 101 MB |
+| Pictures of the new page, the offer and the song page, wide and on a narrow phone with large letters | looked at, nothing cut |
+
+Found by going through real pieces part by part, and mended: parts called "Five" or "Ten, right
+hand" now carry the name of their sound, a staff of a viola is no "hand", and a bass line that was
+typed in with the violin's sound is played by the cello, because a violin has no such notes.
+
+Found by the lists that go through every page, and mended: on a phone the name of the page before
+("Instruments") was broken in two on the way-back button, and now ends in three dots where it has
+no room. The computer's letters stood on the keys of the new page whether wanted or not, and now
+follow the setting for them like every other keyboard in the app.
+
+One setting was added, and a record without it reads as switched on. The shape of the practice
+record is unchanged. A song keeps what its file said about its parts in a line of its own text, so
+songs that were added before this version stay with the piano until they are added again.
+
+Not proven here: how it sounds to ears (a held note of ten seconds, strings in place of singers),
+Firefox and Safari decoding these files, Obsidian on a phone, a real keyboard at a cable with the
+new page, a slow connection, and the last five minutes of that movement.

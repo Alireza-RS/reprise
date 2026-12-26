@@ -19,7 +19,13 @@ import { excerpt, wholeTune } from '../engine/score/excerpt';
 import { currentSong } from '../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { sectionsOf, stepsOf } from '../engine/songs/glance';
-import { playSong, type Playing } from '../features/songs/player';
+import {
+  heardIn,
+  instrumentsOf,
+  playersOfSong,
+  playSong,
+  type Playing,
+} from '../features/songs/player';
 import { Notation } from '../ui/Notation';
 import { Gauge } from './board/parts';
 import { PageTop } from '../ui/PageTop';
@@ -135,6 +141,13 @@ export function SongScreen(props: { songId: string }) {
         .filter(({ bar }) => bar < fromBar || bar > toBar)
         .flatMap(({ startChar }) => cut.charAt(startChar) ?? []);
   const chosen = prefs.value.songId === song.id;
+  // Who is heard when it plays, where it is not the piano alone.
+  const { ownSounds } = prefs.value;
+  const players = useMemo(
+    () => (ownSounds ? playersOfSong(song.score, song.instrument === 'guitar') : []),
+    [song, ownSounds],
+  );
+  const cast = instrumentsOf(players);
   const isSessionSong = currentSong(model, catalog.value, prefs.value.songId) === song.id;
   const { parts, notes, time, fresh } = songProgress(model, catalog.value, song.id, now())!;
   const begun = path.steps.findLastIndex((step) =>
@@ -281,6 +294,11 @@ export function SongScreen(props: { songId: string }) {
             </a>
           )}
         </div>
+        {cast.length > 0 && (
+          <p class="small muted played-by" data-testid="song-players">
+            Played by {heardIn(players)}.
+          </p>
+        )}
       </div>
 
       <Quest

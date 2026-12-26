@@ -75,6 +75,9 @@ export function fetchPiano(mayAsk = true): Promise<void> {
   return coming;
 }
 
+/** Whether the piano is there to be played. */
+export const hasPiano = (): boolean => piano !== null;
+
 /** Gives back the room that it takes, 25 MB. It is fetched again when a note is to sound. */
 export function dropPiano(): void {
   piano = null;
@@ -139,15 +142,23 @@ const LEVEL = 2.5;
 /** Below this a stroke is not only quieter but also darker, as felt is soft where it is not driven hard. */
 const FULL_TONE = 0.24;
 
-/** Strikes the key that is nearest to a vibration, exactly in tune. Says until when it rings, or nothing if there is no piano yet. */
-export function strikePiano(ctx: BaseAudioContext, hz: number, how: Struck): number | null {
+/**
+ * Strikes the key that is nearest to a vibration, exactly in tune. Gives back
+ * the way to let its damper fall at a moment, which says until when the
+ * string is heard, or nothing if there is no piano yet.
+ */
+function ring(
+  ctx: BaseAudioContext,
+  hz: number,
+  how: Omit<Struck, 'dur'>,
+): ((at: number) => number) | null {
   if (!piano) {
     // (Not with every note of a piece that is played where there is no connection.)
     if (performance.now() - failedAt > ASKS_AGAIN_AFTER_MS)
       void fetchPiano().catch(() => undefined);
     return null;
   }
-  const { when, dur, gain, target } = how;
+  const { when, gain, target } = how;
   const { track, late } = piano;
   const key = keyAt(hz);
   const place = Math.round((key - LOWEST) / STEP);
@@ -158,11 +169,6 @@ export function strikePiano(ctx: BaseAudioContext, hz: number, how: Struck): num
   source.playbackRate.value = speed;
   const level = ctx.createGain();
   level.gain.setValueAtTime(LEVEL * gain, when);
-  // The damper falls back on the string. The highest strings have none.
-  const fall = key > 88 ? 0.3 : key < 45 ? 0.11 : 0.075;
-  const end = when + dur;
-  level.gain.setTargetAtTime(0, end, fall);
-  const until = Math.min(end + 7 * fall, when + note.long / speed);
   if (gain < FULL_TONE) {
     const felt = ctx.createBiquadFilter();
     felt.type = 'lowpass';
@@ -172,6 +178,32 @@ export function strikePiano(ctx: BaseAudioContext, hz: number, how: Struck): num
   } else source.connect(level);
   level.connect(target);
   source.start(when, note.at + late, note.long);
-  source.stop(until);
-  return until;
+  // The damper falls back on the string. The highest strings have none.
+  const fall = key > 88 ? 0.3 : key < 45 ? 0.11 : 0.075;
+  return (at) => {
+    level.gain.setTargetAtTime(0, at, fall);
+    const until = Math.min(at + 7 * fall, when + note.long / speed);
+    source.stop(until);
+    return until;
+  };
+}
+
+/** Plays a note of known length. Says until when it rings, or nothing if there is no piano yet. */
+export function strikePiano(ctx: BaseAudioContext, hz: number, how: Struck): number | null {
+  const damp = ring(ctx, hz, how);
+  return damp ? damp(how.when + how.dur) : null;
+}
+
+/**
+ * Strikes a key that somebody holds down, now: the string rings until the key
+ * is let go, or until it has died away by itself. Gives back the way to let
+ * it go, or nothing if there is no piano yet.
+ */
+export function holdPiano(
+  ctx: BaseAudioContext,
+  hz: number,
+  how: Omit<Struck, 'when' | 'dur'>,
+): (() => number) | null {
+  const damp = ring(ctx, hz, { ...how, when: ctx.currentTime });
+  return damp ? () => damp(ctx.currentTime) : null;
 }

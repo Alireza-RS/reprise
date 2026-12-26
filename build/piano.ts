@@ -29,7 +29,7 @@ export function fingerprintOf(file: Uint8Array): Pick<PianoFacts, 'bytes' | 'sha
 }
 
 /** The commit the plugin is built from, where there is one to name. A copy without its history has none. */
-function builtFrom(): string {
+export function builtFrom(): string {
   if (commit) return commit;
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], {
@@ -46,11 +46,11 @@ function builtFrom(): string {
  * which stays as it is whatever is changed later, and then at the newest
  * state. Nowhere, if the code is kept somewhere that hands out no single files.
  */
-export function addressesOf(sourceUrl: string, builtAt: string): string[] {
+export function addressesOf(sourceUrl: string, builtAt: string, file = PIANO_FILE): string[] {
   const kept = sourceUrl.replace(/^https:\/\/github\.com\//, 'https://raw.githubusercontent.com/');
   if (kept === sourceUrl) return [];
   const states = [/^[0-9a-f]{40}$/.test(builtAt) ? builtAt : '', 'main'].filter(Boolean);
-  return states.map((state) => `${kept}/${state}/${PIANO_FILE}`);
+  return states.map((state) => `${kept}/${state}/${file}`);
 }
 
 export function pianoFacts(): PianoFacts {

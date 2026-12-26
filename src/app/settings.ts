@@ -498,6 +498,12 @@ export const GROUPS: readonly Group[] = [
         },
       },
       {
+        key: 'ownSounds',
+        name: 'Each part on its own instrument',
+        text: 'A piece for several instruments is played by recordings of them: a violin, a flute, a plucked bass. An instrument is fetched when a piece first needs it. What is sung is bowed, because nobody has given away recordings of a choir. Switched off, the piano plays every part.',
+        control: { kind: 'switch' },
+      },
+      {
         key: 'chime',
         name: 'A sound after each answer',
         text: 'Two soft high notes for right, one low note for wrong. Both are shown as well.',

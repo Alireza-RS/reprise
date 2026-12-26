@@ -148,7 +148,7 @@ describe('a page that is played', () => {
 
   it('is nothing where nothing is left to play', () => {
     const page = abc('M:4/4\nL:1/4\nK:C', 'c4 | z4 | z4 |]');
-    expect(asPlayed(page, 1)).toEqual({ events: [], marks: [] });
+    expect(asPlayed(page, 1)).toEqual({ events: [], marks: [], players: [null] });
   });
 });
 

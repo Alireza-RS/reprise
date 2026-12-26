@@ -101,6 +101,8 @@ export function readMuseScore(root: Xml): FileSong {
     const name =
       textAt(el, 'trackName') || wordsIn(child(instrument, 'longName')) || `Part ${i + 1}`;
     const part = newPart(name.replace(/\s+/g, ' ').trim());
+    const sound = Number(child(child(instrument, 'Channel'), 'program')?.attrs.value);
+    if (Number.isInteger(sound) && sound >= 0 && sound < 128) part.program = sound;
     parts.push(part);
     const shift = {
       steps: numberAt(instrument, 'transposeDiatonic') ?? 0,

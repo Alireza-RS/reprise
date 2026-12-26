@@ -270,6 +270,42 @@ function graceText(grace: readonly SpelledNote[], signs: readonly string[]): str
 /** Whether each line has to say whose it is: with several voices, and where a voice changes its clef on the way. */
 const isNamed = (sheet: Sheet) => sheet.voices.length > 1 || sheet.bars.some((bar) => bar.clefs);
 
+/**
+ * Who plays each voice, as a line that every reader of this notation passes
+ * over. A name in a voice's own line would be drawn at the left of the staff
+ * and take its room on a narrow screen, and its sound has no place there.
+ */
+const PARTS = /^% reprise-parts (\[.*\])[ \t]*$/m;
+
+/** What a text says of its voices, in their order: nothing for a text that does not say. */
+export function partsIn(abc: string): { name: string; program?: number }[] {
+  const found = PARTS.exec(abc);
+  if (!found) return [];
+  try {
+    const list: unknown = JSON.parse(found[1]!);
+    if (!Array.isArray(list)) return [];
+    return list.map((one: unknown) => {
+      const [name, program] = Array.isArray(one) ? (one as unknown[]) : [];
+      const isSound = typeof program === 'number' && Number.isInteger(program);
+      return {
+        name: typeof name === 'string' ? name : '',
+        ...(isSound && program >= 0 && program < 128 ? { program } : {}),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+const partsLine = (voices: readonly SheetVoice[]): string[] =>
+  voices.some(({ name, program }) => name || program !== undefined)
+    ? [
+        `% reprise-parts ${JSON.stringify(
+          voices.map(({ name, program }) => (program === undefined ? [name] : [name, program])),
+        )}`,
+      ]
+    : [];
+
 /** The lines above the notes: title, time signature, key, and one line for each voice. */
 function header(sheet: Sheet, isBare: boolean): string {
   const many = isNamed(sheet);
@@ -284,6 +320,7 @@ function header(sheet: Sheet, isBare: boolean): string {
     'X:1',
     ...(isBare ? [] : [`T:${plain(sheet.title) || 'Untitled'}`]),
     ...(plain(sheet.composer) && !isBare ? [`C:${plain(sheet.composer)}`] : []),
+    ...(isBare ? [] : partsLine(sheet.voices)),
     `M:${sheet.meter.num}/${sheet.meter.den}`,
     'L:1/8',
     ...(sheet.tempo ? [`Q:${beats}/${den}=${Math.round(sheet.tempo)}`] : []),
@@ -770,6 +807,13 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
     });
   }
   const read = [...voices.values()];
+  // What the text itself says of its voices counts where it names them all.
+  const said = partsIn(abc);
+  const sounds = said.length === read.length ? said.map(({ program }) => program) : [];
+  if (said.length === read.length)
+    read.forEach((voice, v) => {
+      voice.name ||= said[v]!.name;
+    });
   for (const voice of read) {
     if (voice.now.events.length > 0) endBar(voice);
     // Whatever stands after the last bar, it is the end.
@@ -808,10 +852,11 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
     meter: firstMeter,
     key: firstKey,
     ...(tempo > 0 ? { tempo } : {}),
-    voices: read.map(({ staff, clef, name, brace }) => ({
+    voices: read.map(({ staff, clef, name, brace }, v) => ({
       staff,
       clef,
       name,
+      ...(sounds[v] === undefined ? {} : { program: sounds[v] }),
       ...(brace === undefined ? {} : { brace }),
     })),
     bars,

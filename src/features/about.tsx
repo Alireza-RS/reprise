@@ -287,7 +287,7 @@ function AboutScreen() {
             question, and “Look for new free pieces” in <a href={href('settings/app')}>Settings</a>{' '}
             switches it off.
             {HOST === 'obsidian' &&
-              ' Where the recordings of its piano do not lie beside the plugin, it fetches those from the same place, once, when a note is first wanted.'}
+              ' Where the recordings of its piano do not lie beside the plugin, it fetches those from the same place, once, when a note is first wanted. And it fetches the recordings of another instrument from there, once, when a piece or the page “Instruments” first needs that instrument.'}
           </li>
         </ul>
       </section>
@@ -359,6 +359,12 @@ function AboutScreen() {
         <p>
           The piano is the Salamander Grand Piano, a Yamaha C5 recorded by Alexander Holm and shared
           under the Creative Commons Attribution licence. It was cut and evened out for this app.
+        </p>
+        <p>
+          The other instruments, from the violin to the tuba, were recorded for the Chamber
+          Orchestra 2 and the Community Sample Library of Versilian Studios, and the guitar for the
+          FreePats project. Their makers gave them away free of any condition. Nobody has done that
+          for a choir, so what is sung is played by bowed strings.
         </p>
         <p>
           Many of the free pieces come with the app. People of the Mutopia Project have typed them

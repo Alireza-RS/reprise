@@ -1,0 +1,24 @@
+The files <name>.mp3 in this folder hold recordings of real instruments, made
+and given away by the people named here. They were cut, joined, brought to
+one channel and to fewer samples a second, made equally loud from key to key,
+and packed as MP3 by scripts/instruments.py. In each held note a stretch was
+made to run round, by fading its end into what lies before its beginning.
+
+All of them are under CC0 1.0, which puts them into the public domain
+(https://creativecommons.org/publicdomain/zero/1.0/):
+
+- Versilian Studios Chamber Orchestra 2, Community Edition, by Versilian
+  Studios LLC (Sam Gossner) and the players it names:
+  https://github.com/sgossner/VSCO-2-CE
+  From it: violin, viola, cello, bass, pluckedbass (the same double bass,
+  plucked), flute, oboe, clarinet, bassoon, trumpet, horn, trombone, tuba,
+  marimba, xylophone, glockenspiel.
+- Versilian Community Sample Library, by Versilian Studios LLC and those who
+  gave their recordings to it: https://github.com/sgossner/VCSL
+  From it: saxophone (a tenor), recorder (an alto), organ, harp, harpsichord,
+  vibraphone.
+- Spanish classical guitar, recorded by roberto@zenvoid.org for the FreePats
+  project: https://github.com/freepats/spanish-classical-guitar
+  From it: guitar.
+
+CC0 asks for no credit. They are named because they are owed thanks.

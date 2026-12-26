@@ -5,8 +5,10 @@
 
 import { hzToMidi, midiToHz } from '../engine/music/pitch';
 import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
+import type { Instrument } from '../engine/score/players';
 import { vowelLevels } from '../engine/voice/vowels';
-import { strikePiano } from './piano';
+import { holdInstrument, soundInstrument } from './instruments';
+import { holdPiano, strikePiano } from './piano';
 
 let context: AudioContext | null = null;
 /** Everything the app sounds passes through here: it is turned down for a moment when a tune is stopped. */
@@ -186,6 +188,11 @@ function outputDelay(ctx: AudioContext): number {
   return ctx.outputLatency || ctx.baseLatency || 0;
 }
 
+/** That delay, for a page that tells it. Nothing before the first sound: until then there is no sound card to ask. */
+export function heardAfter(): number {
+  return context ? outputDelay(context) : 0;
+}
+
 /** Seconds on the audio clock for a moment given on the page's clock (performance.now, in ms). */
 export function audioTimeOf(perfMs: number): number {
   const ctx = audio();
@@ -223,6 +230,8 @@ export interface PlayOptions {
   glideTo?: number;
   /** Where the sound goes. Default: straight to the speakers. */
   target?: AudioNode;
+  /** The recorded instrument that plays it (see instruments.ts). Until its recordings are there, the voice above does. */
+  as?: Instrument;
 }
 
 /** Plays one tone at a frequency. Returns the time it ends. */
@@ -232,6 +241,14 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   const dur = options.dur ?? 0.6;
   const peak = options.gain ?? 0.28;
   const voice = options.voice ?? chosen.voice;
+  if (options.as && !options.glideTo) {
+    const target = options.target ?? output();
+    const until = soundInstrument(ctx, options.as, hz, { when, dur, gain: peak, target });
+    if (until !== null) {
+      noteOwnSound(hz, when, until, options.target);
+      return when + dur;
+    }
+  }
   if (voice === 'keys' && !options.glideTo) {
     const target = options.target ?? output();
     const until = strikePiano(ctx, hz, { when, dur, gain: peak, target });
@@ -293,6 +310,33 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   }
   noteOwnSound(hz, when, when + dur + tail, options.target);
   return when + dur;
+}
+
+/**
+ * Begins a note on the recorded piano or another recorded instrument, for as
+ * long as somebody holds a key down. Gives back the way to let it go, or
+ * nothing where its recordings are not there (yet), or do not reach so far.
+ */
+export function holdHz(
+  hz: number,
+  as: Instrument | 'piano',
+  options: { gain?: number; target?: AudioNode } = {},
+): (() => void) | null {
+  const ctx = audio();
+  const how = { gain: options.gain ?? 0.28, target: options.target ?? output() };
+  const letGo = as === 'piano' ? holdPiano(ctx, hz, how) : holdInstrument(ctx, as, hz, how);
+  if (!letGo) return null;
+  // Nobody knows yet when it ends: it is the app's own until it is let go.
+  const sound = {
+    pc: ((Math.round(hzToMidi(hz)) % 12) + 12) % 12,
+    from: ctx.currentTime,
+    until: Infinity,
+    into: options.target,
+  };
+  ownSounds.push(sound);
+  return () => {
+    if (sound.until === Infinity) sound.until = letGo();
+  };
 }
 
 /**

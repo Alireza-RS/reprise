@@ -107,9 +107,14 @@
     0 1px 2px var(--shade);
 }
 
+/*
+ * The name of the page before this one. A name of two words takes two lines; one long word is
+ * never broken in the middle: where it has not the room, it ends in three dots.
+ */
 .back-to {
   min-width: 0;
   overflow: hidden;
+  overflow-wrap: normal;
   text-overflow: ellipsis;
 }
 

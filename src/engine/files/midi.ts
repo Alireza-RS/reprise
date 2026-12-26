@@ -6,6 +6,7 @@
 import { noteWeights, rankKeys } from '../listen/keyfind';
 import type { SpelledNote } from '../music/notes';
 import type { Mode } from '../music/scales';
+import { soundNamed } from '../score/players';
 import { HAIR, TICKS_PER_QUARTER, beatTicksFor } from '../score/score';
 import {
   eventTicks,
@@ -89,6 +90,8 @@ interface Bar {
 interface Player {
   name: string;
   family: number;
+  /** The sound that the file sets for it, where it sets one. */
+  program?: number;
   notes: Note[];
   words: { at: number; text: string }[];
   /** The left hand belongs to the right one, which stands just before it. */
@@ -202,12 +205,17 @@ function pageOf(
   const parts: Part[] = [];
   const named = namesOf(lines.flat(), bars, keys);
   let staves = 0;
-  players.forEach(({ name, words, hand }, i) => {
+  players.forEach(({ name, words, hand, program }, i) => {
     const own = lines[i]!;
     if (hand !== 'left') parts.push({ name, voices: [] });
     parts.at(-1)!.voices.push(...own.map((_, l) => voices.length + l));
     own.forEach((line, l) => {
-      voices.push({ staff: staves + line.staff, clef: line.clef, name });
+      voices.push({
+        staff: staves + line.staff,
+        clef: line.clef,
+        name,
+        ...(program === undefined ? {} : { program }),
+      });
       pages.push(onPaper(line, bars, keys, named, l === 0 ? words : []));
     });
     staves += Math.max(...own.map((l) => l.staff)) + 1;
@@ -234,7 +242,7 @@ function pageOf(
 
 /** Names that programs give to tracks by themselves, and names that say nothing. */
 const NO_NAME =
-  /^(track|staff|midi|channel|untitled|uniquecontext|\\new|\d+$|.$|(one|two|three|four)$)/i;
+  /^(track|staff|midi|channel|untitled|uniquecontext|\\new|\d+$|.$|(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$)/i;
 /** What people call the two staves of a keyboard. */
 const UPPER = /right|upper|\bup\b|\brh\b|\btop\b|treble|derecha|droite|rechts|staffu$/i;
 const LOWER = /left|lower|\bdown\b|\blh\b|bottom|\bbass\b|izquierda|gauche|links|staffl$/i;
@@ -250,6 +258,7 @@ function playersOf(file: MidiFile, scale: number): { players: Player[]; drums: b
   const alone: { at: number; text: string }[][] = [];
   /** What the file itself calls the track of each player. */
   const labels: string[] = [];
+  const title = titleIn(file);
   for (const track of file.tracks) {
     const programOf = (c: number) => track.programs.get(c) ?? programs.get(c) ?? 0;
     const channels = [...new Set(track.notes.map((n) => n.channel))];
@@ -259,13 +268,18 @@ function playersOf(file: MidiFile, scale: number): { players: Player[]; drums: b
     if (own.length !== 1 && words.length) alone.push(words);
     for (const channel of own) {
       const family = programOf(channel) >> 3;
+      const given = track.programs.get(channel) ?? programs.get(channel);
       // LilyPond names the staff and, behind a colon, the voice.
       const [staff = '', voice = ''] = track.name.replace(/\s+/g, ' ').split(/:(?=\w*$)/);
       const name = staff.trim() || voice;
       labels.push(name);
+      // The one track of a file is called after the piece, and that is no name for who plays it.
+      const isOwn =
+        own.length === 1 && name && !NO_NAME.test(name) && !(track === file.tracks[0] && title);
       players.push({
-        name: own.length === 1 && name && !NO_NAME.test(name) ? name : FAMILIES[family]!,
+        name: isOwn ? name : calledBy(given, family),
         family,
+        ...(given === undefined ? {} : { program: given }),
         notes: track.notes
           .filter((n) => n.channel === channel)
           .map(({ midi, start, end, isTune }) => ({
@@ -310,9 +324,16 @@ function joinHands(players: readonly Player[], labels: readonly string[]): void 
     if (!isSaid && !(isLikely && height(right) > height(left))) return;
     right.hand = 'right';
     left.hand = 'left';
-    right.name = left.name = FAMILIES[right.family]!;
+    right.name = left.name = calledBy(
+      right.program === left.program ? right.program : undefined,
+      right.family,
+    );
   });
 }
+
+/** What a part is called whose file gives it a sound and no name: the instrument, where the number is one instrument's, and else its family. */
+const calledBy = (program: number | undefined, family: number): string =>
+  (program === undefined ? null : soundNamed(program)) ?? FAMILIES[family]!;
 
 /** The first of an ordered list that is not before a place. */
 function firstFrom(places: readonly number[], at: number): number {

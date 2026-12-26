@@ -20,9 +20,19 @@ import './styles/recording.css';
 import './styles/chords.css';
 import './styles/skills.css';
 
+/** Where each of the other instruments lies beside the page (build/instruments.ts). */
+declare const __INSTRUMENTS__: Record<string, { from: readonly string[] }>;
+
 configureHost({
   // The piano's recordings lie beside the page, and in the copy of the page that a browser keeps.
   piano: async () => (await fetch(pianoAt)).arrayBuffer(),
+  // The other instruments lie beside the page too. Each is fetched when a piece first needs it.
+  instrument: async (name) => {
+    const at = __INSTRUMENTS__[name]?.from[0];
+    const answer = at ? await fetch(at) : null;
+    if (!answer?.ok) throw new Error(`The recordings of the ${name} are not beside the page`);
+    return answer.arrayBuffer();
+  },
 });
 document.title = APP_NAME;
 initPwa();

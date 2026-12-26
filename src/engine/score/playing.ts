@@ -6,6 +6,7 @@
 // (Friberg and Sundberg, 1999, https://doi.org/10.1121/1.426687).
 
 import { dice } from '../random';
+import type { Instrument } from './players';
 
 /** What a key is struck for: the tune, by itself or over something else, the other notes on the page, and the low notes and chords that go with a tune of chord letters. */
 export type Part = 'alone' | 'tune' | 'other' | 'low' | 'chord';
@@ -16,6 +17,8 @@ export interface Key {
   dur: number;
   midi: number;
   part: Part;
+  /** Who plays it, where it is not the piano: no pedal holds such a note, and it ends where it is written to end. */
+  as?: Instrument;
 }
 
 export interface Struck extends Key {
@@ -124,7 +127,7 @@ export interface Way {
 export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }: Way): Struck[] {
   const last = keys.reduce((most, { at }) => Math.max(most, at), 0);
   const paced = slowsOver > 0 ? slowing(last, Math.min(slowsOver, last)) : (at: number) => at;
-  const changes = hasPedal ? pedalChanges(keys) : [];
+  const changes = hasPedal ? pedalChanges(keys.filter(({ as }) => !as)) : [];
   const tune = keys.filter(({ part }) => part === 'tune' || part === 'alone');
   const middle = tune.reduce((sum, { midi }) => sum + midi, 0) / Math.max(1, tune.length);
   const together = new Map<number, number>();
@@ -146,11 +149,12 @@ export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }
   return keys.map((key) => {
     const { at, dur, midi, part } = key;
     const change = nextChange(at);
-    const lifted = !hasPedal
-      ? 0
-      : change === undefined
-        ? Math.max(last, at) + LAST_RING
-        : change + LATE_LIFT;
+    const lifted =
+      !hasPedal || key.as
+        ? 0
+        : change === undefined
+          ? Math.max(last, at) + LAST_RING
+          : change + LATE_LIFT;
     const until = Math.max(at + dur, lifted);
     const start = Math.max(0, paced(at) + UNEVEN.by * either());
     const rise =

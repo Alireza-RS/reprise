@@ -409,6 +409,11 @@ button.sign-button {
   font-size: var(--text);
 }
 
+/* Under a song's buttons: which instruments play it. */
+.played-by {
+  margin-top: 0.7rem;
+}
+
 /* ---- Under the search box: how many free pieces the device knows, and of which day ---- */
 .list-line {
   margin-top: 0.9rem;

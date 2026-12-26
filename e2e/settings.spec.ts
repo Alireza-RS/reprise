@@ -4,6 +4,7 @@
 // Here are all the others, each in the part of the app that works by it: what
 // is heard is measured on the speakers, what is seen is read from the browser.
 
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { PAINTS } from '../src/app/colours';
 import { isDeviceKey, type Prefs } from '../src/app/prefs';
@@ -11,6 +12,7 @@ import { GROUPS, isPreset } from '../src/app/settings';
 import { learnerDay } from '../src/engine/schedule/scheduler';
 import { patternTimeline } from '../src/engine/time/timeline';
 import type { OnThePage } from '../tests/helpers/settings';
+import { installEar, sounded } from './ear';
 import { folderList, folderWrite, installFolder } from './folder';
 import { levelAt } from './hearing';
 import {
@@ -736,6 +738,76 @@ const DOES: Record<OnThePage, Check> = {
       await choose(page, { keepTakes: false });
       await page.goto('./#/voice');
       await expect(page.getByTestId('take')).toBeVisible();
+    },
+  },
+
+  ownSounds: {
+    title:
+      'a part for the violin is played by recordings of a violin, and by the piano when that is switched off',
+    run: async (page) => {
+      const violin = (
+        JSON.parse(
+          readFileSync(new URL('../borrowed/instruments/notes.json', import.meta.url), 'utf8'),
+        ) as Record<string, { seconds: number; notes: { midi: number; at: number }[] }>
+      ).violin!;
+      // Made up: four short notes and one that is held for four seconds, over two low notes of a piano.
+      const duo = [
+        'X:1',
+        'T:Made up for two',
+        'M:4/4',
+        'L:1/4',
+        'Q:1/4=120',
+        '%%score 1 2',
+        'K:C',
+        'V:1 name="Violino"',
+        'V:2 name="Piano" clef=bass',
+        '[V:1] c d e g | e4- | e4 |]',
+        '[V:2] C,2 G,,2 | C,4 | C,4 |]',
+        '',
+      ].join('\n');
+      await installEar(page);
+      await openFresh(page);
+      const hear = async () => {
+        await page.goto('./#/add');
+        await page
+          .getByTestId('song-file')
+          .setInputFiles({ name: 'duo.abc', mimeType: 'text/plain', buffer: Buffer.from(duo) });
+        await sounded(page);
+        await page.getByTestId('offer-hear').click();
+        await expect(page.getByTestId('offer-hear')).toHaveText('Stop');
+        // The last note is handed over two seconds before it sounds.
+        await page.waitForTimeout(4500);
+        const all = await sounded(page);
+        await page.getByTestId('offer-hear').click();
+        return all;
+      };
+      /** The keys that came from the violin's file, by where in it each was begun and how fast it ran. */
+      const bowed = ({ strokes }: Awaited<ReturnType<typeof sounded>>) =>
+        strokes
+          .filter(({ samples }) => Math.abs(samples / 48000 - violin.seconds) < 0.5)
+          .map(({ from, rate }) => {
+            const { midi } = violin.notes.findLast((note) => note.at < from + 0.01)!;
+            return Math.round((midi + 12 * Math.log2(rate)) * 100) / 100;
+          });
+
+      const written = await hear();
+      expect(bowed(written)).toEqual([72, 74, 76, 79]);
+      // The long note runs round in its middle for as long as it is written (the end of a piece
+      // slows down, so it is longer than its four seconds), and no key of the piano plays it.
+      expect(written.rounds).toHaveLength(1);
+      const [long] = written.rounds;
+      expect(long!.until - long!.at).toBeGreaterThan(3.5);
+      expect(long!.until - long!.at).toBeLessThan(9);
+      const low = (tones: { midi: number }[]) => tones.map(({ midi }) => Math.round(midi));
+      expect(low(written.tones)).toEqual([48, 43, 48, 48]);
+
+      await choose(page, { ownSounds: false });
+      const onThePiano = await hear();
+      expect(bowed(onThePiano)).toEqual([]);
+      expect(onThePiano.rounds).toHaveLength(0);
+      expect(low(onThePiano.tones).sort((a, b) => a - b)).toEqual([
+        43, 48, 48, 48, 72, 74, 76, 76, 79,
+      ]);
     },
   },
 

@@ -3,7 +3,7 @@
 
 import { signal } from '@preact/signals';
 import { describeMidi, isPlayedNote, parseMidi } from '../engine/input/midi';
-import { midiKeys, notes } from '../input/hub';
+import { lifts, midiKeys, notes, pedal } from '../input/hub';
 
 export type MidiState = 'off' | 'asking' | 'on' | 'denied' | 'unavailable';
 
@@ -55,6 +55,11 @@ function attach(): void {
         notes.emit({ midi: message.note!, velocity: message.velocity, t, source: 'midi' });
       } else if (message.kind === 'note-on') {
         midiOtherChannels.value += 1;
+      } else if (message.channel === channel) {
+        if (message.kind === 'note-off') lifts.emit({ midi: message.note!, t, source: 'midi' });
+        // Controller 64 is the pedal that holds notes: down from the middle of its travel on.
+        if (message.kind === 'control' && message.controller === 64)
+          pedal.emit((message.value ?? 0) >= 64);
       }
     };
   });

@@ -1,0 +1,405 @@
+// Who plays a part. A file says it in one of two ways. Either it gives the part a
+// name, in whatever language its typist wrote ("Violino II", "Bratsche", "Fl."),
+// or it gives it a number from the list of 128 sounds that keyboards and sound
+// cards have shared since 1991 (General MIDI). From either, this finds the one of
+// the app's recorded instruments that comes nearest, and says nothing where the
+// piano is meant or nothing is known: then the piano plays.
+
+/** The instruments of which the app has recordings (see borrowed/instruments). */
+export const INSTRUMENTS = [
+  'violin',
+  'viola',
+  'cello',
+  'bass',
+  'flute',
+  'oboe',
+  'clarinet',
+  'bassoon',
+  'trumpet',
+  'horn',
+  'trombone',
+  'tuba',
+  'saxophone',
+  'recorder',
+  'organ',
+  'guitar',
+  'harp',
+  'harpsichord',
+  'marimba',
+  'xylophone',
+  'glockenspiel',
+  'vibraphone',
+  'pluckedbass',
+] as const;
+export type Instrument = (typeof INSTRUMENTS)[number];
+
+/** As they are said in a sentence: "the recordings of the double bass". */
+export const CALLED: Record<Instrument, string> = {
+  violin: 'violin',
+  viola: 'viola',
+  cello: 'cello',
+  bass: 'double bass',
+  flute: 'flute',
+  oboe: 'oboe',
+  clarinet: 'clarinet',
+  bassoon: 'bassoon',
+  trumpet: 'trumpet',
+  horn: 'horn',
+  trombone: 'trombone',
+  tuba: 'tuba',
+  saxophone: 'saxophone',
+  recorder: 'recorder',
+  organ: 'organ',
+  guitar: 'guitar',
+  harp: 'harp',
+  harpsichord: 'harpsichord',
+  marimba: 'marimba',
+  xylophone: 'xylophone',
+  glockenspiel: 'glockenspiel',
+  vibraphone: 'vibraphone',
+  pluckedbass: 'plucked bass',
+};
+
+/** What a file says of a part: its name, and the number of its sound where it gives one. */
+export interface PartSays {
+  name?: string;
+  /** In General MIDI's list, counted from 0. */
+  program?: number;
+}
+
+/**
+ * A kind of player of which there are several sizes: which one it is shows in
+ * how high the part lies. `deep` is a part that is only called "bass", which a
+ * singer may be, or the largest of the strings.
+ */
+type Group = 'strings' | 'brass' | 'voice' | 'plucked' | 'deep';
+type Plays = Instrument | Group | null;
+const GROUPS: readonly string[] = ['strings', 'brass', 'voice', 'plucked', 'deep'];
+
+/**
+ * Which size of a group plays a part whose middle note is this key (60 is
+ * middle C). Nobody has recorded a choir and given it away without
+ * conditions, so what is sung is bowed: a held string comes nearest to a
+ * voice that holds a note.
+ */
+function sized(group: Group, middle: number): Instrument {
+  if (group === 'brass')
+    return middle >= 62 ? 'trumpet' : middle >= 53 ? 'horn' : middle >= 43 ? 'trombone' : 'tuba';
+  if (group === 'plucked') return middle >= 50 ? 'harp' : 'pluckedbass';
+  // A man who sings bass lies about an octave above the instrument of that name.
+  if (group === 'deep') return middle >= 45 ? 'cello' : 'bass';
+  if (middle >= 64) return 'violin';
+  if (middle >= 55) return 'viola';
+  return group === 'voice' || middle >= 43 ? 'cello' : 'bass';
+}
+
+/**
+ * General MIDI's list, as stretches of numbers counted from 0. What is not
+ * here is a piano (0 to 5), a sound that no instrument makes (the synthesisers
+ * from 80 to 103), or a drum.
+ */
+const NUMBERED: readonly (readonly [from: number, to: number, plays: Plays])[] = [
+  [6, 7, 'harpsichord'],
+  [8, 10, 'glockenspiel'],
+  [11, 11, 'vibraphone'],
+  [12, 12, 'marimba'],
+  [13, 13, 'xylophone'],
+  [15, 15, 'harp'],
+  // Accordions and the mouth organ are small organs: reeds, and air that does not run out.
+  [16, 23, 'organ'],
+  [24, 31, 'guitar'],
+  [32, 39, 'pluckedbass'],
+  [40, 40, 'violin'],
+  [41, 41, 'viola'],
+  [42, 42, 'cello'],
+  [43, 43, 'bass'],
+  [44, 44, 'strings'],
+  [45, 45, 'plucked'],
+  [46, 46, 'harp'],
+  [48, 51, 'strings'],
+  [52, 54, 'voice'],
+  [56, 56, 'trumpet'],
+  [57, 57, 'trombone'],
+  [58, 58, 'tuba'],
+  [59, 59, 'trumpet'],
+  [60, 60, 'horn'],
+  [61, 63, 'brass'],
+  [64, 67, 'saxophone'],
+  [68, 69, 'oboe'],
+  [70, 70, 'bassoon'],
+  [71, 71, 'clarinet'],
+  [72, 73, 'flute'],
+  [74, 74, 'recorder'],
+  [75, 77, 'flute'],
+  [78, 79, 'recorder'],
+  [104, 106, 'guitar'],
+  [107, 107, 'harp'],
+  [108, 108, 'marimba'],
+  [109, 109, 'oboe'],
+  [110, 110, 'violin'],
+  [111, 111, 'oboe'],
+  [112, 112, 'glockenspiel'],
+  [114, 114, 'marimba'],
+];
+
+/**
+ * What the sound with a number is called, where that number is one
+ * instrument's and no family's: for a part whose file sets a sound and gives
+ * no name. These are General MIDI's own names, also where another instrument
+ * plays the part here (an English horn is played by the oboe).
+ */
+const SOUNDS: Readonly<Record<number, string>> = {
+  6: 'Harpsichord',
+  7: 'Clavinet',
+  8: 'Celesta',
+  9: 'Glockenspiel',
+  10: 'Music box',
+  11: 'Vibraphone',
+  12: 'Marimba',
+  13: 'Xylophone',
+  14: 'Tubular bells',
+  15: 'Dulcimer',
+  21: 'Accordion',
+  22: 'Harmonica',
+  23: 'Accordion',
+  40: 'Violin',
+  41: 'Viola',
+  42: 'Cello',
+  43: 'Double bass',
+  45: 'Plucked strings',
+  46: 'Harp',
+  47: 'Kettledrums',
+  56: 'Trumpet',
+  57: 'Trombone',
+  58: 'Tuba',
+  59: 'Muted trumpet',
+  60: 'Horn',
+  64: 'Soprano saxophone',
+  65: 'Alto saxophone',
+  66: 'Tenor saxophone',
+  67: 'Baritone saxophone',
+  68: 'Oboe',
+  69: 'English horn',
+  70: 'Bassoon',
+  71: 'Clarinet',
+  72: 'Piccolo',
+  73: 'Flute',
+  74: 'Recorder',
+  75: 'Pan flute',
+  77: 'Shakuhachi',
+  78: 'Whistle',
+  79: 'Ocarina',
+  104: 'Sitar',
+  105: 'Banjo',
+  106: 'Shamisen',
+  107: 'Koto',
+  108: 'Kalimba',
+  109: 'Bagpipe',
+  110: 'Fiddle',
+  112: 'Small bell',
+  114: 'Steel drums',
+};
+
+export const soundNamed = (program: number): string | null => SOUNDS[program] ?? null;
+
+/**
+ * Whether a part's notes are played with two hands, so that its two staves
+ * are the right hand's and the left one's. A viola whose notes were set on
+ * two staves, because they reach so far, has an upper and a lower staff.
+ */
+export function hasHands(part: PartSays): boolean {
+  if (part.program !== undefined && part.program in SOUNDS)
+    return [6, 7, 8, 11, 12, 13, 15, 21, 23, 46].includes(part.program);
+  const kind = kindOf(part);
+  return (
+    kind === null ||
+    ['organ', 'harpsichord', 'harp', 'marimba', 'xylophone', 'vibraphone', 'glockenspiel'].includes(
+      kind,
+    )
+  );
+}
+
+/**
+ * Names, in the order in which they are tried: "bass clarinet" is a clarinet
+ * and "violoncello" is no violin, so the longer word is looked for first.
+ * English, German, French, Italian and Spanish, and the short forms that stand
+ * at the left of a score. Names come here in small letters without accents,
+ * with spaces where there were dots and dashes.
+ */
+const NAMED: readonly (readonly [RegExp, Plays])[] = [
+  // What is beaten and has no keys of its own stays with the piano.
+  [/drum|perc|schlag|batter|cymbal|becken|triang|tambour|\btimp|pauke|timbal|kettle|trommel/, null],
+  [/harpsi|cembal|clavecin|spinet|virginal/, 'harpsichord'],
+  [/piano|klavier|clavier|\bpno\b|\bpf\b|keyboard|flugel\b/, null],
+  [/recorder|blockfl|flauto dolce|flute a bec|flauta dulce|flute douce/, 'recorder'],
+  [/flute|flote|floete|flaut|\bfl\b|piccol|ottavin|travers|fife|whistle/, 'flute'],
+  [/obo[ei]|hautbo|hoboe|\bob\b|english horn|englisch ?horn|cor anglais|corno ingles/, 'oboe'],
+  [/clarinet|klarinett|\bcl\b|\bklar\b|basset|chalumeau/, 'clarinet'],
+  [/bassoon|fagot|basson|\bfg\b|\bbsn\b|\bfag\b|dulcian/, 'bassoon'],
+  [/sax/, 'saxophone'],
+  [/trombon|posaun|\bpos\b|\btbn\b|\btrb\b|sackbut|euphon|baritone? ?horn|tenor ?horn/, 'trombone'],
+  [
+    /trumpet|trompet|tromb[ae]\b|\btpt\b|\btrp\b|clarin[oi]\b|cornet|kornett|flugelhorn|bugle/,
+    'trumpet',
+  ],
+  [/tuba|\btba\b|sousaph|bombard|helicon|ophicle/, 'tuba'],
+  [/horn|\bcors?\b|corn[oi]\b|\bhn\b|\bhrn\b/, 'horn'],
+  [/cello|violoncel|\bvc\b|\bvlc\b|gamb[ae]|continuo/, 'cello'],
+  [
+    /\b(e|el|electric|fretless|slap|upright|acoustic|jazz|synth|fingered|picked) bass\b|bass ?guitar|bass ?git|guitarra baja|\bbajo\b|bass synth/,
+    'pluckedbass',
+  ],
+  [
+    /contrabas|kontrabas|double bass|contrebass|contrabbass|\bcb\b|\bkb\b|violone|string bass/,
+    'bass',
+  ],
+  [/violin|violon|geige|fiddle|\bvln?\b|\bvn\b/, 'violin'],
+  [/viola|viole\b|bratsch|\bvla\b|\bva\b/, 'viola'],
+  [/string|streich|cordes|\barchi\b|cuerdas/, 'strings'],
+  [
+    /organ|orgel|orgue|\borg\b|harmonium|accordi?on|akkordeon|harmonica|bandoneon|concertina/,
+    'organ',
+  ],
+  [/harp|harfe|\barpa\b|\bhp\b|koto|zither|dulcimer|psalter|hackbrett|\blyre\b/, 'harp'],
+  [
+    /guitar|gitarr|chitarr|\bgtr\b|\bgit\b|\blute|laute|\bluth\b|liuto|theorb|vihuela|mandol|banjo|ukulele|bouzouki|sitar/,
+    'guitar',
+  ],
+  [/marimba|balafon|kalimba/, 'marimba'],
+  [/vibraph|vibrafon|\bvibes\b/, 'vibraphone'],
+  [/xylo|xilo/, 'xylophone'],
+  [/glock|celest|\bbells?\b|carillon|campanell|music box/, 'glockenspiel'],
+  [/brass|\bblech|cuivres|ottoni/, 'brass'],
+  [/\bbass(o|us|e|i|es)?\b|\bb\b/, 'deep'],
+  [
+    /voice|vocal|voix|stimme|gesang|\bcant[ou]s?\b|\bvoces?\b|\bvoz\b|chant|sopran|mezzo|\balt[ou]?s?\b|contralt|tenor|bariton|baryton|discant|superius|quintus|choir|chorus|\bchor\b|\bcoro\b|ch[oe]ur|singer|\bsolo\b|melod|\b[sat]\b/,
+    'voice',
+  ],
+];
+
+/** A name as the rules above expect it. */
+const plain = (name: string) =>
+  name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/** What a part is, before its size is known. */
+function kindOf(part: PartSays): Plays {
+  const { program } = part;
+  const numbered =
+    program === undefined
+      ? null
+      : (NUMBERED.find(([from, to]) => program >= from && program <= to)?.[2] ?? null);
+  if (numbered) return numbered;
+  const name = plain(part.name ?? '');
+  const named = name ? (NAMED.find(([rule]) => rule.test(name))?.[1] ?? null) : null;
+  // A number says more than a name, unless it is a piano's: programs write "piano" into every
+  // file that says nothing else. Then an instrument's name is believed, but a singer's is not:
+  // the lines of a fugue for the keyboard are called soprano and bass, too.
+  const isSung = named === 'voice' || named === 'deep';
+  return program !== undefined && isSung ? null : named;
+}
+
+/** Where the notes of a part lie: the key in their middle (half of them lie above it), the lowest and the highest. */
+export interface Span {
+  middle: number;
+  low: number;
+  high: number;
+}
+
+const spanAt = (lies: Span | number): Span =>
+  typeof lies === 'number' ? { middle: lies, low: lies, high: lies } : lies;
+
+/**
+ * Instruments that are built in several sizes, from the highest to the
+ * lowest, and the keys that each of them has (60 is middle C). Whoever types
+ * a score into a computer often gives all its strings the sound of the
+ * violin. A violin has no note below the G under middle C, so a line that
+ * goes an octave and a half deeper is the cello's, whatever the file says.
+ */
+const SIZES: readonly (readonly Instrument[])[] = [
+  ['violin', 'viola', 'cello', 'bass'],
+  ['trumpet', 'horn', 'trombone', 'tuba'],
+  ['oboe', 'bassoon'],
+  ['clarinet', 'bassoon'],
+];
+const COMPASS: Partial<Record<Instrument, readonly [low: number, high: number]>> = {
+  violin: [55, 100],
+  viola: [48, 88],
+  cello: [36, 84],
+  bass: [28, 67],
+  trumpet: [54, 86],
+  horn: [35, 77],
+  trombone: [34, 77],
+  tuba: [26, 65],
+  oboe: [58, 93],
+  clarinet: [50, 94],
+  bassoon: [34, 76],
+};
+/** So many keys beyond what it has are let pass: strings can be tuned down, and a file may be a little off. */
+const LET_PASS = 2;
+
+/** By how many keys a part goes beyond what an instrument has, below and above together. */
+function beyond(name: Instrument, { low, high }: Span): number {
+  const has = COMPASS[name];
+  return has ? Math.max(0, has[0] - low) + Math.max(0, high - has[1]) : 0;
+}
+
+/** The instrument itself, or the size of it that has the notes of the part where it has not. */
+function reaching(name: Instrument, span: Span): Instrument {
+  if (beyond(name, span) <= LET_PASS) return name;
+  const sizes = SIZES.find((all) => all[0] === name) ?? SIZES.find((all) => all.includes(name));
+  if (!sizes) return name;
+  return sizes.reduce((best, one) => (beyond(one, span) < beyond(best, span) ? one : best), name);
+}
+
+/**
+ * The instrument that plays a part, or null for the piano. `lies` says where
+ * its notes are, or is only the key in their middle.
+ */
+export function playerOf(part: PartSays, lies: Span | number = 60): Instrument | null {
+  const span = spanAt(lies);
+  const plays = kindOf(part);
+  if (plays === null) return null;
+  return reaching(
+    GROUPS.includes(plays) ? sized(plays as Group, span.middle) : (plays as Instrument),
+    span,
+  );
+}
+
+/** Whether a part is sung. Then the instrument that plays it only stands in for a voice. */
+export function isSung(part: PartSays, lies: Span | number = 60): boolean {
+  const kind = kindOf(part);
+  return kind === 'voice' || (kind === 'deep' && spanAt(lies).middle >= 45);
+}
+
+/**
+ * Who plays each part of a piece. A piece that is one sung line and nothing
+ * else is a tune to learn, and stays with the piano: there is nothing beside
+ * it from which it would have to stand out.
+ */
+export function playersOf(
+  parts: readonly PartSays[],
+  lie: readonly (Span | number)[],
+): (Instrument | null)[] {
+  const first = parts[0];
+  if (parts.length === 1 && first && isSung(first, lie[0])) return [null];
+  return parts.map((part, p) => playerOf(part, lie[p]));
+}
+
+/** Where a part's notes lie. At middle C where there are none. */
+export function spanOf(keys: readonly number[]): Span {
+  if (keys.length === 0) return { middle: 60, low: 60, high: 60 };
+  const sorted = [...keys].sort((a, b) => a - b);
+  return { middle: sorted[sorted.length >> 1]!, low: sorted[0]!, high: sorted.at(-1)! };
+}
+
+/** The key in the middle of a part's notes: half of them lie above it. Middle C where there are none. */
+export function middleOf(keys: readonly number[]): number {
+  if (keys.length === 0) return 60;
+  const sorted = [...keys].sort((a, b) => a - b);
+  return sorted[sorted.length >> 1]!;
+}

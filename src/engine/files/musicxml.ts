@@ -105,7 +105,13 @@ export function readMusicXml(document: Xml): FileSong {
   const readings = childrenOf(root, 'part').map((part, i) => {
     const about = childrenOf(list, 'score-part').find((p) => p.attrs.id === part.attrs.id);
     const name = textAt(about, 'part-name') || `Part ${i + 1}`;
-    return readPart(part, name, frame, i === 0);
+    const reading = readPart(part, name, frame, i === 0);
+    // Which sound it is given. Here they are counted from 1, and channel 10 is the drums'.
+    const sound = numberAt(about, 'midi-instrument', 'midi-program');
+    const isDrums = numberAt(about, 'midi-instrument', 'midi-channel') === 10;
+    if (sound !== undefined && Number.isInteger(sound) && sound >= 1 && sound <= 128 && !isDrums)
+      reading.program = sound - 1;
+    return reading;
   });
   return putTogether(readings, frame, namesIn(root));
 }

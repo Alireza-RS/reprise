@@ -320,9 +320,10 @@ describe('staves', () => {
       const { abc } = writeSheet(once);
       expect(abc.split('\n')).toContain(`%%score ${plan}`);
       expect(writeSheet(readAbc(abc)).abc).toBe(abc);
-      // Their names are read, and not printed.
+      // Their names are read, and not printed: they are kept in a line that no reader draws.
       expect(once.voices[0]!.name).toBe('1 of them');
-      expect(abc).not.toContain('of them');
+      expect(abc).not.toMatch(/^V:.*of them/m);
+      expect(readAbc(abc).voices).toEqual(once.voices);
     }
   });
 });

@@ -75,6 +75,8 @@ export interface SheetVoice {
   clef: SheetClef;
   /** What the file calls it: "Voice", "Piano". */
   name: string;
+  /** The sound that the file gives it, where it gives one: a number in General MIDI's list, counted from 0. */
+  program?: number;
   /** Staves with the same number here are one instrument's, and a brace holds them together: the two of a piano. */
   brace?: number;
 }

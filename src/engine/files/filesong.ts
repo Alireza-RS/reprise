@@ -2,6 +2,7 @@
 // or a whole orchestra. All of it is read into one sheet; then somebody says
 // which voice is the tune and what else comes along.
 
+import { hasHands } from '../score/players';
 import { HAIR, TICKS_PER_WHOLE } from '../score/score';
 import {
   barLength,
@@ -61,14 +62,18 @@ export function namesOf({ sheet, parts }: FileSong): string[] {
   const out: string[] = sheet.voices.map(() => '');
   for (const { name, voices } of parts) {
     const staves = [...new Set(voices.map((v) => sheet.voices[v]!.staff))].sort((a, b) => a - b);
+    const program = sheet.voices[voices[0]!]?.program;
+    // A part on two staves is played on a keyboard, unless it is known to be another instrument's.
+    const sides = hasHands({ name, ...(program === undefined ? {} : { program }) })
+      ? ['right hand', 'left hand']
+      : ['upper staff', 'lower staff'];
     for (const v of voices) {
       const { staff } = sheet.voices[v]!;
       const which = staves.indexOf(staff);
       const there = voices.filter((other) => sheet.voices[other]!.staff === staff);
       out[v] = [
         name,
-        // A part on two staves is played on a keyboard.
-        staves.length === 2 ? ['right hand', 'left hand'][which] : '',
+        staves.length === 2 ? sides[which] : '',
         staves.length > 2 ? `staff ${which + 1}` : '',
         there.length > 1 ? (['first line', 'second line'][there.indexOf(v)] ?? 'another line') : '',
       ]

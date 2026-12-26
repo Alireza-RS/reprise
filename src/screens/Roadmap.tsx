@@ -25,6 +25,11 @@ const GROUPS: { title: string; places: Place[] }[] = [
         text: 'The chords of 742 songs from the charts, or of any song whose chords you paste, a small band, and a light that runs along with the record.',
       },
       {
+        path: 'instruments',
+        title: 'Instruments',
+        text: 'A violin, a flute, a plucked bass and twenty more, recorded note by note, under your own keys.',
+      },
+      {
         path: 'time',
         title: 'Time',
         text: 'Metronome, rhythm tapping, and the calibration that makes timing marks fair.',

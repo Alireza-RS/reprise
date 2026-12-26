@@ -106,6 +106,8 @@ export interface Prefs {
   chime: boolean;
   /** What the notes sound like, where a lesson does not ask for something of its own. */
   noteVoice: Voice;
+  /** A piece for several instruments is played by recordings of them, and not all of it by the piano. */
+  ownSounds: boolean;
   /** Tuning reference: the frequency of the A above middle C. */
   a4: number;
 
@@ -216,6 +218,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   clickVolume: 0.5,
   chime: true,
   noteVoice: 'keys',
+  ownSounds: true,
   a4: 440,
 
   listenAlong: false,

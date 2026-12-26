@@ -17,6 +17,7 @@ import { overBudget } from './build/budget.ts';
 import { facts, version } from './build/facts.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
 import { packedText } from './build/packed.ts';
+import { instrumentsOfThePlugin } from './build/instruments.ts';
 import { PIANO_FILE, PIANO_NAME, pianoFacts } from './build/piano.ts';
 import { pluginDirFrom, refusal } from './build/vaultdir.ts';
 import manifest from './manifest.json' with { type: 'json' };
@@ -72,7 +73,11 @@ function vaultFolder(): string {
 }
 
 export default defineConfig(({ mode }) => ({
-  define: { ...facts('obsidian', version), __PIANO__: JSON.stringify(pianoFacts()) },
+  define: {
+    ...facts('obsidian', version),
+    __PIANO__: JSON.stringify(pianoFacts()),
+    __INSTRUMENTS__: JSON.stringify(instrumentsOfThePlugin()),
+  },
   publicDir: false,
   build: {
     target: 'es2022',

@@ -38,6 +38,22 @@ function makeHub<T>() {
 /** Every note the learner plays. */
 export const notes = makeHub<NoteEvent>();
 
+export interface LiftEvent {
+  midi: number;
+  t: number;
+  source: 'midi' | 'screen' | 'keys';
+}
+
+/**
+ * Every key that is let go again. Drills only ask which key went down and
+ * when. Where a note lasts for as long as its key is held, as on the page of
+ * the instruments, this says when it ends.
+ */
+export const lifts = makeHub<LiftEvent>();
+
+/** The pedal that holds notes, where the keyboard at the cable has one: true while it is down. */
+export const pedal = makeHub<boolean>();
+
 export interface TapEvent {
   t: number;
   /** pad is the tap button on the screen; mic is a clap, a tap on the table or a struck note heard by the microphone. */

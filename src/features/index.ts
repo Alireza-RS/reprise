@@ -4,6 +4,7 @@ import './about';
 import './charts';
 import './ear';
 import './flow';
+import './instruments';
 import './chords';
 import './listening';
 import './recording';
