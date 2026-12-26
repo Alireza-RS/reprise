@@ -92,6 +92,8 @@ export function SongScreen(props: { songId: string }) {
   const song = catalog.value.song(props.songId);
   const path = catalog.value.path(props.songId);
   const [playing, setPlaying] = useState<number | null>(null);
+  /** From the press on, not only from the first note: a piece may wait a moment for the piano. */
+  const [isOn, setIsOn] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [showsAll, setShowsAll] = useState(false);
   const [showsParts, setShowsParts] = useState(false);
@@ -151,14 +153,19 @@ export function SongScreen(props: { songId: string }) {
   const stop = () => {
     player.current?.stop();
     setPlaying(null);
+    setIsOn(false);
   };
   /** Plays all of it from a bar on, or from the beginning. */
   const play = (from = bars[0]!.number) => {
     player.current?.stop();
     if (isLong) setShowsAll(true);
+    setIsOn(true);
     player.current = playSong(song, from, {
       onNote: ({ startChar }) => setPlaying(startChar),
-      onEnd: () => setPlaying(null),
+      onEnd: () => {
+        setPlaying(null);
+        setIsOn(false);
+      },
     });
   };
 
@@ -209,10 +216,10 @@ export function SongScreen(props: { songId: string }) {
           onPick={(next) => {
             setPicked(next);
             // Of a long song only the bars that were chosen are shown.
-            if (next !== null && playing === null) setShowsAll(false);
+            if (next !== null && !isOn) setShowsAll(false);
           }}
           onHear={play}
-          onStop={playing === null ? null : stop}
+          onStop={isOn ? stop : null}
         />
       )}
       <div class="card">
@@ -236,10 +243,10 @@ export function SongScreen(props: { songId: string }) {
         <div class="row">
           <button
             type="button"
-            onClick={() => (playing === null ? play(section?.fromBar) : stop())}
+            onClick={() => (isOn ? stop() : play(section?.fromBar))}
             data-testid="play-song"
           >
-            {playing !== null ? 'Stop' : section ? `Play from bar ${section.fromBar}` : 'Play it'}
+            {isOn ? 'Stop' : section ? `Play from bar ${section.fromBar}` : 'Play it'}
           </button>
           {isSessionSong ? (
             <span class="pill good" data-testid="session-song">

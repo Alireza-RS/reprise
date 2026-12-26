@@ -3177,3 +3177,9 @@ without it reads as switched on.
 
 Not proven here: the job on GitHub itself (its first run comes once this version is on the main
 branch), Obsidian on a phone, and a connection so slow that the list takes over twenty seconds.
+
+GitHub's first pass of this version stopped at one browser test, and nothing was published. On
+the song page the button said "Play it" until the first note sounded, so a second press in that
+moment began the piece anew instead of stopping it, and the test pressed in that moment on
+GitHub's machine. The button now turns to "Stop" at the press. The seven tests on it pass here,
+and the four inside Obsidian.
