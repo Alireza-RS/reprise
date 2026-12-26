@@ -92,7 +92,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'recommend',
         title: 'What to hear next',
-        text: 'Candidates ranked by your taste profile, and old favourites from a listening history.',
+        text: 'Five songs at a time by the people who wrote what you like, and old favourites that have gone quiet.',
       },
     ],
   },

@@ -17,10 +17,14 @@ import {
   type Listening,
   type TrackVerdicts,
 } from '../../engine/listen/verdicts';
+import { searchAt, SERVICES } from '../../engine/listen/services';
+import { leastNoted, type Tip } from '../../engine/next/tips';
 import type { PackVinylTrack } from '../../engine/songs/library';
 import { notes } from '../../input/hub';
 import { PageTop } from '../../ui/PageTop';
 import { rem } from '../../ui/rem';
+import { TIP } from '../next/known';
+import { CATCH, expectedSays } from '../next/words';
 import { Along, useAlong } from './along';
 import { EarCard, GutCard, RestingNoteCard, ServiceCard, SURENESS, TempoCard } from './cards';
 import { keepClip } from './clips';
@@ -35,6 +39,8 @@ export function Track(props: { trackKey: string; title: string; artist: string; 
   const [info, setInfo] = useState<TrackVerdicts | null | undefined>(undefined);
   /** Whether the list came with a verdict on this song. */
   const [isMarked, setIsMarked] = useState(false);
+  /** The song as it was put forward on "What to hear next", and what is worth an ear in it. */
+  const [tip, setTip] = useState<{ tip: Tip; catches: string } | null>(null);
   const [phase, setPhase] = useState<Phase>('ready');
   const [startMs, setStartMs] = useState<number | null>(null);
   const [l, setL] = useState<Listening>(() => emptyListening(0));
@@ -52,7 +58,10 @@ export function Track(props: { trackKey: string; title: string; artist: string; 
     void (async () => {
       const earlier = await store.getDoc<TrackVerdicts>('verdict', props.trackKey);
       const vinyl = await store.getDoc<PackVinylTrack>('vinyl', props.trackKey);
+      const put = await store.getDoc<Tip>(TIP, props.trackKey);
+      const all = put ? await store.listDocs<TrackVerdicts>('verdict') : [];
       if (!live) return;
+      if (put) setTip({ tip: put, catches: CATCH[leastNoted(all.map(({ data }) => data)).what] });
       setIsMarked(vinyl?.label === 'liked' || vinyl?.label === 'not_liked');
       setInfo(
         earlier ??
@@ -176,7 +185,12 @@ export function Track(props: { trackKey: string; title: string; artist: string; 
 
   return (
     <main class="page airy" data-testid="listen-track" data-phase={phase}>
-      <PageTop title={info.title} label="A song to judge" tone="rust" above="listen" />
+      <PageTop
+        title={info.title}
+        label="A song to judge"
+        tone="rust"
+        above={tip ? 'recommend' : 'listen'}
+      />
       <p class="muted small">
         {[
           info.artist,
@@ -198,8 +212,20 @@ export function Track(props: { trackKey: string; title: string; artist: string; 
               </p>
             )}
             <p>
-              Start the record. Press the button at the moment the song begins, then just listen.
-              The first question comes at 15 seconds.
+              Start the record, or find the song and start it there. Press the button at the moment
+              it begins, then just listen. The first question comes at 15 seconds.
+            </p>
+            {tip && <p>One thing to listen for this time: {tip.catches}.</p>}
+            <p>
+              <a
+                class="button"
+                href={searchAt(prefs.value.service, info.title, info.artist)}
+                target="_blank"
+                rel="noreferrer"
+                data-testid="find-song"
+              >
+                Find it on {SERVICES[prefs.value.service].name}
+              </a>
             </p>
             <button type="button" class="primary big" onClick={start} data-testid="listen-start">
               The song has begun
@@ -330,9 +356,16 @@ export function Track(props: { trackKey: string; title: string; artist: string; 
                   ? 'The final verdict is kept. There was no fifteen-second verdict this time, so this listening does not count towards the opening test.'
                   : 'Your notes are kept, with no verdict.'}
             </p>
+            {tip && last.final !== null && (
+              <p data-testid="tip-expected">{expectedSays(tip.tip, last.final === 'liked')}</p>
+            )}
             <div class="row">
-              <a class="button primary" href={href('listen')} data-testid="listen-back">
-                Back to the list
+              <a
+                class="button primary"
+                href={href(tip ? 'recommend' : 'listen')}
+                data-testid="listen-back"
+              >
+                {tip ? 'Back to what to hear next' : 'Back to the list'}
               </a>
               <a class="button" href={href('taste')}>
                 What your likes have in common

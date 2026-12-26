@@ -459,7 +459,8 @@ Session are under the Open Database License and carry a link to their page there
 Nothing else is sent: not what you play, not your record, and no name. (LRCLIB gets the
 name of a song and of who sang it, and only when somebody presses "Fetch the words" or
 "Look up when each line is sung". Hooktheory is asked only by whoever signs in there. See
-"Chord patterns".) Sites with chord sheets are not read by the app at all: it only opens
+"Chord patterns". Wikidata gets titles of songs you know, and only when somebody presses "Look
+for songs". See "What to hear next".) Sites with chord sheets are not read by the app at all: it only opens
 their own search for you. The piano asks no other site on the web page. Inside Obsidian it
 asks `raw.githubusercontent.com` once, and only where its recordings do not lie beside the
 plugin, when a note is first wanted. The other instruments are fetched in the same two
@@ -1047,7 +1048,7 @@ that plays in the room.
 two thousand times, and the page says how often that parts the songs as far. Songs
 of one record share their reasons, so a whole record counts as one witness. Where
 luck would do as well, it says so. And it says nothing about a song that you have
-not judged yet.
+not judged yet: that is for "What to hear next".
 
 When a song first came out can be looked up with a button. The app then asks
 [MusicBrainz](https://musicbrainz.org) for each song, one a second, and sends the
@@ -1062,6 +1063,36 @@ known (`tests/helpers/records.ts`). It has not heard a real one yet. `TESTLOG.md
 has the figures. The code is in `src/engine/listen/` (`sound.ts` measures, `side.ts`
 finds the gaps), `src/engine/taste/`, `src/features/listening/` and
 `src/features/taste/`.
+
+## What to hear next
+
+Five songs at a time that you have not judged yet, and old favourites that have gone quiet.
+The page is reached from the listening lab. It never comes up by itself.
+
+- **Where the five come from.** The app asks [Wikidata](https://www.wikidata.org), a free
+  catalogue, who wrote the songs you like and what else these people wrote. It sends the titles
+  and then the numbers of the writers there, and never a verdict. Songs on your own list are not
+  put forward, whether they are judged or not.
+- **Which five.** Four are its best guesses, no two by one writer while there are others, and
+  better-known songs first. One is a question: the song of which it knows least what you will say,
+  because its verdict teaches it most.
+- **How it guesses.** Before a song is heard there is only what ties it to songs with a verdict:
+  the same writer, singer, kind of song or time. For each tie it counts how many of those songs
+  you like. How much each tie weighs it learns from your own verdicts, one record hidden at a
+  time.
+- **What it says, and when.** Before the verdict, what the song has in common with songs you
+  know. What it expected, and whether the song was the question, it says after the verdict.
+- **How good the guesses are** stands on the page: what it would have put forward among the songs
+  whose verdicts are known, beside your usual share and beside luck, and what became of the songs
+  it did put forward. Records of which you like nothing are left out of that. They are easy to
+  tell and would make any guess look good.
+- **Old favourites.** Give it a list of what you play most, for all time or for an earlier year,
+  and one of this month or this year. What stands high in the first and is missing from the second
+  has gone quiet. A list may be typed, copied off a page or opened as a file, also a whole
+  listening history with a line for every time.
+
+A song opens as a search at the streaming service you use; the app plays nothing from there. The
+code is in `src/engine/next/` and `src/features/next/`.
 
 ## Ear games
 
@@ -1465,7 +1496,7 @@ back leads to the page it was begun from. The rules are in `src/app/router.ts`.
 
 ## The settings
 
-There are fifty-six, in groups: what a session is made of, when things come back, how
+There are fifty-seven, in groups: what a session is made of, when things come back, how
 strictly time and pitch are judged, listening to records, sound, the look, the keys.
 Each says in a sentence what it does. A slider also takes a typed number, and an example
 above the group shows what the change would come to before it is made: the

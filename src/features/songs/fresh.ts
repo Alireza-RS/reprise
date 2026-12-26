@@ -43,7 +43,8 @@ class Lists extends Dexie {
 }
 
 let store: Lists | null = null;
-const rows = () => (store ??= new Lists()).rows;
+/** What the app has fetched and can fetch again: no part of the practice record. */
+export const rows = () => (store ??= new Lists()).rows;
 
 const isKept = (value: unknown): value is KeptList =>
   typeof value === 'object' &&

@@ -5,6 +5,7 @@
 // what each one does is in the part of the app that works by it.
 
 import type { Voice } from '../audio/engine';
+import type { ServiceId } from '../engine/listen/services';
 import type { SessionShape } from '../engine/session/planner';
 import type { Rules } from '../engine/rules';
 import type { Area } from '../engine/skills/types';
@@ -125,6 +126,8 @@ export interface Prefs {
   listenAlong: boolean;
   /** Keep the opening of each record it has listened to, on this device alone. What was measured is always kept. */
   keepClips: boolean;
+  /** Where a song that is to be heard is looked for: a name in engine/listen/services. */
+  service: ServiceId;
 
   // Look
   /** Light or dark: as the host is, or always the one. The button in the corner of every page changes it too. */
@@ -205,6 +208,8 @@ export interface Prefs {
   seeTaste: boolean;
   /** The chords the learner says they can play, as "Play a hit" writes them: "0" is C, "9m" is A minor. */
   knownChords: readonly string[];
+  /** "What to hear next" may put forward songs that few people know, too. */
+  lessKnown: boolean;
 }
 
 export const DEFAULT_PREFS: Readonly<Prefs> = {
@@ -253,6 +258,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
 
   listenAlong: false,
   keepClips: false,
+  service: 'tidal',
 
   scheme: 'follow',
   lookLight: LOOK_FOR.light,
@@ -287,6 +293,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   seeTaste: false,
   // C, F and G, as after the first lessons.
   knownChords: ['0', '5', '7'],
+  lessKnown: false,
 };
 
 /** What is remembered beside the settings: found out by the app, or chosen on another screen. */
@@ -302,7 +309,8 @@ type Beside =
   | 'soundlessUntil'
   | 'guitarlessUntil'
   | 'seeTaste'
-  | 'knownChords';
+  | 'knownChords'
+  | 'lessKnown';
 
 /** Everything that is on the settings page. */
 export type SettingKey = Exclude<keyof Prefs, Beside>;

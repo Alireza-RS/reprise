@@ -69,7 +69,9 @@ export function List() {
         ? `At 15 seconds: ${v.gut === 'like' ? 'like' : 'not for me'} (${SURENESS[(v.sureness ?? 1) - 1]}). At the end: ${v.final === 'liked' ? 'liked' : 'not liked'}.`
         : mark
           ? `Marked as ${mark} in your list.`
-          : 'No complete verdict yet.',
+          : last.final
+            ? `${last.final === 'liked' ? 'Liked' : 'Not liked'}. There is no verdict at 15 seconds.`
+            : 'No complete verdict yet.',
       last.tempo && `About ${Math.round(last.tempo.bpm)} beats a minute.`,
       last.tonic &&
         last.mode &&
@@ -117,6 +119,9 @@ export function List() {
         <div class="row">
           <a class="button" href={href('taste')} data-testid="to-taste">
             What your likes have in common
+          </a>
+          <a class="button" href={href('recommend')} data-testid="to-recommend">
+            What to hear next
           </a>
           <a class="button" href={href('ear')} data-testid="to-ear">
             Ear games

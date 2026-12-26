@@ -3,6 +3,7 @@
 // here, so a new setting is an entry in this list, a starting value in prefs.ts
 // and the line of code somewhere in the app that works by it.
 
+import { SERVICES } from '../engine/listen/services';
 import { ENOUGH } from '../engine/schedule/pace';
 import { AREAS, type Area } from '../engine/skills/types';
 import { tempoLadder } from '../engine/time/tempo';
@@ -574,6 +575,16 @@ export const GROUPS: readonly Group[] = [
         name: 'Keep the openings',
         text: 'The first twenty seconds of every record the app listens to, for ear games with your own records. They stay on this device alone: no backup and no folder holds them. Off, only the numbers are kept.',
         control: { kind: 'switch' },
+      },
+      {
+        key: 'service',
+        name: 'Where you listen',
+        text: 'A song to hear opens as a search there. The app itself plays nothing from it.',
+        control: {
+          kind: 'choice',
+          options: Object.entries(SERVICES).map(([value, { name }]) => ({ value, label: name })),
+        },
+        more: { words: 'See what to hear next', at: 'recommend' },
       },
     ],
   },

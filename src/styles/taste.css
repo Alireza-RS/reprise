@@ -149,6 +149,9 @@
 .share {
   grid-template-columns: 5.2rem minmax(3rem, 1fr) minmax(9rem, auto);
 }
+.shares.named .share {
+  grid-template-columns: 8.5rem minmax(3rem, 1fr) minmax(9rem, auto);
+}
 .share.wide {
   grid-template-columns: 15.5rem minmax(3rem, 1fr) 4.8rem;
   max-width: 40rem;
@@ -178,6 +181,7 @@
 }
 @container (max-width: 36em) {
   .shares .share,
+  .shares.named .share,
   .share.wide,
   .weights li {
     grid-template-columns: 1fr auto;

@@ -514,6 +514,11 @@ button.clef-button {
 .stacked input {
   width: min(26rem, 100%);
 }
+.stacked,
+.stacked select {
+  min-width: 0;
+  max-width: 100%;
+}
 
 /* ---- The last step ---- */
 .finish {

@@ -3547,3 +3547,27 @@ the words a pickup of half a beat was counted as a fifth beat.
 
 Not proven here: anybody's real singing with the band in real headphones, and a real record with
 taps. The finder of syllables is the only part that has heard people.
+
+## What to hear next (26 December 2026)
+
+Version 1.19.0. Five songs at a time by the people who wrote what somebody likes, judged before the
+app says what it expected; how good such guesses are; and old favourites out of lists of what is
+played most.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,882 passed in 109 files |
+| Browser tests: three new ones, and those of the listening and taste labs, the first page, the ways back, the look and the colours, with letters as GitHub's machine draws them | 44 passed |
+| Inside Obsidian 1.15.1: the private file is taken in, five songs come, one gets its verdict, and all is there after a restart | passed |
+| Invented listeners who go by the writer: what is put forward with whole records hidden | more than three in four liked, against about one in two of all |
+| Forty invented listeners whose verdicts have nothing to do with the songs | the trial calls it more than luck no more often than luck does |
+| The questions to Wikidata, on a small made-up catalogue in its shape and with a strict query machine | understood; the right songs come back |
+| 2,500 songs to choose from, about a hundred judged | chosen in 0.2 seconds, tried on hidden records in 0.12 |
+
+Found on the way, and mended: beside a record of which nothing is liked any guess looks good, so
+such records are left out of the comparison.
+
+Not proven here: Wikidata itself, which this machine cannot reach. Until the page has been used once
+with the real one, nobody knows how many songs it finds or how long it takes. The search addresses
+of the streaming services were not tried either.

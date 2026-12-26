@@ -516,6 +516,21 @@ const DOES: Record<OnThePage, Check> = {
   colours,
   listenAlong: alongside,
   keepClips: alongside,
+  service: {
+    title: 'a song to hear is looked for where the learner listens',
+    run: async (page) => {
+      await openFresh(page);
+      const at = async () => {
+        await page.goto('./#/listen/x-one/One%20song/Ann%20Lamp');
+        return page.getByTestId('find-song').getAttribute('href');
+      };
+      expect(await at()).toBe('https://listen.tidal.com/search?q=One%20song%20Ann%20Lamp');
+      await choose(page, { service: 'youtube' });
+      expect(await at()).toBe(
+        'https://www.youtube.com/results?search_query=One%20song%20Ann%20Lamp',
+      );
+    },
+  },
 
   grain: {
     title: 'the grain in the paper',

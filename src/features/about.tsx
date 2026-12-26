@@ -228,7 +228,9 @@ function AboutScreen() {
         <p>
           What the <a href={href('taste')}>Taste lab</a> finds is always held against luck, because
           in a short list almost anything looks like a pattern somewhere.{' '}
-          <a href={href('why/luck')}>How luck makes a pattern</a>.
+          <a href={href('why/luck')}>How luck makes a pattern</a>. The songs under{' '}
+          <a href={href('recommend')}>What to hear next</a> are others by the people who wrote what
+          you like. Whether its guesses do better than luck it tries on your own verdicts, and says.
         </p>
       </section>
 
@@ -367,9 +369,10 @@ function AboutScreen() {
               </>
             )}{' '}
             Where a feature asks an outside service a question, such as a search for a song, the
-            screen says so first, and only the search text is sent. There is one exception. If you
-            sign in to Hooktheory on the page <a href={href('chords')}>Chord patterns</a>, your name
-            and password there go to Hooktheory, and are kept nowhere. And one thing the app fetches
+            screen says so first, and only the search text is sent. “What to hear next” sends the
+            titles of songs you know, and none of your verdicts. There is one exception. If you sign
+            in to Hooktheory on the page <a href={href('chords')}>Chord patterns</a>, your name and
+            password there go to Hooktheory, and are kept nowhere. And one thing the app fetches
             without being asked: once a day, when you open “Add a song”, it asks the place its code
             is kept at whether a newer list of the free pieces has come. Nothing is sent with that
             question, and “Look for new free pieces” in <a href={href('settings/app')}>Settings</a>{' '}

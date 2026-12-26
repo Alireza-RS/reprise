@@ -320,6 +320,9 @@ export function ListenCard() {
         />
       </div>
       <p class="card-asides">
+        <a class="card-aside" href={href('recommend')} data-testid="to-recommend">
+          What to hear next
+        </a>
         <a class="card-aside" href={href('ear')} data-testid="to-ear">
           Ear games
         </a>

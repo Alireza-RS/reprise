@@ -53,6 +53,7 @@ describe('the list of settings', () => {
       'guitarlessUntil',
       'seeTaste',
       'knownChords',
+      'lessKnown',
       'freestyle',
     ];
     const onPage = SETTINGS.map((s) => s.key);

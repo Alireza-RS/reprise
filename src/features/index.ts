@@ -9,6 +9,7 @@ import './instruments';
 import './chords';
 import './hands';
 import './listening';
+import './next';
 import './recording';
 import './songs';
 import './taste';

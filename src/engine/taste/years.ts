@@ -40,11 +40,15 @@ const telling = (text: string): string[] => {
 const isIn = (word: string, words: readonly string[]) =>
   words.some((other) => other === word || (word.length > 3 && isNear(word, other)));
 
+/** The words by which a title is known. */
+export const titleWords = (title: string): readonly string[] => telling(outsideBrackets(title));
+
 /** The same song: no telling word of either title is missing from the other. */
-export function isSameTitle(a: string, b: string): boolean {
-  const [one, two] = [telling(outsideBrackets(a)), telling(outsideBrackets(b))];
-  return one.every((word) => isIn(word, two)) && two.every((word) => isIn(word, one));
-}
+export const areSameWords = (one: readonly string[], two: readonly string[]): boolean =>
+  one.every((word) => isIn(word, two)) && two.every((word) => isIn(word, one));
+
+export const isSameTitle = (a: string, b: string): boolean =>
+  areSameWords(titleWords(a), titleWords(b));
 
 /** The same singer: the shorter name lies in the longer one. Sleeves and catalogues name bands and partners differently. */
 export function isSameArtist(a: string, b: string): boolean {

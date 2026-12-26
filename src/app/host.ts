@@ -80,17 +80,20 @@ export interface Sent {
   headers?: Readonly<Record<string, string>>;
   /** Something to hand over there. It is sent as JSON. */
   json?: unknown;
+  /** The same, sent as a filled-in form would be. */
+  form?: Readonly<Record<string, string>>;
 }
 
 /** The same as a request over the web. */
-export const asRequest = ({ headers = {}, json }: Sent) =>
-  json === undefined
-    ? { method: 'GET', headers: { ...headers } }
-    : {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify(json),
-      };
+export function asRequest({ headers = {}, json, form }: Sent) {
+  if (json === undefined && form === undefined) return { method: 'GET', headers: { ...headers } };
+  const type = form ? 'application/x-www-form-urlencoded' : 'application/json';
+  return {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': type },
+    body: form ? new URLSearchParams(form).toString() : JSON.stringify(json),
+  };
+}
 
 interface Answer {
   status: number;
