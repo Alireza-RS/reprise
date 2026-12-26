@@ -168,7 +168,7 @@ test('every card says without words that it can be pressed, and all of them say 
 }) => {
   await openFresh(page);
   const cards = page.locator('.board-card');
-  await expect(cards).toHaveCount(10);
+  await expect(cards).toHaveCount(11);
   for (const card of await cards.all()) {
     await expect(card.locator('.card-arrow')).toHaveCount(1);
     await expect(card.locator('.card-arrow')).toBeVisible();
