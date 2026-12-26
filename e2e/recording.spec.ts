@@ -28,6 +28,12 @@ const near = (these: readonly number[], those: readonly number[], by: number) =>
   expect(these.length).toBe(those.length);
   expect(Math.max(...these.map((one, i) => Math.abs(one - those[i]!)))).toBeLessThan(by);
 };
+/** What was given to the sound machine since the last time, as soon as the recording is among it: a busy device takes a moment to begin. */
+const begun = async (page: Page) => {
+  let heard!: Sounded;
+  await expect.poll(async () => (heard = await sounded(page)).strokes.length).toBeGreaterThan(0);
+  return heard;
+};
 const second = async (page: Page) =>
   Number(await page.getByTestId('strip').getAttribute('aria-valuenow'));
 
@@ -100,7 +106,7 @@ test.describe('what is heard', () => {
     const first = notes[0]!.from;
     await press(page, 'take-play');
     await expect(page.getByTestId('take-play')).toHaveText('Stop');
-    const heard = await sounded(page);
+    const heard = await begun(page);
     // It begins half a second before the first note, and not with the silence before it.
     expect(heard.strokes).toHaveLength(1);
     const { at, from } = heard.strokes[0]!;
@@ -127,7 +133,7 @@ test.describe('what is heard', () => {
     expect(missing(laid, tune)).toBe(0);
     expect(laid).toHaveLength(tune.length);
     await press(page, 'wants-hands');
-    const more = await sounded(page);
+    const more = await begun(page);
     const all = laidOver(more, more.strokes[0]!.at, more.strokes[0]!.from);
     expect(more.strokes[0]!.from).toBeLessThan(2);
     const rest = notes.filter((note) => note.from > more.strokes[0]!.from);
@@ -140,7 +146,7 @@ test.describe('what is heard', () => {
     await expect(page.getByTestId('take-play')).toHaveText('Play');
     const place = await second(page);
     await press(page, 'take-play');
-    const goesOn = await sounded(page);
+    const goesOn = await begun(page);
     const again = goesOn.strokes[0]!;
     expect(Math.abs(again.from - place)).toBeLessThan(0.6);
     expect(again.from).toBeGreaterThan(from + 1);
@@ -154,7 +160,7 @@ test.describe('what is heard', () => {
     await press(page, 'take-play');
     await page.getByTestId('strip').press('End');
     await press(page, 'take-play');
-    expect((await sounded(page)).strokes[0]!.from).toBe(0);
+    expect((await begun(page)).strokes[0]!.from).toBe(0);
   });
 
   test('is also the page: the bars that are shown, as they are written, and no others', async ({
@@ -336,7 +342,7 @@ test.describe('the beat', () => {
       await page.getByTestId('strip').press('Home');
       await sounded(page);
       await press(page, 'take-play');
-      const { strokes, clicks, firsts } = await sounded(page);
+      const { strokes, clicks, firsts } = await begun(page);
       await press(page, 'take-play');
       const into = (moments: readonly number[]) =>
         moments.map((moment) => moment - strokes[0]!.at + strokes[0]!.from);
@@ -355,8 +361,7 @@ test.describe('the beat', () => {
     await sounded(page);
     await press(page, 'twice');
     expect(Math.abs((await told()).bpm - 2 * usual.bpm)).toBeLessThanOrEqual(2);
-    await page.waitForTimeout(100);
-    const { strokes, clicks } = await sounded(page);
+    const { strokes, clicks } = await begun(page);
     expect(strokes).toHaveLength(1);
     const toCome = beats.filter((beat) => beat > strokes[0]!.from).length;
     expect(clicks.length).toBeGreaterThan(1.7 * toCome);
