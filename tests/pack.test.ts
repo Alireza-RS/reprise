@@ -5,13 +5,22 @@ import { inflate } from '../src/engine/files/zip';
 import { sounding, type Sheet } from '../src/engine/score/sheet';
 import { fromSlice, SLICES, sliceOf } from '../src/engine/songs/pack';
 import { readCatalogue, type Piece } from '../src/engine/songs/pieces';
+import { hintsOf } from '../src/features/songs/libraries';
+import { playersOfSheet } from '../src/features/songs/player';
 
 // The free pieces that come with the app: that each lies where it is looked for,
-// may be passed on, and can be read.
+// may be passed on, and can be read. Those whose makers ask that a changed version
+// is shared on the same terms lie in a folder of their own.
 
-const FOLDER = 'borrowed/mutopia';
-const ids = readFileSync(`${FOLDER}/list.txt`, 'utf8').trim().split(/\s+/);
-const slice = (name: string) => new Uint8Array(readFileSync(`${FOLDER}/${name}`));
+const FREE = 'borrowed/mutopia';
+const ALIKE = 'borrowed/mutopia-share-alike';
+const idsIn = (folder: string) => readFileSync(`${folder}/list.txt`, 'utf8').trim().split(/\s+/);
+const slice = (folder: string, name: string) => new Uint8Array(readFileSync(`${folder}/${name}`));
+const FOLDERS = [
+  { folder: FREE, ids: idsIn(FREE), least: 1200, allowed: /CC0|public domain|\(CC BY 4\.0\)/i },
+  { folder: ALIKE, ids: idsIn(ALIKE), least: 700, allowed: /\(CC BY-SA (4\.0|3\.0|2\.5)\)/ },
+];
+const folderOf = (id: string) => FOLDERS.find(({ ids }) => ids.includes(id))!.folder;
 
 let pieces: Map<string, Piece>;
 beforeAll(() => {
@@ -20,20 +29,19 @@ beforeAll(() => {
 });
 
 async function pagesOf(id: string): Promise<Sheet[]> {
-  const data = await fromSlice(slice(sliceOf(id)), id);
-  const pickup = pieces.get(id)!.pickup;
-  const got = await readSongFile(data!, '', pickup === undefined ? {} : { pickup });
+  const data = await fromSlice(slice(folderOf(id), sliceOf(id)), id);
+  const got = await readSongFile(data!, '', hintsOf(pieces.get(id)!));
   if (got.kind !== 'songs') throw new Error(`${id} is a ${got.kind}`);
   return got.songs.map(({ sheet }) => sheet);
 }
 
-describe('the pieces that come with the app', () => {
+describe.each(FOLDERS)('the pieces in $folder', ({ folder, ids, least, allowed }) => {
   it('lie in forty files, each in the one its number tells, and nothing else does', async () => {
-    const files = readdirSync(FOLDER).filter((name) => name.endsWith('.bin'));
+    const files = readdirSync(folder).filter((name) => name.endsWith('.bin'));
     expect(files).toHaveLength(SLICES);
     const found: string[] = [];
     for (const name of files) {
-      const all = await inflate(slice(name), 'deflate-raw', name);
+      const all = await inflate(slice(folder, name), 'deflate-raw', name);
       const length = new DataView(all.buffer, all.byteOffset).getUint32(0, true);
       const list = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + length))) as object;
       for (const id of Object.keys(list)) expect(sliceOf(id), id).toBe(name);
@@ -41,20 +49,39 @@ describe('the pieces that come with the app', () => {
     }
     expect(found.sort()).toEqual([...ids].sort());
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThan(1200);
+    expect(ids.length).toBeGreaterThan(least);
   });
 
   it('may all be passed on, and those whose licence asks for it are named', () => {
-    const notice = readFileSync(`${FOLDER}/NOTICE`, 'utf8');
+    const notice = readFileSync(`${folder}/NOTICE`, 'utf8');
     for (const id of ids) {
       const { licence } = pieces.get(id)!.terms;
-      expect(licence, id).toMatch(/CC0|public domain|\(CC BY 4\.0\)/i);
-      expect(new RegExp(`^${id}  `, 'm').test(notice), id).toBe(/BY 4\.0/.test(licence));
+      expect(licence, id).toMatch(allowed);
+      expect(new RegExp(`^${id}  `, 'm').test(notice), id).toBe(/\(CC BY/.test(licence));
+      // Each of the shared ones with the version it is shared under.
+      const version = /BY-SA ([\d.]+)/.exec(licence)?.[1];
+      if (version) expect(notice).toMatch(new RegExp(`^${id}  .*\\(${version}\\)$`, 'm'));
     }
   });
 
+  it('can be read by the app, every one that is tried', async () => {
+    // (All of them were read once when they were made. This is one in twelve.)
+    for (const id of ids.filter((_, i) => i % 12 === 5)) {
+      const pages = await pagesOf(id);
+      expect(pages.length, id).toBeGreaterThan(0);
+      for (const page of pages) expect(sounding(page).length, id).toBeGreaterThan(5);
+    }
+  });
+});
+
+describe('the pieces that come with the app', () => {
+  it('lie in one folder each', () => {
+    const [free, alike] = FOLDERS.map(({ ids }) => new Set(ids));
+    expect([...free!].filter((id) => alike!.has(id))).toEqual([]);
+  });
+
   it('are nothing where a piece is not among them', async () => {
-    expect(await fromSlice(slice('00.bin'), '999999')).toBeNull();
+    expect(await fromSlice(slice(FREE, '00.bin'), '999999')).toBeNull();
     await expect(fromSlice(new Uint8Array([1, 2, 3]), '40')).rejects.toThrow();
   });
 
@@ -80,6 +107,24 @@ describe('the pieces that come with the app', () => {
     expect(page!.tempo).toBe(44);
   });
 
+  it('are played by whom the library names, go back where the page says so, and sound where they should', async () => {
+    // The file of this one leaves both guitars to a piano.
+    const [duo] = await pagesOf('931');
+    expect(new Set(playersOfSheet(duo!))).toEqual(new Set(['guitar']));
+    expect(new Set(duo!.voices.map(({ name }) => name))).toEqual(new Set(['Guitar 1', 'Guitar 2']));
+    expect([duo!.tempo, duo!.meter.num, duo!.meter.den]).toEqual([48, 3, 8]);
+    // (A beginning before the first bar, and 125 bars with every repeat played.)
+    expect(duo!.bars).toHaveLength(126);
+    // Typed as they are printed, these notes would lie an octave too high for a guitar.
+    const [study] = await pagesOf('1641');
+    expect(new Set(playersOfSheet(study!))).toEqual(new Set(['guitar']));
+    expect(Math.min(...sounding(study!).map(({ midi }) => midi))).toBeLessThan(48);
+    // An orchestra has nobody left over for the piano to play, not even the kettledrums.
+    const [symphony] = await pagesOf('941');
+    expect(symphony!.voices.length).toBeGreaterThan(20);
+    expect(playersOfSheet(symphony!)).not.toContain(null);
+  });
+
   it('have a speed of their own where their source names none', async () => {
     const [turkish] = await pagesOf('108');
     expect(turkish!.tempo).toBe(126);
@@ -87,14 +132,5 @@ describe('the pieces that come with the app', () => {
     expect((await pagesOf('1528')).map(({ tempo }) => tempo)).toEqual([72, 104, 60, 126]);
     // And the speed that the page sets after its first rest, not the one the file begins with.
     expect((await pagesOf('1583'))[0]!.tempo).toBe(110);
-  });
-
-  it('can be read by the app, every one that is tried', async () => {
-    // (All of them were read once when they were made. This is one in twelve.)
-    for (const id of ids.filter((_, i) => i % 12 === 5)) {
-      const pages = await pagesOf(id);
-      expect(pages.length, id).toBeGreaterThan(0);
-      for (const page of pages) expect(sounding(page).length, id).toBeGreaterThan(5);
-    }
   });
 });

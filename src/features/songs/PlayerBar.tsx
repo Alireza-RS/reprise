@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { RangeInput } from '../../ui/RangeInput';
+import { SoundsLine } from '../../ui/SoundsLine';
 import type { Player } from './player';
 
 /** Minutes and seconds, as a record player shows them. */
@@ -93,6 +94,7 @@ export function PlayerBar({ player }: { player: Player }) {
             {clock(shown)} / {clock(of)}
           </span>
         </div>
+        <SoundsLine />
       </div>
     </div>
   );

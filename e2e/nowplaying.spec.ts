@@ -251,7 +251,7 @@ test('every find can be heard, says who plays in it, and the list can be narrowe
         .join(' '),
     );
   expect(await orderOf()).toBe('heard heard heard heard heard heard');
-  await expect(finds.first().getByTestId('find-plays')).toHaveText(/^For \S+/);
+  await expect(finds.getByTestId('find-plays').first()).toHaveText(/^For \S+/);
 
   // Who plays, and in how many of them.
   await expect(page.getByTestId('kind-all')).toHaveText(`All ${all.length}`);

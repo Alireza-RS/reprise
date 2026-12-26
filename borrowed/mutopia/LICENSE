@@ -12,7 +12,8 @@ Whoever typed in a piece also chose how it may be used:
 
 What was changed: the sources are texts for the program LilyPond, which made MIDI
 files of them. Parts for one player were left out where the whole piece is there as
-well. Where a source gives the speed in a word only, or not at all, a usual one was
-put in. Nothing was changed in the notes.
+well. Where a source gives LilyPond no speed in numbers, the one that is printed on
+its page or a usual one was put in. Nothing was changed in the notes.
 
-No piece whose licence asks for more than that is in here.
+No piece whose licence asks for more than that is in here. Those are in the folder
+mutopia-share-alike beside this one.

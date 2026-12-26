@@ -27,8 +27,8 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   const { page, web } = obsidian;
   // The pieces that come with the web page are fetched from where the code of the app is kept.
   web.answer = (url) => {
-    const slice = /borrowed\/mutopia\/(\d\d\.bin)$/.exec(url);
-    return slice ? new Uint8Array(readFileSync(`borrowed/mutopia/${slice[1]}`)) : plenty(url);
+    const slice = /borrowed\/mutopia(-share-alike)?\/\d\d\.bin$/.exec(url)?.[0];
+    return slice ? new Uint8Array(readFileSync(slice)) : plenty(url);
   };
   await obsidian.openApp();
   await page.getByTestId('link-songs').click();
@@ -77,9 +77,9 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   expect(kept!.terms!.library).toBe('Mutopia');
   expect(pitches(kept!.abc).length).toBeGreaterThan(1300);
 
-  // One whose licence asks for more is not among them. Its library gives it to the plugin, though not to a web page.
-  await where.fill('minute waltz');
-  await expect(first.getByTestId('look')).toContainText('Minute Waltz');
+  // One that the app could not make itself is not among them. Its library gives it to the plugin, though not to a web page.
+  await where.fill('pictures at an exhibition');
+  await expect(first.getByTestId('look')).toContainText('Pictures at an Exhibition');
   await expect(first.getByTestId('find-about')).toContainText('G major, 3/4, 8 bars');
   expect(web.asked).toContainEqual(
     expect.stringMatching(/^https:\/\/www\.mutopiaproject\.org\/ftp\/\S+\.mid$/),

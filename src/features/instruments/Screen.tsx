@@ -163,7 +163,7 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
     <main class="page" ref={page} data-testid="instruments">
       <PageTop title="Instruments" label="Play" tone="gilt" />
       <p class="lede">
-        Twenty-three instruments and the piano, each recorded note by note, under your own keys.
+        Twenty-four instruments and the piano, each recorded note by note, under your own keys.
         Choose one and play it: on the keyboard at the cable, on the keys below, or on the letters
         of a computer (A S D F and on are the white keys, W E T Y U the black ones).
       </p>

@@ -30,6 +30,7 @@ export const INSTRUMENTS = [
   'glockenspiel',
   'vibraphone',
   'pluckedbass',
+  'kettledrums',
 ] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 
@@ -58,6 +59,7 @@ export const CALLED: Record<Instrument, string> = {
   glockenspiel: 'glockenspiel',
   vibraphone: 'vibraphone',
   pluckedbass: 'plucked bass',
+  kettledrums: 'kettledrums',
 };
 
 /** What a file says of a part: its name, and the number of its sound where it gives one. */
@@ -73,7 +75,7 @@ export interface PartSays {
  * singer may be, or the largest of the strings.
  */
 type Group = 'strings' | 'brass' | 'voice' | 'plucked' | 'deep';
-type Plays = Instrument | Group | null;
+export type Plays = Instrument | Group | null;
 const GROUPS: readonly string[] = ['strings', 'brass', 'voice', 'plucked', 'deep'];
 
 /**
@@ -116,6 +118,7 @@ const NUMBERED: readonly (readonly [from: number, to: number, plays: Plays])[] =
   [44, 44, 'strings'],
   [45, 45, 'plucked'],
   [46, 46, 'harp'],
+  [47, 47, 'kettledrums'],
   [48, 51, 'strings'],
   [52, 54, 'voice'],
   [56, 56, 'trumpet'],
@@ -132,6 +135,9 @@ const NUMBERED: readonly (readonly [from: number, to: number, plays: Plays])[] =
   [74, 74, 'recorder'],
   [75, 77, 'flute'],
   [78, 79, 'recorder'],
+  // Two synthesisers that sing.
+  [85, 85, 'voice'],
+  [91, 91, 'voice'],
   [104, 106, 'guitar'],
   [107, 107, 'harp'],
   [108, 108, 'marimba'],
@@ -227,8 +233,9 @@ export function hasHands(part: PartSays): boolean {
  * with spaces where there were dots and dashes.
  */
 const NAMED: readonly (readonly [RegExp, Plays])[] = [
-  // What is beaten and has no keys of its own stays with the piano.
-  [/drum|perc|schlag|batter|cymbal|becken|triang|tambour|\btimp|pauke|timbal|kettle|trommel/, null],
+  [/\btimp|pauke|timbal|kettle/, 'kettledrums'],
+  // What else is beaten has no keys of its own, and stays with the piano.
+  [/drum|perc|schlag|batter|cymbal|becken|triang|tambour|trommel/, null],
   [/harpsi|cembal|clavecin|spinet|virginal/, 'harpsichord'],
   [/piano|klavier|clavier|\bpno\b|\bpf\b|keyboard|flugel\b/, null],
   [/recorder|blockfl|flauto dolce|flute a bec|flauta dulce|flute douce/, 'recorder'],
@@ -287,7 +294,7 @@ const plain = (name: string) =>
     .trim();
 
 /** What a part is, before its size is known. */
-function kindOf(part: PartSays): Plays {
+export function kindOf(part: PartSays): Plays {
   const { program } = part;
   const numbered =
     program === undefined

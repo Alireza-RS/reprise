@@ -359,10 +359,15 @@ sound goes in, and measure what reaches the loudspeaker (`e2e/loudness.spec.ts`)
 
 Of the first and the third library only the names of the pieces are in this
 repository. Their notes stay where they are until somebody asks for one. Mutopia
-lets no other web page read its files. So 1,232 of its pieces, those that may be
-passed on by anyone, come with the app: `borrowed/mutopia` holds their notes, which
-`scripts/pieces.py` made with LilyPond from the library's own sources. They lie beside
-the web page and are fetched one at a time. OpenEWLD holds 502 songs and calls all of them
+lets no other web page read its files. So 1,951 of its pieces come with the app: all but
+42, which today's LilyPond cannot read. `scripts/pieces.py` made their notes with it from
+the library's own sources. Where a page has a first and a second ending, the piece goes back
+in between, but for 30 pieces in which only one staff says so: there the endings follow each
+other. The pieces lie beside the web page and are fetched one at a time.
+`borrowed/mutopia` holds the 1,242 that may be passed on by anyone, or with their source
+named. Whoever typed in the other 709 asks in addition that a changed version is passed on
+under the same terms. So they have a folder of their own, `borrowed/mutopia-share-alike`,
+which says so for each of them. OpenEWLD holds 502 songs and calls all of them
 free. We looked at who wrote each of them and left out the ones for which that
 is not certain: `scripts/libraries.mjs` makes the list and says why for each.
 
@@ -444,10 +449,10 @@ what is hard about a song, and what a change does to its history) and
 ### The other instruments
 
 A part that was written for another instrument is played by recordings of that
-instrument. There are twenty-three: violin, viola, cello and double bass, the double bass
+instrument. There are twenty-four: violin, viola, cello and double bass, the double bass
 plucked, flute, recorder, oboe, clarinet, bassoon and saxophone, trumpet, horn, trombone
-and tuba, organ and harpsichord, guitar and harp, marimba, xylophone, vibraphone and
-glockenspiel. Their makers gave the recordings away free of any condition
+and tuba, organ and harpsichord, guitar and harp, marimba, xylophone, vibraphone,
+glockenspiel and kettledrums. Their makers gave the recordings away free of any condition
 (`borrowed/instruments/`).
 
 **How one sounds.** Of each instrument a few notes in every octave were recorded. A key
@@ -475,11 +480,22 @@ song keeps what its file said in a line of its text (`% reprise-parts`). Songs t
 added before version 1.7.0 have no such line and stay with the piano until they are added
 again.
 
-**Where the recordings are.** Each instrument is one file of 0.07 to 0.8 MB, 9.9 MB
+For the free pieces the library is believed before the file. It says beside the title what
+a piece is for: "2 Guitars", "Voice (SATB)". Whoever typed the piece in often let the
+computer play all of it with one sound, a piano's as a rule, or stood a flute in for the
+pipes of an organ. In 397 of the 1,951 pieces that come with the app the file and the library
+did not agree (`src/engine/files/cast.ts`). Music for the guitar is printed an octave higher
+than it sounds, and in 146 of those pieces it was typed as it is printed. They are set down
+to where a guitar sounds.
+
+**Where the recordings are.** Each instrument is one file of 0.07 to 0.8 MB, 10 MB
 together, and none of them travels with the app. The web page fetches one from beside
 itself when a piece first needs it, and the browser keeps it from then on. The plugin
 fetches it from where this code is kept, says so once, and keeps it beside itself as
-`instrument-<name>.mp3`. Where one cannot be had, the piano plays its part. "Each part on
+`instrument-<name>.mp3`. A piece waits for its instruments, and the page counts how many
+are there. Where one cannot be had, the piano plays its part, and the page names it. On a
+line of 1.5 megabits a second a duo for guitars began after 4 seconds, and an overture for 26
+parts with twelve kinds of instruments after 35, the first time. "Each part on
 its own instrument" in the settings, under "Sound", gives every part back to the piano.
 
 **Playing one yourself.** The page "Instruments" puts any of them under your own keys: a
@@ -1437,8 +1453,8 @@ SIL Open Font License 1.1. Their licence texts are in `public/licences/`.
 
 The piano is the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
 by Alexander Holm, under the Creative Commons licence Attribution 3.0, cut and evened out for the
-app. The pieces in `borrowed/mutopia` were typed in by the people of the Mutopia Project. The other
-instruments are from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and
+app. The pieces in `borrowed/mutopia` and `borrowed/mutopia-share-alike` were typed in by the
+people of the Mutopia Project. The other instruments are from [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and
 [VCSL](https://github.com/sgossner/VCSL) of Versilian Studios and from the
 [Spanish classical guitar](https://github.com/freepats/spanish-classical-guitar) of the FreePats
 project, all three free of any condition (CC0). The drums of a song are
@@ -1461,7 +1477,8 @@ licence. The list is read from the finished bundle, so a package added later
 cannot be left out, and the build stops if a package is under a licence
 other than MIT, ISC, BSD, Apache 2.0 or 0BSD, or comes with no licence text.
 (Recordings and notes may also be under CC0 or a Creative Commons licence that asks only
-for the source to be named.)
+for the source to be named. The one folder of pieces that are shared alike is named in that
+check: nothing else may come under such a licence.)
 The app's About page links to all of these.
 
 ## What is deliberately not in this repository

@@ -14,6 +14,13 @@ const ALLOWED_FOR_SOUNDS = ['CC0-1.0', 'CC-BY-3.0', 'CC-BY-4.0'];
 /** What is not a package has a folder of its own here, with a package.json and a licence text like one. */
 const BORROWED = '/borrowed/';
 
+/**
+ * One of these folders holds notes whose makers ask that what is made of them is shared on the same
+ * terms. They are files of their own, fetched one at a time, and no code is made of them.
+ */
+const SHARED_ALIKE = '/borrowed/mutopia-share-alike';
+const ALLOWED_THERE = ['CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'CC-BY-SA-2.5'];
+
 /** The licence text a package came with: a file of its own or, failing that, the section of its README. */
 function licenceText(folder: string): string | null {
   const names = readdirSync(folder);
@@ -68,9 +75,12 @@ export function thirdPartyText(folders: Iterable<string>): string {
       license?: string;
       homepage?: string;
     };
-    const allowed = folder.replaceAll('\\', '/').includes(BORROWED)
-      ? [...ALLOWED_LICENCES, ...ALLOWED_FOR_SOUNDS]
-      : ALLOWED_LICENCES;
+    const place = folder.replaceAll('\\', '/');
+    const allowed = place.endsWith(SHARED_ALIKE)
+      ? ALLOWED_THERE
+      : place.includes(BORROWED)
+        ? [...ALLOWED_LICENCES, ...ALLOWED_FOR_SOUNDS]
+        : ALLOWED_LICENCES;
     if (!pkg.license?.split(' AND ').every((one) => allowed.includes(one)))
       throw new Error(
         `${pkg.name} is under "${pkg.license ?? 'no licence'}", which is not one of ${allowed.join(', ')}`,

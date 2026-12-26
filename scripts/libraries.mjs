@@ -284,7 +284,8 @@ for (const [folder, files] of [...pieces].sort((a, b) => (a[0] < b[0] ? -1 : 1))
     licence,
     field('mutopiaopus'),
     field('mutopiainstrument'),
-    field('maintainer'),
+    // (Some give their address with their name. It is not passed on.)
+    field('maintainer').replace(/\s*<[^<>]*@[^<>]*>/, ''),
     isPacked ? 'zip' : pickupIn(texts[0]),
   );
   counts.mutopia += 1;

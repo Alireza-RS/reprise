@@ -8,8 +8,10 @@
 // round for as long as the key is down, and its end is never reached.
 //
 // Each instrument is a file of its own, some hundreds of kilobytes, and is
-// fetched when a piece first needs it. Until it is there the piano plays.
+// fetched when a piece first needs it. Until it is there the piano plays, and
+// `lacking` says so.
 
+import { signal } from '@preact/signals';
 import kept from '../../borrowed/instruments/notes.json';
 import { instrumentFile } from '../app/host';
 import type { Instrument } from '../engine/score/players';
@@ -94,16 +96,55 @@ function tidy(): void {
   for (const [name] of spare.slice(0, Math.max(0, spare.length - MOST_KEPT))) packs.delete(name);
 }
 
+/** So many are fetched at once: on a slow line an orchestra comes one by one, and not all of it at the very end. */
+const LANES = 3;
+let busy = 0;
+const waiting: (() => void)[] = [];
+
 async function load(name: Instrument): Promise<void> {
-  const file = await instrumentFile(name, true);
-  // This kind of context may work before anybody has touched the page.
-  const track = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(file);
-  packs.set(name, {
-    track,
-    late: latenessOf(track.getChannelData(0), track.sampleRate),
-    usedAt: performance.now(),
-  });
-  tidy();
+  if (busy < LANES) busy += 1;
+  else await new Promise<void>((begin) => waiting.push(begin));
+  try {
+    const file = await instrumentFile(name, true);
+    // This kind of context may work before anybody has touched the page.
+    const track = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(file);
+    packs.set(name, {
+      track,
+      late: latenessOf(track.getChannelData(0), track.sampleRate),
+      usedAt: performance.now(),
+    });
+    tidy();
+  } finally {
+    // (Whoever asked last goes first: that is what somebody wants to hear now.)
+    const next = waiting.pop();
+    if (next) next();
+    else busy -= 1;
+  }
+}
+
+export type Needed = Instrument | 'drums';
+
+/** What a piece lacks that plays or is about to: for the page, so that the piano never stands in for anything unsaid. */
+export interface Lacking {
+  /** How many had to be fetched. */
+  of: number;
+  coming: readonly Needed[];
+  /** What could not be had. */
+  failed: readonly Needed[];
+  /** Whether the piece still waits for them. */
+  isWaiting: boolean;
+}
+export const lacking = signal<Lacking | null>(null);
+
+/** Takes note that something has come, or that it could not be had. */
+export function tookNote(name: Needed, isThere: boolean): void {
+  const now = lacking.value;
+  if (!now || ![...now.coming, ...now.failed].includes(name)) return;
+  const others = (names: readonly Needed[]) => names.filter((one) => one !== name);
+  const coming = others(now.coming);
+  const failed = [...others(now.failed), ...(isThere ? [] : [name])];
+  const isOver = !now.isWaiting && coming.length === 0 && failed.length === 0;
+  lacking.value = isOver ? null : { ...now, coming, failed };
 }
 
 /** Whether an instrument's recordings are there. */
@@ -117,10 +158,14 @@ export function fetchInstrument(name: Instrument): Promise<void> {
     attempt = load(name);
     coming.set(name, attempt);
     attempt.then(
-      () => coming.delete(name),
+      () => {
+        coming.delete(name);
+        tookNote(name, true);
+      },
       () => {
         failedAt.set(name, performance.now());
         coming.delete(name);
+        tookNote(name, false);
       },
     );
   }
@@ -135,37 +180,62 @@ export function dropInstruments(): void {
   wanted = new Set();
 }
 
-/** How long a piece waits for its instruments, in ms. */
-const WAIT_MS = 5000;
+/** How long a piece waits for its instruments while none of them comes, in ms. An orchestra's are five megabytes. */
+const WAIT_MS = 15_000;
+/** Counts the pieces: one that was stopped long ago has nothing to say about what is lacking now. */
+let turn = 0;
 
 /**
- * Begins to play as soon as the instruments of the piece are there, and the
- * piano: nobody should hear the first bars of a quartet on a piano. What has
- * not come in time is played by the piano until it has, and drums that have
- * not come are not heard until they have.
+ * Begins to play as soon as the instruments of the piece are there: nobody
+ * should hear the first bars of a quartet on a piano. `players` says who plays
+ * each part, where null is the piano. What has not come in time is played by
+ * the piano until it has, and drums that have not come are not heard until
+ * they have. `lacking` says all of it while it is so.
  */
 export function withInstruments(
-  names: readonly Instrument[],
+  players: readonly (Instrument | null)[],
   begin: () => { stop: () => void },
-  /** Something else that the piece needs, such as the drums. */
-  also?: { isThere: () => boolean; fetch: () => Promise<void> },
+  /** For a piece with drums. */
+  drums?: { isThere: () => boolean; fetch: () => Promise<void> },
 ): { stop: () => void } {
+  const names = [...new Set(players)].filter((one) => one !== null);
   wanted = new Set(names);
-  const missing = names.filter((name) => !packs.has(name));
-  const more = also && !also.isThere() ? [also.fetch()] : [];
-  if (missing.length === 0 && more.length === 0) return withPiano(begin);
+  turn += 1;
+  const mine = turn;
+  const missing: Needed[] = names.filter((name) => !packs.has(name));
+  if (drums && !drums.isThere()) missing.push('drums');
+  const isAllThere = missing.length === 0;
+  lacking.value = isAllThere
+    ? null
+    : { of: missing.length, coming: missing, failed: [], isWaiting: true };
+  // (A quartet needs no piano, unless something for it cannot be had.)
+  const needsPiano = names.length === 0 || players.includes(null);
+  if (isAllThere) return needsPiano ? withPiano(begin) : begin();
+
   let playing: { stop: () => void } | null = null;
   let isOver = false;
+  let limit = 0;
   const start = () => {
     window.clearTimeout(limit);
-    if (!isOver) playing ??= begin();
+    if (isOver || playing) return;
+    const now = lacking.value;
+    const isLacking = turn === mine && now && now.coming.length + now.failed.length > 0;
+    if (turn === mine) lacking.value = isLacking ? { ...now, isWaiting: false } : null;
+    playing = needsPiano || isLacking ? withPiano(begin) : begin();
   };
-  const limit = window.setTimeout(start, WAIT_MS);
-  void Promise.allSettled([fetchPiano(), ...missing.map(fetchInstrument), ...more]).then(start);
+  const waitOn = () => {
+    window.clearTimeout(limit);
+    limit = window.setTimeout(start, WAIT_MS);
+  };
+  waitOn();
+  const all = missing.map((name) => (name === 'drums' ? drums!.fetch() : fetchInstrument(name)));
+  for (const one of all) one.then(waitOn, () => undefined);
+  void Promise.allSettled(needsPiano ? [...all, fetchPiano()] : all).then(start);
   return {
     stop() {
       isOver = true;
       window.clearTimeout(limit);
+      if (turn === mine) lacking.value = null;
       playing?.stop();
     },
   };
@@ -184,6 +254,7 @@ const FALLS: Partial<Record<Instrument, number | null>> = {
   harpsichord: 0.07,
   guitar: 0.18,
   pluckedbass: 0.12,
+  kettledrums: 0.35,
   harp: null,
   marimba: null,
   xylophone: null,

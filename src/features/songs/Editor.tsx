@@ -46,6 +46,7 @@ import { notes, type NoteEvent } from '../../input/hub';
 import { Dock } from '../../ui/Dock';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
+import { SoundsLine } from '../../ui/SoundsLine';
 import { AsText } from './AsText';
 import { dropDraft, keepDraft } from './drafts';
 import { Finish } from './Finish';
@@ -493,6 +494,7 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
                 </button>
               </div>
               <Shapes {...hand} />
+              {isPlaying && <SoundsLine />}
             </div>
             <div class="pen-tabs" role="tablist" aria-label="What to put on the page">
               {TABS.map(([id, name]) => (

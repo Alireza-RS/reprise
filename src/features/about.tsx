@@ -462,7 +462,8 @@ function AboutScreen() {
         </p>
         <p>
           Many of the free pieces come with the app. People of the Mutopia Project have typed them
-          in and given them away, or ask only to be named, as they are beside each piece.
+          in and given them away, or ask to be named, as they are beside each piece. Some ask in
+          addition that whoever changes a piece and passes it on lets others do the same with it.
         </p>
         <p>
           The drum patterns for rap are played with recordings that musicians have given away: a

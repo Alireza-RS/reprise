@@ -33,6 +33,7 @@ import {
   type Nameless,
   type Stretch,
 } from '../score/spell';
+import { castBy, isAsPrinted } from './cast';
 import { FileTrouble, likelyTune, withBraces, type FileSong, type Part } from './filesong';
 import { DRUM_CHANNEL, parseMidi, type MidiFile } from './midifile';
 import { syllable, titleOf } from './reading';
@@ -115,6 +116,8 @@ export interface MidiHints {
   pickup?: number;
   /** The key, where it is known better than from what a MIDI file says of it. */
   key?: SheetKey;
+  /** Who plays, in the words of the library that the file is from: "2 Guitars". */
+  forWhat?: string;
 }
 
 const QUARTER = TICKS_PER_QUARTER;
@@ -128,7 +131,7 @@ export const readMidi = (data: Uint8Array, hints: MidiHints = {}): FileSong =>
 export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   const remarks: string[] = [];
   const scale = QUARTER / file.perQuarter;
-  const { players, drums, kit } = playersOf(file, scale);
+  const { players, drums, kit } = playersOf(file, scale, hints.forWhat ?? '');
   if (players.length === 0)
     throw new FileTrouble(
       drums ? 'There are only drums in this file.' : 'There are no notes in this file.',
@@ -136,6 +139,10 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   // Whatever is done to the times of the notes is done to the drums' as well: they go together.
   const everybody = kit ? [...players, kit] : players;
   if (drums && !kit) remarks.push('The noises in this file are left out.');
+  if (hints.forWhat && lowerGuitars(players, hints.forWhat))
+    remarks.push(
+      'Guitar music is printed an octave higher than it sounds, and this file has the printed notes. Here they sound where a guitar has them.',
+    );
 
   // Notation programs write every note exactly on its beat, hands do not.
   const near = Math.max(0.6 * scale, Math.min(1.1 * scale, QUARTER / 200));
@@ -285,6 +292,7 @@ const ORGAN = 2;
 function playersOf(
   file: MidiFile,
   scale: number,
+  forWhat: string,
 ): { players: Player[]; drums: boolean; kit: Player | null } {
   const players: Player[] = [];
   let drums = false;
@@ -351,11 +359,46 @@ function playersOf(
     const best = fits.indexOf(Math.max(...fits));
     if (fits[best]! > words.length / 2) players[best]!.words = words;
   }
+  if (forWhat) recast(players, labels, forWhat);
   joinHands(players, labels);
   const kit: Player | null = struck.length
     ? { name: 'Drums', family: -1, notes: struck, words: [] }
     : null;
   return { players, drums, kit };
+}
+
+/** Puts right who plays, where the library that a file is from knows better than the file. */
+function recast(players: readonly Player[], labels: readonly string[], forWhat: string): void {
+  const roles = castBy(
+    forWhat,
+    players.map(({ program, notes }, i) => ({
+      name: NO_NAME.test(labels[i]!) ? '' : labels[i]!,
+      ...(program === undefined ? {} : { program }),
+      isLine: isOneLine(notes),
+    })),
+  );
+  players.forEach((player, i) => {
+    const role = roles[i];
+    if (!role) return;
+    player.program = role.program;
+    player.family = role.program >> 3;
+    if (role.name) player.name = role.name;
+    else if (player.name === calledBy(player.program, player.family) || NO_NAME.test(labels[i]!))
+      player.name = calledBy(role.program, player.family);
+  });
+}
+
+/** Lets the guitars of a piece sound where they do, if the file has the printed notes. Says whether it had to. */
+function lowerGuitars(players: readonly Player[], forWhat: string): boolean {
+  const guitars = players.filter(({ family }) => family === GUITAR);
+  const keys = guitars.flatMap(({ notes }) => notes.map(({ midi }) => midi));
+  if (!isAsPrinted(forWhat, keys)) return false;
+  for (const { notes } of guitars)
+    for (const note of notes) {
+      note.midi -= 12;
+      if (note.grace) note.grace = note.grace.map((midi) => midi - 12);
+    }
+  return true;
 }
 
 /** Finds the two hands of one keyboard among players that follow each other. */

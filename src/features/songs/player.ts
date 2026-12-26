@@ -182,7 +182,8 @@ export function asPlayed(
       ...drumEvents(strokes),
     ],
     marks: [...notes, ...quiet].map(({ place }) => place),
-    players,
+    // (The chords under a tune are the piano's.)
+    players: under.length > 0 ? [...players, null] : players,
     hasDrums: strokes.length > 0,
   };
 }
@@ -345,7 +346,7 @@ export function playPage(
   // A browser lets a page sound only from a click on.
   audio();
   return withInstruments(
-    instrumentsOf(players),
+    players,
     () =>
       playSequence(events, {
         target: stageFor(hasDrums),
@@ -376,7 +377,7 @@ export function playSong(
   // (An instrument whose part rests is not fetched for it.)
   const rests = new Set(how.resting?.voices ?? []);
   return withInstruments(
-    instrumentsOf(players.filter((_, voice) => !rests.has(voice))),
+    players.filter((_, voice) => !rests.has(voice)),
     () =>
       playSequence(events, {
         target: stageFor(hasDrums),
@@ -399,7 +400,7 @@ type Running = Playing & { at: () => number };
 /** Plays a whole piece from so many seconds in, once the instruments it needs are there. */
 function playFrom(
   events: readonly SequenceEvent[],
-  needs: readonly Instrument[],
+  players: readonly (Instrument | null)[],
   from: number,
   onEnd: () => void,
   hasDrums = false,
@@ -410,7 +411,7 @@ function playFrom(
   /** On the audio clock, once the first note has really been handed over: the piano may have to be fetched first. */
   let ends: number | null = null;
   const playing = withInstruments(
-    needs,
+    players,
     () => {
       const sequence = playSequence(since(events, from), { target: stageFor(hasDrums), onEnd });
       ends = sequence.end;
@@ -452,7 +453,7 @@ export interface Player {
 export function usePlayer(): Player {
   const [now, setNow] = useState<{ name: string; title: string; isPaused: boolean } | null>(null);
   const events = useRef<readonly SequenceEvent[]>([]);
-  const needs = useRef<readonly Instrument[]>([]);
+  const players = useRef<readonly (Instrument | null)[]>([]);
   const drums = useRef(false);
   const running = useRef<Running | null>(null);
   /** Where a piece that is paused will go on. */
@@ -463,7 +464,7 @@ export function usePlayer(): Player {
     const mine = (turn.current += 1);
     running.current = playFrom(
       events.current,
-      needs.current,
+      players.current,
       from,
       () => {
         if (turn.current !== mine) return;
@@ -500,7 +501,7 @@ export function usePlayer(): Player {
       stop();
       const whole = asPlayed(sheet, 0, true, cast, resting);
       events.current = whole.events;
-      needs.current = instrumentsOf(whole.players);
+      players.current = whole.players;
       drums.current = whole.hasDrums;
       begin(0);
       setNow({ name, title, isPaused: false });

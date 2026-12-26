@@ -126,7 +126,9 @@ async function unpacked(data: Uint8Array, hints: MidiHints, depth: number): Prom
   let trouble: unknown;
   for (const name of inside.sort(byNumber).slice(0, MOST_AT_ONCE)) {
     try {
-      const own = inside.length === 1 ? hints : {};
+      // (How a piece begins is known of one that is whole, and who plays of all its parts.)
+      const { forWhat } = hints;
+      const own = inside.length === 1 ? hints : forWhat ? { forWhat } : {};
       const contents = await open(await zip.take(name), own, depth + 1);
       if (contents.kind === 'pack') return contents;
       for (const song of contents.songs) {

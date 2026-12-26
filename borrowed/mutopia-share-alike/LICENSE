@@ -1,0 +1,22 @@
+The notes in these files were typed in by the people of the Mutopia Project
+(https://www.mutopiaproject.org), from editions that are no longer protected.
+Whoever typed in a piece also chose how it may be used. Those of the pieces in this
+folder chose the Creative Commons licence Attribution-ShareAlike, in one of three
+versions. The file NOTICE names every piece with whoever typed it in and the version:
+
+- 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/legalcode
+- 3.0 Unported, https://creativecommons.org/licenses/by-sa/3.0/legalcode
+- 2.5 Generic, https://creativecommons.org/licenses/by-sa/2.5/legalcode
+
+They may be used, passed on and changed for any purpose, as long as their source is
+named, as it is there and beside each piece in the app, and as long as whoever passes
+on what has been made of a piece does so under the same licence.
+
+What was changed: the sources are texts for the program LilyPond, which made MIDI
+files of them. Parts for one player were left out where the whole piece is there as
+well. Where a source gives LilyPond no speed in numbers, the one that is printed on
+its page or a usual one was put in. Nothing was changed in the notes.
+
+Each of these MIDI files is shared under the licence of its piece. That holds for this
+folder only. The app is no part of it: it reads these files as it reads any other file
+of notes.

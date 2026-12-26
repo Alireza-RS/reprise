@@ -4,6 +4,7 @@
 
 import { askFor, HOST, NoAnswer } from '../../app/host';
 import { FileTrouble, type FileSong } from '../../engine/files/filesong';
+import type { MidiHints } from '../../engine/files/midi';
 import { readSongFile } from '../../engine/files/read';
 import { decodeText } from '../../engine/files/xml';
 
@@ -78,11 +79,16 @@ export function fetchPiece(piece: Piece): Promise<FileSong[]> {
   return got;
 }
 
+/** What the list knows of a piece and its file does not say. */
+export const hintsOf = ({ pickup, forWhat }: Piece): MidiHints => ({
+  ...(pickup === undefined ? {} : { pickup }),
+  ...(forWhat ? { forWhat } : {}),
+});
+
 async function take(piece: Piece): Promise<FileSong[]> {
   const own = isPacked(piece.id) ? await fetchPacked(piece.id) : null;
   const data = own ?? (await fetchFrom(piece.sites));
-  const hints = piece.pickup === undefined ? {} : { pickup: piece.pickup };
-  const contents = await readSongFile(data, '', hints);
+  const contents = await readSongFile(data, '', hintsOf(piece));
   if (contents.kind !== 'songs') throw new FileTrouble('This library sent something else.');
   const { songs } = contents;
   // What a piece is called and who wrote it is told by the list. Its files say less, or nothing.

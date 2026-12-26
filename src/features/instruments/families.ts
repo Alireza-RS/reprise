@@ -11,7 +11,7 @@ export const FAMILIES: readonly { name: string; of: readonly Playable[] }[] = [
   { name: 'Plucked', of: ['guitar', 'harp', 'pluckedbass'] },
   { name: 'Blown: wood', of: ['flute', 'recorder', 'oboe', 'clarinet', 'bassoon', 'saxophone'] },
   { name: 'Blown: brass', of: ['trumpet', 'horn', 'trombone', 'tuba'] },
-  { name: 'Struck bars', of: ['marimba', 'xylophone', 'vibraphone', 'glockenspiel'] },
+  { name: 'Struck', of: ['marimba', 'xylophone', 'vibraphone', 'glockenspiel', 'kettledrums'] },
 ];
 
 export const PLAYABLE: readonly Playable[] = FAMILIES.flatMap((family) => family.of);

@@ -44,12 +44,13 @@ describe('who plays a part', () => {
       ['Vibraphone', 'vibraphone'],
       ['Xylophon', 'xylophone'],
       ['Celesta', 'glockenspiel'],
-      // The piano, what is beaten, and names that say nothing.
+      ['Timp.', 'kettledrums'],
+      ['Pauken in C, G', 'kettledrums'],
+      // The piano, what else is beaten, and names that say nothing.
       ['Piano', null],
       ['Klavier', null],
       ['Flügel', null],
       ['Bass Drum', null],
-      ['Timp.', null],
       ['upper', null],
       ['Part 2', null],
       ['', null],

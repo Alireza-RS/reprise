@@ -31,6 +31,7 @@ import {
 import { Notation } from '../ui/Notation';
 import { Gauge } from './board/parts';
 import { PageTop } from '../ui/PageTop';
+import { SoundsLine } from '../ui/SoundsLine';
 import { Terms } from '../ui/Terms';
 import { Quest } from './skills/Quest';
 import { AtAGlance, type Place } from './song/AtAGlance';
@@ -317,6 +318,7 @@ export function SongScreen(props: { songId: string }) {
             </a>
           )}
         </div>
+        {isOn && <SoundsLine />}
         {(cast.length > 0 || hasDrums) && (
           <p class="small muted played-by" data-testid="song-players">
             Played by {heardIn(players, hasDrums)}.

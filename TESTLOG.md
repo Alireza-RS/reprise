@@ -3404,3 +3404,24 @@ microphone may listen for keys, and it is off until it is chosen.
 Not proven here: a real piano, a real microphone or a real cable. Where both hands play the
 same note an octave apart, the upper one cannot be told for certain, and an organ sound
 cannot be followed at all.
+
+## Who plays a free piece, and 709 more of them (26 December 2026)
+
+Version 1.13.0. "Für Elise" for two guitars was played by a piano, because its file says so and
+the app believed the file. Now the library's own word beside the title decides.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,287 passed in 109 files |
+| Browser tests that listen to pieces, instruments and drums, and those about finding and adding songs | 93 passed |
+| Inside Obsidian 1.15.1: the songs | 4 passed |
+| All 1,951 packed pieces read by the app, before and after | no error; 397 changed who plays, 146 of them also sound an octave lower; kettledrums in 18 |
+| A phone's screen, a line of 1.5 megabits a second, a machine four times slower | the duo began after 3.8 s, all by the guitar; Beethoven's "Fidelio" overture (26 parts, 12 instruments) after 35 s, all by its own instruments |
+
+Found on the way, and mended: 88 pieces with a first and a second ending go back in between (30
+do not, because only one of their staves says so, and LilyPond would send that one back alone).
+The piano stood in for an instrument that came late without a word. It does so only after 15
+seconds in which nothing came, and the page names whom it stands in for.
+
+Not proven here: a real phone on a real line.

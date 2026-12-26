@@ -122,11 +122,13 @@ test('of two that fit as well the one that can be heard here comes first', async
   await installWeb(page, refuses);
   await openFresh(page);
   await page.goto('./#/add');
-  // One of Beethoven's own is there as well, but its licence asks for more than a name.
   for (const words of ['moonlight sonata', 'greensleeves']) {
     await page.getByTestId('which-song').fill(words);
     await page.getByTestId('search').click();
-    await expect(page.locator('.find').first().getByTestId('find-hear')).toBeVisible();
+    const first = page.locator('.find').first();
+    await expect(first.getByTestId('find-hear')).toBeVisible();
+    // (The sonata lies in the folder of those that are to be shared alike.)
+    await expect(first.locator('.find-notes svg')).toBeVisible();
   }
 });
 
@@ -134,17 +136,17 @@ test('a piece that does not come with the app says how it can still be had', asy
   const asked = await installWeb(page, refuses);
   await openFresh(page);
   await page.goto('./#/add');
-  await page.getByTestId('which-song').fill('minute waltz chopin');
+  await page.getByTestId('which-song').fill('pictures at an exhibition mussorgsky');
   await page.getByTestId('search').click();
   const first = page.locator('.find').first();
-  await expect(first.getByTestId('look')).toContainText('Minute Waltz');
+  await expect(first.getByTestId('look')).toContainText('Pictures at an Exhibition');
   // It is said at once, and the library is not asked for what it will not give.
   const silent = first.getByTestId('find-silent');
   await expect(silent).toContainText('Mutopia does not let a web page fetch its files');
   await expect(silent).toContainText('inside Obsidian');
   await expect(silent.getByRole('link', { name: 'Save its file' })).toHaveAttribute(
     'href',
-    /^https:\/\/www\.mutopiaproject\.org\/ftp\/ChopinFF\/\S+(\.mid|-mids\.zip)$/,
+    /^https:\/\/www\.mutopiaproject\.org\/ftp\/MussorgskyM\/\S+(\.mid|-mids\.zip)$/,
   );
   await expect(first.getByTestId('find-hear')).toHaveCount(0);
   await expect(first.getByTestId('find-add')).toHaveCount(0);
@@ -155,6 +157,46 @@ test('a piece that does not come with the app says how it can still be had', asy
 
 test.describe('while the page itself cannot give it', () => {
   test.use({ serviceWorkers: 'block' });
+
+  test('a duo for guitars waits for the guitar, and says so when a piano has to stand in', async ({
+    page,
+  }) => {
+    let bring = () => {};
+    const brought = new Promise<void>((done) => (bring = done));
+    let isLost = true;
+    await page.route(/\/guitar-\w+\.mp3$/, async (route) => {
+      if (isLost) return route.abort();
+      await brought;
+      return route.continue();
+    });
+    await installEar(page);
+    await installWeb(page, refuses);
+    await openFresh(page);
+    await page.goto('./#/add');
+    await page.getByTestId('which-song').fill('für elise');
+    await page.getByTestId('search').click();
+    const duo = page.locator('.find').filter({ hasText: '2 Guitars' }).first();
+    const line = page.getByTestId('sounds-line');
+    await duo.getByTestId('find-hear').click();
+    await expect(line).toHaveText(
+      'The piano stands in for the guitar: the recordings could not be fetched.',
+    );
+    await page.getByTestId('now-stop').click();
+    await expect(line).toHaveCount(0);
+
+    isLost = false;
+    await sounded(page);
+    await duo.getByTestId('find-hear').click();
+    await expect(line).toHaveText('Fetching the guitar.');
+    await page.waitForTimeout(500);
+    expect((await sounded(page)).strokes).toEqual([]);
+    bring();
+    await expect(line).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    const heard = await sounded(page);
+    expect(heard.tones).toEqual([]);
+    expect(new Set(bowedOrBlown(heard).map(({ by }) => by))).toEqual(new Set(['guitar']));
+  });
 
   test('a piece that comes with the app is asked for at its library', async ({ page }) => {
     const data = await fromSlice(

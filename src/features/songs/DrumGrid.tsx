@@ -29,7 +29,8 @@ import {
 import { barIndexAt, ticksToSeconds, type Score } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { PageTop } from '../../ui/PageTop';
-import { instrumentsOf, songAsPlayed } from './player';
+import { SoundsLine } from '../../ui/SoundsLine';
+import { songAsPlayed } from './player';
 
 type Bars = readonly (readonly DrumHit[] | undefined)[];
 
@@ -175,7 +176,7 @@ function Grid({ song }: { song: Song }) {
       const events = barAsPlayed(score, at, hits);
       if (events.length === 0) return;
       playing.current = withInstruments(
-        [],
+        [null],
         () => playSequence(events, { target: stageWithDrums(), onEnd: end }),
         DRUM_KIT,
       );
@@ -183,7 +184,7 @@ function Grid({ song }: { song: Song }) {
       const isGuitar = song.instrument === 'guitar';
       const whole = songAsPlayed({ ...score, drums: [...bars] }, bar.number, isGuitar);
       playing.current = withInstruments(
-        instrumentsOf(whole.players),
+        whole.players,
         () =>
           playSequence(whole.events, {
             target: stageWithDrums(),
@@ -375,6 +376,7 @@ function Grid({ song }: { song: Song }) {
         )}
       </div>
 
+      {sounds && <SoundsLine />}
       <div class="row">
         <button
           type="button"

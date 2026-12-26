@@ -65,12 +65,16 @@ INSTRUMENTS = {
     "glockenspiel": ("struck", f"{VSCO}/Percussion/Glock", r"\.wav$"),
     "vibraphone": ("struck", f"{VCSL}/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets", r"_v2_rr1_Main\.wav$"),
     "pluckedbass": ("struck", f"{VSCO}/Strings/Solo Contrabass/Pizz", r"_v1_rr1\.wav$"),
+    "kettledrums": ("struck", f"{VCSL}/Membranophones/Struck Membranophones/Timpani 1/Hit", r"_v4_rr1_Sum\.wav$"),
 }
 # Bars of wood and metal do not sound their overtones where a string's or a pipe's lie.
 BARS = {"marimba", "xylophone", "glockenspiel", "vibraphone"}
 # Where a note's shape misleads by octaves (a soft pluck is mostly thump), the octave in the file's
 # name is believed instead: so many octaves lie between how this library counts and a piano's keys.
 OCTAVES = {"pluckedbass": 2}
+# The files of the five kettledrums do not say which notes they are. What is heard as a kettledrum's
+# note is the tone with which three others make 1 : 1.5 : 2 : 2.4. It was looked up in each.
+HEIGHTS = {"Timpani1": 41.53, "Timpani2": 46.84, "Timpani3": 49.54, "Timpani4": 52.48, "Timpani5": 54.62}
 
 NAMED = re.compile(r"(?:^|_)([A-G])(#?)(-?\d)(?:_|\.|$)")
 STEPS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
@@ -259,7 +263,8 @@ def held(x, hz):
 
 def pack(name):
     kind, folder, which = INSTRUMENTS[name]
-    files = sorted(f for f in os.listdir(folder) if re.search(which, f) and NAMED.search(f))
+    heights = {f: HEIGHTS.get(f.split("_")[0]) for f in os.listdir(folder)}
+    files = sorted(f for f in heights if re.search(which, f) and (heights[f] or NAMED.search(f)))
     taken = []
     for file in files:
         x = read(f"{folder}/{file}")
@@ -270,8 +275,8 @@ def pack(name):
         near = None
         if name in OCTAVES:
             near = 12 * (int(NAMED.search(file).group(3)) + OCTAVES[name]) + named(file)
-        midi = height(x, kind, name in BARS, named(file), near)
-        if round(midi) % 12 != named(file):
+        midi = heights[file] or height(x, kind, name in BARS, named(file), near)
+        if not heights[file] and round(midi) % 12 != named(file):
             print(f"   ! {file} sounds as key {midi:.2f}, which its name does not say: left out")
             continue
         taken.append((midi, file, x, floor))

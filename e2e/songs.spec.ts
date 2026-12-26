@@ -57,7 +57,11 @@ const CATALOGUE = readCatalogue(readFileSync('src/content/catalogue.txt', 'utf8'
 );
 const known = (words: string) => find(CATALOGUE, words).items;
 /** Those whose notes come with the app. Nobody is asked for them. */
-const PACKED = new Set(readFileSync('borrowed/mutopia/list.txt', 'utf8').trim().split(' '));
+const PACKED = new Set(
+  ['mutopia', 'mutopia-share-alike'].flatMap((folder) =>
+    readFileSync(`borrowed/${folder}/list.txt`, 'utf8').trim().split(' '),
+  ),
+);
 const nameOf = (piece: { sites: string[][] }) => `find-piece-${piece.sites[0]![0]}`;
 
 // ---- looking for it -------------------------------------------------------------------
@@ -348,7 +352,6 @@ test('Search also asks where folk tunes and printed pages are, and hands over fo
 
 test('a library that gives nothing is named, with what can be done instead', async ({ page }) => {
   const [aloha, second] = known('aloha oe');
-  const [waltz] = known('minute waltz');
   const file = decodeURIComponent(aloha!.sites[0]![0]!);
   const asked = await installWeb(page, (url) => {
     // The first does not let web pages read its files, the second has lost it.
@@ -382,18 +385,6 @@ test('a library that gives nothing is named, with what can be done instead', asy
   await page.getByTestId(nameOf(aloha!)).getByRole('button', { name: 'Show its notes' }).click();
   await expect.poll(() => asked.filter((url) => url === file).length).toBe(before + 1);
   expect(await songsKept(page)).toEqual([]);
-
-  // A library that is known to keep its files from web pages is not asked at all: the way round
-  // is said at once. (Inside Obsidian it is asked, and its copies after it.)
-  await page.goto('./#/add/minute%20waltz');
-  const silent = page.getByTestId(nameOf(waltz!)).getByTestId('find-silent');
-  await expect(silent).toContainText('Mutopia does not let a web page fetch its files');
-  await expect(silent.getByRole('link', { name: 'Save its file' })).toHaveAttribute(
-    'href',
-    waltz!.sites[0]![0]!,
-  );
-  await page.waitForTimeout(1200);
-  expect(asked.filter((url) => /mutopia/i.test(url))).toEqual([]);
 });
 
 test('without the internet the list is still there, and it is said why the notes are not', async ({

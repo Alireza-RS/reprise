@@ -44,6 +44,5 @@ Not here, because no recording free of conditions was found for them: a
 choir and a mandolin. Sung parts are played by a violin, a viola or a cello,
 whichever has their range, and a mandolin or a lute by the guitar.
 
-Kettledrums and plucked violins are in the two collections of Versilian
-Studios and are not packed yet. Until they are, the piano plays a part for
-kettledrums, and the harp or the plucked bass one for plucked strings.
+Plucked violins are in the collections of Versilian Studios and are not
+packed: the harp or the plucked bass plays a part for plucked strings.

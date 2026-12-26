@@ -9,7 +9,7 @@
 import kept from '../../borrowed/instruments/drums.json';
 import { instrumentFile } from '../app/host';
 import { closesHat, DRUMS_FILE, OPEN_HAT, strokeFor, type DrumSound } from '../engine/drums/kit';
-import { latenessOf } from './instruments';
+import { latenessOf, tookNote } from './instruments';
 
 /** Where each sound lies in the file and how long it is, in seconds, and how loud it is beside a stroke on the snare. */
 type Lies = readonly [at: number, long: number, share: number];
@@ -54,10 +54,14 @@ export function fetchDrums(): Promise<void> {
   if (!coming) {
     coming = load();
     coming.then(
-      () => (coming = null),
+      () => {
+        coming = null;
+        tookNote('drums', true);
+      },
       () => {
         failedAt = performance.now();
         coming = null;
+        tookNote('drums', false);
       },
     );
   }

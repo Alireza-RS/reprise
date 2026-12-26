@@ -2296,7 +2296,7 @@ Guitar-Skole no. 15 : Allegretto	M. Carcassi	CarcassiM/guitar-skole-no-15	1669	b
 Guitar-Skole no. 19 : Allegretto	M. Carcassi	CarcassiM/guitar-skole-no-19	1673	by4.0			Louie van Bommel	zip
 Guitar-Skole no. 22 : Allegretto	M. Carcassi	CarcassiM/guitar-skole-no-22	1676	by4.0			Louie van Bommel	zip
 Sally in Our Alley	H. Carey	CareyH/sally	432	0			Stan Sanderson	1.5
-Duet in G	F. Carulli	CarulliF/carulli-duet-in-g	17	sa4.0		Guitar Duet	jeff covey <jeff.covey@pobox.com>	0
+Duet in G	F. Carulli	CarulliF/carulli-duet-in-g	17	sa4.0		Guitar Duet	jeff covey	0
 Fughetta	F. Carulli	CarulliF/carulli-fughetta	568	sa4.0		Guitar Duet	jeff covey	0
 Guitar-Skole no. 1 : Waltz, op. 241, no 1	F. Carulli	CarulliF/guitar-skole-no-01	1656	by4.0			Louie van Bommel	zip
 Guitar-Skole no. 6 : Waltz, op. 241, no. 4	F. Carulli	CarulliF/guitar-skole-no-06	1660	by4.0			Louie van Bommel	zip
@@ -2920,7 +2920,7 @@ Guitar-Skole no. 21 : Tempo di marcia	J. K. Mertz	MertzJK/guitar-skole-no-21	167
 Etude in A minor	J. K. Mertz	MertzJK/mertz_etude	111	0			Emre Akbas	0
 Marion (hymntune)	A. H. Messiter	MessiterAH/marion	1258	0		Voice (SATB)	Steve Dunlop	1
 Deutsches Weihelied	A. Methfessel	MethfesselA/Weihelied	631	by4.0		Choir (SATB)	Klaus Rettinghaus	1
-Pavan 2	L. Milan	MilanL/milan-pavan2	24	0		Vihuela, Guitar	jeff covey <jeff.covey@pobox.com>	0
+Pavan 2	L. Milan	MilanL/milan-pavan2	24	0		Vihuela, Guitar	jeff covey	0
 La Bayadère - Acte II	L. A. Minkus	MinkusLA/bayadere-acteII	892	0		Piano	Laurence Sardain	0
 La Bayadère - Allegretto delicato	L. A. Minkus	MinkusLA/bayadere-allegretto	893	0		Piano and Flute	Laurence Sardain	0
 La Bayadère - Variation de Nikya	L. A. Minkus	MinkusLA/bayadere-nikya	894	0		Piano, Flute and Horn	Laurence Sardain	0
