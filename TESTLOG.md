@@ -3221,3 +3221,7 @@ songs that were added before this version stay with the piano until they are add
 Not proven here: how it sounds to ears (a held note of ten seconds, strings in place of singers),
 Firefox and Safari decoding these files, Obsidian on a phone, a real keyboard at a cable with the
 new page, a slow connection, and the last five minutes of that movement.
+
+GitHub's first pass of this version stopped at one browser test, and nothing was published. An
+older test listened for the sung line of a song on the piano. That line is played by a violin
+now, which is what this version is for, and the test listens for that instead.

@@ -372,3 +372,31 @@ export function beatOf({ tones }: Sounded, level = 1): number {
 /** The home note of a tune, 0 for C to 11 for B: the one that its notes lean on. */
 export const homeOf = ({ tones }: Sounded): number =>
   rankKeys(noteWeights(tones.map(({ midi, dur }) => ({ midi, length: dur }))))[0]!.pc;
+
+/** What is known of each instrument's file: how long it is, and where each recorded note lies in it. */
+const INSTRUMENTS = JSON.parse(
+  readFileSync(new URL('../borrowed/instruments/notes.json', import.meta.url), 'utf8'),
+) as Record<string, { seconds: number; notes: { midi: number; at: number }[] }>;
+
+/**
+ * The keys that came from the recordings of an instrument, and from whose. A note is begun where
+ * it lies in its instrument's file, a moment later by what the coder of the file put before
+ * everything. Two files can be nearly as long as each other, so the instrument is told by that
+ * place: it is the one that has a note beginning just there.
+ */
+export function bowedOrBlown({ strokes }: Sounded): { by: string; midi: number; at: number }[] {
+  return strokes.flatMap(({ samples, from, rate, at }) => {
+    const fits = Object.entries(INSTRUMENTS)
+      .filter(([, { seconds }]) => Math.abs(samples / 48000 - seconds) < 0.2)
+      .flatMap(([by, { notes }]) => {
+        const note = notes.findLast((one) => one.at < from + 0.001);
+        return note ? [{ by, note, after: from - note.at }] : [];
+      })
+      .filter(({ after }) => after < 0.08)
+      .sort((a, b) => a.after - b.after);
+    const [best] = fits;
+    return best
+      ? [{ by: best.by, midi: Math.round(best.note.midi + 12 * Math.log2(rate)), at }]
+      : [];
+  });
+}

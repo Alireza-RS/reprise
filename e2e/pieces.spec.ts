@@ -4,7 +4,7 @@ import { readSongFile } from '../src/engine/files/read';
 import { readAbc } from '../src/engine/score/abc';
 import { sounding } from '../src/engine/score/sheet';
 import { fromSlice, sliceOf } from '../src/engine/songs/pack';
-import { installEar, sounded } from './ear';
+import { bowedOrBlown, installEar, sounded } from './ear';
 import { loudest, struckIn } from './hearing';
 import { openFresh, storedDocs } from './helpers';
 import { installRoom, recordedSamples, recordStart } from './room';
@@ -99,10 +99,18 @@ test('a song is heard with its piano, though the page to be learned has only the
   await first.getByTestId('find-hear').click();
   await page.waitForTimeout(3500);
   await first.getByTestId('find-hear').click();
-  const { tones } = await sounded(page);
-  const keys = new Set(tones.map(({ midi }) => midi));
-  // The voice, the right hand and the left.
-  for (const key of [72, 76, 64, 67, 36, 43]) expect(keys, `${key}`).toContain(key);
+  const heard = await sounded(page);
+  // The right hand and the left are the piano's.
+  const keys = new Set(heard.tones.map(({ midi }) => midi));
+  for (const key of [64, 67, 36, 43]) expect(keys, `${key}`).toContain(key);
+  // What is sung is played by a bowed string, which stands in for the singer.
+  const sung = bowedOrBlown(heard);
+  for (const key of [72, 76])
+    expect(
+      sung.map(({ midi }) => midi),
+      `${key}`,
+    ).toContain(key);
+  expect(new Set(sung.map(({ by }) => by))).toEqual(new Set(['violin']));
   // One who opens the file hears it whole as well. What is kept is the tune.
   await first.getByTestId('find-add').click();
   await expect(first.getByTestId('added')).toBeVisible();
