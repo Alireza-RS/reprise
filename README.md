@@ -20,7 +20,8 @@ and of any song whose chords you paste, with a small band to play them with.
 Version 1.9 brought the guitar: a tuner, the first chords, and changes and
 strumming that the app hears through the microphone. Version 1.10 brought recorded
 beats to rap over: four that come with the app, and any sound file of your own,
-whose speed and bars the app finds by listening. The next parts are being
+whose speed and bars the app finds by listening. Version 1.11 added a search
+for beats that their makers share with everybody. The next parts are being
 built, and are marked "Not built yet" on the app's Roadmap page. `TESTLOG.md` records what has
 been tested, and how.
 
@@ -420,7 +421,11 @@ asks `raw.githubusercontent.com` once, and only where its recordings do not lie 
 plugin, when a note is first wanted. The other instruments are fetched in the same two
 ways, each once, when a piece or the page "Instruments" first needs it, and so are the
 recordings of the drums, when a song with drums is first played, and each of the four beats,
-when it is first heard.
+when it is first heard. "Find a free one" on the page "Beats" sends the words you typed to
+`api.openverse.org` when you press "Search", and nothing with them. "Hear it" plays a find
+from the site it lies on, and "Keep it as a beat" fetches its file from there. Those sites
+then see the address of your device, as every site does that is asked for something, but
+not from which page it was asked: the app tells no other site where it lies.
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. Of Mutopia this is
@@ -1049,6 +1054,13 @@ shelf where they all stand is the page "Beats", which "Add a song" leads to as w
   the verse began on, so a verse that was rapped over the second half of a beat is heard again
   over those very bars. And it takes its speed from the recording itself, not from a rounded
   figure, so the syllables do not drift away from the drums however long it goes on.
+- **A search for beats that are shared.** Many people who make beats give them to everybody,
+  and [Openverse](https://openverse.org), a catalogue kept by the people of WordPress, knows
+  where such music lies and on what terms. "Find a free one" on the page "Beats" asks it for
+  what you type: a style, a mood, an instrument. Each find can be heard from the site it lies
+  on, and kept as a beat of your own, which remembers who made it, where it was found, and
+  what its maker allows, in plain words. To play it and rap over it at home is free with all
+  of them. Openverse neither endorses nor certifies this app.
 - **Your own beats belong to the record.** The file is kept unchanged with the practice record,
   in the record's folder as `recordings/<name>` beside your recordings, and comes back with it.
   Some ways of carrying a record between devices leave large files behind. Obsidian's own Sync
@@ -1086,9 +1098,25 @@ Not there, and not proven:
   be heard as a small jump.
 - The speed must lie between 58 and 116 beats a minute as the app counts it. Faster music is
   counted half as fast at first, and "Twice as fast" puts that right.
-- A search for free beats, the drums of a song with notes as a beat, and a beat under singing
-  are not built yet. Firefox and Safari unpack sound files a little differently and have not
-  been tried. Tapping the count right is tested in its sums, not in a browser.
+- The drums of a song with notes as a beat, and a beat under singing, are not built yet.
+  Firefox and Safari unpack sound files a little differently and have not been tried. Tapping
+  the count right is tested in its sums, not in a browser.
+- The search has never asked the real Openverse from the computer the tests run on, which
+  cannot reach it. It was built from Openverse's published code, and tested against answers
+  made up in that shape. A report that runs with every release asks the real one once and
+  says whether it answered.
+- Openverse answers a visitor without a key a few times a day: ten searches a day and five
+  requests an hour, by its code as published in December 2026. That is enough to look for a
+  beat now and then. So the app asks only when the button is pressed, twenty finds at a time,
+  and never asks the same words twice in one sitting. Once the answers are used up, the page
+  says so and leads to the same search on Openverse's own site, where nobody counts. Openverse
+  gives free keys to people who register. A field for a key of your own is not built.
+- Some sites let a web page play their music but not copy it. On the web copy such a find can
+  be heard but not kept: the page says so, and its file can be saved from its own page and
+  added as a sound file. Inside Obsidian every find can be kept. Which sites those are we
+  could not try from here.
+- The instrumental of a song that is sold and streamed is in no free library. For those the
+  page only has a link that opens Tidal's search with what you typed.
 
 The sums are in `src/engine/flow/findbeat.ts` and `src/engine/flow/loops.ts`, the sound in
 `src/audio/loops.ts`, the pages in `src/features/beats/`. `scripts/beats.py` cut the four loops.
@@ -1377,7 +1405,9 @@ recorded by Michael Fischer, a double bass plucked by D. Smolken and a kick by R
 all three free of any condition, and an electric piano based on
 [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeffrey Learman, under the
 Creative Commons licence Attribution 4.0. `borrowed/beats/LICENSE` names every one of them and
-says what was changed. Everything of this kind has a folder of its own under `borrowed/`, with its licence and
+says what was changed. The search for free beats is made with
+[Openverse](https://openverse.org), which neither endorses nor certifies this app. What it
+finds belongs to its makers and is no part of this repository. Everything of this kind has a folder of its own under `borrowed/`, with its licence and
 what was changed.
 
 Every build also writes `licences/third-party.txt`, which lists each package

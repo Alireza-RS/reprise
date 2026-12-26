@@ -639,3 +639,20 @@ button.big.flow-stop::after {
     display: none;
   }
 }
+/* The search for a beat that its maker shares: the words and the button, which goes under them where there is no room beside. */
+.find-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: stretch;
+  margin-block: 0.8rem;
+}
+.find-row input {
+  flex: 1 1 14em;
+  min-width: 0;
+  min-height: 3rem;
+  font-size: 1.05rem;
+}
+.find-more {
+  margin-block: 0.9rem 1.1rem;
+}

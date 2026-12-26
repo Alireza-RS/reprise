@@ -14,6 +14,7 @@ import {
   type Found,
   type Heard,
 } from '../../engine/flow/findbeat';
+import { plainTerms, siteName } from '../../engine/flow/freebeats';
 import {
   bpmOfLoop,
   idOfOwn,
@@ -30,6 +31,7 @@ import { saidSpeed, useOwnBeats } from '../flow/loops';
 import { Pads, type PadTap } from '../flow/Pads';
 import { BeatLights } from '../time/parts';
 import { storedOffsets } from '../time/run';
+import { FindBeats } from './Find';
 import {
   addBeat,
   CARRIED,
@@ -112,7 +114,13 @@ function Shelf() {
   const [isBusy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const hear = (loop: Loop) => (on === loop.id ? stop() : void play(loop));
+  /** Counts what begins to sound here, so that a beat that is heard from another site falls silent. */
+  const [quiet, setQuiet] = useState(0);
+  const hear = (loop: Loop) => {
+    if (on === loop.id) return stop();
+    setQuiet((count) => count + 1);
+    void play(loop);
+  };
   const add = async (file: File) => {
     stop();
     setSaid(null);
@@ -197,6 +205,7 @@ function Shelf() {
           whole song takes a few seconds.
         </p>
       </section>
+      <FindBeats quiet={quiet} onSound={stop} />
       <section>
         <h2>Only drums</h2>
         <p class="small">
@@ -528,6 +537,29 @@ function Own({ id, beat }: { id: string; beat: OwnBeat }) {
             data-testid="beat-title"
           />
         </label>
+        {beat.source && (
+          <p class="small" data-testid="beat-source">
+            {beat.source.by ? `By ${beat.source.by}, found on ` : 'Found on '}
+            {siteName(beat.source.from)} with Openverse. {plainTerms(beat.source.terms)}
+            {beat.source.page && (
+              <>
+                {' '}
+                <a href={beat.source.page} target="_blank" rel="noopener noreferrer">
+                  Its page
+                </a>
+              </>
+            )}
+            {beat.source.termsAt && (
+              <>
+                {beat.source.page ? ', ' : ' '}
+                <a href={beat.source.termsAt} target="_blank" rel="noopener noreferrer">
+                  {beat.source.page ? 'its terms' : 'Its terms'}
+                </a>
+              </>
+            )}
+            {(beat.source.page || beat.source.termsAt) && '.'}
+          </p>
+        )}
         <p class="small muted">
           The sound file has {(beat.bytes / 1_000_000).toFixed(1)} MB and is kept with your record,
           unchanged.

@@ -7,13 +7,14 @@ import { yearQuestions } from '../src/engine/taste/years';
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 describe('the report on the libraries', () => {
-  it('asks every library, each at all of its sites, the four that are asked at run time, and two for later', () => {
+  it('asks every library, each at all of its sites, the five that are asked at run time, and two for later', () => {
     const catalogue = readFileSync('src/content/catalogue.txt', 'utf8');
     const all = questions(catalogue, 5);
     const hosts = [...new Set(all.map(({ url }) => new URL(url).host))].sort();
     expect(hosts).toEqual([
       'api.deezer.com',
       'api.hooktheory.com',
+      'api.openverse.org',
       'imslp.org',
       'lrclib.net',
       'musicbrainz.org',
@@ -69,7 +70,29 @@ describe('the report on the libraries', () => {
     expect((await answers(503, 200)).status).toBe(503);
   });
 
+  it('asks next for the first sound file that a search found, and tells only the site it lies on', async () => {
+    const [search] = questions('', 1).filter(({ who }) => who.startsWith('Openverse'));
+    const found = { results: [{ id: 'a', url: 'https://files.example/secret-name.mp3' }] };
+    const first = await ask(search!, 'https://b.example', () =>
+      Promise.resolve(new Response(JSON.stringify(found))),
+    );
+    expect(first.what).toBe('JSON with results');
+    expect(first.then).toEqual({
+      who: 'The first sound file Openverse found, at files.example',
+      url: 'https://files.example/secret-name.mp3',
+    });
+    expect(line(first)).not.toMatch(/secret/);
+    // Nothing found, or turned away: then there is nothing to ask next.
+    for (const answer of [new Response('{"results":[]}'), new Response('{}', { status: 429 })])
+      expect((await ask(search!, 'https://b.example', () => Promise.resolve(answer))).then).toBe(
+        undefined,
+      );
+  });
+
   it('tells of what comes back its kind and its names, never what is in it', () => {
+    expect(kindOf(bytes(`ID3${'x'.repeat(3000)}`))).toBe('an MP3 file, 3 KB');
+    expect(kindOf(new Uint8Array([0xff, 0xfb, 0x90, 0x00]))).toBe('an MP3 file, 1 KB');
+    expect(kindOf(bytes('OggS and more'))).toBe('a sound file, 1 KB');
     expect(kindOf(bytes('PK\u0003\u0004 and more'))).toBe('a zip file, 1 KB');
     expect(kindOf(bytes(`MThd${'x'.repeat(4000)}`))).toBe('a MIDI file, 4 KB');
     expect(kindOf(bytes('<!DOCTYPE html>'))).toBe('a file in XML or HTML, 1 KB');

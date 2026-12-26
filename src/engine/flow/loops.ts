@@ -6,6 +6,7 @@
 import kept from '../../../borrowed/beats/beats.json' with { type: 'json' };
 import { barsIn, IN_A_BAR, SURELY, type Heard } from './findbeat';
 import { slotsIn, type Flow } from './flow';
+import type { Source } from './freebeats';
 
 /** A stretch of a sound file that is played round and round. */
 export interface Loop {
@@ -103,6 +104,8 @@ export interface OwnBeat {
   shape?: number[];
   /** What begins on each sixteenth of its bars, as the app heard it (see `heardIn` in ./findbeat). */
   heard?: Heard;
+  /** Where it was found, where it did not come from a file of the learner's own (see ./freebeats). */
+  source?: Source;
 }
 
 /** What the ids of the learner's own begin with, so that none is ever one of the app's or a drum pattern's. */

@@ -5,10 +5,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Flow } from '../src/engine/flow/flow';
 import { bpmOfLoop, LOOPS, type OwnBeat } from '../src/engine/flow/loops';
-import { dice } from '../src/engine/random';
 import { installEar, madeAnew, nextPiece, sounded, type Sounded } from './ear';
 import { near, sheet, slotsOf, stage, VERSE } from './flow';
 import { openFresh, perform, storedDocs, type TimedAction } from './helpers';
+import { madeUpBeat } from './madeup';
 import { wavOf } from './records';
 
 type Round = Sounded['rounds'][number];
@@ -95,26 +95,6 @@ test('a verse is rapped over a recorded beat, which plays untouched, and is hear
     .poll(async () => ((await storedDocs(page, 'flow'))[0]!.data as Flow).beatBar)
     .toBeUndefined();
 });
-
-/** Eight bars of a beat that never was: something low on one and three, a burst of noise on two and four, a tick on every eighth. */
-function madeUpBeat(bpm: number, rate = 22_050): Float32Array {
-  const beat = 60 / bpm;
-  const sound = new Float32Array(Math.round(32 * beat * rate));
-  const roll = dice(7);
-  const put = (at: number, long: number, of: (t: number) => number) => {
-    const from = Math.round(at * rate);
-    for (let k = 0; k < long * rate && from + k < sound.length; k += 1)
-      sound[from + k]! += of(k / rate);
-  };
-  for (let k = 0; k < 32; k += 1) {
-    if (k % 2 === 0)
-      put(k * beat, 0.16, (t) => 0.8 * Math.sin(2 * Math.PI * 55 * t) * Math.exp(-t * 22));
-    else put(k * beat, 0.1, (t) => 0.5 * (roll() * 2 - 1) * Math.exp(-t * 35));
-    for (const half of [0, 0.5])
-      put((k + half) * beat, 0.02, (t) => 0.12 * (roll() * 2 - 1) * Math.exp(-t * 200));
-  }
-  return sound;
-}
 
 const beatPage = (page: Page) => page.getByTestId('beat-page');
 const counted = async (page: Page) => [

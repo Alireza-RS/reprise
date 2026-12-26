@@ -97,7 +97,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'beats',
         title: 'Beats',
-        text: 'Four recorded beats to rap over, and any sound file of your own as one.',
+        text: 'Four recorded beats to rap over, any sound file of your own as one, and a search for free ones.',
       },
     ],
   },

@@ -413,6 +413,11 @@ function AboutScreen() {
           by instruments of Versilian Studios. The same list names all of them.
         </p>
         <p>
+          The search for free beats is made with Openverse, a catalogue of works that their makers
+          share, kept by the people of WordPress. Openverse neither endorses nor certifies this app.
+          What it finds belongs to its makers, who are named on the page of each beat you keep.
+        </p>
+        <p>
           The Folio and Nocturne looks are set in three typefaces that come with the app, so no
           other site is asked for them:{' '}
           <LicenceLink of="cormorant-garamond-OFL">Cormorant Garamond</LicenceLink>,{' '}

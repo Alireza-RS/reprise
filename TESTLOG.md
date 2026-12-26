@@ -3341,3 +3341,35 @@ made-up ones. Music in three beats to a bar is counted as if it had four. An own
 faded where it goes round. Tapping the count right is tested in its sums, not in a browser.
 Firefox and Safari, a phone, and a whole song as a beat on a phone have not run it. Not built
 yet: a search for free beats, the drums of a song with notes as a beat, a beat under singing.
+
+## A search for beats that their makers share (26 December 2026)
+
+Version 1.11.0. "Find a free one" on the page "Beats" asks Openverse, a catalogue of openly
+shared works, for what is typed. A find is heard from the site it lies on and kept as a beat of
+one's own, with who made it and what its maker allows. A link leads to Tidal's search for the
+instrumental of a song that is sold. The README says the rest under "Beats".
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,220 passed in 105 files |
+| Browser tests: the new one (nothing is asked before the button is pressed, a find is heard and falls silent when a beat of the shelf begins, a site that keeps its file back, a find kept with its source, the same words asked only once, nothing found, the day's answers used up), the two of the recorded beats, the Roadmap, and the four that walk every kind of page | 8 passed |
+| Inside Obsidian 1.15.1 | 2 passed: a beat is found, heard from its site and kept, and its sound file lies in the vault; every screen opens in a tab |
+| Pictures of the search with finds and with its answers used up, wide in the dark look and on the narrowest phone with large letters | looked at |
+
+Found by its own tests, and mended: two files of the new part differed in their names only by a
+capital letter, which a Windows disk does not tell apart.
+
+One thing changed for every page: the app now tells no other site where it lies, whatever is
+fetched or played from there (a line in the page's head). Until now that held for everything the
+app fetched itself, but a sound that the browser plays from another site would have carried the
+address of the page's site along.
+
+Nothing in the stored record has changed its shape: a kept beat may now say where it was found.
+
+Not proven here: the real Openverse has not been asked from this computer, which cannot reach
+it. The search was built from Openverse's published code and is tested against answers made up
+in that shape. The report on the libraries, which runs with every release, now asks it once and
+fetches the first sound file it names. Whether the sites behind it let a web page copy their
+files is not known, so on the web copy a find may be heard and still not be kept. Tidal's search
+was not opened from here either.

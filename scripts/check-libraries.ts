@@ -12,6 +12,7 @@
 
 import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { questionFor, readAnswer } from '../src/engine/flow/freebeats.ts';
 import { readCatalogue } from '../src/engine/songs/pieces.ts';
 
 export interface Question {
@@ -26,6 +27,12 @@ export interface Question {
    * that. The way of asking, and the headers that would go along.
    */
   beforehand?: { method: 'GET' | 'POST'; headers: readonly string[] };
+  /**
+   * Something that the answer names and that the app fetches when the learner
+   * wants it: its address, or nothing where the answer names none. It is asked
+   * next, and of it too only the kind and the size are told.
+   */
+  next?: { who: string; of: (json: unknown) => string | undefined };
 }
 
 export interface Result extends Question {
@@ -36,6 +43,8 @@ export interface Result extends Question {
   /** Whether a web page at this address may read it. */
   isForPages: boolean;
   seconds: number;
+  /** What is to be asked after it. */
+  then?: Question;
 }
 
 const PATIENCE = 20_000;
@@ -58,6 +67,10 @@ export function kindOf(data: Uint8Array): string {
   if (text.startsWith('PK')) return `a zip file, ${size}`;
   if (text === 'MThd') return `a MIDI file, ${size}`;
   if (text.startsWith('<')) return `a file in XML or HTML, ${size}`;
+  // Sound: an MP3 file begins with its label or with its first frame.
+  if (text.startsWith('ID3') || (data[0] === 0xff && (data[1]! & 0xe0) === 0xe0))
+    return `an MP3 file, ${size}`;
+  if (text === 'OggS' || text === 'RIFF' || text === 'fLaC') return `a sound file, ${size}`;
   try {
     const json: unknown = JSON.parse(new TextDecoder().decode(data));
     const [one, of] = Array.isArray(json) ? [json[0], ` of ${json.length}, each`] : [json, ''];
@@ -113,11 +126,20 @@ export async function ask(
     let answer = await at(question.url);
     for (const url of question.orElse ?? []) if (answer.status === 404) answer = await at(url);
     const data = new Uint8Array(await answer.arrayBuffer());
-    return told({
+    const result = told({
       status: answer.status,
       what: beforehand ? 'asked beforehand only' : kindOf(data),
       isForPages: allows(answer, origin, question),
     });
+    if (!question.next || answer.status !== 200) return result;
+    try {
+      const url = question.next.of(JSON.parse(new TextDecoder().decode(data)));
+      // Of where it lies only the site is told.
+      if (url) result.then = { who: `${question.next.who}, at ${new URL(url).host}`, url };
+    } catch {
+      // An answer that cannot be read names nothing.
+    }
+    return result;
   } catch (error) {
     // "TypeError" alone says little. The reason beneath it, such as a refused connection, has a name of its own.
     const { name = 'unknown', cause } = error as { name?: string; cause?: { code?: string } };
@@ -155,6 +177,16 @@ export function questions(catalogue: string, day: number): Question[] {
       url: 'https://musicbrainz.org/ws/2/recording?query=recording%3A%22greensleeves%22&limit=1&fmt=json',
     },
     { who: 'LRCLIB, words', url: 'https://lrclib.net/api/search?track_name=greensleeves' },
+    // It answers a visitor without a key a few times a day, and this machine shares its address
+    // with many others. So "429" here says little about what a learner gets.
+    {
+      who: 'Openverse, a search for beats',
+      url: questionFor('piano'),
+      next: {
+        who: 'The first sound file Openverse found',
+        of: (json) => readAnswer(json).found[0]?.file,
+      },
+    },
     // The app does not ask this one yet. Whether it can is what is to be found out.
     { who: 'Deezer, a speed', url: 'https://api.deezer.com/track/3135556' },
     // Hooktheory answers whoever has an account there. Without one there is only this to ask.
@@ -188,10 +220,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // The page a fork is published at has another address. It only matters to a site that has a list.
   const owner = (process.env.GITHUB_REPOSITORY_OWNER ?? 'example').toLowerCase();
   const day = Math.floor(Date.now() / 86_400_000);
-  const results = await Promise.all(
-    questions(catalogue, day).map((question) => ask(question, `https://${owner}.github.io`)),
-  );
-  const lines = results.map(line);
+  const page = `https://${owner}.github.io`;
+  const first = await Promise.all(questions(catalogue, day).map((one) => ask(one, page)));
+  const after = await Promise.all(first.flatMap(({ then }) => (then ? [ask(then, page)] : [])));
+  const lines = [...first, ...after].map(line);
   console.log(lines.join('\n'));
   const { GITHUB_STEP_SUMMARY: summary } = process.env;
   if (summary) appendFileSync(summary, `${lines.map((one) => `- ${one}`).join('\n')}\n`);

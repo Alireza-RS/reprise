@@ -85,8 +85,15 @@ export const titleFrom = (name: string): string =>
 /** Why a file was not taken, in a sentence. */
 export class NotTaken extends Error {}
 
-/** Takes a sound file as a beat: listens to it, and keeps it with the record. Gives what it is kept under. */
-export async function addBeat(file: File): Promise<string> {
+/**
+ * Takes a sound file as a beat: listens to it, and keeps it with the record.
+ * Gives what it is kept under. `more` says what is known of it beyond the file:
+ * a name, and where it was found.
+ */
+export async function addBeat(
+  file: File,
+  more: Partial<Pick<OwnBeat, 'title' | 'source'>> = {},
+): Promise<string> {
   if (file.size > LARGEST)
     throw new NotTaken(
       `This file has ${Math.round(file.size / 1_000_000)} MB, and files of up to ${LARGEST / 1_000_000} MB are taken. A whole song as a WAV file is larger than that: saved as MP3 or M4A it fits many times over.`,
@@ -110,6 +117,7 @@ export async function addBeat(file: File): Promise<string> {
     ...counted(heard, findBeat(heard.begins)),
     added: now().getTime(),
     shape: heard.shape,
+    ...more,
   };
   await putDoc<OwnBeat>(BEAT, kept.id, beat);
   listened.set(kept.id, Promise.resolve(heard));
