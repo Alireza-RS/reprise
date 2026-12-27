@@ -5,13 +5,13 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { digits, type Both, type Verse } from '../../app/farsi';
 import { elsewhere, leaveOut } from '../../app/plan';
 import { isOn, play, stop } from '../../app/player';
-import { go, goBackTo, href } from '../../app/router';
+import { go, goBackTo, goBackToTop, href } from '../../app/router';
 import { catalog, now, solos } from '../../app/state';
+import { audioReady } from '../../audio/engine';
 import { ResultShown } from '../../drills/common';
 import { keepResult } from '../../drills/keep';
 import type { DrillProps, DrillResult } from '../../drills/types';
 import { SOLO_SKILL } from '../../engine/skills/catalog';
-import { tahrirIn } from '../../engine/solo/flips';
 import {
   cutInTwo,
   joined,
@@ -29,7 +29,18 @@ import { MicGate, rangeOf } from '../voice/parts';
 import { Unhurt } from '../voice/Unhurt';
 import { daramadOf, LICENCE, siteOf } from './daramad';
 import { FirstPage } from './First';
-import { closeSolo, doneOn, dropSolo, keepSolo, lineOf, pageOf, pieceOfSolo } from './keep';
+import {
+  closeSolo,
+  doneOn,
+  dropSolo,
+  goAndPlay,
+  keepSolo,
+  latest,
+  lineOf,
+  openIn,
+  pageOf,
+  pieceOfSolo,
+} from './keep';
 import { Ladder } from './Ladder';
 import { SmallLine } from './Picture';
 import { PhraseTry } from './PhraseTry';
@@ -37,6 +48,8 @@ import {
   aboutPhrase,
   aboutRecording,
   goOnWith,
+  inMB,
+  leapsIn,
   listening,
   movedBy,
   NAME,
@@ -107,7 +120,7 @@ function Waiting({ known, share }: { known: Read; share: number }) {
 
 const NotThere = () => (
   <InFarsi isPage data-testid="no-solo">
-    <Lines of={['این آواز دیگر اینجا نیست.', 'This one is not here any more.']} />
+    <Lines of={['این آواز دیگه اینجا نیست.', 'This one is not here any more.']} />
     <a class="button" href={href('avaz')}>
       <Named of={['همهٔ آوازها', 'All of them']} />
     </a>
@@ -142,9 +155,9 @@ function SoloScreen({ id }: { id: string }) {
   const { file, bytes = 0, phrases, moved = 0 } = solo;
   const daramad = daramadOf(solo);
   const isReady = known !== null && known !== 'missing';
-  const next = phrases.findIndex((_, k) => !doneOn(id, solo, k));
+  const next = Math.max(0, openIn(id, solo));
   const isLarge = bytes > CARRIED;
-  const megabytes = (bytes / 1_000_000).toFixed(1);
+  const size = inMB((bytes / 1_000_000).toFixed(1));
   return (
     <InFarsi isPage data-testid="solo" data-ready={isReady ? 'yes' : 'no'}>
       <FarsiTop title={solo.title} under={aboutSinger(solo)} above="avaz" />
@@ -154,16 +167,25 @@ function SoloScreen({ id }: { id: string }) {
         <>
           <section class="card">
             <Lines
-              of={aboutRecording(phrases.length, solo.seconds, tahrirIn(known.flips).length)}
+              of={aboutRecording(
+                phrases.length,
+                solo.seconds,
+                phrases.some(([from], k) => from === phrases[k - 1]?.[1]),
+                phrases.filter((span, k) => leapsIn(phraseOf(known, span, k).flips) > 0).length,
+              )}
             />
             <div class="row">
-              <a
-                class="button primary"
-                href={href(`${pageOf(id)}/${(next < 0 ? 0 : next) + 1}`)}
+              <button
+                type="button"
+                class="primary"
+                onClick={() => {
+                  void audioReady();
+                  goAndPlay(pageOf(id), next);
+                }}
                 data-testid="go-on"
               >
-                <Named of={goOnWith((next < 0 ? 0 : next) + 1)} />
-              </a>
+                <Named of={goOnWith(next + 1)} />
+              </button>
               {file && (
                 <button
                   type="button"
@@ -172,7 +194,7 @@ function SoloScreen({ id }: { id: string }) {
                   }
                   data-testid="play-solo"
                 >
-                  <Named of={isOn(pageOf(id)) ? STOP : ['همه‌اش را پخش کن', 'Play all of it']} />
+                  <Named of={isOn(pageOf(id)) ? STOP : ['همه‌ش رو پخش کن', 'Play all of it']} />
                 </button>
               )}
             </div>
@@ -188,7 +210,7 @@ function SoloScreen({ id }: { id: string }) {
                   <li key={span[0]}>
                     <a
                       href={href(`${pageOf(id)}/${k + 1}`)}
-                      aria-label={`${digits(k + 1)}. ${spoken(aboutPhrase(one.seconds, one.flips.length))}`}
+                      aria-label={`${digits(k + 1)}. ${spoken(aboutPhrase(one.seconds, one.flips))}`}
                       data-testid={`phrase-${k + 1}`}
                     >
                       <span class="solo-number">
@@ -196,7 +218,7 @@ function SoloScreen({ id }: { id: string }) {
                         {doneOn(id, solo, k) ? ' ✓' : ''}
                       </span>
                       <SmallLine points={one.line} seconds={one.seconds} {...scale} />
-                      <span class="fa">{aboutPhrase(one.seconds, one.flips.length)[0]}</span>
+                      <span class="fa">{aboutPhrase(one.seconds, one.flips)[0]}</span>
                     </a>
                   </li>
                 );
@@ -211,85 +233,115 @@ function SoloScreen({ id }: { id: string }) {
               >
                 <Named
                   of={[
-                    `جمله‌های بیشتر (روی هم ${digits(phrases.length)} تا)`,
+                    `بقیهٔ جمله‌ها (روی هم ${digits(phrases.length)} تا)`,
                     `More phrases (${phrases.length} in all)`,
                   ]}
                 />
               </button>
             )}
           </section>
-          {known.rungs.length > 0 && (
-            <section class="card">
-              <h2>
-                <Named of={['نت‌های این آواز', 'The notes of this avaz']} />
-              </h2>
-              <Beyt of={RUMI} />
-              <Lines
-                of={[
-                  'هر آواز یک نت اصلی دارد: خواننده از آن دور می‌شود و آخرش به آن برمی‌گردد. عددها می‌گویند هر نت چند کلید پیانو از نت اصلی فاصله دارد، سفید و سیاه با هم. ۱.۵ یعنی درست وسط دو کلید، جایی که پیانو نتی ندارد.',
-                  'Every avaz has a home note: the singer moves away from it and comes back to it in the end. The numbers say how many piano keys each note lies from the home note, white and black together. 1.5 means exactly halfway between two keys, where a piano has no note.',
-                ]}
-              />
-              <Ladder
-                rungs={known.rungs}
-                home={known.home}
-                moved={moved}
-                onHome={(home) => save({ home })}
-              />
-              <Lines
-                of={
-                  solo.home === undefined
-                    ? [
-                        'نت اصلی را اپ حدس زده. اگر به نظرت نت دیگری است، روی آن بزن و بگو.',
-                        'The app has guessed which one is the home note. If you think it is another one, touch that one and say so.',
-                      ]
-                    : ['نت اصلی را خودت انتخاب کرده‌ای.', 'You have chosen the home note yourself.']
-                }
-              />
-              {solo.home !== undefined && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const { home: _, ...rest } = solo;
-                    void keepSolo(id, rest);
-                  }}
-                  data-testid="guess-home"
-                >
-                  <Named of={['بگذار اپ حدس بزند', 'Let the app guess']} />
-                </button>
-              )}
-            </section>
-          )}
         </>
       )}
-      <section class="card">
-        <label class="stacked">
-          <Named of={['اسم این آواز', 'What it is called']} />
-          <input
-            type="text"
-            dir="auto"
-            value={solo.title}
-            maxLength={80}
-            onChange={({ currentTarget }) => {
-              const title = currentTarget.value.trim();
-              if (title) save({ title });
-            }}
-            data-testid="solo-title"
+      <section class="card folds">
+        {isReady && known.rungs.length > 0 && (
+          <details class="fold">
+            <summary data-testid="its-notes">
+              <Named of={['نت‌های این آواز', 'The notes of this avaz']} />
+            </summary>
+            <Beyt of={RUMI} />
+            <Lines
+              of={[
+                'هر آواز یه نت اصلی داره: خواننده ازش دور می‌شه و آخرش بهش برمی‌گرده. عددها می‌گن هر نت چند تا کلید پیانو با نت اصلی فاصله داره، سفید و سیاه با هم. ۱.۵ یعنی درست وسط دو تا کلید، جایی که پیانو نت نداره.',
+                'Every avaz has a home note: the singer moves away from it and comes back to it in the end. The numbers say how many piano keys each note lies from the home note, white and black together. 1.5 means exactly halfway between two keys, where a piano has no note.',
+              ]}
+            />
+            <Ladder
+              rungs={known.rungs}
+              home={known.home}
+              moved={moved}
+              onHome={(home) => save({ home })}
+            />
+            <Lines
+              of={
+                solo.home === undefined
+                  ? [
+                      'نت اصلی رو اپ حدس زده. اگه به نظرت یه نت دیگه‌ست، روی همون بزن و بگو.',
+                      'The app has guessed which one is the home note. If you think it is another one, touch that one and say so.',
+                    ]
+                  : ['نت اصلی رو خودت انتخاب کردی.', 'You have chosen the home note yourself.']
+              }
+            />
+            {solo.home !== undefined && (
+              <button
+                type="button"
+                onClick={() => {
+                  const { home: _, ...rest } = solo;
+                  void keepSolo(id, rest);
+                }}
+                data-testid="guess-home"
+              >
+                <Named of={['بذار اپ حدس بزنه', 'Let the app guess']} />
+              </button>
+            )}
+          </details>
+        )}
+        <details class="fold">
+          <summary data-testid="its-file">
+            <Named of={['اسم و فایل این آواز', 'Its name and its file']} />
+          </summary>
+          <label class="stacked">
+            <Named of={['اسم این آواز', 'What it is called']} />
+            <input
+              type="text"
+              dir="auto"
+              value={solo.title}
+              maxLength={80}
+              onChange={({ currentTarget }) => {
+                const title = currentTarget.value.trim();
+                if (title) save({ title });
+              }}
+              data-testid="solo-title"
+            />
+          </label>
+          <Lines
+            of={
+              file
+                ? [
+                    `فایل همراه تمرین‌هات ذخیره شده (${size[0]}).${isLarge ? ' بزرگه: اگه تمرین‌هات رو بین کامپیوتر و گوشی جابه‌جا می‌کنی، ممکنه منتقل نشه. Sync خود Obsidian هم توی اشتراک معمولی فایل به این بزرگی رو نمی‌بره.' : ''}`,
+                    `The file is saved with your practice (${size[1]}).${isLarge ? ' It is large: if you carry your practice between a computer and a phone, it may not make it across. Obsidian’s own Sync does not take files of this size either on its standard plan.' : ''}`,
+                  ]
+                : [
+                    'فقط نت‌هاش ذخیره شده، نه خود صدا.',
+                    'Only its notes were saved, not the sound itself.',
+                  ]
+            }
           />
-        </label>
-        <Lines
-          of={
-            file
-              ? [
-                  `فایل همراه تمرین‌هایت ذخیره شده (${digits(megabytes)} MB).${isLarge ? ' بزرگ است: اگر تمرین‌هایت را بین کامپیوتر و گوشی جابه‌جا می‌کنی، ممکن است منتقل نشود. Sync خود Obsidian هم در اشتراک معمولی فایل به این بزرگی را نمی‌برد.' : ''}`,
-                  `The file is saved with your practice (${megabytes} MB).${isLarge ? ' It is large: if you carry your practice between a computer and a phone, it may not make it across. Obsidian’s own Sync does not take files of this size either on its standard plan.' : ''}`,
-                ]
-              : [
-                  'فقط نت‌هایش ذخیره شده، نه خود صدا.',
-                  'Only its notes were saved, not the sound itself.',
-                ]
-          }
-        />
+          <div class="row">
+            {asks ? (
+              <>
+                <Named of={['برای همیشه پاک بشه؟', 'Remove it for good?']} />
+                <button
+                  type="button"
+                  class="danger"
+                  onClick={() => {
+                    stop();
+                    void dropSolo(id, solo).then(() => goBackTo('avaz'));
+                  }}
+                  data-testid="confirm-remove"
+                >
+                  <Named of={['پاکش کن', 'Remove it']} />
+                </button>
+                <button type="button" onClick={() => setAsks(false)}>
+                  <Named of={['نه، بمونه', 'No, keep it']} />
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setAsks(true)} data-testid="remove-solo">
+                <Named of={['این آواز رو پاک کن', 'Remove this recording']} />
+              </button>
+            )}
+          </div>
+        </details>
         {daramad && (
           <p class="credit">
             <span class="cap" lang="en" dir="ltr">
@@ -304,31 +356,6 @@ function SoloScreen({ id }: { id: string }) {
             </span>
           </p>
         )}
-        <div class="row">
-          {asks ? (
-            <>
-              <Named of={['برای همیشه پاک شود؟', 'Remove it for good?']} />
-              <button
-                type="button"
-                class="danger"
-                onClick={() => {
-                  stop();
-                  void dropSolo(id, solo).then(() => goBackTo('avaz'));
-                }}
-                data-testid="confirm-remove"
-              >
-                <Named of={['پاکش کن', 'Remove it']} />
-              </button>
-              <button type="button" onClick={() => setAsks(false)}>
-                <Named of={['نه، بماند', 'No, keep it']} />
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={() => setAsks(true)} data-testid="remove-solo">
-              <Named of={['این آواز را پاک کن', 'Remove this recording']} />
-            </button>
-          )}
-        </div>
       </section>
     </InFarsi>
   );
@@ -348,10 +375,10 @@ function Moving(props: {
   const range = rangeOf();
   const fits = range && movedInto(range, known);
   return (
-    <details class="fold" open={moved !== 0}>
-      <summary data-testid="higher-lower">
+    <>
+      <h4>
         <Named of={['بالاتر یا پایین‌تر', 'Higher or lower']} />
-      </summary>
+      </h4>
       <div data-testid="moved" data-cents={moved}>
         <Lines of={movedBy(moved)} />
       </div>
@@ -382,7 +409,7 @@ function Moving(props: {
           </button>
         )}
       </div>
-    </details>
+    </>
   );
 }
 
@@ -399,26 +426,82 @@ function PhraseScreen(props: { id: string; place: number }) {
   const { phrases, moved = 0 } = solo;
   const place = Math.min(phrases.length, Math.max(1, props.place));
   const k = place - 1;
+  const isLast = place === phrases.length;
   const path = (to: number) => `${pageOf(id)}/${to}`;
   const save = (change: Partial<Solo>) => void keepSolo(id, { ...solo, ...change });
-  const move = (cents: number) =>
-    save({ moved: Math.max(-FURTHEST, Math.min(FURTHEST, Math.round(cents))) });
+  const here = () => ({ at: k, sung: now().getTime() });
   const def = catalog.value.get(SOLO_SKILL)!;
   const keep = (result: DrillResult) => {
     // Somebody who sings of their own accord can sing where they are.
     const out = elsewhere(def);
     if (out) void leaveOut(out, false);
-    if (solo.at !== k) save({ at: k });
+    if (solo.at !== k || latest()?.id !== id) save(here());
     void keepResult(def, result);
   };
+  const move = (cents: number) =>
+    save({ ...here(), moved: Math.max(-FURTHEST, Math.min(FURTHEST, Math.round(cents))) });
+  const onward = () => goAndPlay(pageOf(id), place);
   return (
     <InFarsi isPage data-testid="solo-phrase">
       <FarsiTop title={solo.title} under={phraseOfAll(place, phrases.length)} above={pageOf(id)} />
-      <Beyt of={HAFEZ} />
       <section class="card line-card">
+        {!known || known === 'missing' ? (
+          <Waiting known={known} share={share} />
+        ) : (
+          <ResultShown.Provider value={keep}>
+            <PhraseTry
+              key={phrases[k]!.join()}
+              id={id}
+              solo={solo}
+              known={known}
+              k={k}
+              onMove={move}
+              onSkip={isLast ? undefined : onward}
+              onward={(isRight) =>
+                !isRight
+                  ? null
+                  : isLast
+                    ? {
+                        says: ['این آخری بود، برگردیم', 'That was the last one, go back'],
+                        go: () => goBackToTop('avaz'),
+                      }
+                    : { says: ['جملهٔ بعدی', 'The next phrase'], go: onward }
+              }
+            >
+              <Moving known={known} moved={moved} onMove={move} />
+              <h4>
+                <Named of={['کوتاه‌تر یا بلندتر', 'Shorter or longer']} />
+              </h4>
+              <Lines
+                of={[
+                  'اگه این جمله برات بلنده، نصفش کن. اگه نصفه مونده، به جملهٔ بعدی وصلش کن.',
+                  'If this phrase is too long for you, cut it in two. If it stops halfway, join it to the next.',
+                ]}
+              />
+              <div class="row">
+                <button
+                  type="button"
+                  disabled={cutInTwo(phrases, k, known.line).length === phrases.length}
+                  onClick={() => save({ phrases: cutInTwo(phrases, k, known.line) })}
+                  data-testid="cut-phrase"
+                >
+                  <Named of={['نصفش کن', 'Cut it in two']} />
+                </button>
+                <button
+                  type="button"
+                  disabled={isLast}
+                  onClick={() => save({ phrases: joined(phrases, k) })}
+                  data-testid="join-phrase"
+                >
+                  <Named of={['به جملهٔ بعدی وصلش کن', 'Join it to the next']} />
+                </button>
+              </div>
+            </PhraseTry>
+          </ResultShown.Provider>
+        )}
         <div class="line-picker">
           <select
-            aria-label={spoken(['کدام جمله', 'Which phrase'])}
+            aria-label={spoken(['کدوم جمله', 'Which phrase'])}
             value={place}
             onChange={(event) => go(path(Number(event.currentTarget.value)))}
             data-testid="phrase-choice"
@@ -443,7 +526,7 @@ function PhraseScreen(props: { id: string; place: number }) {
           <button
             type="button"
             class="chip"
-            disabled={place === phrases.length}
+            disabled={isLast}
             aria-label={spoken(['جملهٔ بعدی', 'The next phrase'])}
             onClick={() => go(path(place + 1))}
             data-testid="phrase-after"
@@ -451,61 +534,8 @@ function PhraseScreen(props: { id: string; place: number }) {
             ›
           </button>
         </div>
-        {!known || known === 'missing' ? (
-          <Waiting known={known} share={share} />
-        ) : (
-          <>
-            <ResultShown.Provider value={keep}>
-              <PhraseTry
-                key={`${phrases[k]!.join()} ${moved}`}
-                id={id}
-                solo={solo}
-                known={known}
-                k={k}
-                onMove={move}
-                onward={(isRight) =>
-                  isRight && place < phrases.length
-                    ? {
-                        says: ['جملهٔ بعدی', 'The next phrase'],
-                        go: () => go(path(place + 1)),
-                      }
-                    : null
-                }
-              />
-            </ResultShown.Provider>
-            <Moving known={known} moved={moved} onMove={move} />
-            <details class="fold">
-              <summary>
-                <Named of={['اول و آخر جمله', 'Where it begins and ends']} />
-              </summary>
-              <Lines
-                of={[
-                  'هر جا خواننده مکث کرده، اپ جمله را تمام‌شده گرفته. اگر این جمله برایت زیادی بلند است، نصفش کن. اگر نصفه مانده، به جملهٔ بعدی وصلش کن.',
-                  'Wherever the singer pauses, the app takes the phrase to be over. If this one is too long for you, cut it in two. If it stops halfway, join it to the next.',
-                ]}
-              />
-              <div class="row">
-                <button
-                  type="button"
-                  disabled={cutInTwo(phrases, k, known.line).length === phrases.length}
-                  onClick={() => save({ phrases: cutInTwo(phrases, k, known.line) })}
-                  data-testid="cut-phrase"
-                >
-                  <Named of={['نصفش کن', 'Cut it in two']} />
-                </button>
-                <button
-                  type="button"
-                  disabled={place === phrases.length}
-                  onClick={() => save({ phrases: joined(phrases, k) })}
-                  data-testid="join-phrase"
-                >
-                  <Named of={['به جملهٔ بعدی وصلش کن', 'Join it to the next']} />
-                </button>
-              </div>
-            </details>
-          </>
-        )}
       </section>
+      <Beyt of={HAFEZ} />
       <Unhurt />
     </InFarsi>
   );
@@ -521,13 +551,9 @@ export function AvazScreen({ args: [id, place] }: { args: string[] }) {
 /** In a session: the solo that was worked on last, and in it the first phrase that has not been answered well yet. */
 export function SoloDrill({ onDone }: DrillProps) {
   const [chosen] = useState(() => {
-    const it = [...solos.peek()].sort(
-      (a, b) =>
-        Number(b.solo.at !== undefined) - Number(a.solo.at !== undefined) ||
-        b.solo.added - a.solo.added,
-    )[0];
+    const it = latest();
     if (!it) return null;
-    const open = it.solo.phrases.findIndex((_, k) => !doneOn(it.id, it.solo, k));
+    const open = openIn(it.id, it.solo);
     return { id: it.id, k: open >= 0 ? open : (it.solo.at ?? 0) };
   });
   const solo = solos.value.find(({ id }) => id === chosen?.id)?.solo;
@@ -543,8 +569,8 @@ export function SoloDrill({ onDone }: DrillProps) {
             solo
               ? NOT_HERE
               : [
-                  'برای این تمرین یک ضبط لازم داری که در آن یک نفر تنها می‌خواند.',
-                  'For this you need a recording in which one person sings alone.',
+                  'برای این تمرین یه فایل صوتی لازم داری که یه نفر توش تنها می‌خونه.',
+                  'For this you need a sound file in which one person sings alone.',
                 ]
           }
         />

@@ -717,13 +717,13 @@ describe('the numbers the lessons quote', () => {
     expect(found).toHaveLength(4);
     found.forEach((cents, i) => expect(Math.abs(cents - MASTERS[i]!)).toBeLessThan(8));
 
-    says('tahrir', 'from 25 to 80 thousandths', 'takes at least 100 thousandths of a second');
-    says('tahrir', `40 thousandths become ${FLIPS.lengthMs / 0.25}`);
+    says('tahrir', 'only 25 to 80 milliseconds', 'takes at least 100 milliseconds');
+    says('tahrir', `40 milliseconds become ${FLIPS.lengthMs / 0.25}`);
     says(
       'tahrir',
       `they went ${keysIn(SWAY.cents)} of a piano key to either side on average, ${SWAY.rate} times a second`,
     );
-    expect(answerTo('tahrir', 'The high note of a leap lasts 40')).toBe('160 thousandths');
+    expect(answerTo('tahrir', 'The high note of a leap lasts 40')).toBe('160 milliseconds');
     // The app's own ear hears the difference.
     expect(apart(heldWith('flips')).flips).toHaveLength(FLIPS.count);
     expect(apart(heldWith('sway')).flips).toEqual([]);

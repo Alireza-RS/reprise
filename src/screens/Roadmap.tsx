@@ -73,7 +73,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
         text: 'Phrase by phrase, and slowly: listen, sing, and see where you sang it like the singer.',
         farsi: {
           title: 'آواز سنتی',
-          text: 'جمله‌به‌جمله و آهسته: گوش کن، بخوان، و ببین کجا مثل خواننده خوانده‌ای.',
+          text: 'جمله‌به‌جمله و آهسته: گوش کن، بخون، و ببین کجا مثل خواننده خوندی.',
         },
       },
     ],

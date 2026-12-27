@@ -33,7 +33,7 @@ const CORE_SCREENS = Object.keys(CALLED);
 
 /** The same on a page that is read in Farsi, for the pages from which one gets there. */
 const IN_FARSI: Record<string, Called> = {
-  '': 'خانه',
+  '': 'صفحهٔ اول',
   session: 'تمرین',
   practise: 'تمرین',
   settings: 'تنظیمات',

@@ -14,21 +14,17 @@ import { Lines, Named } from '../../ui/farsi';
 import { rangeWords } from './words';
 
 const NEEDED: Both = [
-  'برای اینکه اپ صدایت را بشنود، میکروفن را روشن کن.',
+  'برای اینکه اپ صدات رو بشنوه، میکروفن رو روشن کن.',
   'For singing the app listens through the microphone.',
 ];
 const STAYS: Both = [
-  'صدایت از گوشی یا کامپیوتر خودت بیرون نمی‌رود.',
+  'صدات از گوشی یا کامپیوتر خودت بیرون نمی‌ره.',
   'It works out the pitch on this device. Nothing you sing is sent anywhere.',
 ];
-export const SWITCH_ON: Both = ['میکروفن را روشن کن', 'Switch the microphone on'];
+export const SWITCH_ON: Both = ['میکروفن رو روشن کن', 'Switch the microphone on'];
 
 /** Shows what is inside once the microphone listens. Until then, the button that switches it on. */
-export function MicGate(props: {
-  children?: ComponentChildren;
-  /** There is something to do on the page without it, and this is only the door to the rest. */
-  isAside?: boolean;
-}) {
+export function MicGate(props: { children?: ComponentChildren }) {
   const state = micState.value;
   // Where it has worked before, the device most likely lets it without asking again.
   useEffect(() => {
@@ -36,17 +32,10 @@ export function MicGate(props: {
   }, []);
   if (state === 'on') return <>{props.children}</>;
   const isRefused = state !== 'off' && state !== 'asking';
-  const { isAside } = props;
   return (
     <div class="drill mic-gate" data-testid="mic-gate" data-state={state}>
-      {isAside ? (
-        <Lines class="small muted" of={[`${NEEDED[0]} ${STAYS[0]}`, `${NEEDED[1]} ${STAYS[1]}`]} />
-      ) : (
-        <>
-          <Lines class="prompt" of={NEEDED} />
-          <Lines class="small" of={STAYS} />
-        </>
-      )}
+      <Lines class="prompt" of={NEEDED} />
+      <Lines class="small" of={STAYS} />
       {isRefused && (
         <div class="note-box bad left">
           <Lines of={micTrouble(state)} />
@@ -54,13 +43,17 @@ export function MicGate(props: {
       )}
       <button
         type="button"
-        class={isAside ? '' : 'primary big'}
+        class="primary big"
         disabled={state === 'asking'}
         onClick={() => void startMic()}
         data-testid="gate-start"
       >
         <Named
-          of={state === 'asking' ? ['منتظر میکروفن…', 'Waiting for the microphone…'] : SWITCH_ON}
+          of={
+            state === 'asking'
+              ? ['میکروفن داره روشن می‌شه…', 'Waiting for the microphone…']
+              : SWITCH_ON
+          }
         />
       </button>
     </div>

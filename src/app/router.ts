@@ -224,6 +224,12 @@ export function goBackTo(path: string): void {
   step(path, (next) => arrive(next, way, path !== ''));
 }
 
+/** The same, but the page is shown from its top: something new stands there. */
+export function goBackToTop(path: string): void {
+  leftAt.delete(path);
+  goBackTo(path);
+}
+
 export function href(path: string): string {
   return `#/${path.replace(/^\/+/, '')}`;
 }

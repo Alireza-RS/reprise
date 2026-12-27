@@ -13,6 +13,9 @@ import { installWeb } from './web';
 /** Between two keys of a piano, as a singer's home note is. */
 const HOME = 51.3;
 
+const inPhase = (page: Page, phase: string) =>
+  expect(page.getByTestId('solo-try')).toHaveAttribute('data-phase', phase, { timeout: 20_000 });
+
 /** What a page says of each height that a singer keeps to, in cents from the home note. */
 const rungs = (page: Page): Promise<number[]> =>
   page
@@ -47,26 +50,29 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
   await page.getByTestId('stop-solo').click();
 
   // Sung three half steps and a bit higher than it was: that is the same phrase.
-  await page.getByTestId('gate-start').click();
+  await page.getByTestId('only-sing').click();
   const phrase = DARAMAD.slice(
     0,
     DARAMAD.findIndex((part) => 'breath' in part),
   );
   const answer = async (home: number) => {
-    await page.getByTestId('only-sing').click();
+    await inPhase(page, 'singing');
     await singNow(page, tonesOf(phrase, { home, seed: 3 }, 0.2).tones);
     await expect(page.getByTestId('solo-said')).toBeVisible({ timeout: 20_000 });
   };
-  await answer(HOME + 3.3);
+  await answer(HOME + 3.1);
   await expect(page.getByTestId('solo-said')).toContainText(
-    'You sang the same tune, but all of it 3.5 piano keys higher',
+    'You sang the same tune, but all of it 3 piano keys higher',
   );
-  await page.getByTestId('move-solo').click();
+  // The singer comes there too: the phrase is heard at the new height, and is sung again.
+  await page.getByTestId('next').click();
   const byNow = async () => Number(await page.getByTestId('moved').getAttribute('data-cents'));
-  await expect.poll(async () => Math.abs((await byNow()) - 330)).toBeLessThan(15);
+  await expect.poll(async () => Math.abs((await byNow()) - 310)).toBeLessThan(15);
   const moved = await byNow();
-  await answer(HOME + 3.3);
+  await answer(HOME + 3.1);
   await expect(page.getByTestId('solo-said')).toContainText('You sang every held note right');
+  await page.getByTestId('next').click();
+  await inPhase(page, 'playing');
 
   // All of it is still there the next time, and a session goes on with the next phrase.
   await page.reload();
@@ -79,7 +85,9 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
     '«Blue Lamp»، جملهٔ ۲',
     '“Blue Lamp”, phrase 2',
   ]);
-  await expect(page.getByTestId('solo-try')).toHaveAttribute('data-phase', 'rest');
+  await inPhase(page, 'rest');
+  await page.goto('./#/avaz');
+  await expect(page.getByTestId('going-on')).toContainText('you have sung 1 of its 5 phrases well');
 });
 
 test('the two halves of a line of verse are equally wide, side by side or one under the other', async ({
@@ -116,6 +124,7 @@ test('a record that is heard through the microphone leaves its line, and a plain
   await installRoom(page);
   await openFresh(page);
   await page.goto('./#/avaz');
+  await page.getByTestId('your-own').locator('summary').click();
   await page.getByTestId('listen-to-room').click();
   await expect(page.getByTestId('room')).toBeVisible();
   await page.getByTestId('room-title').fill('Night bus');
@@ -134,7 +143,7 @@ test('a record that is heard through the microphone leaves its line, and a plain
   expect((await recordedSound(page)).peak).toBeGreaterThan(0.05);
 });
 
-test('the opening of a dastgah comes from its archive when its name is touched, and from then on it is one of the learner’s own', async ({
+test('somebody who begins presses one button: the first opening comes from its archive, and its first phrase sounds', async ({
   page,
 }) => {
   await installRoom(page);
@@ -142,24 +151,26 @@ test('the opening of a dastgah comes from its archive when its name is touched, 
   const sung = wavOf(solo(DARAMAD.slice(0, second), { home: HOME }).sound, 48_000);
   let isThere = false;
   const asked = await installWeb(page, () => (isThere ? sung : 'silence'));
+  // (On a phone, with the bars of its browser: the button is there without scrolling.)
+  await page.setViewportSize({ width: 390, height: 664 });
   await openFresh(page);
   await page.goto('./#/avaz');
-  const shur = page.getByTestId('daramad-o:127377');
-  await shur.click();
+  await expect(page.getByTestId('begin')).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('begin').click();
   await expect(page.getByTestId('daramad-said')).toContainText('The download did not work');
   isThere = true;
-  await shur.click();
-  const isReady = () =>
-    expect(page.getByTestId('solo')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
-  await isReady();
-  await expect(page.locator('h1')).toHaveText('درآمد شور');
-  await expect(page.locator('[data-testid^="phrase-"]')).toHaveCount(2);
-  const address = 'https://phaidra.kug.ac.at/api/object/o:127377/download';
+  await page.getByTestId('begin').click();
+  await inPhase(page, 'playing');
+  await expect(page.locator('h1')).toHaveText('درآمد ماهور');
+  const address = 'https://phaidra.kug.ac.at/api/object/o:127122/download';
   expect(asked).toEqual([address, address]);
 
+  // From now on it is one of the learner's own, and is not fetched again.
   await page.goto('./#/avaz');
   await expect(page.getByTestId('a-solo')).toHaveCount(1);
-  await shur.click();
-  await isReady();
+  await page.getByTestId('daramads').locator('summary').click();
+  await page.getByTestId('daramad-o:127122').click();
+  await expect(page.getByTestId('solo')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
+  await expect(page.locator('[data-testid^="phrase-"]')).toHaveCount(2);
   expect(asked).toHaveLength(2);
 });

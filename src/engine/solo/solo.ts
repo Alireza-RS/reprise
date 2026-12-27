@@ -12,7 +12,7 @@ import type { VoiceRange } from '../voice/range';
 import type { Sung } from './answer';
 import { apart, type Flip } from './flips';
 import { homeOf, rungsOf, type Rung } from './heights';
-import { heldIn, type Held } from './notes';
+import { heldIn, longIn, type Held } from './notes';
 import { cutPlace, within, type Span } from './phrases';
 
 export interface Solo {
@@ -32,8 +32,9 @@ export interface Solo {
   home?: number;
   /** How far all of it is moved, in cents. */
   moved?: number;
-  /** The phrase that was worked on last, counted from 0. */
+  /** The phrase that was worked on last, counted from 0, and when that was. (Of what was begun in an earlier version only the first is known.) */
   at?: number;
+  sung?: number;
 }
 
 /** What is known of a solo from its line. */
@@ -69,7 +70,7 @@ export function phraseOf(known: Known, span: Span, k: number): Phrase {
     line: shifted(within(known.line, span)),
     melody: shifted(within(known.melody, span)),
     flips: shifted(known.flips.filter(({ ms }) => ms >= from && ms <= span[1] * 1000)),
-    notes: (known.notes[k] ?? []).map((note) => ({
+    notes: longIn(known.notes[k] ?? []).map((note) => ({
       ...note,
       from: note.from - from,
       to: note.to - from,

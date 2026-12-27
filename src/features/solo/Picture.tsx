@@ -13,7 +13,7 @@ import type { Phrase } from '../../engine/solo/solo';
 import type { VoicePoint } from '../../engine/voice/line';
 import { spoken } from '../../ui/farsi';
 import { SIGN } from '../voice/Graph';
-import { aboutPicture, nameOf } from './words';
+import { aboutPicture, leapsIn, nameOf } from './words';
 
 /** A silence longer than this breaks a line, in ms. */
 const BREAK = 60;
@@ -84,7 +84,8 @@ export function PhrasePicture(props: {
   const height = top + (high - low) * row + 0.5 * unit;
   /** (What goes out of the picture is drawn at its edge.) */
   const y = (midi: number) => top + (high - Math.min(high, Math.max(low, midi))) * row;
-  const names = 3.6 * unit;
+  const isHomeIn = home > low && home < high;
+  const names = isHomeIn ? 3.6 * unit : 0;
   const room = Math.max(0, width - names);
   const perMs = Math.max(room / (seconds * 1000), (SECOND * unit) / 1000);
   const full = seconds * 1000 * perMs;
@@ -92,7 +93,7 @@ export function PhrasePicture(props: {
   const across = rungs.filter(({ midi }) => midi > low && midi < high);
   const lines = across.some(({ midi }) => Math.abs(midi - home) < 0.05)
     ? across
-    : home > low && home < high
+    : isHomeIn
       ? [...across, { midi: home }]
       : across;
 
@@ -134,20 +135,20 @@ export function PhrasePicture(props: {
       class="voice-graph solo-graph"
       ref={box}
       role="img"
-      aria-label={spoken(aboutPicture(notes.length, flips.length, seconds, !!marks))}
+      aria-label={spoken(aboutPicture(notes.length, leapsIn(flips) > 0, seconds, !!marks))}
       data-testid="solo-graph"
       data-notes={notes.length}
       data-flips={flips.length}
     >
       {width > 0 && (
         <>
-          <svg class="solo-names" width={names} height={height}>
-            {home > low && home < high && (
+          {isHomeIn && (
+            <svg class="solo-names" width={names} height={height}>
               <text x={names - 0.35 * unit} y={y(home) + 0.28 * unit}>
                 {nameOf(0)[0]}
               </text>
-            )}
-          </svg>
+            </svg>
+          )}
           <div class="voice-scroll" ref={scroller}>
             <svg width={full} height={height}>
               {lines.map(({ midi }) => (
@@ -205,15 +206,14 @@ export function SmallLine(props: {
   longest: number;
   low: number;
   high: number;
+  /** The home note, where its line is to be drawn. */
+  home?: number;
 }) {
-  const { points, seconds, longest, low, high } = props;
+  const { points, seconds, longest, low, high, home } = props;
   const [wide, tall] = [300, 40];
-  const d = pathOf(
-    points,
-    (ms) => (ms / 1000 / longest) * wide,
-    (midi) => 3 + ((high - Math.min(high, Math.max(low, midi))) / (high - low)) * (tall - 6),
-    3,
-  );
+  const y = (midi: number) =>
+    3 + ((high - Math.min(high, Math.max(low, midi))) / (high - low)) * (tall - 6);
+  const d = pathOf(points, (ms) => (ms / 1000 / longest) * wide, y, 3);
   return (
     <svg
       class="solo-small"
@@ -221,6 +221,15 @@ export function SmallLine(props: {
       preserveAspectRatio="none"
       aria-hidden="true"
     >
+      {home !== undefined && (
+        <line
+          class="sg-home"
+          x2={wide}
+          y1={y(home)}
+          y2={y(home)}
+          style={{ vectorEffect: 'non-scaling-stroke' }}
+        />
+      )}
       <path
         d={d}
         style={{ vectorEffect: 'non-scaling-stroke' }}

@@ -22,7 +22,7 @@ test('a recording of a solo voice is kept in the vault, with where it was moved 
     expect(page.getByTestId('solo')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
   await isReady();
   await page.getByTestId('phrase-2').click();
-  await page.getByText('Higher or lower').click();
+  await page.getByTestId('too-hard').click();
   await page.getByTestId('move-100').click();
   await expect(page.getByTestId('moved')).toHaveAttribute('data-cents', '100');
 
@@ -40,9 +40,10 @@ test('a recording of a solo voice is kept in the vault, with where it was moved 
   page = await obsidian.start();
   await obsidian.openApp();
   await obsidian.show('avaz');
-  await page.getByTestId('a-solo').click();
+  await page.getByTestId('all-phrases').click();
   await isReady();
   await expect(page.locator('[data-testid^="phrase-"]')).toHaveCount(5);
+  await page.getByTestId('its-file').click();
   await page.getByTestId('remove-solo').click();
   await page.getByTestId('confirm-remove').click();
   await expect.poll(sounds).toEqual([]);

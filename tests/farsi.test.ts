@@ -1,5 +1,6 @@
 // Numbers as they are written in Farsi, and what the pages of avaz say with them.
 
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clock, digits, named, signed } from '../src/app/farsi';
 import { apartBy, listening, nameOf } from '../src/features/solo/words';
@@ -20,12 +21,30 @@ describe('numbers in Farsi', () => {
 
   it('count how far two heights lie apart in keys of a piano', () => {
     expect([20, 40, 100, -150, 300].map(apartBy)).toEqual([
-      ['کمی', 'a little'],
+      ['یه کم', 'a little'],
       ['۰.۵ کلید پیانو', '0.5 piano keys'],
       ['۱ کلید پیانو', '1 piano key'],
       ['۱.۵ کلید پیانو', '1.5 piano keys'],
       ['۳ کلید پیانو', '3 piano keys'],
     ]);
     expect([137, -210, 498].map((cents) => nameOf(cents)[1])).toEqual(['+1.4', '−2.1', '+5']);
+  });
+});
+
+describe('what the app says in Farsi', () => {
+  it('is written the way it is spoken, all but the lines of the poets and what Shajarian said', () => {
+    const solo = readdirSync('src/features/solo').map((name) => `features/solo/${name}`);
+    const others = ['app/micwords.ts', 'content/lessons/avaz.ts', 'ui/demos/solo.tsx'];
+    const shared = ['features/voice/parts.tsx', 'features/voice/Unhurt.tsx', 'ui/lesson/words.ts'];
+    const bookish =
+      /(?<![\u0600-\u06FF\u200c])(است|هستند|نیستند|را|یک|آن|همان|اگر|دیگر|دیگری|کمی|چیست|می‌شود|می‌کند|می‌گوید)(?![\u0600-\u06FF\u200c])|‌اند(?![\u0600-\u06FF])/;
+    const found = [...solo, ...others, ...shared].flatMap((name) =>
+      readFileSync(`src/${name}`, 'utf8')
+        .replaceAll('آواز آموزش نیست، پرورش است.', '')
+        .split('\n')
+        .filter((line) => bookish.test(line) && !/^\s*(\/\/|\/?\*|halves:|poem:|farsi:)/.test(line))
+        .map((line) => `${name}: ${line.trim()}`),
+    );
+    expect(found).toEqual([]);
   });
 });

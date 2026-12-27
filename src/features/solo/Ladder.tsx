@@ -108,7 +108,7 @@ export function Ladder(props: {
                 }}
                 data-testid="make-home"
               >
-                <Named of={['نت اصلی این است', 'This is the home note']} />
+                <Named of={['نت اصلی اینه', 'This is the home note']} />
               </button>
             )}
           </div>
@@ -119,12 +119,12 @@ export function Ladder(props: {
             of={
               onHome
                 ? [
-                    'روی هر نت بزن تا بشنوی. هر چه خطش بلندتر است، خواننده بیشتر روی آن مانده. طلایی‌ها بین دو کلید می‌افتند: پیانو آن‌ها را ندارد.',
-                    'Touch a note to hear it. The longer its bar, the longer the singer stays on it. The gold ones lie between two keys: a piano does not have them.',
+                    'روی هر نت بزن تا بشنوی. هر چی خطش بلندتره، خواننده بیشتر روش مونده. پررنگ‌ترها بین دو تا کلید می‌افتن: پیانو اون‌ها رو نداره.',
+                    'Touch a note to hear it. The longer its bar, the longer the singer stays on it. The stronger ones lie between two keys: a piano does not have them.',
                   ]
                 : [
-                    'روی هر نت بزن تا بشنوی. آن که طلایی است بین دو کلید می‌افتد: پیانو آن را ندارد.',
-                    'Touch a note to hear it. The gold one lies between two keys: a piano does not have it.',
+                    'روی هر نت بزن تا بشنوی. اونی که پررنگ‌تره بین دو تا کلید می‌افته: پیانو اون رو نداره.',
+                    'Touch a note to hear it. The stronger one lies between two keys: a piano does not have it.',
                   ]
             }
           />

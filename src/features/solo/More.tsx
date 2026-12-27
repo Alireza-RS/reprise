@@ -1,0 +1,320 @@
+// Where there is more to learn from, once somebody has begun: the openings of
+// all the dastgahs, Shajarian on the radio, and music of the learner's own.
+
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { digits, type Both } from '../../app/farsi';
+import { go } from '../../app/router';
+import { micSampleRate, onMicFrame, startMic } from '../../audio/mic';
+import { FineEar } from '../../engine/solo/fine';
+import { Lines, Named } from '../../ui/farsi';
+import { useSoundFiles } from '../songs/soundfiles';
+import { MicGate, SWITCH_ON } from '../voice/parts';
+import { AVAZES, DASTGAHS, keptAs, LICENCE, type Daramad } from './daramad';
+import { Coming, type Fetching } from './fetching';
+import { LONGEST, NAMELESS, takeLine, takeSolo } from './keep';
+import { DONE, listening, roomHears } from './words';
+
+// ---- on the radio --------------------------------------------------------------------------
+
+/** Moments of the programme Golha-ye Tazeh in which Shajarian sings and no instrument answers him. */
+const MOMENTS: readonly {
+  mode: Both;
+  /** How the poem begins, and whose it is. */
+  poem: string;
+  poet: Both;
+  number: number;
+  /** What the archive keeps the programme under. */
+  id: number;
+  from: string;
+  to: string;
+}[] = [
+  {
+    mode: ['ماهور', 'Mahur'],
+    poem: 'بر سر آنم که گر ز دست برآید',
+    poet: ['حافظ', 'Hafez'],
+    number: 31,
+    id: 1000,
+    from: '0:37',
+    to: '1:16',
+  },
+  {
+    mode: ['بیات اصفهان', 'Bayat-e Esfahan'],
+    poem: 'شب چو در بستم و مست از می نابش کردم',
+    poet: ['فرخی یزدی', 'Farrokhi Yazdi'],
+    number: 25,
+    id: 995,
+    from: '10:13',
+    to: '10:56',
+  },
+  {
+    mode: ['بیات ترک', 'Bayat-e Tork'],
+    poem: 'اگر تو فارغی از حال دوستان یارا',
+    poet: ['سعدی', 'Saadi'],
+    number: 42,
+    id: 1011,
+    from: '14:49',
+    to: '15:35',
+  },
+  {
+    mode: ['بیات اصفهان', 'Bayat-e Esfahan'],
+    poem: 'دیده دریا کنم و صبر به صحرا فکنم',
+    poet: ['حافظ', 'Hafez'],
+    number: 138,
+    id: 1106,
+    from: '17:17',
+    to: '18:27',
+  },
+  {
+    mode: ['ابوعطا', 'Abu’ata'],
+    poem: 'گر تیغ برکشد که محبان همی زنم',
+    poet: ['سعدی', 'Saadi'],
+    number: 142,
+    id: 1110,
+    from: '18:30',
+    to: '19:32',
+  },
+];
+
+export function Golha() {
+  return (
+    <details class="fold" data-testid="golha">
+      <summary>
+        <Named of={['شجریان، تنها و بدون ساز', 'Shajarian, alone and without an instrument']} />
+      </summary>
+      <Lines
+        of={[
+          'شجریان جوون که بود، توی روستای رادکان معلم بود. شب‌ها تا دیروقت بیدار می‌موند تا رادیو برنامهٔ «گلها» رو پخش کنه، و همون آوازها رو تمرین می‌کرد. چند سال بعد، خودش توی همون برنامه خوند.',
+          'When Shajarian was young he was a teacher in the village of Radkan. At night he stayed up late for the programme Golha on the radio, and practised the avaz he heard there. A few years later he sang in that programme himself.',
+        ]}
+      />
+      <Lines
+        of={[
+          'این‌ها جاهاییه که تنها می‌خونه. یکی رو بزن: سایت گلها باز می‌شه. همون‌جا پخشش کن و برو سر دقیقه‌ای که اینجا نوشته. اگه می‌خوای جمله‌هاش رو تمرین کنی، پایین‌تر توی «با آهنگ خودت» میکروفن رو روشن کن و بعد پخشش کن.',
+          'These are places where he sings alone. Press one: the website of Golha opens. Play it there, and go to the minute that is written here. If you want to practise his phrases, switch the microphone on under “With music of your own” further down, and then play it.',
+        ]}
+      />
+      <ul class="moments">
+        {MOMENTS.map(({ mode, poem, poet, number, id, from, to }) => (
+          <li key={id}>
+            <a
+              href={`https://www.golha.co.uk/fa/programme/${id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <b>{mode[0]}</b>
+              <span class="fa">
+                «{poem}» <span class="muted">{poet[0]}</span>
+              </span>
+              <time>
+                {digits(from)} تا {digits(to)}
+              </time>
+              <span class="cap" lang="en" dir="ltr">
+                {mode[1]}, {poet[1]}, Golha-ye Tazeh {number}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+// ---- the opening of every dastgah ----------------------------------------------------------
+
+export function Daramads({ fetching }: { fetching: Fetching }) {
+  const group = (all: readonly Daramad[], name: Both) => (
+    <div class="modes" role="group" aria-label={name.join(' / ')}>
+      <span class="head">
+        <Named of={name} />
+      </span>
+      {all.map((one) => (
+        <button
+          type="button"
+          class={`chip${keptAs(one) ? ' kept' : ''}`}
+          disabled={fetching.isBusy}
+          key={one.from}
+          onClick={() => void fetching.open(one, 'list', go)}
+          data-testid={`daramad-${one.from}`}
+        >
+          <Named of={one.name} />
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <details class="fold" data-testid="daramads">
+      <summary>
+        <Named of={['همهٔ دستگاه‌ها', 'Every dastgah']} />
+      </summary>
+      <Lines
+        of={[
+          'اینجا درآمد هر دستگاه رو یه نفر تنها می‌خونه، بدون ساز. یکی رو بزن تا دانلود بشه (هر کدوم ۲ تا ۸ MB) و جمله‌به‌جمله باز بشه. بعد از ماهور، شور رو امتحان کن.',
+          'Here one person sings the daramad of each dastgah alone, without an instrument. Press one: it is downloaded (2 to 8 MB each) and opens phrase by phrase. After Mahur, try Shur.',
+        ]}
+      />
+      {group(DASTGAHS, ['۷ دستگاه', '7 dastgah'])}
+      {group(AVAZES, ['۵ آواز: شاخه‌های کوچیک‌تر', '5 avaz: smaller branches of them'])}
+      <Coming of={fetching} place="list" />
+      <p class="credit">
+        <span class="fa">با صدای فرحناز صاحب‌قلم و رضا زال‌پور</span>
+        <span class="cap" lang="en" dir="ltr">
+          Sung by Farahnaz Sahebghalam and Reza Zalpour. KUG Graz,{' '}
+          <a href={LICENCE} target="_blank" rel="noopener noreferrer">
+            CC BY-NC-ND 4.0
+          </a>
+        </span>
+      </p>
+    </details>
+  );
+}
+
+// ---- music of the learner's own ------------------------------------------------------------
+
+export function WithYourOwn() {
+  const files = useSoundFiles(takeSolo, { testId: 'solo' });
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <details class="fold" data-testid="your-own">
+      <summary>
+        <Named of={['با آهنگ خودت', 'With music of your own']} />
+      </summary>
+      <Lines
+        of={[
+          'اگه فایل صوتی یه آواز رو داری، انتخابش کن تا جمله‌به‌جمله باز بشه. باید جایی باشه که خواننده تنهاست، چون اپ فقط یه صدا رو می‌تونه دنبال کنه.',
+          'If you have a sound file of an avaz, choose it, and it opens phrase by phrase. It has to be a part where the singer is alone, because the app can only follow one voice.',
+        ]}
+      />
+      <div class="row">
+        <button
+          type="button"
+          disabled={files.isBusy}
+          onClick={files.choose}
+          data-testid="open-solo"
+        >
+          <Named
+            of={
+              files.isBusy
+                ? listening(files.share)
+                : ['یه فایل صوتی انتخاب کن', 'Choose a sound file']
+            }
+          />
+        </button>
+      </div>
+      {files.beside}
+      <h4>
+        <Named of={['از گرامافون یا اپ موسیقیت', 'From a record, or from your streaming app']} />
+      </h4>
+      <Lines
+        of={[
+          'آهنگ رو از بلندگو پخش کن تا Reprise با میکروفن گوش کنه. خود صدا ضبط نمی‌شه، فقط نت‌هاش ذخیره می‌شه. بعد همون جمله‌ها رو با یه صدای ساده می‌شنوی و می‌خونی.',
+          'Play the music out loud, and Reprise listens through the microphone. The sound itself is not recorded, only its notes are saved. Then you hear the same phrases in a plain tone, and sing them.',
+        ]}
+      />
+      <Lines
+        of={[
+          'دنبال این‌ها بگرد: «بیداد»، «نوا» و «آستان جانان» از محمدرضا شجریان، «نسیم وصل» و «شوق دوست» از همایون شجریان. توی بیشتر آلبوم‌ها سه‌تار یا نی جواب خواننده رو می‌ده، پس جایی رو پخش کن که خواننده تنهاست.',
+          'Look for Bidad, Nava and Astan-e Janan by Mohammad-Reza Shajarian, or Nasim-e Vasl and Shogh-e Doust by Homayoun Shajarian. On most albums the setar or the ney answers the singer, so play a part where the singer is alone.',
+        ]}
+      />
+      {isOpen ? (
+        <MicGate>
+          <Room onClose={() => setOpen(false)} />
+        </MicGate>
+      ) : (
+        <div class="row">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+              void startMic();
+            }}
+            data-testid="listen-to-room"
+          >
+            <Named of={SWITCH_ON} />
+          </button>
+        </div>
+      )}
+    </details>
+  );
+}
+
+function Room(props: { onClose: () => void }) {
+  const [title, setTitle] = useState('');
+  const [state, setState] = useState<'listening' | 'thinking' | 'nobody'>('listening');
+  const [seconds, setSeconds] = useState(0);
+  const heard = useRef<{ ear: FineEar; samples: number; isOver: boolean } | null>(null);
+  useEffect(
+    () =>
+      onMicFrame(({ samples }) => {
+        const rate = micSampleRate();
+        const it = (heard.current ??= { ear: new FineEar(rate), samples: 0, isOver: false });
+        if (it.isOver) return;
+        it.ear.push(samples);
+        it.samples += samples.length;
+        const all = it.samples / rate;
+        setSeconds(Math.floor(all));
+        if (all >= LONGEST) void done();
+      }),
+    [],
+  );
+  const done = async () => {
+    const it = heard.current;
+    if (!it || it.isOver) return;
+    it.isOver = true;
+    setState('thinking');
+    // (The page says so first.)
+    await new Promise((resolve) => window.setTimeout(resolve, 30));
+    const page = await takeLine(it.ear.line(), title.trim() || NAMELESS);
+    if (page) return go(page);
+    heard.current = null;
+    setState('nobody');
+  };
+  return (
+    <div class="stack" data-testid="room" data-state={state}>
+      <label class="stacked">
+        <Named of={['اسمش چیه؟', 'What is it called?']} />
+        <input
+          type="text"
+          dir="auto"
+          value={title}
+          maxLength={80}
+          onInput={({ currentTarget }) => setTitle(currentTarget.value)}
+          data-testid="room-title"
+        />
+      </label>
+      <div role="status">
+        <Lines
+          of={
+            state === 'thinking'
+              ? ['اپ داره جمله‌هاش رو پیدا می‌کنه…', 'The app is looking for its phrases…']
+              : roomHears(seconds)
+          }
+        />
+      </div>
+      {state === 'nobody' && (
+        <div class="note-box bad" data-testid="room-nobody">
+          <Lines
+            of={[
+              'صدای خواننده نیومد. صداش رو بلندتر کن یا میکروفن رو نزدیک‌تر ببر، و دوباره امتحان کن.',
+              'No singer was heard. Turn the music up or bring the microphone nearer, and try again.',
+            ]}
+          />
+        </div>
+      )}
+      <div class="row">
+        <button
+          type="button"
+          class="primary"
+          disabled={state === 'thinking'}
+          onClick={() => void done()}
+          data-testid="room-done"
+        >
+          <Named of={DONE} />
+        </button>
+        <button type="button" class="quiet" onClick={props.onClose}>
+          <Named of={['ببند', 'Close']} />
+        </button>
+      </div>
+    </div>
+  );
+}

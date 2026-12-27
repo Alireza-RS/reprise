@@ -1,15 +1,20 @@
 // One phrase of a solo, heard and answered: it sounds, as slow as one likes,
 // then the learner sings it back, and both lines are laid over each other.
+// There is one thing to do at a time, and one large button for it. What makes
+// it easier is folded away under the picture.
 
 import { signal, useSignal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Both } from '../../app/farsi';
 import { viewWindow } from '../../app/host';
-import { prefs } from '../../app/state';
+import { micTrouble } from '../../app/micwords';
+import { learner, prefs } from '../../app/state';
 import { audio, audioReady, feedbackSound, playRecorded, type Playing } from '../../audio/engine';
-import { micSampleRate, micState, onMicFrame } from '../../audio/mic';
+import { micSampleRate, micState, onMicFrame, startMic } from '../../audio/mic';
 import { Outcome } from '../../drills/common';
 import type { DrillResult } from '../../drills/types';
+import { SOLO_SKILL } from '../../engine/skills/catalog';
 import { answerTo, type Answer } from '../../engine/solo/answer';
 import { apart, type Flip } from '../../engine/solo/flips';
 import { heldIn } from '../../engine/solo/notes';
@@ -20,9 +25,9 @@ import { Dock } from '../../ui/Dock';
 import { Lines, Named, spoken } from '../../ui/farsi';
 import { isOwn, useHearing } from '../voice/hearing';
 import { hearsItself } from '../voice/itself';
-import { MicGate, useResultInView } from '../voice/parts';
+import { useResultInView } from '../voice/parts';
 import { useDrone } from './drone';
-import { fineOf, heardAt } from './keep';
+import { doneOn, fineOf, heardAt, isAsked, pageOf } from './keep';
 import { PhrasePicture } from './Picture';
 import {
   aboutLeaps,
@@ -32,6 +37,7 @@ import {
   STOP,
   TO_MY_VOICE,
   toldOf,
+  tooShort,
   type Told,
 } from './words';
 
@@ -40,7 +46,7 @@ export const SPEEDS = [1, 0.75, 0.5, 0.35] as const;
 const speed = signal<number>(1);
 const SAID: Record<number, Both> = {
   1: ['عادی', 'As it is'],
-  0.75: ['کمی آهسته', 'A little slower'],
+  0.75: ['یه کم آهسته‌تر', 'A little slower'],
   0.5: ['نصف سرعت', 'Half as fast'],
   0.35: ['خیلی آهسته', 'Very slow'],
 };
@@ -52,19 +58,62 @@ const NOT_YET = 4000;
 const NOBODY = 12_000;
 /** Softer than this all the way through it was only the room. (1 is the loudest there can be.) */
 const ROOM = 0.004;
+/** From so many seconds on somebody did sing, even where it was too little to be judged. */
+const SOMETHING = 0.3;
 /** So many ms of voice each point of the line stands for while somebody sings. */
 const POINT = 10.7;
+/** After so many phrases that went well. */
+const KNOWS_THE_PICTURE = 3;
 
 const AGAIN: Both = ['دوباره', 'Again'];
+/** Beside the button that says that it was sung to the end: this one leaves it, and nothing is judged. */
+const LEAVE_IT: Both = ['ولش کن', 'Never mind'];
+const LISTEN: Both = ['گوش کن', 'Listen'];
+/** What there is to do: before the phrase was heard, and after. */
+const HEAR_IT: Both = ['اول فقط گوش کن.', 'First just listen.'];
+const SING_IT: Both = ['حالا همون رو بخون، فقط با «آ».', 'Now sing the same, just on “ah”.'];
+/** What somebody has to know who is new to this. */
+const THE_LINE: Both = [
+  'این خط شکل صداست: هر چی بالاتر می‌ره، صدا هم بالاتر می‌ره. جاهایی که پهنه، خواننده نت رو می‌کشه. موج‌های ریز لرزش صداست، لازم نیست تقلیدش کنی.',
+  'This line is the shape of the voice: the higher it goes, the higher the voice. Where it is wide, the singer holds the note. The small waves are the trembling of the voice: there is no need to imitate them.',
+];
+/** (That is an octave, and nobody has to know the word for it here.) */
+const ANY_OCTAVE: Both = [
+  'اگه برات زیادی بالا یا پایینه، همون رو با صدای خودت بخون، مثل وقتی که یه زن و یه مرد یه آهنگ رو با هم می‌خونن. اون هم درسته.',
+  'If it is too high or too low for you, sing the same in your own voice, the way a woman and a man sing one song together. That is right too.',
+];
+/** Where it was said how many of them a note was off. */
+const THE_KEYS: Both = [
+  'کلیدهای پیانو رو سفید و سیاه با هم می‌شمریم.',
+  'The keys of the piano are counted white and black together.',
+];
+const ALLOW_IT: Both = [
+  'بار اول باید به میکروفن اجازه بدی. صدات از گوشی یا کامپیوتر خودت بیرون نمی‌ره.',
+  'The first time you have to allow the microphone. Your voice does not leave this device.',
+];
 /** What is going on, while it goes on. */
 const GOES_ON = {
   ready: ONE_MOMENT,
-  playing: ['گوش کن', 'Listen'],
-  singing: ['حالا تو بخوان. عجله نکن.', 'Now you sing. Take your time.'],
-  looking: ['ببینیم چطور خواندی…', 'Let us see how you sang it…'],
+  playing: LISTEN,
+  asking: [
+    'میکروفن داره روشن می‌شه… اگه پرسید، اجازه بده.',
+    'Waiting for the microphone… If you are asked, allow it.',
+  ],
+  singing: [
+    'بخون، عجله نکن. تموم که شد، اپ خودش می‌فهمه.',
+    'Sing, and take your time. The app notices when you are done.',
+  ],
+  looking: ['ببینیم چطور خوندی…', 'Let us see how you sang it…'],
 } satisfies Record<string, Both>;
 
+const oneAfterAnother = (all: readonly Both[]): Both => [
+  all.map(([fa]) => fa).join(' '),
+  all.map(([, en]) => en).join(' '),
+];
+
 interface Tried {
+  /** For so many seconds somebody sang. */
+  sung: number;
   answer: Answer | null;
   told: Told | null;
   flips: readonly Flip[];
@@ -82,14 +131,21 @@ export function PhraseTry(props: {
   onMove: (cents: number) => void;
   /** What leads on from a try, by whether it went well. Null where another try does. */
   onward: (isRight: boolean) => { says: Both; go: (result: DrillResult) => void } | null;
+  /** Leaves a phrase that does not go well yet for the next one. */
+  onSkip?: (() => void) | undefined;
+  /** What else makes it easier. */
+  children?: ComponentChildren;
 }) {
-  const { id, solo, known, k, onMove, onward } = props;
+  const { id, solo, known, k, onMove, onward, onSkip } = props;
   const span = solo.phrases[k]!;
   const moved = solo.moved ?? 0;
   const phrase = useMemo(() => phraseOf(known, span, k), [known, k]);
   const { home, rungs } = known;
 
-  const [phase, setPhase] = useState<'rest' | 'ready' | 'playing' | 'singing' | 'looking'>('rest');
+  /** Whoever has sung a few phrases well knows how to read the picture. */
+  const [isNew] = useState(() => (learner().get(SOLO_SKILL)?.on?.size ?? 0) < KNOWS_THE_PICTURE);
+  const [phase, setPhase] = useState<'rest' | keyof typeof GOES_ON>('rest');
+  const [hasHeard, setHeard] = useState(false);
   const [isMissing, setMissing] = useState(false);
   const [tried, setTried] = useState<Tried | null>(null);
   const [isReplaying, setReplaying] = useState(false);
@@ -117,18 +173,34 @@ export function PhraseTry(props: {
     at.value = null;
     setReplaying(false);
   };
-  useEffect(() => {
-    button.current?.focus({ preventScroll: true });
-    return () => {
-      live.current.isHere = false;
-      quiet();
-    };
-  }, []);
+  const rest = () => setPhase('rest');
   const stop = () => {
     quiet();
     drone.rest(false);
-    setPhase('rest');
+    rest();
   };
+  useEffect(
+    () => () => {
+      live.current.isHere = false;
+      quiet();
+    },
+    [],
+  );
+  useEffect(() => {
+    if (phase === 'rest') button.current?.focus({ preventScroll: true });
+  }, [phase]);
+  /** What comes next without another press: the one that led to this phrase may have asked to hear it. */
+  const [comes] = useState(() => ({ next: isAsked(pageOf(id), k) ? 'hear' : 'rest' }));
+  // Moved to another height it is to be heard anew.
+  useEffect(() => {
+    const { next } = comes;
+    comes.next = 'rest';
+    setTried(null);
+    setHeard(false);
+    if (next === 'hear') void sound(rest);
+    else if (next === 'both') both();
+    else stop();
+  }, [moved]);
 
   // ---- it sounds ----
 
@@ -148,7 +220,7 @@ export function PhraseTry(props: {
     if (!isWanted()) return;
     if (!buffer) {
       setMissing(true);
-      return setPhase('rest');
+      return rest();
     }
     const ended = () => {
       if (!isWanted()) return;
@@ -160,6 +232,7 @@ export function PhraseTry(props: {
     const sounds = (phrase.line.at(-1)?.ms ?? 0) / 1000 / how;
     const playing = playRecorded(buffer, audio().currentTime + 0.06, ended, sounds);
     live.current.playing = { ...playing, speed: how };
+    setHeard(true);
     setPhase('playing');
   };
 
@@ -193,6 +266,13 @@ export function PhraseTry(props: {
     setTried(null);
     const now = live.current;
     const { turn } = now;
+    if (micState.value !== 'on') {
+      setPhase('asking');
+      const isOn = await startMic();
+      if (!now.isHere || now.turn !== turn) return;
+      // (The page says then why it hears nothing.)
+      if (!isOn) return rest();
+    }
     if (drone.isOn && now.isPrivate === null) {
       setPhase('ready');
       await audioReady();
@@ -239,6 +319,7 @@ export function PhraseTry(props: {
       const [first, last] = [line[0]?.ms ?? 0, line.at(-1)?.ms ?? 0];
       const cut = (ms: number) => Math.round((ms / 1000) * rate);
       setTried({
+        sung: isRoom ? 0 : sungIn(melody) / 1000,
         answer,
         told,
         flips,
@@ -258,7 +339,7 @@ export function PhraseTry(props: {
             : null,
       });
       if (told) feedbackSound(told.isRight);
-      setPhase('rest');
+      rest();
     }, 30);
   };
 
@@ -314,13 +395,32 @@ export function PhraseTry(props: {
   };
 
   const isResting = phase === 'rest';
-  // To hear it takes no microphone. Only the answer does.
-  const canSing = micState.value === 'on';
+  const { told } = tried ?? {};
   const lead = tried?.result && onward(tried.result.correct);
   const slower = SPEEDS.find((one) => one < speed.value);
   const leaps = aboutLeaps(phrase.flips, tried?.result ? tried.flips : null);
   const both = () => void sound(() => void listen());
-  const { told } = tried ?? {};
+  /** Brings the singer to where the learner sang. The phrase sounds there at once, and is sung again. */
+  const fit = () => {
+    comes.next = 'both';
+    onMove(moved + told!.fit!);
+  };
+  // Whoever sang the same tune somewhere else has only this to do. After one long note that was off
+  // it is not known what was meant: then it is offered beside another try.
+  const isFitting = told?.isElsewhere === true && !lead;
+  const [says, onNext]: [Both, () => void] = lead
+    ? [lead.says, () => lead.go(tried!.result!)]
+    : isFitting
+      ? [TO_MY_VOICE, fit]
+      : [AGAIN, both];
+  const mic = micState.value;
+  const isRefused = mic === 'denied' || mic === 'unavailable' || mic === 'error';
+  /** It was heard, and now it is the learner's turn. */
+  const isToSing = !tried && isResting && hasHeard;
+  const hints = [...(isNew ? [ANY_OCTAVE] : []), ...(mic === 'off' ? [ALLOW_IT] : [])];
+  const countsKeys =
+    !!told && [told.head, ...told.more].some(([, en]) => en.includes(' piano key'));
+  const toRead = countsKeys ? [THE_LINE, THE_KEYS] : [THE_LINE];
   return (
     <div
       class="drill solo-try"
@@ -342,40 +442,6 @@ export function PhraseTry(props: {
       <div class="solo-key">
         <span class="is-singer">خواننده</span>
         {(tried?.answer || phase === 'singing') && <span class="is-you">تو</span>}
-        <Lines
-          of={[
-            'هر چه خط بالاتر می‌رود، صدا هم بالاتر می‌رود. خط‌های افقی نت‌های این آوازند. خواننده آخرش به نت اصلی برمی‌گردد.',
-            'The higher the line goes, the higher the voice. The lines across are the notes of this avaz. In the end the singer comes back to the home note.',
-          ]}
-        />
-      </div>
-      <div class="row" role="group" aria-label={spoken(['با چه سرعتی', 'How fast'])}>
-        {SPEEDS.map((one) => (
-          <button
-            type="button"
-            class={`chip${speed.value === one ? ' on' : ''}`}
-            aria-pressed={speed.value === one}
-            onClick={() => (speed.value = one)}
-            data-testid={`speed-${one}`}
-          >
-            <Named of={SAID[one]!} />
-          </button>
-        ))}
-        <button
-          type="button"
-          class={`chip${drone.isOn ? ' on' : ''}`}
-          aria-pressed={drone.isOn}
-          onClick={drone.turn}
-          data-testid="drone"
-        >
-          <Named
-            of={
-              drone.isFetching
-                ? ['در حال دانلود صدای ویولن‌سل…', 'Downloading the sound of a cello…']
-                : ['نت اصلی زیر صدا', 'The home note underneath']
-            }
-          />
-        </button>
       </div>
       {isMissing && (
         <div class="note-box bad" data-testid="solo-missing">
@@ -384,51 +450,54 @@ export function PhraseTry(props: {
       )}
       {!tried && (
         <Dock playing={!isResting}>
+          <span role="status">
+            <Named
+              of={isResting ? (hasHeard ? SING_IT : HEAR_IT) : GOES_ON[phase]}
+              isSentence={isResting || phase !== 'playing'}
+            />
+          </span>
           {isResting ? (
             <div class="row">
-              {canSing && (
-                <button
-                  type="button"
-                  class="primary big"
-                  ref={button}
-                  onClick={both}
-                  data-testid="hear-and-sing"
-                >
-                  <Named of={['گوش کن، بعد بخوان', 'Listen, then sing']} />
-                </button>
-              )}
               <button
                 type="button"
-                class={canSing ? '' : 'primary big'}
-                onClick={() => void sound(() => setPhase('rest'))}
-                data-testid="only-hear"
+                class="primary big"
+                ref={button}
+                onClick={() => void (hasHeard ? listen() : sound(rest))}
+                data-testid={hasHeard ? 'only-sing' : 'only-hear'}
               >
-                <Named of={canSing ? ['فقط گوش کن', 'Only listen'] : ['گوش کن', 'Listen']} />
+                <Named of={hasHeard ? ['حالا تو بخون', 'Now you sing'] : LISTEN} />
               </button>
-              {canSing && (
-                <button type="button" onClick={() => void listen()} data-testid="only-sing">
-                  <Named of={['فقط بخوان', 'Only sing']} />
+              {hasHeard ? (
+                <button type="button" onClick={() => void sound(rest)} data-testid="only-hear">
+                  <Named of={['دوباره گوش کن', 'Listen again']} />
                 </button>
+              ) : (
+                doneOn(id, solo, k) && (
+                  <button type="button" onClick={() => void listen()} data-testid="only-sing">
+                    <Named of={['از حفظ بخون', 'Sing it from memory']} />
+                  </button>
+                )
               )}
             </div>
           ) : (
             <div class="row">
-              <span role="status">
-                <Named of={GOES_ON[phase]} />
-              </span>
               {phase === 'singing' && (
                 <button type="button" class="primary" onClick={judge} data-testid="sung-it">
                   <Named of={FINISHED} />
                 </button>
               )}
               <button type="button" class="quiet" onClick={stop} data-testid="stop-solo">
-                <Named of={STOP} />
+                <Named of={phase === 'singing' ? LEAVE_IT : STOP} />
               </button>
             </div>
           )}
         </Dock>
       )}
-      {isResting && !canSing && <MicGate isAside />}
+      {!tried && isResting && isRefused && (
+        <div class="note-box bad left" data-testid="mic-refused">
+          <Lines of={micTrouble(mic)} />
+        </div>
+      )}
       {tried && (
         <>
           {tried.result && told ? (
@@ -437,8 +506,9 @@ export function PhraseTry(props: {
               result={tried.result}
               auto={false}
               isPlaced
-              label={<Named of={lead?.says ?? AGAIN} />}
-              onNext={() => (lead ? lead.go(tried.result!) : both())}
+              isCount={told.isElsewhere}
+              label={<Named of={says} />}
+              onNext={onNext}
             >
               <div data-testid="solo-said">
                 <p class="fa">
@@ -452,20 +522,34 @@ export function PhraseTry(props: {
           ) : (
             <div class="note-box" data-testid="solo-said">
               <Lines
-                of={[
-                  'صدایت خوب شنیده نشد. کمی بلندتر بخوان یا نزدیک‌تر به میکروفن بنشین.',
-                  'Your voice could not be heard well. Sing a little louder, or sit nearer to the microphone.',
-                ]}
+                of={
+                  tried.sung >= SOMETHING
+                    ? tooShort(tried.sung, sungIn(phrase.melody) / 1000)
+                    : [
+                        'صدات خوب نیومد. یه کم بلندتر بخون، یا نزدیک‌تر بشین به میکروفن.',
+                        'Your voice could not be heard well. Sing a little louder, or sit nearer to the microphone.',
+                      ]
+                }
               />
             </div>
           )}
           <div class="row">
-            {(lead || !tried.result) && (
-              <button type="button" onClick={both} data-testid="again-solo">
+            {(says !== AGAIN || !tried.result) && (
+              <button
+                type="button"
+                class={tried.result ? '' : 'primary'}
+                onClick={both}
+                data-testid="again-solo"
+              >
                 <Named of={AGAIN} />
               </button>
             )}
-            {told && !told.isRight && !told.isElsewhere && slower && (
+            {told && told.fit !== null && !isFitting && (
+              <button type="button" onClick={fit} data-testid="move-solo">
+                <Named of={TO_MY_VOICE} />
+              </button>
+            )}
+            {told && !told.isRight && told.fit === null && slower && (
               <button
                 type="button"
                 onClick={() => {
@@ -477,18 +561,6 @@ export function PhraseTry(props: {
                 <Named of={['آهسته‌تر گوش کن', 'Listen to it slower']} />
               </button>
             )}
-            {told?.isElsewhere && (
-              <button
-                type="button"
-                onClick={() => {
-                  onMove(moved + Math.round(100 * tried.answer!.by));
-                  setTried(null);
-                }}
-                data-testid="move-solo"
-              >
-                <Named of={TO_MY_VOICE} />
-              </button>
-            )}
             <button
               type="button"
               onClick={() => {
@@ -497,26 +569,79 @@ export function PhraseTry(props: {
               }}
               data-testid="hear-self"
             >
-              <Named of={isReplaying ? STOP : ['صدای خودت را گوش کن', 'Listen to yourself']} />
+              <Named of={isReplaying ? STOP : ['صدای خودت رو گوش کن', 'Listen to yourself']} />
             </button>
+            {told && !told.isRight && onSkip && (
+              <button type="button" class="quiet" onClick={onSkip} data-testid="skip-solo">
+                <Named of={['فعلاً برو جملهٔ بعدی', 'On to the next one for now']} />
+              </button>
+            )}
           </div>
         </>
       )}
+      {isNew && !isToSing && <Lines class="small muted" of={oneAfterAnother(toRead)} />}
+      {isToSing && hints.length > 0 && <Lines class="small muted" of={oneAfterAnother(hints)} />}
       {leaps && (
         <div class="left" data-testid="about-flips">
           <Lines of={leaps} />
         </div>
       )}
-      {drone.isOn && live.current.isPrivate === false && (
-        <div class="left">
+      <details class="fold easier" open={speed.value !== 1 || drone.isOn || moved !== 0}>
+        <summary data-testid="too-hard">
+          <Named of={['سخته؟', 'Too hard?']} />
+        </summary>
+        <h4>
+          <Named of={['آهسته‌تر گوش کن', 'Listen to it slower']} />
+        </h4>
+        <div class="row" role="group" aria-label={spoken(['با چه سرعتی', 'How fast'])}>
+          {SPEEDS.map((one) => (
+            <button
+              type="button"
+              class={`chip${speed.value === one ? ' on' : ''}`}
+              aria-pressed={speed.value === one}
+              onClick={() => (speed.value = one)}
+              data-testid={`speed-${one}`}
+            >
+              <Named of={SAID[one]!} />
+            </button>
+          ))}
+        </div>
+        <h4>
+          <Named of={['نت اصلی رو گم نکن', 'Do not lose the home note']} />
+        </h4>
+        <Lines
+          of={[
+            'یه ویولن‌سل روی نت اصلی می‌مونه، همون نتی که خواننده آخرش بهش برمی‌گرده.',
+            'A cello stays on the home note, the one to which the singer comes back in the end.',
+          ]}
+        />
+        <div class="row">
+          <button
+            type="button"
+            class={`chip${drone.isOn ? ' on' : ''}`}
+            aria-pressed={drone.isOn}
+            onClick={drone.turn}
+            data-testid="drone"
+          >
+            <Named
+              of={
+                drone.isFetching
+                  ? ['صدای ویولن‌سل داره دانلود می‌شه…', 'Downloading the sound of a cello…']
+                  : ['نت اصلی زیر صدا', 'The home note underneath']
+              }
+            />
+          </button>
+        </div>
+        {drone.isOn && live.current.isPrivate === false && (
           <Lines
             of={[
-              'وقتی می‌خوانی این نت قطع می‌شود، چون میکروفن آن را هم می‌شنود. اگر هدفون بگذاری، می‌ماند.',
+              'وقتی می‌خونی این نت قطع می‌شه، چون میکروفن اون رو هم می‌شنوه. اگه هدفون بذاری، می‌مونه.',
               'While you sing this note stops, because the microphone would hear it too. With headphones on it stays.',
             ]}
           />
-        </div>
-      )}
+        )}
+        {props.children}
+      </details>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 // Solos of the learner's own: how a recording is taken in, how its line is
 // found again, and how any stretch of it is heard, as slow as one likes.
 
-import { digits } from '../../app/farsi';
+import { digits, type Both } from '../../app/farsi';
+import { go } from '../../app/router';
 import { docsVersion, learner, now, putDoc, solos, store } from '../../app/state';
 import { audio } from '../../audio/engine';
 import { heldWhole, playTracks, stretchesOf, type Stretches } from '../../audio/tracks';
@@ -10,7 +11,7 @@ import type { Piece } from '../../engine/player/piece';
 import { SOLO_SKILL } from '../../engine/skills/catalog';
 import { fineLine, FineEar } from '../../engine/solo/fine';
 import { packLine, unpackLine } from '../../engine/solo/packed';
-import { phrasesOf, within, type Span } from '../../engine/solo/phrases';
+import { phrasesOf, shortPhrasesOf, within, type Span } from '../../engine/solo/phrases';
 import { slowed } from '../../engine/solo/slower';
 import { nameOfPhrase, type Solo } from '../../engine/solo/solo';
 import { toneOf } from '../../engine/solo/tone';
@@ -20,6 +21,7 @@ import { aboutPage } from '../songs/beats';
 import { rows } from '../songs/fresh';
 import { NotTaken } from '../songs/soundfiles';
 import { apart } from '../songs/tracks';
+import { inMB } from './words';
 
 /** What a solo is kept under in the record, and the line of one that has no recording. */
 const SOLO = 'solo';
@@ -30,6 +32,40 @@ export const pageOf = (id: string): string => `avaz/${encodeURIComponent(id)}`;
 /** Whether a phrase, counted from 0, has been given back well. */
 export const doneOn = (id: string, solo: Solo, k: number): boolean =>
   learner().get(SOLO_SKILL)?.on?.has(nameOfPhrase(id, solo.phrases[k]!)) ?? false;
+
+/** The first phrase that has not been given back well yet, counted from 0. -1 where all of them have. */
+export const openIn = (id: string, solo: Solo): number =>
+  solo.phrases.findIndex((_, k) => !doneOn(id, solo, k));
+
+/** Whether somebody has begun to sing from it. */
+export const isBegun = ({ at }: Solo): boolean => at !== undefined;
+
+/** The one that somebody sang from last, or else the one that was taken in last. */
+export const latest = () =>
+  [...solos.value].sort(
+    ({ solo: a }, { solo: b }) =>
+      Number(isBegun(b)) - Number(isBegun(a)) || (b.sung ?? 0) - (a.sung ?? 0) || b.added - a.added,
+  )[0];
+
+// ---- a phrase that sounds at once ----------------------------------------------------------
+
+/** What the last press asked to hear, and when. The page of that phrase plays it as soon as it can. */
+let asked: { phrase: string; at: number } | null = null;
+/** After so many ms nobody waits for it any more. */
+const WAITED = 30_000;
+
+/** Goes to a phrase, counted from 0, and plays it there. Call it from a tap or a key press, or from what one began. */
+export function goAndPlay(page: string, k: number): void {
+  asked = { phrase: `${page}/${k + 1}`, at: performance.now() };
+  go(asked.phrase);
+}
+
+/** Whether a phrase, counted from 0, is to sound now. It is told once. */
+export function isAsked(page: string, k: number): boolean {
+  const was = asked;
+  asked = null;
+  return was?.phrase === `${page}/${k + 1}` && performance.now() - was.at < WAITED;
+}
 
 // ---- taking one in ------------------------------------------------------------------------
 
@@ -46,7 +82,7 @@ export const LONGEST = 40 * 60;
 const LEAST = 1;
 
 const minutes = (seconds: number): number => Math.round(seconds / 60);
-const megabytes = (bytes: number): number => Math.round(bytes / 1_000_000);
+const sizeOf = (bytes: number): Both => inMB(Math.round(bytes / 1_000_000));
 
 /** The stretches of a sound file, however it can be read, and how long it is. */
 async function opened(file: Blob, hz: number, known?: Cut) {
@@ -55,8 +91,8 @@ async function opened(file: Blob, hz: number, known?: Cut) {
     return { stretch: stretchesOf(file, found.cut, hz), seconds: found.seconds, cut: found.cut };
   if (file.size > LARGEST_WHOLE)
     throw new NotTaken([
-      `این فایل ${digits(megabytes(file.size))} MB است. از این نوع فایل تا ${digits(megabytes(LARGEST_WHOLE))} MB باز می‌شود. اگر MP3 یا WAV باشد، بزرگ‌تر هم می‌شود.`,
-      `This file has ${megabytes(file.size)} MB. Of its kind, files of up to ${megabytes(LARGEST_WHOLE)} MB are opened. As MP3 or WAV it can be larger.`,
+      `این فایل ${sizeOf(file.size)[0]} حجم داره. از این نوع فایل تا ${sizeOf(LARGEST_WHOLE)[0]} باز می‌شه. اگه MP3 یا WAV باشه، بزرگ‌ترش هم باز می‌شه.`,
+      `This file has ${sizeOf(file.size)[1]}. Of its kind, files of up to ${sizeOf(LARGEST_WHOLE)[1]} are opened. As MP3 or WAV it can be larger.`,
     ]);
   return { ...(await heldWhole(file, hz)), cut: undefined };
 }
@@ -116,16 +152,16 @@ export async function takeSolo(
   onFar: (share: number) => void,
   about?: Pick<Solo, 'title' | 'from'>,
 ): Promise<string> {
-  if (!file) throw new NotTaken(['فایلی انتخاب نشد.', 'No file was chosen.']);
+  if (!file) throw new NotTaken(['هیچ فایلی انتخاب نکردی.', 'No file was chosen.']);
   if (file.size > LARGEST)
     throw new NotTaken([
-      `این فایل ${digits(megabytes(file.size))} MB است، و تا ${digits(megabytes(LARGEST))} MB باز می‌شود.`,
-      `This file has ${megabytes(file.size)} MB, and files of up to ${megabytes(LARGEST)} MB are opened.`,
+      `این فایل ${sizeOf(file.size)[0]} حجم داره. بیشتر از ${sizeOf(LARGEST)[0]} باز نمی‌شه.`,
+      `This file has ${sizeOf(file.size)[1]}, and files of up to ${sizeOf(LARGEST)[1]} are opened.`,
     ]);
   const unreadable = (error: unknown): never => {
     if (error instanceof NotTaken) throw error;
     throw new NotTaken([
-      'این فایل صوتی نیست، یا اینجا باز نمی‌شود. فایل‌های MP3، M4A، WAV، OGG و FLAC تقریباً همه‌جا باز می‌شوند.',
+      'این فایل صوتی نیست، یا اینجا باز نمی‌شه. فایل‌های MP3، M4A، WAV، OGG و FLAC تقریباً همه‌جا باز می‌شن.',
       'This is not a sound file, or it does not open here. MP3, M4A, WAV, OGG and FLAC files open nearly everywhere.',
     ]);
   };
@@ -133,14 +169,14 @@ export async function takeSolo(
   const most = cut ? LONGEST : LONGEST_WHOLE;
   if (seconds > most)
     throw new NotTaken([
-      `این فایل ${digits(minutes(seconds))} دقیقه است، و ${cut ? '' : 'از این نوع '}تا ${digits(minutes(most))} دقیقه باز می‌شود.${cut ? '' : ' اگر MP3 یا WAV باشد، بلندتر هم می‌شود.'} تکه‌ای را که می‌خواهی یاد بگیری جدا کن و همان را باز کن.`,
+      `این فایل ${digits(minutes(seconds))} دقیقه‌ست، و ${cut ? '' : 'از این نوع '}تا ${digits(minutes(most))} دقیقه باز می‌شه.${cut ? '' : ' اگه MP3 یا WAV باشه، بلندترش هم باز می‌شه.'} اون تیکه‌ای رو که می‌خوای یاد بگیری جدا کن و همون رو باز کن.`,
       `This recording is ${minutes(seconds)} minutes long, and up to ${minutes(most)} are opened${cut ? '' : ' of its kind. As MP3 or WAV it can be longer'}. Cut out the part that you want to learn, and open that.`,
     ]);
   const line = await listened(stretch, seconds, onFar).catch(unreadable);
-  const phrases = phrasesOf(line, seconds);
+  const phrases = shortPhrasesOf(line, seconds);
   if (line.length * 0.005 < LEAST || phrases.length === 0)
     throw new NotTaken([
-      'در این فایل صدای خواننده‌ای پیدا نشد. فایلی انتخاب کن که در آن یک نفر تنها می‌خواند، بدون ساز.',
+      'توی این فایل صدای خواننده پیدا نشد. یه فایل انتخاب کن که یه نفر توش تنها می‌خونه، بدون ساز.',
       'No singer was found in this file. Choose one in which one person sings alone, without an instrument.',
     ]);
   const { id } = await store.putBlob(SOLO, file);
@@ -163,7 +199,7 @@ export async function takeLine(line: readonly VoicePoint[], title: string): Prom
   const from = line[0]?.ms ?? 0;
   const own = line.map((point) => ({ ...point, ms: point.ms - from + 200 }));
   const seconds = ((own.at(-1)?.ms ?? 0) + 400) / 1000;
-  const phrases = phrasesOf(own, seconds);
+  const phrases = shortPhrasesOf(own, seconds);
   if (own.length * 0.005 < LEAST || phrases.length === 0) return null;
   const { id } = await store.putBlob(LINE, new Blob([packLine(own)]));
   await keepSolo(id, { title, added: now().getTime(), seconds, line: id, phrases });
@@ -204,6 +240,21 @@ export async function lineOf(
   const found = await listened(stretch, solo.seconds, onFar);
   await shelve(id, found);
   return found;
+}
+
+/**
+ * Cuts the long phrases of a recording that was taken in before the app did so
+ * by itself. One that somebody has sung from, or has cut in another way, stays
+ * as it is.
+ */
+export async function cutShort(id: string, onFar: (share: number) => void): Promise<void> {
+  const solo = solos.peek().find((one) => one.id === id)?.solo;
+  if (!solo || isBegun(solo)) return;
+  const line = await lineOf(id, solo, onFar);
+  if (!line) return;
+  const isAsItWas = phrasesOf(line, solo.seconds).join() === solo.phrases.join();
+  const phrases = shortPhrasesOf(line, solo.seconds);
+  if (isAsItWas && phrases.length > solo.phrases.length) await keepSolo(id, { ...solo, phrases });
 }
 
 // ---- how it sounds ------------------------------------------------------------------------

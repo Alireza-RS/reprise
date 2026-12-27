@@ -357,9 +357,9 @@ describe('the looks', () => {
     // In gold it stood out on the dark button of a light look and was lost on the light button of a dark one.
     expect(css).toMatch(/button\.big::after \{[^}]*background: currentColor;/);
     const rules = [...css.matchAll(/([^{}]*button\.big::after[^{}]*)\{([^}]*)\}/g)];
-    expect(rules.length).toBe(3);
+    expect(rules.length).toBe(4);
     expect(rules.filter((rule) => /(^|\s)(color|opacity)\s*:/.test(rule[2]!))).toEqual([]);
-    // The second one is for a device that sets all colours itself, and the third turns the arrow round in Farsi.
+    // The second one is for a device that sets all colours itself. In Farsi the arrow is turned round, and left out on the narrowest page.
     expect(rules[1]![2]).toContain('ButtonText');
   });
 

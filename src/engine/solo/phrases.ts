@@ -68,8 +68,13 @@ const LEAST_CUT = 1.6;
 /**
  * The best place to cut a long phrase in two, in seconds: where the voice stops
  * for a moment, or else where it is faintest, and rather in the middle than near an end.
+ * Neither part becomes shorter than `least` seconds.
  */
-export function cutPlace(line: readonly VoicePoint[], [from, to]: Span): number | null {
+export function cutPlace(
+  line: readonly VoicePoint[],
+  [from, to]: Span,
+  least = LEAST_CUT / 4,
+): number | null {
   const long = to - from;
   if (long < LEAST_CUT) return null;
   const points = within(line, [from, to]);
@@ -77,7 +82,7 @@ export function cutPlace(line: readonly VoicePoint[], [from, to]: Span): number 
   let best: { at: number; worth: number } | null = null;
   const try_ = (at: number, worth: number) => {
     const side = Math.min(at - from, to - at);
-    if (side < LEAST_CUT / 4) return;
+    if (side < least) return;
     const all = worth + side / long;
     if (!best || all > best.worth) best = { at, worth: all };
   };
@@ -89,6 +94,22 @@ export function cutPlace(line: readonly VoicePoint[], [from, to]: Span): number 
   }
   return (best as { at: number } | null)?.at ?? (from + to) / 2;
 }
+
+/** A phrase longer than this is hard to keep in mind at one hearing, and neither part of it is to be shorter than this, in seconds. */
+const LONG = 8;
+const LEAST_PART = 2.5;
+
+function inParts(points: readonly VoicePoint[], span: Span): Span[] {
+  const [from, to] = span;
+  const at = to - from > LONG ? cutPlace(points, span, LEAST_PART) : null;
+  return at === null
+    ? [span]
+    : [[from, at] as Span, [at, to] as Span].flatMap((part) => inParts(within(points, part), part));
+}
+
+/** The phrases of a recording as they are learned: a long one is cut in two. */
+export const shortPhrasesOf = (line: readonly VoicePoint[], seconds: number): Span[] =>
+  phrasesOf(line, seconds).flatMap((span) => inParts(within(line, span), span));
 
 /** How long is sung in a stretch of a line, in ms. */
 export const sungIn = (points: readonly VoicePoint[]): number =>

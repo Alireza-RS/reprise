@@ -24,8 +24,8 @@ export function Outcome(props: {
   /** The drill brings it into view itself, together with something else that is to be seen with it. */
   isPlaced?: boolean;
   /**
-   * A count that is still growing, such as changes in a minute: a lower one than last time is
-   * not a wrong answer, and is not shown as one.
+   * Neither right nor wrong, and not shown as either: a count that is still growing, such as
+   * changes in a minute, or the right tune sung somewhere else.
    */
   isCount?: boolean;
 }) {

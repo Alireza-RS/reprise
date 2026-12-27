@@ -3750,3 +3750,30 @@ written anew, for somebody who knows the language and has never studied the musi
 
 Not proven here: the new wording has not been read by anybody but its writer yet, and nobody has sung
 avaz into the app.
+
+## Avaz for somebody who begins (27 December 2026)
+
+Version 1.22.4. For whoever knows Farsi and is new to this music it was not clear what to do on the
+pages. The first page has one button now, right at the top: it fetches the opening of Mahur and plays
+its first phrase. On the page of a phrase there is one thing to do at a time, listen, sing, see how it
+went. Four words are explained with something to hear beside each, and all the rest is folded away.
+All of the Farsi, about 530 lines with the two lessons, is written the way it is spoken.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,954 of 1,954, and the ones that count days in four time zones |
+| Browser tests of what was touched, the look, the colours, the phone, the lessons and the voice, with letters as GitHub's machine draws them | 61 of 61 |
+| Inside Obsidian 1.15.1: avaz, voice, the plugin itself | 18 of 18 |
+| The real opening of Mahur, cut at 8 seconds | 18 phrases of 3.5 to 7.8 seconds; at the breaths alone 15, the longest 12 seconds |
+| 144 made-up beginners who sing these phrases rightly, faster and slower | all of them are told that it was right |
+| 288 who hum one single note instead, as long as the singer or longer | none is told that it was the same tune, and none that they stopped too early |
+| 68 who really stop before the end | 44 are told so, and 12 that it was too little to be judged |
+| The pages at 1280, 390, 360 and 320 pixels, light and dark, with letters of 140 % | nothing cut off, no word broken, nothing wider than the page; on a phone the button is there without scrolling |
+
+Found on the way, partly by the audit: the button lay below the first screen. After the last phrase
+the page came back scrolled down. A single hummed note was called the same tune in another place,
+and whoever hummed on was told that they had stopped. A phrase was said to have tahrir where the
+voice only leapt once here and there.
+
+Not proven here: nobody has sung avaz into the app. The made-up beginners sing a plain tone.

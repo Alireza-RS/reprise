@@ -8,7 +8,7 @@ import { askFor, NoAnswer } from '../../app/host';
 import { solos } from '../../app/state';
 import type { Solo } from '../../engine/solo/solo';
 import { NotTaken } from '../songs/soundfiles';
-import { pageOf, takeSolo } from './keep';
+import { cutShort, pageOf, takeSolo } from './keep';
 
 const SITE = 'https://phaidra.kug.ac.at';
 export const LICENCE = 'https://creativecommons.org/licenses/by-nc-nd/4.0/';
@@ -20,28 +20,43 @@ export interface Daramad {
   /** What the site keeps it under. */
   from: string;
   name: Both;
+  /** How much is downloaded, in MB. */
+  size: number;
   by: Both;
 }
 
-const sung = (from: string, name: Both, by = SAHEBGHALAM): Daramad => ({ from, name, by });
+const sung = (from: string, name: Both, size: number, by = SAHEBGHALAM): Daramad => ({
+  from,
+  name,
+  size,
+  by,
+});
+
+/**
+ * Where somebody begins who knows none of this: its notes are nearly those of
+ * a piano, and its first phrase is one long note. After it comes one with a
+ * note that no piano has.
+ */
+export const MAHUR = sung('o:127122', ['ماهور', 'Mahur'], 4.6);
+export const SHUR = sung('o:127377', ['شور', 'Shur'], 3.6);
 
 /** The seven dastgahs. */
 export const DASTGAHS: readonly Daramad[] = [
-  sung('o:127377', ['شور', 'Shur']),
-  sung('o:127131', ['سه‌گاه', 'Segah']),
-  sung('o:127145', ['چهارگاه', 'Chahargah']),
-  sung('o:127372', ['همایون', 'Homayun']),
-  sung('o:127122', ['ماهور', 'Mahur']),
-  sung('o:127154', ['نوا', 'Nava']),
-  sung('o:127138', ['راست‌پنج‌گاه', 'Rast-Panjgah'], ZALPOUR),
+  MAHUR,
+  SHUR,
+  sung('o:127131', ['سه‌گاه', 'Segah'], 7.7),
+  sung('o:127145', ['چهارگاه', 'Chahargah'], 4.6),
+  sung('o:127372', ['همایون', 'Homayun'], 2.1),
+  sung('o:127154', ['نوا', 'Nava'], 5.3),
+  sung('o:127138', ['راست‌پنج‌گاه', 'Rast-Panjgah'], 3.7, ZALPOUR),
 ];
 /** The five avazes that belong to them. */
 export const AVAZES: readonly Daramad[] = [
-  sung('o:127368', ['ابوعطا', 'Abu’ata']),
-  sung('o:127347', ['بیات ترک', 'Bayat-e Tork']),
-  sung('o:127350', ['افشاری', 'Afshari']),
-  sung('o:127352', ['دشتی', 'Dashti']),
-  sung('o:127371', ['بیات اصفهان', 'Bayat-e Esfahan']),
+  sung('o:127368', ['ابوعطا', 'Abu’ata'], 5.5),
+  sung('o:127347', ['بیات ترک', 'Bayat-e Tork'], 5.5),
+  sung('o:127350', ['افشاری', 'Afshari'], 5.7),
+  sung('o:127352', ['دشتی', 'Dashti'], 4.6),
+  sung('o:127371', ['بیات اصفهان', 'Bayat-e Esfahan'], 8.3),
 ];
 
 /** The one that a recording of the learner's was fetched as, if it was. */
@@ -60,12 +75,15 @@ const PATIENCE = 180_000;
 /** Fetches one, if it is not among the learner's own already, and says which page it has. */
 export async function takeDaramad(one: Daramad, onFar: (share: number) => void): Promise<string> {
   const id = keptAs(one);
-  if (id) return pageOf(id);
+  if (id) {
+    await cutShort(id, onFar);
+    return pageOf(id);
+  }
   const data = await askFor(`${SITE}/api/object/${one.from}/download`, PATIENCE).catch(
     (error: unknown) => {
       if (!(error instanceof NoAnswer)) throw error;
       throw new NotTaken([
-        'دانلود نشد. اینترنتت را چک کن و دوباره امتحان کن.',
+        'دانلود نشد. اینترنتت رو چک کن و دوباره امتحان کن.',
         'The download did not work. Check your internet connection and try again.',
       ]);
     },

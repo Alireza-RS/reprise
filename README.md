@@ -980,20 +980,25 @@ is learned by ear: a master sings a phrase, and the pupil gives it back. The pag
 (traditional avaz), which opens from the page "Voice", does that with a recording. It works for
 anybody who sings alone.
 
+- **One thing at a time.** Whoever begins finds one button. It fetches the opening of Mahur and
+  plays its first phrase, which lasts 5 seconds. Then there is one thing to do after the other:
+  listen, sing the same, see how it went, and on to the next phrase. Further down four words are
+  explained that one needs, the home note, dastgah, daramad and tahrir, each with something to
+  hear. All the rest is folded away until you want it.
 - **In Farsi.** This page, those behind it and the two lessons that go with it are written in
   Farsi, with the English under every line, and run from right to left. Titles and poems are in
   Nastaliq, and the two halves of a line of verse are equally wide. What is read or pressed is in
-  Zar. They are for somebody who knows the language and has never studied the music, so a word of
-  the craft, such as dastgah or daramad, is explained where it first stands.
+  Zar. The Farsi is the spoken one, and it is meant for somebody who knows the language and has
+  never studied the music.
 - **A recording.** The openings of the seven dastgah and the five avaz open when their names are
   touched. Farahnaz Sahebghalam and Reza Zalpour sing them without an instrument, and the app
   fetches them from the archive of the music university in Graz (KUG, CC BY-NC-ND 4.0). A file of
   yours is opened and kept with your record. MP3 and WAV can last 40 minutes, other kinds 12. What
   sounds in the room, a record, your streaming app or one of the moments in the Golha radio
-  programmes that the page leads to, can be heard through the microphone instead. Then the app keeps the line of the
-  voice and not the sound, and a plain tone sings it to you.
-- **Its phrases.** The app cuts where the singer breathes. A phrase can be cut in two, or joined
-  to the next one.
+  programmes that the page leads to, can be heard through the microphone instead. Then the app keeps
+  the line of the voice and not the sound, and a plain tone sings it to you.
+- **Its phrases.** The app cuts where the singer breathes, and once more where a phrase lasts
+  longer than 8 seconds. You can cut a phrase in two as well, or join it to the next one.
 - **The singer's own ladder.** A piano has twelve heights in an octave, once and for all. A voice
   has those that it keeps coming back to, and in this music some of them lie between two keys. So
   the app assumes no scale. It counts for how long the singer stays at which height, and shows
@@ -1002,8 +1007,10 @@ anybody who sings alone.
 - **Hear it, sing it.** At full speed or slower, always at the same height, or moved to where it
   suits your voice. A drone can hold the home note. Then your line is drawn over the singer's.
 - **What counts** is every note that the singer holds: did you come to it, as near as you want
-  to be? Where a rung lies between two keys, the key beside it is not near enough. Your own time is no
-  mistake, for there is no beat, and an octave higher or lower is none either.
+  to be? The steps from one to the next count too, so one single note hummed all the way through
+  is no tune. Where a rung lies between two keys, the key beside it is not near enough. Your own
+  time is no mistake, for there is no beat, and an octave higher or lower is none either. Where you
+  sang the same tune somewhere else, the page says so, and one press brings the singer there.
 - **Tahrir**, the quick flips of the voice into its high register, are drawn, counted and, in the
   slowed sound, clear enough to follow. How many you sang stands beside how many there were. They
   are not marked as right or wrong.

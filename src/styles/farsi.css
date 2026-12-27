@@ -205,24 +205,36 @@ h2.nastaliq {
 .in-farsi .nastaliq + p {
   padding-top: 0.35rem;
 }
+.in-farsi .page-name .cap {
+  text-align: right;
+}
 .in-farsi .page-name .fa {
   font-size: var(--fa-small);
   font-weight: 700;
   line-height: 1.5;
   color: var(--link);
 }
+/* (On a narrow page the title stands below the buttons, and its long strokes must not touch them.) */
 @container (max-width: 34em) {
   .in-farsi .ways-out {
     float: right;
-    margin: 0 0 0.6rem 0.6rem;
+    margin: 0 0 1.1rem 0.6rem;
   }
   .in-farsi .page-corner {
     float: left;
-    margin: 0 0.6rem 0.6rem 0;
+    margin: 0 0.6rem 1.1rem 0;
   }
   .in-farsi .page-name {
     clear: both;
     width: auto;
+  }
+  /* (The first thing to press is to be seen without scrolling.) */
+  .in-farsi .nastaliq + p {
+    margin-top: -0.4rem;
+    padding-top: 0;
+  }
+  .beyt {
+    margin-bottom: 1.1rem;
   }
 }
 @container (max-width: 20em) {
@@ -278,15 +290,21 @@ h2.nastaliq {
   padding: 0.3rem 0.8rem 0.38rem;
 }
 .in-farsi button.big {
-  padding: 0.8rem min(2.2rem, 8cqi);
+  padding: 0.8rem min(2.2rem, 6cqi);
 }
 .in-farsi button.big .fa {
   font-size: 1.24rem;
   line-height: 1.5;
+  text-wrap: balance;
 }
 .in-farsi button.big::after {
   margin: 0 0.75em 0 0;
   transform: scaleX(-1);
+}
+@container (max-width: 14em) {
+  .in-farsi button.big::after {
+    content: none;
+  }
 }
 /* A tile, on a page in Farsi or in a list in English. (A title in Latin letters stands on the same side as the others.) */
 :is(.in-farsi .tile, .tile .in-farsi) strong {
@@ -355,6 +373,196 @@ h2.nastaliq {
   color: var(--muted);
 }
 
+/* ---- The first page: what there is to do, and what the words mean ---- */
+.first-steps {
+  display: grid;
+  gap: 0.7rem;
+  margin: 1rem 0 1.4rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.first-steps li {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr);
+  align-items: baseline;
+  counter-increment: step;
+}
+.first-steps li::before {
+  content: counter(step, persian);
+  font-family: 'Avaz Zar', var(--number-font);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--number-ink);
+}
+.in-farsi .first-steps .fa {
+  line-height: 1.5;
+}
+/* The large button of the page, and what is said under it. */
+.in-farsi .card > :is(.row, [role='status'], .note-box) + .fa {
+  margin-top: 1.2rem;
+}
+.in-farsi .card > .row + .row {
+  margin-top: 0.8rem;
+}
+.in-farsi .small.fa {
+  font-size: var(--fa-name);
+  line-height: 1.6;
+  color: var(--muted);
+}
+/* The phrases of a recording: a dot for each, filled once it was sung well. (No line of them is left with one alone.) */
+.phrase-dots {
+  margin: 0 0 1.2rem;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.phrase-dots i {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-inline-end: 0.45rem;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+}
+.phrase-dots .done {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.phrase-dots .now {
+  border-color: var(--accent);
+}
+.by-ear {
+  container-type: inline-size;
+  margin: 0;
+}
+.by-ear > div {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0 1.4rem;
+  padding: 1rem 0 1.2rem;
+  border-top: 1px solid var(--line);
+}
+.by-ear > div:first-child {
+  border-top: 0;
+}
+.by-ear dt {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+}
+.by-ear dt .nastaliq {
+  font-size: 2.1rem;
+  line-height: 1.95;
+  word-spacing: 0.1em;
+  color: var(--ink);
+}
+.by-ear dd {
+  margin: 0;
+}
+.hears {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+  max-width: 30rem;
+}
+.in-farsi .hear {
+  position: relative;
+  display: grid;
+  justify-items: stretch;
+  gap: 0.2rem;
+  padding: 0.5rem 0.9rem 0.6rem;
+}
+/* What it does, in its corner: the sign for play, or while it sounds the one for stop. */
+.hear::before {
+  content: '';
+  position: absolute;
+  top: 0.95rem;
+  left: 0.9rem;
+  width: 0.7rem;
+  height: 0.8rem;
+  background: var(--link);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.hear.on::before {
+  background: currentColor;
+  clip-path: none;
+  height: 0.7rem;
+}
+.hear-shape {
+  position: relative;
+  direction: ltr;
+}
+.hear .solo-small {
+  width: 100%;
+  min-width: 0;
+}
+.hear.on .solo-small :is(path, line) {
+  stroke: currentColor;
+}
+/* The mark that runs along with the sound. */
+.hear.on .hear-shape::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: currentColor;
+  animation: runs-along calc(var(--long, 1) * 1s) linear both;
+}
+@keyframes runs-along {
+  to {
+    left: calc(100% * var(--share, 1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hear.on .hear-shape::after {
+    content: none;
+  }
+}
+.in-farsi .more-of-it {
+  display: inline-block;
+  margin-top: 0.8rem;
+}
+.in-farsi .more-of-it .fa {
+  font-size: var(--fa-name);
+}
+@container (max-width: 34em) {
+  .by-ear > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .by-ear dt {
+    display: flex;
+    align-items: baseline;
+    gap: 0.9rem;
+  }
+}
+@container (max-width: 16em) {
+  .hears {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* What is folded away, one under the other. */
+.folds > .fold {
+  margin: 0;
+}
+.folds > .fold:first-child {
+  border-top: 0;
+}
+.folds > .fold[open] {
+  padding-bottom: 1.3rem;
+}
+.in-farsi .fold h4 {
+  margin: 1.2rem 0 0.4rem;
+}
+/* (In a drill, where all the rest has its middle in the middle.) */
+.in-farsi .easier {
+  text-align: start;
+}
+.in-farsi .easier .row {
+  justify-content: flex-start;
+}
+
 /* ---- Moments of a radio programme, and the names of the dastgahs ---- */
 .moments {
   container-type: inline-size;
@@ -395,9 +603,12 @@ h2.nastaliq {
   .moments a {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+  /* (The first line of a poem stays one line, the longest of them on a phone as well.) */
   .moments a > .fa {
     grid-row: 2;
     grid-column: 1 / -1;
+    font-size: clamp(1rem, 6.9cqi, var(--fa));
+    text-wrap: balance;
   }
   .moments .fa .muted {
     display: block;
@@ -484,14 +695,18 @@ h2.nastaliq {
 .in-farsi .ladder button {
   padding-block: 0;
 }
-.in-farsi .ladder-rung.home {
+.in-farsi .ladder .ladder-rung.home {
+  font-size: 0.86rem;
   font-weight: 700;
 }
-/* The figures of this face stand a little high on their line. */
+/* The figures of this face stand a little high on their line, and its letters reach below it. */
 .in-farsi .ladder button > span {
   position: relative;
   top: 0.065em;
   line-height: 1.3rem;
+}
+.in-farsi .ladder .home > span {
+  top: -0.09em;
 }
 
 /* ---- One phrase: what is drawn runs from left to right, as time does in every picture ---- */
@@ -516,6 +731,10 @@ h2.nastaliq {
 .in-farsi :is(.solo-graph, .figure, input[type='range']) {
   direction: ltr;
 }
+/* As tall as the tune needs: some phrases are one long note. */
+.solo-graph {
+  min-height: 5rem;
+}
 .in-farsi :is(.solo-names, .figure) text {
   font-family: 'Avaz Zar', var(--font-label);
 }
@@ -531,15 +750,6 @@ h2.nastaliq {
   font-size: var(--fa-small);
   line-height: 1.5;
   color: var(--muted);
-}
-.in-farsi .solo-key p {
-  flex: 1 0 100%;
-  margin: 0;
-  text-align: center;
-}
-.in-farsi .solo-key p.fa {
-  margin-top: 0.2rem;
-  font-size: var(--fa-name);
 }
 .in-farsi .dock [role='status'] .fa {
   font-size: 1.24rem;
@@ -622,7 +832,8 @@ h2.nastaliq {
   justify-items: center;
   text-align: center;
 }
-.in-farsi :is(.prompt, .demo, .mic-gate) .en {
+.in-farsi :is(.prompt, .demo, .mic-gate, .dock) .en,
+.in-farsi .drill > p.en {
   text-align: center;
 }
 .in-farsi .demo p {

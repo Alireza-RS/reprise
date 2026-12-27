@@ -7,9 +7,9 @@ import { answerTo, type Met } from '../src/engine/solo/answer';
 import { fineLine } from '../src/engine/solo/fine';
 import { apart, tahrirIn } from '../src/engine/solo/flips';
 import { centsFrom } from '../src/engine/solo/heights';
-import { heldIn } from '../src/engine/solo/notes';
+import { heldIn, longIn } from '../src/engine/solo/notes';
 import { packLine, unpackLine } from '../src/engine/solo/packed';
-import { phrasesOf } from '../src/engine/solo/phrases';
+import { phrasesOf, shortPhrasesOf } from '../src/engine/solo/phrases';
 import { slowed } from '../src/engine/solo/slower';
 import {
   cutInTwo,
@@ -21,6 +21,7 @@ import {
   type Solo,
 } from '../src/engine/solo/solo';
 import { toneOf } from '../src/engine/solo/tone';
+import { toldOf } from '../src/features/solo/words';
 import { DARAMAD, SHUR, solo } from './helpers/avaz';
 import { RATE, sing, type SungTone } from './helpers/voice';
 
@@ -94,6 +95,18 @@ describe('a solo', () => {
     expect(joined(cut, 2)).toEqual(phrases);
     expect(joined(phrases, 4)).toEqual(phrases);
 
+    // To be learned, two phrases that hang together without a breath are parted again, and short ones are left alone.
+    const long = line.filter(({ ms }) => ms > phrases[2]![0] * 1000);
+    const hangs = long.map((point, i) => ({ ...point, ms: long[0]!.ms + 5 * i }));
+    const parts = shortPhrasesOf(hangs, hangs.at(-1)!.ms / 1000);
+    expect(phrasesOf(hangs, hangs.at(-1)!.ms / 1000)).toHaveLength(1);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const [from, to] of parts) {
+      expect(to - from).toBeGreaterThan(2.4);
+      expect(to - from).toBeLessThan(8);
+    }
+    expect(shortPhrasesOf(line, made.seconds)).toEqual(phrases);
+
     // The home note comes to lie on a key, and nothing goes further than half an octave.
     const by = movedInto({ low: 43, high: 62 }, known);
     expect(Math.abs(home + by / 100 - Math.round(home + by / 100))).toBeLessThan(0.006);
@@ -116,15 +129,23 @@ describe('a solo', () => {
   });
 });
 
+describe('the held notes of a phrase', () => {
+  it('are those that somebody hears as held: a wavering one is one, and what is only passed is none', () => {
+    const note = (from: number, to: number, midi: number) => ({ from, to, midi, spread: 0 });
+    const wavers = [note(0, 900, 60), note(1000, 1500, 60.3), note(1560, 1700, 62)];
+    expect(longIn(wavers).map(({ from, to }) => [from, to])).toEqual([[0, 1500]]);
+    expect(longIn([note(0, 200, 60), note(260, 460, 62)])).toHaveLength(2);
+  });
+});
+
 describe('an answer', () => {
   // The fourth phrase: 696, 498, 347, 210, 347, 210 cents above the home note.
   const K = 3;
-  const phrase = phraseOf(known, phrases[K]!, K);
   const how = { rungs: known.rungs, home, moved: 0, within: 50 };
   /** Sings the phrase back, each tone changed, and holds it against the singer's. */
-  const answered = (change: (tone: SungTone, k: number) => Partial<SungTone> | null) => {
+  const answered = (change: (tone: SungTone, k: number) => Partial<SungTone> | null, which = K) => {
     let at = 0.4;
-    const tones = tonesIn(K).flatMap((tone, k): SungTone[] => {
+    const tones = tonesIn(which).flatMap((tone, k): SungTone[] => {
       const other = change(tone, k);
       if (!other) return [];
       const one = { ...tone, ...other, at };
@@ -134,7 +155,8 @@ describe('an answer', () => {
     const { melody, flips } = apart(
       fineLine(sing(tones, at + 0.4, { seed: 5, vowel: 'oo' }), RATE),
     );
-    return answerTo(phrase, { melody, flips, notes: heldIn(melody) }, how);
+    const asked = phraseOf(known, phrases[which]!, which);
+    return answerTo(asked, { melody, flips, notes: heldIn(melody) }, how);
   };
   const outcomes = (notes: readonly Met[]) => notes.map(({ outcome }) => outcome).join(' ');
   const ALL = 'met met met met met met';
@@ -170,5 +192,32 @@ describe('an answer', () => {
     const short = answered((_, k) => (k === 1 ? null : {}))!;
     expect(outcomes(short.notes)).toBe('met missing met met met met');
     expect(answered((_, k) => (k < 2 ? {} : null))).toBeNull();
+  });
+
+  it('that stops early is judged by what was sung of it', () => {
+    // The first phrase: at home, up to 200 and 346 cents, and back again.
+    const half = answered((_, k) => (k < 3 ? {} : null), 0)!;
+    expect(outcomes(half.notes)).toBe('met met met missing missing');
+    expect(half.stopped).toBe(3);
+    // Whoever sings on, only not down to the end, did not stop.
+    const up = answered(({ midi }, k) => ({ midi: midi + (k === 4 ? 3.4 : 0) }), 0)!;
+    expect(up.stopped).toBeNull();
+    expect(answered(() => ({}))!.stopped).toBeNull();
+  });
+
+  it('is only the same tune somewhere else where most of its steps were right', () => {
+    const wild = answered(({ midi }, k) => ({ midi: midi + [1.4, 0.2, 0.8, 1.3, -0.4, 1.1][k]! }))!;
+    expect(wild.by).toBe(0);
+    expect(wild.met).toBeLessThan(4);
+  });
+
+  it('on one single note is no tune, wherever it lies, and it was sung to the end', () => {
+    for (const cents of [0, 200, 350, 600]) {
+      const hummed = answered(() => ({ midi: home + cents / 100 }), 0)!;
+      expect([hummed.isFlat, hummed.taken, hummed.stopped]).toEqual([true, 0, null]);
+      const told = toldOf(phraseOf(known, phrases[0]!, 0), hummed);
+      expect([told.isRight, told.isElsewhere]).toEqual([false, false]);
+      expect(told.more[0]![1]).toMatch(/^You sang all of it on one note/);
+    }
   });
 });

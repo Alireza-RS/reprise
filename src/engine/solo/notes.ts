@@ -74,3 +74,28 @@ export function heldIn(melody: readonly VoicePoint[]): Held[] {
     if (points.at(-1)!.ms - points[0]!.ms >= SHORTEST) cut(points, out);
   return out;
 }
+
+/** Two pieces of a note no further apart than this, in ms and in semitones, are one to whoever listens. */
+const APART = 250;
+const SAME = 0.5;
+/** A note that is over sooner than this, in ms, is only passed on the way to another. */
+const PASSING = 300;
+
+/**
+ * The notes that somebody who listens would call held. A voice wavers on a long
+ * one, or takes hold of it again: then its pieces are put together. What the
+ * voice only passes is left out. Where nothing is held for long, all of them count.
+ */
+export function longIn(notes: readonly Held[]): Held[] {
+  const all: Held[] = [];
+  for (const note of notes) {
+    const last = all.at(-1);
+    if (last && note.from - last.to <= APART && Math.abs(note.midi - last.midi) <= SAME) {
+      const [before, more] = [last.to - last.from, note.to - note.from];
+      last.midi = (before * last.midi + more * note.midi) / (before + more);
+      last.to = note.to;
+    } else all.push({ ...note });
+  }
+  const long = all.filter(({ from, to }) => to - from >= PASSING);
+  return long.length > 0 ? long : all;
+}

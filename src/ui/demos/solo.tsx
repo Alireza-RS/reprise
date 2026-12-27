@@ -20,7 +20,7 @@ import { Named, spoken } from '../farsi';
 import { Choice, Figure, FIGURE_WIDTH, line, Play, Readout, Slider, useStage } from './kit';
 
 /** The home note of all of them. */
-const HOME = 50;
+export const HOME = 50;
 const LEVEL = 0.5;
 
 /** A height for every moment, in cents above the home note, as the line of a voice. */
@@ -31,10 +31,34 @@ const lineFrom = (seconds: number, cents: (t: number) => number): VoicePoint[] =
     level: LEVEL,
   }));
 
+/** Heights in cents above the home note, each with the seconds it is held. */
+type Tune = readonly (readonly [cents: number, seconds: number])[];
+/** The slide from one to the next, in seconds. */
+const SLIDE = 0.14;
+const lengthOf = (tune: Tune): number =>
+  tune.reduce((sum, [, seconds]) => sum + seconds + SLIDE, -SLIDE);
+
+/** A tune as a voice sings it on one breath. */
+export function sungAs(tune: Tune): VoicePoint[] {
+  return lineFrom(lengthOf(tune), (t) => {
+    let from = 0;
+    for (const [i, [cents, seconds]] of tune.entries()) {
+      const to = from + seconds;
+      if (t <= to || i === tune.length - 1) return cents;
+      if (t < to + SLIDE) {
+        const share = (1 - Math.cos((Math.PI * (t - to)) / SLIDE)) / 2;
+        return cents + share * (tune[i + 1]![0] - cents);
+      }
+      from = to + SLIDE;
+    }
+    return 0;
+  });
+}
+
 // ---- how the notes of a voice show themselves -------------------------------------------------
 
-/** What is sung, a little of shur: heights in cents above the home note, each with the seconds it is held. */
-const SUNG = [
+/** What is sung, a little of shur. */
+const SUNG: Tune = [
   [-210, 0.6],
   [0, 1.2],
   [137, 1.2],
@@ -49,29 +73,17 @@ const SUNG = [
   [288, 0.6],
   [137, 0.8],
   [0, 1.5],
-] as const;
-/** The slide from one to the next, in seconds, and how far each of them strays, in cents to either side. */
-const SLIDE = 0.14;
+];
+/** How far each note strays, in cents to either side. */
 const STRAY = 12;
-const ALL = SUNG.reduce((sum, [, seconds]) => sum + seconds + SLIDE, -SLIDE);
+const ALL = lengthOf(SUNG);
 
 /** A made-up tune that comes back to the same few heights, and never quite the same. */
 export function comingBack(): VoicePoint[] {
   const roll = dice(9);
-  const heights = SUNG.map(([cents]) => cents + (roll() + roll() - 1) * STRAY);
-  return lineFrom(ALL, (t) => {
-    let from = 0;
-    for (const [i, [, seconds]] of SUNG.entries()) {
-      const to = from + seconds;
-      if (t <= to || i === SUNG.length - 1) return heights[i]!;
-      if (t < to + SLIDE) {
-        const share = (1 - Math.cos((Math.PI * (t - to)) / SLIDE)) / 2;
-        return heights[i]! + share * (heights[i + 1]! - heights[i]!);
-      }
-      from = to + SLIDE;
-    }
-    return 0;
-  });
+  return sungAs(
+    SUNG.map(([cents, seconds]) => [cents + (roll() + roll() - 1) * STRAY, seconds] as const),
+  );
 }
 
 /** The heights it is held at in its first seconds, in cents above the home note. */
@@ -115,7 +127,7 @@ export function Heaps() {
           <Named
             of={
               isAll
-                ? ['همه‌اش', 'All of it']
+                ? ['همه‌ش', 'All of it']
                 : seconds === 1
                   ? ['ثانیهٔ اول', 'The first second of it']
                   : [`${digits(seconds)} ثانیهٔ اول`, `The first ${seconds} seconds of it`]
@@ -133,7 +145,7 @@ export function Heaps() {
       <Figure
         height={184}
         label={spoken([
-          `سمت چپ شکل صداست، و سمت راست اینکه روی هر نت چقدر مانده. بعد از ${digits(seconds)} ثانیه تپه‌ها اینجا هستند: ${places[0]}.`,
+          `سمت چپ شکل صداست، و سمت راست اینکه روی هر نت چقدر مونده. بعد از ${digits(seconds)} ثانیه تپه‌ها اینجا هستن: ${places[0]}.`,
           `On the left the shape of a voice, on the right how long it stayed on each note. After ${seconds} seconds there are heaps at: ${places[1]}.`,
         ])}
       >
@@ -159,7 +171,7 @@ export function Heaps() {
       </Figure>
       <Readout>
         <Named
-          of={[`جاهایی که صدا می‌ماند: ${places[0]}.`, `Where the voice stays: ${places[1]}.`]}
+          of={[`جاهایی که صدا می‌مونه: ${places[0]}.`, `Where the voice stays: ${places[1]}.`]}
           isSentence
         />
       </Readout>
@@ -173,10 +185,10 @@ export function Heaps() {
         <Named
           of={
             isAll
-              ? ['همه‌اش را گوش کن', 'Listen to all of it']
+              ? ['همه‌ش رو گوش کن', 'Listen to all of it']
               : seconds === 1
-                ? ['ثانیهٔ اول را گوش کن', 'Listen to the first second']
-                : [`این ${digits(seconds)} ثانیه را گوش کن`, `Listen to these ${seconds} seconds`]
+                ? ['ثانیهٔ اول رو گوش کن', 'Listen to the first second']
+                : [`این ${digits(seconds)} ثانیه رو گوش کن`, `Listen to these ${seconds} seconds`]
           }
         />
       </Play>
@@ -269,11 +281,11 @@ export function FlipsDemo() {
         label={spoken(
           kind === 'flips'
             ? [
-                'یک نت کشیده با تحریر، ۱.۵ ثانیه: صدا یک‌دفعه بالا می‌پرد و فوری برمی‌گردد.',
+                'یه نت کشیده با تحریر، ۱.۵ ثانیه: صدا یه‌دفعه بالا می‌پره و فوری برمی‌گرده.',
                 '1.5 seconds of a held note with tahrir: the voice leaps up all at once, and is back right away.',
               ]
             : [
-                'یک نت کشیده با ویبراتو، ۱.۵ ثانیه: صدا نرم بالا و پایین می‌رود.',
+                'یه نت کشیده با ویبراتو، ۱.۵ ثانیه: صدا نرم بالا و پایین می‌ره.',
                 '1.5 seconds of a held note with vibrato: the voice goes softly up and down.',
               ],
         )}
@@ -296,11 +308,11 @@ export function FlipsDemo() {
           of={
             kind === 'flips'
               ? [
-                  `اپ ${digits(found)} پرش پیدا کرد. هر نت بالا ${digits(FLIPS.lengthMs)} هزارم ثانیه طول می‌کشد${speed < 1 ? `، و با این سرعت ${digits(long)} هزارم` : ''}.`,
-                  `The app found ${found} leaps. Each high note lasts ${FLIPS.lengthMs} thousandths of a second${speed < 1 ? `, and ${long} at this speed` : ''}.`,
+                  `اپ ${digits(found)} پرش پیدا کرد. هر نت بالا ${digits(FLIPS.lengthMs)} میلی‌ثانیه طول می‌کشه${speed < 1 ? `، و با این سرعت ${digits(long)} میلی‌ثانیه` : ''}.`,
+                  `The app found ${found} leaps. Each high note lasts ${FLIPS.lengthMs} milliseconds${speed < 1 ? `, and ${long} at this speed` : ''}.`,
                 ]
               : [
-                  `اپ هیچ پرشی پیدا نکرد: اینجا صدا در هر ثانیه ${digits(SWAY.rate)} بار نرم تاب می‌خورد و نمی‌پرد.`,
+                  `اپ هیچ پرشی پیدا نکرد: اینجا صدا هر ثانیه ${digits(SWAY.rate)} بار نرم تاب می‌خوره و نمی‌پره.`,
                   `The app found no leap: here the voice swings softly, ${SWAY.rate} times a second, and does not leap.`,
                 ]
           }
