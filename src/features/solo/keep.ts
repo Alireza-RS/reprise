@@ -1,0 +1,324 @@
+// Solos of the learner's own: how a recording is taken in, how its line is
+// found again, and how any stretch of it is heard, as slow as one likes.
+
+import { docsVersion, now, putDoc, solos, store } from '../../app/state';
+import { audio } from '../../audio/engine';
+import { heldWhole, playTracks, stretchesOf, type Stretches } from '../../audio/tracks';
+import { titleFromName } from '../../engine/files/read';
+import type { Piece } from '../../engine/player/piece';
+import { fineLine, FineEar } from '../../engine/solo/fine';
+import { packLine, unpackLine } from '../../engine/solo/packed';
+import { phrasesOf, within, type Span } from '../../engine/solo/phrases';
+import { slowed } from '../../engine/solo/slower';
+import type { Solo } from '../../engine/solo/solo';
+import { toneOf } from '../../engine/solo/tone';
+import { STRETCH, type Cut } from '../../engine/tracks/cut';
+import type { VoicePoint } from '../../engine/voice/line';
+import { aboutPage } from '../songs/beats';
+import { rows } from '../songs/fresh';
+import { NotTaken, UNREADABLE } from '../songs/soundfiles';
+import { apart } from '../songs/tracks';
+
+/** What a solo is kept under in the record, and the line of one that has no recording. */
+const SOLO = 'solo';
+const LINE = 'solo-line';
+
+export const pageOf = (id: string): string => `avaz/${encodeURIComponent(id)}`;
+
+// ---- taking one in ------------------------------------------------------------------------
+
+/** How many samples a second the voice is listened to at: a voice's pitch lies far below. */
+const HEARD_AT = 24_000;
+/** The largest file that is taken, in bytes. */
+const LARGEST = 150_000_000;
+/** What cannot be taken apart is held unpacked: then no more than this, in bytes, and no longer than so many seconds. */
+const LARGEST_WHOLE = 60_000_000;
+const LONGEST_WHOLE = 12 * 60;
+/** Longer than this no recording is taken, in seconds: it would have too many phrases to find one's way in. */
+export const LONGEST = 40 * 60;
+/** A voice has to sing for so long at least, in seconds, or there is nothing to learn from. */
+const LEAST = 1;
+
+const minutes = (seconds: number): number => Math.round(seconds / 60);
+
+/** The stretches of a sound file, however it can be read, and how long it is. */
+async function opened(file: Blob, hz: number, known?: Cut) {
+  const found = known ? { cut: known, seconds: 0 } : await apart(file);
+  if (found)
+    return { stretch: stretchesOf(file, found.cut, hz), seconds: found.seconds, cut: found.cut };
+  if (file.size > LARGEST_WHOLE)
+    throw new NotTaken(
+      `This file has ${Math.round(file.size / 1_000_000)} MB, and of its kind files of up to ${LARGEST_WHOLE / 1_000_000} MB are taken, because it has to be held in memory unpacked. Saved as MP3 or WAV it can be longer.`,
+    );
+  return { ...(await heldWhole(file, hz)), cut: undefined };
+}
+
+/** Left and right together. */
+function mixed(sound: AudioBuffer): Float32Array {
+  const one = sound.getChannelData(0);
+  if (sound.numberOfChannels === 1) return one;
+  const other = sound.getChannelData(1);
+  return one.map((x, i) => (x + other[i]!) / 2);
+}
+
+/** Listens to a recording from its beginning to its end, a few seconds at a time. */
+async function listened(
+  stretch: Stretches,
+  seconds: number,
+  onFar: (share: number) => void,
+): Promise<VoicePoint[]> {
+  const ear = new FineEar(HEARD_AT);
+  const count = Math.ceil(seconds / STRETCH);
+  const silence = new Float32Array(Math.round(STRETCH * HEARD_AT));
+  for (let k = 0; k < count; k += 1) {
+    const sound = await stretch(k);
+    ear.push(sound ? mixed(sound) : silence);
+    onFar((k + 1) / count);
+    // (The page has to stay awake meanwhile.)
+    await new Promise((resolve) => window.setTimeout(resolve));
+  }
+  return ear.line();
+}
+
+/** Writes a solo down, and shows it. */
+export async function keepSolo(id: string, solo: Solo): Promise<void> {
+  await putDoc<Solo>(SOLO, id, solo);
+  const others = solos.peek().filter((one) => one.id !== id);
+  solos.value = [...others, { id, solo }].sort((a, b) => a.solo.added - b.solo.added);
+}
+
+/** Removes one, recording and all. */
+export async function dropSolo(id: string, solo: Solo): Promise<void> {
+  for (const blob of [solo.file, solo.line]) if (blob) await store.deleteBlob(blob);
+  await store.deleteDoc(SOLO, id);
+  await rows()
+    .delete(rowOf(id))
+    .catch(() => undefined);
+  if (open?.id === id) open = null;
+  solos.value = solos.peek().filter((one) => one.id !== id);
+  docsVersion.value += 1;
+}
+
+const NOBODY =
+  'The app heard nobody sing in it. It needs a recording of one voice, with no band under it.';
+
+/** Takes a recording in, and says which page it has then. */
+export async function takeSolo(
+  [file]: readonly File[],
+  onFar: (share: number) => void,
+): Promise<string> {
+  if (!file) throw new NotTaken('No file was chosen.');
+  if (file.size > LARGEST)
+    throw new NotTaken(
+      `This file has ${Math.round(file.size / 1_000_000)} MB, and files of up to ${LARGEST / 1_000_000} MB are taken.`,
+    );
+  const unreadable = (error: unknown): never => {
+    throw error instanceof NotTaken ? error : new NotTaken(`This file ${UNREADABLE}`);
+  };
+  const { stretch, seconds, cut } = await opened(file, HEARD_AT).catch(unreadable);
+  const most = cut ? LONGEST : LONGEST_WHOLE;
+  if (seconds > most)
+    throw new NotTaken(
+      `This recording is ${minutes(seconds)} minutes long, and up to ${minutes(most)} are taken${cut ? '' : ' of its kind. As an MP3 or WAV file it can be longer'}. Cut out the part that you want to learn.`,
+    );
+  const line = await listened(stretch, seconds, onFar).catch(unreadable);
+  const phrases = phrasesOf(line, seconds);
+  if (line.length * 0.005 < LEAST || phrases.length === 0) throw new NotTaken(NOBODY);
+  const { id } = await store.putBlob(SOLO, file);
+  await shelve(id, line);
+  await keepSolo(id, {
+    title: titleFromName(file.name) || 'A solo',
+    added: now().getTime(),
+    seconds,
+    file: id,
+    bytes: file.size,
+    ...(cut ? { cut } : {}),
+    phrases,
+  });
+  return pageOf(id);
+}
+
+/** Keeps the line of what was heard through the microphone. Null where nobody was heard. */
+export async function takeLine(line: readonly VoicePoint[], title: string): Promise<string | null> {
+  const from = line[0]?.ms ?? 0;
+  const own = line.map((point) => ({ ...point, ms: point.ms - from + 200 }));
+  const seconds = ((own.at(-1)?.ms ?? 0) + 400) / 1000;
+  const phrases = phrasesOf(own, seconds);
+  if (own.length * 0.005 < LEAST || phrases.length === 0) return null;
+  const { id } = await store.putBlob(LINE, new Blob([packLine(own)]));
+  await keepSolo(id, { title, added: now().getTime(), seconds, line: id, phrases });
+  return pageOf(id);
+}
+
+// ---- its line -----------------------------------------------------------------------------
+
+/** Where the line of a recording is kept so that it need not be listened to again. It is no part of the record: it can be found again. */
+const rowOf = (id: string) => `solo:${id}`;
+
+const shelve = async (id: string, line: readonly VoicePoint[]): Promise<void> => {
+  try {
+    await rows().put({ name: rowOf(id), value: packLine(line) });
+  } catch {
+    // (Where nothing can be put aside, it is listened to again next time.)
+  }
+};
+
+/** The line of a solo. Null where neither it nor its recording is on this device. */
+export async function lineOf(
+  id: string,
+  solo: Solo,
+  onFar: (share: number) => void,
+): Promise<VoicePoint[] | null> {
+  if (solo.line) {
+    const kept = await store.getBlob(solo.line);
+    return kept ? unpackLine(new Uint8Array(await kept.blob.arrayBuffer())) : null;
+  }
+  const row = await rows()
+    .get(rowOf(id))
+    .catch(() => undefined);
+  const line = row?.value instanceof Uint8Array ? unpackLine(row.value) : null;
+  if (line) return line;
+  const file = solo.file && (await store.getBlob(solo.file))?.blob;
+  if (!file) return null;
+  const { stretch } = await opened(file, HEARD_AT, solo.cut);
+  const found = await listened(stretch, solo.seconds, onFar);
+  await shelve(id, found);
+  return found;
+}
+
+// ---- how it sounds ------------------------------------------------------------------------
+
+/** The recording that is open, ready to be cut into. */
+let open: { id: string; stretch: Promise<Stretches> } | null = null;
+/** Gives back the room that it takes. */
+export const closeSolo = (): void => void (open = null);
+
+/** The sound of a stretch of a recording, in one channel. Null where the recording is not on this device. */
+async function soundIn(id: string, solo: Solo, [from, to]: Span): Promise<Float32Array | null> {
+  const hz = audio().sampleRate;
+  if (open?.id !== id) {
+    const stretch = (async () => {
+      const file = solo.file && (await store.getBlob(solo.file))?.blob;
+      return file ? (await opened(file, hz, solo.cut)).stretch : () => Promise.resolve(null);
+    })();
+    // (What went wrong once may work the next time.)
+    stretch.catch(() => (open = null));
+    open = { id, stretch };
+  }
+  const stretch = await open.stretch;
+  const out = new Float32Array(Math.round((to - from) * hz));
+  const long = Math.round(STRETCH * hz);
+  const first = Math.round(from * hz);
+  let isThere = false;
+  for (let k = Math.floor(first / long); k * long < first + out.length; k += 1) {
+    const sound = await stretch(k);
+    if (!sound) continue;
+    isThere = true;
+    const some = mixed(sound);
+    const at = k * long - first;
+    out.set(some.subarray(Math.max(0, -at), Math.min(long, out.length - at)), Math.max(0, at));
+  }
+  return isThere ? out : null;
+}
+
+/** A cut in the middle of a loud voice clicks: so it comes and goes within so many seconds. */
+const EDGE = 0.012;
+
+function softened(sound: Float32Array, hz: number): Float32Array {
+  const edge = Math.min(sound.length >> 1, Math.round(EDGE * hz));
+  for (let i = 0; i < edge; i += 1) {
+    sound[i]! *= i / edge;
+    sound[sound.length - 1 - i]! *= i / edge;
+  }
+  return sound;
+}
+
+/** What was made last: whoever learns a phrase hears it again and again. */
+const made = new Map<string, AudioBuffer>();
+const MADE = 6;
+
+/**
+ * A stretch of a solo as a sound, so fast and moved by so many cents. `line`
+ * is that of the whole solo. Null where its recording is not on this device.
+ */
+export async function heardAt(
+  id: string,
+  solo: Solo,
+  line: readonly VoicePoint[],
+  span: Span,
+  { speed, cents }: { speed: number; cents: number },
+): Promise<AudioBuffer | null> {
+  const name = [id, ...span, speed, cents].join('/');
+  const have = made.get(name);
+  if (have) return have;
+  const hz = audio().sampleRate;
+  const [from, to] = span;
+  const own = within(line, span).map((point) => ({ ...point, ms: point.ms - from * 1000 }));
+  let sound: Float32Array;
+  if (solo.file) {
+    const raw = await soundIn(id, solo, span);
+    if (!raw) return null;
+    sound = slowed(raw, hz, own, { speed, cents });
+  } else
+    sound = toneOf(
+      own.map((point) => ({ ...point, ms: point.ms / speed, midi: point.midi + cents / 100 })),
+      (to - from) / speed,
+      hz,
+    );
+  const buffer = new AudioBuffer({ length: Math.max(1, sound.length), sampleRate: hz });
+  buffer.copyToChannel(softened(sound, hz) as Float32Array<ArrayBuffer>, 0);
+  made.set(name, buffer);
+  for (const old of [...made.keys()].slice(0, -MADE)) made.delete(old);
+  return buffer;
+}
+
+/** The whole recording for the bar at the bottom of the page. */
+export function pieceOfSolo(
+  id: string,
+  solo: Solo & { file: string },
+  line: readonly VoicePoint[],
+) {
+  const { title, seconds, file, cut, phrases } = solo;
+  return {
+    ...aboutPage(pageOf(id), title),
+    parts: [
+      {
+        id: file,
+        name: 'The voice',
+        role: 'tune' as const,
+        isUnpitched: true,
+        spots: phrases.map(([from, to]) => ({ at: from, dur: to - from, high: 60 })),
+        shape: shapeOf(line, seconds),
+      },
+    ],
+    bars: [],
+    seconds,
+    isRecorded: true,
+    begin: (from, how) =>
+      playTracks(
+        {
+          key: id,
+          seconds,
+          level: 1,
+          tracks: [{ id: file, cut, file: async () => (await store.getBlob(file))?.blob ?? null }],
+        },
+        { from, ...how },
+      ),
+  } satisfies Piece;
+}
+
+/** How loud the voice is, every so many seconds. */
+const EVERY = 0.25;
+function shapeOf(line: readonly VoicePoint[], seconds: number) {
+  const loud = new Array<number>(Math.ceil(seconds / EVERY)).fill(0);
+  let most = 1e-6;
+  for (const { ms, level } of line) {
+    const i = Math.min(loud.length - 1, Math.floor(ms / 1000 / EVERY));
+    loud[i] = Math.max(loud[i]!, level);
+    most = Math.max(most, level);
+  }
+  return { every: EVERY, loud: loud.map((x) => x / most) };
+}
+
+/** What the learner sang, looked at as finely as the singer's own line. */
+export const fineOf = (samples: Float32Array, hz: number): VoicePoint[] => fineLine(samples, hz);

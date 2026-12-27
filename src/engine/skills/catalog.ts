@@ -153,6 +153,24 @@ export const VOICE_SKILLS: readonly FixedSkill[] = [
 ];
 
 /**
+ * Singing back a phrase of a solo that the learner has opened. It is no exercise like those above: nothing
+ * leads to it, and no session asks for it before the learner has done it once.
+ */
+export const SOLO_SKILL = 'voice.answer';
+const SOLO_SKILLS: readonly FixedSkill[] = [
+  {
+    id: SOLO_SKILL,
+    title: 'Sing back a phrase of a solo voice',
+    short: 'Answer',
+    drill: 'solo-answer',
+    prereqs: ['voice.match'],
+    why: 'between-keys',
+    seconds: 60,
+    needs: 'mic',
+  },
+];
+
+/**
  * What the ear learns. The number of answers is that of one question; a round
  * has several of them (see engine/ear/round).
  */
@@ -466,6 +484,7 @@ function fixedSkills(): SkillDef[] {
     })),
   );
   add('voice', VOICE_SKILLS);
+  add('voice', SOLO_SKILLS);
   add('ear', EAR_SKILLS);
   add('guitar', guitarSkills());
   return out;

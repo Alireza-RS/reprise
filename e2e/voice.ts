@@ -6,7 +6,13 @@ import { isDeviceKey, type Prefs } from '../src/app/prefs';
 import { builtInSongs, type Song } from '../src/engine/songs/library';
 import { passageTimeline } from '../src/engine/time/timeline';
 import type { SungTarget } from '../src/engine/voice/sung';
-import { sungAs, type Manner, type Singer, type SungTone } from '../tests/helpers/voice';
+import { fineLine } from '../src/engine/solo/fine';
+import { packLine } from '../src/engine/solo/packed';
+import { phrasesOf } from '../src/engine/solo/phrases';
+import type { Solo } from '../src/engine/solo/solo';
+import { DARAMAD, solo } from '../tests/helpers/avaz';
+import { RATE, sungAs, type Manner, type Singer, type SungTone } from '../tests/helpers/voice';
+import { withDocs } from './helpers';
 import { audioNow, roomSing } from './room';
 
 const songs = builtInSongs();
@@ -67,6 +73,41 @@ export async function singNow(
   singer?: Singer,
 ): Promise<void> {
   await roomSing(page, (await audioNow(page)) + 0.15, tones, singer);
+}
+
+/** Puts a made-up solo into the record, as one that was heard through the microphone: "avaz/blue-lamp". */
+export async function withSolo(page: Page): Promise<void> {
+  const id = 'blue-lamp';
+  const { sound, seconds } = solo(DARAMAD, { home: 51.3 });
+  const line = fineLine(sound, RATE);
+  await page.evaluate(
+    ({ id, bytes }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('reprise-practice-v1');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const work = open.result.transaction('blobs', 'readwrite');
+          const blob = new Blob([Uint8Array.from(bytes)]);
+          work
+            .objectStore('blobs')
+            .put({ id, kind: 'solo-line', createdAt: Date.now(), mime: blob.type, blob });
+          work.onerror = () => reject(work.error);
+          work.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    { id, bytes: [...packLine(line)] },
+  );
+  const data: Solo = {
+    title: 'Blue Lamp',
+    added: 0,
+    seconds,
+    line: id,
+    phrases: phrasesOf(line, seconds),
+  };
+  await withDocs(page, [{ kind: 'solo', id, data }]);
 }
 
 /** Opens one of the singing exercises or a part of a song, and switches the microphone on where the page asks for it. */

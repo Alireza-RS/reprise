@@ -5,6 +5,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_PREFS } from '../src/app/prefs';
 import { CHAPTERS, LESSONS, lessonById, type Lesson } from '../src/content/lessons';
 import { inNaturalOrder, nextQuestion, optionOrder } from '../src/content/lessons/ask';
 import { PART_SECONDS, lessonMinutes, nextPart, pieceSeconds } from '../src/content/lessons/parts';
@@ -45,6 +46,18 @@ import {
   syllable,
   underPush,
 } from '../src/ui/demos/singing';
+import {
+  BETWEEN_KEYS,
+  comingBack,
+  FLIPS,
+  heldSoFar,
+  heldWith,
+  MASTERS,
+  SWAY,
+} from '../src/ui/demos/solo';
+import { marginOf } from '../src/engine/solo/answer';
+import { apart } from '../src/engine/solo/flips';
+import { besidePiano } from '../src/engine/solo/heights';
 import { pickStarts, spectralFlux } from '../src/engine/dsp/flux';
 import { SoundMeter } from '../src/engine/listen/sound';
 import { DEALS, gapBetween } from '../src/engine/taste/chance';
@@ -84,9 +97,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are thirty-eight, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(38);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(38);
+  it('there are forty, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(40);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(40);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {
@@ -678,6 +691,46 @@ describe('the numbers the lessons quote', () => {
     const steps = (its: number[]) => its.slice(1, home + 1).map((ms, i) => Math.sign(ms - its[i]!));
     expect(new Set(steps(late.back!))).toEqual(new Set([-1]));
     expect(new Set(steps(late.slower!))).toEqual(new Set([1]));
+  });
+
+  it('a note between two keys, and the flips of a tahrir', () => {
+    const third = 347;
+    expect(MASTERS).toContain(third);
+    expect(BETWEEN_KEYS).toEqual([third, 836]);
+    expect(MASTERS.filter((c) => Math.abs(besidePiano(c).off) <= 15)).toHaveLength(6);
+    const [below, above] = [MASTERS[1]!, MASTERS[3]!];
+    expect(marginOf(third, DEFAULT_PREFS.singWithin, 0)).toBe(37);
+    expect(DEFAULT_PREFS.singWithin).toBe(50);
+    says(
+      'between-keys',
+      'on average it was 347',
+      `was ${third - below} cents, and the step on from there ${above - third}`,
+      'Six of the eight lie within 15 cents of a key. Two do not: 347 and 836.',
+      'it is 50 cents to begin with',
+      `at 347 cents it allows 37, and 300 is ${third - 300} away`,
+    );
+    // In the demonstration the heaps stand where the text says, and the longer it is heard the more there are.
+    const tune = comingBack();
+    expect(heldSoFar(tune, 1)).toHaveLength(1);
+    const [home, second, between, fourth, ...more] = heldSoFar(tune, 99);
+    expect(more).toEqual([]);
+    expect(Math.abs(home!)).toBeLessThan(5);
+    expect([second! > 200, between! > 340 && between! < 360, fourth! > 490]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+
+    says('tahrir', 'from 25 to 80 thousandths', 'three to ten times as short as that');
+    const sixteenth = 1000 / 4;
+    expect([Math.round(sixteenth / 80), sixteenth / 25]).toEqual([3, 10]);
+    says('tahrir', `a sixteenth note lasts ${sixteenth} thousandths of a second`);
+    says('tahrir', `40 thousandths become ${FLIPS.lengthMs / 0.25}`);
+    says('tahrir', `it went ${SWAY.cents} cents to either side on average, six times a second`);
+    expect(answerTo('tahrir', 'A high note lasts 40')).toBe('160 thousandths');
+    // The app's own ear hears the difference.
+    expect(apart(heldWith('flips')).flips).toHaveLength(FLIPS.count);
+    expect(apart(heldWith('sway')).flips).toEqual([]);
   });
 
   it('how the app decides: chances, coin tosses and starts of notes', () => {

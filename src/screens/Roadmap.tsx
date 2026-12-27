@@ -27,7 +27,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'instruments',
         title: 'Instruments',
-        text: 'A violin, a flute, a plucked bass and twenty more, recorded note by note, under your own keys.',
+        text: 'A violin, a saxophone, a choir and twenty-two more, recorded note by note, under your own keys.',
       },
       {
         path: 'freestyle',
@@ -66,8 +66,8 @@ const GROUPS: { title: string; places: Place[] }[] = [
       },
       {
         path: 'avaz',
-        title: 'Solo vocal study',
-        text: 'Tools for studying a solo recording you own: pitch line, phrases, slow playback, call and response.',
+        title: 'Persian singing',
+        text: 'A solo voice phrase by phrase: slowed, laid out on its own ladder of notes, and sung back by you. For avaz, and for any voice that sings alone.',
       },
     ],
   },
@@ -133,6 +133,11 @@ const GROUPS: { title: string; places: Place[] }[] = [
         path: 'about',
         title: 'What this app can and cannot know',
         text: 'Its limits, said plainly.',
+      },
+      {
+        path: 'program',
+        title: 'A program of its own on the PC',
+        text: 'The same app and the same record, started by an icon of its own, without Obsidian.',
       },
     ],
   },

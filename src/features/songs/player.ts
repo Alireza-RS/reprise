@@ -27,9 +27,9 @@ import {
 import { pacing, played, type Key, type Part } from '../../engine/score/playing';
 import {
   CALLED,
-  isSung,
   playersOf,
   spanOf,
+  sungAmong,
   type Instrument,
   type Span,
 } from '../../engine/score/players';
@@ -116,11 +116,8 @@ export function playersOfSheet(sheet: Sheet): (Instrument | null)[] {
   return playersOf(sheet.voices, spansOf(sheet));
 }
 
-/** Which voices of a page are sung: an instrument that plays one of them stands in for a singer. */
-export function sungIn(sheet: Sheet): boolean[] {
-  const spans = spansOf(sheet);
-  return sheet.voices.map((voice, v) => isSung(voice, spans[v]));
-}
+/** Which voices of a page are sung. */
+export const sungIn = (sheet: Sheet): boolean[] => sungAmong(sheet.voices, spansOf(sheet));
 
 /** The instruments among them, each once. */
 export const instrumentsOf = (players: readonly (Instrument | null)[]): Instrument[] => [
@@ -387,9 +384,9 @@ export function asPlayed(
 /** Whether a page has drums at all. */
 export const hasDrumsIn = (sheet: Sheet): boolean => sheet.bars.some((bar) => bar.drums?.length);
 
-/** Where the notes of a voice of a song lie. */
-const spanIn = (score: Score, voice: number): Span =>
-  spanOf(score.voices[voice]!.notes.map(({ midi }) => Math.round(midi)));
+/** Where the notes of each voice of a song lie. */
+const spansIn = (score: Score): Span[] =>
+  score.voices.map(({ notes }) => spanOf(notes.map(({ midi }) => Math.round(midi))));
 
 /** Everything that is known of a song before it is played: its score, and what its text says of each voice. */
 export interface Known {
@@ -419,12 +416,7 @@ export function knownOf({
 /** Who plays each voice of a song: its text says what its file said. A song for the guitar is plucked. */
 export function playersOfSong({ score, said, isGuitar }: Known): (Instrument | null)[] {
   const isSaid = said.some(({ name, program }) => name || program !== undefined);
-  const named = isSaid
-    ? playersOf(
-        said,
-        score.voices.map((_, v) => spanIn(score, v)),
-      )
-    : score.voices.map(() => null);
+  const named = isSaid ? playersOf(said, spansIn(score)) : score.voices.map(() => null);
   return named.map((one) => one ?? (isGuitar ? 'guitar' : null));
 }
 
@@ -504,6 +496,7 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
   const under = keysOf(score.voices.length > 1 ? [] : accompanyScore(score), pace).map((key) =>
     isGuitar && asWritten() ? { ...key, as: 'guitar' as const } : key,
   );
+  const sung = sungAmong(said, spansIn(score));
   let clock = 0;
   const bars = score.playOrder.map((index): PieceBar => {
     const { number, lengthTicks } = score.bars[index]!;
@@ -534,7 +527,7 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
       clef,
       staff,
       name: said[v]!.name,
-      isSung: isSung(said[v]!, spanIn(score, v)),
+      isSung: sung[v]!,
     })),
     players,
     hasPedal: !isGuitar,

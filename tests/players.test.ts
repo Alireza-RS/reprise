@@ -63,9 +63,6 @@ describe('who plays a part', () => {
     expect(playerOf({ name: 'Strings' }, 60)).toBe('viola');
     expect(playerOf({ name: 'Strings' }, 48)).toBe('cello');
     expect(playerOf({ name: 'Strings' }, 38)).toBe('bass');
-    expect(playerOf({ name: 'Soprano' }, 70)).toBe('violin');
-    expect(playerOf({ name: 'Tenor' }, 57)).toBe('viola');
-    // A singer called "Bass" lies an octave above the instrument of that name.
     expect(playerOf({ name: 'Bass' }, 50)).toBe('cello');
     expect(playerOf({ name: 'Bass' }, 38)).toBe('bass');
     expect(playerOf({ program: 61 }, 45)).toBe('trombone');
@@ -84,10 +81,19 @@ describe('who plays a part', () => {
     expect(playerOf({ name: 'bass', program: 0 }, 40)).toBeNull();
   });
 
-  it('leaves a piece that is one sung line with the piano', () => {
+  it('gives what is sung to the choir, and leaves one sung line by itself with the piano', () => {
     expect(playersOf([{ name: 'Voice' }], [65])).toEqual([null]);
     expect(playersOf([{ name: 'Flute' }], [72])).toEqual(['flute']);
-    expect(playersOf([{ name: 'Voice' }, { name: 'Piano' }], [65, 55])).toEqual(['violin', null]);
+    expect(playersOf([{ name: 'Voice' }, { name: 'Piano' }], [65, 55])).toEqual(['choir', null]);
+    expect(playersOf([{ program: 52 }, { program: 0 }], [40, 55])).toEqual(['choir', null]);
+    // A "Bass" beside other singers is one of them. Beside a mandolin, or deeper than a man sings, it is not.
+    const choir = [{ name: 'Soprano' }, { name: 'Alto' }, { name: 'Tenor' }, { name: 'Bass' }];
+    expect(playersOf(choir, [71, 65, 58, 50])).toEqual(['choir', 'choir', 'choir', 'choir']);
+    expect(playersOf(choir, [71, 65, 58, 36])[3]).toBe('bass');
+    expect(playersOf([{ name: 'Mandolino' }, { name: 'Basso' }], [74, 50])).toEqual([
+      'guitar',
+      'cello',
+    ]);
   });
 
   it('finds the middle of a part', () => {

@@ -8,6 +8,7 @@ import { midiOf } from '../tests/helpers/midi';
 import { emptyBrowserStorage, folderRecord, installFolder } from './folder';
 import { choose, keptSettings, offTheSide, openFresh, squeezed, wear, withDocs } from './helpers';
 import { madeUpTracks } from './madeup';
+import { withSolo } from './voice';
 import { installWeb } from './web';
 
 /** The colours the page is really drawn in, read from the browser. */
@@ -170,6 +171,7 @@ test('one button in the corner of every page changes between light and dark, and
       'listen',
       'taste',
       'recommend',
+      'avaz',
       'ear',
       'ear/own',
       'beat/dark-trap',
@@ -488,6 +490,9 @@ const EVERY_KIND = [
   'listen',
   'taste',
   'recommend',
+  'avaz',
+  'avaz/blue-lamp',
+  'avaz/blue-lamp/1',
   'ear',
   'ear/own',
   'beat/dark-trap',
@@ -540,6 +545,7 @@ async function openWithEverything(page: Page): Promise<void> {
   await installWeb(page);
   await openFresh(page);
   await withDocs(page, [{ kind: 'tracks', id: 'night-bus', data: madeUpTracks() }]);
+  await withSolo(page);
 }
 
 /** A name that somebody may well look for, and one that no button has room for. */

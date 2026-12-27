@@ -1,3 +1,4 @@
+import { effect } from '@preact/signals';
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { docsVersion, store } from './state';
@@ -22,6 +23,14 @@ export function useDocs<T>(kind: string): StoredDoc<T>[] | null {
     };
   }, [kind, version]);
   return list;
+}
+
+/**
+ * Does something at every change of a signal that it reads, and in the same frame. What
+ * `useSignalEffect` does comes a frame later: a line that it moves runs behind whatever lights up.
+ */
+export function useInStep(run: () => void, deps: readonly unknown[]): void {
+  useLayoutEffect(() => effect(run), deps);
 }
 
 /** A value that follows another one once that has stood still for a while. */

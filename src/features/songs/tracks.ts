@@ -74,7 +74,7 @@ const RAISED = 4;
 const LISTENED = 140;
 
 /** Where a file can be taken apart, and how long it is. */
-async function apart(file: Blob): Promise<Apart | null> {
+export async function apart(file: Blob): Promise<Apart | null> {
   const beginning = new Uint8Array(await file.slice(0, BEGINNING).arrayBuffer());
   return apartWav(beginning, file.size) ?? apartMp3(new Uint8Array(await file.arrayBuffer()));
 }

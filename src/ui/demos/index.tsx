@@ -46,6 +46,7 @@ import {
   Values,
 } from './rhythm';
 import { BreathPush, EarLoop, VowelBeat } from './singing';
+import { BesideKeys, FlipsDemo, Heaps } from './solo';
 import { DealAgain, SoFar, TwentyLooks } from './taste';
 import { Brightness, ClickTrain, Formants, Partials, PitchSlider, Recipes, Wave } from './tone';
 
@@ -55,6 +56,7 @@ const DEMOS: Record<string, ComponentType> = {
   'beat-gap': BeatGap,
   beating: Beating,
   belief: Belief,
+  'beside-keys': BesideKeys,
   'breath-push': BreathPush,
   'breath-room': BreathRoom,
   brightness: Brightness,
@@ -69,12 +71,14 @@ const DEMOS: Record<string, ComponentType> = {
   divide: Divide,
   'ear-loop': EarLoop,
   fifths: Fifths,
+  flips: FlipsDemo,
   flux: Flux,
   forgetting: Forgetting,
   formants: Formants,
   'free-line': FreeLine,
   grid16: Grid16,
   groups: Groups,
+  heaps: Heaps,
   'hidden-test': HiddenTest,
   interval: IntervalDemo,
   'key-bars': KeyBars,

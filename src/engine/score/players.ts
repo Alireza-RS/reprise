@@ -5,7 +5,7 @@
 // the app's recorded instruments that comes nearest, and says nothing where the
 // piano is meant or nothing is known: then the piano plays.
 
-/** The instruments of which the app has recordings (see borrowed/instruments). */
+/** The instruments of which the app has recordings (see borrowed/instruments), and the choir (borrowed/choir). */
 export const INSTRUMENTS = [
   'violin',
   'viola',
@@ -31,6 +31,7 @@ export const INSTRUMENTS = [
   'vibraphone',
   'pluckedbass',
   'kettledrums',
+  'choir',
 ] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 
@@ -60,6 +61,7 @@ export const CALLED: Record<Instrument, string> = {
   vibraphone: 'vibraphone',
   pluckedbass: 'plucked bass',
   kettledrums: 'kettledrums',
+  choir: 'choir',
 };
 
 /** What a file says of a part: its name, and the number of its sound where it gives one. */
@@ -80,11 +82,10 @@ const GROUPS: readonly string[] = ['strings', 'brass', 'voice', 'plucked', 'deep
 
 /**
  * Which size of a group plays a part whose middle note is this key (60 is
- * middle C). Nobody has recorded a choir and given it away without
- * conditions, so what is sung is bowed: a held string comes nearest to a
- * voice that holds a note.
+ * middle C). A choir has all its voices, from the bass to the soprano.
  */
 function sized(group: Group, middle: number): Instrument {
+  if (group === 'voice') return 'choir';
   if (group === 'brass')
     return middle >= 62 ? 'trumpet' : middle >= 53 ? 'horn' : middle >= 43 ? 'trombone' : 'tuba';
   if (group === 'plucked') return middle >= 50 ? 'harp' : 'pluckedbass';
@@ -92,7 +93,7 @@ function sized(group: Group, middle: number): Instrument {
   if (group === 'deep') return middle >= 45 ? 'cello' : 'bass';
   if (middle >= 64) return 'violin';
   if (middle >= 55) return 'viola';
-  return group === 'voice' || middle >= 43 ? 'cello' : 'bass';
+  return middle >= 43 ? 'cello' : 'bass';
 }
 
 /**
@@ -382,10 +383,18 @@ export function playerOf(part: PartSays, lies: Span | number = 60): Instrument |
   );
 }
 
-/** Whether a part is sung. Then the instrument that plays it only stands in for a voice. */
-export function isSung(part: PartSays, lies: Span | number = 60): boolean {
-  const kind = kindOf(part);
-  return kind === 'voice' || (kind === 'deep' && spanAt(lies).middle >= 45);
+/**
+ * Which parts of a piece are sung. A part that is only called "bass" is a
+ * singer's where others sing beside it, or nobody else is there, and where it
+ * lies no deeper than a man sings. Beside a mandolin it is an instrument's.
+ */
+export function sungAmong(parts: readonly PartSays[], lie: readonly (Span | number)[]): boolean[] {
+  const kinds = parts.map(kindOf);
+  const isSong = kinds.length === 1 || kinds.includes('voice');
+  return kinds.map(
+    (kind, p) =>
+      kind === 'voice' || (kind === 'deep' && isSong && spanAt(lie[p] ?? 60).middle >= 45),
+  );
 }
 
 /**
@@ -397,9 +406,9 @@ export function playersOf(
   parts: readonly PartSays[],
   lie: readonly (Span | number)[],
 ): (Instrument | null)[] {
-  const first = parts[0];
-  if (parts.length === 1 && first && isSung(first, lie[0])) return [null];
-  return parts.map((part, p) => playerOf(part, lie[p]));
+  const sung = sungAmong(parts, lie);
+  if (parts.length === 1 && sung[0]) return [null];
+  return parts.map((part, p) => (sung[p] ? 'choir' : playerOf(part, lie[p])));
 }
 
 /** Where a part's notes lie. At middle C where there are none. */

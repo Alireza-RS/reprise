@@ -1,0 +1,102 @@
+// A solo voice, phrase by phrase: a recording is opened, or a record is
+// listened to through the microphone, and what the learner sings back is held
+// against the singer's own heights.
+
+import { expect, test, type Page } from '@playwright/test';
+import { DARAMAD, solo, tonesOf } from '../tests/helpers/avaz';
+import { openFresh, storedDocs, storedEvents } from './helpers';
+import { wavOf } from './records';
+import { audioNow, installRoom, recordedSound, recordStart, roomSound } from './room';
+import { singNow } from './voice';
+
+/** Between two keys of a piano, as a singer's home note is. */
+const HOME = 51.3;
+
+/** What a page says of each height that a singer keeps to, in cents from the home note. */
+const rungs = (page: Page): Promise<number[]> =>
+  page
+    .getByTestId('rung')
+    .evaluateAll((all) => all.map((one) => Number((one as HTMLElement).dataset.cents)));
+
+test('a recording of a solo voice is cut at the breaths, and an answer to a phrase is judged by the singer’s own heights, moved to where it was sung, and kept', async ({
+  page,
+}) => {
+  await installRoom(page);
+  await openFresh(page);
+  await page.goto('./#/voice');
+  await page.getByTestId('to-avaz').click();
+  const made = solo(DARAMAD, { home: HOME });
+  await page.getByTestId('solo-file').setInputFiles({
+    name: 'Blue Lamp.wav',
+    mimeType: 'audio/wav',
+    buffer: wavOf(made.sound, 48_000),
+  });
+  await expect(page.getByTestId('solo')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
+  await expect(page.locator('[data-testid^="phrase-"]')).toHaveCount(5);
+  const heights = await rungs(page);
+  for (const cents of [210, 347, 498])
+    expect(Math.min(...heights.map((one) => Math.abs(one - cents))), `${cents}`).toBeLessThan(15);
+
+  // Heard first, without a microphone.
+  await page.getByTestId('phrase-1').click();
+  await page.getByTestId('only-hear').click();
+  await recordStart(page);
+  await page.waitForTimeout(1500);
+  expect((await recordedSound(page)).peak).toBeGreaterThan(0.05);
+  await page.getByTestId('stop-solo').click();
+
+  // Sung three half steps and a bit higher than it was: that is the same phrase.
+  await page.getByTestId('gate-start').click();
+  const phrase = DARAMAD.slice(
+    0,
+    DARAMAD.findIndex((part) => 'breath' in part),
+  );
+  const answer = async (home: number) => {
+    await page.getByTestId('only-sing').click();
+    await singNow(page, tonesOf(phrase, { home, seed: 3 }, 0.2).tones);
+    await expect(page.getByTestId('solo-said')).toBeVisible({ timeout: 20_000 });
+  };
+  await answer(HOME + 3.3);
+  await expect(page.getByTestId('solo-said')).toContainText('The same phrase, in another place');
+  await page.getByTestId('move-solo').click();
+  const byNow = async () => Number(await page.getByTestId('moved').getAttribute('data-cents'));
+  await expect.poll(async () => Math.abs((await byNow()) - 330)).toBeLessThan(15);
+  const moved = await byNow();
+  await answer(HOME + 3.3);
+  await expect(page.getByTestId('solo-said')).toContainText('Every held note');
+
+  // All of it is still there the next time, and a session goes on with the next phrase.
+  await page.reload();
+  const [kept] = await storedDocs(page, 'solo');
+  expect(kept!.data).toMatchObject({ title: 'Blue Lamp', moved });
+  const tries = (await storedEvents(page)).filter(({ type }) => type === 'attempt');
+  expect(tries).toHaveLength(2);
+  await page.goto('./#/practise/voice.answer');
+  await expect(page.locator('.prompt')).toHaveText('“Blue Lamp”, phrase 2');
+  await expect(page.getByTestId('solo-try')).toHaveAttribute('data-phase', 'rest');
+});
+
+test('a record that is heard through the microphone leaves its line, and a plain tone follows it', async ({
+  page,
+}) => {
+  await installRoom(page);
+  await openFresh(page);
+  await page.goto('./#/avaz');
+  await page.getByTestId('listen-to-room').click();
+  await page.getByTestId('gate-start').click();
+  await expect(page.getByTestId('room')).toBeVisible();
+  await page.getByTestId('room-title').fill('Night bus');
+  // (Its first two phrases.)
+  const [first] = DARAMAD.flatMap((part, i) => ('breath' in part ? [i] : [])).slice(1);
+  const made = solo(DARAMAD.slice(0, first), { home: HOME });
+  await roomSound(page, (await audioNow(page)) + 0.3, made.sound);
+  await page.waitForTimeout(made.seconds * 1000 + 800);
+  await page.getByTestId('room-done').click();
+  await expect(page.getByTestId('solo')).toHaveAttribute('data-ready', 'yes', { timeout: 20_000 });
+  await expect(page.locator('[data-testid^="phrase-"]')).toHaveCount(2);
+  await page.getByTestId('phrase-1').click();
+  await page.getByTestId('only-hear').click();
+  await recordStart(page);
+  await page.waitForTimeout(1500);
+  expect((await recordedSound(page)).peak).toBeGreaterThan(0.05);
+});

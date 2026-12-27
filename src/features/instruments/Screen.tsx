@@ -44,9 +44,9 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
     <main class="page" ref={page} data-testid="instruments">
       <PageTop title="Instruments" label="Play" tone="gilt" />
       <p class="lede">
-        Twenty-four instruments and the piano, each recorded note by note, under your own keys.
-        Choose one and play it: on the keyboard at the cable, on the keys below, or on the letters
-        of a computer (A S D F and on are the white keys, W E T Y U the black ones).
+        Twenty-four instruments, a choir and the piano, each recorded note by note, under your own
+        keys. Choose one and play it: on the keyboard at the cable, on the keys below, or on the
+        letters of a computer (A S D F and on are the white keys, W E T Y U the black ones).
       </p>
 
       <section class="card" data-testid="instruments-choice" data-state={fetched}>
@@ -75,9 +75,9 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
           ) : (
             <>
               The {word} was recorded from {noteName(bottom)} to {noteName(top)}: that is what a
-              real one plays. Up to an octave beyond, its nearest note is stretched, and sounds less
-              like a {word} the further out it lies. Further still there is nothing to play, and
-              those keys are faint below.
+              real one {name === 'choir' ? 'sings' : 'plays'}. Up to an octave beyond, its nearest
+              note is stretched, and sounds less like a {word} the further out it lies. Further
+              still there is nothing to play, and those keys are faint below.
             </>
           )}{' '}
           {grows
@@ -127,11 +127,7 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
         </p>
       </section>
 
-      <Cable delay={delay}>
-        <p class="small muted">
-          No singers and no mandolin: nobody has given away recordings of them without conditions.
-        </p>
-      </Cable>
+      <Cable delay={delay} />
     </main>
   );
 }

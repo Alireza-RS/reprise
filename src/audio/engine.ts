@@ -459,7 +459,13 @@ export async function playRecording(recording: Blob, onEnd: () => void): Promise
 }
 
 /** The same from a moment of the sound card's clock on, for what is there already. */
-export function playRecorded(buffer: AudioBuffer, from: number, onEnd: () => void): Playing {
+export function playRecorded(
+  buffer: AudioBuffer,
+  from: number,
+  onEnd: () => void,
+  /** After so many seconds nothing is heard in it any more. */
+  sounds = buffer.duration,
+): Playing {
   makeWay();
   const ctx = audio();
   let peak = 0;
@@ -471,11 +477,13 @@ export function playRecorded(buffer: AudioBuffer, from: number, onEnd: () => voi
   source.connect(level).connect(output());
   source.onended = onEnd;
   source.start(from);
+  noteOwnSound(null, from, from + sounds, level);
   return {
     position: () => (audioTimeOf(performance.now()) - from) * 1000,
     stop() {
       source.onended = null;
       source.stop();
+      endOwnSounds(level, ctx.currentTime);
     },
   };
 }

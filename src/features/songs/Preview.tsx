@@ -228,7 +228,7 @@ export function Preview(props: {
   );
   const sung = useMemo(() => sungIn(song.sheet), [song]);
   const hasDrums = useMemo(() => hasDrumsIn(song.sheet), [song]);
-  const standsIn = players.some((one, v) => one && sung[v]);
+  const isSung = players.includes('choir');
 
   const page = useMemo(() => pageOf(song, pick), [song, pick]);
   const nameOf = namesIn(signatureOf(song.sheet.key));
@@ -351,8 +351,7 @@ export function Preview(props: {
         {(players.some(Boolean) || hasDrums) && (
           <p class="small muted" data-testid="offer-players">
             Played by {heardIn(players, hasDrums)}.
-            {standsIn &&
-              ' What is sung is bowed: nobody has given away recordings of singers without conditions.'}
+            {isSung && ' The choir sings on an “ah”: words it does not know.'}
           </p>
         )}
         {[...song.remarks, ...(lost ? [LOST(lost)] : [])].map((remark) => (
@@ -365,7 +364,7 @@ export function Preview(props: {
             song={song}
             pick={pick}
             cast={players.map((one, v) =>
-              one ? `${sung[v] ? 'sung, played here by' : 'played by'} ${heardIn([one])}` : '',
+              one ? `${sung[v] ? 'sung' : 'played'} by ${heardIn([one])}` : '',
             )}
             onTune={(tune) => {
               stop();

@@ -161,7 +161,6 @@ export function SongsScreen() {
           <List items={later} sessionSong={sessionSong} />
         </section>
       )}
-      <Beats />
       <section class="card" data-testid="hits-card">
         <h2>Hits with their chords</h2>
         <p class="small muted">
@@ -185,6 +184,7 @@ export function SongsScreen() {
         </p>
         <List items={builtIn} sessionSong={sessionSong} />
       </section>
+      <Beats />
     </main>
   );
 }

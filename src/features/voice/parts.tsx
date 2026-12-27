@@ -12,7 +12,11 @@ import type { VoiceRange } from '../../engine/voice/range';
 import { rangeWords } from './words';
 
 /** Shows what is inside once the microphone listens. Until then, the button that switches it on. */
-export function MicGate(props: { children: ComponentChildren }) {
+export function MicGate(props: {
+  children?: ComponentChildren;
+  /** There is something to do on the page without it, and this is only the door to the rest. */
+  isAside?: boolean;
+}) {
   const state = micState.value;
   // Where it has worked before, the device most likely lets it without asking again.
   useEffect(() => {
@@ -20,14 +24,22 @@ export function MicGate(props: { children: ComponentChildren }) {
   }, []);
   if (state === 'on') return <>{props.children}</>;
   const isRefused = state !== 'off' && state !== 'asking';
+  const { isAside } = props;
   return (
-    <div class="drill" data-testid="mic-gate" data-state={state}>
-      <p class="prompt">For singing the app listens through the microphone.</p>
-      <p class="small">It works out the pitch on this device. Nothing you sing is sent anywhere.</p>
+    <div class="drill mic-gate" data-testid="mic-gate" data-state={state}>
+      <p class={isAside ? 'small muted' : 'prompt'}>
+        For singing the app listens through the microphone.
+        {isAside && ' It works out the pitch on this device. Nothing you sing is sent anywhere.'}
+      </p>
+      {!isAside && (
+        <p class="small">
+          It works out the pitch on this device. Nothing you sing is sent anywhere.
+        </p>
+      )}
       {isRefused && <p class="note-box bad left">{MIC_TEXT[state]}</p>}
       <button
         type="button"
-        class="primary big"
+        class={isAside ? '' : 'primary big'}
         disabled={state === 'asking'}
         onClick={() => void startMic()}
         data-testid="gate-start"

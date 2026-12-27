@@ -1,0 +1,174 @@
+// A solo voice taken apart: its phrases, the heights the singer keeps to, the
+// flips of a tahrir, the same voice slower, and an answer held against it. All
+// of it with a made-up singer whose every note is known.
+
+import { describe, expect, it } from 'vitest';
+import { answerTo, type Met } from '../src/engine/solo/answer';
+import { fineLine } from '../src/engine/solo/fine';
+import { apart, tahrirsOf } from '../src/engine/solo/flips';
+import { centsFrom } from '../src/engine/solo/heights';
+import { heldIn } from '../src/engine/solo/notes';
+import { packLine, unpackLine } from '../src/engine/solo/packed';
+import { phrasesOf } from '../src/engine/solo/phrases';
+import { slowed } from '../src/engine/solo/slower';
+import {
+  cutInTwo,
+  joined,
+  knownOf,
+  movedInto,
+  nameOfPhrase,
+  phraseOf,
+  type Solo,
+} from '../src/engine/solo/solo';
+import { toneOf } from '../src/engine/solo/tone';
+import { DARAMAD, SHUR, solo } from './helpers/avaz';
+import { RATE, sing, type SungTone } from './helpers/voice';
+
+const HOME = 57.2;
+const made = solo(DARAMAD, { home: HOME, singer: { breath: 0.2 } });
+const line = fineLine(made.sound, RATE);
+const phrases = phrasesOf(line, made.seconds);
+const kept: Solo = { title: 'Blue Lamp', added: 0, seconds: made.seconds, phrases };
+const known = knownOf(line, kept);
+const home = known.home!;
+
+/** The made-up tones of a phrase. */
+const tonesIn = (k: number): SungTone[] =>
+  made.tones.filter(({ at }) => at >= phrases[k]![0] && at < phrases[k]![1]);
+
+describe('a solo', () => {
+  it('is cut where the singer breathes, and its heights are found, wherever they lie', () => {
+    expect(phrases).toHaveLength(5);
+    expect(Math.abs(home - HOME)).toBeLessThan(0.1);
+    const notes = known.notes.flat();
+    for (const { at, dur, midi } of made.held) {
+      const middle = (at + dur / 2) * 1000;
+      const found = notes.find(({ from, to }) => from <= middle && to >= middle);
+      expect(Math.abs(found!.midi - midi), `the note at ${at.toFixed(1)} s`).toBeLessThan(0.1);
+    }
+    // (One rung lies below the home note: the second to last of the ladder, an octave lower.)
+    const asked = [SHUR[6]! - 1200, ...SHUR.slice(0, 6)];
+    const rungs = known.rungs.map(({ midi }) => centsFrom(home, midi));
+    expect(rungs).toHaveLength(asked.length);
+    rungs.forEach((cents, i) => expect(Math.abs(cents - asked[i]!)).toBeLessThan(15));
+  });
+
+  it('has its flips found, every one and no other', () => {
+    expect(known.flips).toHaveLength(made.flips.length);
+    known.flips.forEach(({ ms, lengthMs, up }, i) => {
+      const { at, dur } = made.flips[i]!;
+      expect(Math.abs(ms - (at + dur / 2) * 1000)).toBeLessThan(20);
+      expect(Math.abs(lengthMs - dur * 1000)).toBeLessThan(16);
+      expect(up).toBeGreaterThan(4);
+    });
+    expect(tahrirsOf(known.flips).map(({ count }) => count)).toEqual([6, 13]);
+  });
+
+  it('is slowed at the same height, with its flips, and moved as far as it is asked to', () => {
+    const [from, to] = phrases[1]!;
+    const part = made.sound.slice(from * RATE, to * RATE);
+    const its = fineLine(part, RATE);
+    for (const { speed, cents } of [
+      { speed: 0.5, cents: 0 },
+      { speed: 1, cents: -300 },
+    ]) {
+      const other = slowed(part, RATE, its, { speed, cents });
+      expect(Math.abs(other.length * speed - part.length)).toBeLessThan(0.03 * RATE);
+      const heard = fineLine(other, RATE);
+      const theirs = heldIn(apart(heard).melody);
+      for (const { from: begins, to: ends, midi } of heldIn(apart(its).melody)) {
+        const middle = (begins + ends) / 2 / speed;
+        const found = theirs.find((note) => note.from <= middle && note.to >= middle)!;
+        expect(Math.abs(found.midi - midi - cents / 100)).toBeLessThan(0.08);
+      }
+      expect(apart(heard).flips).toHaveLength(6);
+    }
+  });
+
+  it('can be cut and joined, moved into a voice, and written down in few bytes', () => {
+    const cut = cutInTwo(phrases, 2, line);
+    expect(cut).toHaveLength(6);
+    expect(cut[2]![1]).toBe(cut[3]![0]);
+    // A phrase that nobody touched keeps its name, and with it what was sung of it.
+    expect(nameOfPhrase('x', cut[4]!)).toBe(nameOfPhrase('x', phrases[3]!));
+    expect(joined(cut, 2)).toEqual(phrases);
+    expect(joined(phrases, 4)).toEqual(phrases);
+
+    // The home note comes to lie on a key, and nothing goes further than half an octave.
+    const by = movedInto({ low: 43, high: 62 }, known);
+    expect(Math.abs(home + by / 100 - Math.round(home + by / 100))).toBeLessThan(0.006);
+    expect(Math.abs(by)).toBeLessThanOrEqual(600);
+
+    const bytes = packLine(line);
+    expect(bytes.length).toBeLessThan(made.seconds * 610);
+    const back = unpackLine(bytes)!;
+    expect(back).toHaveLength(line.length);
+    back.forEach(({ ms, midi, level }, i) => {
+      expect(ms).toBe(line[i]!.ms);
+      expect(Math.abs(midi - line[i]!.midi)).toBeLessThan(0.0051);
+      expect(level / line[i]!.level).toBeCloseTo(1, 1);
+    });
+    expect(unpackLine(Uint8Array.of(9, 1, 2, 3))).toBeNull();
+    // Where only the line is there, a plain tone follows it.
+    const tone = knownOf(fineLine(toneOf(line, made.seconds, RATE), RATE), kept);
+    expect(tone.flips.length).toBeGreaterThan(0.9 * made.flips.length);
+    expect(Math.abs(tone.home! - home)).toBeLessThan(0.05);
+  });
+});
+
+describe('an answer', () => {
+  // The fourth phrase: 696, 498, 347, 210, 347, 210 cents above the home note.
+  const K = 3;
+  const phrase = phraseOf(known, phrases[K]!, K);
+  const how = { rungs: known.rungs, home, moved: 0, within: 50 };
+  /** Sings the phrase back, each tone changed, and holds it against the singer's. */
+  const answered = (change: (tone: SungTone, k: number) => Partial<SungTone> | null) => {
+    let at = 0.4;
+    const tones = tonesIn(K).flatMap((tone, k): SungTone[] => {
+      const other = change(tone, k);
+      if (!other) return [];
+      const one = { ...tone, ...other, at };
+      at += one.dur;
+      return [one];
+    });
+    const { melody, flips } = apart(
+      fineLine(sing(tones, at + 0.4, { seed: 5, vowel: 'oo' }), RATE),
+    );
+    return answerTo(phrase, { melody, flips, notes: heldIn(melody) }, how);
+  };
+  const outcomes = (notes: readonly Met[]) => notes.map(({ outcome }) => outcome).join(' ');
+  const ALL = 'met met met met met met';
+
+  it('may take its own time, and an octave of its own', () => {
+    const slow = answered(({ dur }, k) => ({ dur: dur * [1.6, 0.6, 1.3, 0.7][k % 4]! }))!;
+    expect(outcomes(slow.notes)).toBe(ALL);
+    expect(Math.abs(slow.octaves)).toBe(0);
+    const low = answered(({ midi }) => ({ midi: midi - 12 }))!;
+    expect([outcomes(low.notes), low.octaves]).toEqual([ALL, -1]);
+    expect(Math.abs(low.by)).toBeLessThan(0.1);
+  });
+
+  it('that lies somewhere else as a whole is told apart from wrong notes', () => {
+    const high = answered(({ midi }) => ({ midi: midi + 3.3 }))!;
+    expect(outcomes(high.notes)).toBe(ALL);
+    expect(Math.abs(high.by - 3.3)).toBeLessThan(0.15);
+  });
+
+  it('is measured by this singer’s heights: the key of a piano is not good enough there', () => {
+    const piano = answered(({ midi }) => ({ midi: HOME + Math.round(midi - HOME) }))!;
+    // The singer has 350 and, once more, 357 cents. The nearest keys are 300 and 400.
+    expect(outcomes(piano.notes)).toBe('met met low met high met');
+    expect(piano.notes.map(({ isPianos }) => isPianos).join(' ')).toBe(
+      'false false true false true false',
+    );
+  });
+
+  it('has a wrong note and a missing one named, and needs a voice to be judged', () => {
+    const sharp = answered(({ midi }, k) => ({ midi: midi + (k === 1 ? 0.8 : 0) }))!;
+    expect(outcomes(sharp.notes)).toBe('met high met met met met');
+    expect(Math.abs(sharp.notes[1]!.off - 80)).toBeLessThan(15);
+    const short = answered((_, k) => (k === 1 ? null : {}))!;
+    expect(outcomes(short.notes)).toBe('met missing met met met met');
+    expect(answered((_, k) => (k < 2 ? {} : null))).toBeNull();
+  });
+});

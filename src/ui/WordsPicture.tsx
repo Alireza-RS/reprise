@@ -3,9 +3,10 @@
 // tune. It lights up when it is due. The rows move up as the piece goes on, so
 // that what is said now is always read at the same place.
 
-import { computed, useComputed, useSignalEffect, type ReadonlySignal } from '@preact/signals';
+import { computed, useComputed, type ReadonlySignal } from '@preact/signals';
 import type { ComponentChildren, RefObject } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useInStep } from '../app/hooks';
 import { isOn, jump, lightOf, play, position, silent, syllable, useLights } from '../app/player';
 import { reachOfSpots, type Piece, type PiecePart } from '../engine/player/piece';
 import { filledBy, laidFor, rowAt, sizesIn, type WordRow } from '../engine/player/words';
@@ -67,10 +68,10 @@ export function Row(props: {
     [words, props.due],
   ).value;
   const line = useRef<HTMLElement>(null);
-  useSignalEffect(() => {
+  useInStep(() => {
     const at = x(props.at.value);
     if (line.current) line.current.style.left = share(Math.min(1, Math.max(0, at)));
-  });
+  }, [props.at, from, wide, isNow]);
   const range = reach.high - reach.low;
   const under = (high: number) => (range === 0 ? 0.5 : (reach.high - high) / range);
   const how = {

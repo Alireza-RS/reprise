@@ -3,9 +3,9 @@
 // finger or the mouse is drawn across the bars that are wanted. Where a gap is
 // opened, its new bars stand between those of the song.
 
-import { computed, useSignalEffect } from '@preact/signals';
+import { computed } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { useBoxSize } from '../../app/hooks';
+import { useBoxSize, useInStep } from '../../app/hooks';
 import { barNow, now, position } from '../../app/player';
 import { chordAt } from '../../engine/freestyle/fitting';
 import { barIn, lengthsOf, onStrip, type Place, type PlanBar } from '../../engine/freestyle/plan';
@@ -123,10 +123,10 @@ function Playing({ round, bar, reach }: { round: Round; bar: number; reach: Reac
 /** The line that runs over the bar that sounds. */
 function Line({ round }: { round: Round }) {
   const line = useRef<HTMLElement>(null);
-  useSignalEffect(() => {
+  useInStep(() => {
     const { share } = barIn(round.plan, position.value);
     if (line.current) line.current.style.left = `${(share * 100).toFixed(1)}%`;
-  });
+  }, [round]);
   return <i class="strip-line" ref={line} aria-hidden="true" />;
 }
 

@@ -123,11 +123,16 @@ export const songsNumbered = (ids: readonly string[]): string =>
     `VALUES ?song { ${ids.map((id) => `wd:${id}`).join(' ')} } ?song wikibase:sitelinks ?links .`,
   );
 
-/** Asks for the best-known songs that these people wrote. `least` is the number of Wikipedias a song has to be in. */
+/**
+ * Asks for the best-known songs that these people wrote. `least` is the number of Wikipedias a song
+ * has to be in. Films are in there with whoever wrote their music, and as they are better known than
+ * any song they would take all the places: so whatever has a director ("P57") is left out.
+ */
 export const songsBy = (writerIds: readonly string[], least: number): string =>
   allOf(
     `{ SELECT DISTINCT ?song ?links WHERE { VALUES ?by { ${writerIds.map((id) => `wd:${id}`).join(' ')} }
-      ?song ${WRITTEN_BY} ?by ; wikibase:sitelinks ?links . FILTER(?links >= ${least}) }
+      ?song ${WRITTEN_BY} ?by ; wikibase:sitelinks ?links . FILTER(?links >= ${least})
+      OPTIONAL { ?song wdt:P57 ?director } FILTER(!BOUND(?director)) }
       ORDER BY DESC(?links) ?song LIMIT ${SONGS_EACH} }`,
   );
 
@@ -200,6 +205,13 @@ export const isOneSong = ({ is, singers }: CatalogueSong): boolean =>
   // (Much is entered only as "musical work". With a singer it is a song.)
   (is.some((one) => SONGS.test(one)) || (is.length > 0 && singers.length > 0));
 
+/**
+ * Whether a song may be called one by these people. Of a song by ten writers one may be long dead,
+ * and named only because the others borrowed an old tune.
+ */
+export const isTheirs = ({ writerIds }: CatalogueSong, people: ReadonlySet<string>): boolean =>
+  4 * writerIds.filter((id) => people.has(id)).length >= writerIds.length;
+
 /** What the catalogue knows of a song that somebody has judged. */
 export interface Origin {
   key: string;
@@ -224,16 +236,19 @@ const lastOf = (name: string) => wordsOf(name).at(-1) ?? '';
 /**
  * Finds a judged song among the answers. Songs of one title are many, so one of
  * the writers on the sleeve has to agree, or the singer where no writer is
- * named. (Song and single often have an entry each: then both count.)
+ * named. (Song and single often have an entry each: then both count. One that is far less known than
+ * the other is a version with new words, and brings in whoever wrote those.)
  */
 export function originOf(song: Judged, answers: readonly CatalogueSong[]): Origin {
-  const fitting = answers.filter(
+  const alike = answers.filter(
     (one) =>
       spellings(song.title).some((name) => isSameTitle(name, one.title)) &&
       (song.writers.length > 0
         ? song.writers.some((on) => one.writers.some((name) => lastOf(name) === lastOf(on)))
         : one.singers.some((name) => isSameArtist(name, song.artist))),
   );
+  const best = Math.max(...alike.map(({ fame }) => fame));
+  const fitting = alike.filter(({ fame }) => 4 * fame >= best);
   const all = <T>(of: (one: CatalogueSong) => readonly T[]) => [...new Set(fitting.flatMap(of))];
   const writers = all((one) => one.writers);
   const years = fitting.flatMap((one) => one.year ?? []);

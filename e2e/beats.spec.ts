@@ -73,6 +73,54 @@ test('a beat goes round, each of its instruments can be switched off while it pl
   await expect(page.getByTestId('part-kick')).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('the line and the lights go by what is heard, on a device whose sound comes late', async ({
+  page,
+}) => {
+  const LATE = 0.3;
+  await page.addInitScript((late) => {
+    Object.defineProperty(AudioContext.prototype, 'outputLatency', { get: () => late });
+  }, LATE);
+  await installRoom(page, { gain: 0 });
+  await installEar(page);
+  await openFresh(page);
+  await page.goto('./#/beat/dark-trap');
+  await button(page).click();
+  const [{ at: begun }] = (await started(page, 8)) as [Sounded['rounds'][number]];
+  // Each time a stroke lights up: where the stroke, the line and the sound are, in seconds.
+  const seen = await bar(page).evaluate(
+    async (box, long) => {
+      const w = window as unknown as { __audioNow: () => number };
+      const row = box.querySelector('[data-testid="part-hats"]')!.closest('.part-row')!;
+      const line = box.querySelector<HTMLElement>('.rows-now i')!;
+      const all: { stroke: number; line: number; made: number }[] = [];
+      let before = NaN;
+      const until = performance.now() + 3000;
+      while (performance.now() < until) {
+        await new Promise((done) => requestAnimationFrame(done));
+        const newest = /.*M([\d.]+)/.exec(row.querySelector('.part-lit')?.getAttribute('d') ?? '');
+        if (!newest || Number(newest[1]) === before) continue;
+        before = Number(newest[1]);
+        const page = row.querySelector('.part-bars')!.getAttribute('d')!.match(/M/g)!.length * long;
+        const share = Number(/\(([\d.]+)%/.exec(line.style.transform)![1]) / 100;
+        all.push({
+          stroke: (before / 1000) * page,
+          line: share * page,
+          made: w.__audioNow() % page,
+        });
+      }
+      return all;
+    },
+    (4 * 60) / 70,
+  );
+  expect(seen.length).toBeGreaterThan(5);
+  // (The first may have been alight for a while when it was looked for.)
+  for (const { stroke, line, made } of seen.slice(1)) {
+    expect(line - stroke).toBeGreaterThan(-0.01);
+    expect(line - stroke).toBeLessThan(0.06);
+    expect(Math.abs(made - begun - line - LATE)).toBeLessThan(0.05);
+  }
+});
+
 test('a verse of an earlier version is among the songs, lights up over its beat, and can be changed, removed and put back', async ({
   page,
 }) => {

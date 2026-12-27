@@ -3,7 +3,7 @@
 
 import { docsVersion, now, store } from '../../app/state';
 import type { TrackVerdicts } from '../../engine/listen/verdicts';
-import type { Judged } from '../../engine/next/catalogue';
+import { isTheirs, type Judged } from '../../engine/next/catalogue';
 import { chooseNext, type Candidate } from '../../engine/next/choose';
 import {
   learn,
@@ -113,13 +113,19 @@ export function modelFrom(known: AllKnown, said: Said, tips: readonly Tip[]): Mo
   return withPlayed(learn(verdictsFrom(known, said, tips)), played);
 }
 
+/** The songs that count as written by those who were asked about. */
+const byThem = ({ songs, writerIds }: Said) => {
+  const people = new Set(writerIds);
+  return songs.filter((song) => isTheirs(song, people));
+};
+
 export const songsToChooseFrom = (
   known: AllKnown,
   said: Said,
   tips: readonly Tip[],
   isLessKnown: boolean,
 ): { candidates: Candidate[]; floor: number } =>
-  candidatesFrom(said.songs, {
+  candidatesFrom(byThem(said), {
     titles: known.titles,
     tips,
     now: now().getTime(),

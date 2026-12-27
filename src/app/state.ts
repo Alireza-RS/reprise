@@ -6,6 +6,7 @@ import { setSound } from '../audio/engine';
 import { micState } from '../audio/mic';
 import type { OwnBeat } from '../engine/beats/beats';
 import { recordOfFlow, type Flow } from '../engine/beats/flows';
+import type { Solo } from '../engine/solo/solo';
 import type { Tracks } from '../engine/tracks/tracks';
 import { setRules } from '../engine/rules';
 import { createScheduler, learnerDay, type Scheduler } from '../engine/schedule/scheduler';
@@ -61,6 +62,8 @@ export const verses = signal<Song[]>([]);
 export const ownBeats = signal<{ id: string; beat: OwnBeat }[]>([]);
 /** The learner's songs in separate sound files, by what each is kept under. */
 export const inTracks = signal<{ id: string; song: Tracks }[]>([]);
+/** Recordings of one voice that the learner studies, by what each is kept under. */
+export const solos = signal<{ id: string; solo: Solo }[]>([]);
 /** Songs whose notation could not be read, with the reason. They stay stored and are listed, not hidden. */
 export const brokenSongs = signal<{ record: SongRecord; reason: string }[]>([]);
 export const catalog = computed(() => new Catalog(songs.value));
@@ -142,6 +145,7 @@ export async function loadLibrary(): Promise<void> {
   const taken = new Set(good.map((s) => s.id));
   const beats = await store.listDocs<OwnBeat>('beat');
   const tracks = await store.listDocs<Tracks>('tracks');
+  const alone = await store.listDocs<Solo>('solo');
   batch(() => {
     songs.value = [
       ...good.filter(({ spoken }) => !spoken),
@@ -154,6 +158,9 @@ export async function loadLibrary(): Promise<void> {
     inTracks.value = tracks
       .map(({ id, data }) => ({ id, song: data }))
       .sort((a, b) => a.song.added - b.song.added);
+    solos.value = alone
+      .map(({ id, data }) => ({ id, solo: data }))
+      .sort((a, b) => a.solo.added - b.solo.added);
     brokenSongs.value = bad;
   });
 }

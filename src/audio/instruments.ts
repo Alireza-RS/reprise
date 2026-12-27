@@ -1,6 +1,7 @@
 // The other instruments: recordings that their players gave away without
-// conditions (see borrowed/instruments), a few notes of each. The notes in
-// between are the nearest one, run a little faster or slower.
+// conditions (see borrowed/instruments), a few notes of each, and a choir
+// (borrowed/choir). The notes in between are the nearest one, run a little
+// faster or slower.
 //
 // There are two kinds. A struck or plucked note dies away by itself, as a
 // piano's does. A bowed or blown one lasts as long as the player wants, which
@@ -12,6 +13,7 @@
 // `lacking` says so.
 
 import { signal } from '@preact/signals';
+import sung from '../../borrowed/choir/notes.json';
 import kept from '../../borrowed/instruments/notes.json';
 import { instrumentFile } from '../app/host';
 import type { Instrument } from '../engine/score/players';
@@ -38,7 +40,7 @@ interface Kept {
   notes: Recorded[];
 }
 /** (Every instrument that a part can be given has recordings: this line does not compile otherwise.) */
-const LIST: Readonly<Record<Instrument, Kept>> = kept;
+const LIST: Readonly<Record<Instrument, Kept>> = { ...kept, ...sung };
 
 /** The keys between which an instrument was recorded: what it can really play. */
 export function rangeOf(name: Instrument): [low: number, high: number] {
@@ -74,7 +76,7 @@ const coming = new Map<Instrument, Promise<void>>();
 const failedAt = new Map<Instrument, number>();
 /** For so long a note that finds no recordings leaves it at that, in ms. Whoever starts a piece asks at once. */
 const ASKS_AGAIN_AFTER_MS = 20_000;
-/** So many are kept at most, 7 MB each, beside the ones of the piece that plays. */
+/** So many are kept at most, 7 MB each (and the choir 26), beside the ones of the piece that plays. */
 const MOST_KEPT = 6;
 /** The ones that the piece on the stand needs. */
 let wanted = new Set<Instrument>();
@@ -111,12 +113,13 @@ async function load(name: Instrument): Promise<void> {
     // This kind of context may work before anybody has touched the page.
     const track = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(file);
     const { sampleRate } = track;
-    const samples = track.getChannelData(0);
-    const late = latenessOf(samples, sampleRate);
+    const late = latenessOf(track.getChannelData(0), sampleRate);
     for (const { at, long, turn } of LIST[name].notes) {
       if (!turn) continue;
       const [from, to, end] = [...turn, long].map((s) => Math.round((at + late + s!) * sampleRate));
-      makeSteady(samples, sampleRate, from!, to!, end! - to!);
+      // (A choir stands to the left and to the right.)
+      for (let side = 0; side < track.numberOfChannels; side += 1)
+        makeSteady(track.getChannelData(side), sampleRate, from!, to!, end! - to!);
     }
     packs.set(name, { track, late, usedAt: performance.now() });
     tidy();
@@ -280,11 +283,13 @@ const keyAt = (hz: number) => 69 + 12 * Math.log2(hz / 440);
 
 /**
  * How fast a note dies once it is let go, in seconds: after so long a third of
- * it is left. A bow or a breath that stops leaves a short ring. A finger
- * damps a string more slowly. And what nobody damps rings on (null).
+ * it is left. A bow or a breath that stops leaves a short ring, and many
+ * singers do not stop quite at once. A finger damps a string more slowly. And
+ * what nobody damps rings on (null).
  */
 const FALLS: Partial<Record<Instrument, number | null>> = {
   organ: 0.09,
+  choir: 0.1,
   harpsichord: 0.07,
   guitar: 0.18,
   pluckedbass: 0.12,

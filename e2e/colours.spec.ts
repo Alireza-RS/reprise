@@ -366,6 +366,7 @@ test('the gear leads to the settings from every page, and a link there works a s
       'listen',
       'taste',
       'recommend',
+      'avaz',
       'ear',
       'beat/dark-trap',
       'song/flow-example',

@@ -8,9 +8,10 @@ import {
   planSession,
   type SessionPlan,
 } from '../engine/session/planner';
+import { SOLO_SKILL } from '../engine/skills/catalog';
 import { isHeard, isStrummed, isSung, type SkillDef } from '../engine/skills/types';
 import { shapeFrom, type Prefs } from './prefs';
-import { canRun, catalog, learner, now, prefs, savePrefs } from './state';
+import { canRun, catalog, learner, now, prefs, savePrefs, solos } from './state';
 
 /** How long something stays out of sessions once somebody has said that it cannot be done where they are, in ms. */
 const OUT_FOR = 2 * 60 * 60 * 1000;
@@ -49,6 +50,7 @@ export const leftOut = (): { what: Elsewhere; until: number }[] =>
 /** Whether sessions on this device may use a drill: it exists, its inputs are there, and its kind of practice is not switched off. */
 export function sessionCan(def: SkillDef, by: Prefs = prefs.value): boolean {
   if (isSung(def) && by.areasOff.includes('voice')) return false;
+  if (def.id === SOLO_SKILL && solos.value.length === 0) return false;
   const place = elsewhere(def);
   if (place && isOut(place, by)) return false;
   return hasDrill(def.drill) && canRun(def) && !by.areasOff.includes(def.area);

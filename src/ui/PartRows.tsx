@@ -3,8 +3,9 @@
 // keeps its row, dimmed, and lights up no more, so that it is seen what is left
 // out. The strips show some bars at a time and are turned like pages.
 
-import { useComputed, useSignalEffect } from '@preact/signals';
+import { useComputed } from '@preact/signals';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useInStep } from '../app/hooks';
 import { isOn, lightOf, now, position, setSilent, silent, toggle, useLights } from '../app/player';
 import {
   barAt,
@@ -94,10 +95,10 @@ function Strip({ part, stretch, isLive }: { part: PiecePart; stretch: Stretch; i
 function Now({ stretch }: { stretch: Stretch }) {
   const line = useRef<HTMLElement>(null);
   const { from, to } = stretch;
-  useSignalEffect(() => {
+  useInStep(() => {
     const share = (position.value - from) / (to - from);
     if (line.current) line.current.style.transform = `translateX(${(share * 100).toFixed(2)}%)`;
-  });
+  }, [from, to]);
   return (
     <div class="rows-now" aria-hidden="true">
       <i ref={line} />

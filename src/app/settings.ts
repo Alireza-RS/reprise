@@ -514,7 +514,7 @@ export const GROUPS: readonly Group[] = [
       {
         key: 'ownSounds',
         name: 'Each part on its own instrument',
-        text: 'A piece for several instruments is played by recordings of them: a violin, a flute, a plucked bass. An instrument is fetched when a piece first needs it. What is sung is bowed, because there is no recording of a choir in the app. Switched off, the piano plays every part.',
+        text: 'A piece for several instruments is played by recordings of them: a violin, a flute, a plucked bass. What is sung, a choir sings on an “ah”. An instrument is fetched when a piece first needs it. Switched off, the piano plays every part.',
         control: { kind: 'switch' },
       },
       {

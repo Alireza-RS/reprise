@@ -3571,3 +3571,33 @@ such records are left out of the comparison.
 Not proven here: Wikidata itself, which this machine cannot reach. Until the page has been used once
 with the real one, nobody knows how many songs it finds or how long it takes. The search addresses
 of the streaming services were not tried either.
+
+## Persian singing, and a choir (27 December 2026)
+
+Version 1.20.0. A recording of somebody who sings alone, cut at the breaths, heard slowly, and sung
+back phrase by phrase; and a choir for the sung parts of songs.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,892 passed in 110 files |
+| Browser tests: three new ones, those that sing, play or look through every page, on the smallest phone with letters as GitHub's machine draws them | 76 passed |
+| Inside Obsidian 1.15.1: a recording lies in the vault with where it was moved to, and all is there after Obsidian has lost its own storage; a flute and a singer fetch the choir | passed |
+| 384 made-up flips of 25 to 80 thousandths of a second | 377 found, the other ear finds 186 |
+| Half a minute of a real singer, whose line had been corrected by hand | 96.2 % of the moments right, none an octave off |
+| 40 made-up answers: right, an octave lower, somewhere else, out of tune, the piano's note instead, something left out | all told apart |
+| The voice of two people, slowed and moved | its colour changes by 1.5 and 1.6 dB, with Rubber Band by 1.5 and 2.0 |
+| Ten minutes as WAV, ten as FLAC, twenty as MP3 | ready after 8, 13 and 19 seconds; phrase 100 begins a tenth of a second after the press |
+| The choir: every key from 36 to 85 | within one hundredth of a half step, and 2 dB of its neighbours |
+| The questions of "What to hear next", put to the real Wikidata once, from GitHub's machine | 20 of 20 songs known with their writers, each answer in under a second, and a web page may read it |
+
+Found on the way, and mended: a phrase that was moved lost up to half of its flips; the app took
+the echo of its own playing for a breath of the singer; and in a card, on the smallest phone with
+the largest letters, the button for the microphone was narrower than its words. In the player the
+line over the notes ran ahead of what lights up, by as much as the device's sound comes late: both
+go by what is heard now, tried with a sound that comes 0.3 seconds late. Among the songs of a writer
+Wikidata also gives the films they wrote music for, a version with new words brought in a stranger,
+and a song by ten people counted for the one whose tune they had borrowed.
+
+Not proven here: anybody who really sings avaz. Nobody has listened to the choir inside the app yet.
+MusicBrainz was too busy to answer in that trial, and so ListenBrainz could not be asked.

@@ -454,8 +454,12 @@ function AboutScreen() {
         <p>
           The other instruments, from the violin to the tuba, were recorded for the Chamber
           Orchestra 2 and the Community Sample Library of Versilian Studios, and the guitar for the
-          FreePats project. Their makers gave them away free of any condition. Nobody has done that
-          for a choir, so what is sung is played by bowed strings.
+          FreePats project. Their makers gave them away free of any condition.
+        </p>
+        <p>
+          The choir comes from Fluid, a collection of sounds by Frank Wen and helpers, who shared it
+          under the MIT licence. Its fifteen notes were brought into tune here, and made to last for
+          as long as a key is down.
         </p>
         <p>
           The drums of a song are a jazz kit that the drummer Austin McMahon played for Virtuosity

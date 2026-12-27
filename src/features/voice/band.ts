@@ -43,7 +43,7 @@ export function notesOf(
   });
 }
 
-/** The same notes as something to be heard: by whatever stands in for a singer who sings so high. */
+/** The same notes as something to be heard: sung by the choir, where the app may play its other sounds. */
 export function heardAs(notes: readonly Bar[], moved = (ms: number) => ms): SequenceEvent[] {
   const as = prefs.value.ownSounds
     ? playerOf({ name: 'Voice' }, spanOf(notes.map(({ midi }) => midi)))

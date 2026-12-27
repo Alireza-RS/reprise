@@ -40,9 +40,9 @@ at which strength. They are made by `scripts/drums.py` from
 - the hand clap of [Body Percussion](https://github.com/sfzinstruments/body_percussion),
   CC0, as [kringel-samples](https://github.com/Gradigang-Solutions/kringel-samples) keeps it
 
-Not here, because no recording free of conditions was found for them: a
-choir and a mandolin. Sung parts are played by a violin, a viola or a cello,
-whichever has their range, and a mandolin or a lute by the guitar.
+Not here, because no recording free of conditions was found of one: a
+mandolin. The guitar plays for it, and for a lute. The choir has a folder of
+its own, `borrowed/choir`, for its licence asks to be named.
 
 Plucked violins are in the collections of Versilian Studios and are not
 packed: the harp or the plucked bass plays a part for plucked strings.

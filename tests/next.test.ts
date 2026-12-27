@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isOneSong,
   numbersIn,
+  isTheirs,
   originOf,
   songsBy,
   songsCalled,
@@ -181,6 +182,18 @@ describe('what the catalogue answers', () => {
     expect(originOf({ ...about, writers: ['Moss'] }, songsIn(answer)!)).toMatchObject({
       ...{ writers: ['Moss'], writerIds: [], isFound: false },
     });
+  });
+
+  it('brings no strangers in', () => {
+    // Somebody put new words to the tune, and somebody else a line of it into a song of their own.
+    const by = (fame: number, ...writers: string[]) =>
+      entry({ title: 'Blue Lamp', fame, writers, writerIds: writers.map((name) => name) });
+    const about = { key: '1A1', title: 'Blue Lamp', artist: '', writers: ['Vale'] };
+    const all = [by(20, 'Ada Vale', 'Ben Quay'), by(6, 'Ada Vale'), by(2, 'Ada Vale', 'Cy Moss')];
+    expect(originOf(about, all).writers).toEqual(['Ada Vale', 'Ben Quay']);
+    const them = new Set(['Ada Vale']);
+    expect(isTheirs(all[0]!, them)).toBe(true);
+    expect(isTheirs(by(30, 'Ada Vale', 'B', 'C', 'D', 'E'), them)).toBe(false);
   });
 
   it('is asked for in the ways a title may be spelled', () => {

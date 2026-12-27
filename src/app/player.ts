@@ -26,7 +26,7 @@ export interface Now {
 export const now = signal<Now | null>(null);
 /** The parts of it that are silent. */
 export const silent = signal<ReadonlySet<string>>(new Set());
-/** How far it has come, in seconds. */
+/** How far it has come, in seconds: which moment of it is heard. */
 export const position = signal(0);
 /** Which of its bars that is, by its place among them. */
 export const barNow = computed(() => {
@@ -49,7 +49,8 @@ let lights: {
 }[] = [];
 /** The syllable that is due. It lights up whoever is silent: somebody may want to sing it. */
 export const syllable = signal<readonly SungSpot[]>([]);
-let syllableAt: (seconds: number) => readonly SungSpot[] = () => [];
+const UNSUNG: readonly SungSpot[] = [];
+let syllableAt: (seconds: number) => readonly SungSpot[] = () => UNSUNG;
 
 const NOTHING = signal<readonly Spot[]>([]);
 /** The light of one part of the piece that plays. */
@@ -69,26 +70,39 @@ export const isOn = (name: string): boolean => now.value?.piece.name === name;
 
 /** How many things on the page light up. Without any only the clock is looked at, and that seldom. */
 let watchers = 0;
-/** How often each of the two is looked at, in ms. */
-const LIGHT_EVERY = 30;
+/** How often each of the two is looked at, in ms: the light with every picture that a screen draws, or nearly. */
+const LIGHT_EVERY = 15;
 const CLOCK_EVERY = 250;
 let isLooking = false;
+/** Where the sound was taken up last, how far it was made when that was last looked at, and whether it has gone round since. */
+let since = { from: 0, last: 0, isRoundAgain: false };
+
+/**
+ * Which moment of the piece is heard just now. What is handed to the loudspeaker is heard a little
+ * later, and everything that is seen waits for it. Before the first of it is heard there is none.
+ */
+function heard(piece: Piece, made: number): number | null {
+  if (made < since.last && piece.isRound) since.isRoundAgain = true;
+  since.last = made;
+  const at = made - heardAfter();
+  // (While the first of it is made anew, the last of the round before is still heard.)
+  if (since.isRoundAgain) return at < 0 ? Math.max(0, at + piece.seconds) : at;
+  return at < since.from ? null : at;
+}
 
 function look(): void {
   const { piece, isPaused } = now.peek() ?? {};
   if (!piece || isPaused || !running) return;
-  const at = running.at();
-  // What is handed to the loudspeaker now is heard a moment later, and the light waits for it.
-  const seen = Math.max(0, at - heardAfter());
+  const at = heard(piece, running.at());
   batch(() => {
-    position.value = at;
+    position.value = at ?? since.from;
     if (watchers === 0) return;
     const quiet = silent.peek();
     for (const { id, light, at: spots } of lights) {
-      const lit = spots(seen);
+      const lit = at === null ? NOTHING.peek() : spots(at);
       light.value = quiet.has(id) ? NOTHING.peek() : lit;
     }
-    syllable.value = syllableAt(seen);
+    syllable.value = at === null ? UNSUNG : syllableAt(at);
   });
 }
 
@@ -131,6 +145,7 @@ function begin(piece: Piece, from: number): void {
     alight(from > 0 && !piece.isRecorded ? spots.filter(({ at }) => at >= from) : spots);
   for (const [i, { spots }] of piece.parts.entries()) lights[i]!.at = left(spots);
   syllableAt = left(piece.words ?? []);
+  since = { from, last: from, isRoundAgain: false };
   running = piece.begin(from, {
     silent: silent.peek(),
     onEnd: () => {
@@ -190,6 +205,7 @@ export function pause(): void {
   const before = now.peek();
   if (!before || before.isPaused) return;
   batch(() => {
+    // (Where it was made to, and not where it was heard: what is on its way to the loudspeaker is still heard.)
     position.value = running?.at() ?? position.peek();
     halt();
     now.value = { ...before, isPaused: true };

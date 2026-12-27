@@ -440,8 +440,11 @@ export const homeOf = ({ tones }: Sounded): number =>
   rankKeys(noteWeights(tones.map(({ midi, dur }) => ({ midi, length: dur }))))[0]!.pc;
 
 /** What is known of each instrument's file: how long it is, and where each recorded note lies in it. */
-const INSTRUMENTS = JSON.parse(
-  readFileSync(new URL('../borrowed/instruments/notes.json', import.meta.url), 'utf8'),
+const INSTRUMENTS = Object.assign(
+  {},
+  ...['instruments', 'choir'].map((folder) =>
+    JSON.parse(readFileSync(new URL(`../borrowed/${folder}/notes.json`, import.meta.url), 'utf8')),
+  ),
 ) as Record<string, { seconds: number; notes: { midi: number; at: number }[] }>;
 
 /**

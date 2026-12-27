@@ -1,7 +1,7 @@
-// The instruments beside the piano (see borrowed/instruments): one file of
-// recordings each. None of them is part of the app's code, nor of what a
-// browser keeps for times without a connection: each is fetched when a piece
-// first needs it.
+// The instruments beside the piano (see borrowed/instruments and, for the
+// choir, borrowed/choir): one file of recordings each. None of them is part of
+// the app's code, nor of what a browser keeps for times without a connection:
+// each is fetched when a piece first needs it.
 //
 // The code holds the list of where each note lies in each file, so it has to
 // know the very files it was built with. The build tells it every file's
@@ -14,6 +14,9 @@ import { source } from './facts.ts';
 import { addressesOf, builtFrom, fingerprintOf, type PianoFacts } from './piano.ts';
 
 export const INSTRUMENTS_FOLDER = 'borrowed/instruments';
+/** The choir has a folder of its own, because it is shared under a licence of its own. */
+const CHOIR = 'choir';
+const CHOIR_FOLDER = 'borrowed/choir';
 /**
  * The app's own beats (see borrowed/beats) are files of the same kind and are fetched and kept
  * the same way. Among the instruments each goes by its name with this before it.
@@ -30,6 +33,7 @@ const filesIn = (folder: string): string[] =>
 /** The names of the instruments that have a file, and of the beats. */
 export const instrumentNames = (): string[] => [
   ...filesIn(INSTRUMENTS_FOLDER),
+  ...filesIn(CHOIR_FOLDER),
   ...filesIn(BEATS_FOLDER).map((one) => BEAT + one),
 ];
 
@@ -37,7 +41,7 @@ export const instrumentNames = (): string[] => [
 const placeOf = (name: string) =>
   name.startsWith(BEAT)
     ? `${BEATS_FOLDER}/${name.slice(BEAT.length)}.mp3`
-    : `${INSTRUMENTS_FOLDER}/${name}.mp3`;
+    : `${name === CHOIR ? CHOIR_FOLDER : INSTRUMENTS_FOLDER}/${name}.mp3`;
 
 const fileOf = (name: string) => join(...placeOf(name).split('/'));
 

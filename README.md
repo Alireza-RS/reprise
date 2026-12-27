@@ -487,7 +487,8 @@ instrument. There are twenty-four: violin, viola, cello and double bass, the dou
 plucked, flute, recorder, oboe, clarinet, bassoon and saxophone, trumpet, horn, trombone
 and tuba, organ and harpsichord, guitar and harp, marimba, xylophone, vibraphone,
 glockenspiel and kettledrums. Their makers gave the recordings away free of any condition
-(`borrowed/instruments/`).
+(`borrowed/instruments/`). And there is a choir, on an "ah", from the sound collection Fluid
+by Frank Wen and helpers, under the MIT licence (`borrowed/choir/`).
 
 **How one sounds.** Of each instrument a few notes in every octave were recorded. A key
 in between is the nearest recorded note, run a little faster or slower: twice as fast is
@@ -507,12 +508,12 @@ begin that much before the beat without knowing it, and so does the app.
 the list that all MIDI instruments share, or with a name such as "Violino II", "Bratsche"
 or "Cor en fa". The number is believed first, and names are read in English, German,
 French, Italian and Spanish (`src/engine/score/players.ts`). Where a file only says
-"strings", "brass" or "choir", the size is taken from where the part lies: a line around
+"strings" or "brass", the size is taken from where the part lies: a line around
 middle C is the viola's. An instrument that has not the notes of its part leaves it to the
 size that has. Whoever types a score in often gives every string the sound of the violin,
-and a violin has nothing below the G under middle C. What is sung is played by a violin, a
-viola or a cello, because nobody has given away recordings of a choir without conditions,
-and the page says so where it happens. One sung line by itself stays with the piano: it is
+and a violin has nothing below the G under middle C. What is sung, the choir sings. A part
+that is only called "bass" is a singer's where others sing beside it, and an instrument's
+beside a mandolin. One sung line by itself stays with the piano: it is
 a tune to learn, and there is nothing beside it that it would have to stand out from. A
 song keeps what its file said in a line of its text (`% reprise-parts`). Songs that were
 added before version 1.7.0 have no such line and stay with the piano until they are added
@@ -526,8 +527,8 @@ did not agree (`src/engine/files/cast.ts`). Music for the guitar is printed an o
 than it sounds, and in 146 of those pieces it was typed as it is printed. They are set down
 to where a guitar sounds.
 
-**Where the recordings are.** Each instrument is one file of 0.07 to 0.8 MB, 10 MB
-together, and none of them travels with the app. The web page fetches one from beside
+**Where the recordings are.** Each instrument is one file of 0.07 to 0.8 MB, the choir one of
+1.4 MB, 12 MB together, and none of them travels with the app. The web page fetches one from beside
 itself when a piece first needs it, and the browser keeps it from then on. The plugin
 fetches it from where this code is kept, says so once, and keeps it beside itself as
 `instrument-<name>.mp3`. A piece waits for its instruments, and the page counts how many
@@ -539,8 +540,8 @@ its own instrument" in the settings, under "Sound", gives every part back to the
 **Playing one yourself.** The page "Instruments" puts any of them under your own keys: a
 keyboard at the cable, the keys on the screen, or the letters of a computer. A note lasts
 for as long as its key is down, as on the instrument, and a pedal that holds notes works. On
-what is bowed or blown a held key can also grow, or grow and fade, by itself, within 1 to 30
-seconds. And a finger that slides up on a key of the screen makes its note louder. Keys that an instrument has no note for are faint (`src/features/instruments/`).
+what is bowed, blown or sung a held key can also grow, or grow and fade, by itself, within 1 to
+30 seconds. And a finger that slides up on a key of the screen makes its note louder. Keys that an instrument has no note for are faint (`src/features/instruments/`).
 
 **Measured.** Two notes of each instrument were played through the page and recorded
 where the sound leaves it. Nearly all were within seven hundredths of a semitone of their
@@ -554,11 +555,19 @@ seconds after the press on the machine that tests the app, with its eight instru
 (3.6 MB) fetched from that same machine. In its first 90 seconds 2,137 notes were handed
 to the sound card, each at least a twentieth of a second before it was due.
 
-**Not there, and not proven.** A choir and a mandolin: no recordings free of conditions
-were found. Plucked violins are in the same collections and are not packed yet, so the harp
-plays them. Nobody has listened to all of it
-with ears yet: whether a held note of ten seconds sounds alive, and whether strings are
-the right stand-in for singers. Firefox and Safari have not decoded these files here.
+**The choir.** Its fifteen notes are two or three seconds long, too short to be held, and up to
+two fifths of a half step too low. Each is carried on out of its own steady part, piece after
+piece, each from another place and faded into the last one where the waves lie best on each
+other. Its neighbour sings along beside it, brought to the same height, left and right changed
+over. In the file every key from the lowest C of a bass to a soprano's high C is within a
+hundredth of a half step, and where a held note comes round nothing changes more than it does
+everywhere else in a choir (`scripts/choir.py`).
+
+**Not there, and not proven.** A mandolin: no recording free of conditions was found, and the
+guitar plays for it. Plucked violins are in the same collections and are not packed yet, so the
+harp plays them. Nobody has listened to all of it with ears yet, for example whether a held note
+of ten seconds sounds alive. The choir sings "ah" and no words. Firefox and Safari have not
+decoded these files here.
 
 ### The drums of a song
 
@@ -808,6 +817,56 @@ others (1995) on where people breathe when they talk
 The code is in `src/engine/voice/` (hearing a voice, judging a passage, choosing a key,
 finding lines and syllables) and `src/features/voice/` (the pages). `tests/helpers/voice.ts`
 makes the voices for the tests.
+
+### A solo voice, phrase by phrase
+
+Avaz, the singing of Persian classical music, has no beat and is hardly ever written down. It is
+learned by ear: a master sings a phrase, and the learner sings it back. "Persian singing", on the
+page "Voice", does that with a recording that you own. It works for anybody who sings alone.
+
+- **A recording.** A file is opened and kept with your record. MP3 and WAV can last 40 minutes,
+  other kinds 12. A record on the turntable, or what plays on Tidal, can be heard through the
+  microphone instead. Then the app keeps the line of the voice and not the sound, and a plain
+  tone sings it to you.
+- **Its phrases.** The app cuts where the singer breathes. A phrase can be cut in two, or joined
+  to the next one.
+- **The singer's own ladder.** A piano has twelve heights in an octave, once and for all. A voice
+  has those that it keeps coming back to, and in this music some of them lie between two keys. So
+  the app assumes no scale. It counts for how long the singer stays at which height, and shows
+  the rungs that come out, each beside the nearest key. It proposes a home note to count from,
+  and you can choose another one.
+- **Hear it, sing it.** At full speed or slower, always at the same height, or moved to where it
+  suits your voice. A drone can hold the home note. Then your line is drawn over the singer's.
+- **What counts** is every note that the singer holds: did you come to it, as near as you want
+  to be? Where a rung lies between two keys, the key beside it is not near enough. Your own time is no
+  mistake, for there is no beat, and an octave higher or lower is none either.
+- **Tahrir**, the quick flips of the voice into its high register, are drawn, counted and, in the
+  slowed sound, clear enough to follow. How many you sang stands beside how many there were. They
+  are not marked as right or wrong.
+
+One phrase at a time also comes up in your sessions. Two lessons go with it, "The notes between
+the keys" and "What a tahrir is", and they name the studies they rest on.
+
+**A finer ear.** A flip lasts between 25 and 80 thousandths of a second, and the ear that follows
+you while you sing looks at 43 thousandths at a time. So a recording is read a second way, from
+two vibrations at a time, two hundred times a second, and then the one line is taken that fits all
+of these readings together. Of 384 made-up flips it found 377, and the other ear 186. On half a
+minute of a real singer, whose line had been corrected by hand, 96 % of the moments were right and
+none was an octave off.
+
+**Slower, and the same voice.** Every vibration of the throat is cut out and put down twice, or
+closer together for a higher voice. Nothing is drawn out, so a voice that is moved does not turn
+into a mouse or a giant. All of 570 made-up flips came through this, slowed, moved or both.
+
+**Whole recordings.** With ten minutes of singing the page was ready after 8 seconds, and with
+twenty after 19. The hundredth phrase began a tenth of a second after the press.
+
+**Not proven.** All of this was tried on made-up singers, on two short recordings of other
+singers, and on nobody who sings avaz. It follows one voice: where an instrument answers the
+singer, the line jumps from one to the other. And it cannot hear whether a throat is tight, what
+a poem means, or whether a phrase is beautiful.
+
+The code is in `src/engine/solo/` and `src/features/solo/`.
 
 ## Guitar
 
@@ -1093,6 +1152,11 @@ The page is reached from the listening lab. It never comes up by itself.
 
 A song opens as a search at the streaming service you use; the app plays nothing from there. The
 code is in `src/engine/next/` and `src/features/next/`.
+
+**Tried once with the real Wikidata**, in December 2026: it knew all of twenty well-known songs and
+who wrote them, and of their 33 writers 275 songs, 119 of them with a page in eight Wikipedias or
+more. Each question was answered in under a second, and a web page may read the answers. Films by
+the same composers had taken the places of other songs, so they are left out of the question now.
 
 ## Ear games
 

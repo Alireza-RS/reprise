@@ -56,7 +56,15 @@ const LINE_BY_LINE: readonly { way: Way; text: string }[] = [
   { way: 'late', text: 'Leave the beat on purpose, and be back in time.' },
 ];
 
-const LESSONS_OF_SINGING = ['voice', 'steady', 'sung-start', 'one-breath', 'late'] as const;
+const LESSONS_OF_SINGING = [
+  'voice',
+  'steady',
+  'sung-start',
+  'one-breath',
+  'late',
+  'between-keys',
+  'tahrir',
+] as const;
 
 /** Songs shown before the others are asked for. */
 const SOME = 4;
@@ -284,6 +292,18 @@ export function VoiceScreen() {
         </div>
       </section>
 
+      <section class="card" data-testid="solo-door">
+        <h2>Persian singing, and any solo voice</h2>
+        <p>
+          Open a recording of somebody who sings alone. The app cuts it at the breaths, slows a
+          phrase down without making it lower, and lays your voice over the singer’s, on the notes
+          of that singer and not on those of a piano.
+        </p>
+        <a class="button" href={href('avaz')} data-testid="to-avaz">
+          A solo, phrase by phrase
+        </a>
+      </section>
+
       <section class="card" data-testid="only-looking">
         <h2>Just look</h2>
         {isLooking ? (
@@ -317,10 +337,10 @@ export function VoiceScreen() {
       <section class="card">
         <h2>How it works</h2>
         <p>
-          A voice is steered by ear, and that can be trained. Five lessons explain it from the
+          A voice is steered by ear, and that can be trained. Seven lessons explain it from the
           beginning: what vibrates in your throat, what moves the pitch when you did not mean to,
-          which part of a word belongs on the beat, where a line breathes, and why some singers are
-          late on purpose.
+          which part of a word belongs on the beat, where a line breathes, why some singers are late
+          on purpose, which notes lie between the keys of a piano, and what a tahrir is.
         </p>
         <div class="row left">
           {LESSONS_OF_SINGING.map((id) => (

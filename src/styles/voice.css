@@ -209,6 +209,12 @@
   margin-top: 0.9rem;
 }
 
+/* The door to the microphone. Its button goes by the room it has, which in a card is less than the page's. */
+.mic-gate {
+  width: 100%;
+  container-type: inline-size;
+}
+
 /* ---- One line of a song ---- */
 .line-card {
   display: grid;
@@ -305,4 +311,203 @@
   font-style: normal;
   font-weight: 700;
   line-height: 1;
+}
+
+/* ---- A solo voice, phrase by phrase ---- */
+.solo-try > .fold {
+  width: 100%;
+}
+/* The names of the lines stand still, and the picture runs past beside them. */
+.solo-graph {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+.solo-graph .solo-names {
+  border-right: 1px solid var(--line);
+}
+.solo-names text {
+  text-anchor: end;
+  font-size: 0.72rem;
+}
+.sg-rung,
+.sg-home {
+  stroke: var(--line);
+}
+.sg-home {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 7 4;
+}
+/* A held note is a soft bed, and the line of the singer lies in it. */
+.sg-note rect {
+  fill: color-mix(in srgb, var(--accent) 22%, var(--card));
+}
+.sg-note.right rect {
+  fill: color-mix(in srgb, var(--good) 30%, var(--card));
+}
+.sg-note.low rect,
+.sg-note.high rect {
+  fill: color-mix(in srgb, var(--bad) 26%, var(--card));
+}
+.sg-note.missing rect {
+  fill: none;
+  stroke: var(--bad);
+  stroke-dasharray: 4 3;
+}
+.sg-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Which line is whose. */
+.solo-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1rem;
+  justify-content: center;
+  margin: 0;
+}
+.is-singer::before,
+.is-you::before {
+  content: '';
+  display: inline-block;
+  width: 1.3em;
+  height: 0;
+  margin-right: 0.4em;
+  vertical-align: 0.28em;
+  border-top: 3px solid var(--accent);
+}
+.is-you::before {
+  border-color: var(--ink);
+}
+.solo-phrases {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* What is said of a phrase goes under its line where there is no room beside it. */
+.solo-phrases a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.35rem 0.3rem;
+  color: inherit;
+  text-decoration: none;
+  border-top: 1px solid var(--line);
+}
+.solo-phrases li:first-child a {
+  border-top: 0;
+}
+.solo-phrases a:hover,
+.solo-phrases a:focus-visible {
+  background: var(--soft);
+}
+.solo-number {
+  flex: none;
+  min-width: 2.2rem;
+  font-family: var(--font-label);
+  white-space: nowrap;
+}
+.solo-small {
+  display: block;
+  flex: 1 1 60%;
+  width: 0;
+  min-width: 5rem;
+  height: 2.6rem;
+  overflow: visible;
+}
+.solo-small path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The keys of a piano to the left, the rungs of the singer to the right, both by their height. */
+.ladder-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.6rem;
+  align-items: flex-start;
+  margin: 1.6rem 0 0.8rem;
+}
+.ladder {
+  position: relative;
+  flex: 1 1 15rem;
+  max-width: 24rem;
+  border-left: 3px solid var(--line);
+  border-right: 3px solid var(--line);
+}
+.ladder-head {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  white-space: nowrap;
+}
+.ladder-head.is-singer {
+  left: 4.4rem;
+}
+.ladder-head.is-singer::before {
+  content: none;
+}
+.ladder button {
+  position: absolute;
+  min-height: 0;
+  height: 1.3rem;
+  margin: 0;
+  padding: 0 0.3rem;
+  font-family: var(--font-label);
+  font-size: 0.78rem;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 0.65rem;
+  box-shadow: none;
+}
+.ladder .ladder-key {
+  left: 0;
+  width: 3.6rem;
+  color: var(--key-black);
+  background: var(--key-white);
+  border: 1px solid var(--key-edge);
+  border-radius: 0 0.3rem 0.3rem 0;
+}
+.ladder .ladder-key:hover {
+  color: var(--key-black);
+  background: color-mix(in srgb, var(--gilt) 40%, var(--key-white));
+}
+.ladder .ladder-rung {
+  left: 4.4rem;
+  width: calc((100% - 4.4rem) * (0.32 + 0.68 * var(--share, 0) / 100));
+  min-width: 3.1rem;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  border: 1px solid var(--line);
+}
+.ladder .ladder-rung:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.ladder .ladder-rung.between {
+  background: color-mix(in srgb, var(--gilt) 62%, var(--card));
+  border-color: var(--gilt);
+}
+.ladder .ladder-rung.home {
+  border: 2px solid var(--accent);
+}
+.ladder .ladder-rung[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+}
+.ladder-says {
+  flex: 1 1 15rem;
+}
+.ladder-box > p {
+  flex: 1 1 15rem;
+  margin: 0;
 }

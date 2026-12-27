@@ -10,16 +10,20 @@ import { withDrums } from '../src/engine/drums/kit';
 import { expect, test } from './obsidian';
 
 const BESIDE = '.obsidian/plugins/reprise';
-const fileOf = (name: string) => readFileSync(`borrowed/instruments/${name}.mp3`);
-const LIST = JSON.parse(readFileSync('borrowed/instruments/notes.json', 'utf8')) as Record<
-  string,
-  { seconds: number }
->;
+/** (The choir has a folder of its own.) */
+const folderOf = (name: string) => (name === 'choir' ? 'choir' : 'instruments');
+const fileOf = (name: string) => readFileSync(`borrowed/${folderOf(name)}/${name}.mp3`);
+const listIn = (folder: string) =>
+  JSON.parse(readFileSync(`borrowed/${folder}/notes.json`, 'utf8')) as Record<
+    string,
+    { seconds: number }
+  >;
+const LIST = { ...listIn('instruments'), ...listIn('choir') };
 /** Where the app's code is kept: at the state the plugin was built from, or at the newest. */
 const KEPT_AT =
-  /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([0-9a-f]{40}|main)\/borrowed\/instruments\/(flute|cello)\.mp3$/;
+  /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([0-9a-f]{40}|main)\/borrowed\/(instruments\/flute|choir\/choir)\.mp3$/;
 
-// Made up: a flute over a cello and a piano.
+// Made up: a flute over somebody who sings, and a piano.
 const TRIO = [
   'X:1',
   'T:Made up for three',
@@ -29,7 +33,7 @@ const TRIO = [
   '%%score 1 2 3',
   'K:C',
   'V:1 name="Flöte"',
-  'V:2 name="Violoncello" clef=bass',
+  'V:2 name="Gesang" clef=bass',
   'V:3 name="Klavier" clef=bass',
   '[V:1] c d e g | a g e c | d e d c | c4 |]',
   '[V:2] C,2 G,2 | F,2 C,2 | G,2 G,,2 | C,4 |]',
@@ -37,12 +41,12 @@ const TRIO = [
   '',
 ].join('\n');
 
-test('a piece for a flute and a cello fetches the recordings of the two when it is first played, says so once, and plays from them, as a key of the screen does then', async ({
+test('a piece for a flute and a singer fetches the recordings of the flute and the choir when it is first played, says so once, and plays from them, as a key of the screen does then', async ({
   obsidian,
 }) => {
   const { page, web } = obsidian;
   web.answer = (url) => {
-    const name = /instruments\/([a-z]+)\.mp3$/.exec(url)?.[1];
+    const name = /(?:instruments|choir)\/([a-z]+)\.mp3$/.exec(url)?.[1];
     return name ? new Uint8Array(fileOf(name)) : 404;
   };
   await installEar(page, 'now');
@@ -54,7 +58,7 @@ test('a piece for a flute and a cello fetches the recordings of the two when it 
   const button = page.getByTestId('offer-hear');
   await expect(button).toBeVisible();
   // (Opening "Add a song" looks for a newer list of free pieces, which is another matter.)
-  const asked = () => web.asked.filter((url) => url.includes('/instruments/'));
+  const asked = () => web.asked.filter((url) => url.endsWith('.mp3'));
   // Looking at a piece fetches nothing.
   await page.waitForTimeout(1500);
   expect(asked()).toEqual([]);
@@ -66,14 +70,14 @@ test('a piece for a flute and a cello fetches the recordings of the two when it 
       .poll(
         async () => {
           const { strokes } = await sounded(page);
-          for (const name of ['flute', 'cello'])
+          for (const name of ['flute', 'choir'])
             if (strokes.some((one) => Math.abs(one.samples / 48000 - LIST[name]!.seconds) < 0.5))
               heard.add(name);
           return [...heard].sort();
         },
         { timeout: 15_000 },
       )
-      .toEqual(['cello', 'flute']);
+      .toEqual(['choir', 'flute']);
   };
   await sounded(page);
   await button.click();
@@ -82,13 +86,13 @@ test('a piece for a flute and a cello fetches the recordings of the two when it 
   await button.click();
   expect(asked()).toHaveLength(2);
   for (const url of asked()) expect(url).toMatch(KEPT_AT);
-  for (const name of ['flute', 'cello'])
+  for (const name of ['flute', 'choir'])
     expect(
       readFileSync(join(obsidian.vault, BESIDE, `instrument-${name}.mp3`)).equals(fileOf(name)),
     ).toBe(true);
   // What was fetched and where it was put is said in one notice for both.
   await expect(page.locator('.notice')).toHaveText([
-    /^Reprise has fetched the recordings of the (flute and the cello|cello and the flute) and keeps them beside the plugin\.$/,
+    /^Reprise has fetched the recordings of the (flute and the choir|choir and the flute) and keeps them beside the plugin\.$/,
   ]);
 
   // From then on they are read from there.
