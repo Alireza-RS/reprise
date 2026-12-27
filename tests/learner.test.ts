@@ -99,7 +99,7 @@ describe('the usual time for an answer', () => {
       { ms: 9000, correct: false },
       { ms: 0 },
       {},
-      { ms: 3000, drill: 'name-note' },
+      { ms: 3000, drill: 'name-note', unaided: true },
       { ms: 8000, drill: undefined },
     ];
     for (const other of besides) {

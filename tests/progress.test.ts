@@ -179,7 +179,8 @@ describe('how a song is doing', () => {
     expect(alone.fresh).toBe(0);
     const held = songProgress(learnerOf([...small, ...large]), catalog, song, late)!;
     expect(held.fresh).toBe(1);
-    expect(held.notes).toBe(2);
+    // Bars 3 to 4 have never been asked for by themselves: they are part of bars 1 to 4.
+    expect(held.notes).toBe(3);
   });
 });
 

@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals';
 import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { goAlong } from '../app/host';
 import { allLights, isOn, useLights } from '../app/player';
 import { prefs } from '../app/state';
 import type { Mark } from '../engine/player/piece';
@@ -115,7 +116,7 @@ function keepInView(box: HTMLElement, mark: Element): void {
 function Sounding(props: {
   charOf: (mark: Mark) => number | null | undefined;
   drawing: RefObject<Drawing | null>;
-  /** The box that is scrolled to keep them in view. */
+  /** The box that is scrolled to keep them in view. Without one the page goes along. */
   box: HTMLElement | null;
   /** Counts the drawings. */
   drawn: number;
@@ -124,6 +125,8 @@ function Sounding(props: {
   useLights();
   useEffect(() => {
     let on = new Set<Element>();
+    /** The last that was lit. In between there may be a rest. */
+    let last: Element | null = null;
     const end = effect(() => {
       const next = new Set<Element>();
       for (const light of allLights())
@@ -136,7 +139,10 @@ function Sounding(props: {
       for (const node of next) if (!on.has(node)) node.classList.add('n-lit');
       on = next;
       const [first] = next;
-      if (box && first) keepInView(box, first);
+      if (!first) return;
+      if (box) keepInView(box, first);
+      else if (last && !first.closest('[role="dialog"]')) goAlong(last, first);
+      last = first;
     });
     return () => {
       end();

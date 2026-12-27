@@ -1,35 +1,19 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { feedbackSound, playSequence, type Sequence } from '../audio/engine';
 import { catalog, prefs } from '../app/state';
-import { isNatural, namesIn, noteName } from '../engine/music/notes';
+import { namesIn, noteName } from '../engine/music/notes';
 import { excerpt } from '../engine/score/excerpt';
-import {
-  melodyRange,
-  performVoice,
-  ticksToSeconds,
-  type Score,
-  type ScoreNote,
-} from '../engine/score/score';
+import { performVoice, ticksToSeconds, type Score, type ScoreNote } from '../engine/score/score';
 import type { Song } from '../engine/songs/library';
 import { lookInside } from '../engine/session/inside';
 import { WaitRun, type WrongPress } from '../engine/session/waitrun';
 import { findingSkill } from '../engine/skills/catalog';
 import { notes } from '../input/hub';
 import { Dock } from '../ui/Dock';
-import { Keyboard } from '../ui/Keyboard';
+import { Keyboard, keysFor } from '../ui/Keyboard';
 import { Notation } from '../ui/Notation';
 import { Outcome } from './common';
 import type { DrillProps, DrillResult } from './types';
-
-/** On-screen keys wide enough for a whole song, from a C to a C. */
-export function keysForSong(score: Score): { low: number; high: number } {
-  const range = melodyRange(score);
-  let low = Math.floor(range.low / 12) * 12;
-  let high = Math.ceil((range.high + 1) / 12) * 12;
-  if (high - low < 12) high = low + 12;
-  while (!isNatural(low)) low -= 1;
-  return { low, high };
-}
 
 /** Timed notes for playing a passage back. */
 export function playbackEvents(score: Score, passage: readonly ScoreNote[], bpm = score.tempoBpm) {
@@ -176,7 +160,7 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
     (n) => (n.bar < fromBar || n.bar > toBar) && charOf(n) !== null,
   );
   const marker = listening ?? index;
-  const range = keysForSong(song.score);
+  const range = useMemo(() => keysFor(targets.map(({ midi }) => Math.round(midi))), [targets]);
   // With a repeat, a note already played comes round again: it is "done" only once it will not be needed any more.
   const ahead = new Set(targets.slice(listening === null ? index : 0));
   const done = targets.slice(0, listening === null ? index : 0).filter((n) => !ahead.has(n));

@@ -645,15 +645,18 @@ F A B c | B A F2 | c B A F | F4 |]
   await expect(page.locator('main [data-field="keys.treble.70"]')).toHaveCount(0);
 
   await page.goto('./#/practise/reading.treble.70-B');
-  await expect(page.getByTestId('drill')).toContainText('Read B♭4 on the treble staff');
+  const drill = page.getByTestId('drill');
+  // The line above a question must not give the answer away.
+  await expect(drill).toContainText('Read a note on the treble staff');
   await expect(page.getByTestId('teach')).toContainText('this note is B flat');
   await expect(flats).toHaveCount(1);
   await page.getByTestId('try-it').click();
   await page.getByTestId('answer-A').click();
   await expect(page.getByTestId('outcome')).toContainText('This is B flat');
+  await expect(drill).toContainText('Read B♭4 on the treble staff');
 
   await page.goto('./#/practise/keys.treble.70-B');
-  await expect(page.getByTestId('drill')).toContainText('Find B♭4 on the keys');
+  await expect(drill).toContainText('Find a note on the keys');
   await expect(flats).toHaveCount(1);
   await expect(sharps).toHaveCount(0);
   await page.getByTestId('try-it').click();

@@ -6,7 +6,7 @@ import { sounding } from '../src/engine/score/sheet';
 import { fromSlice, sliceOf } from '../src/engine/songs/pack';
 import { bowedOrBlown, installEar, sounded } from './ear';
 import { loudest, struckIn } from './hearing';
-import { openFresh, storedDocs } from './helpers';
+import { openFresh, storedDocs, withDocs } from './helpers';
 import { installRoom, recordedSamples, recordStart } from './room';
 import { installWeb, isFolk, isPrinted } from './web';
 
@@ -116,6 +116,49 @@ test('a song is heard with its piano, though the page to be learned has only the
   await expect(first.getByTestId('added')).toBeVisible();
   const [kept] = await storedDocs(page, 'song');
   expect(readAbc((kept!.data as { abc: string }).abc).voices).toHaveLength(1);
+});
+
+test('a song from before the app read its piece better gets the better notes, once', async ({
+  page,
+}) => {
+  await installWeb(page, refuses);
+  await openFresh(page);
+  const add = async () => {
+    await page.goto(`./#/add/${encodeURIComponent('clair de lune debussy')}`);
+    const first = page.locator('.find').first();
+    await first.getByTestId('find-add').click();
+    return first.getByTestId('added');
+  };
+  await expect(await add()).toContainText('It is in your songs now');
+  const kept = async () => (await storedDocs(page, 'song')).map(({ data }) => data as Song);
+  type Song = { id: string; abc: string; reading?: number };
+  const [now] = (await kept()) as [Song];
+  /** The song as an earlier version of the app had stored it: one note is another. */
+  const asBefore = async () => {
+    const { reading: _reading, ...rest } = now;
+    const abc = now.abc.replace(/[a-g](?=[^a-gA-G]*$)/, (note) => (note === 'a' ? 'b' : 'a'));
+    expect(abc).not.toBe(now.abc);
+    await withDocs(page, [{ kind: 'song', id: now.id, data: { ...rest, abc } }]);
+    await page.reload();
+  };
+
+  // Its own page offers it, and one press is all.
+  await asBefore();
+  await page.goto(`./#/song/${now.id}`);
+  await expect(page.getByTestId('newer')).toContainText('read the free pieces better');
+  await page.getByTestId('read-again').click();
+  await expect(page.getByTestId('newer-done')).toContainText('It has the notes as they are read');
+  expect(await kept()).toMatchObject([{ id: now.id, abc: now.abc }]);
+  await page.reload();
+  await expect(page.getByTestId('song')).toBeVisible();
+  await expect(page.getByTestId('newer')).toHaveCount(0);
+
+  // So does adding it once more, which used to change nothing, or to put a second song beside it.
+  await asBefore();
+  const added = await add();
+  await expect(added).toContainText('You have it in your songs already');
+  await expect(added).toContainText('it has the new notes now');
+  expect(await kept()).toMatchObject([{ id: now.id, abc: now.abc }]);
 });
 
 test('a piece that does not come with the app says how it can still be had', async ({ page }) => {

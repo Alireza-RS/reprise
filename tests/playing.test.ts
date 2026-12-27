@@ -12,35 +12,43 @@ const key = (at: number, midi: number, dur = 0.5, part: Part = 'other'): Key => 
 });
 const chord = (at: number, midis: readonly number[], dur = 0.5) =>
   midis.map((midi) => key(at, midi, dur));
+/** The moments of the changes. */
+const changes = (keys: readonly Key[]) => pedalChanges(keys).map(({ at }) => at);
 const C = [48, 64, 67];
 const G = [43, 62, 67, 71];
 
 describe('the pedal', () => {
   it('stays down while a harmony is broken up, and is changed with the bass', () => {
     const broken = [key(0, 36), key(0.5, 55), key(1, 60), key(1.5, 64), key(2, 67)];
-    expect(pedalChanges(broken)).toEqual([]);
-    expect(pedalChanges([...broken, key(2.5, 41), key(3, 57)])).toEqual([2.5]);
+    expect(changes(broken)).toEqual([]);
+    expect(changes([...broken, key(2.5, 41), key(3, 57)])).toEqual([2.5]);
     // The same bass again, an octave away, changes nothing.
-    expect(pedalChanges([key(0, 48), key(0.5, 64), key(1, 36)])).toEqual([]);
-    expect(pedalChanges([key(0, 45), key(0.5, 64), key(1, 33)])).toEqual([]);
+    expect(changes([key(0, 48), key(0.5, 64), key(1, 36)])).toEqual([]);
+    expect(changes([key(0, 45), key(0.5, 64), key(1, 33)])).toEqual([]);
   });
 
   it('is changed before two neighbours ring together, but not high up, where strings are short', () => {
-    expect(pedalChanges([key(0, 60, 0.4), key(0.5, 62)])).toEqual([0.5]);
-    expect(pedalChanges([key(0, 84, 0.4), key(0.5, 86)])).toEqual([]);
-    expect(pedalChanges([key(0, 60, 0.4), key(0.5, 64)])).toEqual([]);
+    expect(changes([key(0, 60, 0.4), key(0.5, 62)])).toEqual([0.5]);
+    expect(changes([key(0, 84, 0.4), key(0.5, 86)])).toEqual([]);
+    expect(changes([key(0, 60, 0.4), key(0.5, 64)])).toEqual([]);
     // Low down a ninth is as bad.
-    expect(pedalChanges([key(0, 45, 0.4), key(0.5, 57), key(1, 59)])).toEqual([1]);
+    expect(changes([key(0, 45, 0.4), key(0.5, 57), key(1, 59)])).toEqual([1]);
     // What a finger still holds is meant to ring with the next one.
-    expect(pedalChanges([key(0, 60, 2), key(0.5, 62)])).toEqual([]);
+    expect(changes([key(0, 60, 2), key(0.5, 62)])).toEqual([]);
   });
 
-  it('goes up with the hands where a silence is written, and after some seconds in any case', () => {
-    expect(pedalChanges([...chord(0, C), ...chord(2, C)])).toEqual([0.5]);
+  it('goes up with the hands at every rest, however short, and after some seconds in any case', () => {
+    // A march: every chord is followed by a rest of its own length.
+    const march = [0, 0.4, 0.8, 1.2].flatMap((at) => chord(at, C, 0.2));
+    const all = played(march, { hasPedal: true });
+    all.forEach(({ at, dur }, i) => expect(at + dur).toBeCloseTo(march[i]!.at + 0.2, 1));
+    // Fingers let go a little before the next note. That is no rest, and here the page says so.
+    const bound = [0, 2, 4].flatMap((at) =>
+      chord(at, C, 1.88).map((one) => ({ ...one, over: at + 2 })),
+    );
+    expect(changes(bound)).toEqual([]);
     const long = Array.from({ length: 20 }, (_, i) => key(i / 2, 60 + 4 * (i % 2)));
-    const changes = pedalChanges(long);
-    expect(changes).toHaveLength(1);
-    expect(changes[0]).toBe(6.5);
+    expect(changes(long)).toEqual([6.5]);
   });
 });
 

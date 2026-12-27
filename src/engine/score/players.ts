@@ -481,8 +481,9 @@ const WINDS: readonly (Instrument | null)[] = [
 
 /**
  * Whether these players are an orchestra, in which many play each part of the strings: two parts for
- * violins and winds of two kinds, or two parts for violins and a double bass. (Where all violins stand
- * on one line it takes more winds to tell. A quartet has two violins too, but no bass and no winds.)
+ * violins and winds of two kinds, or of one kind and a singer, or two parts for violins and a double
+ * bass. (Where all violins stand on one line it takes more winds to tell. A quartet has two violins
+ * too, but no bass and no winds.)
  */
 export function isOrchestra(
   who: readonly (Instrument | null)[],
@@ -491,7 +492,12 @@ export function isOrchestra(
   const violins = new Set(staves.filter((_, p) => who[p] === 'violin' || who[p] === 'violins'))
     .size;
   const winds = new Set(who.filter((one) => WINDS.includes(one))).size;
-  if (violins >= 2) return winds >= 2 || who.includes('bass') || who.includes('pluckedbass');
+  if (violins >= 2)
+    return (
+      winds >= (who.includes('choir') ? 1 : 2) ||
+      who.includes('bass') ||
+      who.includes('pluckedbass')
+    );
   return violins === 1 && who.includes('viola') && winds >= 3;
 }
 

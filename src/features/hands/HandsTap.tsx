@@ -13,7 +13,7 @@ import { parseScore } from '../../engine/score/score';
 import { atTarget, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { Dock } from '../../ui/Dock';
 import { Notation } from '../../ui/Notation';
-import { BeatLights, countInWords, RunStatus, TempoRow } from '../time/parts';
+import { BeatLights, countInWords, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
 import { Braid, BraidKey } from '../../ui/Braid';
 import { HandsReport } from './Report';
@@ -174,12 +174,7 @@ export function HandsTap({ def, fresh, onDone }: DrillProps) {
               </div>
             ) : (
               <div class="row">
-                <BeatLights
-                  beatsPerBar={timeline.beatsPerBar}
-                  beat={run.beat}
-                  countIn={timeline.countInBeats}
-                  phase={run.phase}
-                />
+                <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
                 <RunStatus demo={run.demo} phase={run.phase} doing="Tap" />
                 <button
                   type="button"

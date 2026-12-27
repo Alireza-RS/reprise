@@ -22,7 +22,7 @@ import {
 import { readAbc } from '../src/engine/score/abc';
 import { blankPen, penAtEnd, pickAt, press } from '../src/engine/score/pen';
 import { currentSong } from '../src/engine/session/planner';
-import type { SongRecord } from '../src/engine/songs/library';
+import { READING, type SongRecord } from '../src/engine/songs/library';
 import { draftOf, dropDraft, keepDraft, newDrafts, openDraft } from '../src/features/songs/drafts';
 
 // The learner's own songs, in the running app and in its storage: what is
@@ -77,6 +77,56 @@ describe('adding a song', () => {
     await expect(keepSong(given('X:1\nK:C\nz4 |]\n'))).rejects.toThrow();
     expect(mine()).toEqual([]);
     expect(await store.listDocs('song')).toEqual([]);
+  });
+});
+
+describe('adding a song that the app reads better by now', () => {
+  const isEarlier = () => true;
+  const EARLIER = A.replace('Little Tune', 'Read Again');
+  const BETTER = EARLIER.replace('C D E F | G4', 'C D E F | A4');
+  const read = (abc: string) => given(abc, 'Read Again');
+  const others = { abc: abcOf(`${'C4 | '.repeat(7)}C4 |]`), before: 0, after: 0 };
+  /** Adds the song as it was read once, and learns its first two pieces. */
+  const learnt = async () => {
+    const { id } = await keepSong(read(EARLIER));
+    const pieces = catalog.value.path(id)!.steps.map((step) => step.notes);
+    for (const skill of pieces.slice(0, 2))
+      await recordAttempt({ skill, drill: 'wait-run', correct: true, grade: 3 });
+    return { id, tries: () => pieces.slice(0, 2).map((s) => learner().get(s)?.attempts ?? 0) };
+  };
+
+  it('brings it up to that, and what was learned goes with its notes', async () => {
+    const { id, tries } = await learnt();
+    const before = tries();
+    const better = { ...read(BETTER), others };
+    expect(await keepSong(better, isEarlier)).toEqual({ id, isNew: false, isRenewed: true });
+    expect(mine().map((song) => song.id)).toEqual([id]);
+    expect(await kept(id)).toMatchObject({ abc: BETTER, others, reading: READING });
+    // It is no change of the learner's own, and the one bar that is other now starts fresh.
+    expect(await kept(id)).not.toHaveProperty('original');
+    expect(tries()).toEqual([0, before[1]]);
+    expect(await keepSong(better, isEarlier)).toEqual({ id, isNew: false });
+  });
+
+  it('brings only what the others play where the learner has changed its page', async () => {
+    const { id } = await keepSong(read(EARLIER));
+    const slower = EARLIER.replace('L:1/4', 'L:1/4\nQ:1/4=66');
+    await changeSong(id, { abc: slower });
+    const again = await keepSong({ ...read(EARLIER), others }, isEarlier);
+    expect(again).toEqual({ id, isNew: false, isRenewed: true });
+    expect(await kept(id)).toMatchObject({ abc: slower, original: EARLIER, others });
+    // With other notes than theirs it goes beside it.
+    expect(await keepSong(read(BETTER), isEarlier)).toEqual({ id: `${id}-2`, isNew: true });
+    expect((await kept(id))!.abc).toBe(slower);
+  });
+
+  it('also brings back one that was taken out', async () => {
+    const { id, tries } = await learnt();
+    const before = tries();
+    await removeSong(id);
+    expect(await keepSong(read(BETTER), isEarlier)).toEqual({ id, isNew: true });
+    expect(tries()).toEqual([0, before[1]]);
+    expect(await store.listDocs('song-removed')).toEqual([]);
   });
 });
 

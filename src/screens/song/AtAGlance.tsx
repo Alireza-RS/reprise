@@ -5,7 +5,7 @@ import { useComputed, type ReadonlySignal } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import { listed, plural } from '../../app/format';
 import { href } from '../../app/router';
-import { learnFirst, learner } from '../../app/state';
+import { isLearned, learnFirst, learner } from '../../app/state';
 import { chunkLabel } from '../../engine/score/chunks';
 import type { SongPath } from '../../engine/skills/catalog';
 import { barsKnown, stepsOf, type Place, type Section } from '../../engine/songs/glance';
@@ -89,13 +89,12 @@ export function AtAGlance(props: {
   onStop: (() => void) | null;
 }) {
   const { song, path, sections, picked, at, onPick } = props;
-  const model = learner();
-  const known = barsKnown(model, path, song.plan);
+  const known = barsKnown(isLearned, path, song.plan);
   const heights = song.score.melody.map(({ midi }) => midi);
   const [least, most] = [Math.min(...heights), Math.max(...heights)];
   const spare = Math.max(0, LEAST_RANGE - (most - least)) / 2;
   /** Where the learner is on the way through it. */
-  const next = goingOn(path, model)?.step.chunk.id;
+  const next = goingOn(path, isLearned)?.step.chunk.id;
   const here = next
     ? sections.findIndex((s) => stepsOf(path, song.plan, s).some((step) => step.chunk.id === next))
     : -1;
@@ -109,8 +108,8 @@ export function AtAGlance(props: {
       >
         {sections.map((section, i) => {
           const its = stepsOf(path, song.plan, section);
-          const count = its.filter(({ notes }) => model.known(notes)).length;
-          const isLearned = its.length > 0 && count === its.length;
+          const count = its.filter(({ notes }) => isLearned(notes)).length;
+          const hasAll = its.length > 0 && count === its.length;
           const bars = chunkLabel(section);
           return (
             <button
@@ -130,7 +129,7 @@ export function AtAGlance(props: {
               <span class="song-tile-name">
                 <b>{section.letter === null ? '·' : nameOf(section)}</b>
                 <span>{range(section)}</span>
-                {(isLearned || i === here) && <i>{isLearned ? '✓' : '▸'}</i>}
+                {(hasAll || i === here) && <i>{hasAll ? '✓' : '▸'}</i>}
               </span>
               <Tune
                 section={section}
@@ -185,7 +184,7 @@ function Picked(props: {
   const { song, path, sections, section, place } = props;
   const model = learner();
   const steps = stepsOf(path, song.plan, section);
-  const next = goingOn({ ...path, steps }, model);
+  const next = goingOn({ steps }, isLearned);
   const again = next ? null : steps.findLast(({ chunk }) => !chunk.isSeam);
   // (Where the tune begins with rests, the first box has nothing to learn in it.)
   const usual = sections.findIndex((s) => s.letter !== null);

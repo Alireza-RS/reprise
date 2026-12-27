@@ -270,9 +270,15 @@ test('today’s session is laid out before it starts, and is what then comes', a
   expect(shares.length).toBe(parts.length);
   expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 1);
 
+  // (Not which notes will be asked for: their names are the answers.)
+  const names = parts.flatMap((part) => part.names);
+  expect(names).toContain('Find 2 notes on the keys');
+  expect(names.join()).not.toMatch(/\b[A-G]\d\b/);
+
   await page.getByTestId('sheet-start').click();
   await expect(page.getByTestId('session')).toBeVisible();
-  await expect(page.locator('.drill-top')).toContainText(parts[0]!.names[0]!);
+  const first = names[0]!.replace(/\d+ notes/, 'a note');
+  await expect(page.locator('.drill-top')).toContainText(first);
 });
 
 test('a new learner’s board has one thing to press, on the first screen of a phone and of a small laptop', async ({

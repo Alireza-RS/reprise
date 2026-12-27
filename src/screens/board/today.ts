@@ -60,6 +60,22 @@ export function partsOf(plan: SessionPlan): TodayPart[] {
   return parts.filter((part) => part.items.length > 0).sort((a, b) => place(a) - place(b));
 }
 
+/**
+ * What a part of the session holds, by name. Notes that will be asked for are counted and not
+ * named, for their names are the answers: "Read 3 notes on the treble staff".
+ */
+export function namesOf({ items }: TodayPart): string[] {
+  const asked = new Map<string, Set<string>>();
+  for (const { skill } of items) {
+    const def = catalog.value.get(skill);
+    const name = def?.asks ?? def?.title ?? skill;
+    asked.set(name, (asked.get(name) ?? new Set()).add(skill));
+  }
+  return [...asked].map(([name, { size }]) =>
+    size > 1 ? name.replace(' a note ', ` ${size} notes `) : name,
+  );
+}
+
 /** "40 s", "2 min": for a part of a session, where whole minutes would be too coarse. */
 export function shortTime(seconds: number): string {
   if (seconds >= 55) return `${Math.round(seconds / 60)} min`;

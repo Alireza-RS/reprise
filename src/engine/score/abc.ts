@@ -9,6 +9,7 @@ import abcjs from 'abcjs';
 import { drumsIn, drumsLine } from '../drums/kit';
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import type { Place } from './edit';
+import { handIn, handLine } from './athand';
 import { pacesIn, pacesLine } from './pace';
 import {
   beatTicksFor,
@@ -29,7 +30,9 @@ import {
   sameMeter,
   signatureOf,
   signed,
+  takenIn,
   voiceTicks,
+  withTaken,
   type Meter,
   type ModeName,
   type Sheet,
@@ -337,6 +340,7 @@ function header(sheet: Sheet, isBare: boolean): string {
       : [
           drumsLine(sheet.bars.map(({ drums }) => drums)),
           pacesLine(sheet.bars.map(({ paces }) => paces)),
+          handLine(takenIn(sheet)),
         ].filter((line) => line !== null)),
     `M:${sheet.meter.num}/${sheet.meter.den}`,
     'L:1/8',
@@ -393,11 +397,12 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
   const places: number[][][] = sheet.voices.map(() => []);
   // Some rests are too much for the drawing library, and are written as several. Where a tune
   // opens with bars shorter than a whole note, it takes every whole rest for a rest of one bar.
-  // And it cannot draw the bracket of a triplet that begins with a rest longer than a whole one.
+  // And one longer than a whole note it can draw only where that is the whole bar.
   const longest = meterTicks(sheet.meter) < TICKS_PER_WHOLE ? 4 : 8;
-  const inParts = (event: SheetEvent): string[] => {
+  const inParts = (event: SheetEvent, b: number): string[] => {
     const { base, dots } = event.shape;
-    const isTooMuch = base < 1 ? !!event.tuplet : base === 1 && !dots && longest < 8;
+    const isBar = Math.abs(eventTicks(event) - meterTicks(holds[b]!.meter)) <= HAIR;
+    const isTooMuch = base < 1 ? !isBar || !!event.tuplet : base === 1 && !dots && longest < 8;
     if (!isRest(event) || isHidden(event) || !isTooMuch) return [];
     const eighths = (8 / base) * (2 - 2 ** -dots);
     const parts = Array.from({ length: Math.floor(eighths / longest) }, () => `z${longest}`);
@@ -432,7 +437,9 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
     let left = 0;
     places[v]![b] = events.map((event, e) => {
       if (event.tuplet && (event.opens || left <= 0)) {
-        const group = events.slice(e, e + groupSize(events, e)).map((x) => inParts(x).length || 1);
+        const group = events
+          .slice(e, e + groupSize(events, e))
+          .map((x) => inParts(x, b).length || 1);
         // The drawing library reads one figure: a longer group is written as two of the same kind.
         let count = 0;
         left = 0;
@@ -446,7 +453,7 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
       if (event.grace?.length) text += graceText(event.grace, small);
       const place = text.length;
       text +=
-        inParts(event).join(' ') || eventText(event, settings[v]![b]![e] ?? NO_SETTING, notes);
+        inParts(event, b).join(' ') || eventText(event, settings[v]![b]![e] ?? NO_SETTING, notes);
       const from = Math.floor((position + HAIR) / beat);
       position += eventTicks(event);
       const next = events[e + 1];
@@ -474,7 +481,7 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
       const words: string[] = [];
       for (let b = from; b < to; b += 1) {
         writeBar(b, v);
-        words.push(wordsUnder(sheet.bars[b]!.voices[v]!, inParts));
+        words.push(wordsUnder(sheet.bars[b]!.voices[v]!, (event) => inParts(event, b)));
         const next = sheet.bars[b + 1];
         text += next || !options.open ? ` ${lineAfter(sheet.bars[b]!, next, b + 1 < to)}` : ' [|]';
         if (b + 1 < to) text += ` ${changes(next!, v)}`;
@@ -903,7 +910,10 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
     })),
     bars,
   };
-  return { sheet, places: read.map((voice) => bars.map((_, b) => voice.bars[b]?.places ?? [])) };
+  return {
+    sheet: withTaken(sheet, handIn(abc)),
+    places: read.map((voice) => bars.map((_, b) => voice.bars[b]?.places ?? [])),
+  };
 }
 
 const NO_BAR: ReadBar = { events: [], places: [] };

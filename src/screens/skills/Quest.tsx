@@ -4,21 +4,20 @@
 import type { ComponentChildren } from 'preact';
 import { dayPhrase } from '../../app/format';
 import { href } from '../../app/router';
-import { catalog, learner } from '../../app/state';
+import { catalog, isLearned, learner } from '../../app/state';
 import { chunkLabel } from '../../engine/score/chunks';
 import type { SongPath, SongStep } from '../../engine/skills/catalog';
-import type { Learner } from '../../engine/skills/learner';
 import { IslandMap } from './IslandMap';
 import { mountainNow } from './now';
 
 /** The part of a song to go on with, and what to do with it: first every part note by note, then every part in time. */
 export function goingOn(
-  { steps }: SongPath,
-  learner: Learner,
+  { steps }: Pick<SongPath, 'steps'>,
+  isKnown: (skill: string) => boolean,
 ): { step: SongStep; skill: string; isInTime: boolean } | null {
-  const byNote = steps.find((step) => !learner.known(step.notes));
+  const byNote = steps.find((step) => !isKnown(step.notes));
   if (byNote) return { step: byNote, skill: byNote.notes, isInTime: false };
-  const inTime = steps.find((step) => !learner.known(step.time));
+  const inTime = steps.find((step) => !isKnown(step.time));
   return inTime ? { step: inTime, skill: inTime.time, isInTime: true } : null;
 }
 
@@ -31,7 +30,7 @@ export function Quest(props: {
   const model = learner();
   const path = catalog.value.path(props.songId)!;
   const island = mountainNow(props.songId);
-  const next = goingOn(path, model);
+  const next = goingOn(path, isLearned);
   const wonAt = model.get(path.through)?.knownAt ?? null;
   const isBegun = path.steps.some((step) => model.introduced(step.notes));
   const label = next && chunkLabel(next.step.chunk);

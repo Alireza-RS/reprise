@@ -11,6 +11,7 @@ import type { Solo } from '../engine/solo/solo';
 import type { Tracks } from '../engine/tracks/tracks';
 import { setRules } from '../engine/rules';
 import { createScheduler, learnerDay, type Scheduler } from '../engine/schedule/scheduler';
+import { inHand } from '../engine/session/planner';
 import { runIsLong, runLength, touchRun, type RunState } from '../engine/session/run';
 import { Catalog } from '../engine/skills/catalog';
 import { Learner } from '../engine/skills/learner';
@@ -21,7 +22,9 @@ import {
   builtInSongs,
   inSections,
   loadSong,
+  READING,
   songSlug,
+  uncut,
   type Song,
   type SongRecord,
 } from '../engine/songs/library';
@@ -107,6 +110,9 @@ export function learner(): Learner {
   if (!learnerModel) throw new Error('The app has not finished starting.');
   return learnerModel;
 }
+
+/** Whether a part of a song can be played, or sung, by itself or within a larger one. */
+export const isLearned = (skill: string): boolean => inHand(skill, learner(), catalog.value);
 
 /** A song from its record. One that is loaded already, with the same notes in the same pieces, is not read again. */
 function songFrom(record: SongRecord): Song {
@@ -308,6 +314,8 @@ function piecesOf({ cuts, sections, first }: Pieces) {
 export interface Kept {
   id: string;
   isNew: boolean;
+  /** It was there from an earlier reading of the same page, and has the notes of this one now. */
+  isRenewed?: boolean;
 }
 
 /** A record as the library would load it, or null when it cannot be read. */
@@ -319,36 +327,84 @@ function asSong(record: SongRecord | undefined): Song | null {
   }
 }
 
+/** What another reading of a song's page brings. */
+export type Reading = Pick<SongRecord, 'abc'> & Partial<Pick<SongRecord, 'others' | 'terms'>>;
+
+/**
+ * Brings a song up to another reading of its page. Its name, its day and the pieces that it is
+ * learned in stay, and what was learned of it goes with its notes. Where the learner has changed
+ * the page, that stays too, and only what the others play is new. Says whether anything is other
+ * than before.
+ */
+export async function renewSong(song: Song, { abc, others, terms }: Reading): Promise<boolean> {
+  const { others: _others, ...old } = plainOf(song);
+  const record: SongRecord = {
+    ...old,
+    ...(old.original === undefined && { abc }),
+    ...(others && { others }),
+    ...(terms && { terms }),
+    reading: READING,
+  };
+  const isOther = record.abc !== song.abc || JSON.stringify(others) !== JSON.stringify(song.others);
+  if (!isOther && song.reading === READING) return false;
+  const isAsLong = loadSong(record).score.bars.length === song.score.bars.length;
+  await putChanged(song, isAsLong ? record : inSections(uncut(record)));
+  return isOther;
+}
+
 /**
  * Takes a new song into the library. Another song of the same name does not
  * give way: the new one gets an id of its own. Exactly the same notes under
  * the same name are the same song, also when it had been removed.
+ *
+ * And so is an earlier reading of the same page, which is for `isEarlier` to
+ * tell. Such a song is brought up to this reading.
  */
-export async function keepSong(given: NewSong): Promise<Kept> {
+export async function keepSong(
+  given: NewSong,
+  isEarlier: (song: Song) => boolean = () => false,
+): Promise<Kept> {
   const at = now().getTime();
   const name = songSlug(given.title);
-  for (let n = 1; ; n += 1) {
-    const id = n === 1 ? name : `${name}-${n}`;
-    const record: SongRecord = { ...given, id, origin: 'mine', addedAt: at };
-    /** Whether it is the same as another one, when it is cut into the same pieces. */
-    const isAs = (song: Song) => !changeOf(song, loadSong({ ...song, abc: given.abc }));
+  /** Whether it is the same as another one, when it is cut into the same pieces. */
+  const isAs = (song: Song) => !changeOf(song, loadSong({ ...song, abc: given.abc }));
+
+  // Whatever has that name already, in the library or taken out of it.
+  const named: { song: Song; isThere: boolean }[] = [];
+  let id = name;
+  for (let n = 2; ; n += 1) {
     const there = catalog.peek().song(id);
-    if (there) {
-      if (!isAs(there)) continue;
-      // One that was added before the others were kept with it has them from now on.
-      if (given.others && !there.others) await changeSong(id, { others: given.others });
-      return { id, isNew: false };
-    }
-    const removed = asSong(await store.getDoc<SongRecord>(REMOVED, id));
-    if (removed && !isAs(removed)) continue;
-    // One that comes back has the pieces that it was learned in.
-    const cut = removed ? { ...record, ...piecesOf(removed) } : inSections(record);
-    await store.putDoc<SongRecord>('song', id, cut, at);
-    if (removed) await store.deleteDoc(REMOVED, id);
-    await loadLibrary();
-    docsVersion.value += 1;
-    return { id, isNew: true };
+    const song = there ?? asSong(await store.getDoc<SongRecord>(REMOVED, id));
+    if (!song) break;
+    named.push({ song, isThere: !!there });
+    id = `${name}-${n}`;
   }
+  const same = named.find(({ song }) => isAs(song));
+  const known = same ?? named.find(({ song }) => !song.original && isEarlier(song));
+
+  if (known?.isThere) {
+    const { song } = known;
+    const kept = { id: song.id, isNew: false };
+    if (known !== same || isEarlier(song))
+      return (await renewSong(song, given)) ? { ...kept, isRenewed: true } : kept;
+    // One that was added before the others were kept with it has them from now on.
+    if (given.others && !song.others) await changeSong(song.id, { others: given.others });
+    return kept;
+  }
+
+  const back = known?.song;
+  const record: SongRecord = {
+    ...given,
+    ...{ id: back?.id ?? id, origin: 'mine', addedAt: at, reading: READING },
+  };
+  // One that comes back has the pieces that it was learned in.
+  const cut = back && known === same ? { ...record, ...piecesOf(back) } : inSections(record);
+  await store.putDoc<SongRecord>('song', record.id, cut, at);
+  if (back) await store.deleteDoc(REMOVED, record.id);
+  await loadLibrary();
+  if (back) await noteChange(back, songOf(record.id));
+  docsVersion.value += 1;
+  return { id: record.id, isNew: true };
 }
 
 /** A song as it is kept. */
@@ -364,6 +420,14 @@ export type SongEdit = Partial<
   >
 > &
   Pieces;
+
+/** Writes down what has become of a song, and what was learned of it goes with its notes. */
+async function putChanged(before: Song, record: SongRecord): Promise<void> {
+  await store.putDoc<SongRecord>('song', record.id, record, now().getTime());
+  await loadLibrary();
+  await noteChange(before, songOf(record.id));
+  docsVersion.value += 1;
+}
 
 /**
  * Changes a song. What was learned of it goes with its notes: parts whose
@@ -390,10 +454,7 @@ export async function changeSong(id: string, edit: SongEdit): Promise<void> {
     ...piecesOf({ cuts, sections, first }),
     ...(rest.abc !== original && { original, editedAt: at }),
   };
-  await store.putDoc<SongRecord>('song', id, record, at);
-  await loadLibrary();
-  await noteChange(before, songOf(id));
-  docsVersion.value += 1;
+  await putChanged(before, record);
 }
 
 /** Adds songs that say themselves which song they are, as those of a pack do. One that is there already is changed. */

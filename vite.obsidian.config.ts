@@ -18,7 +18,7 @@ import { facts, version } from './build/facts.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
 import { packedText } from './build/packed.ts';
 import { instrumentsOfThePlugin } from './build/instruments.ts';
-import { PIANO_FILE, PIANO_NAME, pianoFacts } from './build/piano.ts';
+import { builtFrom, PIANO_FILE, PIANO_NAME, pianoFacts } from './build/piano.ts';
 import { pluginDirFrom, refusal } from './build/vaultdir.ts';
 import manifest from './manifest.json' with { type: 'json' };
 
@@ -75,6 +75,8 @@ function vaultFolder(): string {
 export default defineConfig(({ mode }) => ({
   define: {
     ...facts('obsidian', version),
+    // (By hand it is built from a copy with its history, which knows where it stands.)
+    __BUILD_COMMIT__: JSON.stringify(builtFrom()),
     __PIANO__: JSON.stringify(pianoFacts()),
     __INSTRUMENTS__: JSON.stringify(instrumentsOfThePlugin()),
   },

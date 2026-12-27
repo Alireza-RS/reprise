@@ -4,6 +4,7 @@
 
 import abcjs from 'abcjs';
 import { lineStarts, lineStartsAsWritten, relining, wrapsWell } from '../engine/score/lines';
+import { keepWhole } from './edges';
 import { setWedges } from './wedges';
 
 export interface HowToDraw {
@@ -121,6 +122,7 @@ export function draw(host: HTMLElement, abc: string, how: HowToDraw): Drawing {
     host.textContent = 'This notation could not be drawn.';
   }
   if (!tune) return NOTHING;
+  keepWhole(host);
   setWedges(
     host,
     (tune.lines ?? []).flatMap(({ staff }) =>

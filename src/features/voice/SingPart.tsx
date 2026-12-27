@@ -20,7 +20,7 @@ import { excerpt } from '../../engine/score/excerpt';
 import { parseScore, tempoOf } from '../../engine/score/score';
 import { transposed } from '../../engine/score/transpose';
 import type { Song } from '../../engine/songs/library';
-import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
+import { atTarget, markedTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { barStarts, passageTimeline } from '../../engine/time/timeline';
 import { sungFindings, type SungFinding } from '../../engine/voice/findings';
 import type { VoicePoint } from '../../engine/voice/line';
@@ -28,7 +28,7 @@ import type { VoiceRange } from '../../engine/voice/range';
 import { judgeSung, type Sung } from '../../engine/voice/sung';
 import { Dock } from '../../ui/Dock';
 import { Notation } from '../../ui/Notation';
-import { BeatLights, countInWords, RunStatus, TempoRow } from '../time/parts';
+import { BeatLights, countInWords, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
 import { WithRange } from './Exercise';
 import { Finding, OtherFindings } from './findingWords';
@@ -101,7 +101,7 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
   const fromBar = def.params.fromBar as number;
   const toBar = def.params.toBar as number;
   const { score } = song;
-  const target = clampTempo(tempoOf(score, fromBar, toBar));
+  const target = markedTempo(tempoOf(score, fromBar, toBar));
   const ladder = useMemo(() => tempoLadder(target), [target]);
   const state = learner().get(def.id);
   const best = state?.level ?? 0;
@@ -382,12 +382,7 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
         <Dock playing={isActive}>
           {isActive ? (
             <div class="row">
-              <BeatLights
-                beatsPerBar={timeline.beatsPerBar}
-                beat={run.beat}
-                countIn={timeline.countInBeats}
-                phase={run.phase}
-              />
+              <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
               <RunStatus demo={run.demo} phase={run.phase} doing="Sing" />
               <button type="button" class="quiet" onClick={stop} data-testid="stop-run">
                 Stop

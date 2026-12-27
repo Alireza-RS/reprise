@@ -4,6 +4,7 @@ import {
   brokenSongs,
   catalog,
   inTracks,
+  isLearned,
   lastRemoved,
   learner,
   prefs,
@@ -25,7 +26,7 @@ function progress(songId: string): string {
   const model = learner();
   const path = catalog.value.path(songId);
   if (!path) return '';
-  const known = path.steps.filter((s) => model.known(s.notes)).length;
+  const known = path.steps.filter((s) => isLearned(s.notes)).length;
   if (known === 0) return model.introduced(path.steps[0]?.notes ?? '') ? 'started' : '';
   return known === path.steps.length
     ? 'notes learned'

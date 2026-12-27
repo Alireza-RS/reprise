@@ -10,7 +10,7 @@ import { patternTimeline } from '../../engine/time/timeline';
 import { restingNote } from '../../engine/voice/exercise';
 import type { VoiceRange } from '../../engine/voice/range';
 import { Dock } from '../../ui/Dock';
-import { BeatLights, countInWords, RunReport, RunStatus } from '../time/parts';
+import { BeatLights, countInWords, RunReport, RunStatus, lightsOf } from '../time/parts';
 import { useTimedRun, type RunOutcome } from '../time/run';
 import { WithRange } from './Exercise';
 import { useHearing } from './hearing';
@@ -82,12 +82,7 @@ function Starting(props: DrillProps & { range: VoiceRange }) {
       {!finished && (
         <Dock playing={isActive}>
           <div class="row">
-            <BeatLights
-              beatsPerBar={timeline.beatsPerBar}
-              beat={run.beat}
-              countIn={timeline.countInBeats}
-              phase={run.phase}
-            />
+            <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
           </div>
           {isActive ? (
             <div class="row">

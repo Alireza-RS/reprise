@@ -188,9 +188,9 @@ const CHOIR = /\bchoir|chorus|ch[oœ]e?ur|\bcoro\b|\bchor\b/i;
 const ALONG: ReadonlySet<string> = new Set(['keys', 'guitar', 'harp', 'pluckedbass']);
 
 /**
- * Which parts are sung, where a library names several singers. Whoever types in a piece for a
+ * Which parts are sung, where a library names singers. Whoever types in a song or a piece for a
  * choir often gives its lines to oboes or flutes, for the voices of old sound cards were not nice
- * to hear. This app has a choir. One singer's line stays with whoever the file has for it.
+ * to hear. This app has a choir.
  */
 function singersAmong(
   words: string,
@@ -213,14 +213,28 @@ function singersAmong(
     (areCalled ||
       (parts.length > 2 && parts.every(({ isLine }, p) => isLine && own[p] && !goesAlong(p))));
   const isChoir = CHOIR.test(words);
-  if (singers.length === 1 && !isChoir && !isSong) return nobody;
-
   // Either the list has nobody else, or they are all those for whom the list has nobody else, or
   // the parts are called after the singers.
   const isElse = (p: number) => {
     const plays = own[p] ? familyOf(own[p]) : null;
     return plays === 'voice' || (plays !== null && !goesAlong(p) && !others.has(plays));
   };
+  // One singer's line is the part that is called after one, whatever sound it was given, or else
+  // that of the one player who is not on the list.
+  if (singers.length === 1 && !isChoir && !isSong) {
+    const areSung = parts.flatMap((_, p) => (called[p] === 'voice' ? [p] : []));
+    const strangers = parts.flatMap((part, p) => (isElse(p) && !isBeaten(part) ? [p] : []));
+    const [one, ...more] = areSung.length > 0 ? areSung : strangers;
+    if (one === undefined || more.length > 0 || parts.length === 1 || own[one] === 'voice')
+      return nobody;
+    if (areSung.length === 0 && !parts[one]!.isLine) return nobody;
+    const { name = '' } = parts[one]!;
+    const hasName =
+      areSung.length === 0 && name !== '' && !ONLY_WHERE.test(name) && !SAYS_WHO.test(name);
+    return parts.map((_, p) =>
+      p === one ? { program: SOUND.voice!, ...(hasName ? {} : { name: 'Voice' }) } : null,
+    );
+  }
   const isThem = isAll && parts.filter((_, p) => isElse(p)).length === singers.length;
   const isCalled = !isAlone && !isThem && areCalled;
   const isMine = parts.map((part, p) => {
@@ -447,15 +461,17 @@ function rolesFor(named: readonly Named[], isMine: readonly boolean[]): (Role | 
   });
 }
 
-/** The guitar's lowest string is the E at 40, and nobody writes a piece for it that never goes below its second string. */
-const TOO_HIGH = 48;
+/** The guitar's outer strings, the E at 40 and the E at 64, as they are printed: an octave higher. */
+const [LOWEST, HIGHEST] = [40 + 12, 64 + 12];
 
 /**
  * Whether parts for the guitar were typed in as they stand on paper. Its music is written an
  * octave higher than it sounds. Half of those who type it in write the notes that are printed
  * and forget to say so, and then the file sounds an octave too high.
  */
-export const isAsPrinted = (words: string, keys: readonly number[]): boolean =>
-  /guitar|gitarr|chitarr|\blute|vihuela/i.test(words) &&
-  keys.length > 0 &&
-  keys.every((key) => key >= TOO_HIGH);
+export function isAsPrinted(words: string, keys: readonly number[]): boolean {
+  if (keys.length === 0 || !/guitar|gitarr|chitarr|\blute|vihuela/i.test(words)) return false;
+  // Often the lowest string is let down to D. Then the highest one has to speak for the octave.
+  const isHigh = keys.some((key) => key >= HIGHEST);
+  return keys.every((key) => key >= (isHigh ? LOWEST - 2 : LOWEST));
+}

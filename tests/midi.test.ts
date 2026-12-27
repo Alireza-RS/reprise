@@ -693,7 +693,8 @@ describe('strings that are plucked', () => {
       ...new Set(sounding(sheet).flatMap((n) => (n.midi === key ? [n.dur / Q] : []))),
     ];
     expect([45, 52, 57, 60, 76].map(long)).toEqual([[3], [0.5], [0.5], [0.5], [1 / 8]]);
-    expect(shapes(sheet)[0]).toMatch(/^z0.13 E0.13 E0.13 E0.13 z0.13 /);
+    // Where the thumb strikes, no rest is printed for the fingers.
+    expect(shapes(sheet)[0]).toMatch(/^x0.13 E0.13 E0.13 E0.13 x0.13 /);
     expect(shapes(sheet, 1)[0]).toBe('A3');
   });
 

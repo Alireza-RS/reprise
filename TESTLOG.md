@@ -3664,3 +3664,39 @@ was counted in three slow beats once it was added, and crawled at a third of its
 Not proven here: how the orchestra and its hall sound on a phone's loudspeaker. Which of two ways of
 reading is meant where a source cannot be read without complaints (114 sources). Where the first
 full bar begins stays a guess for files that do not come with the app.
+
+## What an audit of the whole app found, the first part (27 December 2026)
+
+Version 1.22.1. Somebody who had not built the app went through all of it. The faults that stood in
+the way of practising are mended here: a song could get stuck for good, the notes were out of sight
+while they played, the line above a question gave its answer away, slow pieces were asked for too
+fast, the piano's pedal played through every rest, and pieces were wrong in their notes, their
+players or their octaves.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,946 of 1,946, and the ones that count days in four time zones |
+| Browser tests of what was touched, most of them with letters as GitHub's machine draws them | 292 of 292 |
+| Inside Obsidian 1.15.1: songs, instruments, gaps, piano, sheet, hands, voice, next, ways, hits, long | 20 of 20 |
+| 120 made-up learners, four months each, with 6 and 15 slips in a hundred | all came through all four songs; before, 5 of 36 stood still for good |
+| Every page of the packed pieces, 2,694 of them, before and after each change of the reader | no note lost, ten that were missing are there |
+| 600 drawings of 200 pages at three widths | nothing beyond the edge of the picture; before, letters, bar lines and the numbers of endings were cut off |
+| 734 pages of piano, 27 hours of music | of 2,209 seconds in which both hands rest 2,174 are silent; before, 1,320 |
+| 1,462 songs of OpenScore, notes that one voice holds and another begins | 1,469 of 1,593 are struck once |
+| Every packed page as version 1.22.0 had stored it, looked for in its piece as it is read now | 2,680 of 2,709 are found |
+
+Found on the way. Of organ stops that a typist had imitated by doubling the notes an octave away the
+audit named three pieces; there are 99. A test had asked whether an octave is right with a rule that
+took an octave for right. Adding a piece again was said to bring its better reading and did nothing
+where the tune was the same, which no test had tried: they had only ever added a piece once, or the
+very same one twice.
+
+Three pieces for orchestra sounded wrong to the first listener who went through them. One of them,
+the Masonic Funeral Music, was played by harps, because LilyPond's name for "orchestral strings" is a
+harp in a file, and its basset horn stood an octave too low. Both are mended. The balance between the
+players of an orchestra has never been measured in whole pieces and is the next thing to do.
+
+Not proven here: nobody has heard the pedal at the rests yet, or the click that counts parts of a
+beat. The letters for loud and soft on the packed pages are still worked out from how hard each note
+is struck, and about one in ten was never typed.

@@ -47,7 +47,7 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   expect(web.asked.filter((url) => isFolk(url) || isPrinted(url))).toEqual([]);
   expect(web.asked).toContainEqual(
     expect.stringMatching(
-      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/borrowed\/mutopia\/18\.bin$/,
+      /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([0-9a-f]{40}|main)\/borrowed\/mutopia\/18\.bin$/,
     ),
   );
   expect(web.asked.filter((url) => /mutopiaproject\S+clair/i.test(url))).toEqual([]);

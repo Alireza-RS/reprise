@@ -11,9 +11,14 @@ const LOOK_EVERY_MS = 25;
 /** A hidden tab's timers are slowed to about one a second, so it must look further ahead. */
 const LOOK_AHEAD_HIDDEN = 1.6;
 
+/** How loud a click between two beats is, against one on the beat. */
+const BETWEEN = 0.45;
+
 export interface TransportOptions {
   bpm: number;
   beatsPerBar: number;
+  /** Where the beats of the music are longer than the ones counted here: every how many of these one of them falls. The rest are softer. */
+  clicksPerBeat?: number;
   /** Stop by itself after this many beats. Leave out for a metronome that runs until stopped. */
   beats?: number;
   /** Seconds from now to the first beat. Default 0.25: long enough to be ready, short enough not to feel like waiting. */
@@ -59,7 +64,7 @@ export function startTransport(options: TransportOptions): Transport {
   gain.connect(output());
   const timers = new Set<number>();
   const history: { index: number; perf: number; audio: number }[] = [];
-  const { accent = true, clickUntil = Infinity } = options;
+  const { accent = true, clickUntil = Infinity, clicksPerBeat = 1 } = options;
   let volume = options.volume ?? 0.5;
   let running = true;
   let lastTime = start;
@@ -88,7 +93,8 @@ export function startTransport(options: TransportOptions): Transport {
     const now = ctx.currentTime;
     for (const beat of clock.due(now, document.hidden ? LOOK_AHEAD_HIDDEN : LOOK_AHEAD)) {
       // A beat asked for too late (the page froze) sounds at once instead of being dropped.
-      const loud = beat.index < clickUntil ? volume : 0;
+      const strength = beat.index % clicksPerBeat === 0 ? 1 : BETWEEN;
+      const loud = beat.index < clickUntil ? volume * strength : 0;
       const when = click(Math.max(beat.time, now), accent && beat.inBar === 0, loud, gain);
       const perf = perfTimeOf(when);
       lastTime = when;

@@ -53,7 +53,7 @@ function rightAt(date: Date): EventRecord {
     t: date.getTime(),
     deviceId: 'test',
     type: 'attempt',
-    data: { skill: NOTE, correct: true, drill: 'name-note', day: learnerDay(date) },
+    data: { skill: NOTE, correct: true, drill: 'name-note', unaided: true, day: learnerDay(date) },
   };
 }
 

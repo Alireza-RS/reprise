@@ -13,7 +13,7 @@ import { Sheet } from '../../ui/Sheet';
 import { hearingThrough } from './cards';
 import { paceSays } from './pace';
 import { dateOf, DayBoxes, Gauge, weekdayOf } from './parts';
-import { partsOf, shortTime, todayLine } from './today';
+import { namesOf, partsOf, shortTime, todayLine } from './today';
 
 /** How many weeks the page of weeks goes back. */
 const WEEKS = 12;
@@ -33,7 +33,6 @@ function Part(props: { title: string; children: ComponentChildren }) {
 function TodaySheet(props: { plan: SessionPlan; onStart: () => void }) {
   const { plan } = props;
   const parts = partsOf(plan);
-  const name = (id: string) => catalog.value.get(id)?.title ?? id;
   return (
     <Sheet id="today" tone="main" label="Today" title="Today’s session" onClose={close}>
       <p>{todayLine(plan)}</p>
@@ -55,7 +54,7 @@ function TodaySheet(props: { plan: SessionPlan; onStart: () => void }) {
                   {part.name} <span class="label">{shortTime(part.seconds)}</span>
                 </h3>
                 <ul class="names">
-                  {[...new Set(part.items.map((item) => name(item.skill)))].map((title) => (
+                  {namesOf(part).map((title) => (
                     <li>{title}</li>
                   ))}
                 </ul>

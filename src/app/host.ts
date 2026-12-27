@@ -246,12 +246,31 @@ export function uncover(element: HTMLElement, bar: HTMLElement): void {
   if (behind > 0) scrollOnBy(behind + 8);
 }
 
+/** From where to where the app is seen, without the bar that is held over its foot while something plays. */
+function seen(): { top: number; bottom: number } {
+  const view = setup.root?.getBoundingClientRect() ?? { top: 0, bottom: viewWindow().innerHeight };
+  const bar = appRoot().querySelector('.now-playing')?.getBoundingClientRect();
+  return { top: view.top, bottom: Math.min(view.bottom, bar?.top ?? view.bottom) };
+}
+
+/**
+ * Takes the page along from the note that sounded to the one that sounds now, as long as the reader
+ * is with the music too. Whoever has scrolled away from it is left where they are.
+ */
+export function goAlong(before: Element, mark: Element): void {
+  const { top, bottom } = seen();
+  const [last, at] = [before.getBoundingClientRect(), mark.getBoundingClientRect()];
+  if (last.bottom < top || last.top > bottom) return;
+  const room = bottom - top;
+  if (at.top < top || at.bottom > bottom - room / 6) scrollOnBy(at.top - top - room / 4);
+}
+
 /**
  * Scrolls so that everything from the top of one thing to the foot of another
  * can be seen, or as much of it as there is room for from its beginning on.
  */
-export function showWhole(first: HTMLElement, last: HTMLElement): void {
-  const view = setup.root?.getBoundingClientRect() ?? { top: 0, bottom: viewWindow().innerHeight };
+export function showWhole(first: HTMLElement, last = first): void {
+  const view = seen();
   // Its own place on the page, even where it is held at the top of the screen.
   first.style.position = 'static';
   const above = first.getBoundingClientRect().top - view.top;

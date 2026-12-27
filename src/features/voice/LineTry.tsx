@@ -23,7 +23,7 @@ import type { DrillResult } from '../../drills/types';
 import { tempoOf } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { calKind } from '../../engine/time/calibrate';
-import { clampTempo, tempoLadder } from '../../engine/time/tempo';
+import { markedTempo, tempoLadder } from '../../engine/time/tempo';
 import { lineInTime, nameOfLine, syllablesOf, type SungLine } from '../../engine/voice/lines';
 import {
   carried,
@@ -42,7 +42,7 @@ import { dueOnTaps, FEWEST_TAPS, pulseOf } from '../../engine/voice/tapped';
 import { taps, type TapEvent } from '../../input/hub';
 import { Dock } from '../../ui/Dock';
 import { TapPad } from '../../ui/TapPad';
-import { BeatLights, RunStatus, TempoRow } from '../time/parts';
+import { BeatLights, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useTimedRun } from '../time/run';
 import { bandBehind, heardAs, notesOf, playBehind, playClicks } from './band';
 import { VoiceGraph } from './Graph';
@@ -155,7 +155,7 @@ export function LineTry(props: {
 }) {
   const { song, line, way, range, chosen, bpm, onTempo, onward } = props;
   const { score } = song;
-  const target = clampTempo(tempoOf(score, line.fromBar, line.toBar));
+  const target = markedTempo(tempoOf(score, line.fromBar, line.toBar));
   const ladder = useMemo(() => tempoLadder(target), [target]);
   const timed = useMemo(() => lineInTime(score, line, bpm), [score, line, bpm]);
   const { timeline, due } = timed;
@@ -667,9 +667,8 @@ export function LineTry(props: {
           ) : isActive ? (
             <div class="row">
               <BeatLights
-                beatsPerBar={timeline.beatsPerBar}
+                {...lightsOf(timeline)}
                 beat={isBlind && run.phase === 'play' ? null : run.beat}
-                countIn={timeline.countInBeats}
                 phase={run.phase}
               />
               <RunStatus demo={run.demo} phase={run.phase} doing={isSaid ? 'Speak' : 'Sing'} />

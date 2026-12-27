@@ -21,7 +21,14 @@ import {
   type CardState,
   type Scheduler,
 } from '../schedule/scheduler';
-import { BKT_DEFAULT, BKT_PRIOR, KNOWN_THRESHOLD, bktUpdate, type BktParams } from './bkt';
+import {
+  BKT_DEFAULT,
+  BKT_PRIOR,
+  GAP_THRESHOLD,
+  KNOWN_THRESHOLD,
+  bktUpdate,
+  type BktParams,
+} from './bkt';
 import type {
   AttemptData,
   ByMove,
@@ -371,13 +378,22 @@ export class Learner {
       this.skills.set(data.skill, state);
     }
     const correct = data.correct === true;
-    this.look(data, t);
-    this.checkGaps(data.skill, correct, day, state.lastDay !== day || state.attempts === 0, t);
-    this.lookBack(state, data, day, t);
+    // Up to 1.22.0 the name of the note stood above the question "Which note is this?". Who was
+    // right then has practised it. It is no proof, and the note is asked for again soon.
+    const isGiven = correct && data.drill === 'name-note' && !data.unaided;
+    if (!isGiven) {
+      this.look(data, t);
+      this.checkGaps(data.skill, correct, day, state.lastDay !== day || state.attempts === 0, t);
+      this.lookBack(state, data, day, t);
+    }
     const heldFor = state.lastCorrect ? Math.max(1, daysBetween(state.lastDay, day)) : 1;
     today.tries += 1;
     if (correct) today.right += 1;
-    state.pKnow = bktUpdate(state.pKnow, correct, this.paramsFor(data.skill));
+    const params = this.paramsFor(data.skill);
+    const { learn } = params;
+    state.pKnow = isGiven
+      ? Math.max(state.pKnow, Math.min(GAP_THRESHOLD, state.pKnow + (1 - state.pKnow) * learn))
+      : bktUpdate(state.pKnow, correct, params);
     state.trail.push({ t, right: correct, belief: state.pKnow });
     if (state.trail.length > MOST_TRIED) state.trail.shift();
     state.attempts += 1;
@@ -403,12 +419,13 @@ export class Learner {
       const now = new Date(t);
       const grade =
         data.grade === 1 || data.grade === 2 || data.grade === 3 ? data.grade : correct ? 3 : 1;
-      state.card = this.scheduler.review(state.card ?? this.scheduler.newCard(now), grade, now);
+      const card = isGiven ? null : state.card;
+      state.card = this.scheduler.review(card ?? this.scheduler.newCard(now), grade, now);
       state.reviewDay = day;
       if (correct) today.held += heldFor;
     }
 
-    if (correct && typeof data.ms === 'number' && data.ms > 0 && typeof data.drill === 'string') {
+    if (correct && !isGiven && data.ms && data.ms > 0 && typeof data.drill === 'string') {
       const list = this.answerTimes.get(data.drill) ?? [];
       list.push(data.ms);
       if (list.length > 30) list.shift();

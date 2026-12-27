@@ -23,6 +23,7 @@ import type { Area, InputNeed, SkillDef } from './types';
 interface FixedSkill {
   id: string;
   title: string;
+  asks?: string;
   short: string;
   drill: string;
   params?: Record<string, unknown>;
@@ -369,6 +370,7 @@ function guitarSkills(): FixedSkill[] {
     out.push({
       id: `guitar.note.${midi}`,
       title: `Find ${noteName(midi)} on the fretboard`,
+      asks: 'Find a note on the fretboard',
       short: noteName(midi),
       drill: 'guitar-find',
       params: { midi },
@@ -428,6 +430,7 @@ function fixedSkills(): SkillDef[] {
         id: s.id,
         area,
         title: s.title,
+        ...(s.asks ? { asks: s.asks } : {}),
         short: s.short,
         drill: s.drill,
         params: s.params ?? {},
@@ -656,6 +659,7 @@ export class Catalog {
           id,
           area: 'reading',
           title: `Read ${name} on the ${clef} staff`,
+          asks: `Read a note on the ${clef} staff`,
           short: name,
           drill: 'name-note',
           params,
@@ -670,6 +674,7 @@ export class Catalog {
         id,
         area: 'keys',
         title: `Find ${name} on the keys`,
+        asks: 'Find a note on the keys',
         short: name,
         drill: 'find-note',
         params,

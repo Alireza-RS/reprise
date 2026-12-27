@@ -352,24 +352,35 @@ letters and nothing else, the app plays the chords with it as a pianist would wh
 that page. And it plays as somebody plays, not as a machine does:
 
 - the tune stands in front, and of many keys at once each is struck more softly;
-- the pedal lets a harmony ring, and is changed with the bass, before two neighbours would
-  ring together, and where the page has a silence;
+- the pedal lets a harmony ring, and is changed with the bass and before two neighbours would
+  ring together. At every rest of both hands it goes up with them. (Up to version 1.22.0 it stayed
+  down in rests shorter than two fifths of a second, and a march sounded as if it had none.);
 - strokes come up to six thousandths of a second too early or too late;
 - the end slows down as a runner does who is about to stop. That both follow the same curve
   was found by [Friberg and Sundberg](https://doi.org/10.1121/1.426687).
+
+On a song's page the notes go along: the one that sounds is lit, and the page moves so that it
+stays in sight.
 
 What it cannot do is play a piece as a pianist understands it. Under "Settings", "What the
 notes sound like", there are plainer sounds as well, and lessons in which the tone itself is the
 subject use their own.
 
 **Changes of speed.** A sonata may begin slowly and run off after ten bars. Every kind of file says
-where, and in 188 of the pieces that come with the app it does. Up to version 1.21.0 such a piece
+where, and in 189 of the pieces that come with the app it does. Up to version 1.21.0 such a piece
 was played at its first speed to the end: the first movement of the Pathétique sonata, as it lies
 there, took 52 minutes instead of 8. Now every change stands in its bar, as so many times the speed
 with which the piece begins, so whoever slows a piece down slows all of it alike
 (`% reprise-paces` in the song's text, `src/engine/score/pace.ts`). They are heard and not printed.
-A passage is practised at one speed, the one that holds longest in it. The length of every packed
-piece was compared with its file, and none is off by more than three hundredths.
+The length of every packed piece was compared with its file, and none is off by more than three
+hundredths.
+
+**How slowly it can be practised.** A passage is practised at one speed, the one that holds longest
+in it, and at first at seven tenths of that. A metronome ends at 40 beats a minute. Music does not:
+129 of the packed pages are marked slower, and up to version 1.22.0 those were asked for faster than
+they go. Now there is a slower speed for every piece. Where a beat lasts longer than a second and a
+half nobody feels it as one any more, so there the click counts its halves or thirds as well, more
+softly (`src/engine/time/timeline.ts`).
 
 **Little notes.** What is printed small before a big note has no time of its own. Whoever plays
 takes it from the note before, so that the big one still comes on its beat, and lets the little
@@ -378,7 +389,8 @@ and all of them together at most half of the time that is there (`src/engine/sco
 to version 1.21.0 they were printed and not heard, in 677 pieces. In practice they may be played or
 left out: neither is counted as a mistake.
 
-Songs that were added before version 1.22.0 have neither until they are added again.
+Songs that were added before version 1.22.0 have neither until they are brought up to date (see
+"Songs from before").
 
 **Loud and soft.** A page says how loud it wants to be with letters and wedges: _p_ is soft,
 _f_ loud, a wedge that opens asks for growing and one that closes for fading. They are drawn
@@ -402,9 +414,16 @@ hard each note is struck, and there the letters have to be worked out
 each letter a strength of its own, and squeezes them for some instruments into a range. Of 2,516
 parts in the packed pieces whose strokes differ, 2,399 could be read back that way. The others
 were played by hand or typed otherwise, and there the ordinary stroke of each bar counts against
-that of the whole part. (That was counted in version 1.15.0.) 723 of the 1,991 packed pieces have
-such signs now, and 1,382 of the 1,462 songs of OpenScore. Songs that were added before version 1.15.0 have none until they
-are added again.
+that of the whole part. (That was counted in version 1.15.0.) 768 of the 1,990 packed pieces have
+such signs now, and 1,382 of the 1,462 songs of OpenScore. Songs that were added before version
+1.15.0 have none until they are brought up to date.
+
+This way of reading them is not good enough. Held against the sources in December 2026, about one
+letter in ten on the pages of the packed pieces was never typed by anybody: a wedge that ends without
+a letter leaves some strength behind, and by chance that can be the one of a letter. And 277 pieces
+whose source has letters show none, because whoever typed them kept them out of the sound. Since
+version 1.22.1 a rare letter such as _ppp_ that only stands at the ends of wedges is left out. The
+next step is to take all of them from the sources themselves.
 
 **Nothing is added to the sound,** with one exception that has a switch: the hall around an
 orchestra (see "An orchestra"). Between the notes and the loudspeaker stand two guards,
@@ -426,8 +445,8 @@ sound goes in, and measure what reaches the loudspeaker (`e2e/loudness.spec.ts`)
 
 Of the first and the third library only the names of the pieces are in this
 repository. Their notes stay where they are until somebody asks for one. Mutopia
-lets no other web page read its files. So 1,991 of its pieces come with the app: all but
-two, which today's LilyPond cannot read. `scripts/pieces.py` made their notes with it from
+lets no other web page read its files. So 1,990 of its pieces come with the app: all but
+two, which today's LilyPond cannot read, and one that is there twice. `scripts/pieces.py` made their notes with it from
 the library's own sources. Where a page has a first and a second ending, the piece goes back
 in between, but for 30 pieces in which only one staff says so: there the endings follow each
 other. The pieces lie beside the web page and are fetched one at a time.
@@ -442,13 +461,13 @@ another way today, and it does not say so. So the script brings every source up 
 with LilyPond's own converter, and then counts: how often LilyPond complains, and how often a bar
 is not full where the source says that it is. Where it counts any, it also tries the source as it
 stands and without the words that nothing knows any more, and keeps the way with the least of
-them. 114 sources are left with some. We read them one by one: they are about the look of the
+them. In 86 sources some are left. We read them one by one: they are about the look of the
 page, or about bars around a cadenza or a repeat that are not meant to come out.
 
 A file of notes does not say where the bar lines stand, only how long a bar is. Counting from the
 beginning goes wrong behind an upbeat, and wherever a part of a piece ends in the middle of a bar.
 So LilyPond writes down every bar line that it passes, and the script puts them into the files: in
-201 pieces counting would have missed some. Of the 2,709 pages 2,595 have exactly these lines. On
+about two hundred pieces counting would have missed some. Of the 2,694 pages 2,580 have exactly these lines. On
 nearly all others the source has longer bars than its time says, as old music and cadenzas do, and
 the app draws lines in between. What such a file cannot hold is not on the pages:
 slurs, fingerings, words such as "dolce", and the signs for trills. A trill is heard only where
@@ -460,7 +479,25 @@ others better a beat or a bar earlier or later. In Mozart's clarinet concerto ev
 some bars of rest, each another number of them. And in the overture to "The Magic Flute" both oboes
 had been typed with one bar of rest too few, and were ahead of everybody else from there on.
 
-`borrowed/mutopia` holds the 1,263 that may be passed on by anyone, or with their source
+**Songs from before.** A song keeps the notes that it was added with, as the app read them on that
+day. When the app has learned to read better since, the page of the song says so. One press fetches
+the piece again and brings the song up to date: its notes, its signs and whoever plays along. For a
+song from a file of your own it is enough to open that file once more. What you have learned goes
+with its notes, so only bars that are other now start fresh, and a page that you have changed
+yourself stays as you made it. A song finds its page again by its tune, among all pages and voices
+of the piece (`src/engine/songs/again.ts`): of 2,709 pages as version 1.22.0 had stored them, 2,680
+do. Up to that version adding a piece once more was meant to do all this and mostly did nothing. It
+looked at the tune alone, and where that was the same, the old song stayed with its old players.
+
+And nothing complains when a whole player is in the wrong key. So every player's notes were also held
+against the chords of all the others, and what stood out was compared with its source. In 33 pieces
+something had been typed wrongly: both clarinets of Beethoven's Seventh an octave too high, kettledrums
+that struck C and G in every key, trumpets that forgot to change with the key half way through an
+overture. The script puts each of them right and says why (`MENDED`). In 99 pieces for organ whoever
+typed them had let the computer play some lines two or three times, an octave or two apart, to imitate
+the stops. These are taken out, so that an organ piece can be read and learned as it is printed.
+
+`borrowed/mutopia` holds the 1,262 that may be passed on by anyone, or with their source
 named. Whoever typed in the other 728 asks in addition that a changed version is passed on
 under the same terms. So they have a folder of their own, `borrowed/mutopia-share-alike`,
 which says so for each of them. OpenEWLD holds 502 songs and calls all of them
@@ -509,7 +546,8 @@ it comes from. It is the one thing the app asks for without having been asked to
 "Look for new free pieces" under "This app" in the settings switches it off. Showing the
 notes of a piece asks the site that has it:
 `raw.githubusercontent.com` for the first and the third library, the page's own site for
-the pieces of Mutopia that come with it (the plugin fetches them from this repository), and
+the pieces of Mutopia that come with it (the plugin fetches them from this repository, in the state
+from which it was built, so that it never gets one that it cannot read yet), and
 `www.mutopiaproject.org` or one of its two copies (`www.ibiblio.org`,
 `sca.uwaterloo.ca`) for the others. When you press "Search", your words also go
 to [The Session](https://thesession.org), where folk tunes are, and to
@@ -582,29 +620,30 @@ that is only called "bass" is a singer's where others sing beside it, and an ins
 beside a mandolin. One sung line by itself stays with the piano: it is
 a tune to learn, and there is nothing beside it that it would have to stand out from. A
 song keeps what its file said in a line of its text (`% reprise-parts`). Songs that were
-added before version 1.7.0 have no such line and stay with the piano until they are added
-again.
+added before version 1.7.0 have no such line and stay with the piano until they are brought
+up to date.
 
 For the free pieces the library is believed before the file. It says beside the title what
 a piece is for: "2 Guitars", "Voice (SATB)". Whoever typed the piece in often let the
 computer play all of it with one sound, a piano's as a rule, or stood a flute in for the
-pipes of an organ, or oboes for a choir. In 536 of the 1,991 pieces that come with the app the
-library's word changes who plays (`src/engine/files/cast.ts`). Where it names several singers, the
-parts at the top of the page are sung. Where it names one, whoever the file has for that line
-keeps it. And what the library names and nobody plays goes to the part that has no name of its own. Music for the guitar is printed an octave higher
-than it sounds, and in 149 of those pieces it was typed as it is printed. They are set down
+pipes of an organ, or oboes for a choir. In 593 of the 1,990 pieces that come with the app the
+library's word changes who plays (`src/engine/files/cast.ts`). Where it names singers, the parts at
+the top of the page are sung, and up to version 1.22.0 a single one was not. (There is no recording
+of a soloist here: one singer is sung by the choir as well.) And what the library names and nobody
+plays goes to the part that has no name of its own. Music for the guitar is printed an octave higher
+than it sounds, and in 150 of those pieces it was typed as it is printed. They are set down
 to where a guitar sounds.
 
 An orchestra's score has more such traps. A horn in E flat sounds nine keys lower than it is
 printed, a trumpet in D two keys higher, a double bass an octave lower, and cello and double
-bass often share one line. In 54 pieces, most of them for orchestra, the notes give such a slip
+bass often share one line. In about fifty pieces, most of them for orchestra, the notes give such a slip
 away: horns and trumpets that were all typed as English horns, parts moved up where they go down,
 a bass line with nobody an octave below it. There the right players get their parts back
 (`src/engine/files/orchestra.ts`). In a file of your own nothing is changed.
 
 **An orchestra.** Up to version 1.21.0 one violin stood for all the first violins, and a quick note
 was the slow beginning of a long one, cut off. Where a
-piece has two parts for violins and winds or a double bass, as 53 of the packed pieces have, it is
+piece has two parts for violins and winds or a double bass, as 54 of the packed pieces have, it is
 played like this now (`src/engine/score/seats.ts`, `src/engine/score/strokes.ts`):
 
 - **Groups.** The violins, violas and cellos are recordings of groups that play together. The winds
@@ -633,7 +672,7 @@ and up to version 1.20.0 there were two of them at most: a bass note was cut off
 note came. Now a string that is still sounding goes into a voice of its own. Of the 363 pieces for
 guitar, lute or vihuela that come with the app, 108 had lost more than a tenth of the time their
 notes should sound. Now none has. Songs that were added before version 1.21.0 stay as they were
-until they are added again.
+until they are brought up to date.
 
 **Where the recordings are.** Each instrument is one file of 0.07 to 1.4 MB, 21 MB together, and
 none of them travels with the app. The web page fetches one from beside itself when a piece first
@@ -771,6 +810,8 @@ sections, and the app looks for them itself.
 - **What comes back is learned once.** A part never reaches across the end of a section, and
   holds 16 bars or 64 notes at most. The way from one section into the next is practised by
   itself, because that is where a song falls apart.
+- **Whoever plays a longer part has the shorter ones in it.** Up to version 1.22.0 each of them had to
+  be shown by itself, and one that had gone wrong early on could keep a song open for good.
 - **All of it in one go** waits on the first page once every part can be played in time.
 - **A long song from before version 1.4.1** keeps its parts until you let the app look for
   the sections. Its page offers that, and says beforehand which parts you would learn again.
@@ -1181,6 +1222,10 @@ answers how fast things fade for you, separately for notes, passages and the res
 and stretches or shortens the waits. It tells forgetting from slipping by what goes
 wrong on a day on which it had been right already. "What has stuck" says what it has
 come to, and the settings can switch it off.
+
+**A question does not give its answer away.** Up to version 1.22.0 it did: the line above "Which note
+is this?" had the note's name in it. What was answered rightly there still counts as practice, but no
+longer as proof. So those notes are asked for again.
 
 The code is in `src/engine/skills/` (what is known, the patterns, the search),
 `src/engine/session/sitting.ts` (what a session does after each answer),

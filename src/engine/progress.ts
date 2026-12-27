@@ -3,7 +3,7 @@
 // learner model each time it is shown. Nothing of it is stored.
 
 import { dayAfter } from './schedule/scheduler';
-import { covered } from './session/planner';
+import { covered, inHand, inHandSince } from './session/planner';
 import { chunkLabel, type ChunkPlan } from './score/chunks';
 import type { Catalog, SongPath, SongStep } from './skills/catalog';
 import { weekOf, type Learner } from './skills/learner';
@@ -93,11 +93,12 @@ export function songProgress(
   const path = catalog.path(songId);
   if (!path) return null;
   const { steps } = path;
-  const count = (key: 'notes' | 'time') => steps.filter((step) => learner.known(step[key])).length;
+  const count = (key: 'notes' | 'time') =>
+    steps.filter((step) => inHand(step[key], learner, catalog)).length;
   const met = steps.flatMap((step) => partsOf(step)).filter((id) => learner.introduced(id));
   // A part inside a larger one that is known is played along with it, and has no review of its own.
   const own = met.filter((id) => !covered(catalog.get(id)!, learner, catalog));
-  const next = steps.find((step) => !learner.known(step.notes));
+  const next = steps.find((step) => !inHand(step.notes, learner, catalog));
   return {
     parts: steps.length,
     notes: count('notes'),
@@ -136,7 +137,7 @@ export function milestoneOf(learner: Learner, catalog: Catalog, songId: string):
   const path = catalog.path(songId);
   if (!song || !path || path.all.length === 0) return null;
   // The day on which the last of what makes up the whole could be played.
-  const days = path.all.map((step) => learner.get(step.notes)?.knownAt ?? null);
+  const days = path.all.map((step) => inHandSince(step.notes, learner, catalog));
   if (days.includes(null)) return null;
   const learnedAt = Math.max(...days.map(Number));
   const dueAt = learnedAt + MONTH_MS;

@@ -118,6 +118,17 @@ const MUTOPIA = [
 ];
 
 /**
+ * Bach wrote his fifth suite for a cello whose highest string is a tone lower. The library has it
+ * twice under one name: as it is written for that string, which plays wrong notes, and as it sounds.
+ */
+const TWICE: ReadonlySet<string> = new Set(['2219']);
+/** Where the library names the wrong players: Giuliani's serenade is for a flute and a guitar, not for a violin. */
+const PLAYED_BY: ReadonlyMap<string, string> = new Map([['255', 'Flute, Guitar']]);
+/** Whether a piece of the list is offered. (The list itself is counted with all its lines.) */
+export const isOffered = ({ id, terms }: Piece): boolean =>
+  terms.library !== LIBRARIES.mutopia.name || !id || !TWICE.has(id);
+
+/**
  * Reads the list. Every library begins with a line that names it and the state it was in. (The
  * first line of all says when the list was made and the last how much it has: freshlist.ts reads
  * those, and here they are lines of no library.)
@@ -171,7 +182,8 @@ export function readCatalogue(text: string): Piece[] {
         worth: 2,
       });
     } else if (library === 'mutopia') {
-      const [id = '', licence = '', opus = '', instrument = '', typist = '', pickup = ''] = more;
+      const [id = '', licence = '', opus = '', named = '', typist = '', pickup = ''] = more;
+      const instrument = PLAYED_BY.get(id) ?? named;
       const name = place.split('/').at(-1)!;
       // Now and then two pieces have one number, and one has none. scripts/pieces.py does the same.
       const own = numbers.has(id) ? `${id}b` : id || '0';

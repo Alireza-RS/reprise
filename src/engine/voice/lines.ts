@@ -15,7 +15,7 @@
 import type { Piece, SungSpot } from '../player/piece';
 import { rules } from '../rules';
 import { performNotes, tempoOf, type Score, type ScoreBar, type ScoreNote } from '../score/score';
-import { beatMs, originOf, type Timeline } from '../time/timeline';
+import { beatMs, clicksPerBeat, originOf, type Timeline } from '../time/timeline';
 import type { Due } from './phrasing';
 
 /** Something that is sung as one: a syllable on its note, or on several. */
@@ -298,14 +298,16 @@ export function lineInTime(score: Score, line: SungLine, bpm: number): TimedLine
   }));
   /** The beat on which it begins: of the bar before that nothing is shown. */
   const early = last > first ? Math.floor((from - begins) / beatTicks + 1e-6) : 0;
+  const clicks = clicksPerBeat(bpm, beatTicks);
   let countInBeats = beatsPerBar * rules().countInBars;
-  while (countInBeats < FEWEST_CLICKS || msAt(from) + countInBeats * per < BEFORE)
+  while (countInBeats * clicks < FEWEST_CLICKS || msAt(from) + countInBeats * per < BEFORE)
     countInBeats += beatsPerBar;
   return {
     timeline: {
       bpm,
       beatsPerBar,
       beatMs: per,
+      clicksPerBeat: clicks,
       countInBeats,
       beats,
       lengthMs: beats * per,

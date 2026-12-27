@@ -38,6 +38,11 @@ export type InputNeed = 'none' | 'note' | 'tap' | 'mic' | 'several' | 'cable';
 export interface SkillDef {
   id: string;
   area: Area;
+  /**
+   * What it is called while it asks, where its title would be the answer: "Read a note on the
+   * treble staff".
+   */
+  asks?: string;
   /** Full sentence fragment: "Read E on the treble staff". */
   title: string;
   /** A few characters for maps and lists: "E4". */
@@ -127,6 +132,8 @@ export interface AttemptData extends PassageDetail {
   on?: string;
   /** True for extra tries inside a session after a miss. They never move the schedule. */
   practice?: boolean;
+  /** The answer did not stand above the question, as it did up to 1.22.0 where a note was asked for. */
+  unaided?: boolean;
   /** Only these bars of the passage were played, first and last. It says nothing about the whole. */
   part?: readonly [number, number];
   /**

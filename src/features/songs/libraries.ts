@@ -11,6 +11,7 @@ import { decodeText } from '../../engine/files/xml';
 import {
   called,
   find,
+  isOffered,
   readCatalogue,
   searchedPiece,
   type Found,
@@ -40,9 +41,11 @@ function known(): Promise<Searched<Piece>[]> {
   readFrom = listChanged.peek();
   if (catalogue) return catalogue;
   const reading = freeList().then(({ text }) =>
-    readCatalogue(text).map((piece) =>
-      searchedPiece(isSilent(piece) ? { ...piece, worth: piece.worth - 1 } : piece),
-    ),
+    readCatalogue(text)
+      .filter(isOffered)
+      .map((piece) =>
+        searchedPiece(isSilent(piece) ? { ...piece, worth: piece.worth - 1 } : piece),
+      ),
   );
   catalogue = reading;
   // (A web page fetches the list from its own site, which can fail. Then the next search tries again.)
@@ -54,6 +57,19 @@ function known(): Promise<Searched<Piece>[]> {
 
 export const findPieces = async (words: string): Promise<Found<Piece>> =>
   find(await known(), words);
+
+/** The pieces that Mutopia has under these numbers. */
+export async function piecesOfMutopia(ids: readonly string[]): Promise<Map<string, Piece>> {
+  const wanted = new Set(ids);
+  const all = await known();
+  return new Map(
+    all.flatMap(({ item }) => (item.id && wanted.has(item.id) ? [[item.id, item] as const] : [])),
+  );
+}
+
+/** The piece that has this page in its library. */
+export const pieceAt = async (url: string): Promise<Piece | undefined> =>
+  (await known()).find(({ item }) => item.terms.url === url)?.item;
 
 /** The free pieces that are called like a recording. */
 export const piecesCalled = async (name: string): Promise<Piece[]> => called(await known(), name);

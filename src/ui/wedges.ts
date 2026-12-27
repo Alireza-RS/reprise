@@ -3,6 +3,8 @@
 // of another, straight through the letters that stand there. And one that lies
 // under a single long note, which is how a singer swells, has no width at all.
 
+import { placeOf } from './edges';
+
 /** What the drawing library keeps about a note, a rest or a bar line: here only where it is. */
 interface Placed {
   abselem?: { x: number };
@@ -32,7 +34,7 @@ export function setWedges(host: Element, voices: readonly (readonly (readonly Pl
         y: [a, b, c, d],
         ends: [Number(left), Number(right)],
       });
-    else letters.push({ line, box: of.getBBox() });
+    else letters.push({ line, box: placeOf(of) });
   }
   for (const wedge of wedges) {
     const { line, voice, ends } = wedge;

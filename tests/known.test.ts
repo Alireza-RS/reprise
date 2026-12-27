@@ -142,7 +142,8 @@ describe('why a skill is where it is', () => {
 describe('where a song goes on', () => {
   const path = catalog.path('five-finger-walk')!;
   const at = (events: EventRecord[]) => {
-    const on = goingOn(path, learnerOf(events));
+    const model = learnerOf(events);
+    const on = goingOn(path, (id) => model.known(id));
     return on && [path.steps.indexOf(on.step), on.isInTime, on.skill];
   };
   const learned = (skill: string) => [0, 1].map((day) => tried(skill, day));

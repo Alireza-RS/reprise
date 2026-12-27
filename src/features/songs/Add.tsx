@@ -9,9 +9,9 @@ import { useSettled } from '../../app/hooks';
 import { NoAnswer } from '../../app/host';
 import { isOn, play, stop } from '../../app/player';
 import { go, href } from '../../app/router';
-import { addSongs, chooseSong, keepSong, putDoc, songs } from '../../app/state';
+import { addSongs, chooseSong, putDoc, songs } from '../../app/state';
 import { FileTrouble } from '../../engine/files/filesong';
-import { asText, isRecording, readSongFile, SONG_FILES } from '../../engine/files/read';
+import { isRecording, readSongFile, SONG_FILES } from '../../engine/files/read';
 import { saysOf } from '../../engine/songs/demands';
 import { vinylKey } from '../../engine/songs/library';
 import {
@@ -22,7 +22,6 @@ import {
   toKeep,
   usualPick,
   wholeOf,
-  type ToKeep,
 } from '../../engine/songs/offer';
 import {
   find,
@@ -42,7 +41,6 @@ import { openRecording } from '../recording/take';
 import {
   chordSites,
   fetchFolkTune,
-  fetchPiece,
   findFolkTunes,
   findPieces,
   findPrinted,
@@ -56,6 +54,7 @@ import {
 } from './libraries';
 import { Bars } from './Bars';
 import { listChanged } from './fresh';
+import { keep, takePiece, type Added } from './keep';
 import { ListLine } from './ListLine';
 import { takeBeat } from './ownbeat';
 import { pieceOfSheet } from './player';
@@ -77,36 +76,13 @@ const EXAMPLES = ['Für Elise', 'Scarborough Fair', 'Clair de lune', 'The Entert
 
 // ---- adding -------------------------------------------------------------------------
 
-/** What has been added from this page, by the name of the find it came from. */
-interface Added {
-  id: string;
-  title: string;
-  waits: boolean;
-  isNew: boolean;
-}
-
-/** Puts a page into the library. Returns where it is now. */
-async function keep(offer: Offer, { page, others }: ToKeep, waits: boolean): Promise<Added> {
-  const { abc } = readyToAdd(page);
-  const title = page.title || 'A song without a name';
-  const { id, isNew } = await keepSong({
-    title,
-    abc,
-    source: offer.source,
-    ...(offer.terms ? { terms: offer.terms } : {}),
-    ...(others
-      ? { others: { abc: asText(others.page).abc, before: others.before, after: others.after } }
-      : {}),
-    ...(waits ? { waits } : {}),
-  });
-  return { id, title, waits, isNew };
-}
-
 function AddedLine({ added }: { added: Added }) {
   return (
     <p class="note-box good" data-testid="added">
       {added.isNew ? 'It is in your songs now' : 'You have it in your songs already'}
       {added.waits ? ', as a goal for later' : ''}.{' '}
+      {added.isRenewed &&
+        'It was an older version of this page, so it has the new notes now. What you have learned of it stays. '}
       <a href={href(`song/${added.id}`)} data-testid="open-added">
         Open {added.title}
       </a>
@@ -208,9 +184,10 @@ function Find(props: FindProps) {
     // Where there is a choice, it is the learner's.
     if (got.songs.length > 1) return props.onLook(got);
     const [song] = got.songs as [Offer['songs'][number]];
-    const all = toKeep(song, usualPick(song));
+    const pick = usualPick(song);
+    const { isForLater } = readyToAdd(toKeep(song, pick).page).demands;
     try {
-      props.onAdded(await keep(got, all, readyToAdd(all.page).demands.isForLater));
+      props.onAdded(await keep(got, song, pick, isForLater));
     } catch (error) {
       setTrouble(error instanceof Error ? error.message : String(error));
     }
@@ -297,12 +274,6 @@ interface Hand {
   onLook: (name: string, offer: Offer) => void;
   onAdded: (name: string, added: Added) => void;
 }
-
-const takePiece = (piece: Piece) => async (): Promise<Offer> => ({
-  songs: await fetchPiece(piece),
-  source: `From ${piece.terms.library}`,
-  terms: piece.terms,
-});
 
 /** A library that does not let a web page read its files still gives them to a browser. */
 function whyNot(error: unknown, piece: Piece): ComponentChildren {
@@ -416,7 +387,7 @@ function FreePieces(props: Hand & { found: Found<Piece>; words: string }) {
               library={piece.terms.library}
               forWhat={piece.forWhat}
               {...(isSilent(piece) ? { silent: <Silent piece={piece} /> } : {})}
-              take={takePiece(piece)}
+              take={() => takePiece(piece)}
               why={(error) => whyNot(error, piece)}
               isShown={i < SHOWN && settled === words}
               added={props.added.get(name)}
@@ -1042,8 +1013,8 @@ export function AddScreen({ args }: { args: string[] }) {
         <Preview
           offer={offer.offer}
           onClose={() => setOffer(null)}
-          onAdd={async (one, song, waits) => {
-            const kept = await keep(one, song, waits);
+          onAdd={async (one, song, pick, waits) => {
+            const kept = await keep(one, song, pick, waits);
             note(offer.name, kept);
             setOffer(null);
             if (waits) return;

@@ -40,6 +40,7 @@ const attempt = (skill: string, day: number, correct = true, more: Partial<Attem
     correct,
     grade: correct ? 3 : 1,
     drill: catalog.get(skill)?.drill ?? 'x',
+    unaided: true,
     ...more,
   });
 

@@ -4,7 +4,9 @@ import { readSongFile } from '../src/engine/files/read';
 import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { emptySheet, type Sheet, type SheetBar } from '../src/engine/score/sheet';
 import { spelledToMidi } from '../src/engine/music/notes';
+import { pageLike } from '../src/engine/songs/again';
 import { demandsOf, saysOf } from '../src/engine/songs/demands';
+import { loadSong } from '../src/engine/songs/library';
 import {
   pageOf,
   placesOn,
@@ -229,5 +231,40 @@ describe('what a tune asks for', () => {
 
   it('does not count the notes before the first full bar as one', () => {
     expect(demands('G | C D E F | G4 |]').bars).toBe(2);
+  });
+});
+
+describe('the page that a song was once made of', () => {
+  const TUNE = 'C D E F | G2 E2 | A G F E | D4 | E F G A | B2 G2 | c B A G | C4';
+  const find = (title: string, ...voices: string[]): FileSong => ({
+    ...{ sheet: sheetOf(voices.map((v, i) => `V:${i + 1}\n${v} |]`).join('\n')), marks: [] },
+    ...{ parts: voices.map((_, v) => ({ name: '', voices: [v] })), tune: 0, remarks: [] },
+  });
+  const titled = (song: FileSong, title: string) => ({ ...song, sheet: { ...song.sheet, title } });
+  const canon = titled(find('', `${TUNE} | z4`, `z4 | ${TUNE}`), 'A round');
+  const once = (body: string, title = 'A round') =>
+    loadSong({
+      ...{ id: 'x', title, source: '', origin: 'mine' },
+      abc: `X:1\nT:${title}\nM:4/4\nL:1/4\nK:C\n${body} |]\n`,
+    });
+
+  it('is told by its tune, whatever has been put right in it since', () => {
+    // One note was wrong, one bar line, and all of it an octave too high.
+    const song = once(TUNE.replace('A G F E', 'A G ^F E').replace('| D4', '| D2 D2').toLowerCase());
+    expect(pageLike(song, [canon])).toMatchObject({ page: canon, tune: 0 });
+  });
+
+  it('is the voice that it was, where another one plays the same, and the page at its height', () => {
+    // What there is of the second voice of the canon is its own, and not the first one's.
+    const short = titled(find('', `${TUNE} | C4`, `z4 | ${TUNE}`), 'A round');
+    expect(pageLike(once(`z4 | ${TUNE}`), [short])).toMatchObject({ tune: 1 });
+    expect(pageLike(once(`${TUNE} | C4`), [short])).toMatchObject({ tune: 0 });
+    // A dance that is there twice, the second time for a higher instrument.
+    const dance = 'C B, A, G, | F, E, D, C, | E, G, E, G, | C,4';
+    const [low, high] = [dance, dance.toLowerCase().replaceAll(',', '')].map((d) =>
+      titled(find('', d), 'A round'),
+    ) as [FileSong, FileSong];
+    expect(pageLike(once(dance), [high, low])!.page).toBe(low);
+    expect(pageLike(once('G E G E | C2 C2 | D F A c | G4'), [low, canon])).toBeNull();
   });
 });

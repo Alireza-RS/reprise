@@ -5,7 +5,6 @@ import { chooseLeafBars, type ChunkPlan } from '../score/chunks';
 import { formOf, lettersOf, type Named } from '../score/form';
 import type { Score } from '../score/score';
 import type { SongPath, SongStep } from '../skills/catalog';
-import type { Learner } from '../skills/learner';
 
 /** One note as a line in the picture: where it begins and how long it is, in bars from the first of its section. */
 export interface Line {
@@ -91,9 +90,13 @@ export function sectionsOf(score: Score, plan: ChunkPlan): Section[] {
 }
 
 /** The bars that can be played note by note, those that come back counted wherever they are. */
-export function barsKnown(learner: Learner, path: SongPath, plan: ChunkPlan): Set<number> {
+export function barsKnown(
+  isKnown: (skill: string) => boolean,
+  path: SongPath,
+  plan: ChunkPlan,
+): Set<number> {
   const known = new Set(
-    path.steps.filter(({ notes }) => learner.known(notes)).map(({ chunk }) => chunk.id),
+    path.steps.filter(({ notes }) => isKnown(notes)).map(({ chunk }) => chunk.id),
   );
   const bars = new Set<number>();
   for (const { id, duplicateOf, fromBar, toBar } of plan.chunks)

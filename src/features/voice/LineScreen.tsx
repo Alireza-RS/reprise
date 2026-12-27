@@ -14,7 +14,7 @@ import type { DrillProps, DrillResult } from '../../drills/types';
 import { tempoOf } from '../../engine/score/score';
 import { currentSong } from '../../engine/session/planner';
 import type { Song } from '../../engine/songs/library';
-import { clampTempo } from '../../engine/time/tempo';
+import { markedTempo } from '../../engine/time/tempo';
 import { linesOf, nameOfLine, type SungLine } from '../../engine/voice/lines';
 import { WAYS, type Way } from '../../engine/voice/phrasing';
 import type { VoiceRange } from '../../engine/voice/range';
@@ -47,7 +47,7 @@ function Lines(props: { song: Song; place: number; way: Way; chosen: number | nu
   const { song, way, chosen } = props;
   const { score, id } = song;
   const lines = useMemo(() => linesOf(score), [score]);
-  const [bpm, setBpm] = useState(() => clampTempo(tempoOf(score)));
+  const [bpm, setBpm] = useState(() => markedTempo(tempoOf(score)));
   const place = Math.min(lines.length, Math.max(1, props.place));
   const line = lines[place - 1];
   if (!line) return <p>There is no tune in this song that could be sung.</p>;
@@ -201,7 +201,7 @@ export function SingLine({ def, onDone }: DrillProps) {
     const at = open >= 0 ? open : (learner().get(def.id)?.attempts ?? 0) % lines.length;
     return { song: its, line: lines[at]!, place: at + 1 };
   });
-  const [bpm, setBpm] = useState(() => clampTempo(tempoOf(song.score, line.fromBar, line.toBar)));
+  const [bpm, setBpm] = useState(() => markedTempo(tempoOf(song.score, line.fromBar, line.toBar)));
   const chosen = useChosenKey(song.id);
   if (chosen === undefined) return null;
   return (

@@ -7,8 +7,10 @@ import { createScheduler, learnerDay, type Scheduler } from '../src/engine/sched
 import { parseScore } from '../src/engine/score/score';
 import { gradeAnswer, gradeRun } from '../src/engine/session/grade';
 import {
+  covered,
   currentSong,
   easyWin,
+  inHand,
   nextForEar,
   nextNew,
   planSession,
@@ -52,6 +54,7 @@ function attempt(
     grade: correct ? 3 : 1,
     day: learnerDay(new Date(t)),
     drill: catalog.get(skill)?.drill ?? 'x',
+    unaided: true,
     ...extra,
   };
   return {
@@ -291,6 +294,20 @@ describe('learner model', () => {
     const two = newLearner().replay(sort([...b, ...a]));
     expect(one.get('reading.treble.60')).toEqual(two.get('reading.treble.60'));
     expect(one.pKnow('reading.treble.62')).toBe(two.pKnow('reading.treble.62'));
+  });
+
+  it('takes it for practice, not for proof, where the answer stood above the question', () => {
+    const id = 'reading.treble.60';
+    const l = newLearner();
+    for (let day = 0; day < 20; day += 1)
+      l.apply(attempt(id, true, T0 + day * DAY, { unaided: false }));
+    expect(l.known(id)).toBe(false);
+    expect(l.wait(id)).toBeLessThan(4);
+    // The first right answer that was the learner's own says so, and what is known by then stays known.
+    l.apply(attempt(id, true, T0 + 23 * DAY));
+    expect(l.known(id)).toBe(true);
+    l.apply(attempt(id, false, T0 + 24 * DAY, { unaided: false }));
+    expect(l.known(id)).toBe(false);
   });
 
   it("uses the learner's own usual speed, once there are five answers", () => {
@@ -559,6 +576,24 @@ describe('session planner', () => {
     expect(nextNew({ learner: l, catalog, songId: 'stepping-stones', can: canNoMic })).toContain(
       'ear.higher',
     );
+  });
+
+  it('does not wait for a part that went wrong once and is now played within a larger one', () => {
+    const l = newLearner();
+    const id = (kind: string, bars: string) => `song.stepping-stones.${kind}.${bars}`;
+    const tried = (skill: string, right: boolean, minute: number) =>
+      l.apply(attempt(skill, right, T0 + minute * 60_000));
+    // Bars 7 and 8 are not asked for again once all of it goes well: they are part of it.
+    tried(id('notes', '7-8'), false, 0);
+    const [top] = catalog.song('stepping-stones')!.plan.tops;
+    for (const minute of [1, 2, 3]) tried(id('notes', top!), true, minute);
+    expect(l.known(id('notes', '7-8'))).toBe(false);
+    expect(covered(catalog.get(id('notes', '7-8'))!, l, catalog)).toBe(true);
+    expect(inHand(id('notes', '7-8'), l, catalog)).toBe(true);
+    expect(songLearned(l, catalog, 'stepping-stones')).toBe(true);
+    expect(currentSong(l, catalog, null)).toBe('five-finger-walk');
+    // Nothing says yet that they can be played in time.
+    expect(inHand(id('time', '7-8'), l, catalog)).toBe(false);
   });
 
   it('asks again on the next days about a gap that was found, whether it is due or not', () => {

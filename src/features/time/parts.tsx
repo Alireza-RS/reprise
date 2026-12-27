@@ -6,7 +6,7 @@ import { plural } from '../../app/format';
 import { prefs } from '../../app/state';
 import { calKind, type CalKind } from '../../engine/time/calibrate';
 import type { RunJudgement, TimingNote } from '../../engine/time/match';
-import { clampTempo } from '../../engine/time/tempo';
+import { practiceTempo, tempoStep } from '../../engine/time/tempo';
 import type { Timeline } from '../../engine/time/timeline';
 import { TimingStrip, signedMs } from '../../ui/TimingStrip';
 import type { RunPhase } from './run';
@@ -24,22 +24,34 @@ export function countInWords(): string {
   return countInBars === 1 ? 'one bar' : plural(countInBars, 'bar');
 }
 
+/** What the lights need to know of a passage. */
+export const lightsOf = ({ beatsPerBar, countInBeats, clicksPerBeat }: Timeline) => ({
+  beatsPerBar,
+  countIn: countInBeats,
+  clicksPerBeat,
+});
+
 /** The beat as lights, one per beat of the bar, with the count spoken in figures during the count-in. */
 export function BeatLights(props: {
   beatsPerBar: number;
-  /** Latest beat sounded, counted from the first click of the count-in, or null. */
+  /** Latest click sounded, counted from the first one of the count-in, or null. */
   beat: number | null;
+  /** How many beats it is counted in for. */
   countIn: number;
   phase: RunPhase;
+  /** More than one where a beat is counted in smaller parts: each has a small light of its own. */
+  clicksPerBeat?: number;
 }) {
-  const { beatsPerBar, beat, countIn, phase } = props;
-  const inBar = beat === null ? -1 : beat % beatsPerBar;
-  const counting = phase === 'count' && beat !== null && beat < countIn;
+  const { beatsPerBar, beat, countIn, phase, clicksPerBeat = 1 } = props;
+  const inBar = beat === null ? -1 : beat % (beatsPerBar * clicksPerBeat);
+  const counting = phase === 'count' && beat !== null && beat < countIn * clicksPerBeat;
   return (
     <div class="beat-lights" data-testid="beat-lights" data-beat={beat ?? ''} aria-hidden="true">
-      {Array.from({ length: beatsPerBar }, (_, i) => (
-        <span class={`beat-light${i === inBar ? ' on' : ''}${i === 0 ? ' first' : ''}`}>
-          {counting && i === inBar ? i + 1 : ''}
+      {Array.from({ length: beatsPerBar * clicksPerBeat }, (_, i) => (
+        <span
+          class={`beat-light${i === inBar ? ' on' : ''}${i === 0 ? ' first' : ''}${i % clicksPerBeat ? ' between' : ''}`}
+        >
+          {counting && i === inBar && i % clicksPerBeat === 0 ? i / clicksPerBeat + 1 : ''}
         </span>
       ))}
     </div>
@@ -67,6 +79,8 @@ export function RunStatus(props: {
   );
 }
 
+const STEPS: Record<number, string> = { 1: 'One beat', 2: 'Two beats', 4: 'Four beats' };
+
 /** The speed of a passage: the steps up to the marked one, and a little slower or faster than any of them. */
 export function TempoRow(props: {
   ladder: readonly number[];
@@ -78,13 +92,14 @@ export function TempoRow(props: {
   onPick: (bpm: number) => void;
 }) {
   const { ladder, bpm, target, best, disabled, onPick } = props;
-  const by = (step: number, words: string, id: string) => (
+  const size = tempoStep(target);
+  const by = (step: number, way: string, id: string) => (
     <button
       type="button"
       class="chip"
       disabled={disabled}
-      aria-label={words}
-      onClick={() => onPick(clampTempo(bpm + step))}
+      aria-label={`${STEPS[size]} a minute ${way}`}
+      onClick={() => onPick(practiceTempo(bpm + step, target))}
       data-testid={id}
     >
       {step < 0 ? '−' : '+'}
@@ -107,11 +122,11 @@ export function TempoRow(props: {
         ))}
         {/* One piece: where the row is too narrow, all three go to the next line. */}
         <span class="tempo-row">
-          {by(-4, 'Four beats a minute slower', 'tempo-down')}
+          {by(-size, 'slower', 'tempo-down')}
           <strong data-testid="tempo-now" aria-live="polite">
             {bpm}
           </strong>
-          {by(4, 'Four beats a minute faster', 'tempo-up')}
+          {by(size, 'faster', 'tempo-up')}
         </span>
       </div>
       <p class="small muted" data-testid="tempo-line">

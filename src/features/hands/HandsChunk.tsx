@@ -23,14 +23,14 @@ import { isNatural, namesIn } from '../../engine/music/notes';
 import { excerpt } from '../../engine/score/excerpt';
 import { tempoOf } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
-import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
+import { atTarget, markedTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { notes } from '../../input/hub';
 import { midiInputs } from '../../midi/midi';
 import { Dock } from '../../ui/Dock';
 import { EarStrip } from '../../ui/EarStrip';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
-import { BeatLights, countInWords, RunStatus, TempoRow } from '../time/parts';
+import { BeatLights, countInWords, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
 import { Braid, BraidKey } from '../../ui/Braid';
 import { struckInRun, useKeyEar, type KeyEar } from './ear';
@@ -351,7 +351,7 @@ function Waiting({ def, fresh, onDone, song, ways }: WayProps) {
 
 /** Both hands with the metronome. */
 function InTime({ def, fresh, onDone, song, ways }: WayProps) {
-  const target = clampTempo(tempoHere({ def, song }));
+  const target = markedTempo(tempoHere({ def, song }));
   const state = learner().get(def.id);
   const best = state?.level ?? 0;
   const [bpm, setBpm] = useState(() => nextTempo(best, target, state?.missesInARow ?? 0));
@@ -487,12 +487,7 @@ function InTime({ def, fresh, onDone, song, ways }: WayProps) {
               </div>
             ) : (
               <div class="row">
-                <BeatLights
-                  beatsPerBar={timeline.beatsPerBar}
-                  beat={run.beat}
-                  countIn={timeline.countInBeats}
-                  phase={run.phase}
-                />
+                <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
                 <RunStatus demo={run.demo} phase={run.phase} doing="Play" />
                 <button
                   type="button"

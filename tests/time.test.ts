@@ -20,9 +20,17 @@ import {
   atTarget,
   clampTempo,
   nextTempo,
+  practiceTempo,
   tempoLadder,
 } from '../src/engine/time/tempo';
-import { beatMs, passageTimeline, patternTimeline, shortestGap } from '../src/engine/time/timeline';
+import {
+  beatMs,
+  clicksPerBeat,
+  passageTimeline,
+  patternTimeline,
+  shortestGap,
+} from '../src/engine/time/timeline';
+import { TICKS_PER_QUARTER } from '../src/engine/score/ticks';
 
 const songs = builtInSongs();
 const song = (id: string) => songs.find((s) => s.id === id)!;
@@ -236,13 +244,23 @@ describe('the tempo ladder', () => {
     expect(tempoLadder(88)).toEqual([60, 72, 80, 88]);
   });
 
-  it('always rises and always ends on the target', () => {
-    for (let target = TEMPO_MIN; target <= TEMPO_MAX; target += 1) {
+  it('always rises and always ends on the target, and begins slower than a metronome where the music does', () => {
+    for (let target = 12; target <= TEMPO_MAX; target += 1) {
       const ladder = tempoLadder(target);
       expect(ladder[ladder.length - 1]).toBe(target);
       for (let i = 1; i < ladder.length; i += 1) expect(ladder[i]!).toBeGreaterThan(ladder[i - 1]!);
-      expect(ladder[0]!).toBeGreaterThanOrEqual(TEMPO_MIN);
+      expect(ladder[0]! / target).toBeLessThan(0.76);
+      expect(ladder[0]! / target).toBeGreaterThan(0.64);
+      expect(practiceTempo(0, target)).toBeLessThanOrEqual(target / 2);
     }
+    expect(tempoLadder(27)).toEqual([18, 22, 24, 27]);
+    expect(nextTempo(0, 27, 2)).toBe(16);
+  });
+
+  it('counts a beat in smaller parts where it is too long to be felt', () => {
+    const [quarter, dotted] = [TICKS_PER_QUARTER, 1.5 * TICKS_PER_QUARTER];
+    expect([80, 40, 39, 20, 19].map((bpm) => clicksPerBeat(bpm, quarter))).toEqual([1, 1, 2, 2, 4]);
+    expect([40, 27, 13].map((bpm) => clicksPerBeat(bpm, dotted))).toEqual([1, 3, 6]);
   });
 
   it('offers the step above the best tempo played so far', () => {

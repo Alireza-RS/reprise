@@ -13,6 +13,7 @@
 
 import { PART_SECONDS } from '../../content/lessons/parts';
 import { learnerDay } from '../schedule/scheduler';
+import { KNOWN_THRESHOLD } from '../skills/bkt';
 import type { Catalog, SongPath, SongStep } from '../skills/catalog';
 import { shownBy, type Learner } from '../skills/learner';
 import type { SkillDef } from '../skills/types';
@@ -162,23 +163,52 @@ const SINGING = [
 ];
 
 /**
- * Whether a song skill is covered by a larger one the learner already knows,
- * so reviewing it separately would be repetition: bars 1 to 2 are inside
- * bars 1 to 4, and playing in time includes playing the right notes. What is
- * too long to come up in a session covers nothing: its parts still do.
+ * The larger things that a part of a song lies in: bars 1 to 2 are inside bars 1 to 4, and those
+ * inside bars 1 to 8, and playing in time includes playing the right notes. What is too long to
+ * come up in a session holds nothing: its parts still come up.
  */
-export function covered(def: SkillDef, learner: Learner, catalog: Catalog): boolean {
-  if (def.area !== 'song') return false;
-  return catalog.dependents(def.id).some((id) => {
-    const s = learner.get(id);
-    return (
-      !!s &&
-      s.lastCorrect &&
-      learner.known(id) &&
-      id.startsWith('song.') &&
-      !isTooLong(catalog.get(id)!)
-    );
-  });
+function largerThan(id: string, catalog: Catalog): Set<string> {
+  const out = new Set<string>();
+  const open = id.startsWith('song.') ? [id] : [];
+  while (open.length > 0)
+    for (const larger of catalog.dependents(open.pop()!))
+      if (!out.has(larger) && larger.startsWith('song.') && !isTooLong(catalog.get(larger)!)) {
+        out.add(larger);
+        open.push(larger);
+      }
+  return out;
+}
+
+/**
+ * Whether a song skill is covered by a larger one the learner already knows,
+ * so reviewing it separately would be repetition.
+ */
+export const covered = (def: SkillDef, learner: Learner, catalog: Catalog): boolean =>
+  [...largerThan(def.id, catalog)].some(
+    (id) => learner.known(id) && learner.get(id)?.lastCorrect === true,
+  );
+
+/**
+ * How sure it is that something can be done, 0 to 1: a part of a song at least as sure as anything
+ * larger that it lies in. A part that a larger one covers is not asked for any more, so a slip from
+ * before would otherwise stand against it for ever, and its song would never be done.
+ */
+export const sureOf = (id: string, learner: Learner, catalog: Catalog): number =>
+  Math.max(
+    ...[id, ...largerThan(id, catalog)].map((one) =>
+      learner.introduced(one) ? learner.pKnow(one) : 0,
+    ),
+  );
+
+/** Whether a part of a song can be played, by itself or within a larger one. */
+export const inHand = (id: string, learner: Learner, catalog: Catalog): boolean =>
+  sureOf(id, learner, catalog) >= KNOWN_THRESHOLD;
+
+/** Since when it can be, or null as long as it cannot. */
+export function inHandSince(id: string, learner: Learner, catalog: Catalog): number | null {
+  const days = [id, ...largerThan(id, catalog)].map((one) => learner.get(one)?.knownAt ?? null);
+  const since = days.filter((day) => day !== null);
+  return since.length > 0 ? Math.min(...since) : null;
 }
 
 /** The songs that sessions work through, in order: the learner's own come first. Goals for later are left alone. */
@@ -192,19 +222,15 @@ function songsInTurn(catalog: Catalog): Song[] {
   return [...mine, ...builtIn];
 }
 
-/** The song to work on: the first whose notes are not yet all known. */
+/** The song to work on: the first that has not been learned yet. */
 export function currentSong(
   learner: Learner,
   catalog: Catalog,
   preferred: string | null,
 ): string | null {
-  const isDone = ({ id }: Song) => {
-    const steps = catalog.path(id)?.steps ?? [];
-    return steps.length > 0 && steps.every((s) => learner.known(s.notes));
-  };
   if (preferred && catalog.song(preferred)) return preferred;
   const songs = songsInTurn(catalog);
-  return (songs.find((song) => !isDone(song)) ?? songs[0])?.id ?? null;
+  return (songs.find(({ id }) => !songLearned(learner, catalog, id)) ?? songs[0])?.id ?? null;
 }
 
 type Here = Pick<PlanInput, 'catalog' | 'can'>;
@@ -232,8 +258,8 @@ const isPlayed = (path: SongPath, here: Here): boolean =>
   path.steps.some((step) => isHere(step.notes, here));
 
 /** Whether a skill has been taken in far enough for the next one to rest on it. */
-const isReady = (learner: Learner, id: string) =>
-  learner.introduced(id) && learner.pKnow(id) >= READY;
+const isReady = (learner: Learner, catalog: Catalog, id: string) =>
+  sureOf(id, learner, catalog) >= READY;
 
 /** Whether nothing stands before a skill. What cannot be practised here, for whatever reason, does not. */
 export function isOpen(
@@ -242,19 +268,19 @@ export function isOpen(
 ): boolean {
   return (catalog.get(id)?.prereqs ?? []).every((under) => {
     const def = catalog.get(under);
-    return !def || !can(def) || isReady(learner, under);
+    return !def || !can(def) || isReady(learner, catalog, under);
   });
 }
 
 /** Whether every part of a song can be played note by note, up to the largest ones. */
 export function songLearned(learner: Learner, catalog: Catalog, songId: string): boolean {
   const all = catalog.path(songId)?.all ?? [];
-  return all.length > 0 && all.every((step) => learner.known(step.notes));
+  return all.length > 0 && all.every((step) => inHand(step.notes, learner, catalog));
 }
 
 /** Whether all of a song can be tried in one go: every part of it can be played in time. */
-const isReadyForAll = (learner: Learner, path: SongPath): boolean =>
-  path.steps.every((step) => isReady(learner, step.time));
+const isReadyForAll = (learner: Learner, catalog: Catalog, path: SongPath): boolean =>
+  path.steps.every((step) => isReady(learner, catalog, step.time));
 
 /**
  * What is too long for a session and has its time now: all of a long song in one go, once every part
@@ -272,7 +298,7 @@ export function longOnes(
     .map((state) => catalog.get(state.id));
   const first = songsInTurn(catalog)
     .map(({ id }) => catalog.path(id)!)
-    .filter((path) => !learner.introduced(path.through) && isReadyForAll(learner, path))
+    .filter((path) => !learner.introduced(path.through) && isReadyForAll(learner, catalog, path))
     .map((path) => catalog.get(path.through));
   return [...due, ...first].filter(isHeld);
 }
@@ -292,12 +318,13 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
   const push = (id: string | null) => {
     if (id && !out.includes(id) && !learner.introduced(id) && isHere(id, input)) out.push(id);
   };
-  const ready = (id: string) => isReady(learner, id);
+  const ready = (id: string) => isReady(learner, catalog, id);
   const [path, ...others] = pathsTaught(input);
 
   if (path) {
     // What all of it is for comes before anything else: the whole song, once every part of it can be played in time.
-    if (isReadyForAll(learner, path) && !isTooLong(catalog.get(path.through)!)) push(path.through);
+    if (isReadyForAll(learner, catalog, path) && !isTooLong(catalog.get(path.through)!))
+      push(path.through);
     const allowed = Math.max(1, input.shape?.newPassages ?? USUAL_SHAPE.newPassages);
     let open = allowed;
     const restsOn = (step: SongStep) =>
@@ -663,7 +690,7 @@ export function nextForEar(
     others
       .filter((id) => learner.isDue(id, now))
       .sort((a, b) => learner.recall(a, now) - learner.recall(b, now))[0] ??
-    others.find((id) => !isReady(learner, id)) ??
+    others.find((id) => !isReady(learner, catalog, id)) ??
     all.find((id) => !learner.introduced(id) && isOpen(id, input)) ??
     met[0] ??
     null

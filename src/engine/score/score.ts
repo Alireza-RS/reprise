@@ -25,6 +25,7 @@ import {
 import { type Key, type Mode } from '../music/scales';
 import { parseChord, type Chord } from '../music/chords';
 import { isLoudSign, type LoudSign } from './loudness';
+import { handIn, takeFor, type AtHand } from './athand';
 import { mainPace, pacesHeld, pacesIn, type Paces, type Timed } from './pace';
 import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE } from './ticks';
 
@@ -63,6 +64,8 @@ export interface ScoreNote {
   lyricContinues?: boolean;
   /** The little notes that are printed before it, or before its chord, as MIDI numbers. */
   little?: number[];
+  /** How it is played on a guitar, where the song says so. */
+  atHand?: AtHand;
 }
 
 export interface ScoreRest {
@@ -698,8 +701,11 @@ export function parseScore(abc: string): Score {
   });
 
   const notes = voices.flatMap((v) => v.notes);
+  const taken = handIn(abc);
   notes.forEach((n, i) => {
     n.id = i;
+    const atHand = takeFor(taken[hasPickup ? n.bar : n.bar - 1], n.tickInBar, n.midi);
+    if (atHand) n.atHand = atHand;
   });
 
   // The melody keeps the top note where the first voice has chords.

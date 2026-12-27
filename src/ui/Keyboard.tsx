@@ -39,9 +39,10 @@ export interface KeyboardProps {
 }
 
 const WHITE_ROW = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'"];
-const BLACK_ROW = ['w', 'e', '', 't', 'y', 'u', '', 'o', 'p', '', ']'];
+/** What lies between them, one row up. Where two white keys have no black one between them, its letter plays nothing. */
+const BLACK_ROW = ['w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']'];
 
-/** Which computer key plays which note, starting from the C at or below `low`. */
+/** Which computer key plays which note, starting from the white key at or below `low`. */
 export function computerKeyMap(low: number, high: number): Map<string, number> {
   const map = new Map<string, number>();
   let midi = low;
@@ -56,6 +57,17 @@ export function computerKeyMap(low: number, high: number): Map<string, number> {
     }
   }
   return map;
+}
+
+/**
+ * The keys to show for these notes: no more than they need, so that a finger finds them on a phone,
+ * and an octave at the least. They begin with a C or an F, by which a learner finds their way.
+ */
+export function keysFor(midis: readonly number[]): { low: number; high: number } {
+  let low = Math.min(...midis);
+  if (!Number.isFinite(low)) return { low: 60, high: 72 };
+  while (pitchClass(low) !== 0 && pitchClass(low) !== 5) low -= 1;
+  return { low, high: Math.max(low + 12, ...midis) };
 }
 
 /** Piano keys on the screen. They also answer to the computer keyboard: A S D F G ... for white keys, W E T Y U for black. */

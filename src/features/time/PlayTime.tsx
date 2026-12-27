@@ -6,7 +6,6 @@ import { audio, feedbackSound, playSequence, type Sequence } from '../../audio/e
 import { micState } from '../../audio/mic';
 import { Outcome } from '../../drills/common';
 import type { DrillProps, DrillResult } from '../../drills/types';
-import { keysForSong } from '../../drills/WaitChunk';
 import { chordVoicing, prettyChord, type Chord } from '../../engine/music/chords';
 import { namesIn, noteName } from '../../engine/music/notes';
 import { excerpt } from '../../engine/score/excerpt';
@@ -17,16 +16,16 @@ import type { Song } from '../../engine/songs/library';
 import { DRUMS, restingIn } from '../songs/player';
 import { gradeWithChords, judgeChords, type ChordSpotResult } from '../../engine/time/chordplay';
 import { isLoose, windowFor } from '../../engine/time/match';
-import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
+import { atTarget, markedTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { judgeThrough, type Through } from '../../engine/time/through';
 import { passageDrums, passageTimeline, type ChordSpot } from '../../engine/time/timeline';
 import { midiChannel } from '../../midi/midi';
 import { IslandMap } from '../../screens/skills/IslandMap';
 import { mountainNow } from '../../screens/skills/now';
 import { Dock } from '../../ui/Dock';
-import { Keyboard } from '../../ui/Keyboard';
+import { Keyboard, keysFor } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
-import { BeatLights, countInWords, RunReport, RunStatus, TempoRow } from './parts';
+import { BeatLights, countInWords, RunReport, RunStatus, TempoRow, lightsOf } from './parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from './run';
 import { ThroughWords } from './ThroughWords';
 
@@ -133,7 +132,7 @@ function TimedPassage({
   const chords = mode === 'chords';
   const fromBar = def.params.fromBar as number;
   const toBar = def.params.toBar as number;
-  const target = clampTempo(tempoOf(song.score, fromBar, toBar));
+  const target = markedTempo(tempoOf(song.score, fromBar, toBar));
   const ladder = useMemo(() => tempoLadder(target), [target]);
   const state = learner().get(def.id);
   const best = state?.level ?? 0;
@@ -307,7 +306,10 @@ function TimedPassage({
   const outside = song.score.notes
     .filter((n) => (n.bar < fromBar || n.bar > toBar) && charOf(n.startChar) !== null)
     .map((n) => n.startChar);
-  const range = keysForSong(song.score);
+  const range = useMemo(
+    () => keysFor(timeline.onsets.flatMap(({ midi }) => midi ?? [])),
+    [timeline],
+  );
   const shapes = useMemo(() => {
     const seen = new Map<string, { chord: Chord; keys: number[] }>();
     for (const spot of timeline.chords)
@@ -459,12 +461,7 @@ function TimedPassage({
           )}
           {active && (
             <div class="row">
-              <BeatLights
-                beatsPerBar={timeline.beatsPerBar}
-                beat={run.beat}
-                countIn={timeline.countInBeats}
-                phase={run.phase}
-              />
+              <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
               <RunStatus demo={run.demo} phase={run.phase} doing="Play" />
               <button
                 type="button"

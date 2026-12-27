@@ -4,7 +4,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { dayPhrase } from '../../app/format';
 import { href } from '../../app/router';
-import { catalog, learner, prefs } from '../../app/state';
+import { catalog, isLearned, learner, prefs } from '../../app/state';
 import { lessonById } from '../../content/lessons';
 import { noteName } from '../../engine/music/notes';
 import { chunkLabel } from '../../engine/score/chunks';
@@ -103,12 +103,11 @@ function songsToSing(): Song[] {
 
 function SongRow(props: { song: Song; range: VoiceRange | null }) {
   const { song, range } = props;
-  const model = learner();
   const steps = (catalog.value.path(song.id)?.steps ?? []).flatMap(({ chunk, sing }) =>
     sing ? [{ chunk, sing }] : [],
   );
-  const known = steps.filter((s) => model.known(s.sing)).length;
-  const next = steps.find((s) => !model.known(s.sing)) ?? steps.at(-1);
+  const known = steps.filter((s) => isLearned(s.sing)).length;
+  const next = steps.find((s) => !isLearned(s.sing)) ?? steps.at(-1);
   if (!next) return null;
   const at = range && fitTune(tuneOf(song), song.score.signature, range);
   const isBeyond = !!at && at.above + at.below > 0;

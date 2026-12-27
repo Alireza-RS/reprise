@@ -16,6 +16,8 @@ export interface Key {
   /** When it is struck and how long it is held, in seconds. */
   at: number;
   dur: number;
+  /** When it is over on the page, where a finger lets go a little earlier. */
+  over?: number;
   midi: number;
   part: Part;
   /** Who plays it, where it is not the piano: no pedal holds such a note, and it ends where it is written to end. */
@@ -63,7 +65,9 @@ const BASS = 55;
 const LONGEST = 6;
 const LAST_RING = 2.5;
 /** Where nothing is written for longer than this, silence is meant, and the pedal goes up with the hands. */
-const SILENCE = 0.4;
+const SILENCE = 0.1;
+/** Last notes that are written shorter than this are meant to be short. */
+const SHORT_END = 0.4;
 
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
 const isNear = (a: number, b: number) => {
@@ -73,21 +77,31 @@ const isNear = (a: number, b: number) => {
   return a !== b && (near || (Math.max(a, b) < 60 && [1, 2, 10, 11].includes(apart)));
 };
 
-/** The moments at which a pianist changes the pedal: a new bass, or a note that would be mud with what rings. */
-export function pedalChanges(keys: readonly Key[]): number[] {
+/** The pedal goes up: what was struck before `at` rings until `until`, unless a finger holds it for longer. */
+export interface Lift {
+  at: number;
+  until: number;
+}
+
+/**
+ * The moments at which a pianist changes the pedal: a new bass, a note that would be mud with
+ * what rings, and every rest of both hands.
+ */
+export function pedalChanges(keys: readonly Key[]): Lift[] {
   const inOrder = [...keys].sort((a, b) => a.at - b.at);
-  const changes: number[] = [];
+  const changes: Lift[] = [];
   let since = 0;
   let ringing: Key[] = [];
-  /** Until when a finger holds anything. */
+  /** Until when a finger holds anything, and until when something stands on the page. */
   let held = 0;
+  let written = 0;
   for (let i = 0; i < inOrder.length;) {
     const { at } = inOrder[i]!;
     let j = i;
     while (j < inOrder.length && inOrder[j]!.at <= at + MOMENT) j += 1;
     const struck = inOrder.slice(i, j);
-    if (ringing.length > 0 && at - held > SILENCE) {
-      changes.push(held);
+    if (ringing.length > 0 && at - written > SILENCE) {
+      changes.push({ at: (held + at) / 2, until: held });
       ringing = [];
     }
     // What a finger still holds rings on whatever the foot does.
@@ -99,14 +113,19 @@ export function pedalChanges(keys: readonly Key[]): number[] {
       ({ midi }) => midi < CLEAR_FROM && byPedal.some((key) => isNear(midi, key.midi)),
     );
     if (ringing.length > 0 && (isNewBass || isMud || at - since > LONGEST)) {
-      changes.push(at);
+      changes.push({ at, until: at + LATE_LIFT });
       since = at;
       ringing = ringing.filter((key) => key.at + key.dur >= at + MOMENT);
     } else if (ringing.length === 0) since = at;
     ringing.push(...struck);
-    held = struck.reduce((most, key) => Math.max(most, key.at + key.dur), held);
+    for (const key of struck) {
+      held = Math.max(held, key.at + key.dur);
+      written = Math.max(written, key.over ?? key.at + key.dur);
+    }
     i = j;
   }
+  const last = inOrder.at(-1);
+  if (last && written - last.at < SHORT_END) changes.push({ at: Infinity, until: held });
   return changes;
 }
 
@@ -184,12 +203,12 @@ export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }
   const roll = dice(11);
   const either = () => 2 * roll() - 1;
   /** The first change of the pedal after a stroke. */
-  const nextChange = (at: number): number | undefined => {
+  const nextChange = (at: number): Lift | undefined => {
     let from = 0;
     let to = changes.length;
     while (from < to) {
       const mid = (from + to) >> 1;
-      if (changes[mid]! > at + MOMENT) to = mid;
+      if (changes[mid]!.at > at + MOMENT) to = mid;
       else from = mid + 1;
     }
     return changes[from];
@@ -202,7 +221,7 @@ export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }
         ? 0
         : change === undefined
           ? Math.max(last, at) + LAST_RING
-          : change + LATE_LIFT;
+          : change.until;
     const until = Math.max(at + dur, lifted);
     const start = Math.max(0, paced(at) + UNEVEN.by * either());
     const rise =

@@ -24,11 +24,9 @@ import {
   pageOf,
   placesOn,
   readyToAdd,
-  toKeep,
   usualPick,
   wholeOf,
   type Picked,
-  type ToKeep,
 } from '../../engine/songs/offer';
 import { Sheet as Overlay } from '../../ui/Sheet';
 import { Terms } from '../../ui/Terms';
@@ -222,7 +220,7 @@ function Which(props: { songs: FileSong[]; at: number; onChoose: (at: number) =>
 export function Preview(props: {
   offer: Offer;
   /** What the buttons do. They wait for it, and what goes wrong is said here. */
-  onAdd: (offer: Offer, song: ToKeep, waits: boolean) => Promise<void>;
+  onAdd: (offer: Offer, song: FileSong, pick: Picked, waits: boolean) => Promise<void>;
   onClose: () => void;
 }) {
   const { offer } = props;
@@ -287,7 +285,7 @@ export function Preview(props: {
     setIsBusy(true);
     setProblem('');
     try {
-      await props.onAdd(offer, toKeep(song, pick), waits);
+      await props.onAdd(offer, song, pick, waits);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
       setIsBusy(false);

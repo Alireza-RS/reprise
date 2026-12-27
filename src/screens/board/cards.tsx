@@ -6,7 +6,7 @@ import { APP_NAME } from '../../app/brand';
 import { dayPhrase, minutesPhrase, plural } from '../../app/format';
 import { useDocs } from '../../app/hooks';
 import { href } from '../../app/router';
-import { catalog, learner, now, prefs, songs, today } from '../../app/state';
+import { catalog, isLearned, learner, now, prefs, songs, today } from '../../app/state';
 import { micState } from '../../audio/mic';
 import { LESSONS } from '../../content/lessons';
 import { HANDS_SETS } from '../../content/hands';
@@ -268,7 +268,7 @@ export function VoiceCard(props: { songId: string | null }) {
   // What is written for a guitar is not there to be sung.
   const steps = song && song.instrument !== 'guitar' ? catalog.value.path(song.id)!.steps : [];
   const parts = steps.flatMap(({ sing }) => sing ?? []);
-  const sung = parts.filter((id) => model.known(id)).length;
+  const sung = parts.filter(isLearned).length;
   return (
     <Card edge="sage" label="Sing" title="Voice" to="voice" testId="voice-card">
       <p>

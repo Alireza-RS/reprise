@@ -336,7 +336,8 @@ describe('a long song at a glance', () => {
 
   it('knows which bars can be played, wherever they come back', () => {
     const learner = learnerOf(learned(['song.long.notes.1-4', 'song.long.notes.19-20'], 5));
-    const bars = [...barsKnown(learner, path, song.plan)].sort((a, b) => a - b);
+    const known = barsKnown((id) => learner.known(id), path, song.plan);
+    const bars = [...known].sort((a, b) => a - b);
     expect(bars).toEqual([1, 2, 3, 4, 9, 10, 11, 12, 19, 20, 25, 26, 27, 28]);
   });
 

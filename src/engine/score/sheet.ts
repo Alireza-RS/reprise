@@ -9,6 +9,7 @@
 
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import type { DrumHit } from '../drums/kit';
+import { takeFor, type AtHand, type Taken } from './athand';
 import { paceAt, type Pace, type Timed } from './pace';
 import { loudIn, type LoudSign } from './loudness';
 import { beatTicksFor, HAIR, TICKS_PER_WHOLE } from './score';
@@ -26,6 +27,8 @@ export interface Shape {
 export interface SheetPitch extends SpelledNote {
   /** Held on into the next note of its voice, by a curved line. */
   tie?: boolean;
+  /** How it is played on a guitar, where whoever wrote it down says so. */
+  atHand?: AtHand;
 }
 
 /** `n` notes in the time of `of`: a triplet is 3 in the time of 2. */
@@ -286,6 +289,8 @@ export interface Sounding {
   event: number;
   /** The little notes before it, or before the chord to which it belongs. */
   little?: number[];
+  /** How it is played on a guitar, where that is said. */
+  atHand?: AtHand;
 }
 
 const OCTAVE_OF: Readonly<Record<SheetClef, number>> = { treble: 0, bass: 0, 'treble-8': -12 };
@@ -310,7 +315,11 @@ export function sounding(sheet: Sheet): Sounding[] {
           const tied = open[voice]!.get(midi);
           // Where a voice leaves its bar early there is a silence, and nothing is held across it.
           const before = tied && Math.abs(tied.start + tied.dur - at) <= HAIR ? tied : undefined;
-          const note = before ?? { voice, midi, start: at, dur: 0, bar: b, event: e, ...little };
+          const hand = pitch.atHand ? { atHand: pitch.atHand } : {};
+          const note = before ?? {
+            ...{ voice, midi, start: at, dur: 0, bar: b, event: e },
+            ...{ ...little, ...hand },
+          };
           if (!before) out.push(note);
           note.dur += ticks;
           if (pitch.tie) held.set(midi, note);
@@ -322,6 +331,45 @@ export function sounding(sheet: Sheet): Sounding[] {
     barStart += barLength(bar);
   });
   return out.sort((a, b) => a.voice - b.voice || a.start - b.start || a.midi - b.midi);
+}
+
+/** What is said of how its notes are played on a guitar, bar by bar. */
+export function takenIn(sheet: Sheet): (Taken[] | undefined)[] {
+  const isSaid = sheet.bars.map((bar) =>
+    bar.voices.some((events) => events.some((e) => e.pitches.some((p) => p.atHand))),
+  );
+  if (!isSaid.some(Boolean)) return [];
+  const starts: number[] = [];
+  sheet.bars.reduce((start, bar, b) => (starts[b] = start) + barLength(bar), 0);
+  const out: (Taken[] | undefined)[] = sheet.bars.map(() => undefined);
+  for (const { midi, start, bar, atHand } of sounding(sheet))
+    if (atHand) (out[bar] ??= []).push({ at: start - starts[bar]!, midi, ...atHand });
+  return out;
+}
+
+/** The page with what a text says of how its notes are played on a guitar. */
+export function withTaken(sheet: Sheet, said: readonly (readonly Taken[] | undefined)[]): Sheet {
+  if (!said.some(Boolean)) return sheet;
+  const holds = inForce(sheet);
+  const bars = sheet.bars.map((bar, b) => {
+    const own = said[b] && [...said[b]];
+    if (!own) return bar;
+    const voices = bar.voices.map((events, v) => {
+      let next = 0;
+      return events.map((event) => {
+        const at = next;
+        next += eventTicks(event);
+        const pitches = event.pitches.map((pitch) => {
+          const midi = spelledToMidi(pitch) + OCTAVE_OF[holds[b]!.clefs[v]!];
+          const atHand = takeFor(own, at, midi);
+          return atHand ? { ...pitch, atHand } : pitch;
+        });
+        return { ...event, pitches };
+      });
+    });
+    return { ...bar, voices };
+  });
+  return { ...sheet, bars };
 }
 
 /** What each voice says of how loud it is to be, bar after bar as written: in ticks from the beginning. */

@@ -24,6 +24,9 @@ export function DrillHost(props: {
   const { def } = props;
   const Component = DRILLS[def.drill];
   const [showWhy, setShowWhy] = useState(false);
+  /** The title of a question about a note names the note. It is not shown before the answer is in. */
+  const [isAnswered, setIsAnswered] = useState(false);
+  const title = isAnswered ? def.title : (def.asks ?? def.title);
   const lesson = lessonById(def.why);
   // A lesson that is about to be read opens with its own title.
   const titled = def.drill !== 'why' || (!props.fresh && !props.inShort);
@@ -41,7 +44,7 @@ export function DrillHost(props: {
     >
       <div class="drill-top">
         <span class="small muted">
-          {[props.label, titled ? def.title : undefined].filter(Boolean).join(': ')}
+          {[props.label, titled ? title : undefined].filter(Boolean).join(': ')}
         </span>
         {lesson && def.drill !== 'why' && (
           <button
@@ -60,7 +63,12 @@ export function DrillHost(props: {
         </div>
       )}
       {Component ? (
-        <ResultShown.Provider value={props.onShown}>
+        <ResultShown.Provider
+          value={(result) => {
+            setIsAnswered(true);
+            props.onShown(result);
+          }}
+        >
           <Component
             def={def}
             fresh={props.fresh}

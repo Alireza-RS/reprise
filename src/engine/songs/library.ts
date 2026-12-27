@@ -7,6 +7,12 @@ import { formOf } from '../score/form';
 import { parseScore, ScoreError, type Score } from '../score/score';
 import type { Others } from './whole';
 
+/**
+ * Which reading of pieces this is. It goes up by one whenever the app has learned to read the free
+ * pieces, or files of notes, better: songs from before then offer to be brought up to date.
+ */
+export const READING = 1;
+
 export interface SongRecord {
   /** Letters, digits and dashes only: it becomes part of skill ids. */
   id: string;
@@ -18,6 +24,8 @@ export interface SongRecord {
   instrument?: 'keys' | 'guitar' | 'voice';
   purpose?: string;
   addedAt?: number;
+  /** The reading (READING) that its notes come from. Nothing where it is older than the first that was counted. */
+  reading?: number;
   /** The library it was found in, the terms it is given away under, and who typed the notes in. */
   terms?: SongTerms;
   /** Everybody else who plays in it. They are heard with it, and nothing of theirs is practised. */

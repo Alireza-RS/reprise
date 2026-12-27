@@ -121,6 +121,16 @@ describe('the strokes of a file', () => {
     expect(read(struck(...kept.slice(0, 7)), 56).said[0]).toBe('0 p');
     // All alike: nothing was said.
     expect(read(struck(90, 90, 90)).said).toEqual([]);
+    // A wedge that ends without a letter is as soft there as ppp, by chance. Where ppp stands by itself as well, it is one.
+    const faded = [69, 69, 69, 65, 61, 58, 53, 69, 69, 69, 69, 69];
+    const fades = ['0 p', '2 diminuendo('];
+    expect(read(struck(...faded)).said).toEqual([...fades, '6 diminuendo)', '7 p']);
+    expect(read(struck(...faded, 53)).said).toEqual([
+      ...fades,
+      '6 diminuendo) ppp',
+      '7 p',
+      '12 ppp',
+    ]);
   });
 
   it('are measured bar by bar where a hand has played them', () => {

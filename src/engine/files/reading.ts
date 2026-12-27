@@ -37,6 +37,7 @@ import {
   type Placed,
 } from './filesong';
 import { standLoud, type Loudness } from './loud';
+import { closeCurves, joinVoices } from './ties';
 import { tameTuplets } from './tuplets';
 
 /** The names that notation programs give to the shapes of notes. */
@@ -217,29 +218,6 @@ export function clefAt(clefs: ReadonlyMap<number, SheetClef>, bar: number): Shee
 }
 
 /**
- * Takes away a curve that begins at a note but does not end at the next. Some
- * files have such: then the next note is struck again although it is the same.
- */
-function closeCurves(voice: Reading, held: ReadonlySet<SheetPitch>): void {
-  const line = [...voice.bars.keys()]
-    .sort((a, b) => a - b)
-    .flatMap((b) => voice.bars.get(b)!.sort((x, y) => x.at - y.at));
-  line.forEach((placed, i) => {
-    const next = line[i + 1]?.event.pitches ?? [];
-    const leads = (p: SheetPitch) =>
-      next.some((n) => spelledToMidi(n) === spelledToMidi(p) && held.has(n));
-    if (placed.event.pitches.some((p) => p.tie && !leads(p)))
-      placed.event = {
-        ...placed.event,
-        pitches: placed.event.pitches.map((p) => {
-          const { tie: _tie, ...struck } = p;
-          return p.tie && !leads(p) ? struck : p;
-        }),
-      };
-  });
-}
-
-/**
  * Two voices that meet on one note are often printed with one head for both,
  * and the file hides the other. Such a note stays. Any other hidden note is
  * not on the page, and so not in the song.
@@ -347,6 +325,7 @@ export function putTogether(
   let staves = 0;
   for (const part of readings) {
     uncover(part);
+    joinVoices(part, frame.lengths);
     for (const voice of part.voices.values()) closeCurves(voice, part.held);
     // The same notes as numbers on strings: not needed where they are there as notes.
     const isOnlyTablature = part.tablature.size === part.clefs.size;

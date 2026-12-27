@@ -210,6 +210,9 @@ function asTyped(strikes: readonly Strike[], program = 0): Said | null {
   const runs = runsOf(moments, meanings);
 
   const said: Said = new Map();
+  /** Where letters stand at the end of a wedge, and which ones stand somewhere by themselves. */
+  const behindWedges: { at: number; means: Meaning }[] = [];
+  const alone = new Set<Meaning>();
   const say = (at: number, name: string) => {
     const here = said.get(at) ?? [];
     if (!here.includes(name)) said.set(at, [...here, name]);
@@ -270,7 +273,12 @@ function asTyped(strikes: readonly Strike[], program = 0): Said | null {
       continue;
     }
     isLost = false;
-    if (closeWay({ at: first!.at, force }) || means !== letter) say(first!.at, means);
+    const isBehind = closeWay({ at: first!.at, force });
+    if (isBehind || means !== letter) {
+      say(first!.at, means);
+      if (isBehind) behindWedges.push({ at: first!.at, means });
+      else alone.add(means);
+    }
     letter = means;
     way = [last];
     for (const stroke of strokes) {
@@ -279,6 +287,14 @@ function asTyped(strikes: readonly Strike[], program = 0): Said | null {
     }
   }
   closeWay();
+  // Where nobody has typed a letter behind a wedge it ends somewhere, and by chance that may be the
+  // strength of a letter. So one that is rare anyway and never stands by itself is none.
+  for (const { at, means } of behindWedges)
+    if (RARE.has(means) && !alone.has(means))
+      said.set(
+        at,
+        said.get(at)!.filter((name) => name !== means),
+      );
   return said;
 }
 

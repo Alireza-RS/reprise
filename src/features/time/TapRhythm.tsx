@@ -10,7 +10,7 @@ import { patternTimeline } from '../../engine/time/timeline';
 import { Dock } from '../../ui/Dock';
 import { Notation } from '../../ui/Notation';
 import { TapPad } from '../../ui/TapPad';
-import { BeatLights, countInWords, KIND_WORDS, RunReport, RunStatus } from './parts';
+import { BeatLights, countInWords, KIND_WORDS, RunReport, RunStatus, lightsOf } from './parts';
 import { EMPTY_TIMELINE, useCurrentOnset, useTimedRun, type RunOutcome } from './run';
 
 /** The pattern each set showed last, so that the same one does not come twice running. */
@@ -170,12 +170,7 @@ export function TapRhythm({ def, fresh, onDone }: DrillProps) {
           )}
           {active && (
             <div class="row">
-              <BeatLights
-                beatsPerBar={timeline.beatsPerBar}
-                beat={run.beat}
-                countIn={timeline.countInBeats}
-                phase={run.phase}
-              />
+              <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
               <RunStatus demo={run.demo} phase={run.phase} doing="Tap" />
               {run.demo && (
                 <button

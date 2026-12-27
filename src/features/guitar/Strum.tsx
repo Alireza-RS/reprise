@@ -14,7 +14,7 @@ import { CHORD_SHAPES, soundingOf } from '../../engine/guitar/chords';
 import { strumRhythm, swingsOf } from '../../engine/guitar/strum';
 import { patternTimeline } from '../../engine/time/timeline';
 import { Dock } from '../../ui/Dock';
-import { BeatLights, countInWords, RunReport, RunStatus } from '../time/parts';
+import { BeatLights, countInWords, RunReport, RunStatus, lightsOf } from '../time/parts';
 import { useTimedRun, type RunOutcome, type TimedRun } from '../time/run';
 import { useStrums } from './listen';
 import { GuitarGate, IF_YOU_PLAYED, StrumChart, Uncounted, wantGuitar } from './parts';
@@ -154,12 +154,7 @@ export function StrumDrill({ def, fresh, onDone }: DrillProps) {
             )}
             {isActive && (
               <div class="row">
-                <BeatLights
-                  beatsPerBar={timeline.beatsPerBar}
-                  beat={run.beat}
-                  countIn={timeline.countInBeats}
-                  phase={run.phase}
-                />
+                <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
                 <RunStatus demo={run.demo} phase={run.phase} doing="Strum" />
                 {run.demo && (
                   <button

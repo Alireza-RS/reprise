@@ -1,12 +1,14 @@
 import { useComputed } from '@preact/signals';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
 import { dayPhrase, speedPhrase } from '../app/format';
+import { showWhole } from '../app/host';
 import { barNow, isOn, play, shareNow, stop } from '../app/player';
 import { goBackTo, href } from '../app/router';
 import {
   catalog,
   chooseSong,
+  isLearned,
   keepForLater,
   learner,
   now,
@@ -20,7 +22,6 @@ import { chunkLabel } from '../engine/score/chunks';
 import { excerpt, wholeTune } from '../engine/score/excerpt';
 import { tempoOf } from '../engine/score/score';
 import { currentSong } from '../engine/session/planner';
-import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { timeOfBar, type Mark } from '../engine/player/piece';
 import { placeIn, sectionsOf, stepsOf } from '../engine/songs/glance';
 import {
@@ -40,17 +41,16 @@ import { Terms } from '../ui/Terms';
 import { WordsPicture } from '../ui/WordsPicture';
 import { Quest } from './skills/Quest';
 import { AtAGlance } from './song/AtAGlance';
+import { Newer } from './song/Newer';
 
 /** A longer piece shows as many bars at first, and as many parts beyond those that have been begun. */
 const SOME_BARS = 16;
 const SOME_PARTS = 8;
 
 function Status(props: { skill: string }) {
-  const model = learner();
-  const state = model.get(props.skill);
-  if (!state) return <span class="pill">new</span>;
-  if (state.pKnow >= KNOWN_THRESHOLD) return <span class="pill good">known</span>;
-  return <span class="pill warn">learning</span>;
+  if (isLearned(props.skill)) return <span class="pill good">known</span>;
+  if (learner().get(props.skill)) return <span class="pill warn">learning</span>;
+  return <span class="pill">new</span>;
 }
 
 /** "3 February 2027". */
@@ -111,6 +111,12 @@ export function SongScreen(props: { songId: string }) {
   const [showsParts, setShowsParts] = useState(false);
   /** The section that is looked at. */
   const [picked, setPicked] = useState<number | null>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  /** How often it has been started here. The sheet may be another one then, and is brought to where it can be read. */
+  const [starts, setStarts] = useState(0);
+  useEffect(() => {
+    if (starts > 0 && sheet.current) showWhole(sheet.current);
+  }, [starts]);
   const sections = useMemo(
     () => (song ? sectionsOf(song.score, song.plan) : []),
     [song?.score, song?.plan],
@@ -181,6 +187,7 @@ export function SongScreen(props: { songId: string }) {
   /** Plays all of it from a bar on, or from the beginning. */
   const hear = (from?: number) => {
     if (isLong) setShowsAll(true);
+    setStarts((n) => n + 1);
     play(piece, from === undefined ? undefined : timeOfBar(piece.bars, from));
   };
 
@@ -203,6 +210,7 @@ export function SongScreen(props: { songId: string }) {
         {song.score.tempoGiven ? '' : ' (no tempo was written, so this is a default)'}.
       </p>
       {song.terms && <Terms terms={song.terms} />}
+      <Newer key={song.id} song={song} />
       {sections.length > 1 && (
         <AtAGlance
           song={song}
@@ -220,23 +228,7 @@ export function SongScreen(props: { songId: string }) {
         />
       )}
       <div class="card">
-        <Notation
-          abc={cut.abc}
-          lit={{ piece: piece.name, charOf }}
-          dim={outside}
-          label={`The notation of ${song.title}`}
-          follow={isLong && showsAll}
-        />
-        {isCut && (
-          <button
-            type="button"
-            class="quiet"
-            onClick={() => setShowsAll(true)}
-            data-testid="show-all"
-          >
-            Show all {song.score.barCount} bars
-          </button>
-        )}
+        {/* (Above the sheet, which on a phone may be three screens long.) */}
         <div class="row">
           <button
             type="button"
@@ -245,7 +237,6 @@ export function SongScreen(props: { songId: string }) {
           >
             {isPlaying ? 'Stop' : section ? `Play from bar ${section.fromBar}` : 'Play it'}
           </button>
-          <ToFreestyle home={`song/${song.id}`} />
           {isSessionSong ? (
             <span class="pill good" data-testid="session-song">
               Your sessions work on this song
@@ -270,6 +261,28 @@ export function SongScreen(props: { songId: string }) {
               Let the app choose again
             </button>
           )}
+        </div>
+        <div ref={sheet}>
+          <Notation
+            abc={cut.abc}
+            lit={{ piece: piece.name, charOf }}
+            dim={outside}
+            label={`The notation of ${song.title}`}
+            follow={isLong && showsAll}
+          />
+        </div>
+        {isCut && (
+          <button
+            type="button"
+            class="quiet"
+            onClick={() => setShowsAll(true)}
+            data-testid="show-all"
+          >
+            Show all {song.score.barCount} bars
+          </button>
+        )}
+        <div class="row">
+          <ToFreestyle home={`song/${song.id}`} />
           <a class="button" href={href(`edit/${song.id}`)} data-testid="change-notes">
             Change the notes
           </a>

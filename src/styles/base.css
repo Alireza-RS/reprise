@@ -2063,6 +2063,7 @@ ul.left {
 }
 .beat-lights {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.45rem;
   justify-content: center;
   align-items: center;
@@ -2082,6 +2083,11 @@ ul.left {
 }
 .beat-light.first {
   border-color: var(--muted);
+}
+/* A part of a beat that is too long to be felt as one. */
+.beat-light.between {
+  width: 0.8rem;
+  height: 0.8rem;
 }
 .beat-light.on {
   background: var(--accent);

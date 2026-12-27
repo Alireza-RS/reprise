@@ -12,7 +12,7 @@
 
 import { isNatural, type Clef } from './music/notes';
 import { pitchClass } from './music/pitch';
-import { covered } from './session/planner';
+import { covered, inHand, sureOf } from './session/planner';
 import type { Catalog } from './skills/catalog';
 import { shownBy, type Learner } from './skills/learner';
 import { readNoteSkill, type NoteKind } from './skills/noteskill';
@@ -86,7 +86,7 @@ function fieldAt(place: Place, input: Omit<MapInput, 'songs'>): Field {
   const { learner, catalog, now } = input;
   const { filledBy, isNext = false, ...rest } = place;
   const fill = filledBy && filledBy.length > 0 ? filledBy : place.skills;
-  const sure = fill.map((id) => (learner.introduced(id) ? learner.pKnow(id) : 0));
+  const sure = fill.map((id) => sureOf(id, learner, catalog));
   const isMissing = learner.gaps.some(
     (gap) =>
       gap.closedAt === null && [gap.root, ...shownBy(gap)].some((id) => place.skills.includes(id)),
@@ -98,7 +98,7 @@ function fieldAt(place: Place, input: Omit<MapInput, 'songs'>): Field {
   return {
     ...rest,
     share: sure.reduce((sum, p) => sum + p, 0) / sure.length,
-    state: fill.every((id) => learner.known(id))
+    state: fill.every((id) => inHand(id, learner, catalog))
       ? 'known'
       : place.skills.some((id) => learner.introduced(id))
         ? 'met'
@@ -269,7 +269,7 @@ export function mountain(songId: string, input: Omit<MapInput, 'songs'>): Island
   const count = parts.length + (top.length > 0 ? 1 : 0);
   const spots = pathUp(count, WIDEST + 2 * MORE_THAN.filter((many) => count > many).length);
   // First up to the top note by note, then once more in time, and then all of it.
-  const isOpen = (id: string) => real([id]).length > 0 && !learner.known(id);
+  const isOpen = (id: string) => real([id]).length > 0 && !inHand(id, learner, catalog);
   const byNote = parts.findIndex((part) => isOpen(part.byNote));
   const next = byNote < 0 ? parts.findIndex((part) => isOpen(part.time)) : byNote;
   const isWon = !!learner.get(path.through)?.knownAt;

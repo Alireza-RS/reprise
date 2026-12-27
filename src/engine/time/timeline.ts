@@ -11,6 +11,7 @@ import type { Chord } from '../music/chords';
 import { noteName } from '../music/notes';
 import { rules } from '../rules';
 import { chordAt, parseScore, type Score, type ScoreBar } from '../score/score';
+import { TICKS_PER_QUARTER } from '../score/ticks';
 
 export interface Onset {
   /** When the note starts, in milliseconds from the passage's first bar line. */
@@ -45,6 +46,8 @@ export interface Timeline {
   beatsPerBar: number;
   /** Length of one beat in milliseconds. */
   beatMs: number;
+  /** Clicks to a beat: more than one where a beat is too long to be felt as one. */
+  clicksPerBeat: number;
   /** Beats of count-in before the passage: whole bars. */
   countInBeats: number;
   /** Length of the passage in beats, from its first bar line to its last. */
@@ -60,6 +63,21 @@ export interface Timeline {
 /** One beat in milliseconds at a tempo. */
 export function beatMs(bpm: number): number {
   return 60_000 / bpm;
+}
+
+/** With more than this between two clicks, in milliseconds, nobody feels a beat any more: the next one comes as a surprise. */
+const WIDEST = 1500;
+
+/**
+ * How many clicks a beat gets. One, as long as that is quick enough to be felt. A slower beat is
+ * counted in the parts it falls into: halves and quarters, or, where it is a dotted note, thirds
+ * and sixths.
+ */
+export function clicksPerBeat(bpm: number, beatTicks: number): number {
+  const isDotted = !Number.isInteger(Math.log2(beatTicks / TICKS_PER_QUARTER));
+  let clicks = 1;
+  while (beatMs(bpm) / clicks > WIDEST) clicks *= clicks === 1 && isDotted ? 3 : 2;
+  return clicks;
 }
 
 const barsBetween = (score: Score, fromBar: number, toBar: number) =>
@@ -117,12 +135,16 @@ export function passageTimeline(
   const last = bars[bars.length - 1];
   const per = beatMs(bpm);
   const beatsPerBar = score.barTicks / score.beatTicks;
+  const time = {
+    bpm,
+    beatsPerBar,
+    beatMs: per,
+    clicksPerBeat: clicksPerBeat(bpm, score.beatTicks),
+    countInBeats: beatsPerBar * rules().countInBars,
+  };
   if (!first || !last) {
     return {
-      bpm,
-      beatsPerBar,
-      beatMs: per,
-      countInBeats: beatsPerBar * rules().countInBars,
+      ...time,
       beats: 0,
       lengthMs: 0,
       onsets: [],
@@ -172,10 +194,7 @@ export function passageTimeline(
 
   const beats = toBeats(endTick);
   return {
-    bpm,
-    beatsPerBar,
-    beatMs: per,
-    countInBeats: beatsPerBar * rules().countInBars,
+    ...time,
     beats,
     lengthMs: beats * per,
     hasFlats: score.signature < 0,

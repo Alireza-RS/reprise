@@ -82,6 +82,7 @@ export const EMPTY_TIMELINE: Timeline = {
   bpm: 60,
   beatsPerBar: 4,
   beatMs: 1000,
+  clicksPerBeat: 1,
   countInBeats: 4,
   beats: 0,
   lengthMs: 0,
@@ -101,7 +102,7 @@ export function storedOffsets(): Record<string, number | undefined> {
 export function useTimedRun(options: TimedRunOptions) {
   const [phase, setPhase] = useState<RunPhase>('ready');
   const [demo, setDemo] = useState(false);
-  /** The latest beat that has sounded, counted from the first click of the count-in, or null before any. */
+  /** The latest click that has sounded, counted from the first one of the count-in, or null before any. */
   const [beat, setBeat] = useState<number | null>(null);
   /** When the passage's first bar line is heard: on the audio clock (seconds) and the page's clock (ms). */
   const [origin, setOrigin] = useState<{ audio: number; perf: number } | null>(null);
@@ -199,11 +200,13 @@ export function useTimedRun(options: TimedRunOptions) {
       starting.current = false;
     }
     if (!mounted.current || live.current) return;
-    const countIn = timeline.countInBeats;
+    const { clicksPerBeat } = timeline;
+    const countIn = timeline.countInBeats * clicksPerBeat;
     const transport = startTransport({
-      bpm: timeline.bpm,
-      beatsPerBar: timeline.beatsPerBar,
-      beats: countIn + Math.max(1, Math.ceil(timeline.beats - 1e-6)),
+      bpm: timeline.bpm * clicksPerBeat,
+      beatsPerBar: timeline.beatsPerBar * clicksPerBeat,
+      clicksPerBeat,
+      beats: countIn + Math.max(1, Math.ceil(timeline.beats * clicksPerBeat - 1e-6)),
       startIn: START_IN,
       volume: prefs.value.clickVolume,
       accent: prefs.value.clickAccent,
@@ -219,7 +222,7 @@ export function useTimedRun(options: TimedRunOptions) {
       },
       onEnd: finish,
     });
-    const audioOrigin = transport.start + (countIn * 60) / timeline.bpm;
+    const audioOrigin = transport.start + (timeline.countInBeats * 60) / timeline.bpm;
     live.current = {
       transport,
       timeline,

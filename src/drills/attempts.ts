@@ -36,6 +36,7 @@ export function attemptsOf(
     ...(result.beyond ? { beyond: true } : {}),
     ...(result.mixed && result.mixed.length > 0 ? { mixed: result.mixed } : {}),
     ...(more.practice ? { practice: true } : {}),
+    ...(def.asks ? { unaided: true } : {}),
     ...(more.part ? { part: more.part } : {}),
     ...(inside ? { inside } : {}),
     ...(moves ? { moves } : {}),

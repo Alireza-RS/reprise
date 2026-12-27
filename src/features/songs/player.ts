@@ -286,6 +286,7 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
     ...lines.map(({ at, dur, midi, voice, isTop, loud, isLittle }) => ({
       at,
       dur: dur * HELD,
+      over: at + dur,
       midi,
       // (In an orchestra the seats say how loud each is, and the tune goes from one to the other.)
       part: isMany ? ('other' as const) : partOf(voice, isTop, isAlone),
@@ -296,7 +297,11 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
     ...under.map((key) => {
       // (Chords that go with a tune are as loud as the tune is just then.)
       const loud = asked.lines.findLast((line) => line.at <= key.at)?.loud;
-      return loud ? { ...key, loud: [{ at: key.at, level: levelBy(loud, key.at) }] } : key;
+      return {
+        ...key,
+        over: key.at + key.dur + NO_REST,
+        ...(loud ? { loud: [{ at: key.at, level: levelBy(loud, key.at) }] } : {}),
+      };
     }),
   ]);
   const struck = played(keys, { hasPedal: hasPedal && !isAlone, slowsOver });
@@ -321,13 +326,22 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
   const placed = keys.map(({ at, midi }, i) => ({ at, midi, lane: laneAt(i) }));
   const desks = isMany ? desksOf(cast, placed) : [];
   const count = strokesOf(placed);
+  /** One key in two voices of one player is struck once, and held for as long as the longer of them. */
+  const once = new Map<string, { i: number; dur: number }>();
+  const keyOf = (i: number) => `${laneAt(i)} ${keys[i]!.midi} ${keys[i]!.at.toFixed(3)}`;
+  if (!isMany)
+    struck.forEach(({ dur }, i) => {
+      const before = once.get(keyOf(i));
+      once.set(keyOf(i), before ? { ...before, dur: Math.max(before.dur, dur) } : { i, dur });
+    });
   const events: SequenceEvent[] = struck.map(({ at, dur, midi, gain, as, swell }, i) => {
     // How loud the page itself says, before all of it is brought to the loudness of other pieces.
     const loud = lines[i]?.loud?.[0]?.level;
+    const its = once.get(keyOf(i)) ?? { i, dur };
     return {
       at,
-      dur,
-      midi,
+      dur: its.dur,
+      midi: its.i === i ? midi : [],
       how: {
         gain,
         ...(as ? { as, stroke: count[i]! } : {}),
@@ -651,6 +665,8 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
 
 /** Fingers let go a little before the next note. */
 const HELD = 0.94;
+/** The chords under a tune stand on no page: a gap as short as this between two of them, in seconds, is no rest. */
+const NO_REST = 0.3;
 
 /** Of several notes that are struck together in the voice of the tune the highest is the tune. */
 const partOf = (voice: number, isTop: boolean, isAlone: boolean): Part =>

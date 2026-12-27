@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { find, kindsOf, readCatalogue, searchedPiece, type Kind } from '../src/engine/songs/pieces';
 import { installEar, sounded } from './ear';
-import { choose, openFresh, stepsAmiss, wear } from './helpers';
+import { choose, openFresh, stepsAmiss, wear, withDocs } from './helpers';
 import { audioNow, installRoom, recordedSound, recordStart } from './room';
 import { butTheList, EASY, inKind, installWeb, isFolk, isPrinted, mxl, nothing } from './web';
 
@@ -400,4 +400,54 @@ test('the steps to a newer song keep the width they need: at every width of the 
     return 0;
   }, 'MuseScore.com');
   expect(lines).toBe(1);
+});
+
+test('on a phone a song keeps the note that sounds in sight, and no sign of its notes is cut off', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFresh(page);
+  // Every fourth bar ends with a letter under its last note, and an ending begins behind the last bar line of a line.
+  const line = 'CDEF GABc | cBAG FEDC | CDEF GABc | cBAG FED!ppp!C |';
+  const abc = [
+    'X:1',
+    'T:Slow hands',
+    'M:4/4',
+    'L:1/8',
+    'Q:1/4=200',
+    'K:C',
+    `|: ${Array(11).fill(line).join('\n')}1 ${line.replaceAll('!ppp!', '').slice(0, -2)} :|2`,
+    `${line}]`,
+    '',
+  ].join('\n');
+  const added = { source: 'mine', origin: 'mine', addedAt: 1 };
+  await withDocs(page, [
+    { kind: 'song', id: 'slow', data: { id: 'slow', title: 'Slow hands', abc, ...added } },
+  ]);
+  await page.reload();
+  await page.goto('./#/song/slow');
+  await page.getByTestId('play-song').click();
+  const isInSight = () =>
+    page.evaluate(() => {
+      const under = document.querySelector('.now-playing')?.getBoundingClientRect().top ?? 0;
+      return [...document.querySelectorAll('.notation .n-lit')].some((note) => {
+        const { top, bottom } = note.getBoundingClientRect();
+        return top > 0 && bottom < under;
+      });
+    });
+  // At the beginning, and later on, in bars that lay below the edge of the screen.
+  const clock = page.getByTestId('now-clock');
+  for (const seconds of [1, 8, 16]) {
+    await expect
+      .poll(async () => secondsOf((await clock.textContent())!), { timeout: 20_000 })
+      .toBeGreaterThanOrEqual(seconds);
+    await expect.poll(isInSight).toBe(true);
+  }
+  const over = await page.locator('.notation svg').evaluateAll((all) =>
+    (all as SVGSVGElement[]).map((svg) => {
+      const { x, width } = svg.getBBox();
+      return x + width - svg.viewBox.baseVal.width;
+    }),
+  );
+  expect(Math.max(...over)).toBeLessThanOrEqual(0);
 });

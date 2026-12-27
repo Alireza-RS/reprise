@@ -20,6 +20,7 @@
 
 import collections
 import fractions
+import functools
 import glob
 import json
 import os
@@ -92,6 +93,125 @@ REPAIRS = [
     # Sources that ask for a newer LilyPond than there is here. It turns them away unread.
     r's/(\\version[[:space:]]*"2\.)2[5-9]\.[0-9]+"/\124.0"/g',
 ]
+# Slips of the pen in single sources, by the number of the piece: what stands there, and what is meant.
+# On paper most of them do not show. Each was found by holding the players of a piece against each other,
+# and then looked up in its source: a horn that never meets anybody else's notes is in the wrong key, and
+# two hands that end a bar apart have parted somewhere.
+MENDED = {
+    # "Appassionata", the second movement: the bar before the first variation's repeat stands inside it in the
+    # left hand, so that hand had a bar more to go back to, and was a bar late from there to the end.
+    "288": [(r"\\repeat volta 2 \{(\n[ \t]*r8 des4 ges,8 ~ \|)", r"\1 \\repeat volta 2 {")],
+    # The finale of the "Moonlight" sonata: a free passage of thirty notes, typed as one little note after the
+    # other in front of a quarter. It gets the time that its notes ask for, in both hands, and the bars
+    # behind it the slow speed that is only printed over them.
+    "276": [
+        (r"a1\*3/4\^\\trill \\grace \{(\s+\\stemDown.*?gis-\.-\)\\\)\s+)\} \\once[^\n]*\|\n",
+         r"a1^\\trill | \\cadenzaOn \1 \\cadenzaOff |\n"),
+        (r"(<fis'' bis, gis>) \|(\s+<fisis,, fisis,-\\tweak [^>]*>)", r"\1 | s1*33/8 |\g<2>1"),
+        # (Not 60: with that LilyPond begins, and it writes a speed down only where it changes.)
+        (r's1\^\\markup \{"Adagio"\}', r"\\tempo 4 = 58 \g<0>"),
+        (r'(\n[^\n]*cis4-2-\.\^\\p\^\\markup \{"Tempo I"\})', r"\\tempo 4 = 160 \1"),
+    ],
+    # Instruments that do not sound as they are written. A clarinet in A sounds three keys lower, not nine
+    # keys higher, and a trumpet in D is not one in A.
+    "595": [
+        (r"\\transposition a'(\s+\\clarinetti)", r"\\transposition a\1"),
+        (r"\\transposition e'(\s+\\corni)", r"\\transposition e\1"),
+        (r"\\transposition a'(\s+\\trombe)", r"\\transposition d'\1"),
+    ],
+    "891": [
+        (r"\\transposition a'(\s+\\(?:clarinetti|corni))", r"\\transposition a\1"),
+        (r"\\transposition a'(\s+\\trombe)", r"\\transposition d'\1"),
+    ],
+    "899": [(r"\\transposition bes'", r"\\transposition bes")],
+    "248": [
+        (r"\\transposition ais'", r"\\transposition ais"),
+        (r"\\transposition dis'( \\partcombine \\cornies)", r"\\transposition dis\1"),
+        # The kettledrums are in E flat and B flat, as the list of the players says.
+        (r"(?<=timpani =   \\relative c \{).*?(?=\n\})",
+         lambda part: re.sub(r"(?<![\w\\])([eb])(?=[\d\s\\.-])", r"\1es", part[0])),
+    ],
+    "259": [
+        (r"\\transposition ais'", r"\\transposition ais"),
+        (r"\\transposition dis'( \\partcombine \\cornie)", r"\\transposition dis\1"),
+    ],
+    "266": [
+        (r"\\transposition f'( \\partcombine \\cornif)", r"\\transposition f\1"),
+        (r"\\transposition f' (?=\\timpanida)", ""),
+    ],
+    "1553": [(r"\\transpose sib mib (?=\\notePartTympani)", "")],
+    "1634": [
+        (r"\\transpose c a (?=\{[^\n]*Mus/(?:Cl|Tp))", r"\\transpose c a, "),
+        (r"\\transpose c d (?=\{[^\n]*Mus/C\d)", r"\\transpose c d, "),
+        # Half way through, the trumpets change from A to D.
+        (r"(\\once \\override TextScript #'padding = #2 )(c1\\f\^\\markup \\box \{\\large \\bold \"in RE\"\} ~.*)\}\s*$",
+         r"\\transpose c f \\relative c'' { \1\2}}"),
+    ],
+    # A small violin tuned a third higher. Its part was brought to where it sounds, and then moved again.
+    "1136": [(r"(\\transpose c ees \{\s+\\relative c'' \{\s+\\clef treble\s+\\key d \\major\s+\\time 4/4\s+)\\transposition ees'", r"\1")],
+    "896": [(r'"Trompette Si b "', r'\g<0> \\set Staff.midiInstrument = "trumpet" \\transposition sib')],
+    "1864": [(r'#"Trpt Bb"', r"\g<0> \\transposition bes")],
+    "507": [(r"\\transpose do mib \\clarinette", r"{ \\transposition la \g<0> }")],
+    "894": [(r"\\transpose sol sol'\\cor", r"\\transposition fa \g<0>")],
+    # What LilyPond calls "orchestral strings" is number 46 in the list of all sounds, and that is a harp.
+    "448": [
+        (r'(\{ "Violini II?" \}\s+\\set Staff\.midiInstrument = #")orchestral strings', r"\1violin"),
+        (r'(\{ "Viola" \}\s+\\set Staff\.midiInstrument = #")orchestral strings', r"\1viola"),
+        (r'(\{ "Violoncello" \}\s+\\set Staff\.midiInstrument = #")orchestral strings', r"\1cello"),
+        # In the bass clef a basset horn sounds a fourth higher than it is printed, not a fifth lower.
+        (r"(bassetHorn = .*?\\transposition f)\b", r"\1'"),
+    ],
+    # Singers, whose line was given to some instrument that others play in the same piece.
+    "189": [(r'(Staff = DonGiovanni <<\s+\\set Staff\.midiInstrument = #)"(?:cello|koto)"', r'\1"choir aahs"')],
+    "938": [(r'midiInstrument="oboe"', r'midiInstrument="choir aahs"')],
+    "1019": [(r"\\new Staff \{", r'\g<0> \\set Staff.midiInstrument = "choir aahs"')],
+    "1020": [(r"\\new Staff \{", r'\g<0> \\set Staff.midiInstrument = "choir aahs"')],
+    "1182": [(r'midiInstrument="oboe"', r'midiInstrument="choir aahs"')],
+    "1306": [(r'midiInstrument="oboe"', r'midiInstrument="choir aahs"')],
+    "1309": [(r'midiInstrument="oboe"', r'midiInstrument="choir aahs"')],
+    "1313": [(r'midiInstrument="oboe"', r'midiInstrument="choir aahs"')],
+    "1720": [
+        (r'midiInstrument = "flute"', r'midiInstrument = "choir aahs"'),
+        (r'midiInstrument = "clarinet"', r'midiInstrument = "cello"'),
+    ],
+    "2046": [
+        (r'midiInstrument = #"flute"', r'midiInstrument = "choir aahs"'),
+        (r'(\\tempo "Frisch" 4=100\s+\\Melody)(?=\s+\\new Staff \\with)', r"{ \1 }"),
+    ],
+    "2227": [(r'"reed organ"', '"choir aahs"')],
+    "2234": [(r'"reed organ"', '"choir aahs"')],
+    # Two cornetts, played by trombones, and the soprano by an oboe.
+    "1697": [
+        (r'(Cornetto II?"\s+\\set Staff\.midiInstrument=")trombone', r"\1trumpet"),
+        (r'midiInstrument="oboe"', r'midiInstrument="choir aahs"'),
+    ],
+    # A glockenspiel and a xylophone.
+    "785": [(r'"rock organ"', '"glockenspiel"'), (r'"reed organ"', '"xylophone"')],
+    # A stop of four feet sounds an octave higher than it is written, not two. And one tune that nobody wants higher.
+    "925": [(r"\\transpose do do''(?=\s+\\pieds)", r"\\transpose do do'")],
+    "1274": [(r"\\new Staff\s*\{\s*\\set Staff\.midiInstrument = \"recorder\"\s*\\transpose c c' \\sopran\s*\}", "")],
+    # A flute and a guitar, each on a page of its own, and nowhere together.
+    "255": [
+        (r"\\score \{\s+\{(\s+\\time 4/4\s+\\key g \\major\s+\\clef violin\s+\\relative.*?)\\midi[^\n]*\n\s*\\layout \{\}\n\}",
+         r"""theFlute = {\1
+\\include "giuliani_op127_1_guitar.ly"
+\\score {
+  <<
+    \\new Staff { \\set Staff.midiInstrument = "flute" \\theFlute }
+    \\new Staff <<
+      \\set Staff.midiInstrument = "acoustic guitar (nylon)"
+      \\global \\time 4/4 \\key g \\major
+      \\context Voice = "one" { \\voiceOne \\staffBVoiceB }
+      \\context Voice = "two" { \\voiceTwo \\staffBVoiceC }
+    >>
+  >>
+  \\midi { \\tempo 4 = 84 }
+}"""),
+    ],
+}  # fmt: skip
+# What a source of LilyPond is made of, as far as the brackets go.
+SIGNS = re.compile(r'%\{.*?%\}|%[^\n]*|"(?:\\.|[^"\\])*"|<<|>>|[{}]|\\[A-Za-z]+', re.S)
+MOVED = re.compile(r"\\transpose\s+([a-z]+)([',]*)\s+([a-z]+)([',]*)(?=\s*(?:\\(?!set|override)|\{|<<))")
 # What LilyPond does with every score before it plays it.
 #
 # Printed music goes back to a sign and takes another ending the second time. LilyPond plays a
@@ -138,6 +258,28 @@ AS_PLAYED = r"""\version "2.24.0"
                (set! was-counted is-counted)
                (set! then now)
                (set! stood stands))))))))
+% Some typists of guitar music wrote at a note on which string it lies, with which finger of the left
+% hand it is held, or which one of the right hand plucks it, counted from the thumb. A note file has
+% no place for that, so it is written down here (with_bars puts it in as a remark). Little notes come
+% without: nobody could say later which of them was meant.
+#(define ((at-hand number) context)
+   (make-performer
+    (listeners
+     ((note-event performer event)
+      (let ((signs (ly:event-property event 'articulations))
+            (pitch (ly:event-property event 'pitch))
+            (moved (ly:context-property context 'instrumentTransposition))
+            (now (ly:context-current-moment context)))
+        (define (said kind name)
+          (let ((sign (find (lambda (one) (memq kind (ly:event-property one 'class))) signs)))
+            (or (and sign (let ((what (ly:event-property sign name))) (and (integer? what) what))) "-")))
+        (let ((all (list (said 'string-number-event 'string-number) (said 'fingering-event 'digit)
+                         (said 'stroke-finger-event 'digit))))
+          (if (and (ly:pitch? pitch) (any integer? all) (zero? (ly:moment-grace now)))
+              (let ((key (+ 60 (ly:pitch-semitones pitch) (if (ly:pitch? moved) (ly:pitch-semitones moved) 0))))
+                ;; (Some sources call a piece of their music "first" or "second". So those words mean nothing here.)
+                (display (apply format #f "at hand ~a ~a ~a ~a ~a ~a\n" number (ly:moment-main now) key all)
+                         (current-error-port))))))))))
 % Where the music goes back to a sign, a bar goes on as it did there the first time, wherever the
 % ending before it stopped.
 #(define (as-the-first-time)
@@ -210,6 +352,14 @@ unfoldRepeats = #(define-music-function (types music) ((symbol-list-or-symbol? '
                  (ly:output-def-set-variable! own 'Score
                    (ly:context-def-modify (ly:output-def-lookup own 'Score)
                                           #{ \with { \consists #(bar-lines number) } #}))
+                 (if is-plucked
+                     (for-each
+                      (lambda (name)
+                        (let ((voice (ly:output-def-lookup own name)))
+                          (if (ly:context-def? voice)
+                              (ly:output-def-set-variable! own name
+                                (ly:context-def-modify voice #{ \with { \consists #(at-hand number) } #})))))
+                      '(Voice TabVoice CueVoice)))
                  (ly:score-add-output-def! whole own)))
              midis)
             whole))))
@@ -220,6 +370,8 @@ unfoldRepeats = #(define-music-function (types music) ((symbol-list-or-symbol? '
 #(let ((as-before bookpart-score-handler))
    (set! bookpart-score-handler (lambda (part score) (let ((s (as-played score))) (if s (as-before part s))))))
 """
+# The pieces for an instrument that is held like a guitar, by their title and by who plays in them.
+PLUCKED = re.compile(r"\bguit|\blute\b|vihuela", re.IGNORECASE)
 # The same number stands in src/engine/songs/pack.ts.
 SLICES = 40
 LANES = 3
@@ -229,19 +381,21 @@ LANES = 3
 # page ("Allegretto", "Lent et douloureux"), or else for music of its kind. A piece that changes its
 # speed on the way has that of its beginning. A list has one speed for each file of the piece.
 # (931 is Für Elise for two guitars. Its source names 48, hides that on the page, and takes the
-# music from the page for the piano, which has 72.)
+# music from the page for the piano, which has 72. In 35 and 36 the source says 7 for 70, in 351 it
+# counts eighths as quarters, in 2202 half notes. And some name their speed where LilyPond does not look.)
 SPEEDS = {
-    "37": 72, "38": 70, "39": 66, "45": 84, "99": [72, 160, None, 144, 88, 100, None], "107": 63,
+    "35": 140, "36": 140, "37": 72, "38": 70, "39": 66, "45": 84, "99": [72, 160, None, 144, 88, 100, None], "107": 63,
     "108": 126, "157": 108, "209": 96, "211": 112, "236": 120, "254": 84, "276": [54, 168, 160],
     "341": 63, "345": 80, "352": 80, "368": 63, "373": 40, "411": 58, "422": 76, "426": 88,
     "439": 84, "441": 150, "446": 50, "454": 72, "455": 63, "456": 63, "457": 80, "458": 108,
-    "459": 120, "475": [*[None] * 7, 60, *[None] * 4, 60, *[None] * 3], "548": 120, "590": 84, "591": 66, "607": 92, "611": 69, "648": 84, "649": 100,
-    "713": 40, "898": 96, "931": 72, "941": 192, "942": 66, "943": 78, "949": 120, "972": 120, "978": 72, "979": 52,
-    "980": 100, "981": 80, "982": 88, "983": 72, "989": 160, "995": 84, "996": 108, "1003": 88,
+    "459": 120, "475": [*[None] * 7, 60, *[None] * 4, 60, *[None] * 3], "548": 120, "590": 84, "591": 66, "607": 92, "611": 69, "648": 84, "649": 100, "651": 70, "711": [None, 72, None],
+    "351": [70, None, None], "713": 40, "898": 96,
+    "929": [82, 90, 90, 90, 98, 90, 82, 90, 90, 104, 98, 94, 84, 94, 78, 90, 98, 92, 88, 78], "931": 72, "941": 192, "942": 66, "943": 78, "949": 120, "972": 120, "978": 72, "979": 52,
+    "980": 100, "981": 80, "982": 88, "983": 72, "989": 160, "995": 84, "996": 108, "999": 40, "1003": 88,
     "1009": 66, "1010": 66, "1013": 92, "1014": 120, "1015": 92, "1016": 92, "1017": 84, "1019": 88,
-    "1020": 88, "1025": 44, "1029": 50, "1031": 96, "1034": 84, "1037": 76, "1040": 60, "1057": 69,
+    "1020": 88, "1025": 44, "1029": 50, "1031": 96, "1032": 92, "1034": 84, "1037": 76, "1040": 60, "1057": 69,
     "1080": [90, None, 96, 66, 126, 126], "1213": 66, "1214": 160, "1215": 103.5, "1216": 240,
-    "1217": 184, "1218": 48, "1322": 72, "1362": 88, "1382": 120, "1384": 88, "1385": 72, "1386": 69,
+    "1217": 184, "1218": 48, "1322": 72, "1362": 88, "1382": 120, "1383": 50, "1384": 88, "1385": 72, "1386": 69,
     "1387": 168, "1390": 100, "1399": 132, "1400": 84, "1401": 63, "1402": 60, "1404": 96,
     "1405": 88, "1407": 108, "1411": 50, "1412": 88, "1413": 80, "1416": 88, "1419": 30, "1420": 80,
     "1422": 76, "1423": 63, "1424": 116, "1425": 120, "1426": 56, "1429": 24, "1430": 66,
@@ -266,7 +420,7 @@ SPEEDS = {
     "1781": [108, 72, 108], "1794": 50, "1832": 96, "1835": 108, "1842": 80, "1843": 66, "1855": [88, 144, 144], "1856": [120, 112],
     "1857": [116, 84], "1889": 88, "1890": 72, "1894": 96, "1896": 80, "1898": 69, "2066": 80,
     "2068": 138, "2072": 144, "2075": 72, "2076": 112, "2077": 112, "2082": 112, "2083": 138,
-    "2089": [66, 92], "2121": 72, "2137": 80, "2158": 108, "2196": 72, "2204": 84, "2228": 108,
+    "2089": [66, 92], "2121": 72, "2137": 80, "2158": 108, "2196": 72, "2202": 200, "2204": 84, "2228": 108,
     "2232": 30,
 }  # fmt: skip
 
@@ -303,6 +457,10 @@ NAMES = {
     ],
 }  # fmt: skip
 
+# Bach wrote his fifth suite for a cello whose highest string is a tone lower, and here it stands as it is
+# written: whatever lies on that string sounds a tone lower. As it sounds it is there as well (518).
+# (src/engine/songs/pieces.ts leaves it out too.)
+LEFT_OUT = {"2219"}
 # The source that comes first, where it is not the one that is called like the piece.
 FIRST = {"1026": "DirectorScore.ly"}
 
@@ -322,13 +480,13 @@ def wanted():
             continue
         if library != "mutopia" or not line:
             continue
-        title, by, place, number, licence, _, _, typist = (line.split("\t") + [""] * 8)[:8]
+        title, by, place, number, licence, _, players, typist = (line.split("\t") + [""] * 8)[:8]
         # Now and then two pieces have one number, and one has none. src/engine/songs/pieces.ts does the same.
         if number in numbers:
             number += "b"
         number = number or "0"
         numbers.add(number)
-        if licence not in WANTED:
+        if licence not in WANTED or number in LEFT_OUT:
             continue
         folder = os.path.join(CLONE, "ftp", place)
         files = [os.path.join(at, n) for at, _, names in os.walk(folder) for n in names if n.endswith(".ly")]
@@ -342,7 +500,7 @@ def wanted():
         goes_back = "\\alternative" in music and not re.search(r"unfold-?repeats", music, re.I)
         goes_back = goes_back and number not in ONE_STAFF
         yield dict(id=number, title=title, by=by, licence=licence, typist=typist, folder=folder, mains=mains,
-                   goes_back=goes_back)  # fmt: skip
+                   goes_back=goes_back, is_plucked=bool(PLUCKED.search(f"{title} {players}")), is_organ="Organ" in players)  # fmt: skip
 
 
 def run(args, at, home, log):
@@ -357,6 +515,114 @@ def complaints(room):
     return len(re.findall(r"(?<!programming )error: |warning: barcheck failed", log))
 
 
+def expression(text, at):
+    """Where the music ends that begins here: behind a name, or behind the bracket that closes it."""
+    depth = 0
+    for sign in SIGNS.finditer(text, at):
+        if sign[0] in ("{", "<<"):
+            depth += 1
+        elif sign[0] in ("}", ">>"):
+            depth -= 1
+        elif sign[0][0] in '%"':
+            continue
+        if depth <= 0:
+            return sign.end()
+    return len(text)
+
+
+def without_stops(text):
+    """
+    A source of music for the organ in which every line stands once, and where it is written. Typists
+    imitate the stops of an organ: in the score that is only heard, a second staff plays the notes of
+    another one an octave or a twelfth away, or the pedal alone sounds an octave lower. On a page that
+    would be a line that nobody wrote. (Where the only staff with a line plays it higher, the music asks for that:
+    a tune in the pedal, with a stop of four feet.)
+    """
+    heads = [(m[1], m.start(), m.end()) for m in re.finditer(r"^([A-Za-z]+)\s*=", text, re.M)]
+    ends = [m.start() for m in re.finditer(r"^\s*\\(?:score|book)", text, re.M)] + [len(text)]
+    told = {}
+    for name, begin, end in heads:
+        till = min(stop for stop in [*(b for _, b, _ in heads), *ends] if stop > begin)
+        told[name] = re.sub(r"%\{.*?%\}|%[^\n]*", "", text[end:till], flags=re.S)
+
+    def names(music):
+        """The lines that some music is made of, and those that they are made of."""
+        found, new = set(), {music}
+        while new:
+            used = {n for part in new for n in re.findall(r"\\([A-Za-z]+)", part) if n in told and n not in found}
+            found |= used
+            new = {told[n] for n in used}
+        return {n for n in found if re.search(r"(?<![A-Za-z\\])(?!s\d|r\d)[a-z]+[',!?]*\d", told[n])}
+
+    def bare(staff):
+        """A staff without its name, its instrument and its brackets."""
+        staff = re.sub(r"(\\transpose\s+\S+\s+\S+\s+)?\\set\s+\S+\s*=\s*#?(\"[^\"]*\"|\S+)", "", staff)
+        return re.sub(r"\\(new|context)\s+\w+(\s*=\s*\"?\w+\"?)?|[{}<>\s]", "", staff)
+
+    for score in reversed(list(re.finditer(r"\\score\b", text))):
+        end = expression(text, score.end())
+        piece = text[score.end() : end]
+        if "\\midi" not in piece or re.search(r"\\(layout|paper)\b", piece):
+            continue
+        staves = []
+        for head in re.finditer(r"\\(?:new|context)\s+Staff\b(?:\s*=\s*(?:\"[^\"]*\"|[A-Za-z]+))?\s*", piece):
+            begins = head.end()
+            if more := re.compile(r"\\with\s*(?=\{)").match(piece, begins):
+                begins = expression(piece, more.end())
+            if more := re.compile(r"\s*" + MOVED.pattern).match(piece, begins):
+                begins = more.end()
+            staves.append((head.start(), expression(piece, begins)))
+        moves = [m for m in MOVED.finditer(piece) if any(a <= m.start() < b for a, b in staves)]
+        moves = [(m, expression(piece, m.end())) for m in moves]
+        there = piece
+        for m, till in reversed(moves):
+            there = there[: m.start()] + " " * (till - m.start()) + there[till:]
+        written, cuts = names(there), []
+        for m, till in moves:
+            lines = names(piece[m.end() : till])
+            if lines <= written:
+                head = re.search(r"(\\(new|context)\s+Voice(\s*=\s*\w+)?\s*)?(\\set\s+\S+\s*=\s*#?\"[^\"]*\"\s*)*$", piece[: m.start()])
+                cuts.append((head.start(), till))
+            elif m[1] == m[3] and len(m[2]) - 2 * m[2].count(",") > len(m[4]) - 2 * m[4].count(","):
+                cuts.append((m.start(), m.end()))
+                written |= lines
+        played, heard = [], set()
+        for begin, till in staves:
+            left = piece[begin:till]
+            for a, b in reversed(cuts):
+                if begin <= a < till:
+                    left = left[: a - begin] + left[b - begin :]
+            lines = names(left)
+            is_moved = MOVED.search(left) is not None
+            if (left != piece[begin:till] and lines <= heard) or (lines and not is_moved and bare(left) in played):
+                cuts = [cut for cut in cuts if not begin <= cut[0] < till] + [(begin, till)]
+            elif not is_moved:
+                played.append(bare(left))
+                heard |= lines
+        for a, b in sorted(cuts, reverse=True):
+            piece = piece[:a] + piece[b:]
+        text = text[: score.end()] + piece + text[end:]
+    return text
+
+
+def mend(piece, texts):
+    """Puts right in the sources of a piece what their typist did not mean."""
+    slips = dict.fromkeys(range(len(MENDED.get(piece["id"], []))), 0)
+    for path in texts:
+        with open(path, encoding="utf8", errors="surrogateescape", newline="") as source:
+            text = as_typed = source.read()
+        for k in slips:
+            text, found = re.subn(*MENDED[piece["id"]][k], text, flags=re.S)
+            slips[k] += found
+        text = without_stops(text) if piece["is_organ"] else text
+        if text != as_typed:
+            with open(path, "w", encoding="utf8", errors="surrogateescape", newline="") as source:
+                source.write(text)
+            texts[path] = text
+    if not all(slips.values()):
+        raise SystemExit(f"{piece['id']}: a slip that is mended here is not in its source: {slips}")
+
+
 def way(piece, main, room, asks, goes_back, is_old, name, unknown=()):
     """Has LilyPond read a source in one way, and counts its complaints. Nothing comes back where no notes came."""
     shutil.rmtree(room, ignore_errors=True)
@@ -365,6 +631,7 @@ def way(piece, main, room, asks, goes_back, is_old, name, unknown=()):
     subprocess.run(["chown", "-R", "nobody", room], check=True)
     paths = [os.path.join(at, file) for at, _, names in os.walk(os.path.join(room, "src")) for file in names]
     texts = {p: open(p, encoding="utf8", errors="replace").read() for p in paths if p.endswith((".ly", ".ily", ".lyi"))}
+    mend(piece, texts)
     if is_old:
         said = {p: re.search(r'\\version\s*"([\d.]+)', text) for p, text in texts.items()}
         # A part that does not say how old it is, is as old as the source that takes it in.
@@ -388,7 +655,7 @@ def way(piece, main, room, asks, goes_back, is_old, name, unknown=()):
     settings = os.path.join(room, "settings.ily")
     with open(settings, "w") as out:
         words = "".join(f"{word} = {{}}\n" for word in unknown)
-        for sign, is_on in (("asks", asks), ("goes-back", goes_back)):
+        for sign, is_on in (("asks", asks), ("goes-back", goes_back), ("is-plucked", piece["is_plucked"])):
             out.write(f"#(define {sign} {'#t' if is_on else '#f'})\n")
         out.write(AS_PLAYED + words)
     args = ["lilypond", "-lWARN", "-dno-print-pages", "-dno-point-and-click", f"-dinclude-settings={settings}"]
@@ -482,7 +749,11 @@ def events(data, at, end):
         at += size
 
 
-SUNG, OVER, SPED, TIMED = 0xFF05, 0xFF2F, 0xFF51, 0xFF58
+SUNG, OVER, SPED, TIMED, OWN = 0xFF05, 0xFF2F, 0xFF51, 0xFF58, 0xFF7F
+# What only one program understands has a place of its own in a MIDI file. All others pass it over,
+# and so do the versions of this app that knew nothing of it: a plain text they would have sung.
+# The byte in front stands for whoever makes no instruments to sell.
+OURS = b"\x7d"
 
 
 def bar_lines(log):
@@ -491,6 +762,14 @@ def bar_lines(log):
     for score, when, above, below in re.findall(r"^bar line (\d+) (\S+) (\d+)/(\d+)$", log, re.MULTILINE):
         lines[score].append((fractions.Fraction(when), int(above), int(below)))
     return lines
+
+
+def at_hand(log):
+    """What the typists say of how a guitar is played (AS_PLAYED), score by score: when, which key, and the remark."""
+    said = collections.defaultdict(dict)
+    for score, when, key, how in re.findall(r"^at hand (\d+) (\S+) (\d+) (.*)$", log, re.MULTILINE):
+        said[score][fractions.Fraction(when), int(key), OURS + f"at hand {key} {how}".encode("ascii")] = True
+    return said
 
 
 def signs_for(bars):
@@ -519,28 +798,47 @@ def signs_for(bars):
     return signs
 
 
-def with_bars(data, lines):
+@functools.lru_cache(maxsize=1)
+def struck_in(data):
+    """When each key is struck in a file."""
+    found = collections.defaultdict(list)
+    for at, end in tracks_of(data):
+        for time, kind, start, _ in events(data, at, end):
+            if kind >> 4 == 9 and data[start + 1] > 0:
+                found[data[start]].append(time)
+    return found
+
+
+def with_bars(data, lines, said):
     """The file with its bar lines where LilyPond saw them, and when its first bar begins.
+
+    What the typist said of how a note is played stands where that note is struck.
 
     The word that says which score it is (AS_PLAYED) is taken out.
     """
     chunks, word = [], None
     for at, end in tracks_of(data):
-        said = [(time, data[start:stop]) for time, kind, start, stop in events(data, at, end) if kind == SUNG]
-        if said and said[0][1].startswith(b"score "):
-            word = said[0]
+        sung = [(time, data[start:stop]) for time, kind, start, stop in events(data, at, end) if kind == SUNG]
+        if sung and sung[0][1].startswith(b"score "):
+            word = sung[0]
         else:
             chunks.append(data[at:end])
     if not word:
         return data, 0
     # (Little notes before the first big one begin the file, and the first bar begins after them.)
     begin, whole = word[0], 4 * struct.unpack(">H", data[12:14])[0]
-    signs = signs_for(lines[word[1].decode("ascii").split(" ")[1]])
+    score = word[1].decode("ascii").split(" ")[1]
+    signs = signs_for(lines[score])
     if signs and all(below & (below - 1) == 0 for _, _, below in signs):
         head = [(time, kind, data[start:stop]) for time, kind, start, stop in events(data, *next(tracks_of(data)))]
         head = [one for one in head if one[1] not in (OVER, TIMED)]
         for when, above, below in signs:
             head.append((begin + round(whole * when), TIMED, bytes([above, below.bit_length() - 1, 24, 8])))
+        for when, key, what in said[score]:
+            # (Behind little notes a note comes a bit later than its bar has it.)
+            there = min(struck_in(data)[key], key=lambda time: abs(time - begin - whole * when), default=None)
+            if there is not None and abs(there - begin - whole * when) < whole / 32:
+                head.append((there, OWN, what))
         head.sort(key=lambda one: one[0])
         out, now = b"", 0
         for time, kind, what in [*head, (head[-1][0], OVER, b"")]:
@@ -607,9 +905,10 @@ def files_of(piece):
     for k in range(len(piece["mains"])):
         room = os.path.join(WORK, piece["id"], str(k))
         names = glob.glob(os.path.join(room, "*.mid*"))
-        lines = bar_lines(open(os.path.join(room, "log"), encoding="utf8", errors="replace").read()) if names else {}
+        log = open(os.path.join(room, "log"), encoding="utf8", errors="replace").read() if names else ""
+        lines, said = bar_lines(log), at_hand(log)
         for name in sorted(names, key=lambda n: natural(re.sub(r"\.midi?$", "", os.path.basename(n)))):
-            data, begin = with_bars(open(name, "rb").read(), lines)
+            data, begin = with_bars(open(name, "rb").read(), lines, said)
             struck, speeds = notes(data, begin)
             if struck.total() >= 8:
                 got.append((data, struck, speeds))
