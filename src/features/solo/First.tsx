@@ -57,7 +57,7 @@ function Start(props: { fetching: Fetching; one: Daramad; children: ComponentChi
 // ---- for somebody who begins ---------------------------------------------------------------
 
 const STEPS: readonly Both[] = [
-  ['گوش کن: یه جملهٔ کوتاه، ۵ ثانیه.', 'Listen: one short phrase, 5 seconds.'],
+  ['گوش کن: یه جملهٔ کوتاه، ۵\u00a0ثانیه.', 'Listen: one short phrase, 5\u00a0seconds.'],
   ['همون رو بخون، فقط با «آ».', 'Sing the same, just on “ah”.'],
   ['ببین چطور شد. بعد، جملهٔ بعدی.', 'See how it went. Then the next phrase.'],
 ];
@@ -208,7 +208,7 @@ export function FirstPage() {
   const hasBegun = !!last && isBegun(last.solo);
   const others = solos.value.filter(({ id }) => !hasBegun || id !== last?.id);
   return (
-    <InFarsi isPage data-testid="solos">
+    <InFarsi isPage class="way-in" data-testid="solos">
       <FarsiTop title={NAME[0]} under={NAME[1]} above="voice" />
       <Beyt of={FERDOWSI} />
       {hasBegun ? <GoOn {...last} fetching={fetching} /> : <Begin fetching={fetching} />}

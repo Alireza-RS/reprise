@@ -151,10 +151,12 @@ test('somebody who begins presses one button: the first opening comes from its a
   const sung = wavOf(solo(DARAMAD.slice(0, second), { home: HOME }).sound, 48_000);
   let isThere = false;
   const asked = await installWeb(page, () => (isThere ? sung : 'silence'));
-  // (On a phone, with the bars of its browser: the button is there without scrolling.)
+  // (On a phone, with the bars of its browser, and on a low one too: the button is there without scrolling.)
   await page.setViewportSize({ width: 390, height: 664 });
   await openFresh(page);
   await page.goto('./#/avaz');
+  await expect(page.getByTestId('begin')).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 360, height: 560 });
   await expect(page.getByTestId('begin')).toBeInViewport({ ratio: 1 });
   await page.getByTestId('begin').click();
   await expect(page.getByTestId('daramad-said')).toContainText('The download did not work');

@@ -228,8 +228,8 @@ h2.nastaliq {
     clear: both;
     width: auto;
   }
-  /* (The first thing to press is to be seen without scrolling.) */
-  .in-farsi .nastaliq + p {
+  /* (Nothing hangs from the title of the first page. The line under it moves up, to save room.) */
+  .way-in .nastaliq + p {
     margin-top: -0.4rem;
     padding-top: 0;
   }
@@ -243,6 +243,35 @@ h2.nastaliq {
   }
   .in-farsi .page-corner {
     margin-right: 0;
+  }
+}
+/*
+ * The first thing to press is to be seen without scrolling. Where a phone is too low for the poem
+ * as well, the poem stands below the card one begins with. (A web page goes by the window, and a
+ * tab of Obsidian by its box.)
+ */
+@media (max-width: 34em) and (max-height: 660px) {
+  .way-in {
+    display: flex;
+    flex-direction: column;
+  }
+  .way-in > .page-top {
+    order: -2;
+  }
+  .way-in > .beyt + .card {
+    order: -1;
+  }
+}
+@container (max-width: 34em) and (max-height: 660px) {
+  .way-in {
+    display: flex;
+    flex-direction: column;
+  }
+  .way-in > .page-top {
+    order: -2;
+  }
+  .way-in > .beyt + .card {
+    order: -1;
   }
 }
 

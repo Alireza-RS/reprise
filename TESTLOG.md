@@ -3777,3 +3777,19 @@ and whoever hummed on was told that they had stopped. A phrase was said to have 
 voice only leapt once here and there.
 
 Not proven here: nobody has sung avaz into the app. The made-up beginners sing a plain tone.
+
+## Room under the titles, and the button on a low phone (27 December 2026)
+
+Version 1.22.5. The audit went through 1.22.4 on six screens. On a phone the lowest dots of four
+titles in Nastaliq stood on the small line below them. Now only the title of the first page, from
+which nothing hangs, has that line so near. And where a phone is too low for the poem and the
+button, the poem stands below the card one begins with.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,954 of 1,954 |
+| Browser tests of what was touched, the look, the phone and the lessons, with letters as GitHub's machine draws them | 33 of 33 |
+| Inside Obsidian 1.15.1: avaz, the plugin itself | 17 of 17 |
+| The ink of 27 titles against the ink of the line below, at 390, 360 and 320 pixels | 3 to 42 pixels apart |
+| The button at 390 by 664, 375 by 553, 360 by 640 and 320 by 568 pixels | seen without scrolling |

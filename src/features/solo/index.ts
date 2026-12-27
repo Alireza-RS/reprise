@@ -13,7 +13,7 @@ const titleOf = (id: string | undefined) => solos.value.find((one) => one.id ===
 registerDrill('solo-answer', SoloDrill);
 registerScreen(
   'avaz',
-  ([id, place]) => (place ? `Phrase ${place}` : (titleOf(id) ?? NAME[1])),
+  ([id, place]) => (place ? `Phrase ${place}` : (titleOf(id) ?? 'Avaz')),
   AvazScreen,
   ([id, place]) => (place ? `جملهٔ ${digits(place)}` : (titleOf(id) ?? NAME[0])),
 );

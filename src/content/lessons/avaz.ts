@@ -552,7 +552,7 @@ const TAHRIR: LessonInFarsi = {
       title: ['از گوش تندتره، پس آهسته‌ش کن', 'It is faster than the ear, so slow it down'],
       text: [
         [
-          'پلک زدن دست‌کم ۱۰۰ میلی‌ثانیه طول می‌کشه. پرش صدا از اون هم کوتاه‌تره: می‌شنوی که یه چیزی شد، ولی نمی‌شنوی چی شد. و چیزی رو که نشنیدی نمی‌تونی بخونی.',
+          'پلک زدن حداقل ۱۰۰ میلی‌ثانیه طول می‌کشه. پرش صدا از اون هم کوتاه‌تره: می‌شنوی که یه چیزی شد، ولی نمی‌شنوی چی شد. و چیزی رو که نشنیدی نمی‌تونی بخونی.',
           'The blink of an eye takes at least 100 milliseconds. The leap of a voice is shorter still: you hear that something happened, but you do not hear what. And what you have not heard you cannot sing.',
         ],
         [
@@ -713,7 +713,7 @@ const TAHRIR: LessonInFarsi = {
         NONE,
         ['اون هم می‌پره، نرم نیست.', 'That leaps too, it is not soft.'],
         [
-          'اون‌وقت دست‌کم ۱ کلید می‌شد، و نرم نبود.',
+          'اون‌وقت حداقل ۱ کلید می‌شد، و نرم نبود.',
           'That would be 1 key at the least, and not soft.',
         ],
       ],
