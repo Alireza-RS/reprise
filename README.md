@@ -982,21 +982,23 @@ anybody who sings alone.
 
 - **In Farsi.** This page, those behind it and the two lessons that go with it are written in
   Farsi, with the English under every line, and run from right to left. Titles and poems are in
-  Nastaliq. What is read or pressed is in Zar.
+  Nastaliq, and the two halves of a line of verse are equally wide. What is read or pressed is in
+  Zar. They are for somebody who knows the language and has never studied the music, so a word of
+  the craft, such as dastgah or daramad, is explained where it first stands.
 - **A recording.** The openings of the seven dastgah and the five avaz open when their names are
   touched. Farahnaz Sahebghalam and Reza Zalpour sing them without an instrument, and the app
   fetches them from the archive of the music university in Graz (KUG, CC BY-NC-ND 4.0). A file of
   yours is opened and kept with your record. MP3 and WAV can last 40 minutes, other kinds 12. What
-  sounds in the room, a record, Tidal or one of the moments in the Golha radio programmes that the
-  page leads to, can be heard through the microphone instead. Then the app keeps the line of the
+  sounds in the room, a record, your streaming app or one of the moments in the Golha radio
+  programmes that the page leads to, can be heard through the microphone instead. Then the app keeps the line of the
   voice and not the sound, and a plain tone sings it to you.
 - **Its phrases.** The app cuts where the singer breathes. A phrase can be cut in two, or joined
   to the next one.
 - **The singer's own ladder.** A piano has twelve heights in an octave, once and for all. A voice
   has those that it keeps coming back to, and in this music some of them lie between two keys. So
   the app assumes no scale. It counts for how long the singer stays at which height, and shows
-  the rungs that come out, each beside the nearest key. It proposes a home note to count from,
-  and you can choose another one.
+  the rungs that come out, each beside the nearest key, with how many keys it lies from the home
+  note: 1.5 is halfway between two of them. It proposes the home note, and you can choose another.
 - **Hear it, sing it.** At full speed or slower, always at the same height, or moved to where it
   suits your voice. A drone can hold the home note. Then your line is drawn over the singer's.
 - **What counts** is every note that the singer holds: did you come to it, as near as you want
@@ -1006,8 +1008,8 @@ anybody who sings alone.
   slowed sound, clear enough to follow. How many you sang stands beside how many there were. They
   are not marked as right or wrong.
 
-One phrase at a time also comes up in your sessions. Two lessons go with it, "The notes a piano
-lacks" and "What tahrir is", and they name the studies they rest on.
+One phrase at a time also comes up in your sessions. Two lessons go with it, "The notes a piano does
+not have" and "What tahrir is", and they name the studies they rest on.
 
 **A finer ear.** A flip lasts between 25 and 80 thousandths of a second, and the ear that follows
 you while you sing looks at 43 thousandths at a time. So a recording is read a second way, from
@@ -1799,9 +1801,10 @@ for them: Cormorant Garamond, Playfair Display and DM Mono, each under the
 SIL Open Font License 1.1. So do those of the pages in Farsi, in every look:
 IranNastaliq, drawn by Hossein Zahedi, and IRZar, both of the Information
 Technology Organization of Iran and under the same licence. Only the letters of
-Farsi are left in them, and because the licence asks for a new name then, they
-are called Avaz Nastaliq and Avaz Zar (`borrowed/typefaces/`). The licence texts
-are in `public/licences/`.
+Farsi are left in them, and the Nastaliq is drawn a little lighter, with its dots
+further apart. The licence asks for a new name then, so they are called Avaz
+Nastaliq and Avaz Zar (`borrowed/typefaces/`). The licence texts are in
+`public/licences/`.
 
 The piano is the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
 by Alexander Holm, under the Creative Commons licence Attribution 3.0, cut and evened out for the

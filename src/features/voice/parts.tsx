@@ -14,13 +14,14 @@ import { Lines, Named } from '../../ui/farsi';
 import { rangeWords } from './words';
 
 const NEEDED: Both = [
-  'برای خواندن، میکروفن باید گوش بدهد.',
+  'برای اینکه اپ صدایت را بشنود، میکروفن را روشن کن.',
   'For singing the app listens through the microphone.',
 ];
 const STAYS: Both = [
-  'صدایت همین‌جا روی دستگاه خودت سنجیده می‌شود و هیچ‌جا فرستاده نمی‌شود.',
+  'صدایت از گوشی یا کامپیوتر خودت بیرون نمی‌رود.',
   'It works out the pitch on this device. Nothing you sing is sent anywhere.',
 ];
+export const SWITCH_ON: Both = ['میکروفن را روشن کن', 'Switch the microphone on'];
 
 /** Shows what is inside once the microphone listens. Until then, the button that switches it on. */
 export function MicGate(props: {
@@ -59,11 +60,7 @@ export function MicGate(props: {
         data-testid="gate-start"
       >
         <Named
-          of={
-            state === 'asking'
-              ? ['منتظر میکروفن…', 'Waiting for the microphone…']
-              : ['میکروفن را روشن کن', 'Switch the microphone on']
-          }
+          of={state === 'asking' ? ['منتظر میکروفن…', 'Waiting for the microphone…'] : SWITCH_ON}
         />
       </button>
     </div>

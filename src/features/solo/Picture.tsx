@@ -1,6 +1,7 @@
 // A phrase as a picture: the singer's line on the singer's own rungs, and the
-// learner's laid over it. There are no piano keys in it. The lines across are
-// the heights at which this singer holds notes, counted from the home note.
+// learner's laid over it. There are no piano keys in it, and no numbers. The
+// lines across are the heights at which this singer holds notes. Only the one
+// of the home note has its name on it.
 
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { ReadonlySignal } from '@preact/signals';
@@ -141,11 +142,11 @@ export function PhrasePicture(props: {
       {width > 0 && (
         <>
           <svg class="solo-names" width={names} height={height}>
-            {lines.map(({ midi }) => (
-              <text x={names - 0.35 * unit} y={y(midi) + 0.28 * unit}>
-                {nameOf(home, midi)}
+            {home > low && home < high && (
+              <text x={names - 0.35 * unit} y={y(home) + 0.28 * unit}>
+                {nameOf(0)[0]}
               </text>
-            ))}
+            )}
           </svg>
           <div class="voice-scroll" ref={scroller}>
             <svg width={full} height={height}>

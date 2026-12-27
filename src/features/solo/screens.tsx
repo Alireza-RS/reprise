@@ -2,7 +2,7 @@
 // and one phrase to be heard and answered. The first page is in First.tsx.
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { digits, signed, type Both, type Verse } from '../../app/farsi';
+import { digits, type Both, type Verse } from '../../app/farsi';
 import { elsewhere, leaveOut } from '../../app/plan';
 import { isOn, play, stop } from '../../app/player';
 import { go, goBackTo, href } from '../../app/router';
@@ -40,22 +40,24 @@ import {
   listening,
   movedBy,
   NAME,
+  NOT_HERE,
   ONE_MOMENT,
   phraseIn,
   phraseOfAll,
   STOP,
+  TO_MY_VOICE,
   toMove,
 } from './words';
 
 /** ganjoor.net, Rumi, Masnavi, book 1, part 1. */
 const RUMI: Verse = {
-  halves: ['هر کسی کو دور ماند از اصل خویش', 'باز جوید روزگار وصل خویش'],
+  halves: ['هر کسی کو دور ماند از اصل خویش', 'باز جوید روزگـار وصل خویش'],
   en: 'Whoever has been parted from their source seeks again the days when they were one with it.',
   by: ['مولانا، مثنوی', 'Rumi, Masnavi'],
 };
 /** ganjoor.net, Hafez, ghazal 380. */
 const HAFEZ: Verse = {
-  halves: ['در پس آینه طوطی‌صفتم داشته‌اند', 'آن چه استاد ازل گفت بگو، می‌گویم'],
+  halves: ['در پس آینه طوطی‌صفتم داشـته‌اند', 'آن چه استاد ازل گفت بگو، می‌گویم'],
   en: 'Like a parrot they have kept me behind the mirror. What the first of all masters told me to say, I say.',
   by: ['حافظ', 'Hafez'],
 };
@@ -94,12 +96,7 @@ function useKnown(id: string, solo: Solo | undefined): { known: Read; share: num
 function Waiting({ known, share }: { known: Read; share: number }) {
   return known === 'missing' ? (
     <div class="note-box bad" data-testid="solo-missing">
-      <Lines
-        of={[
-          'صدای این آواز روی این دستگاه نیست، پس خطش را هم نمی‌شود کشید. فایل‌های بزرگ گاهی در راهِ دستگاهی به دستگاه دیگر جا می‌مانند.',
-          'The sound of this one is not on this device, so its line cannot be drawn either. Large files are sometimes left behind on the way from one device to another.',
-        ]}
-      />
+      <Lines of={NOT_HERE} />
     </div>
   ) : (
     <div role="status">
@@ -156,7 +153,9 @@ function SoloScreen({ id }: { id: string }) {
       ) : (
         <>
           <section class="card">
-            <Lines of={aboutRecording(phrases.length, solo.seconds, tahrirIn(known.flips))} />
+            <Lines
+              of={aboutRecording(phrases.length, solo.seconds, tahrirIn(known.flips).length)}
+            />
             <div class="row">
               <a
                 class="button primary"
@@ -212,8 +211,8 @@ function SoloScreen({ id }: { id: string }) {
               >
                 <Named
                   of={[
-                    `بقیهٔ ${digits(phrases.length)} جمله را نشان بده`,
-                    `Show more of the ${phrases.length}`,
+                    `جمله‌های بیشتر (روی هم ${digits(phrases.length)} تا)`,
+                    `More phrases (${phrases.length} in all)`,
                   ]}
                 />
               </button>
@@ -222,13 +221,13 @@ function SoloScreen({ id }: { id: string }) {
           {known.rungs.length > 0 && (
             <section class="card">
               <h2>
-                <Named of={['پرده‌های این صدا', 'The steps of this voice']} />
+                <Named of={['نت‌های این آواز', 'The notes of this avaz']} />
               </h2>
               <Beyt of={RUMI} />
               <Lines
                 of={[
-                  'آواز هم خانه‌ای دارد: نتی که جمله‌ها از آن راه می‌افتند و به آن برمی‌گردند. بقیهٔ پرده‌ها را از خانه می‌شمریم، با سِنت. هر صد سِنت یک کلید پیانوست.',
-                  'Avaz has a home too: the note from which the phrases set out, and to which they return. The other steps are counted from home, in cents. A hundred cents are one key of a piano.',
+                  'هر آواز یک نت اصلی دارد: خواننده از آن دور می‌شود و آخرش به آن برمی‌گردد. عددها می‌گویند هر نت چند کلید پیانو از نت اصلی فاصله دارد، سفید و سیاه با هم. ۱.۵ یعنی درست وسط دو کلید، جایی که پیانو نتی ندارد.',
+                  'Every avaz has a home note: the singer moves away from it and comes back to it in the end. The numbers say how many piano keys each note lies from the home note, white and black together. 1.5 means exactly halfway between two keys, where a piano has no note.',
                 ]}
               />
               <Ladder
@@ -241,10 +240,10 @@ function SoloScreen({ id }: { id: string }) {
                 of={
                   solo.home === undefined
                     ? [
-                        'این خانه حدس است: جایی که جمله‌ها آرام می‌گیرند. اگر گوش تو خانه را جای دیگری می‌شنود، همان پله را لمس کن و بگو.',
-                        'This home is a guess: the place where the phrases come to rest. If your ear hears home somewhere else, touch that step and say so.',
+                        'نت اصلی را اپ حدس زده. اگر به نظرت نت دیگری است، روی آن بزن و بگو.',
+                        'The app has guessed which one is the home note. If you think it is another one, touch that one and say so.',
                       ]
-                    : ['خانه را خودت نشان داده‌ای.', 'You have shown where home is.']
+                    : ['نت اصلی را خودت انتخاب کرده‌ای.', 'You have chosen the home note yourself.']
                 }
               />
               {solo.home !== undefined && (
@@ -256,7 +255,7 @@ function SoloScreen({ id }: { id: string }) {
                   }}
                   data-testid="guess-home"
                 >
-                  <Named of={['دوباره حدس بزن', 'Guess again']} />
+                  <Named of={['بگذار اپ حدس بزند', 'Let the app guess']} />
                 </button>
               )}
             </section>
@@ -282,12 +281,12 @@ function SoloScreen({ id }: { id: string }) {
           of={
             file
               ? [
-                  `این ضبط کنار کارنامه‌ات می‌ماند و کسی دستش نمی‌زند (${digits(megabytes)} مگابایت).${isLarge ? ' بزرگ است: بعضی راه‌هایی که کارنامه را از دستگاهی به دستگاه دیگر می‌برند، فایل به این بزرگی را جا می‌گذارند. Sync خود Obsidian هم در اشتراک معمولی‌اش همین کار را می‌کند.' : ''}`,
-                  `The recording is kept beside your record, and nothing touches it (${megabytes} MB).${isLarge ? ' It is large: some ways of carrying a record from one device to another leave such large files behind, and Obsidian’s own Sync does so on its standard plan.' : ''}`,
+                  `فایل همراه تمرین‌هایت ذخیره شده (${digits(megabytes)} MB).${isLarge ? ' بزرگ است: اگر تمرین‌هایت را بین کامپیوتر و گوشی جابه‌جا می‌کنی، ممکن است منتقل نشود. Sync خود Obsidian هم در اشتراک معمولی فایل به این بزرگی را نمی‌برد.' : ''}`,
+                  `The file is saved with your practice (${megabytes} MB).${isLarge ? ' It is large: if you carry your practice between a computer and a phone, it may not make it across. Obsidian’s own Sync does not take files of this size either on its standard plan.' : ''}`,
                 ]
               : [
-                  'فقط خط صدا مانده، نه خود صدا.',
-                  'Only the line of the voice was kept, not the sound.',
+                  'فقط نت‌هایش ذخیره شده، نه خود صدا.',
+                  'Only its notes were saved, not the sound itself.',
                 ]
           }
         />
@@ -308,9 +307,7 @@ function SoloScreen({ id }: { id: string }) {
         <div class="row">
           {asks ? (
             <>
-              <Named
-                of={['برای همیشه از کارنامه‌ات پاک شود؟', 'Remove it from your record for good?']}
-              />
+              <Named of={['برای همیشه پاک شود؟', 'Remove it for good?']} />
               <button
                 type="button"
                 class="danger"
@@ -323,7 +320,7 @@ function SoloScreen({ id }: { id: string }) {
                 <Named of={['پاکش کن', 'Remove it']} />
               </button>
               <button type="button" onClick={() => setAsks(false)}>
-                <Named of={['بماند', 'Keep it']} />
+                <Named of={['نه، بماند', 'No, keep it']} />
               </button>
             </>
           ) : (
@@ -353,7 +350,7 @@ function Moving(props: {
   return (
     <details class="fold" open={moved !== 0}>
       <summary data-testid="higher-lower">
-        <Named of={['زیرتر یا بم‌تر', 'Higher or lower']} />
+        <Named of={['بالاتر یا پایین‌تر', 'Higher or lower']} />
       </summary>
       <div data-testid="moved" data-cents={moved}>
         <Lines of={movedBy(moved)} />
@@ -363,11 +360,10 @@ function Moving(props: {
           <button
             type="button"
             class="chip"
-            aria-label={spoken(toMove(by))}
             onClick={() => onMove(moved + by)}
             data-testid={`move-${by}`}
           >
-            <span class="fa">{signed(by)}</span>
+            <Named of={toMove(by)} />
           </button>
         ))}
         {fits !== null && fits !== moved && (
@@ -377,12 +373,12 @@ function Moving(props: {
             onClick={() => onMove(fits)}
             data-testid="move-to-voice"
           >
-            <Named of={['بیاورش وسط صدای من', 'Into the middle of my voice']} />
+            <Named of={TO_MY_VOICE} />
           </button>
         )}
         {moved !== 0 && (
           <button type="button" class="chip" onClick={() => onMove(0)} data-testid="move-back">
-            <Named of={['همان‌جا که خوانده شده', 'As it was sung']} />
+            <Named of={['مثل اولش', 'Back to how it was']} />
           </button>
         )}
       </div>
@@ -480,12 +476,12 @@ function PhraseScreen(props: { id: string; place: number }) {
             <Moving known={known} moved={moved} onMove={move} />
             <details class="fold">
               <summary>
-                <Named of={['سر و ته جمله', 'Where it begins and ends']} />
+                <Named of={['اول و آخر جمله', 'Where it begins and ends']} />
               </summary>
               <Lines
                 of={[
-                  'هر جا صدا یک لحظه خاموش شده، جمله بریده شده است. اگر جمله‌ای آن‌قدر بلند است که در یادت نمی‌ماند، دو تکه‌اش کن. اگر وسط حرف بریده شده، به جملهٔ بعدی بچسبانش.',
-                  'A phrase is cut where the voice falls silent for a moment. If one is too long to stay in your memory, cut it in two. If it was cut in the middle of a thought, join it to the next.',
+                  'هر جا خواننده مکث کرده، اپ جمله را تمام‌شده گرفته. اگر این جمله برایت زیادی بلند است، نصفش کن. اگر نصفه مانده، به جملهٔ بعدی وصلش کن.',
+                  'Wherever the singer pauses, the app takes the phrase to be over. If this one is too long for you, cut it in two. If it stops halfway, join it to the next.',
                 ]}
               />
               <div class="row">
@@ -495,7 +491,7 @@ function PhraseScreen(props: { id: string; place: number }) {
                   onClick={() => save({ phrases: cutInTwo(phrases, k, known.line) })}
                   data-testid="cut-phrase"
                 >
-                  <Named of={['دو تکه‌اش کن', 'Cut it in two']} />
+                  <Named of={['نصفش کن', 'Cut it in two']} />
                 </button>
                 <button
                   type="button"
@@ -503,7 +499,7 @@ function PhraseScreen(props: { id: string; place: number }) {
                   onClick={() => save({ phrases: joined(phrases, k) })}
                   data-testid="join-phrase"
                 >
-                  <Named of={['به جملهٔ بعدی بچسبان', 'Join it to the next']} />
+                  <Named of={['به جملهٔ بعدی وصلش کن', 'Join it to the next']} />
                 </button>
               </div>
             </details>
@@ -545,22 +541,19 @@ export function SoloDrill({ onDone }: DrillProps) {
         <Lines
           of={
             solo
-              ? [
-                  'صدای این آواز روی این دستگاه نیست.',
-                  'The sound of this one is not on this device.',
-                ]
+              ? NOT_HERE
               : [
-                  'برای این تمرین یک آواز لازم است که کسی تنها خوانده باشد.',
-                  'This needs a recording of somebody who sings alone.',
+                  'برای این تمرین یک ضبط لازم داری که در آن یک نفر تنها می‌خواند.',
+                  'For this you need a recording in which one person sings alone.',
                 ]
           }
         />
         <div class="row">
           <button type="button" class="primary" onClick={leave} data-testid="next">
-            <Named of={['برو جلو', 'Go on']} />
+            <Named of={['بعدی', 'Next']} />
           </button>
           <a class="button" href={href('avaz')}>
-            <Named of={['یکی باز کن', 'Open one']} />
+            <Named of={['یکی انتخاب کن', 'Choose one']} />
           </a>
         </div>
       </InFarsi>

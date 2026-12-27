@@ -1,7 +1,10 @@
-// The two lessons that belong to avaz, in Farsi and in English. Both are told
-// from inside this music: the one begins with the frets of a tar, the other
-// where the words of a poem stop. No Persian word takes an article in the
-// English: it is what tahrir is, and not what a tahrir is.
+// The two lessons that belong to avaz, in Farsi and in English: how a note can
+// lie between two keys of a piano, and what tahrir is. They are for somebody
+// who grew up with the language and has never studied this music. So a word of
+// the craft is explained where it first stands, how far notes lie apart is
+// counted in keys of a piano, and numbers are figures in both languages. No
+// Persian word takes an article in the English: it is what tahrir is, and not
+// what a tahrir is.
 
 import type { Both } from '../../app/farsi';
 import type { Lesson, LessonInFarsi } from './types';
@@ -9,376 +12,378 @@ import type { Lesson, LessonInFarsi } from './types';
 /** Where there is nothing to say of an answer: it is the right one. */
 const NONE: Both = ['', ''];
 
-const FRETS: LessonInFarsi = {
+/** The notes of a pattern of tahrir, a figure's width apart. No line ends inside one. */
+const pattern = (notes: string) => [...notes].join('\u2007');
+
+const BETWEEN_KEYS: LessonInFarsi = {
   id: 'between-keys',
   // ganjoor.net, Hafez, ghazal 145.
   beyt: {
-    halves: ['چه راه می‌زند این مطرب مقام شناس', 'که در میان غزل قول آشنا آورد'],
-    en: 'What melody is this minstrel playing, who knows the maqams so well, and in the middle of the ghazal brings in a song we know?',
+    halves: ['چه راه می‌زند این مطرب مقام شناس', 'که در میان غـزل قول آشنا آورد'],
+    en: 'What melody is this minstrel playing, who knows the music so well, and in the middle of the ghazal brings in a song we know?',
     by: ['حافظ', 'Hafez'],
   },
-  title: ['پرده‌هایی که پیانو ندارد', 'The notes a piano lacks'],
-  short: ['پرده‌ها', 'Between the keys'],
+  title: ['نت‌هایی که پیانو ندارد', 'The notes a piano does not have'],
+  short: ['نت‌های بین کلیدها', 'Between the keys'],
   gist: [
-    'پردهٔ تار را می‌شود جابه‌جا کرد، و صدا اصلاً پرده ندارد. نت‌های آواز جاهایی‌اند که صدا به آن‌ها برمی‌گردد.',
-    'The frets of a tar can be moved, and a voice has none at all. The notes of avaz are the places to which the voice comes back.',
+    'نت‌های پیانو ثابت‌اند. خواننده می‌تواند بین دو کلید هم بخواند، و در آواز سنتی همین کار را می‌کند.',
+    'The notes of a piano are fixed. A singer can also sing between two keys, and in traditional avaz that is just what happens.',
   ],
   opening: [
-    'روی دستهٔ تار، پرده‌ها را با نخ بسته‌اند. نوازنده می‌نشیند، مضرابی می‌زند، گوش می‌دهد، یکی از پرده‌ها را به اندازهٔ یک مو سُر می‌دهد، دوباره می‌زند و سر تکان می‌دهد: حالا درست شد. با چه چیزی درست شد؟ اگر پیانویی آنجا بود، این نت را اصلاً نداشت.',
-    'On the neck of a tar the frets are tied on with thread. The player sits down, plucks a string, listens, pushes one of the frets by a hair’s breadth, plucks again, and nods: now it is right. Right by what? If there were a piano in the room, it would not have this note at all.',
+    'نوازنده‌ای تارش را برمی‌دارد و یک نت می‌زند. گوش می‌کند، یکی از نخ‌هایی را که دور دستهٔ ساز بسته شده کمی جابه‌جا می‌کند، دوباره می‌زند و سر تکان می‌دهد: حالا درست شد. ولی اگر کنارش پیانو بود، این نت را روی هیچ کلیدی پیدا نمی‌کردی. پس از کجا می‌داند که درست است؟',
+    'A player picks up a tar and plays a note. They listen, move one of the threads that are tied around the neck a little, play it again, and nod: now it is right. But if there were a piano beside them, you would not find this note on any of its keys. So how do they know that it is right?',
   ],
   steps: [
     {
-      title: ['جای پرده، خود نت است', 'The place of a fret is the note itself'],
+      title: ['نت‌های تار را می‌شود جابه‌جا کرد', 'The notes of a tar can be moved'],
       text: [
         [
-          'انگشتت را پشت پرده‌ای بگذار: حالا سیم فقط از آنجا تا خرک می‌لرزد. هرچه این تکه کوتاه‌تر، لرزشش تندتر، و هرچه تندتر، صدا زیرتر. پس جای پرده یعنی خود نت، و برای همین موسیقی‌دان‌های ما به خود نت هم *پرده* می‌گویند.',
-          'Put a finger behind a fret: now the string swings only from there to the bridge. The shorter this piece, the faster it swings, and the faster it swings, the higher it sounds. So the place of a fret is the note itself, and that is why musicians of this tradition call the note, too, *parde*, a fret.',
+          'انگشتت را روی سیم بگذار: حالا فقط تکهٔ کوتاه‌تری از سیم می‌لرزد. هر چه این تکه کوتاه‌تر باشد، تندتر می‌لرزد، و هر چه تندتر بلرزد، صدا بالاتر است. نخ‌هایی که دور دستهٔ تار بسته‌اند نشان می‌دهند انگشت کجا برود. به این نخ‌ها می‌گویند *پرده*.',
+          'Put a finger on the string: now only a shorter piece of it swings. The shorter this piece, the faster it swings, and the faster it swings, the higher it sounds. The threads tied around the neck of the tar show where the finger goes. They are called *parde*, frets.',
         ],
         [
-          'روی تار و سه‌تار معمولاً در هر اکتاو هفده یا هجده پرده بسته‌اند، و هیچ قانونی جایشان را تعیین نکرده است. هر کس با گوش خودش می‌بندد، و بعضی‌ها برای دستگاهی دیگر جابه‌جایشان می‌کنند.',
-          'On a tar or a setar there are usually seventeen or eighteen of them in an octave, and no law says where they go. Everybody ties them by ear, and some move them for another dastgah.',
+          'روی تار معمولاً در هر اکتاو ۱۷ یا ۱۸ پرده بسته‌اند، و هیچ قانونی جای دقیقشان را تعیین نکرده. هر نوازنده با گوش خودش می‌بندد، و بعضی‌ها وقتی می‌خواهند در دستگاه دیگری بزنند جابه‌جایشان می‌کنند. (دستگاه یعنی یک خانوادهٔ آهنگ که نت‌های خودش را دارد.)',
+          'On a tar there are usually 17 or 18 of them in an octave, and no law says exactly where they go. Every player ties them by ear, and some move them before playing in another dastgah. (Dastgah means a family of tunes that has its own notes.)',
         ],
         [
-          'پیانو تصمیمش را یک بار برای همیشه گرفته است: اکتاو به دوازده فاصلهٔ برابر بریده شده، هر کدام صد سِنت. معاملهٔ بدی نیست، چون از هر کلیدی شروع کنی آهنگ همان آهنگ است. بهایش هر چیزی است که میان دو کلید مانده. پیانو پلکان است: روی این پله می‌ایستی یا روی آن یکی، و میانشان جایی نیست.',
-          'A piano has made up its mind once and for all: its octave is cut into twelve equal steps of a hundred cents each. That is no bad bargain, because a tune stays the same tune from whichever key you begin. The price is everything that lies between two keys. A piano is a staircase: you stand on this step or on that one, and there is no place in between.',
+          'پیانو این‌طور نیست. هر اکتاوش ۱۲ کلید دارد، سفید و سیاه با هم، و از هر کلید تا کلید بعدی همیشه یک اندازه فاصله است. این خیلی به درد می‌خورد: از هر کلیدی شروع کنی، آهنگ همان آهنگ است. ولی بین دو کلید هیچ چیزی نیست. پیانو مثل پله است: یا روی این پله‌ای یا روی آن یکی.',
+          'A piano is different. Each of its octaves has 12 keys, white and black together, and from every key to the next it is always equally far. That is very useful: a tune stays the same tune from whichever key you begin. But between two keys there is nothing. A piano is like a staircase: you stand on this step or on that one.',
         ],
       ],
     },
     {
-      title: ['صدا هیچ پرده‌ای ندارد', 'A voice has no frets at all'],
+      title: ['صدای آدم نه پرده دارد نه کلید', 'A voice has neither frets nor keys'],
       guess: {
         prompt: [
-          'صدا هر جا که بخواهد می‌ایستد. از کجا بفهمیم خواننده چه نت‌هایی دارد؟',
-          'A voice can stop wherever it likes. How could we find out which notes a singer has?',
+          'صدای آدم هر جا که بخواهد می‌ایستد. پس از کجا بفهمیم خواننده چه نت‌هایی می‌خواند؟',
+          'A voice can stop wherever it likes. So how could we find out which notes a singer sings?',
         ],
         options: [
           [
             'برای هر لحظه نزدیک‌ترین کلید پیانو را بنویسیم',
-            'Write down the nearest key of a piano for every moment',
+            'Write down the nearest piano key for every moment',
           ],
           [
             'ببینیم صدا کجا می‌ماند و به کجا برمی‌گردد',
-            'See where the voice stays, and to where it comes back',
+            'See where the voice stays, and where it comes back to',
           ],
           [
-            'بم‌ترین و زیرترین را بگیریم و میانشان را برابر تقسیم کنیم',
-            'Take the lowest and the highest, and cut the distance into equal parts',
+            'بالاترین و پایین‌ترین نت را بگیریم و بینشان را مساوی تقسیم کنیم',
+            'Take the highest and the lowest note, and divide the distance equally',
           ],
-          ['نمی‌شود: بی‌پرده نتی در کار نیست', 'There is no way: without frets there are no notes'],
+          [
+            'نمی‌شود: بدون کلید نتی در کار نیست',
+            'It cannot be done: without keys there are no notes',
+          ],
         ],
         answer: 1,
       },
       text: [
         [
-          'تارهای صوتی را هر اندازه که بخواهی می‌شود کشید. توی گلو نه پرده‌ای هست و نه پله‌ای، فقط یک سراشیبی. ولی خواننده روی این سراشیبی پرسه نمی‌زند. می‌لغزد، می‌رسد، می‌ماند، می‌رود، و بعد درست به همان‌جا برمی‌گردد.',
-          'The folds in a throat can be stretched by any amount. There are no frets in there and no steps, only a slope. But a singer does not stroll about on it. The voice slides, arrives, stays, goes, and later it comes back to the very same place.',
+          'صدا می‌تواند نرم از پایین تا بالا برود، مثل وقتی که سوت می‌زنی. در گلو پله‌ای نیست. ولی خواننده همین‌طوری بالا و پایین نمی‌رود: به یک نت می‌رسد، روی آن می‌ماند، می‌رود، و بعد درست به همان نت برمی‌گردد.',
+          'A voice can glide smoothly from low to high, as when you whistle. There are no steps in a throat. But a singer does not just wander up and down: the voice arrives at a note, stays on it, leaves, and later comes back to the very same note.',
         ],
         [
-          'پس بشمار. فرض کن تا وقتی صدا می‌آید، شن می‌ریزد، همیشه روی همان بلندی که صدا آنجاست. جایی که صدا فقط رد می‌شود، چیزی جمع نمی‌شود. جایی که می‌ماند و به آن برمی‌گردد، تپه‌ای بالا می‌آید. هر تپه یک پردهٔ این خواننده است، هر جا که باشد.',
-          'So count. Let sand fall for as long as the voice sounds, always at the height where it is. Where the voice only passes through, hardly any sand comes down. Where it stays, and comes back to, a heap grows. Each heap is a note of this singer, wherever it stands.',
+          'پس بیا بشماریم. فرض کن تا وقتی صدا می‌آید شن می‌ریزد، همیشه در همان ارتفاعی که صدا هست. جایی که صدا فقط رد می‌شود، شن زیادی جمع نمی‌شود. جایی که صدا می‌ماند یا به آن برمی‌گردد، یک تپه درست می‌شود. هر تپه یکی از نت‌های این خواننده است، چه پیانو آن را داشته باشد چه نه.',
+          'So let us count. Imagine that sand falls for as long as the voice sounds, always at the height where the voice is. Where the voice only passes through, hardly any sand piles up. Where it stays, or comes back to, a heap grows. Each heap is one of the notes of this singer, whether a piano has it or not.',
         ],
       ],
       demo: 'heaps',
       hint: [
-        'به جای خواننده صدایی ساده می‌شنوی. خط‌ها کلیدهای پیانو هستند، به سِنت از خانه. دستگیره را جلو ببر و بالا آمدن تپه‌ها را تماشا کن. یکی از آن‌ها روی هیچ خطی نیست.',
-        'A plain tone stands in for the voice. The lines are the keys of a piano, in cents from home. Pull the slider along and watch the heaps grow. One of them does not stand on a line.',
+        'به‌جای خواننده یک صدای ساده می‌شنوی. خط‌ها کلیدهای پیانو هستند. عددها می‌گویند هر کلید چند تا بالاتر یا پایین‌تر از نت اصلی است، یعنی نتی که آهنگ به آن برمی‌گردد. دستگیره را جلو ببر و ببین تپه‌ها چطور بالا می‌آیند. یکی از آن‌ها روی هیچ خطی نیست.',
+        'You hear a plain tone in place of the singer. The lines are the keys of a piano. The numbers say how many keys above or below the home note they lie, the note to which the tune returns. Pull the slider along and see how the heaps grow. One of them is not on any line.',
       ],
       after: [
         [
-          'صدا بارها به جایی میان ۱۰۰ و ۲۰۰ برگشت، و هیچ‌وقت روی دو خط کنارش نماند. و ببین لغزش‌ها چه کم به جا گذاشته‌اند: لغزش از همهٔ بلندی‌ها رد می‌شود و روی هیچ‌کدام نمی‌ماند.',
-          'The voice came back to a place between 100 and 200 again and again, and never stayed on the two lines beside it. And look how little the slides leave behind: a slide goes through every height there is and stays at none.',
+          'صدا چند بار به جایی بین ۱ و ۲ برگشت، ولی روی خود ۱ یا ۲ نماند. و ببین وقتی صدا از نتی به نت دیگر سُر می‌خورد چقدر کم شن می‌ماند: از همهٔ ارتفاع‌ها رد می‌شود و روی هیچ‌کدام نمی‌ایستد.',
+          'The voice came back to a place between 1 and 2 several times, but never stayed on 1 or on 2. And see how little sand is left where the voice slides from one note to another: it passes through every height and stops at none.',
         ],
       ],
     },
     {
-      title: ['شور، به روایت محمود کریمی', 'Shur, as Mahmud Karimi sang it'],
+      title: ['محمود کریمی در شور چه می‌خواند', 'What Mahmud Karimi sings in Shur'],
       guess: {
         prompt: [
-          'نتی را که میان دو کلید است از نتی که خارج خوانده شده چطور می‌شود شناخت؟',
-          'How can you tell a note between two keys from a note that was sung off?',
+          'نتی بین دو کلید است. از کجا بفهمیم خواننده همین را می‌خواسته، یا فقط خارج خوانده؟',
+          'A note lies between two keys. How can we tell whether the singer meant it, or was just out of tune?',
         ],
         options: [
-          ['آن‌که خارج است از کلید دورتر است', 'The one that is off lies further from the key'],
-          ['آن‌که خارج است زشت است', 'The one that is off sounds ugly'],
           [
-            'آن‌که عمدی است هر بار به همان‌جا برمی‌گردد',
-            'The one that is meant comes back to the same place each time',
+            'نتی که خارج است از کلید دورتر است',
+            'A note that is out of tune lies further from the key',
           ],
-          ['نمی‌شود شناخت', 'You cannot tell them apart'],
+          ['نتی که خارج است زشت است', 'A note that is out of tune sounds ugly'],
+          [
+            'اگر همین را می‌خواسته، هر بار به همان‌جا برمی‌گردد',
+            'If it was meant, the singer comes back to the same place every time',
+          ],
+          ['نمی‌شود فهمید', 'There is no way to tell'],
         ],
         answer: 2,
       },
       text: [
         [
-          'کسی که کلیدی را نشانه گرفته و به آن نمی‌رسد، یک بار بالای آن می‌افتد و یک بار پایینش. کسی که جایی میان دو کلید را نشانه گرفته، همان‌جا می‌نشیند، و بار بعد باز همان‌جا. دوری از کلید چیزی نمی‌گوید. جمع‌وجور بودن تپه است که حرف می‌زند.',
-          'Somebody who aims at a key and misses it lands above it one time and below it the next. Somebody who aims at a place between two keys settles there, and the next time settles there again. How far a note is from a key says nothing. It is the narrowness of the heap that speaks.',
+          'کسی که می‌خواهد نت یک کلید را بخواند و نمی‌تواند، یک بار کمی بالاتر می‌خواند و یک بار کمی پایین‌تر. کسی که خودش نتی بین دو کلید را می‌خواهد، هر بار همان را می‌خواند. پس مهم نیست نت چقدر از کلید دور است. مهم این است که هر بار همان‌جا باشد.',
+          'Somebody who wants to sing the note of a key and cannot, sings a little too high one time and a little too low the next. Somebody who wants a note between two keys sings the same one every time. So it does not matter how far a note is from a key. What matters is that it is in the same place every time.',
         ],
         [
-          'محمود کریمی همهٔ ردیف آوازی را خوانده و ضبط کرده است، و پانزده گوشه از شورِ او را اندازه گرفته‌اند. روی پیانو، اولین نتِ بالای خانه یا ۱۰۰ سِنت بالاتر است یا ۲۰۰. نزد او به طور میانگین ۱۳۷ بود، و از آنجا تا نتِ بعدی ۱۵۱. هر دو نزدیک سه‌ربع پرده‌اند: از یک کلید بیشتر و از دو کلید کمتر. و از گوشه‌ای به گوشهٔ دیگر فقط ۷ تا ۸ سِنت فرق می‌کردند. این خارج خواندن نیست. او آنجا پرده‌ای دارد.',
-          'Mahmud Karimi sang and recorded the whole vocal radif, and fifteen pieces of his shur have been measured. On a piano the first note above home lies at 100 cents or at 200. With him it was 137 on average, and from there it was 151 to the next. Both steps are close to three quarters of a whole tone: more than one key, and less than two. And from piece to piece they varied by only 7 to 8 cents. That is not singing off. He has a fret there.',
+          'محمود کریمی استاد آواز بود و آواز همهٔ دستگاه‌ها را خوانده و ضبط کرده. پژوهشگرها ۱۵ تکه از شور او را اندازه گرفته‌اند. روی پیانو، اولین نت بالای نت اصلی یا ۱ کلید بالاتر است یا ۲ کلید. نتی که کریمی می‌خواند به طور میانگین ۱.۴ کلید بالاتر بود، و از آنجا تا نت بعدی ۱.۵ کلید. و از تکه‌ای به تکهٔ دیگر کمتر از ۰.۱ کلید فرق می‌کرد. این خارج خواندن نیست. او همین نت را می‌خواهد.',
+          'Mahmud Karimi was a master who sang and recorded the avaz of every dastgah. Researchers have measured 15 pieces of his Shur. On a piano, the first note above the home note is either 1 key higher or 2. The one that Karimi sings was 1.4 keys higher on average, and from there it was 1.5 keys to the next. And from piece to piece it varied by less than 0.1 of a key. That is not singing out of tune. This is the note he wants.',
         ],
       ],
       demo: 'beside-keys',
       hint: [
-        'پنج پردهٔ او از دور و بر خانه، کنار کلیدهای پیانو. یکی را لمس کن تا بشنوی، بعد کلید کنارش را.',
-        'Five of his notes, from around home, beside the keys of a piano. Touch one to hear it, and then the key next to it.',
+        '۵ نت از آواز او، کنار کلیدهای پیانو. روی یکی بزن تا بشنوی، بعد روی کلید کنارش.',
+        '5 notes of his avaz, beside the keys of a piano. Touch one to hear it, and then the key beside it.',
       ],
       after: [
         [
-          'چهارتایشان حداکثر ۱۵ سِنت با نزدیک‌ترین کلید فاصله دارند. یکی نه: ۱۳۷. پیانو برای این یکی چیزی ندارد.',
-          'Four of the five lie within 15 cents of a key. One does not: 137. For that one a piano has nothing to offer.',
+          '۴ تا از این ۵ نت تقریباً روی یک کلید پیانو هستند. یکی نیست: ۱.۴. پیانو این نت را ندارد.',
+          '4 of these 5 notes lie almost on a piano key. One does not: 1.4. A piano does not have this note.',
         ],
       ],
     },
     {
-      title: ['کُرُن و سُری، و چرا جدولی در کار نیست', 'Koron and sori, and why there is no table'],
+      title: ['چرا عدد دقیقی در کار نیست', 'Why there is no exact number'],
       text: [
         [
-          'علینقی وزیری برای نوشتن این پرده‌ها دو نشانه ساخت. *کُرُن* نت را نزدیک یک ربع پرده پایین می‌آورد، و *سُری* همان‌قدر بالا می‌برد.',
-          'To write these notes down, Ali-Naqi Vaziri made two signs. *Koron* lowers a note by about a quarter tone, and *sori* raises it by as much.',
+          'علینقی وزیری برای نوشتن این نت‌ها دو علامت ساخت: *کُرُن* نت را حدود نیم کلید پایین می‌آورد، و *سُری* حدود نیم کلید بالا می‌برد.',
+          'To write these notes down, Ali-Naqi Vaziri made two signs: *koron* lowers a note by about half a key, and *sori* raises it by about half a key.',
         ],
         [
-          'ولی این ربع، ربعِ دقیق نیست. همان فاصله‌ای را که نزد کریمی ۱۳۷ بود، مهدی برکشلی ۱۲۰ نوشته است، هرمز فرهت ۱۳۵، مجید کیانی ۱۴۴ و خود وزیری ۱۵۰. لازم نیست هیچ‌کدام اشتباه کرده باشند: این فاصله از دستگاهی به دستگاه دیگر، و از استادی به استاد دیگر، اندازهٔ دیگری دارد.',
-          'But this quarter is no exact quarter. The step that was 137 with Karimi is given as 120 by Mehdi Barkeshli, as 135 by Hormoz Farhat, as 144 by Majid Kiani, and as 150 by Vaziri himself. None of them need be wrong: this step has another size from dastgah to dastgah, and from master to master.',
+          'ولی دو استاد این نت‌ها را دقیقاً مثل هم نمی‌خوانند. برای همان نتی که کریمی ۱.۴ کلید بالاتر می‌خواند، مهدی برکشلی ۱.۲ نوشته و خود وزیری ۱.۵. لازم نیست هیچ‌کدام اشتباه کرده باشند: این فاصله در هر دستگاه و پیش هر استاد کمی فرق می‌کند.',
+          'But no two masters sing these notes in exactly the same way. For the note that Karimi sings 1.4 keys higher, Mehdi Barkeshli wrote 1.2, and Vaziri himself 1.5. None of them need be wrong: this distance is a little different in every dastgah, and with every master.',
         ],
         [
-          'در خود شور هم یکی از پرده‌ها سر جایش نمی‌ماند: پنجمی، اگر خانه را یک بشماریم. آواز که پایین می‌آید، آن را نزدیک یک ربع پرده بم‌تر می‌خوانند. به این پرده *متغیر* می‌گویند.',
-          'In shur itself one of the notes does not stay in its place either: the fifth, if home is counted as one. When the avaz comes down, it is sung about a quarter tone lower. This note is called *motaghayyer*, the changing one.',
-        ],
-        [
-          'پس اینجا جدولی نیست که تو را با آن بسنجند. پرده‌ها از همان آوازی درمی‌آید که باز کرده‌ای، از خانهٔ همان خواننده شمرده می‌شود، و صدای تو کنار همان‌ها می‌نشیند. چقدر حق داری دور باشی، با خودت است: اولش ۵۰ سِنت. میان دو کلید کمتر است، وگرنه کلید پیانو هم قبول می‌شد: روی ۱۳۷ فقط ۲۷ سِنت جا داری، و تا ۱۰۰ سی و هفت سِنت راه است.',
-          'So there is no table here for you to be held against. The notes are taken out of the avaz that you opened, they are counted from the home of that singer, and your voice is laid beside those. How far off you may be is up to you, and it is 50 cents to begin with. Between two keys the app allows less than that, or the key of a piano would do as well: at 137 cents it allows 27, and 100 is 37 away.',
+          'برای همین اپ با جدول کار نمی‌کند. نت‌ها را از همان فایلی درمی‌آورد که باز کرده‌ای، و صدای تو را با همان خواننده مقایسه می‌کند. اول کار می‌توانی تا ۰.۵ کلید با او فاصله داشته باشی، و این را در تنظیمات می‌شود عوض کرد. برای نت‌های بین دو کلید کمتر است، وگرنه نزدیک‌ترین نت پیانو هم درست حساب می‌شد: برای ۱.۴ فقط ۰.۳ کلید.',
+          'That is why the app does not work with a table. It takes the notes out of the very file that you have opened, and compares your voice with that singer. To begin with you may be up to 0.5 of a key away, and this can be changed in the settings. For notes between two keys it is less, or the nearest note of a piano would count as right too: for 1.4 it is only 0.3 of a key.',
         ],
       ],
     },
     {
-      title: ['گوش کشو دارد', 'The ear has drawers'],
+      title: ['گوش هم باید عادت کند', 'The ear has to get used to it too'],
       text: [
         [
-          'برای نوزاد شش‌ماهه انگار هیچ موسیقی‌ای غریبه نیست. این را آزمایش کرده‌اند: گام‌های اروپایی و گامی از جاوه را برای نوزادها زدند و گاهی نتی را خارج کردند. نوزادها در هر دو به یک اندازه می‌فهمیدند. آدم‌بزرگ‌ها در گام‌هایی بهتر می‌فهمیدند که با آن‌ها بزرگ شده بودند.',
-          'To a child of six months, it seems, no music is foreign. This has been tried: European scales and one from Java were played to infants, now and then with a note that was off. The infants noticed it about equally well in both. Adults noticed it better in the scales with which they had grown up.',
+          'انگار برای نوزاد ۶ ماهه هیچ موسیقی‌ای غریبه نیست. این را آزمایش کرده‌اند: برای نوزادها آهنگ‌هایی با نت‌های اروپایی و آهنگ‌هایی با نت‌های جاوه پخش کردند، و گاهی یک نت را خارج زدند. نوزادها در هر دو تقریباً به یک اندازه متوجه شدند. بزرگ‌ترها در موسیقی‌ای بهتر متوجه شدند که با آن بزرگ شده بودند.',
+          'To a baby of 6 months, it seems, no music is foreign. This has been tried: babies were played tunes with European notes and tunes with notes from Java, now and then with one that was off. The babies noticed it about equally well in both. Adults noticed it better in the music they had grown up with.',
         ],
         [
-          'پس گوش با سال‌ها شنیدن کشو می‌سازد، و هر نتی را در یکی از آن‌ها می‌گذارد. اگر بیشترِ عمرت موسیقیِ دوازده‌کلیدی شنیده باشی، پردهٔ شور را اول روی یکی از دو کلیدِ کنارش می‌خوانی. این از گلویت نیست، از گوشت است. و اگر از بچگی آواز توی خانه‌تان بوده، شاید کشویش هنوز همان‌جا باشد و فقط خاک گرفته باشد.',
-          'So an ear builds drawers in years of listening, and puts every note into one of them. If most of what you have heard in your life was music of twelve keys, you will at first sing the note of shur on one of the two keys beside it. That is not your throat, it is your ear. And if there was avaz at home when you were small, perhaps its drawer is still there, and has only gathered dust.',
+          'پس گوش با گذشت سال‌ها عادت می‌کند. اگر بیشتر عمرت موسیقی غربی شنیده باشی، اول این نت شور را روی یکی از دو کلید کنارش می‌خوانی. این از گلویت نیست، از عادت گوشت است. و اگر وقتی بچه بودی در خانه‌تان آواز پخش می‌شد، شاید گوشت هنوز یادش باشد.',
+          'So over the years the ear forms habits. If most of what you have heard in your life was Western music, you will at first sing this note of Shur on one of the two keys beside it. That is not your throat, it is the habit of your ear. And if avaz was played at home when you were small, perhaps your ear still remembers it.',
         ],
         [
-          'کشوی تازه هم می‌شود ساخت. نوازنده‌هایی که همه‌چیز را در کشوهای خودشان می‌شنیدند، با تمرین زیاد توانستند توی کشو را هم بشنوند. پس این پرده را میان دو همسایه‌اش بشنو: کلید پایینی، خودش، کلید بالایی، آن‌قدر که برایت سه چیز جدا شوند. بعد روی واخوان بشنو. بعد بخوان.',
-          'A new drawer can be built, too. Musicians who heard everything in the drawers they had could hear inside them as well, after enough practice. So hear this note between its two neighbours: the key below, the note, the key above, until they are three different things to you. Then hear it over a home note that keeps sounding. Then sing it.',
+          'عادت تازه هم می‌شود ساخت. موسیقی‌دان‌هایی که اول فرق‌های این‌قدر کوچک را نمی‌شنیدند، با تمرین زیاد شنیدند. پس نت را بین دو کلید کنارش گوش کن: کلید پایینی، خود نت، کلید بالایی، آن‌قدر که برایت سه صدای جدا شوند. بعد همان را با نت اصلی زیر صدا گوش کن. بعد بخوان.',
+          'New habits can be made too. Musicians who could not hear such small differences at first could hear them after much practice. So listen to the note between the two keys beside it: the lower key, the note itself, the upper key, until they are three separate sounds to you. Then listen to it with the home note underneath. Then sing it.',
         ],
         [
-          'دنبال عدد نگرد. هیچ‌کس ۱۳۷ سِنت نمی‌خواند. همان را بخوان که شنیدی، و شمردن را بگذار برای ماشین.',
-          'Do not look for a number. Nobody sings 137 cents. Sing what you heard, and leave the counting to the machine.',
+          'عددها را فراموش کن. هیچ‌کس با فکر کردن به ۱.۴ آواز نمی‌خواند. همان چیزی را بخوان که شنیدی.',
+          'Forget the numbers. Nobody sings avaz by thinking of 1.4. Sing what you heard.',
         ],
       ],
     },
   ],
   chain: [
     [
-      'جای پرده یعنی خود نت. روی تار می‌شود جابه‌جایش کرد، روی پیانو نه.',
-      'The place of a fret is the note itself. On a tar it can be moved, on a piano it cannot.',
+      'جای نت روی پیانو ثابت است. روی تار می‌شود جابه‌جایش کرد.',
+      'On a piano the place of a note is fixed. On a tar it can be moved.',
     ],
     [
-      'صدا هیچ پرده‌ای ندارد. نت‌هایش جاهایی‌اند که در آن‌ها می‌ماند و به آن‌ها برمی‌گردد.',
-      'A voice has no frets at all. Its notes are the places where it stays and to which it comes back.',
+      'صدای آدم نه پرده دارد نه کلید. نت‌هایش جاهایی است که صدا می‌ماند و به آن برمی‌گردد.',
+      'A voice has neither frets nor keys. Its notes are the places where it stays, and to which it comes back.',
     ],
     [
-      'جایی که صدا بارها به آن برگردد عمدی است، چه کلیدی آنجا باشد چه نباشد.',
-      'A place to which the voice comes back again and again is meant, whether there is a key for it or not.',
+      'اگر صدا هر بار به همان‌جا برگردد، خواننده همان را می‌خواهد، حتی اگر پیانو آن نت را نداشته باشد.',
+      'If the voice comes back to the same place every time, that is what the singer wants, even if a piano does not have this note.',
     ],
     [
-      'اندازهٔ این فاصله‌ها از دستگاهی به دستگاه دیگر و از استادی به استاد دیگر فرق می‌کند. پس پرده‌ها را از خود خواننده می‌گیریم، نه از جدول.',
-      'How large these steps are differs from dastgah to dastgah, and from master to master. So the notes are taken from the singer, and not from a table.',
+      'این نت‌ها در هر دستگاه و پیش هر استاد کمی فرق می‌کنند. پس آن‌ها را از خود خواننده یاد می‌گیریم، نه از جدول.',
+      'These notes differ a little in every dastgah and with every master. So they are learned from the singer, and not from a table.',
     ],
     [
-      'گوش هر نتی را در کشویی می‌گذارد که می‌شناسد. کشوی تازه با شنیدن ساخته می‌شود، کنار همسایه‌ها.',
-      'The ear puts every note into a drawer that it knows. A new drawer is built by hearing, beside the neighbours.',
+      'گوش اگر به پیانو عادت کرده باشد، اول این نت‌ها را روی کلید کناری می‌شنود. با گوش کردن عادت می‌کند.',
+      'An ear that is used to a piano at first hears these notes on the key beside them. It gets used to them by listening.',
     ],
   ],
   say: {
     prompt: [
-      'دوستی که پیانو می‌زند صدای کریمی را می‌شنود و می‌گوید: «این نت را خارج می‌خواند، روی هیچ کلیدی نیست.» چه جوابش می‌دهی؟',
-      'A friend who plays the piano hears Karimi and says: “He sings that note off, it is on no key.” What do you answer?',
+      'دوستی که پیانو می‌زند آواز کریمی را می‌شنود و می‌گوید: «این نت را خارج می‌خواند، روی هیچ کلیدی نیست.» چه جوابی به او می‌دهی؟',
+      'A friend who plays the piano hears Karimi and says: “He sings that note out of tune, it is on no key.” What do you answer?',
     ],
     points: [
       [
-        'کلیدهای پیانو دوازده جایی‌اند که یک بار برای همیشه انتخاب شده‌اند، و صدا مجبور نیست همان‌ها را بخواند',
-        'The keys of a piano are twelve places that were chosen once and for all, and a voice does not have to use them',
+        'پیانو در هر اکتاو فقط ۱۲ نت دارد، و خواننده مجبور نیست همان‌ها را بخواند',
+        'A piano has only 12 notes in an octave, and a singer does not have to use them',
       ],
       [
-        'نت‌های صدا جاهایی‌اند که صدا به آن‌ها برمی‌گردد',
-        'The notes of a voice are the places to which it keeps coming back',
+        'نت‌های خواننده جاهایی است که صدایش به آن برمی‌گردد',
+        'The notes of a singer are the places to which the voice comes back',
       ],
       [
-        'او در گوشه‌های مختلف به همان‌جا برگشته، پس عمدی است',
-        'He came back to the same place in piece after piece, so he meant it',
+        'او در تکه‌های مختلف هر بار همان را خوانده، پس خودش همین را می‌خواسته',
+        'He sang the same one in piece after piece, so it is what he wanted',
       ],
       [
-        'خارج یعنی یک بار بالاتر از جایی که می‌خواستی و یک بار پایین‌تر از آن',
-        'Off would be to miss the place, above it one time and below it the next',
+        'خارج خواندن یعنی یک بار بالاتر از نتی که می‌خواهی و یک بار پایین‌تر',
+        'Singing out of tune means being above the note you want one time, and below it the next',
       ],
     ],
   },
   questions: [
     {
       prompt: [
-        'نوازنده‌ای پیش از آن‌که دستگاهی دیگر بزند، یکی از پرده‌های تارش را کمی جابه‌جا می‌کند. چرا؟',
-        'Before playing in another dastgah, a player pushes one of the frets of the tar a little. What for?',
+        'نوازنده‌ای قبل از اینکه در دستگاه دیگری بزند، یکی از پرده‌های تارش را کمی جابه‌جا می‌کند. چرا؟',
+        'Before playing in another dastgah, a player moves one of the frets of the tar a little. Why?',
       ],
       options: [
         ['تا صدای تار بلندتر شود', 'To make the tar louder'],
         [
-          'چون جای پرده خود نت است، و این فاصله در دستگاه تازه اندازهٔ دیگری دارد',
-          'The place of the fret is the note, and in the new dastgah this step has another size',
+          'چون جای پرده نت را می‌سازد، و این نت در آن دستگاه جای دیگری است',
+          'The place of the fret makes the note, and in that dastgah this note lies elsewhere',
         ],
-        ['تا نت‌ها با کلیدهای پیانو یکی شوند', 'To bring the notes onto the keys of a piano'],
-        ['چون سیم شل شده است', 'The string has gone slack'],
+        ['تا نت‌ها مثل نت‌های پیانو شوند', 'To make the notes the same as those of a piano'],
+        ['چون سیم شل شده', 'The string has gone slack'],
       ],
       answer: 1,
       explain: [
-        'روی تار نت را با گوش می‌سازند، نه با جدول.',
-        'On a tar a note is made by ear, and not by a table.',
+        'روی تار نت را با گوش پیدا می‌کنند، نه با جدول.',
+        'On a tar a note is found by ear, and not in a table.',
       ],
       because: [
         [
-          'بلندی به زور مضراب است، نه به جای پرده.',
-          'How loud it is depends on the plectrum, and not on the place of the fret.',
+          'بلندی صدا به زور دست بستگی دارد، نه به جای پرده.',
+          'How loud it is depends on how hard you pluck, and not on the place of the fret.',
         ],
         NONE,
         [
-          'اگر این را می‌خواست، پرده‌ها را یک بار برای همیشه می‌بست.',
+          'برای این کار می‌شد پرده‌ها را یک بار برای همیشه بست.',
           'For that the frets could be tied once and for all.',
         ],
         [
-          'سیم شل را با گوشی سفت می‌کنند، نه با پرده.',
-          'A slack string is tightened at its peg, and not at a fret.',
+          'سیم شل را از سر دسته سفت می‌کنند، نه با پرده.',
+          'A slack string is tightened at the end of the neck, and not at a fret.',
         ],
       ],
     },
     {
       prompt: [
-        'خواننده‌ای بارها روی ۶۴۰ سِنت می‌ماند، و تپهٔ آنجا جمع‌وجور است. ۶۴۰ چیست؟',
-        'A singer stays at 640 cents again and again, and the heap there is narrow. What is 640?',
+        'خواننده‌ای بارها ۶.۴ کلید بالاتر از نت اصلی می‌ماند، هر بار درست همان‌جا. این ۶.۴ چیست؟',
+        'A singer stays 6.4 keys above the home note again and again, every time in the very same place. What is this 6.4?',
       ],
       options: [
-        ['۶۰۰ است که خارج خوانده شده', 'A 600 that was missed'],
-        ['۷۰۰ است که خارج خوانده شده', 'A 700 that was missed'],
-        ['یکی از پرده‌های این خواننده', 'One of this singer’s notes'],
-        ['وسط یک لغزش', 'The middle of a slide'],
+        ['کلید ۶ که خارج خوانده شده', 'Key 6, sung out of tune'],
+        ['کلید ۷ که خارج خوانده شده', 'Key 7, sung out of tune'],
+        ['یکی از نت‌های این خواننده', 'One of the notes of this singer'],
+        ['وسط سُر خوردن صدا', 'The middle of a slide'],
       ],
       answer: 2,
       explain: [
-        'صدا به آن برمی‌گردد، و همین است که از یک بلندی، نت می‌سازد.',
-        'The voice comes back to it, and that is what makes a note of a height.',
+        'صدا هر بار به همان‌جا برمی‌گردد، و نت یعنی همین.',
+        'The voice comes back to the same place every time, and that is what a note is.',
       ],
       because: [
         [
-          'آن‌وقت تپه پهن می‌شد، دو طرف ۶۰۰.',
-          'Then the heap would be wide, and spread to both sides of 600.',
+          'آن‌وقت گاهی بالاتر از ۶ بود و گاهی پایین‌تر از ۶.',
+          'Then it would be above 6 at one time and below 6 at another.',
         ],
         [
-          'آن‌وقت تپه پهن می‌شد، دو طرف ۷۰۰.',
-          'Then the heap would be wide, and spread to both sides of 700.',
+          'آن‌وقت گاهی بالاتر از ۷ بود و گاهی پایین‌تر از ۷.',
+          'Then it would be above 7 at one time and below 7 at another.',
         ],
         NONE,
-        ['لغزش رد می‌شود و تپه‌ای نمی‌سازد.', 'A slide passes through and leaves no heap.'],
+        ['وقتی صدا سُر می‌خورد، جایی نمی‌ماند.', 'When a voice slides, it stays nowhere.'],
       ],
     },
     {
       prompt: [
-        'چرا لغزش از نتی به نت دیگر میان تپه‌ها تقریباً ردی نمی‌گذارد؟',
-        'Why does a slide between two notes leave hardly any trace among the heaps?',
+        'وقتی صدا از نتی به نت دیگر سُر می‌خورد، چرا تقریباً شنی جمع نمی‌شود؟',
+        'When the voice slides from one note to another, why does hardly any sand pile up?',
       ],
       options: [
-        ['چون از نت‌ها آرام‌تر است', 'It is softer than the notes'],
+        ['چون آرام‌تر خوانده می‌شود', 'It is sung more softly'],
         [
-          'چون از بلندی‌های زیادی رد می‌شود و روی هیچ‌کدام نمی‌ماند',
-          'It goes through many heights and stays at none',
+          'چون از ارتفاع‌های زیادی رد می‌شود و روی هیچ‌کدام نمی‌ماند',
+          'It passes through many heights and stays at none',
         ],
-        ['چون لغزش غلط است و بریده می‌شود', 'It is cut out, because a slide is a mistake'],
+        ['چون سُر خوردن غلط است و حساب نمی‌شود', 'Sliding is a mistake and is not counted'],
         ['چون آن‌قدر تند است که شنیده نمی‌شود', 'It is too quick to be heard'],
       ],
       answer: 1,
       explain: [
-        'آنچه روی هم جمع می‌شود زمان است، و لغزش زمانِ کمش را روی همهٔ راه پخش می‌کند.',
-        'What piles up is time, and a slide spreads its little time over the whole way.',
+        'شن نشان می‌دهد صدا چقدر وقت در هر جا بوده. وقتی سُر می‌خورد، وقت کمی دارد و آن را بین همهٔ ارتفاع‌ها پخش می‌کند.',
+        'The sand shows how much time the voice spent at each place. A slide has little time, and spreads it over all the heights.',
       ],
       because: [
         [
-          'می‌تواند به همان بلندی باشد. اینجا فقط زمان شمرده می‌شود.',
-          'It may be just as loud. Only the time is counted here.',
+          'بلند یا آرام بودن صدا اینجا مهم نیست، فقط زمان مهم است.',
+          'Loud or soft makes no difference here, only time does.',
         ],
         NONE,
-        [
-          'لغزش جزو آواز است. کسی آن را بیرون نمی‌اندازد.',
-          'Slides belong to singing. Nobody takes them out.',
-        ],
-        ['خیلی خوب شنیده می‌شود.', 'You hear it very well.'],
+        ['سُر خوردن جزو آواز است. غلط نیست.', 'Sliding is part of avaz. It is no mistake.'],
+        ['خیلی خوب شنیده می‌شود.', 'It can be heard very well.'],
       ],
     },
     {
       prompt: [
-        'نتِ خواننده ۱۳۷ سِنت است و تو ۱۰۰ خوانده‌ای. اجازه داری ۵۰ سِنت دور باشی. چه می‌شنوی؟',
-        'The singer has 137 cents, and you sang 100. Your setting allows you to be 50 cents off. What are you told?',
+        'خواننده ۱.۴ کلید بالاتر از نت اصلی می‌خواند و تو ۱ کلید بالاتر خوانده‌ای. اجازه داری تا ۰.۵ کلید فاصله داشته باشی. اپ چه می‌گوید؟',
+        'The singer is 1.4 keys above the home note, and you sang 1 key above it. You may be up to 0.5 of a key away. What does the app say?',
       ],
       options: [
-        ['درست است، چون ۳۷ از ۵۰ کمتر است', 'Right, because 37 is less than 50'],
+        ['درست است، چون ۰.۴ از ۰.۵ کمتر است', 'Right, because 0.4 is less than 0.5'],
         ['پایین بود', 'Too low'],
         ['بالا بود', 'Too high'],
-        ['هیچ، چون این نت‌ها سنجیده نمی‌شوند', 'Nothing, because such notes are not judged'],
+        ['هیچ چیز، چون این نت‌ها حساب نمی‌شوند', 'Nothing, because such notes do not count'],
       ],
       answer: 1,
       explain: [
-        'میان دو کلید جا کمتر است، اینجا ۲۷ سِنت، تا کلید پیانو جای این پرده را نگیرد.',
-        'Between two keys less is allowed, here 27 cents, so that the key of a piano does not pass for the note.',
+        'برای نت‌های بین دو کلید اپ کمتر اجازه می‌دهد: اینجا ۰.۳ کلید. وگرنه نت پیانو به‌جای نت خواننده درست حساب می‌شد.',
+        'For notes between two keys the app allows less: here 0.3 of a key. Otherwise the note of a piano would count as right in place of the singer’s.',
       ],
       because: [
-        [
-          'این برای نت‌هایی است که نزدیک یک کلیدند. اینجا کلید پیانو را به جای پرده قبول می‌کرد.',
-          'That holds for notes that lie near a key. Here it would make the key as good as the note.',
-        ],
+        ['این برای نت‌هایی است که نزدیک یک کلیدند.', 'That holds for notes that lie near a key.'],
         NONE,
-        ['۱۰۰ از ۱۳۷ کمتر است.', '100 is less than 137.'],
-        ['سنجیده می‌شوند، فقط با دقت بیشتر.', 'They are judged, only with more care.'],
+        ['۱ از ۱.۴ کمتر است.', '1 is less than 1.4.'],
+        ['حساب می‌شوند، حتی با دقت بیشتر.', 'They do count, and with even more care.'],
       ],
     },
     {
       prompt: [
-        'می‌خواهی آن پردهٔ شور را بخوانی و همیشه سر از ۱۰۰ یا ۲۰۰ درمی‌آوری. چه چیزی بیشتر کمک می‌کند؟',
-        'You want to sing that note of shur, and always end up on 100 or on 200. What helps the most?',
+        'می‌خواهی آن نت شور را بخوانی، ولی همیشه یکی از دو کلید کنارش را می‌خوانی. چه چیزی بیشتر کمک می‌کند؟',
+        'You want to sing that note of Shur, but you always end up on one of the two keys beside it. What helps the most?',
       ],
       options: [
         [
-          'کنار دو همسایه‌اش بشنوی، آن‌قدر که برایت سه چیز جدا شوند',
-          'To hear it beside its two neighbours until all three are different things to you',
+          'نت را بین دو کلید کنارش گوش کنی، تا برایت سه صدای جدا شوند',
+          'To listen to it between the two keys beside it, until they are three separate sounds to you',
         ],
-        ['بلندتر بخوانی', 'To sing it louder'],
-        ['عدد ۱۳۷ را از بر کنی', 'To learn the number 137 by heart'],
-        ['کنارش بگذاری تا بقیه درست شوند', 'To leave it out until all the others are right'],
+        ['بلندتر بخوانی', 'To sing louder'],
+        ['عدد ۱.۴ را حفظ کنی', 'To learn the number 1.4 by heart'],
+        [
+          'این نت را کنار بگذاری تا بقیه درست شوند',
+          'To leave this note out until all the others are right',
+        ],
       ],
       answer: 0,
       explain: [
-        'گوش است که آن را در کشوی دیگری می‌گذارد. گلویت هر جا که بخواهی می‌ایستد.',
-        'It is the ear that puts it into another drawer. Your throat can stop anywhere.',
+        'گوش است که تو را روی کلید کناری می‌برد. گلویت می‌تواند هر جا بایستد.',
+        'It is the ear that takes you to the key beside it. Your throat can stop anywhere.',
       ],
       because: [
         NONE,
         [
-          'این فقط بلندترش می‌کند، و گوش باز تو را سر همان کلید می‌برد.',
-          'That changes how loud it is, and the ear still sends you to the key.',
+          'فقط صدایت بلندتر می‌شود. گوشت باز تو را به همان کلید می‌برد.',
+          'That only makes you louder. Your ear still takes you to the same key.',
         ],
         [
-          'عدد صدا ندارد، و گلو نمی‌تواند نشانه‌اش بگیرد.',
-          'A number has no sound, and your throat cannot aim at it.',
+          'با عدد نمی‌شود خواند. نت را باید شنید.',
+          'Nobody can sing from a number. A note has to be heard.',
         ],
-        ['آن‌وقت گوش هیچ‌وقت با آن آشنا نمی‌شود.', 'Then the ear never gets to know it.'],
+        ['آن‌وقت گوشت هیچ‌وقت به آن عادت نمی‌کند.', 'Then your ear never gets used to it.'],
       ],
     },
   ],
   limits: [
-    'این‌ها پرده‌های یک خواننده در یک دستگاه است، و دیگران جور دیگری می‌خوانند. تپهٔ جمع‌وجور می‌گوید که صدا به جایی برگشته است، نه این‌که چرا: آدم از روی عادت هم می‌تواند نتی را همیشه کمی بالا بخواند. این‌که چه چیزی در این موسیقی خوب است، استاد می‌گوید و هیچ شمردنی نمی‌گوید. اگر سازی همراه باشد، یا همهٔ آواز کم‌کم بالا برود، تپه‌ها هم پهن می‌شوند.',
-    'These are the notes of one singer in one dastgah, and others sing them differently. A narrow heap shows that a voice came back to a place, and not why: somebody may also sing one note a little high out of habit. What is good in this music a master can tell you, and no count can. The heaps also grow wide where an instrument plays along, and where a whole avaz slowly climbs.',
+    'این‌ها نت‌های یک خواننده در یک دستگاه است، و خواننده‌های دیگر کمی جور دیگر می‌خوانند. تپه فقط نشان می‌دهد صدا به کجا برگشته، نه اینکه چرا: ممکن است کسی از روی عادت یک نت را همیشه کمی بالا بخواند. اینکه چه چیزی زیباست را استاد می‌داند، نه اپ. و اگر سازی همراه خواننده بزند، اپ نت‌ها را درست پیدا نمی‌کند.',
+    'These are the notes of one singer in one dastgah, and other singers sing them a little differently. A heap only shows where a voice came back to, and not why: somebody may always sing one note a little high out of habit. What is beautiful a master knows, and not the app. And where an instrument plays along with the singer, the app does not find the notes properly.',
   ],
   sources: [
     {
@@ -412,128 +417,134 @@ const TAHRIR: LessonInFarsi = {
   title: ['تحریر چیست', 'What tahrir is'],
   short: ['تحریر', 'Tahrir'],
   gist: [
-    'شعر تمام می‌شود و آواز نه: صدا روی «آ» می‌ماند، یک دم بالا می‌پرد و برمی‌گردد، و باز می‌پرد.',
-    'The poem stops and the avaz does not: the voice stays on “ah”, leaps up for an instant and is back, and leaps again.',
+    'کلمه‌های شعر تمام می‌شود، ولی آواز نه: صدا روی «آ» می‌ماند و پشت سر هم یک لحظه بالا می‌پرد و برمی‌گردد.',
+    'The words of the poem are over, but the avaz is not: the voice stays on “ah”, and again and again it leaps up for an instant and is back.',
   ],
   opening: [
-    'مصراع تمام شده است، ولی آواز نه. خواننده روی «آ» مانده و صدایش مثل بلبل به چهچهه افتاده است. نه کلمه‌ای در کار است و نه نفس تازه‌ای، و باز هم تک‌تک نت‌ها را می‌شنوی. صدا ثانیه‌ای چند بار می‌پرد، و آخر سر درست همان‌جا می‌نشیند که باید. چطور این‌همه می‌پرد و گم نمی‌شود؟',
-    'The half-line is over, but the avaz is not. The singer has stayed on “ah”, and the voice has broken into the song of a nightingale. There is no word in it and no fresh breath, and still you hear every single note. Several times a second the voice leaps, and in the end it settles exactly where it should. How can it leap so often and never get lost?',
+    'شعر تمام شده، ولی خواننده هنوز می‌خواند. روی «آ» مانده و مثل بلبل چهچهه می‌زند. نه کلمه‌ای هست و نه نفس تازه‌ای، ولی تک‌تک نت‌ها را می‌شنوی. صدا در هر ثانیه چند بار می‌پرد، و آخرش درست روی همان نتی می‌نشیند که باید. چطور این‌قدر می‌پرد و گم نمی‌شود؟',
+    'The poem is over, but the singer is still singing. The voice has stayed on “ah”, and warbles like a nightingale. There is no word in it and no fresh breath, but you hear every single note. The voice leaps several times a second, and in the end it settles on exactly the right one. How can it leap so much and not get lost?',
   ],
   steps: [
     {
-      title: ['تحریر از جایی شروع می‌شود که کلمه تمام شده', 'Tahrir begins where the words stop'],
+      title: ['تحریر بعد از کلمه‌ها می‌آید', 'Tahrir comes after the words'],
       text: [
         [
-          'آواز با شعر شروع می‌شود. خواننده یک مصراع را می‌خواند، شمرده، که هر کلمه‌اش به گوش برسد. بعد کلمه‌ها تمام می‌شوند و حالشان می‌ماند. تحریر معمولاً همان‌جا می‌آید: همان حرف است، بی‌کلمه.',
-          'Avaz begins with a poem. The singer sings one half-line, unhurried, so that every word reaches the ear. Then the words are over, and what they stirred up is still there. That is where tahrir usually comes: the same thing, said on without words.',
+          'آواز با شعر شروع می‌شود. خواننده نصف یک بیت را آرام می‌خواند، تا هر کلمه‌اش به گوش برسد. بعد کلمه‌ها تمام می‌شوند، ولی حال شعر هنوز هست. تحریر معمولاً همین‌جا می‌آید: خواننده همان حال را بدون کلمه ادامه می‌دهد.',
+          'Avaz begins with a poem. The singer sings half a line of it calmly, so that every word can be heard. Then the words are over, but the feeling of the poem is still there. That is where tahrir usually comes: the singer goes on with that feeling, without words.',
         ],
         [
-          'محمدرضا شجریان نوشته است که نیمی از لطف آواز در تحریر است. و همان‌جا هشدار داده است که تحریر نباید معنی شعر را بپوشاند، و زیادش از ارزش کار کم می‌کند. عبدالقادر مراغی همین را نزدیک ششصد سال پیش گفته بود: تحریر در آواز مثل نمک در غذاست.',
-          'Mohammad-Reza Shajarian wrote that half of the charm of avaz lies in tahrir. In the same place he warns that it must not cover the meaning of the poem, and that too much of it lowers the worth of the whole. Abd al-Qadir Maraghi had said the same nearly six hundred years ago: tahrir in avaz is like salt in food.',
+          'محمدرضا شجریان نوشته که نصف زیبایی آواز در تحریر است. ولی همان‌جا هشدار داده که تحریر نباید معنی شعر را بپوشاند، و زیادی‌اش از ارزش آواز کم می‌کند. عبدالقادر مراغی حدود ۶۰۰ سال پیش همین را گفته بود: تحریر برای آواز مثل نمک برای غذاست.',
+          'Mohammad-Reza Shajarian wrote that half the beauty of avaz is in tahrir. But in the same place he warns that it must not cover the meaning of the poem, and that too much of it lowers the worth of the avaz. Abd al-Qadir Maraghi had said the same about 600 years ago: tahrir is to avaz what salt is to food.',
         ],
       ],
     },
     {
-      title: ['تکیه نت‌ها را از هم جدا می‌کند', 'The leap tells the notes apart'],
+      title: ['پرش صدا نت‌ها را از هم جدا می‌کند', 'The leap of the voice keeps the notes apart'],
       guess: {
         prompt: [
-          'تحریر روی «آ» است، و وسطش نفس تازه نمی‌شود. پس دو نتِ یکسان پشت سر هم چطور دو تا شنیده می‌شوند؟',
-          'Tahrir is sung on “ah”, and in the middle of it there is no fresh breath. So how can two notes of the same height, one after the other, be heard as two?',
+          'تحریر روی «آ» است و وسطش نفس تازه‌ای نیست. پس وقتی یک نت دو بار پشت سر هم می‌آید، چطور دو نت شنیده می‌شود؟',
+          'Tahrir is sung on “ah”, with no fresh breath in the middle. So when a note comes twice in a row, how can it be heard as two?',
         ],
         options: [
           ['دومی را بلندتر می‌خوانند', 'The second one is sung louder'],
           [
-            'میانشان صدا یک دم بالا می‌پرد و برمی‌گردد',
+            'بینشان صدا یک لحظه بالا می‌پرد و برمی‌گردد',
             'Between them the voice leaps up for an instant and is back',
           ],
           ['دومی را کمی پایین‌تر می‌خوانند', 'The second one is sung a little lower'],
-          ['دو تا شنیده نمی‌شوند، یکی می‌شوند', 'They are not heard as two, they become one'],
+          [
+            'دو نت شنیده نمی‌شود، یک نت طولانی می‌شود',
+            'It is not heard as two, it becomes one long note',
+          ],
         ],
         answer: 1,
       },
       text: [
         [
-          'توی کلمه، حرف‌ها نت‌ها را از هم جدا می‌کنند. بگو «بلبل»: لب‌هایت دو بار بسته می‌شود، و خودبه‌خود دو تکه صدا داری. ولی «آ» دری است که باز مانده. اگر یک نت را دو بار پشت سر هم روی آن نگه داری، یک نت بلند شنیده می‌شود، نه دو تا.',
-          'Inside a word it is the letters that tell the notes apart. Say “bolbol”, the nightingale: your lips close twice, and there you have two pieces of sound. But “ah” is a door that has been left open. Hold one note on it twice in a row, and what is heard is one long note, not two.',
+          'در کلمه‌ها، حرف‌ها نت‌ها را از هم جدا می‌کنند. بگو «بلبل»: لب‌هایت دو بار بسته می‌شود و دو تکه صدا می‌شنوی. ولی وقتی «آ» می‌گویی، چیزی بسته نمی‌شود. اگر یک نت را دو بار پشت سر هم روی «آ» بخوانی، مثل یک نت طولانی شنیده می‌شود.',
+          'In words it is the letters that keep the notes apart. Say “bolbol”, nightingale: your lips close twice, and you hear two pieces of sound. But when you say “ah”, nothing closes. Sing one note twice in a row on “ah”, and it is heard as one long note.',
         ],
         [
-          'پس باید چیزی میانشان بیاید. در تحریر، صدا یک دم بالا می‌پرد و روی نت بعدی پایین می‌آید. به این پرش *تکیه* می‌گویند. نت‌ها مثل دانه‌های تسبیح‌اند، پُر و گرد، و تکیه نخ است که یک لحظه میان دو دانه پیدا می‌شود.',
-          'So something has to come between them. In tahrir the voice leaps up for an instant, and comes down on the next note. This leap is called *tekye*. The notes are like the beads of a tasbih, full and round, and the leap is the thread that shows for an instant between two beads.',
+          'پس باید چیزی بینشان بیاید. در تحریر، صدا یک لحظه بالا می‌پرد و روی نت بعدی پایین می‌آید. مثل تسبیح است: نت‌ها دانه‌ها هستند، و پرش آن نخی است که یک لحظه بین دو دانه دیده می‌شود.',
+          'So something has to come between them. In tahrir the voice leaps up for an instant, and comes down on the next note. It is like a tasbih: the notes are the beads, and the leap is the thread that shows for an instant between two of them.',
         ],
       ],
       demo: 'flips',
       hint: [
-        'یک نتِ کشیده، یک بار با تحریر و یک بار با ویبراتو. اول شکلشان را نگاه کن، بعد آهسته‌شان کن و گوش بده.',
-        'One held note, once with tahrir and once with vibrato. Look at their shapes first. Then slow them down and listen.',
+        'یک نت کشیده، یک بار با تحریر و یک بار با ویبراتو (تاب خوردن صدا در آواز غربی). اول شکلشان را ببین، بعد آهسته‌شان کن و گوش کن.',
+        'One held note, once with tahrir and once with vibrato, the swinging of the voice in Western singing. Look at their shapes first. Then slow them down and listen.',
       ],
       after: [
         [
-          'ویبراتو تحریر نیست. آنجا صدا آرام دور و بر نت تاب می‌خورد. ده خوانندهٔ کلاسیک اروپایی را اندازه گرفته‌اند: صدایشان به طور میانگین ۷۱ سِنت به هر طرف تاب می‌خورد، ثانیه‌ای شش بار. تکیه دیوارهٔ تیز دارد و خیلی بالاتر می‌رود.',
-          'Vibrato is no tahrir. There the voice swings gently around the note. Ten singers of European classical music were measured: with them it went 71 cents to either side on average, six times a second. A leap has steep sides, and goes much higher.',
+          'ویبراتو تحریر نیست. در ویبراتو صدا نرم دور نت تاب می‌خورد. صدای ۱۰ خوانندهٔ کلاسیک غربی را اندازه گرفته‌اند: به طور میانگین ۰.۷ کلید پیانو به هر طرف می‌رفت، در هر ثانیه ۶ بار. در تحریر، صدا یک‌دفعه بالا می‌پرد و خیلی بالاتر می‌رود.',
+          'Vibrato is not tahrir. In vibrato the voice swings softly around the note. The voices of 10 Western classical singers were measured: they went 0.7 of a piano key to either side on average, 6 times a second. In tahrir the voice leaps up all at once, and goes much higher.',
         ],
       ],
     },
     {
-      title: ['صدا می‌پرد و نمی‌لغزد', 'The voice leaps, and does not glide'],
+      title: ['صدا می‌پرد، سُر نمی‌خورد', 'The voice leaps, it does not slide'],
       guess: {
         prompt: [
-          'فرض کن تارهای صوتی‌ات یک دم نازک شوند و کشششان همان بماند که بود. نت چه می‌شود؟',
-          'Suppose that for an instant the folds in your throat become thin, and the pull on them stays as it was. What becomes of the note?',
+          'فرض کن تارهای صوتی‌ات یک لحظه نازک شوند، بدون اینکه شل‌تر یا سفت‌تر شوند. صدایت چه می‌شود؟',
+          'Suppose that for an instant your vocal folds become thin, without getting slacker or tighter. What happens to your voice?',
         ],
         options: [
           ['همان‌جا می‌ماند', 'It stays where it is'],
-          ['بالا می‌پرد', 'It jumps up'],
+          ['بالا می‌پرد', 'It leaps up'],
           ['پایین می‌افتد', 'It drops down'],
-          ['خاموش می‌شود', 'It dies away'],
+          ['قطع می‌شود', 'It stops'],
         ],
         answer: 1,
       },
       text: [
         [
-          'سیم‌های یک تار را نگاه کن. سیمِ بم کلفت است و کُند می‌لرزد، سیمِ زیر نازک است و تند. زیر و بمی همین است و بس: در یک ثانیه چند بار. در گلوی تو هم دو تار هست، تارهای صوتی، که باز و بسته می‌شوند و هر بار یک پُف هوا رد می‌کنند.',
-          'Look at the strings of a tar. The bass string is thick and swings slowly, the high one is thin and swings fast. High and low are nothing more than that: how many times in a second. In your throat there are two strings as well. Farsi calls them just that, the *tars* of the voice, and English calls them folds. They open and close, and each time let a puff of air through.',
+          'به سیم‌های تار نگاه کن. سیم کلفت کند می‌لرزد و صدایش پایین است. سیم نازک تند می‌لرزد و صدایش بالاست. در گلوی تو هم دو تار هست، تارهای صوتی. باز و بسته می‌شوند و هر بار کمی هوا رد می‌کنند.',
+          'Look at the strings of a tar. The thick string swings slowly and sounds low. The thin string swings fast and sounds high. In your throat there are two strings as well. Farsi calls them just that, the *tars* of the voice, and English calls them vocal folds. They open and close, and each time let a little air through.',
         ],
         [
-          'این‌ها دو جور می‌لرزند. بگو «آ»، به همان بمیِ حرف زدنت: کلفت‌اند و با همهٔ ضخامتشان به هم می‌خورند. این صدای پُر است. حالا همان را زیر و سبک بگو، انگار بچه‌ای را صدا می‌زنی: نازک شده‌اند و فقط لبه‌هایشان می‌لرزد. این صدای نازک است. در غرب به این دو صدای سینه و فالستو می‌گویند.',
-          'They can swing in two ways. Say “ah” as low as you speak: they are thick, and meet over their whole depth. That is the full voice. Now say it high and light, as if you were calling a child: they have become thin, and only their edges swing. That is the thin voice. In the West they are called chest voice and falsetto.',
+          'تارهای صوتی دو جور می‌لرزند. با صدای معمولی خودت بگو «آ»: تارها کلفت‌اند و محکم به هم می‌خورند. این صدای پُر است. حالا همان را بالا و سبک بگو، انگار داری ادای یک بچه را درمی‌آوری: تارها نازک شده‌اند و فقط لبه‌هایشان می‌لرزد. این صدای نازک است. در انگلیسی به این دو می‌گویند chest voice و falsetto.',
+          'They can swing in two ways. Say “ah” in your ordinary voice: the folds are thick and meet firmly. That is the full voice. Now say it high and light, as if you were imitating a child: the folds have become thin, and only their edges swing. That is the thin voice. English calls the two chest voice and falsetto.',
         ],
         [
-          'میان این دو جایی برای ایستادن نیست. یا این است یا آن، مثل چراغ که یا روشن است یا خاموش. برای همین صدا می‌پرد. پسری که صدایش دورگه می‌شود همین پرش را دارد، ولی اختیارش دست خودش نیست. خوانندهٔ آواز اختیارش را به دست آورده است.',
-          'Between the two there is no place to stand. It is the one or the other, as a light is either on or off. That is why the voice leaps. A boy whose voice is changing has the very same leap, only he is not in command of it. A singer of avaz has come to be.',
-        ],
-      ],
-    },
-    {
-      title: ['این را در گلوی خود شجریان دیده‌اند', 'It was seen in Shajarian’s own throat'],
-      text: [
-        [
-          'در آزمایشگاهی در پاریس، دو صفحهٔ کوچک دو طرف گلوی شجریان گذاشتند که می‌فهمد تارهای صوتی کِی به هم می‌خورند. همین کار را با شاگردش سولماز بدری هم کردند. در هر تکیه، تارها ظرف دو سه لرزش از صدای پُر به صدای نازک می‌پریدند و کمی نرم‌تر برمی‌گشتند. صدای نازک از ۲۵ تا ۸۰ هزارم ثانیه می‌ماند.',
-          'In a laboratory in Paris two small plates were put to the two sides of Shajarian’s throat, which feel when the folds meet. The same was done with Solmaz Badri, who had learned from him. In every leap the folds jumped from the full voice to the thin one within two or three vibrations, and came back a little more gently. The thin voice lasted from 25 to 80 thousandths of a second.',
-        ],
-        [
-          'و پرش همیشه یک اندازه نبود. بدری هر بار نزدیک یک فاصلهٔ سوم بالا می‌پرید، مثل از «دو» تا «می». شجریان گاهی یک پرده و نیم می‌پرید و گاهی پنج پرده، هر طور که نغمه می‌خواست.',
-          'And the leap was not always of the same size. Badri jumped up by about a third each time, as from C to E. Shajarian went up by 3 half steps at one time and by 10 at another, as the tune would have it.',
-        ],
-        [
-          'از اینجا جواب آن سؤال پیداست. نتِ بالا هدف نیست؛ هر جا که باشد، باشد. آنچه باید درست باشد نتی است که صدا رویش پایین می‌آید، و آن نت در صدای پُر است، همان‌جا که گوش خواننده نگهش داشته. صدا می‌پرد، ولی خانه‌اش پایین است.',
-          'And here is the answer to our question. The high note is not what is aimed at: wherever it lies, it lies. What has to be right is the note on which the voice comes down, and that one is sung in the full voice, where the singer’s ear has kept hold of it all along. The voice leaps, but its home is below.',
+          'بین این دو چیزی نیست: یا این است یا آن، مثل چراغی که یا روشن است یا خاموش. برای همین صدا می‌پرد. صدای پسرها هم وقتی دورگه می‌شود همین‌طور می‌پرد، ولی دست خودشان نیست. خوانندهٔ آواز یاد گرفته که دست خودش باشد.',
+          'There is nothing between the two: it is the one or the other, like a light that is either on or off. That is why the voice leaps. The voices of boys leap in the same way when they break, but they cannot help it. A singer of avaz has learned to do it at will.',
         ],
       ],
     },
     {
-      title: ['دانه‌ها را چطور نخ می‌کنند', 'How the beads are strung'],
+      title: [
+        'این را در گلوی خود شجریان اندازه گرفته‌اند',
+        'It was measured in Shajarian’s own throat',
+      ],
       text: [
         [
-          'شجریان تحریرها را با شماره می‌شناساند. نت‌ها را از پایین می‌شمارد: یک، دو، سه. دوتایی و سه‌تایی و چهارتایی دارد، تا هشت‌تایی، و خیلی‌هایشان اسم دارند: بلبلی، چکشی، زیر و رو، رفت و برگشت، مخفی.',
-          'Shajarian tells the kinds of tahrir by numbers. He counts the notes from the lowest one: one, two, three. There are twos and threes and fours, up to eights, and many of them have names: the nightingale’s, the hammer’s, under and over, there and back, the hidden one.',
+          'در آزمایشگاهی در پاریس، دو صفحهٔ کوچک روی گلوی شجریان گذاشتند که نشان می‌دهد تارهای صوتی کی به هم می‌خورند. همین کار را با شاگردش سولماز بدری هم کردند. در هر پرش، تارها در ۲ یا ۳ لرزش از صدای پُر به صدای نازک می‌رفتند و بعد کمی نرم‌تر برمی‌گشتند. صدای نازک فقط ۲۵ تا ۸۰ هزارم ثانیه طول می‌کشید.',
+          'In a laboratory in Paris two small plates were put on Shajarian’s throat that show when the vocal folds meet. The same was done with Solmaz Badri, who had learned from him. In every leap the folds went from the full voice to the thin one within 2 or 3 vibrations, and then came back a little more softly. The thin voice lasted only from 25 to 80 thousandths of a second.',
         ],
         [
-          'چکشی را با انگشت روی میز بزن: یک یک دو، یک یک دو. حالا رفت و برگشت: یک دو سه دو، یک دو سه دو. و این پنج‌تایی را، که از مشهورترین‌هاست: یک دو سه دو دو. هنوز نخوان، فقط بشمار. گوشت که الگو را شناخت، در آوازهایی پیدایش می‌کند که سال‌هاست شنیده‌ای.',
-          'Tap the hammer’s on the table with your fingers: one one two, one one two. Now there and back: one two three two, one two three two. And this five, which is among the best known: one two three two two. Do not sing yet, only count. Once your ear knows the pattern, it will find it in avaz that you have been hearing for years.',
+          'پرش‌ها همه یک اندازه نبودند. بدری هر بار حدود ۴ کلید پیانو بالا می‌پرید. شجریان گاهی ۳ کلید می‌پرید و گاهی ۱۰ کلید، هر طور که آهنگ می‌خواست.',
+          'The leaps were not all of the same size. Badri leapt up by about 4 piano keys each time. Shajarian went up by 3 keys at one time and by 10 at another, as the tune would have it.',
         ],
         [
-          'چند الگو که کنار هم بنشینند، یک جمله می‌شوند، جمله‌ای که هیچ کلمه‌ای ندارد. این هم اندازه دارد: به گفتهٔ شجریان، یک الگو که بیش از سه بار تکرار شود شنونده را خسته می‌کند.',
-          'A few patterns side by side make a phrase, a phrase that has no word in it. There is a measure to this too: a pattern that comes more than three times, says Shajarian, tires the listener.',
+          'حالا جواب سؤال اول معلوم می‌شود. نت بالا مهم نیست، هر جا که باشد. نتی مهم است که صدا روی آن پایین می‌آید، و آن را خواننده با صدای پُر می‌خواند و همیشه در گوشش دارد. صدا می‌پرد، ولی خواننده می‌داند کجا فرود می‌آید.',
+          'Now the answer to the first question is clear. The high note does not matter, wherever it lies. What matters is the note on which the voice comes down, and that one the singer sings in the full voice, and has in the ear all the time. The voice leaps, but the singer knows where it will land.',
+        ],
+      ],
+    },
+    {
+      title: ['تحریر هم الگو دارد', 'Tahrir has its patterns'],
+      text: [
+        [
+          'شجریان تحریرها را با شماره توضیح می‌دهد. پایین‌ترین نت را ۱ می‌گیرد، بعدی را ۲ و بعدی را ۳. تحریرها از ۲ تا ۸ نت دارند، و خیلی‌هایشان اسم هم دارند: بلبلی، چکشی، زیر و رو، رفت و برگشت.',
+          'Shajarian explains the kinds of tahrir with numbers. He calls the lowest note 1, the next one 2 and the next 3. They have from 2 to 8 notes, and many of them have names: the nightingale’s, the hammer’s, under and over, there and back.',
+        ],
+        [
+          `چکشی را با انگشت روی میز بزن: ${pattern('۱۱۲')}، ${pattern('۱۱۲')}. حالا رفت و برگشت: ${pattern('۱۲۳۲')}، ${pattern('۱۲۳۲')}. و این یکی که از معروف‌ترین‌هاست: ${pattern('۱۲۳۲۲')}. هنوز نخوان، فقط بشمار. وقتی گوشت الگو را بشناسد، آن را در آوازهایی پیدا می‌کند که سال‌هاست می‌شنوی.`,
+          `Tap the hammer’s on the table with a finger: ${pattern('112')}, ${pattern('112')}. Now there and back: ${pattern('1232')}, ${pattern('1232')}. And this one, which is among the best known: ${pattern('12322')}. Do not sing yet, only count. Once your ear knows a pattern, it will find it in avaz that you have been hearing for years.`,
+        ],
+        [
+          'چند الگو پشت سر هم یک جمله می‌سازند، جمله‌ای بدون کلمه. ولی این هم اندازه دارد: شجریان می‌گوید اگر یک الگو بیشتر از ۳ بار تکرار شود، شنونده خسته می‌شود.',
+          'A few patterns in a row make a phrase, a phrase without words. But there is a measure to this too: if a pattern comes more than 3 times, says Shajarian, the listener gets tired.',
         ],
       ],
     },
@@ -541,176 +552,173 @@ const TAHRIR: LessonInFarsi = {
       title: ['از گوش تندتر است، پس آهسته‌اش کن', 'It is faster than the ear, so slow it down'],
       text: [
         [
-          'یک پلک زدن دست‌کم صد هزارم ثانیه طول می‌کشد. تکیه از آن هم کوتاه‌تر است: می‌شنوی که چیزی شد، ولی نمی‌شنوی چه شد. و چیزی را که نشنیده‌ای نمی‌توانی پس بدهی.',
-          'The blink of an eye takes a hundred thousandths of a second at the least. A leap is shorter still: you hear that something happened, and you do not hear what. And what you have not heard you cannot give back.',
+          'پلک زدن دست‌کم ۱۰۰ هزارم ثانیه طول می‌کشد. پرش صدا از آن هم کوتاه‌تر است: می‌شنوی که چیزی شد، ولی نمی‌شنوی چه شد. و چیزی را که نشنیده‌ای نمی‌توانی بخوانی.',
+          'The blink of an eye takes at least 100 thousandths of a second. The leap of a voice is shorter still: you hear that something happened, but you do not hear what. And what you have not heard you cannot sing.',
         ],
         [
-          'پس آهسته‌اش کن. با یک‌چهارم سرعت، ۴۰ هزارم می‌شود ۱۶۰ هزارم، و این دیگر یک نت است. صفحهٔ گرامافون را که کُندتر بچرخانی صدا بم هم می‌شود. اینجا نمی‌شود: صدا به تک‌تکِ لرزش‌هایش باز می‌شود، و هر لرزش چند بار پشت سر هم می‌آید. جمله کش می‌آید، ولی هر نت سر جای خودش می‌ماند، و پرش هنوز پرش است.',
-          'So slow it down. At a quarter of the speed 40 thousandths become 160, and that is a note. Turn a gramophone record more slowly, and the voice gets lower as well. Here it does not: the voice is taken apart into its single vibrations, and each of them comes several times in a row. The phrase is stretched, but every note stays where it is, and a leap is still a leap.',
+          'پس آهسته‌اش کن. اگر ۴ برابر آهسته‌تر شود، ۴۰ هزارم ثانیه می‌شود ۱۶۰ هزارم، و این را می‌شود شنید. صفحهٔ گرامافون را که آهسته‌تر بچرخانی، صدا پایین هم می‌آید. اینجا نه: جمله کش می‌آید، ولی هر نت سر جای خودش می‌ماند.',
+          'So slow it down. Where it is 4 times as slow, 40 thousandths become 160, and that can be heard. Turn a gramophone record more slowly, and the voice gets lower as well. Not here: the phrase is stretched, but every note stays where it is.',
         ],
       ],
     },
     {
-      title: ['از کجا شروع کنی، کجا بس کنی', 'Where to begin, and where to stop'],
+      title: ['از کجا شروع کنی و کی بس کنی', 'Where to begin, and when to stop'],
       text: [
         [
-          'راحت بنشین، سینه‌ات آزاد. نفس عمیق لازم نیست: شجریان می‌گوید سه‌چهارم ریه که پر شود بس است، و هرچه کمتر بدمی بهتر. دهانت را زیاد باز نکن، به اندازهٔ یک انگشت. و زور نزن. زور تارها را کلفت و بسته نگه می‌دارد، و این درست همان چیزی است که در تکیه نباید باشد.',
-          'Sit at ease, with your chest free. You need no deep breath: lungs that are three quarters full are enough, says Shajarian, and the less you blow the better. Do not open your mouth wide, about a finger’s width will do. And do not push. Pushing keeps the folds thick and shut, and that is just what they must not be in a leap.',
+          'راحت بنشین. نفس خیلی عمیق لازم نیست: شجریان می‌گوید اگر سه‌چهارم ریه پر شود کافی است، و هر چه کمتر فوت کنی بهتر است. دهانت را زیاد باز نکن، به اندازهٔ یک انگشت. و زور نزن: وقتی زور می‌زنی، تارهای صوتی کلفت می‌مانند و صدا نمی‌پرد.',
+          'Sit comfortably. You need no very deep breath: lungs that are three quarters full are enough, says Shajarian, and the less you blow the better. Do not open your mouth wide, a finger’s width will do. And do not push: when you push, the vocal folds stay thick, and the voice does not leap.',
         ],
         [
-          'اول جایی را پیدا کن که صدایت خودش از پُر به نازک می‌رود: از بم شروع کن و روی «آ» آرام بالا بلغز، تا یک جا صدا ول شود. نزدیک همان‌جا یک نت را نگه دار و بگذار دو بار بپرد. بعد استراحت کن. دو تکیهٔ آرام بهتر از بیست تکیهٔ زورکی است.',
-          'First find the place where your voice goes over from full to thin by itself: begin low, and slide up gently on “ah”, until somewhere the voice lets go. Hold one note near that place, and let it leap twice. Then rest. Two easy leaps are better than twenty forced ones.',
+          'اول جایی را پیدا کن که صدایت خودش از پُر به نازک می‌رود: روی «آ» از پایین شروع کن و آرام بالا برو، تا جایی که صدا یک‌دفعه عوض شود. نزدیک همان‌جا یک نت را نگه دار و بگذار صدا دو بار بپرد. بعد استراحت کن. دو پرش راحت بهتر از بیست پرش با زور است.',
+          'First find the place where your voice goes from full to thin by itself: begin low on “ah” and go up gently, until the voice suddenly changes. Near that place hold one note, and let the voice leap twice. Then rest. Two easy leaps are better than twenty forced ones.',
         ],
         [
-          'اینجا فقط می‌بینی خواننده کجا پریده و تو کجا: چند بار، چقدر بالا، چقدر طولانی. درست و غلط ندارد، چون آن را گوش استاد می‌فهمد، نه ماشین. کسی که خودش می‌تواند و صدای تو را می‌شنود، در یک ساعت بیشتر از هر صفحه‌ای یادت می‌دهد.',
-          'Here you only see where the singer leapt and where you did: how often, how high, for how long. None of it is called right or wrong, because that is for a master’s ear and not for a machine. Somebody who can do it, and hears you do it, will teach you more in an hour than any page.',
+          'اپ فقط می‌شمارد که صدای خواننده چند بار پریده و صدای تو چند بار. نمی‌گوید درست بود یا غلط، چون این را فقط گوش استاد می‌فهمد. کسی که خودش بلد است و صدای تو را می‌شنود، در یک ساعت بیشتر از هر صفحه‌ای به تو یاد می‌دهد.',
+          'The app only counts how often the singer’s voice leapt, and how often yours did. It does not say whether that was right or wrong, because only the ear of a master can tell. Somebody who can do it, and hears you do it, will teach you more in an hour than any page.',
         ],
         [
-          'اگر سوخت یا خراش داد، برای امروز بس است. بلبل هم همهٔ سال نمی‌خواند.',
-          'If it burns or scratches, that is enough for today. Not even the nightingale sings all year round.',
+          'اگر گلویت سوخت یا خراشید، برای امروز بس است.',
+          'If your throat burns or scratches, that is enough for today.',
         ],
       ],
     },
   ],
   chain: [
     [
-      'شعر که تمام می‌شود، آواز روی «آ» ادامه پیدا می‌کند. تحریر همین است.',
-      'When the poem stops, the avaz goes on, on “ah”. That is tahrir.',
+      'شعر تمام می‌شود و خواننده روی «آ» ادامه می‌دهد. تحریر همین است.',
+      'The poem is over, and the singer goes on, on “ah”. That is tahrir.',
     ],
     [
-      'روی «آ» حرفی نیست که نت‌ها را از هم جدا کند. تکیه جدایشان می‌کند: صدا یک دم بالا می‌پرد و روی نت بعدی پایین می‌آید.',
-      'On “ah” there are no letters to tell the notes apart. The leap does it: for an instant the voice jumps up, and it comes down on the next note.',
+      'روی «آ» حرفی نیست که نت‌ها را از هم جدا کند. پرش صدا این کار را می‌کند.',
+      'On “ah” there are no letters to keep the notes apart. The leap of the voice does it.',
     ],
     [
-      'تارهای صوتی دو جور می‌لرزند، پُر و نازک، و میانشان جایی نیست. برای همین صدا می‌پرد و نمی‌لغزد.',
-      'The folds in the throat swing in two ways, full and thin, and there is nothing in between. That is why the voice leaps and does not glide.',
+      'تارهای صوتی دو جور می‌لرزند، پُر و نازک، و بینشان چیزی نیست. برای همین صدا می‌پرد و سُر نمی‌خورد.',
+      'The vocal folds swing in two ways, full and thin, and there is nothing in between. That is why the voice leaps and does not slide.',
     ],
     [
-      'نتِ بالا هدف نیست. نتی که رویش پایین می‌آیی باید درست باشد.',
-      'The high note is not what is aimed at. The note on which you come down has to be right.',
+      'نت بالا مهم نیست. نتی مهم است که روی آن پایین می‌آیی.',
+      'The high note does not matter. The one on which you come down does.',
     ],
     [
-      'تکیه از پلک زدن کوتاه‌تر است. پس اول آهسته بشنو، بعد الگویش را بشمار، بعد بخوان.',
-      'A leap is shorter than a blink. So first hear it slowly, then count its pattern, then sing.',
+      'پرش صدا از پلک زدن هم کوتاه‌تر است. پس اول آهسته گوش کن، بعد الگویش را بشمار، بعد بخوان.',
+      'A leap is shorter than a blink. So first listen to it slowly, then count its pattern, then sing.',
     ],
     ['زور نزن. اگر سوخت، بس کن.', 'Do not push. If it burns, stop.'],
   ],
   say: {
     prompt: [
-      'دوستی برای اولین بار آواز می‌شنود و می‌پرسد: «صدایش دارد می‌شکند؟» چه جوابش می‌دهی؟',
-      'A friend hears avaz for the first time and asks: “Is that voice breaking?” What do you answer?',
+      'دوستی برای اولین بار آواز می‌شنود و می‌پرسد: «چرا صدایش این‌طور می‌پرد؟» چه جوابی به او می‌دهی؟',
+      'A friend hears avaz for the first time and asks: “Why does the voice leap like that?” What do you answer?',
     ],
     points: [
       [
-        'همان پرشی است که صدای پسرها موقع دورگه شدن دارد، ولی اینجا اختیارش دست خواننده است',
-        'It is the same leap that the voice of a boy has when it changes, but here the singer is in command of it',
+        'صدای پسرها هم وقتی دورگه می‌شود همین‌طور می‌پرد، ولی خواننده این کار را عمداً می‌کند',
+        'The voices of boys leap in the same way when they break, but the singer does it on purpose',
       ],
       [
-        'تارهای صوتی یک دم نازک می‌شوند، و نازک تندتر می‌لرزد. برای همین صدا بالا می‌پرد',
-        'For an instant the folds become thin, and what is thin swings faster. That is why the voice jumps up',
+        'تارهای صوتی یک لحظه نازک می‌شوند، و تار نازک تندتر می‌لرزد. برای همین صدا بالا می‌پرد',
+        'For an instant the vocal folds become thin, and what is thin swings faster. That is why the voice leaps up',
       ],
       [
-        'در کمتر از یک‌دهم ثانیه برمی‌گردد، پس نغمه گم نمی‌شود',
-        'It is back in less than a tenth of a second, so the tune is not lost',
+        'در کمتر از ۱۰۰ هزارم ثانیه برمی‌گردد، پس آهنگ گم نمی‌شود',
+        'It is back in less than 100 thousandths of a second, so the tune is not lost',
       ],
       [
-        'روی «آ» حرفی نیست، و همین پرش‌هاست که نت‌ها را از هم جدا می‌کند',
-        'On “ah” there are no letters, and it is these leaps that tell the notes apart',
+        'روی «آ» حرفی نیست، و همین پرش‌ها نت‌ها را از هم جدا می‌کنند',
+        'On “ah” there are no letters, and it is these leaps that keep the notes apart',
       ],
     ],
   },
   questions: [
     {
       prompt: [
-        'چرا صدا در تکیه بالا می‌پرد و پایین نمی‌افتد؟',
-        'Why does the voice jump up in a leap, and not down?',
+        'در تحریر، چرا صدا بالا می‌پرد و پایین نمی‌افتد؟',
+        'In tahrir, why does the voice leap up, and not drop down?',
       ],
       options: [
         ['چون هوای بیشتری رد می‌شود', 'More air comes through'],
         [
-          'چون تارهای صوتی نازک می‌شوند، و نازک تندتر می‌لرزد',
-          'The folds become thin, and what is thin swings faster',
+          'چون تارهای صوتی نازک می‌شوند، و تار نازک تندتر می‌لرزد',
+          'The vocal folds become thin, and what is thin swings faster',
         ],
         ['چون دهان بازتر می‌شود', 'The mouth opens wider'],
-        ['چون نغمه خودش بالا رفته است', 'The tune itself has gone up'],
+        ['چون خود آهنگ بالا می‌رود', 'The tune itself goes up'],
       ],
       answer: 1,
       explain: [
-        'به همان دلیل که سیم زیرِ تار نازک است و سیم بمش کلفت.',
-        'It is for the same reason that the high string of a tar is thin and its bass string thick.',
+        'مثل سیم‌های ساز: سیم نازک صدای بالا دارد و سیم کلفت صدای پایین.',
+        'It is as with the strings of an instrument: the thin one sounds high, and the thick one low.',
       ],
       because: [
-        [
-          'هوای بیشتر اول از همه صدا را بلندتر می‌کند.',
-          'More air makes a voice louder first of all.',
-        ],
+        ['هوای بیشتر بیش از همه صدا را بلندتر می‌کند.', 'More air above all makes a voice louder.'],
         NONE,
         [
-          'دهان «آ» را می‌سازد. زیر و بمی کار تارهای صوتی است.',
-          'The mouth makes the “ah”. High and low are made by the folds.',
+          'دهان فقط شکل «آ» را می‌سازد. بالا و پایین بودن صدا کار تارهای صوتی است.',
+          'The mouth only shapes the “ah”. High and low are made by the vocal folds.',
         ],
         [
-          'نغمه پایین می‌ماند. نتِ بالا فقط سر راه است.',
-          'The tune stays below. The high note is only passed on the way.',
+          'آهنگ پایین می‌ماند. صدا فقط یک لحظه روی نت بالاست.',
+          'The tune stays below. The voice is on the high note only for an instant.',
         ],
       ],
     },
     {
       prompt: [
-        'در تحریرِ «یک دو سه دو دو»، دو تا «دو»ی آخر را چه چیزی از هم جدا می‌کند؟',
-        'In the pattern “one two three two two”, what tells the last two notes apart?',
+        `در الگوی ${pattern('۱۲۳۲۲')}، چه چیزی دو نت آخر را از هم جدا می‌کند؟`,
+        `In the pattern ${pattern('12322')}, what keeps the last two notes apart?`,
       ],
       options: [
         ['یک نفس تازه', 'A fresh breath'],
-        ['تکیه‌ای که میانشان می‌پرد', 'The leap between them'],
+        ['پرش صدا بینشان', 'The leap of the voice between them'],
         ['یک کلمه از شعر', 'A word of the poem'],
-        ['هیچ‌چیز، یکی شنیده می‌شوند', 'Nothing, they are heard as one'],
+        ['هیچ چیز، یک نت شنیده می‌شوند', 'Nothing, they are heard as one note'],
       ],
       answer: 1,
       explain: [
-        'روی «آ» حرفی نیست که جدایشان کند. صدا می‌پرد و روی همان نت برمی‌گردد، و گوش دو تا می‌شنود.',
-        'On “ah” there is no letter to tell them apart. The voice leaps and comes back to the same note, and the ear hears two.',
+        'روی «آ» حرفی نیست که جدایشان کند. صدا می‌پرد و روی همان نت برمی‌گردد، پس دو نت می‌شنوی.',
+        'On “ah” there is no letter to keep them apart. The voice leaps and comes back to the same note, so you hear two.',
       ],
       because: [
-        ['همهٔ این پنج نت روی یک نفس می‌آیند.', 'All five of these notes come on one breath.'],
+        ['هر ۵ نت با یک نفس خوانده می‌شوند.', 'All 5 notes are sung on one breath.'],
         NONE,
-        ['کلمه‌ها پیش از تحریر تمام شده‌اند.', 'The words were over before tahrir began.'],
-        ['بی‌تکیه همین می‌شد: یک نت بلند.', 'Without the leap it would be so: one long note.'],
+        ['کلمه‌ها قبل از تحریر تمام شده‌اند.', 'The words were over before tahrir began.'],
+        ['بدون پرش همین می‌شد: یک نت طولانی.', 'Without the leap it would be so: one long note.'],
       ],
     },
     {
       prompt: [
-        'نتی کشیده، نرم، ثانیه‌ای شش بار ۷۰ سِنت بالا و پایین می‌رود. این چیست؟',
-        'A held note goes up and down by 70 cents, smoothly, six times a second. What is it?',
+        'یک نت کشیده در هر ثانیه ۶ بار نرم بالا و پایین می‌رود، کمتر از ۱ کلید پیانو به هر طرف. این چیست؟',
+        'A held note goes softly up and down 6 times a second, by less than 1 piano key to either side. What is it?',
       ],
       options: [
         ['تحریر', 'Tahrir'],
         ['ویبراتو', 'Vibrato'],
-        ['صدایی که دارد دورگه می‌شود', 'A voice that is changing'],
-        ['پریدن از کلیدی به کلید دیگر پیانو', 'A quick change between two keys of a piano'],
+        ['صدایی که دارد دورگه می‌شود', 'A voice that is breaking'],
+        ['رفتن از یک کلید پیانو به کلید دیگر', 'Going from one piano key to another'],
       ],
       answer: 1,
       explain: [
-        'تاب می‌خورد و از نیم‌پرده بیرون نمی‌رود. تکیه می‌پرد و خیلی بالاتر می‌رود.',
-        'It swings, and stays within a half step. A leap jumps, and goes much further.',
+        'تاب می‌خورد و از نت دور نمی‌شود. تحریر می‌پرد و خیلی بالاتر می‌رود.',
+        'It swings, and does not go far from the note. Tahrir leaps, and goes much higher.',
       ],
       because: [
         [
-          'آنجا صدا چند نیم‌پرده می‌پرد و در کمتر از یک‌دهم ثانیه برمی‌گردد.',
-          'There the voice jumps by several half steps, and is back in less than a tenth of a second.',
+          'در تحریر صدا چند کلید بالا می‌پرد و فوری برمی‌گردد.',
+          'In tahrir the voice leaps up by several keys, and is back at once.',
         ],
         NONE,
-        ['آن هم می‌پرد، نرم نیست.', 'That one jumps too, it is not smooth.'],
+        ['آن هم می‌پرد، نرم نیست.', 'That leaps too, it is not soft.'],
         [
-          'از کلیدی به کلید دیگر دست‌کم ۱۰۰ سِنت است، و پله‌پله.',
-          'From key to key it would be 100 cents or more, and in steps.',
+          'آن‌وقت دست‌کم ۱ کلید می‌شد، و نرم نبود.',
+          'That would be 1 key at the least, and not soft.',
         ],
       ],
     },
     {
       prompt: [
-        'نتِ بالای یک تکیه ۴۰ هزارم ثانیه طول می‌کشد. با یک‌چهارم سرعت چقدر می‌شود؟',
-        'A high note lasts 40 thousandths of a second. How long at a quarter of the speed?',
+        'نت بالای یک پرش ۴۰ هزارم ثانیه طول می‌کشد. اگر ۴ برابر آهسته‌ترش کنی، چقدر طول می‌کشد؟',
+        'The high note of a leap lasts 40 thousandths of a second. How long does it last when it is 4 times as slow?',
       ],
       options: [
         ['۱۰ هزارم', '10 thousandths'],
@@ -720,52 +728,55 @@ const TAHRIR: LessonInFarsi = {
       ],
       answer: 3,
       explain: [
-        'یک‌چهارم سرعت یعنی چهار برابرِ زمان.',
-        'A quarter of the speed is four times the time.',
+        '۴ برابر آهسته‌تر یعنی ۴ برابر طولانی‌تر.',
+        '4 times as slow means 4 times as long.',
       ],
       because: [
-        ['آهسته‌تر یعنی بلندتر، نه کوتاه‌تر.', 'Slower makes everything longer.'],
-        ['آنچه عوض نمی‌شود زیر و بمی است، نه زمان.', 'What stays the same is its height.'],
-        ['این نصف سرعت است.', 'That would be half the speed.'],
+        ['آهسته‌تر یعنی طولانی‌تر، نه کوتاه‌تر.', 'Slower means longer, and not shorter.'],
+        [
+          'بالا یا پایین بودن نت عوض نمی‌شود، ولی زمانش عوض می‌شود.',
+          'How high the note is does not change, but how long it lasts does.',
+        ],
+        ['این می‌شود ۲ برابر آهسته‌تر.', 'That would be 2 times as slow.'],
         NONE,
       ],
     },
     {
       prompt: [
-        'می‌خواهی صدایت بپرد، و هرچه زور می‌زنی پایین می‌ماند. حالا چه می‌کنی؟',
-        'You want your voice to leap, and however hard you push, it stays down. What do you try next?',
+        'می‌خواهی صدایت بپرد، ولی هر چه زور می‌زنی پایین می‌ماند. حالا چه کار می‌کنی؟',
+        'You want your voice to leap, but however hard you push, it stays down. What do you try now?',
       ],
       options: [
         ['بیشتر زور می‌زنم', 'To push harder still'],
-        ['اول یک نفس خیلی عمیق می‌گیرم', 'To breathe in as deeply as possible first'],
+        ['اول یک نفس خیلی عمیق می‌گیرم', 'To take a very deep breath first'],
         [
-          'آرام‌تر می‌خوانم، نزدیک جایی که صدایم خودش ول می‌شود',
-          'To sing more softly, and nearer to the place where my voice lets go',
+          'آرام‌تر می‌خوانم، نزدیک جایی که صدایم خودش عوض می‌شود',
+          'To sing more softly, near the place where my voice changes by itself',
         ],
         ['دهانم را می‌بندم', 'To shut my mouth'],
       ],
       answer: 2,
       explain: [
-        'زور تارها را کلفت نگه می‌دارد، و در تکیه باید نازک باشند.',
-        'Pushing keeps the folds thick, and in a leap they have to be thin.',
+        'زور زدن تارهای صوتی را کلفت نگه می‌دارد، ولی برای پرش باید نازک شوند.',
+        'Pushing keeps the vocal folds thick, and for a leap they have to become thin.',
       ],
       because: [
         [
-          'زورِ بیشتر آن‌ها را بیشتر در صدای پُر نگه می‌دارد.',
-          'That holds them in the full voice all the more.',
+          'با زور بیشتر، تارها باز هم کلفت می‌مانند.',
+          'With more of it, the folds stay thick all the more.',
         ],
-        ['هوای بیشتر یعنی فشار بیشتر از زیر.', 'More air is more push from below.'],
+        ['هوای بیشتر یعنی فشار بیشتر روی تارها.', 'More air means more pressure on the folds.'],
         NONE,
         [
-          'همه‌اش در گلو می‌گذرد. دهان در آن کاری ندارد.',
-          'All of it happens in the throat. The mouth has no part in it.',
+          'این اتفاق در گلو می‌افتد. دهان در آن نقشی ندارد.',
+          'This happens in the throat. The mouth has no part in it.',
         ],
       ],
     },
   ],
   limits: [
-    'فقط دو نفر را این‌طور اندازه گرفته‌اند، و دیگران شاید جور دیگری بخوانند. از روی صدا به تنهایی نمی‌شود با اطمینان گفت که تارهای صوتی چطور می‌لرزند: اینجا هر چیزی که تند بالا برود و درجا برگردد تکیه شمرده می‌شود. شماره‌ها و اسم‌ها از شجریان است، و همه به همین اسم‌ها صدایشان نمی‌زنند.',
-    'Only two people were measured in this way, and others may do it differently. From the sound alone nobody can say for certain how the folds swing: whatever goes up steeply and is back at once is counted as a leap here. The numbers and the names are Shajarian’s, and not everybody uses the same ones.',
+    'فقط ۲ نفر را این‌طور اندازه گرفته‌اند، و شاید دیگران جور دیگری بخوانند. از روی صدا به‌تنهایی نمی‌شود با اطمینان گفت تارهای صوتی چه می‌کنند: اپ هر چیزی را که یک‌دفعه بالا برود و فوری برگردد یک پرش حساب می‌کند. شماره‌ها و اسم‌ها از شجریان است، و همه این اسم‌ها را به کار نمی‌برند.',
+    'Only 2 people were measured in this way, and others may do it differently. From the sound alone nobody can say for certain what the vocal folds do: the app counts whatever goes up all at once and is back right away as a leap. The numbers and the names are Shajarian’s, and not everybody uses them.',
   ],
   sources: [
     {
@@ -840,4 +851,4 @@ function ofBoth(farsi: LessonInFarsi): Lesson {
   };
 }
 
-export const AVAZ_LESSONS: readonly Lesson[] = [FRETS, TAHRIR].map(ofBoth);
+export const AVAZ_LESSONS: readonly Lesson[] = [BETWEEN_KEYS, TAHRIR].map(ofBoth);

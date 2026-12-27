@@ -1,4 +1,4 @@
-// The rungs of one singer beside the keys of a piano whose key is the home
+// The notes of one singer beside the keys of a piano whose key is the home
 // note. Everything in it can be touched, and sounds.
 
 import { useState } from 'preact/hooks';
@@ -62,7 +62,7 @@ export function Ladder(props: {
             onClick={() => void hear(one)}
             data-cents={one}
           >
-            <span>{signed(one)}</span>
+            <span>{signed(one / 100)}</span>
           </button>
         ))}
         {rungs.map(({ midi, share }, i) => {
@@ -81,7 +81,7 @@ export function Ladder(props: {
               data-testid="rung"
               data-cents={at}
             >
-              <span>{nameOf(home, midi)}</span>
+              <span>{nameOf(at)[0]}</span>
             </button>
           );
         })}
@@ -94,8 +94,8 @@ export function Ladder(props: {
             <button type="button" onClick={() => void hear(cents, key)} data-testid="beside-key">
               <Named
                 of={[
-                  'اول این، بعد نزدیک‌ترین کلید پیانو',
-                  'This one, then the nearest key of a piano',
+                  'اول این نت، بعد نزدیک‌ترین کلید پیانو',
+                  'This note, then the nearest piano key',
                 ]}
               />
             </button>
@@ -108,7 +108,7 @@ export function Ladder(props: {
                 }}
                 data-testid="make-home"
               >
-                <Named of={['خانه اینجاست', 'Home is here']} />
+                <Named of={['نت اصلی این است', 'This is the home note']} />
               </button>
             )}
           </div>
@@ -119,12 +119,12 @@ export function Ladder(props: {
             of={
               onHome
                 ? [
-                    'هر پله را لمس کن تا بشنوی. هرچه بلندتر است، خواننده بیشتر روی آن مانده. پله‌های طلایی میان دو کلید می‌افتند؛ پیانو آنجا چیزی ندارد.',
-                    'Touch a step to hear it. The longer it is, the longer the singer stays on it. The gold ones fall between two keys, where a piano has nothing.',
+                    'روی هر نت بزن تا بشنوی. هر چه خطش بلندتر است، خواننده بیشتر روی آن مانده. طلایی‌ها بین دو کلید می‌افتند: پیانو آن‌ها را ندارد.',
+                    'Touch a note to hear it. The longer its bar, the longer the singer stays on it. The gold ones lie between two keys: a piano does not have them.',
                   ]
                 : [
-                    'هر پله را لمس کن تا بشنوی. پلهٔ طلایی میان دو کلید می‌افتد؛ پیانو آنجا چیزی ندارد.',
-                    'Touch a step to hear it. The gold one falls between two keys, where a piano has nothing.',
+                    'روی هر نت بزن تا بشنوی. آن که طلایی است بین دو کلید می‌افتد: پیانو آن را ندارد.',
+                    'Touch a note to hear it. The gold one lies between two keys: a piano does not have it.',
                   ]
             }
           />

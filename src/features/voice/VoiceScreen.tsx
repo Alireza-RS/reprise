@@ -300,7 +300,7 @@ export function VoiceScreen() {
         </p>
         <Lines of={DOOR} />
         <a class="button" href={href('avaz')} data-testid="to-avaz">
-          <Named of={['بیا تو', 'Come in']} />
+          <Named of={['شروع کن', 'Begin']} />
         </a>
       </InFarsi>
 

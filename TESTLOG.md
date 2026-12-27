@@ -3731,3 +3731,22 @@ tries, and with 1.22.1 in 2 of 6. It waits for the folder now, and passed twelve
 Not proven here: nobody has sung avaz into the app yet. The five places in the Golha programmes in
 which Shajarian sings alone were found in pictures of the sound and not by ear. The Farsi of the
 lessons has not been read by somebody who grew up with it, only a sample of the pages has.
+
+## Avaz, after its first reader (27 December 2026)
+
+Version 1.22.3. Somebody who grew up with Farsi has now read the pages of 1.22.2. Much of the wording
+was English in Farsi letters, words of the craft stood there before anything explained them, the
+numbers had no unit, and the Nastaliq looked heavy. Every button and message and both lessons are
+written anew, for somebody who knows the language and has never studied the music.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,949 of 1,949, and the ones that count days in four time zones |
+| Browser tests of what was touched, the look, the colours, the phone, the lessons and the voice, with letters as GitHub's machine draws them | 67 of 67 |
+| Inside Obsidian 1.15.1: avaz, voice, the plugin itself | 18 of 18 |
+| The two halves of each line of verse at 1280, 390 and 320 pixels | equally wide |
+| The Nastaliq with thinner strokes and smaller dots, against the whole one in 20,000 made-up words | every letter stands where it stood |
+
+Not proven here: the new wording has not been read by anybody but its writer yet, and nobody has sung
+avaz into the app.

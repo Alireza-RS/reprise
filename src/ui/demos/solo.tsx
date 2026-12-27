@@ -4,7 +4,7 @@
 // belong to lessons that are read in Farsi, and speak both languages.
 
 import { useMemo, useState } from 'preact/hooks';
-import { digits, inWords, named, signed, type Both } from '../../app/farsi';
+import { digits, named, type Both } from '../../app/farsi';
 import { listed } from '../../app/format';
 import { audio, playSamples } from '../../audio/engine';
 import { dice } from '../../engine/random';
@@ -15,7 +15,7 @@ import { heldIn } from '../../engine/solo/notes';
 import { toneOf } from '../../engine/solo/tone';
 import type { VoicePoint } from '../../engine/voice/line';
 import { Ladder } from '../../features/solo/Ladder';
-import { BETWEEN } from '../../features/solo/words';
+import { BETWEEN, nameOf } from '../../features/solo/words';
 import { Named, spoken } from '../farsi';
 import { Choice, Figure, FIGURE_WIDTH, line, Play, Readout, Slider, useStage } from './kit';
 
@@ -83,11 +83,10 @@ export const heldSoFar = (points: readonly VoicePoint[], seconds: number): numbe
 /** The heaps are so many cents wide, and what lies no further from the home note than this is the home note. */
 const HEAP = 20;
 const NEAR = 5;
+/** The lines begin here, right of their names. */
+const LEFT = 50;
 
-const placeOf = (cents: number): Both =>
-  Math.abs(cents) <= NEAR
-    ? ['خانه', 'home']
-    : [signed(cents), `${cents > 0 ? '+' : '−'}${Math.abs(cents)}`];
+const placeOf = (cents: number): Both => nameOf(Math.abs(cents) <= NEAR ? 0 : cents);
 const placesOf = (all: readonly number[]): Both => [
   named(all.map((cents) => placeOf(cents)[0])),
   listed(all.map((cents) => placeOf(cents)[1])),
@@ -105,10 +104,9 @@ export function Heaps() {
     heaps.set(heap, (heaps.get(heap) ?? 0) + STEP / 1000);
   }
   const y = (cents: number) => 107 - cents * 0.29;
-  const x = (ms: number) => 38 + (ms / 1000 / ALL) * 190;
+  const x = (ms: number) => LEFT + (ms / 1000 / ALL) * 180;
   const all = Math.ceil(ALL);
   const isAll = seconds >= all;
-  const inFarsi = inWords(seconds);
   const places = placesOf(found);
   return (
     <>
@@ -120,7 +118,7 @@ export function Heaps() {
                 ? ['همه‌اش', 'All of it']
                 : seconds === 1
                   ? ['ثانیهٔ اول', 'The first second of it']
-                  : [`${inFarsi} ثانیهٔ اول`, `The first ${seconds} seconds of it`]
+                  : [`${digits(seconds)} ثانیهٔ اول`, `The first ${seconds} seconds of it`]
             }
           />
         }
@@ -135,14 +133,14 @@ export function Heaps() {
       <Figure
         height={184}
         label={spoken([
-          `سمت چپ خط صداست، و سمت راست این‌که روی هر نت چقدر مانده است. بعد از ${inFarsi} ثانیه تپه‌ها اینجا هستند: ${places[0]}.`,
-          `On the left the line of a voice, on the right how long it stayed at each height. After ${seconds} seconds there are heaps at: ${places[1]}.`,
+          `سمت چپ شکل صداست، و سمت راست اینکه روی هر نت چقدر مانده. بعد از ${digits(seconds)} ثانیه تپه‌ها اینجا هستند: ${places[0]}.`,
+          `On the left the shape of a voice, on the right how long it stayed on each note. After ${seconds} seconds there are heaps at: ${places[1]}.`,
         ])}
       >
         {[-200, -100, 0, 100, 200, 300].map((key) => (
           <>
-            <line class="f-line" x1="38" x2={FIGURE_WIDTH} y1={y(key)} y2={y(key)} />
-            <text class="f-text" x="32" y={y(key) + 4} text-anchor="end">
+            <line class="f-line" x1={LEFT} x2={FIGURE_WIDTH} y1={y(key)} y2={y(key)} />
+            <text class="f-text" x={LEFT - 6} y={y(key) + 5} text-anchor="end">
               {placeOf(key)[0]}
             </text>
           </>
@@ -175,10 +173,10 @@ export function Heaps() {
         <Named
           of={
             isAll
-              ? ['همه‌اش را بشنو', 'Hear all of it']
+              ? ['همه‌اش را گوش کن', 'Listen to all of it']
               : seconds === 1
-                ? ['این یک ثانیه را بشنو', 'Hear this second']
-                : [`این ${inFarsi} ثانیه را بشنو`, `Hear these ${seconds} seconds`]
+                ? ['ثانیهٔ اول را گوش کن', 'Listen to the first second']
+                : [`این ${digits(seconds)} ثانیه را گوش کن`, `Listen to these ${seconds} seconds`]
           }
         />
       </Play>
@@ -216,9 +214,9 @@ const FIRST = 140;
 /** The voice is up, or down again, within so many ms. */
 const AT_ONCE = 6;
 const SPEEDS = [
-  { value: 1, label: <Named of={['همان‌طور که می‌خوانند', 'As it is sung']} /> },
-  { value: 0.5, label: <Named of={['نصف', 'Half']} /> },
-  { value: 0.25, label: <Named of={['یک‌چهارم', 'A quarter']} /> },
+  { value: 1, label: <Named of={['عادی', 'As it is sung']} /> },
+  { value: 0.5, label: <Named of={['۲ برابر آهسته‌تر', '2 times as slow']} /> },
+  { value: 0.25, label: <Named of={['۴ برابر آهسته‌تر', '4 times as slow']} /> },
 ];
 
 /** One held note, with flips or with vibrato on it, at a speed. */
@@ -252,7 +250,7 @@ export function FlipsDemo() {
   return (
     <>
       <Choice
-        label={spoken(['روی نتِ کشیده', 'On the held note'])}
+        label={spoken(['روی نت کشیده', 'On the held note'])}
         options={[
           { value: 'flips', label: <Named of={['تحریر', 'Tahrir']} /> },
           { value: 'sway', label: <Named of={['ویبراتو', 'Vibrato']} /> },
@@ -271,12 +269,12 @@ export function FlipsDemo() {
         label={spoken(
           kind === 'flips'
             ? [
-                'یک ثانیه و نیم از یک نتِ کشیده با تحریر: صدا بالا می‌پرد و درجا برمی‌گردد.',
-                'A second and a half of a held note with tahrir: the voice jumps up and is back at once.',
+                'یک نت کشیده با تحریر، ۱.۵ ثانیه: صدا یک‌دفعه بالا می‌پرد و فوری برمی‌گردد.',
+                '1.5 seconds of a held note with tahrir: the voice leaps up all at once, and is back right away.',
               ]
             : [
-                'یک ثانیه و نیم از یک نتِ کشیده با ویبراتو: صدا آرام بالا و پایین می‌رود.',
-                'A second and a half of a held note with vibrato: the voice sways up and down.',
+                'یک نت کشیده با ویبراتو، ۱.۵ ثانیه: صدا نرم بالا و پایین می‌رود.',
+                '1.5 seconds of a held note with vibrato: the voice goes softly up and down.',
               ],
         )}
       >
@@ -298,12 +296,12 @@ export function FlipsDemo() {
           of={
             kind === 'flips'
               ? [
-                  `${inWords(found)} تکیه پیدا شد. هر نتِ بالا ${digits(FLIPS.lengthMs)} هزارم ثانیه می‌ماند${speed < 1 ? `، و با این سرعت ${digits(long)} هزارم` : ''}.`,
-                  `${found} leaps were found. Each high note lasts ${FLIPS.lengthMs} thousandths of a second${speed < 1 ? `, and ${long} at this speed` : ''}.`,
+                  `اپ ${digits(found)} پرش پیدا کرد. هر نت بالا ${digits(FLIPS.lengthMs)} هزارم ثانیه طول می‌کشد${speed < 1 ? `، و با این سرعت ${digits(long)} هزارم` : ''}.`,
+                  `The app found ${found} leaps. Each high note lasts ${FLIPS.lengthMs} thousandths of a second${speed < 1 ? `, and ${long} at this speed` : ''}.`,
                 ]
               : [
-                  `هیچ تکیه‌ای پیدا نشد: اینجا صدا ثانیه‌ای ${inWords(SWAY.rate)} بار می‌لغزد و هیچ‌وقت نمی‌پرد.`,
-                  `No leap was found: here the voice glides, ${SWAY.rate} times a second, and never jumps.`,
+                  `اپ هیچ پرشی پیدا نکرد: اینجا صدا در هر ثانیه ${digits(SWAY.rate)} بار نرم تاب می‌خورد و نمی‌پرد.`,
+                  `The app found no leap: here the voice swings softly, ${SWAY.rate} times a second, and does not leap.`,
                 ]
           }
           isSentence
@@ -316,7 +314,7 @@ export function FlipsDemo() {
           playSamples(sound, sampleRate, { target: stage.open(), gain: 0.5 });
         }}
       >
-        <Named of={['بشنو', 'Hear it']} />
+        <Named of={['گوش کن', 'Listen']} />
       </Play>
     </>
   );

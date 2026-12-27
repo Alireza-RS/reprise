@@ -55,8 +55,8 @@ async function opened(file: Blob, hz: number, known?: Cut) {
     return { stretch: stretchesOf(file, found.cut, hz), seconds: found.seconds, cut: found.cut };
   if (file.size > LARGEST_WHOLE)
     throw new NotTaken([
-      `این فایل ${digits(megabytes(file.size))} مگابایت است. فایلی از این نوع باید یکجا در حافظه باز شود، پس تا ${digits(megabytes(LARGEST_WHOLE))} مگابایت می‌شود. اگر MP3 یا WAV باشد، بلندتر هم می‌شود.`,
-      `This file has ${megabytes(file.size)} MB. One of its kind has to be held in memory as a whole, so up to ${megabytes(LARGEST_WHOLE)} MB are opened. As MP3 or WAV it can be longer.`,
+      `این فایل ${digits(megabytes(file.size))} MB است. از این نوع فایل تا ${digits(megabytes(LARGEST_WHOLE))} MB باز می‌شود. اگر MP3 یا WAV باشد، بزرگ‌تر هم می‌شود.`,
+      `This file has ${megabytes(file.size)} MB. Of its kind, files of up to ${megabytes(LARGEST_WHOLE)} MB are opened. As MP3 or WAV it can be larger.`,
     ]);
   return { ...(await heldWhole(file, hz)), cut: undefined };
 }
@@ -119,29 +119,29 @@ export async function takeSolo(
   if (!file) throw new NotTaken(['فایلی انتخاب نشد.', 'No file was chosen.']);
   if (file.size > LARGEST)
     throw new NotTaken([
-      `این فایل ${digits(megabytes(file.size))} مگابایت است، و تا ${digits(megabytes(LARGEST))} مگابایت باز می‌شود.`,
+      `این فایل ${digits(megabytes(file.size))} MB است، و تا ${digits(megabytes(LARGEST))} MB باز می‌شود.`,
       `This file has ${megabytes(file.size)} MB, and files of up to ${megabytes(LARGEST)} MB are opened.`,
     ]);
   const unreadable = (error: unknown): never => {
     if (error instanceof NotTaken) throw error;
     throw new NotTaken([
-      'این فایل صدا نیست، یا این دستگاه نمی‌تواند بازش کند. MP3، M4A، WAV، OGG و FLAC تقریباً همه‌جا باز می‌شوند.',
-      'This file is no sound, or this device cannot open it. MP3, M4A, WAV, OGG and FLAC files open nearly everywhere.',
+      'این فایل صوتی نیست، یا اینجا باز نمی‌شود. فایل‌های MP3، M4A، WAV، OGG و FLAC تقریباً همه‌جا باز می‌شوند.',
+      'This is not a sound file, or it does not open here. MP3, M4A, WAV, OGG and FLAC files open nearly everywhere.',
     ]);
   };
   const { stretch, seconds, cut } = await opened(file, HEARD_AT).catch(unreadable);
   const most = cut ? LONGEST : LONGEST_WHOLE;
   if (seconds > most)
     throw new NotTaken([
-      `این آواز ${digits(minutes(seconds))} دقیقه است، و ${cut ? '' : 'از این نوع '}تا ${digits(minutes(most))} دقیقه باز می‌شود.${cut ? '' : ' اگر MP3 یا WAV باشد، بلندتر هم می‌شود.'} آن تکه‌ای را که می‌خواهی یاد بگیری جدا کن.`,
-      `This recording is ${minutes(seconds)} minutes long, and up to ${minutes(most)} are opened${cut ? '' : ' of its kind. As MP3 or WAV it can be longer'}. Cut out the part that you want to learn.`,
+      `این فایل ${digits(minutes(seconds))} دقیقه است، و ${cut ? '' : 'از این نوع '}تا ${digits(minutes(most))} دقیقه باز می‌شود.${cut ? '' : ' اگر MP3 یا WAV باشد، بلندتر هم می‌شود.'} تکه‌ای را که می‌خواهی یاد بگیری جدا کن و همان را باز کن.`,
+      `This recording is ${minutes(seconds)} minutes long, and up to ${minutes(most)} are opened${cut ? '' : ' of its kind. As MP3 or WAV it can be longer'}. Cut out the part that you want to learn, and open that.`,
     ]);
   const line = await listened(stretch, seconds, onFar).catch(unreadable);
   const phrases = phrasesOf(line, seconds);
   if (line.length * 0.005 < LEAST || phrases.length === 0)
     throw new NotTaken([
-      'در این فایل صدای خواننده‌ای پیدا نشد. آوازی باز کن که در آن یک نفر تنها می‌خواند، بی‌ساز.',
-      'No singer was found in this file. Open one in which somebody sings alone, with no instrument.',
+      'در این فایل صدای خواننده‌ای پیدا نشد. فایلی انتخاب کن که در آن یک نفر تنها می‌خواند، بدون ساز.',
+      'No singer was found in this file. Choose one in which one person sings alone, without an instrument.',
     ]);
   const { id } = await store.putBlob(SOLO, file);
   await shelve(id, line);

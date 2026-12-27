@@ -59,14 +59,14 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
   };
   await answer(HOME + 3.3);
   await expect(page.getByTestId('solo-said')).toContainText(
-    'The same phrase, but in another place',
+    'You sang the same tune, but all of it 3.5 piano keys higher',
   );
   await page.getByTestId('move-solo').click();
   const byNow = async () => Number(await page.getByTestId('moved').getAttribute('data-cents'));
   await expect.poll(async () => Math.abs((await byNow()) - 330)).toBeLessThan(15);
   const moved = await byNow();
   await answer(HOME + 3.3);
-  await expect(page.getByTestId('solo-said')).toContainText('Every held note');
+  await expect(page.getByTestId('solo-said')).toContainText('You sang every held note right');
 
   // All of it is still there the next time, and a session goes on with the next phrase.
   await page.reload();
@@ -76,10 +76,38 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
   expect(tries).toHaveLength(2);
   await page.goto('./#/practise/voice.answer');
   await expect(page.locator('.prompt')).toHaveText([
-    '«Blue Lamp»، جملهٔ دوم',
+    '«Blue Lamp»، جملهٔ ۲',
     '“Blue Lamp”, phrase 2',
   ]);
   await expect(page.getByTestId('solo-try')).toHaveAttribute('data-phase', 'rest');
+});
+
+test('the two halves of a line of verse are equally wide, side by side or one under the other', async ({
+  page,
+}) => {
+  await openFresh(page);
+  await page.goto('./#/avaz');
+  const halves = page.locator('.beyt blockquote span');
+  await expect(halves).toHaveCount(2);
+  for (const [width, isBeside] of [
+    [1280, true],
+    [390, false],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    const [first, second] = await halves.evaluateAll((all) =>
+      all.map((half) => {
+        const letters = document.createRange();
+        letters.selectNodeContents(half);
+        const { left, right, top } = letters.getBoundingClientRect();
+        return { left, top, width: right - left };
+      }),
+    );
+    expect(first!.width).toBeGreaterThan(150);
+    expect(Math.abs(first!.width - second!.width)).toBeLessThan(1);
+    // Farsi begins at the right.
+    if (isBeside) expect(first!.left - (second!.left + second!.width)).toBeGreaterThan(80);
+    else expect(second!.top).toBeGreaterThan(first!.top);
+  }
 });
 
 test('a record that is heard through the microphone leaves its line, and a plain tone follows it', async ({
@@ -89,7 +117,6 @@ test('a record that is heard through the microphone leaves its line, and a plain
   await openFresh(page);
   await page.goto('./#/avaz');
   await page.getByTestId('listen-to-room').click();
-  await page.getByTestId('gate-start').click();
   await expect(page.getByTestId('room')).toBeVisible();
   await page.getByTestId('room-title').fill('Night bus');
   // (Its first two phrases.)
@@ -119,7 +146,7 @@ test('the opening of a dastgah comes from its archive when its name is touched, 
   await page.goto('./#/avaz');
   const shur = page.getByTestId('daramad-o:127377');
   await shur.click();
-  await expect(page.getByTestId('daramad-said')).toContainText('This one did not get here');
+  await expect(page.getByTestId('daramad-said')).toContainText('The download did not work');
   isThere = true;
   await shur.click();
   const isReady = () =>

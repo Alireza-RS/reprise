@@ -5,22 +5,25 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { digits, type Both, type Verse } from '../../app/farsi';
 import { go, href } from '../../app/router';
 import { solos } from '../../app/state';
-import { micSampleRate, onMicFrame } from '../../audio/mic';
+import { micSampleRate, onMicFrame, startMic } from '../../audio/mic';
 import { FineEar } from '../../engine/solo/fine';
 import { Beyt, InFarsi, Lines, Named } from '../../ui/farsi';
 import { FarsiTop } from '../../ui/PageTop';
 import { NotTaken, useSoundFiles } from '../songs/soundfiles';
-import { MicGate } from '../voice/parts';
+import { MicGate, SWITCH_ON } from '../voice/parts';
 import { Unhurt } from '../voice/Unhurt';
 import { AVAZES, DASTGAHS, keptAs, LICENCE, takeDaramad, type Daramad } from './daramad';
 import { doneOn, LONGEST, NAMELESS, pageOf, takeLine, takeSolo } from './keep';
 import { aboutOne, DONE, listening, NAME, roomHears } from './words';
 
-/** ganjoor.net, Saadi, Golestan, chapter 3, tale 27. */
-const SAADI: Verse = {
-  halves: ['به از روی زیباست آواز خوش', 'که آن حظ نفس است و این قوت روح'],
-  en: 'A lovely voice is better than a lovely face: that one is a pleasure to the self, and this one feeds the soul.',
-  by: ['سعدی، گلستان', 'Saadi, Golestan'],
+/** ganjoor.net, Ferdowsi, Shahnameh, the reign of Khosrow Parviz, part 70. */
+const FERDOWSI: Verse = {
+  halves: ['سرودی به آواز خوش برکشید', 'که اکنون تو خوانیش داد آفرید'],
+  en: 'With a lovely voice he struck up a song, the one that you now call Dad-Afarid.',
+  by: [
+    'فردوسی، شاهنامه: باربد در درخت سرو پنهان شده و برای شاه می‌خواند',
+    'Ferdowsi, Shahnameh: Barbad, hidden in a cypress, sings to the king',
+  ],
 };
 
 // ---- on the radio --------------------------------------------------------------------------
@@ -88,18 +91,18 @@ function Golha() {
   return (
     <section class="card" data-testid="golha">
       <h2>
-        <Named of={['گلها', 'Golha, on the radio of Iran']} />
+        <Named of={['گلها، برنامهٔ رادیو', 'Golha, a radio programme']} />
       </h2>
       <Lines
         of={[
-          'شجریان جوان بود و در روستای رادکان درس می‌داد. شب‌ها تا دیروقت بیدار می‌ماند تا رادیو «گلها» را پخش کند، و همان آوازها را تمرین می‌کرد. چند سال بعد، صدای خودش از همان برنامه می‌آمد.',
-          'Shajarian was young, and taught school in the village of Radkan. At night he stayed up late until the radio played Golha, and practised the avaz he had heard. A few years later the voice in that programme was his own.',
+          'شجریان جوان که بود، در روستای رادکان معلم بود. شب‌ها تا دیروقت بیدار می‌ماند تا برنامهٔ «گلها» از رادیو پخش شود، و همان آوازها را تمرین می‌کرد. چند سال بعد، خودش در همان برنامه خواند.',
+          'When Shajarian was young he was a teacher in the village of Radkan. At night he stayed up late for the programme Golha on the radio, and practised the avaz he heard there. A few years later he sang in that programme himself.',
         ]}
       />
       <Lines
         of={[
-          'در این لحظه‌ها تنها می‌خواند و سازی جوابش نمی‌دهد، پس می‌شود جمله‌به‌جمله دنبالش کرد. یکی را باز کن و همان‌جا پخشش کن، و پایین‌تر در همین صفحه «بگذار گوش کند» را بزن.',
-          'In these moments he sings alone and no instrument answers him, so he can be followed phrase by phrase. Open one and play it there, and press “Let it listen” further down on this page.',
+          'اینجا جاهایی است که تنها می‌خواند، بدون ساز. یکی را بزن: سایت گلها باز می‌شود و همان‌جا می‌توانی گوش کنی. اگر می‌خواهی جمله‌هایش را تمرین کنی، پایین همین صفحه میکروفن را روشن کن و بعد پخشش کن.',
+          'These are places where he sings alone, without an instrument. Press one: the website of Golha opens, and you can listen there. If you want to practise his phrases, switch the microphone on further down on this page, and then play it.',
         ]}
       />
       <ul class="moments">
@@ -146,7 +149,7 @@ function Daramads() {
       setSaid(
         error instanceof NotTaken
           ? error.said
-          : ['این آواز نگه داشته نشد.', 'This one could not be kept.'],
+          : ['ذخیره نشد. دوباره امتحان کن.', 'It could not be saved. Try again.'],
       );
     }
     setComing(null);
@@ -173,26 +176,35 @@ function Daramads() {
   return (
     <section class="card" data-testid="daramads">
       <h2>
-        <Named of={['درآمد هر دستگاه', 'The opening of every dastgah']} />
+        <Named of={['شروع هر دستگاه', 'The beginning of every dastgah']} />
       </h2>
       <Lines
         of={[
-          'درآمد، درِ ورود به دستگاه است. اینجا هر کدام را خواننده‌ای تنها و بی‌ساز خوانده است. یکی را انتخاب کن تا همین‌جا باز شود.',
-          'The daramad is the door into a dastgah. Each one here is sung by a singer alone, with no instrument. Choose one, and it opens right here.',
+          'هر آواز در یک دستگاه خوانده می‌شود. دستگاه یعنی یک خانوادهٔ آهنگ که نت‌های خودش و حال خودش را دارد، کمی مثل ماژور و مینور. به شروع آواز می‌گویند درآمد: چند جملهٔ آرام که گوش را با آن دستگاه آشنا می‌کند.',
+          'Every avaz is sung in one dastgah. Dastgah means a family of tunes with its own notes and its own mood, a little like major and minor. The beginning of an avaz is called daramad: a few calm phrases that let the ear get to know the dastgah.',
         ]}
       />
-      {group(DASTGAHS, ['هفت دستگاه', 'Seven dastgah'])}
-      {group(AVAZES, ['پنج آواز', 'Five avaz'])}
+      <Lines
+        of={[
+          'اینجا یک نفر هر درآمد را تنها خوانده، بدون ساز. یکی را بزن تا دانلود شود و جمله‌به‌جمله باز شود. اگر تازه شروع می‌کنی، ماهور را بزن: نت‌هایش تقریباً همان نت‌های ماژور است و زودتر به گوشت آشنا می‌آید.',
+          'Here one person sings each daramad alone, without an instrument. Press one: it is downloaded and opens phrase by phrase. If you are just beginning, press Mahur: its notes are nearly those of the major scale, so your ear will find its way sooner.',
+        ]}
+      />
+      {group(DASTGAHS, ['۷ دستگاه', '7 dastgah'])}
+      {group(AVAZES, ['۵ آواز: شاخه‌های کوچک‌تر', '5 avaz: smaller branches of them'])}
       {coming && (
         <div role="status" data-testid="daramad-coming">
           <Lines
             of={
               coming.share === null
                 ? [
-                    `درآمد ${coming.one.name[0]} در راه است…`,
-                    `The daramad of ${coming.one.name[1]} is on its way…`,
+                    `در حال دانلود درآمد ${coming.one.name[0]}… چند ثانیه طول می‌کشد.`,
+                    `Downloading the daramad of ${coming.one.name[1]}… This takes a few seconds.`,
                   ]
-                : listening(coming.share)
+                : [
+                    `دانلود شد. حالا ${listening(coming.share)[0]}`,
+                    `Downloaded. ${listening(coming.share)[1]}`,
+                  ]
             }
           />
         </div>
@@ -223,18 +235,18 @@ function ToARecord() {
   return (
     <section class="card" data-testid="from-the-room">
       <h2>
-        <Named of={['از صفحهٔ گرامافون یا تایدال', 'From a record, or from Tidal']} />
+        <Named of={['از گرامافون یا اپ موسیقی‌ات', 'From a record, or from your streaming app']} />
       </h2>
       <Lines
         of={[
-          'بگذار از بلندگو پخش شود. میکروفن گوش می‌دهد و فقط خط صدا می‌ماند، نه خود صدا. بعد همان جمله‌ها را با صدایی ساده می‌شنوی.',
-          'Let it play out loud. The microphone listens, and only the line of the voice is kept, not the sound. Afterwards you hear the same phrases in a plain tone.',
+          'آهنگ را از بلندگو پخش کن تا Reprise با میکروفن گوش کند. خود صدا ضبط نمی‌شود، فقط نت‌هایش ذخیره می‌شود. بعد همان جمله‌ها را با یک صدای ساده می‌شنوی و می‌خوانی.',
+          'Play the music out loud, and Reprise listens through the microphone. The sound itself is not recorded, only its notes are saved. Then you hear the same phrases in a plain tone, and sing them.',
         ]}
       />
       <Lines
         of={[
-          'فقط یک صدا را می‌شود دنبال کرد. در بیشتر آلبوم‌ها سه‌تار یا نی به خواننده جواب می‌دهد، پس از جایی شروع کن که خواننده تنهاست.',
-          'Only one voice can be followed. On most albums the setar or the ney answers the singer, so begin where the singer is alone.',
+          'این‌ها را جستجو کن: «بیداد»، «نوا» و «آستان جانان» از محمدرضا شجریان، «نسیم وصل» و «شوق دوست» از همایون شجریان. فقط یک صدا را می‌شود دنبال کرد و در بیشتر آلبوم‌ها سه‌تار یا نی جواب خواننده را می‌دهد، پس جایی را پخش کن که خواننده تنهاست.',
+          'Search for Bidad, Nava and Astan-e Janan by Mohammad-Reza Shajarian, or Nasim-e Vasl and Shogh-e Doust by Homayoun Shajarian. Only one voice can be followed, and on most albums the setar or the ney answers the singer, so play a part where the singer is alone.',
         ]}
       />
       {isOpen ? (
@@ -242,8 +254,15 @@ function ToARecord() {
           <Room onClose={() => setOpen(false)} />
         </MicGate>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} data-testid="listen-to-room">
-          <Named of={['بگذار گوش کند', 'Let it listen']} />
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true);
+            void startMic();
+          }}
+          data-testid="listen-to-room"
+        >
+          <Named of={SWITCH_ON} />
         </button>
       )}
     </section>
@@ -298,7 +317,7 @@ function Room(props: { onClose: () => void }) {
         <Lines
           of={
             state === 'thinking'
-              ? ['دارد جمله‌ها را پیدا می‌کند…', 'Looking for its phrases…']
+              ? ['اپ دارد جمله‌هایش را پیدا می‌کند…', 'The app is looking for its phrases…']
               : roomHears(seconds)
           }
         />
@@ -307,8 +326,8 @@ function Room(props: { onClose: () => void }) {
         <div class="note-box bad" data-testid="room-nobody">
           <Lines
             of={[
-              'صدای خواننده‌ای نرسید. بلندترش کن یا میکروفن را نزدیک‌تر بیاور، و دوباره پخش کن.',
-              'No singer was heard. Turn it up or bring the microphone nearer, and play it again.',
+              'صدای خواننده شنیده نشد. صدای پخش را بلندتر کن یا میکروفن را نزدیک‌تر ببر، و دوباره امتحان کن.',
+              'No singer was heard. Turn the music up or bring the microphone nearer, and try again.',
             ]}
           />
         </div>
@@ -339,12 +358,12 @@ export function FirstPage() {
   return (
     <InFarsi isPage data-testid="solos">
       <FarsiTop title={NAME[0]} under={NAME[1]} above="voice" />
-      <Beyt of={SAADI} />
+      <Beyt of={FERDOWSI} />
       <section class="card">
         <Lines
           of={[
-            'آواز سینه‌به‌سینه به ما رسیده است. استاد جمله‌ای می‌خواند، شاگرد گوش می‌دهد و همان را پس می‌دهد، آن‌قدر که جمله مال خودش شود. راهِ اینجا هم همان است: گوش کن، بخوان، صدای خودت را بشنو.',
-            'Avaz has come down to us from chest to chest. The master sings a phrase, the pupil listens and gives it back, until the phrase is their own. The way here is the same: listen, sing, hear your own voice.',
+            'آواز را همیشه این‌طور یاد گرفته‌اند: استاد یک جمله می‌خواند، شاگرد گوش می‌کند و همان را می‌خواند، تا وقتی که یاد بگیرد. اینجا هم همین کار را می‌کنی. اگر تازه شروع می‌کنی، پایین‌تر در همین صفحه ماهور را بزن.',
+            'This is how avaz has always been learned: the master sings a phrase, the pupil listens and sings the same, until they know it. Here you do just that. If you are just beginning, press Mahur further down on this page.',
           ]}
         />
         <div class="row">
@@ -356,14 +375,18 @@ export function FirstPage() {
             data-testid="open-solo"
           >
             <Named
-              of={files.isBusy ? listening(files.share) : ['یک آواز باز کن', 'Open a recording']}
+              of={
+                files.isBusy
+                  ? listening(files.share)
+                  : ['یک فایل صوتی انتخاب کن', 'Choose a sound file']
+              }
             />
           </button>
           <a class="button" href={href('why/tahrir')}>
             <Named of={['تحریر چیست', 'What tahrir is']} />
           </a>
           <a class="button" href={href('why/between-keys')}>
-            <Named of={['پرده‌هایی که پیانو ندارد', 'The notes a piano lacks']} />
+            <Named of={['نت‌هایی که پیانو ندارد', 'The notes a piano does not have']} />
           </a>
         </div>
         {files.beside}
@@ -371,7 +394,7 @@ export function FirstPage() {
       {all.length > 0 && (
         <section class="voice-parts">
           <h2>
-            <Named of={['آوازهای تو', 'Yours']} />
+            <Named of={['آوازهایی که یاد می‌گیری', 'What you are learning']} />
           </h2>
           <div class="tiles">
             {all.map(({ id, solo }) => (
@@ -389,17 +412,17 @@ export function FirstPage() {
           </div>
         </section>
       )}
-      <Golha />
       <Daramads />
+      <Golha />
       <ToARecord />
       <section class="card">
         <h2>
-          <Named of={['آنچه ماشین نمی‌شنود', 'What a machine cannot hear']} />
+          <Named of={['چیزهایی که اپ نمی‌فهمد', 'What the app cannot tell']} />
         </h2>
         <Lines
           of={[
-            'ماشین می‌شنود صدایت کجا می‌نشیند و تحریرت چند تکیه دارد. اما نمی‌داند گلویت گرفته یا نه، شعر را فهمیده‌ای یا نه، آوازت حال دارد یا نه. این‌ها را فقط استاد می‌فهمد. شجریان گفته است: «آواز آموزش نیست، پرورش است.» اگر دستت به استادی می‌رسد، برو پیش او. اینجا برای ساعت‌های میان دو درس است.',
-            'A machine hears where your voice settles, and how many leaps your tahrir has. It does not know whether your throat is tight, whether you have understood the poem, whether your avaz has *hal*. Only a master knows that. Shajarian said that avaz is not taught, it is nurtured. If you can get to a master, go. This is for the hours between two lessons.',
+            'اپ می‌فهمد صدایت به کدام نت می‌رسد. اما نمی‌فهمد گلویت را فشار می‌دهی یا نه، شعر را فهمیده‌ای یا نه، و آوازت حال دارد یا نه. این‌ها را فقط استاد می‌فهمد. شجریان گفته: «آواز آموزش نیست، پرورش است.» اگر می‌توانی پیش استاد بروی، برو. این اپ برای تمرین بین دو جلسه است.',
+            'The app can tell which note your voice reaches. It cannot tell whether you are pressing your throat, whether you have understood the poem, or whether your avaz has *hal*, the feeling that moves people. Only a master can. Shajarian said that avaz is not taught, it is nurtured. If you can go to a master, go. This app is for practising between two lessons.',
           ]}
         />
         <hr />

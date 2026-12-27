@@ -70,10 +70,10 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'avaz',
         title: 'Traditional avaz',
-        text: 'Phrase by phrase, slowly, in no hurry: listen, sing, and see your voice over the master’s.',
+        text: 'Phrase by phrase, and slowly: listen, sing, and see where you sang it like the singer.',
         farsi: {
           title: 'آواز سنتی',
-          text: 'جمله‌به‌جمله، آهسته، بی‌عجله: گوش کن، بخوان، صدایت را روی صدای استاد ببین.',
+          text: 'جمله‌به‌جمله و آهسته: گوش کن، بخوان، و ببین کجا مثل خواننده خوانده‌ای.',
         },
       },
     ],

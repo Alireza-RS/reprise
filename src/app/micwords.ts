@@ -24,15 +24,15 @@ export const MIC_TEXT: Record<MicState, string> = {
 /** The same on a page that is read in Farsi, for the states in which nothing is heard. */
 const IN_FARSI: Partial<Record<MicState, string>> = {
   denied: IN_OBSIDIAN
-    ? 'این دستگاه میکروفن را به Obsidian نمی‌دهد، یا میکروفن ندارد. در ویندوز از Settings به Privacy & security و بعد به Microphone برو و آن را برای desktop apps باز کن. در گوشی، مجوزهای خود Obsidian را نگاه کن. بعد دوباره دکمه را بزن.'
-    : 'به مرورگر گفته شده که میکروفن را ندهد. در نوار نشانی، کنار اسم سایت، اجازه‌اش را بده و دوباره دکمه را بزن.',
+    ? 'Obsidian اجازهٔ میکروفن ندارد، یا اینجا میکروفنی نیست. در ویندوز از Settings به Privacy & security و بعد به Microphone برو و آن را برای desktop apps روشن کن. در گوشی، در تنظیمات اپ Obsidian به میکروفن اجازه بده. بعد دوباره دکمه را بزن.'
+    : 'مرورگر اجازهٔ میکروفن ندارد. کنار آدرس سایت، اجازه‌اش را بده و دوباره دکمه را بزن.',
   unavailable: IN_OBSIDIAN
-    ? 'میکروفنی به Obsidian نمی‌رسد. ببین وصل و روشن است یا نه.'
-    : 'این مرورگر یا این دستگاه به صفحه‌های وب میکروفن نمی‌دهد.',
+    ? 'میکروفنی پیدا نشد. ببین وصل و روشن است یا نه.'
+    : 'با این مرورگر نمی‌شود از میکروفن استفاده کرد. یک مرورگر دیگر را امتحان کن.',
 };
 
 /** Why the microphone hears nothing. */
 export const micTrouble = (state: MicState): Both => [
-  IN_FARSI[state] ?? 'میکروفن راه نیفتاد.',
+  IN_FARSI[state] ?? 'میکروفن روشن نشد.',
   MIC_TEXT[state],
 ];

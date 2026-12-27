@@ -62,6 +62,7 @@ import { besidePiano } from '../src/engine/solo/heights';
 import { pickStarts, spectralFlux } from '../src/engine/dsp/flux';
 import { SoundMeter } from '../src/engine/listen/sound';
 import { DEALS, gapBetween } from '../src/engine/taste/chance';
+import { keysIn } from '../src/features/solo/words';
 import { weightOf } from '../src/features/taste/words';
 import { makePiece, PIECE } from '../src/ui/demos/piece';
 import { bandOf, dealt, LISTS, lookAtAll, THINGS } from '../src/ui/demos/taste';
@@ -704,10 +705,10 @@ describe('the numbers the lessons quote', () => {
     expect(DEFAULT_PREFS.singWithin).toBe(50);
     says(
       'between-keys',
-      `it was ${step} on average, and from there it was ${288 - step} to the next`,
-      `Four of the five lie within 15 cents of a key. One does not: ${step}.`,
-      'it is 50 cents to begin with',
-      `at ${step} cents it allows 27, and 100 is ${step - 100} away`,
+      `was ${keysIn(step)} keys higher on average, and from there it was ${keysIn(288 - step)} keys to the next`,
+      `4 of these 5 notes lie almost on a piano key. One does not: ${keysIn(step)}.`,
+      'To begin with you may be up to 0.5 of a key away',
+      `for ${keysIn(step)} it is only 0.3 of a key`,
     );
     // In the demonstration the heaps stand where the text says, and the longer it is heard the more there are.
     const tune = comingBack();
@@ -716,14 +717,13 @@ describe('the numbers the lessons quote', () => {
     expect(found).toHaveLength(4);
     found.forEach((cents, i) => expect(Math.abs(cents - MASTERS[i]!)).toBeLessThan(8));
 
+    says('tahrir', 'from 25 to 80 thousandths', 'takes at least 100 thousandths of a second');
+    says('tahrir', `40 thousandths become ${FLIPS.lengthMs / 0.25}`);
     says(
       'tahrir',
-      'from 25 to 80 thousandths',
-      'takes a hundred thousandths of a second at the least',
+      `they went ${keysIn(SWAY.cents)} of a piano key to either side on average, ${SWAY.rate} times a second`,
     );
-    says('tahrir', `40 thousandths become ${FLIPS.lengthMs / 0.25}`);
-    says('tahrir', `it went ${SWAY.cents} cents to either side on average, six times a second`);
-    expect(answerTo('tahrir', 'A high note lasts 40')).toBe('160 thousandths');
+    expect(answerTo('tahrir', 'The high note of a leap lasts 40')).toBe('160 thousandths');
     // The app's own ear hears the difference.
     expect(apart(heldWith('flips')).flips).toHaveLength(FLIPS.count);
     expect(apart(heldWith('sway')).flips).toEqual([]);

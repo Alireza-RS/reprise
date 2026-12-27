@@ -64,7 +64,7 @@ export function useSoundFiles(
         error instanceof NotTaken
           ? error.said
           : [
-              'این فایل نگه داشته نشد.',
+              'این فایل ذخیره نشد. دوباره امتحان کن.',
               `${areMany ? 'These files' : 'This file'} could not be kept.`,
             ],
       );

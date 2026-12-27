@@ -24,16 +24,25 @@ import { MicGate, useResultInView } from '../voice/parts';
 import { useDrone } from './drone';
 import { fineOf, heardAt } from './keep';
 import { PhrasePicture } from './Picture';
-import { aboutLeaps, DONE as FINISHED, ONE_MOMENT, STOP, toldOf, type Told } from './words';
+import {
+  aboutLeaps,
+  DONE as FINISHED,
+  NOT_HERE,
+  ONE_MOMENT,
+  STOP,
+  TO_MY_VOICE,
+  toldOf,
+  type Told,
+} from './words';
 
 /** How fast a phrase is played: chosen for one, it stays for the next. */
 export const SPEEDS = [1, 0.75, 0.5, 0.35] as const;
 const speed = signal<number>(1);
 const SAID: Record<number, Both> = {
-  1: ['همان‌طور که خوانده', 'As sung'],
-  0.75: ['سه‌چهارم', 'Three quarters'],
-  0.5: ['نصف', 'Half'],
-  0.35: ['یک‌سوم', 'A third'],
+  1: ['عادی', 'As it is'],
+  0.75: ['کمی آهسته', 'A little slower'],
+  0.5: ['نصف سرعت', 'Half as fast'],
+  0.35: ['خیلی آهسته', 'Very slow'],
 };
 
 /** Somebody who has begun is done after so much silence, in ms. Somebody who has not yet sung much is given longer. */
@@ -51,8 +60,8 @@ const AGAIN: Both = ['دوباره', 'Again'];
 const GOES_ON = {
   ready: ONE_MOMENT,
   playing: ['گوش کن', 'Listen'],
-  singing: ['نوبت توست. عجله نکن.', 'Your turn. Take your time.'],
-  looking: ['ببینیم چه خواندی…', 'Let us see what you sang…'],
+  singing: ['حالا تو بخوان. عجله نکن.', 'Now you sing. Take your time.'],
+  looking: ['ببینیم چطور خواندی…', 'Let us see how you sang it…'],
 } satisfies Record<string, Both>;
 
 interface Tried {
@@ -335,8 +344,8 @@ export function PhraseTry(props: {
         {(tried?.answer || phase === 'singing') && <span class="is-you">تو</span>}
         <Lines
           of={[
-            'خط‌های افقی پرده‌های این خواننده‌اند، و عددها فاصله تا خانه، به سِنت.',
-            'The lines across are the steps of this singer, and the numbers the distance from home, in cents.',
+            'هر چه خط بالاتر می‌رود، صدا هم بالاتر می‌رود. خط‌های افقی نت‌های این آوازند. خواننده آخرش به نت اصلی برمی‌گردد.',
+            'The higher the line goes, the higher the voice. The lines across are the notes of this avaz. In the end the singer comes back to the home note.',
           ]}
         />
       </div>
@@ -362,20 +371,15 @@ export function PhraseTry(props: {
           <Named
             of={
               drone.isFetching
-                ? ['ویولن‌سل در راه است…', 'The cello is on its way…']
-                : ['واخوان', 'Hold the home note']
+                ? ['در حال دانلود صدای ویولن‌سل…', 'Downloading the sound of a cello…']
+                : ['نت اصلی زیر صدا', 'The home note underneath']
             }
           />
         </button>
       </div>
       {isMissing && (
         <div class="note-box bad" data-testid="solo-missing">
-          <Lines
-            of={[
-              'صدای این آواز روی این دستگاه نیست، پس اینجا شنیده نمی‌شود. فایل‌های بزرگ گاهی در راهِ دستگاهی به دستگاه دیگر جا می‌مانند.',
-              'The sound of this one is not on this device, so it cannot be heard here. Large files are sometimes left behind on the way from one device to another.',
-            ]}
-          />
+          <Lines of={NOT_HERE} />
         </div>
       )}
       {!tried && (
@@ -390,7 +394,7 @@ export function PhraseTry(props: {
                   onClick={both}
                   data-testid="hear-and-sing"
                 >
-                  <Named of={['گوش کن، بعد بخوان', 'Hear it, then sing it']} />
+                  <Named of={['گوش کن، بعد بخوان', 'Listen, then sing']} />
                 </button>
               )}
               <button
@@ -399,11 +403,11 @@ export function PhraseTry(props: {
                 onClick={() => void sound(() => setPhase('rest'))}
                 data-testid="only-hear"
               >
-                <Named of={canSing ? ['فقط گوش کن', 'Only hear it'] : ['گوش کن', 'Hear it']} />
+                <Named of={canSing ? ['فقط گوش کن', 'Only listen'] : ['گوش کن', 'Listen']} />
               </button>
               {canSing && (
                 <button type="button" onClick={() => void listen()} data-testid="only-sing">
-                  <Named of={['فقط بخوان', 'Only sing it']} />
+                  <Named of={['فقط بخوان', 'Only sing']} />
                 </button>
               )}
             </div>
@@ -449,8 +453,8 @@ export function PhraseTry(props: {
             <div class="note-box" data-testid="solo-said">
               <Lines
                 of={[
-                  'صدایت کم رسید. کمی بلندتر بخوان، یا به میکروفن نزدیک‌تر شو.',
-                  'Too little of your voice came through. Sing a little louder, or nearer to the microphone.',
+                  'صدایت خوب شنیده نشد. کمی بلندتر بخوان یا نزدیک‌تر به میکروفن بنشین.',
+                  'Your voice could not be heard well. Sing a little louder, or sit nearer to the microphone.',
                 ]}
               />
             </div>
@@ -470,7 +474,7 @@ export function PhraseTry(props: {
                 }}
                 data-testid="slower-solo"
               >
-                <Named of={['آهسته‌تر بشنو', 'Hear it slower']} />
+                <Named of={['آهسته‌تر گوش کن', 'Listen to it slower']} />
               </button>
             )}
             {told?.isElsewhere && (
@@ -482,7 +486,7 @@ export function PhraseTry(props: {
                 }}
                 data-testid="move-solo"
               >
-                <Named of={['بیاورش همان‌جا که من خواندم', 'Bring it to where I sang it']} />
+                <Named of={TO_MY_VOICE} />
               </button>
             )}
             <button
@@ -493,7 +497,7 @@ export function PhraseTry(props: {
               }}
               data-testid="hear-self"
             >
-              <Named of={isReplaying ? STOP : ['صدای خودت را بشنو', 'Hear yourself']} />
+              <Named of={isReplaying ? STOP : ['صدای خودت را گوش کن', 'Listen to yourself']} />
             </button>
           </div>
         </>
@@ -507,8 +511,8 @@ export function PhraseTry(props: {
         <div class="left">
           <Lines
             of={[
-              'وقتی می‌خوانی واخوان ساکت می‌شود، چون میکروفن آن را هم می‌شنود. با هدفون می‌ماند.',
-              'The home note falls silent while you sing, because the microphone would hear it too. With headphones on it stays.',
+              'وقتی می‌خوانی این نت قطع می‌شود، چون میکروفن آن را هم می‌شنود. اگر هدفون بگذاری، می‌ماند.',
+              'While you sing this note stops, because the microphone would hear it too. With headphones on it stays.',
             ]}
           />
         </div>

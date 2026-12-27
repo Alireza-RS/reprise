@@ -117,7 +117,12 @@ h2.nastaliq {
   margin: 0 0 0.6rem;
   text-align: right;
 }
-/* A line of a poet: its halves side by side or, on a narrow page, one below the other. Neither is ever broken. */
+/*
+ * A line of a poet: its halves side by side, clearly parted, or on a narrow page one below the
+ * other. Both are equally wide, as they are in a printed divan. A letter of the shorter one is
+ * drawn long for that, and the little that is still missing goes between its words. Neither is
+ * ever broken.
+ */
 .beyt {
   container-type: inline-size;
   margin: 0.4rem 0 1.7rem;
@@ -127,15 +132,20 @@ h2.nastaliq {
   margin-top: 0.9rem;
 }
 .beyt blockquote {
-  display: flex;
-  justify-content: center;
-  gap: 0 2.6rem;
-  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 4em;
+  width: max-content;
+  margin: 0 auto;
   padding: 0.5em 0 0.26em;
-  font-size: min(2.2rem, 8.4cqi);
+  font-size: min(2.2rem, 4cqi);
   line-height: 1.75;
-  word-spacing: 0.14em;
+  word-spacing: 0.1em;
   white-space: nowrap;
+}
+.beyt blockquote span {
+  text-align: justify;
+  text-align-last: justify;
 }
 .in-farsi .beyt p.en {
   max-width: 34rem;
@@ -160,18 +170,10 @@ h2.nastaliq {
   line-height: 1.6;
   color: var(--link);
 }
-@container (max-width: 45em) {
+@container (max-width: 42em) {
   .beyt blockquote {
-    display: grid;
-    gap: 0;
-    width: fit-content;
-    margin-inline: auto;
-  }
-  .beyt blockquote span:first-child {
-    justify-self: start;
-  }
-  .beyt blockquote span:last-child {
-    justify-self: end;
+    grid-template-columns: 1fr;
+    font-size: min(2.2rem, 8.2cqi);
   }
 }
 
@@ -519,6 +521,10 @@ h2.nastaliq {
 }
 .in-farsi .solo-names text {
   font-size: 0.94rem;
+}
+/* In a picture that shrinks with the page: still to be read on a phone. */
+.in-farsi .figure text {
+  font-size: 15px;
 }
 .in-farsi .solo-key {
   font-family: 'Avaz Zar', var(--font-label);

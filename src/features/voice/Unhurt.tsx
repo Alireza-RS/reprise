@@ -7,8 +7,8 @@ export function Unhurt() {
       {useFarsi() ? (
         <Lines
           of={[
-            'خواندن نباید درد داشته باشد. اگر گلویت سوخت یا صدایت گرفت، همان‌جا بس کن. فردا هم روز خداست.',
-            'Singing should never hurt. If your throat burns or your voice goes hoarse, stop right there. Tomorrow is a day too.',
+            'خواندن نباید درد داشته باشد. اگر گلویت سوخت یا صدایت گرفت، همان‌جا بس کن و فردا ادامه بده.',
+            'Singing should never hurt. If your throat burns or your voice goes hoarse, stop right there and go on tomorrow.',
           ]}
         />
       ) : (

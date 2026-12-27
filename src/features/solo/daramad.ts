@@ -65,8 +65,8 @@ export async function takeDaramad(one: Daramad, onFar: (share: number) => void):
     (error: unknown) => {
       if (!(error instanceof NoAnswer)) throw error;
       throw new NotTaken([
-        'این آواز نرسید. اینترنت را نگاه کن و دوباره بزن.',
-        'This one did not get here. Look at your internet connection, and press again.',
+        'دانلود نشد. اینترنتت را چک کن و دوباره امتحان کن.',
+        'The download did not work. Check your internet connection and try again.',
       ]);
     },
   );
