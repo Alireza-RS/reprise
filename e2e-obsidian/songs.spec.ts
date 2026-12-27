@@ -140,6 +140,8 @@ test('a file dropped on the page is read as a song and leaves the vault alone, a
   await obsidian.openApp();
   await obsidian.show('add');
   await expect(page.getByTestId('add')).toBeVisible();
+  // (The app makes its own folder a moment after it is first opened.)
+  await expect.poll(() => obsidian.list('.')).toContain('Reprise');
   const before = obsidian.list('.');
   // Dropped the way a hand does it: Obsidian, which takes files as well, hears of it too.
   const dropped = await page.evaluateHandle((abc) => {

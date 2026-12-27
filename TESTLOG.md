@@ -3724,6 +3724,10 @@ as the table it was taken from does. Whoever grew up with shur would have heard 
 counted from the home now, 137 hundredths of a half step to the second step and 288 to the third.
 Tahrir was called "a tahrir", as if it were one thing that can be counted. It is the name of the art.
 
+One test inside Obsidian failed at GitHub, and a song dropped on the page had nothing to do with it:
+the test looked at the vault before the app had made its own folder there. Here it failed in 2 of 4
+tries, and with 1.22.1 in 2 of 6. It waits for the folder now, and passed twelve times in a row.
+
 Not proven here: nobody has sung avaz into the app yet. The five places in the Golha programmes in
 which Shajarian sings alone were found in pictures of the sound and not by ear. The Farsi of the
 lessons has not been read by somebody who grew up with it, only a sample of the pages has.
