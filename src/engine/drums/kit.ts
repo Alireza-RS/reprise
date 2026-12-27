@@ -182,6 +182,10 @@ export const DRUM_KEYS: readonly number[] = Object.keys(PIECES).map(Number);
 /** Whether the kit has a sound for a drum. A few noises of the shared list are no drums, and it has none for them. */
 export const isDrum = (key: number): boolean => PIECES[key] !== undefined;
 
+/** Whether a drum is a skin that is beaten with a stick. Those carry a band: they are far louder than metal and wood. */
+export const isSkin = (key: number): boolean =>
+  /^(kick|snare|tom)/.test(PIECES[key]?.sounds[0] ?? '');
+
 /** What a drum is called. */
 export const drumName = (key: number): string => PIECES[key]?.name ?? `Drum ${key}`;
 

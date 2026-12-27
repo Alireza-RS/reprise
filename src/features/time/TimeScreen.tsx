@@ -20,6 +20,7 @@ import { HANDS_SETS } from '../../content/hands';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { toneLevel } from '../../engine/dsp/biquad';
 import { paceWord, tapTempo } from '../../engine/listen/tempo';
+import { tempoOf } from '../../engine/score/score';
 import { KNOWN_THRESHOLD } from '../../engine/skills/bkt';
 import {
   CALIBRATION_SKIP,
@@ -768,7 +769,7 @@ export function TimeScreen() {
                       </a>
                     </td>
                     <td role="cell" data-label="Marked at">
-                      {Math.round(song.score.tempoBpm)}
+                      {Math.round(tempoOf(song.score))}
                     </td>
                     <td role="cell" data-label="Best so far" data-testid={`tune-best-${song.id}`}>
                       {best > 0 ? best : '·'}

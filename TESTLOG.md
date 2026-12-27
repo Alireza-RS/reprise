@@ -3625,3 +3625,42 @@ that its words were chosen for, and only the plainest seven buttons had been loo
 
 Not proven here: what filled the queue on the computer where this was noticed. On a phone the app's
 own files still wait in it.
+
+## An orchestra in a hall, and pieces as they are written (27 December 2026)
+
+Version 1.22.0. An orchestra sounds like many players in a hall and no longer like one of each; a
+piece follows its changes of speed and has its little notes; and all free pieces that come with the
+app were made anew from their sources, because in 87 of them something was missing, out of step or
+in the wrong octave.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,935 passed in 114 files, and the dates in three time zones |
+| Browser tests of what was touched: songs found, played and recorded, practice on the sheet, lines and hands, loudness, drums, the settings, Freestyle and Instruments, the look and the colours on wide and narrow screens, the piano, the phone, with letters as GitHub's machine draws them | 230 passed |
+| Inside Obsidian 1.15.1: instruments, Freestyle, settings | 7 passed |
+| Every note of the 1,991 packed pieces against its file, 2,537,797 of them | 1,571 not heard; most of these are strokes of a drum on top of another |
+| Every piece as it is found against the same once it is added | the same notes and players, none lost; the length within 2.2 % |
+| The bar lines of all 2,709 pages against those that LilyPond passed | 2,595 pages the same; on nearly all others the source has longer bars than its time says |
+| How long each line of a score is, and whether it fits the harmony of the others better a bar earlier or later | two scores with lines out of step, one pedal line played as notes; mended |
+| What LilyPond complains about in the sources | 114 sources are left with complaints, read one by one |
+| The height of every key of the 19 files of the orchestra, as the app plays them | long notes: half of them within 2.3 cents, the worst 9 cents off (the tuba's lowest 29); short strokes: nine of ten within 3.2 |
+| Mozart's Symphony 25 as the app plays it against the sample that was chosen | every part within 2 dB of it |
+| The fullest half minute of Beethoven's Fifth | 28 % of one core; 197 MB with all recordings, where 119 are the app's own |
+
+Found on the way, and worse than what was looked for: LilyPond writes a file of notes whatever it
+thinks of a source. A word that it no longer knows becomes a beat of silence, and what the word
+stood for is missing; it says so in its log, and the log had not been read. Other things have only
+changed their meaning, and it says nothing at all: `\relative` without a note, the octave behind
+two voices, two players who share a staff in a source that also uses tags. Its own converter
+breaks off in six sources over a slip of its own. And whole bars of rest can be gone without a
+word: then only the length of the lines gives it away. Comparing the app with its files, note by
+note, had shown none of that. The files have to be compared with their sources.
+
+Pictures of the pages showed what no count had: a hyphen behind every word of some songs, held
+chords as chains of tied notes, the last bar of a repeated part counted from its end. A piece in 6/4
+was counted in three slow beats once it was added, and crawled at a third of its speed.
+
+Not proven here: how the orchestra and its hall sound on a phone's loudspeaker. Which of two ways of
+reading is meant where a source cannot be read without complaints (114 sources). Where the first
+full bar begins stays a guess for files that do not come with the app.

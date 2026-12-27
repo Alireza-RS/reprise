@@ -8,7 +8,7 @@ import { APP_NAME } from '../app/brand';
 import { asRequest, configureHost, followKeys, type RecordPlace } from '../app/host';
 import { DRUMS_FILE } from '../engine/drums/kit';
 import { beatOfFile } from '../engine/beats/beats';
-import { CALLED, type Instrument } from '../engine/score/players';
+import { CALLED, isManner, type Instrument } from '../engine/score/players';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
 import boardCss from '../styles/board.css?inline';
@@ -190,6 +190,8 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   const listed = (names: readonly string[]) =>
     names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
   const tell = (what: 'fetched' | 'missing', name: string) => {
+    // (The same players once more, for what is soft or loud, are no news. Without that file they play as ever.)
+    if (isManner(name)) return;
     told[what].push(name);
     window.clearTimeout(told.soon);
     told.soon = window.setTimeout(() => {

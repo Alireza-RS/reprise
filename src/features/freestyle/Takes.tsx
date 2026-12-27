@@ -15,7 +15,7 @@ import { asFreestyle, asHeard, type Freestyle } from '../../engine/freestyle/tak
 import { blocksOf, HIGH, reachOfSpots, WIDE } from '../../engine/player/piece';
 import { penAtEnd } from '../../engine/score/pen';
 import { pageFor } from '../../engine/transcribe/draft';
-import { PLAYABLE, type Playable } from '../instruments/families';
+import { playableOf, type Playable } from '../instruments/families';
 import { keepDraft, newDraftId } from '../songs/drafts';
 import { begin, change, isPlayingOn, keep, KIND, type Desk, type Take } from './desk';
 import { ChooseInstrument } from './Keys';
@@ -28,7 +28,7 @@ const SOME = 3;
 export const taken = (id: string, data: Freestyle): Take => ({
   ...data,
   id,
-  as: PLAYABLE.find((one) => one === data.as) ?? 'piano',
+  as: playableOf(data.as),
   manner: data.manner ?? { growth: 'stays', within: 8, sways: false },
 });
 

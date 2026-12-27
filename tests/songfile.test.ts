@@ -488,10 +488,10 @@ describe('any file', () => {
 
   it('holds a great many pieces only up to a point', async () => {
     const many = Object.fromEntries(
-      Array.from({ length: 70 }, (_, i) => [`${i}.abc`, TUNE.replace('little', `${i}`)]),
+      Array.from({ length: 110 }, (_, i) => [`${i}.abc`, TUNE.replace('little', `${i}`)]),
     );
     const contents = await readSongFile(zipOf(many), 'many.zip');
-    expect(contents.kind === 'songs' && contents.songs.length).toBe(60);
+    expect(contents.kind === 'songs' && contents.songs.length).toBe(100);
   });
 
   it('gives a song its file name where it has no title', async () => {

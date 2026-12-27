@@ -69,18 +69,20 @@ export function musicXmlOf(sheet: Sheet): string {
       const v = sheet.voices.findIndex((voice) => voice.staff === staff);
       if (b === 0 || bar.clefs?.[v]) about.push(clef(clefs[v]!, staff));
     }
-    const tempo =
-      b === 0 && sheet.tempo
-        ? `<sound tempo="${(sheet.tempo * beatTicksFor(sheet.meter)) / TICKS_PER_QUARTER}"/>`
-        : '';
+    const speed = (times: number) =>
+      `<sound tempo="${((sheet.tempo ?? 96) * times * beatTicksFor(sheet.meter)) / TICKS_PER_QUARTER}"/>`;
+    const tempo = b === 0 && sheet.tempo ? speed(1) : '';
 
     const voices = bar.voices.map((events, v) => {
       const staff = `<staff>${sheet.voices[v]!.staff + 1}</staff>`;
       const voice = `<voice>${v + 1}</voice>`;
+      let at = 0;
       const notes = events.map((event, e) => {
         const next = events[e + 1];
         const isLast = event.tuplet && (!next?.tuplet || next.opens);
-        return note(event, clefs[v]!, held[v]!, `${voice}`, staff, !!isLast);
+        const pace = v === 0 && bar.paces?.find((one) => one.at === at);
+        at += eventTicks(event);
+        return `${pace ? speed(pace.times) : ''}${note(event, clefs[v]!, held[v]!, `${voice}`, staff, !!isLast)}`;
       });
       const ticks = events.reduce((sum, event) => sum + eventTicks(event), 0);
       return `${notes.join('')}${ticks ? `<backup><duration>${ticks}</duration></backup>` : ''}`;

@@ -116,6 +116,8 @@ export interface Prefs {
   ownSounds: boolean;
   /** A piece is played as loud and as soft as the signs on its page say. */
   loudAsWritten: boolean;
+  /** An orchestra is heard as if it played in a hall. */
+  hall: boolean;
   /** How loud the drums of a piece are beside its other instruments: 1 as they come. */
   drumVolume: number;
   /** Tuning reference: the frequency of the A above middle C. */
@@ -253,6 +255,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   noteVoice: 'keys',
   ownSounds: true,
   loudAsWritten: true,
+  hall: true,
   drumVolume: 1,
   a4: 440,
 
@@ -284,7 +287,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   songId: null,
   resting: {},
   partsOpen: true,
-  freestyle: { as: 'saxophone', fits: true, black: false, mute: false, keys: {} },
+  freestyle: { as: 'piano', fits: true, black: false, mute: false, keys: {} },
   voice: null,
   timing: {},
   quietUntil: 0,

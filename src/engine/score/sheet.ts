@@ -9,8 +9,9 @@
 
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import type { DrumHit } from '../drums/kit';
+import { paceAt, type Pace, type Timed } from './pace';
 import { loudIn, type LoudSign } from './loudness';
-import { HAIR, TICKS_PER_WHOLE } from './score';
+import { beatTicksFor, HAIR, TICKS_PER_WHOLE } from './score';
 
 /** The shape of a note as printed: 1 is a whole note, 2 a half, 4 a quarter, and so on. 0.5 is two whole notes. */
 export type Base = 0.5 | 1 | 2 | 4 | 8 | 16 | 32 | 64;
@@ -101,6 +102,8 @@ export interface SheetBar {
   double?: boolean;
   /** What the drums do in it, where the piece has drums: they are heard, and not printed. */
   drums?: readonly DrumHit[];
+  /** Where in it the piece goes on faster or slower: that is heard, and not printed either. */
+  paces?: readonly Pace[];
 }
 
 export interface Sheet {
@@ -108,7 +111,7 @@ export interface Sheet {
   composer: string;
   meter: Meter;
   key: SheetKey;
-  /** Beats a minute, counted in the beats of the time signature. Absent when nothing says. */
+  /** Beats a minute with which it begins, counted in the beats of the time signature. Absent when nothing says. */
   tempo?: number;
   voices: readonly SheetVoice[];
   bars: readonly SheetBar[];
@@ -225,6 +228,10 @@ export function inForce(sheet: Sheet): InForce[] {
   });
 }
 
+/** Its bars as far as time goes. */
+export const inTime = ({ bars }: Sheet): Timed[] =>
+  bars.map((bar) => ({ length: barLength(bar), paces: bar.paces }));
+
 /** Whether a tune begins with a short bar, the few notes before the first full one. */
 export function hasPickup(sheet: Sheet): boolean {
   const first = sheet.bars[0];
@@ -277,6 +284,8 @@ export interface Sounding {
   /** Where the note that begins it stands on the page. */
   bar: number;
   event: number;
+  /** The little notes before it, or before the chord to which it belongs. */
+  little?: number[];
 }
 
 const OCTAVE_OF: Readonly<Record<SheetClef, number>> = { treble: 0, bass: 0, 'treble-8': -12 };
@@ -293,12 +302,15 @@ export function sounding(sheet: Sheet): Sounding[] {
       events.forEach((event, e) => {
         const ticks = eventTicks(event);
         const held = new Map<number, Sounding>();
+        const midiOf = (pitch: SpelledNote) =>
+          spelledToMidi(pitch) + OCTAVE_OF[holds[b]!.clefs[voice]!];
+        const little = event.grace?.length ? { little: event.grace.map(midiOf) } : {};
         for (const pitch of event.pitches) {
-          const midi = spelledToMidi(pitch) + OCTAVE_OF[holds[b]!.clefs[voice]!];
+          const midi = midiOf(pitch);
           const tied = open[voice]!.get(midi);
           // Where a voice leaves its bar early there is a silence, and nothing is held across it.
           const before = tied && Math.abs(tied.start + tied.dur - at) <= HAIR ? tied : undefined;
-          const note = before ?? { voice, midi, start: at, dur: 0, bar: b, event: e };
+          const note = before ?? { voice, midi, start: at, dur: 0, bar: b, event: e, ...little };
           if (!before) out.push(note);
           note.dur += ticks;
           if (pitch.tie) held.set(midi, note);
@@ -384,10 +396,22 @@ export function onlyVoices(sheet: Sheet, given: readonly number[]): Sheet {
 export function someBars(sheet: Sheet, from: number, to: number): Sheet {
   const holds = inForce(sheet)[from];
   if (!holds) return { ...sheet, bars: [] };
-  const [first, ...rest] = sheet.bars.slice(from, to + 1);
+  // They begin as fast as the piece goes there, and what changes later is counted from that.
+  const begins = paceAt(
+    sheet.bars.map(({ paces }) => paces),
+    from,
+  );
+  const beats = beatTicksFor(sheet.meter) / beatTicksFor(holds.meter);
+  const paced = ({ paces = [], ...bar }: SheetBar, b: number): SheetBar => {
+    const own = paces.filter(({ at }) => b > 0 || at > HAIR);
+    if (own.length === 0) return bar;
+    return { ...bar, paces: own.map(({ at, times }) => ({ at, times: times / begins })) };
+  };
+  const [first, ...rest] = sheet.bars.slice(from, to + 1).map(paced);
   const { key: _key, meter: _meter, clefs: _clefs, ...opening } = first!;
   return {
     ...sheet,
+    ...(sheet.tempo ? { tempo: sheet.tempo * begins * beats } : {}),
     key: holds.key,
     meter: holds.meter,
     voices: sheet.voices.map((v, i) => ({ ...v, clef: holds.clefs[i]! })),

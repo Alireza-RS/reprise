@@ -1,12 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { readSongFile } from '../src/engine/files/read';
+import { asText, readSongFile } from '../src/engine/files/read';
 import { inflate } from '../src/engine/files/zip';
-import { sounding, type Sheet } from '../src/engine/score/sheet';
+import { barLength, sounding, type Sheet } from '../src/engine/score/sheet';
+import { TICKS_PER_QUARTER as QUARTER } from '../src/engine/score/ticks';
+import { loadSong } from '../src/engine/songs/library';
+import { toKeep, usualPick, wholeOf } from '../src/engine/songs/offer';
 import { fromSlice, SLICES, sliceOf } from '../src/engine/songs/pack';
 import { readCatalogue, type Piece } from '../src/engine/songs/pieces';
-import { hintsOf } from '../src/features/songs/libraries';
-import { playersOfSheet } from '../src/features/songs/player';
+import { hintsOf, namesOfParts } from '../src/features/songs/libraries';
+import { asPlayed, knownOf, playersOfSheet, songAsPlayed } from '../src/features/songs/player';
 
 // The free pieces that come with the app: that each lies where it is looked for,
 // may be passed on, and can be read. Those whose makers ask that a changed version
@@ -28,12 +31,14 @@ beforeAll(() => {
   pieces = new Map(all.flatMap((piece) => (piece.id ? [[piece.id, piece]] : [])));
 });
 
-async function pagesOf(id: string): Promise<Sheet[]> {
+async function songsOf(id: string) {
   const data = await fromSlice(slice(folderOf(id), sliceOf(id)), id);
   const got = await readSongFile(data!, '', hintsOf(pieces.get(id)!));
   if (got.kind !== 'songs') throw new Error(`${id} is a ${got.kind}`);
-  return got.songs.map(({ sheet }) => sheet);
+  return got.songs;
 }
+const pagesOf = async (id: string): Promise<Sheet[]> =>
+  (await songsOf(id)).map(({ sheet }) => sheet);
 
 describe.each(FOLDERS)('the pieces in $folder', ({ folder, ids, least, allowed }) => {
   it('lie in forty files, each in the one its number tells, and nothing else does', async () => {
@@ -113,8 +118,9 @@ describe('the pieces that come with the app', () => {
     expect(new Set(playersOfSheet(duo!))).toEqual(new Set(['guitar']));
     expect(new Set(duo!.voices.map(({ name }) => name))).toEqual(new Set(['Guitar 1', 'Guitar 2']));
     expect([duo!.tempo, duo!.meter.num, duo!.meter.den]).toEqual([48, 3, 8]);
-    // (A beginning before the first bar, and 125 bars with every repeat played.)
-    expect(duo!.bars).toHaveLength(126);
+    // (A beginning before the first bar, and 125 bars with every repeat played. A repeat ends within
+    // two of them, so these stand there in two parts.)
+    expect(duo!.bars).toHaveLength(128);
     // Typed as they are printed, these notes would lie an octave too high for a guitar.
     const [study] = await pagesOf('1641');
     expect(new Set(playersOfSheet(study!))).toEqual(new Set(['guitar']));
@@ -125,6 +131,44 @@ describe('the pieces that come with the app', () => {
     expect(playersOfSheet(symphony!)).not.toContain(null);
   });
 
+  it('hold all that their typists wrote, with everybody in step', async () => {
+    // LilyPond makes a silent beat of a word that it no longer knows, and nobody complains when a
+    // whole bar is missing. So this looks at a few pieces that it had happened to.
+    const lines = (page: Sheet) =>
+      page.voices.map(({ name }, v) => {
+        const mine = sounding(page).filter(({ voice }) => voice === v);
+        const heights = mine.map(({ midi }) => midi);
+        return {
+          name,
+          first: mine[0]!.start / QUARTER,
+          last: mine.at(-1)!.start / QUARTER,
+          span: [Math.min(...heights), Math.max(...heights)],
+        };
+      });
+    // Three movements, each as long as Mozart's.
+    expect((await pagesOf('499')).map(({ bars }) => bars.length)).toEqual([251, 149, 361]);
+    // The oboes were a bar ahead of everybody else from the middle on.
+    const overture = lines((await pagesOf('248'))[1]!);
+    const last = Math.max(...overture.map((line) => line.last));
+    expect(overture.filter(({ name }) => /ob/i.test(name)).map((line) => line.last)).toContain(
+      last,
+    );
+    // A right hand that had slipped by some octaves.
+    const [, right] = lines((await pagesOf('22'))[0]!);
+    expect(right!.span).toEqual([54, 81]);
+    // A second movement that begins with an upbeat, in the middle of a page.
+    const sonatina = (await pagesOf('207'))[0]!;
+    expect(sonatina.bars.slice(23, 26).map((bar) => barLength(bar) / QUARTER)).toEqual([4, 1, 2]);
+    // A harp begins with little notes. The first bar begins after them, and nobody is late for it.
+    const [concerto] = await pagesOf('1026');
+    expect(new Set(lines(concerto!).map(({ first }) => first % 1))).toEqual(new Set([0]));
+    // Little notes push what follows a hair further on. The bar lines, which stand right, stay.
+    const [capricho] = await pagesOf('1951');
+    expect(new Set(capricho!.bars.map((bar) => (barLength(bar) / QUARTER) % 1))).toEqual(
+      new Set([0]),
+    );
+  });
+
   it('have a speed of their own where their source names none', async () => {
     const [turkish] = await pagesOf('108');
     expect(turkish!.tempo).toBe(126);
@@ -133,4 +177,37 @@ describe('the pieces that come with the app', () => {
     // And the speed that the page sets after its first rest, not the one the file begins with.
     expect((await pagesOf('1583'))[0]!.tempo).toBe(110);
   });
+});
+
+it('play the same once they are among the songs as when they were found', async () => {
+  // In six quarters, with three voices on one guitar, at more than one speed, sung, and with a drum.
+  for (const id of ['475', '2086', '299', '1053', '1'])
+    for (const song of await songsOf(id)) {
+      const { page, others } = toKeep(song, usualPick(song));
+      const kept = loadSong({
+        ...{ id, title: page.title, source: '', origin: 'mine', abc: asText(page).abc },
+        ...(others ? { others: { ...others, abc: asText(others.page).abc } } : {}),
+      });
+      const [found, added] = [asPlayed(wholeOf(song)), songAsPlayed(knownOf(kept))];
+      const keys = ({ events }: typeof found | typeof added) =>
+        events.map(({ midi }) => midi).sort();
+      expect(keys(added)).toEqual(keys(found));
+      expect([...added.players].sort()).toEqual([...found.players].sort());
+      // (A speed is written down in whole beats.)
+      const long = ({ events }: typeof found | typeof added) => {
+        const starts = events.map(({ at }) => at);
+        return Math.max(...starts) - Math.min(...starts);
+      };
+      expect(Math.abs(long(added) / long(found) - 1)).toBeLessThan(0.02);
+    }
+});
+
+it('names the parts of a piece where its files do, and leaves it at numbers where they do not', async () => {
+  const pictures = namesOfParts((await pagesOf('475')).map(({ title }) => title));
+  expect(pictures).toHaveLength(16);
+  expect(pictures![1]).toBe('Gnomus');
+  expect(pictures!.at(-1)).toBe('The Great Gate of Kiev');
+  expect(namesOfParts(['Suite V: Allemande', 'Suite V: Gigue'])).toEqual(['Allemande', 'Gigue']);
+  expect(namesOfParts(['Sonata No. 14', '02', '03'])).toBeNull();
+  expect(namesOfParts(['Symphony', 'Symphony'])).toBeNull();
 });

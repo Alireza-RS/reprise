@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FileTrouble, namesOf, partnersOf, songOf } from '../src/engine/files/filesong';
 import { readMidi } from '../src/engine/files/midi';
 import { MidiError, isMidi, parseMidi } from '../src/engine/files/midifile';
-import { readAbc } from '../src/engine/score/abc';
+import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { TICKS_PER_QUARTER as Q } from '../src/engine/score/score';
 import {
   barLength,
@@ -229,6 +229,90 @@ describe('a file that is exactly in time', () => {
     expect(shapes(told.sheet).slice(0, 3)).toEqual(['C~2', 'C2 G~2', 'G2 A~2']);
     expect(told.lines!.before).toBe(2);
   });
+
+  it('is believed before the library is, where it says how long its first bar is', () => {
+    const song = tune('K:G\nD | G2 B d | g3 d | e2 c A | G4 |');
+    expect(shapes(readMidi(midiOf(song), { pickup: 0 }).sheet)).toEqual(shapes(song));
+    // Five beats and six in turn are two time signatures, and no short beginning.
+    const turns = tune(
+      'K:Bb\nG F B c/2f/2 d | [M:6/4] c/2f/2 d B c G F | [M:5/4] G F B c/2f/2 d | [M:6/4] c4 F2 |',
+      '5/4',
+    );
+    const back = readMidi(midiOf(turns), { pickup: 2 }).sheet;
+    expect(back.meter).toEqual({ num: 5, den: 4 });
+    expect(shapes(back)).toEqual(shapes(turns));
+  });
+
+  it('has its bar lines where a later time signature stands, also behind a silent beat', () => {
+    const notes = [60, 62, 64, 65, 67, 69, 71, 72].map((midi, i) => ({
+      midi,
+      from: 1 + i,
+      to: 2 + i,
+    }));
+    const long = [9, 12, 15, 18].map((from) => ({ midi: 60, from, to: from + 3 }));
+    const page = readMidi(
+      midiFile([
+        track([
+          { at: 0, bytes: meta(0x58, [4, 2, 24, 8]) },
+          { at: 9 * 480, bytes: meta(0x58, [3, 2, 24, 8]) },
+        ]),
+        track(
+          [...notes, ...long].flatMap(({ midi, from, to }) => [
+            { at: from * 480, bytes: [0x90, midi, 80], rank: 2 },
+            { at: to * 480, bytes: [0x80, midi, 0], rank: 1 },
+          ]),
+        ),
+      ]),
+    ).sheet;
+    expect(shapes(page)).toEqual(['C1 D1 E1 F1', 'G1 A1 B1 C1', 'C3', 'C3', 'C3', 'C3']);
+  });
+
+  it('begins a bar where the same time signature comes again, and prints it only once', () => {
+    const page = readMidi(
+      midiFile([
+        track([0, 3, 8].map((at) => ({ at: at * 480, bytes: meta(0x58, [3, 2, 24, 8]) }))),
+        track(
+          [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62].flatMap((midi, at) => [
+            { at: at * 480, bytes: [0x90, midi, 80], rank: 2 },
+            { at: (at + 1) * 480, bytes: [0x80, midi, 0], rank: 1 },
+          ]),
+        ),
+      ]),
+      { pickup: 1 },
+    ).sheet;
+    expect(shapes(page)).toEqual(['C1 D1 E1', 'F1 G1 A1', 'B1 C1', 'B1 A1 G1', 'F1 E1 D1']);
+    expect(page.bars.filter((bar) => bar.meter)).toEqual([]);
+  });
+
+  it('counts the beats of a bar that is too short or too long from where they are', () => {
+    /** Notes one after the other, in quarters, and where a bar in four quarters begins. */
+    const bars = (lengths: readonly number[], signs: readonly number[], first = [4, 2]) => {
+      const at = lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0) * 480);
+      const { sheet } = readMidi(
+        midiFile([
+          track([
+            { at: 0, bytes: meta(0x58, [...first, 24, 8]) },
+            ...signs.map((sign) => ({ at: sign * 480, bytes: meta(0x58, [4, 2, 24, 8]) })),
+          ]),
+          track(
+            lengths.flatMap((length, i) => [
+              { at: at[i]!, bytes: [0x90, 60 + 2 * (i % 2), 80], rank: 2 },
+              { at: at[i]! + length * 480, bytes: [0x80, 60 + 2 * (i % 2), 0], rank: 1 },
+            ]),
+          ),
+        ]),
+        { pickup: 0 },
+      );
+      return /\nK:.*\n(.*) \|\]/.exec(writeSheet(sheet).abc)![1]!.replace(/!\w+!/g, '');
+    };
+    // A repeated part ends with half a beat to go, and the next one begins with it.
+    const repeated = [4, 1, 1, 1, 0.5, 0.5, 2, 2];
+    expect(bars(repeated, [7.5, 8])).toBe('C8 | D2 C2 D2 C | D | C4 D4');
+    // Three quick notes before the first beat have been typed into the bar.
+    expect(bars([0.125, 0.125, 0.125, 2, 2, 2, 2], [4.375])).toBe('C/4D/4C/4 D4 C4 | D4 C4');
+    // An upbeat of a thirty-second.
+    expect(bars([0.125, 2, 2, 4], [0.125], [1, 5])).toBe('C/4 | D4 C4 | D8');
+  });
 });
 
 describe('a file that hands have played', () => {
@@ -307,6 +391,76 @@ describe('little notes', () => {
     );
     expect(two[0]).toBe('C1 D1 {FG}E1 C1');
   });
+
+  describe('as LilyPond writes them', () => {
+    /** Notes one after the other from a place on, each so many quarter notes long. */
+    const row = (from: number, long: number, keys: readonly number[]) =>
+      keys.flatMap((key, i) => at((from + i * long) * 480, (from + (i + 1) * long) * 480, key));
+    /** Bars in which nothing is unusual: a file is known by most of its notes. */
+    const plain = Array.from({ length: 6 }, (_, bar) => quarters(4 + bar * 4, 60, 62, 64, 65));
+    const LITTLE = 9 / 40 / 8;
+
+    it('are three before a chord, or a row of eighteen', () => {
+      const three = song(
+        at(0, (2 - 3 * LITTLE) * 480, 60),
+        row(2 - 3 * LITTLE, LITTLE, [62, 64, 65]),
+        [60, 64, 67].flatMap((key) => at(960, 1920, key)),
+        ...plain,
+      );
+      expect(three[0]).toBe('C2 {DEF}CEG2');
+      const many = Array.from({ length: 18 }, (_, i) => 60 + i);
+      const long = readMidi(
+        midiFile([
+          track(
+            [
+              at(0, (2 - 9 * LITTLE) * 480, 60),
+              row(2 - 9 * LITTLE, LITTLE / 2, many),
+              at(960, 1920, 84),
+              ...plain,
+            ].flat(),
+          ),
+        ]),
+      );
+      const [first] = long.sheet.bars[0]!.voices;
+      expect(first!.map((event) => event.grace?.length ?? 0)).toEqual([0, 18]);
+    });
+
+    it('push nothing that comes after them out of its place', () => {
+      const late = Array.from({ length: 6 }, (_, bar) =>
+        row(4 + bar * 4 + LITTLE, 1, [60, 62, 64, 65]),
+      );
+      expect(song(quarters(0, 60, 62, 64, 65), ...late)).toEqual(Array(7).fill('C1 D1 E1 F1'));
+    });
+
+    it('come before the first bar where the file says that it begins after them', () => {
+      // They last a twelfth of a quarter in all, so every note behind them might be meant as it stands.
+      const first = { at: 40, bytes: meta(0x58, [4, 2, 24, 8]) };
+      const late = Array.from({ length: 7 }, (_, bar) =>
+        row(1 / 12 + bar * 4, 1, [60, 62, 64, 65]),
+      );
+      const little = [at(0, 13, 67), at(13, 26, 69), at(26, 40, 71)];
+      expect(song([first], ...little, ...late)).toEqual([
+        '{GAB}C1 D1 E1 F1',
+        ...Array(6).fill('C1 D1 E1 F1'),
+      ]);
+    });
+  });
+});
+
+it('writes nine notes in a beat as nine, and gives a last note its bar, however short it is', () => {
+  const step = 1 / 9;
+  const happenings = [
+    ...[60, 62, 64, 65, 60, 62, 64].map((key, i) => ({ key, at: i, long: 1 })),
+    ...Array.from({ length: 9 }, (_, i) => ({ key: 60 + i, at: 7 + i * step, long: step })),
+    { key: 72, at: 8, long: 1 / 32 },
+  ].flatMap(({ key, at, long }) => [
+    { at: at * 480, bytes: [0x90, key, 80], rank: 2 },
+    { at: (at + long) * 480, bytes: [0x80, key, 0], rank: 1 },
+  ]);
+  const { sheet } = readMidi(midiFile([track(happenings)]));
+  const [, second, last] = sheet.bars.map((bar) => bar.voices[0]!);
+  expect(second!.slice(3).map(({ tuplet }) => tuplet)).toEqual(Array(9).fill({ n: 9, of: 8 }));
+  expect(last![0]!.pitches).toHaveLength(1);
 });
 
 describe('who plays what', () => {
@@ -362,6 +516,33 @@ describe('who plays what', () => {
     expect(shapes(two.sheet, 1)).toEqual(shapes(song, 1));
   });
 
+  it('hears a triangle in what stands on a staff with all its notes on one key', () => {
+    const quarters = (channel: number, ...keys: number[]) =>
+      keys.flatMap((key, i) => [
+        { at: i * 480, bytes: [0x90 | channel, key, 80], rank: 2 },
+        { at: i * 480 + 240, bytes: [0x80 | channel, key, 0], rank: 1 },
+      ]);
+    const tune = [72, 74, 76, 74, 72, 74, 76, 74];
+    const part = (name: string, channel: number, ...keys: number[]) =>
+      track([{ at: 0, bytes: named(name) }, ...quarters(channel, ...keys)]);
+    const strokes = (song: ReturnType<typeof readMidi>) =>
+      song.sheet.bars.map((bar) => bar.drums?.map(({ at, key }) => [at / Q, key]) ?? []);
+    const violin = part('Violin', 0, ...tune);
+    // (Two staves of a score may have the same one: it is struck once.)
+    const song = readMidi(
+      midiFile([violin, part('Triangle', 1, ...Array(8).fill(72)), part('Triangle', 2, 72, 72)]),
+    );
+    expect(song.parts.map(({ name }) => name)).toEqual(['Violin']);
+    expect(strokes(song)).toEqual(Array(2).fill([0, 1, 2, 3].map((at) => [at, 81])));
+    // Where only the library says that there is a drum, a few notes on one key are not enough.
+    const drum = (count: number) =>
+      readMidi(midiFile([violin, part('down', 1, ...Array(count).fill(60))]), {
+        forWhat: 'Violin and Drum',
+      });
+    expect(strokes(drum(8))[0]!.map(([, key]) => key)).toEqual([36, 36, 36, 36]);
+    expect(drum(3).parts).toHaveLength(2);
+  });
+
   it('writes a guitar in its own clef and knows instruments by their numbers', () => {
     const song = tune('K:G\nG, B, D G | B2 G2 |');
     const back = read(song, { programs: [25] });
@@ -385,6 +566,15 @@ describe('who plays what', () => {
     ])
       expect(called(names)).toEqual(hands);
     expect(called(['upper', 'lower'], [19, 19])).toEqual(['Organ, right hand', 'Organ, left hand']);
+    // An organ's row of pipes that sounds the same notes once more is nothing to play.
+    const rows = [...pages.hands.voices.keys(), 0];
+    const twice = {
+      ...pages.hands,
+      voices: rows.map((v) => pages.hands.voices[v]!),
+      bars: pages.hands.bars.map((bar) => ({ ...bar, voices: rows.map((v) => bar.voices[v]!) })),
+    };
+    expect(namesOf(read(twice, { programs: [19, 19, 19] }))).toHaveLength(2);
+    expect(namesOf(read(twice, { programs: [40, 40, 40] }))).toHaveLength(3);
     // Two that play something else, or have names of their own, are two.
     // A sound that is one instrument's gives the part its name, and number words are no names.
     expect(called(['', ''], [73, 40])).toEqual(['Flute', 'Violin']);
@@ -451,18 +641,26 @@ describe('who plays what', () => {
       { at: 0, bytes: [0x92, 36, 80] },
       { at: 3840, bytes: [0x82, 36, 0] },
     ]);
-    const said = ['\\Lit', 'tle', ' song', ' of', '/mine', ' to'];
-    const text = track(
-      said
-        .map((t, i): Happening => ({
-          at: [0, 480, 960, 1440, 1920, 2880][i]!,
-          bytes: meta(1, [...new TextEncoder().encode(t)]),
-        }))
-        .concat({ at: 0, bytes: named('Words') }),
-    );
-    const sung = readMidi(midiFile([text, bass, line]));
+    const sing = (said: string[], kind = 1) => {
+      const text = track(
+        said
+          .map((t, i): Happening => ({
+            at: [0, 480, 960, 1440, 1920, 2880][i]!,
+            bytes: meta(kind, [...new TextEncoder().encode(t)]),
+          }))
+          .concat({ at: 0, bytes: named('Words') }),
+      );
+      return readMidi(midiFile([text, bass, line]));
+    };
+    const sung = sing(['\\Lit', 'tle', ' song', ' of', '/mine', ' to']);
     expect(words(songOf(sung))).toEqual(['Lit-', 'tle', 'song', 'of', 'mine', 'to']);
     expect(sung.tune).toBe(1);
+    // Elsewhere one space says nothing about where the other words end.
+    const typed = sing(['Lit', 'tle', 'song ', 'of', 'mine', 'to'], 5);
+    expect(words(songOf(typed))).toEqual(['Lit', 'tle', 'song', 'of', 'mine', 'to']);
+    // Nor does one that is all there is, under a note on which the last word goes on.
+    const held = sing(['one', ' ', 'song', ' ', 'of', 'mine'], 5);
+    expect(words(songOf(held))).toEqual(['one', '', 'song', '', 'of', 'mine']);
   });
 });
 

@@ -28,7 +28,7 @@ import {
   type DrumHit,
 } from '../../engine/drums/kit';
 import { timeOfBar } from '../../engine/player/piece';
-import { barIndexAt, ticksToSeconds, type Score } from '../../engine/score/score';
+import { barIndexAt, tempoOf, ticksToSeconds, type Score } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { PageTop } from '../../ui/PageTop';
 import { SoundsLine } from '../../ui/SoundsLine';
@@ -70,7 +70,7 @@ function stepNames(steps: number, perBeat: number): string[] {
 /** One bar as it sounds: its drums, and with them its notes, struck plainly. */
 function barAsPlayed(score: Score, index: number, hits: readonly DrumHit[]): SequenceEvent[] {
   const bar = score.bars[index]!;
-  const pace = ticksToSeconds(score, 1);
+  const pace = ticksToSeconds(score, 1, tempoOf(score, bar.number, bar.number));
   const notes = score.notes
     .filter(({ startTick }) => barIndexAt(score, startTick) === index)
     .map(({ startTick, durTicks, midi }) => ({

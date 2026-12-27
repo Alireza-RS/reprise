@@ -4,6 +4,7 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import { setSound } from '../audio/engine';
 import { micState } from '../audio/mic';
+import { openHall } from '../audio/stage';
 import type { OwnBeat } from '../engine/beats/beats';
 import { recordOfFlow, type Flow } from '../engine/beats/flows';
 import type { Solo } from '../engine/solo/solo';
@@ -88,6 +89,7 @@ effect(() => {
   setMidiChannel(p.midiChannel);
   setRules(rulesFrom(p));
   setSound({ loudness: p.loudness, voice: p.noteVoice, chime: p.chime });
+  openHall(p.hall);
 });
 
 /** The app's clock. Everything that asks the time asks here. */

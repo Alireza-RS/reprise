@@ -19,6 +19,7 @@ export function sayLacking({ of, coming, failed, isWaiting }: Lacking): string {
   const called = [...coming, ...failed].flatMap((one) => (one === 'drums' ? [] : [CALLED[one]]));
   if (isWaiting) {
     const one = coming[0];
+    if (of === 0) return 'Fetching how they sound when they play softly and loudly.';
     if (of === 1 && one) return `Fetching the ${one === 'drums' ? 'drums' : CALLED[one]}.`;
     return `Fetching the instruments: ${of - coming.length - failed.length} of ${of} are here.`;
   }

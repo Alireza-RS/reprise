@@ -25,6 +25,8 @@ export interface HandNote {
   name?: string;
   /** Where it stands in the tune's text. */
   startChar: number;
+  /** The little notes before it. */
+  little?: readonly number[];
 }
 
 /** Everything that begins at the same time. */
@@ -94,6 +96,7 @@ export function handsPassage(score: Score, fromBar: number, toBar: number, bpm: 
           beats: note.durTicks / score.beatTicks,
           name: noteName(note.spelled),
           startChar: note.startChar,
+          ...(note.little ? { little: note.little } : {}),
           bar: note.bar,
           beat,
           ms: beat * tune.beatMs,

@@ -5,7 +5,7 @@
 
 import { ACCENT, FIRM } from '../drums/kit';
 import { spelledToMidi, type SpelledNote } from '../music/notes';
-import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE, beatTicksFor } from '../score/score';
+import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE } from '../score/score';
 import {
   eventTicks,
   keyWith,
@@ -454,10 +454,7 @@ function readLine(elements: readonly Xml[], where: Where): void {
       }
       case 'Tempo': {
         const perSecond = numberAt(el, 'tempo');
-        if (perSecond && frame.tempo === undefined && b === 0) {
-          const beat = beatTicksFor(frame.meter ?? { num: 4, den: 4 });
-          frame.tempo = (perSecond * 60 * TICKS_PER_QUARTER) / beat;
-        }
+        if (perSecond) frame.speeds.push({ bar: b, at, quarters: perSecond * 60 });
         break;
       }
       case 'Fermata':

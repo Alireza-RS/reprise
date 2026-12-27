@@ -1,7 +1,7 @@
 import { useComputed } from '@preact/signals';
 import { useMemo, useState } from 'preact/hooks';
 
-import { dayPhrase } from '../app/format';
+import { dayPhrase, speedPhrase } from '../app/format';
 import { barNow, isOn, play, shareNow, stop } from '../app/player';
 import { goBackTo, href } from '../app/router';
 import {
@@ -18,6 +18,7 @@ import { hasDrill } from '../drills/registry';
 import { milestoneOf, songProgress, type MilestoneTry } from '../engine/progress';
 import { chunkLabel } from '../engine/score/chunks';
 import { excerpt, wholeTune } from '../engine/score/excerpt';
+import { tempoOf } from '../engine/score/score';
 import { currentSong } from '../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import { timeOfBar, type Mark } from '../engine/player/piece';
@@ -197,8 +198,8 @@ export function SongScreen(props: { songId: string }) {
       <p class="muted small">
         {song.purpose ? `${song.purpose} ` : ''}
         {song.terms ? '' : `${song.source}. `}
-        {song.score.meter.num}/{song.score.meter.den}, {Math.round(song.score.tempoBpm)} beats a
-        minute
+        {song.score.meter.num}/{song.score.meter.den},{' '}
+        {speedPhrase(song.score.tempoBpm, tempoOf(song.score))}
         {song.score.tempoGiven ? '' : ' (no tempo was written, so this is a default)'}.
       </p>
       {song.terms && <Terms terms={song.terms} />}
@@ -407,7 +408,7 @@ export function SongScreen(props: { songId: string }) {
         )}
         <p class="small muted">
           A number beside a timed part is the fastest tempo you have played it through at, in beats
-          a minute. This song is marked at {Math.round(song.score.tempoBpm)}.
+          a minute. This song is marked at {speedPhrase(song.score.tempoBpm, tempoOf(song.score))}.
         </p>
         {song.score.voices.length > 1 && (
           <p class="small muted">

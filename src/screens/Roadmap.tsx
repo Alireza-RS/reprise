@@ -27,7 +27,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'instruments',
         title: 'Instruments',
-        text: 'A violin, a saxophone, a choir and twenty-two more, recorded note by note, under your own keys.',
+        text: 'A violin, a guitar, a choir and twenty-two more, recorded note by note, under your own keys.',
       },
       {
         path: 'freestyle',

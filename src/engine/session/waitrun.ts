@@ -33,13 +33,16 @@ const CHORD_WINDOW_MS = 50;
 
 export class WaitRun {
   readonly targets: number[];
+  /** The little notes before each of them, which may be played or left out. */
+  private readonly little: (readonly number[] | undefined)[];
   index = 0;
   readonly wrong: WrongPress[] = [];
   private pending: { got: number; t: number } | null = null;
   private lastRightAt = -Infinity;
 
-  constructor(notes: readonly Pick<ScoreNote, 'midi'>[]) {
+  constructor(notes: readonly Pick<ScoreNote, 'midi' | 'little'>[]) {
     this.targets = notes.map((n) => Math.round(n.midi));
+    this.little = notes.map((n) => n.little);
   }
 
   get done(): boolean {
@@ -69,6 +72,7 @@ export class WaitRun {
     if (this.done) return { kind: 'ignored' };
     const expected = this.targets[this.index]!;
     const midi = Math.round(press.midi);
+    if (midi !== expected && this.little[this.index]?.includes(midi)) return { kind: 'ignored' };
 
     if (press.source === 'mic') {
       // The start of a note is enough to accept a right one. A wrong one

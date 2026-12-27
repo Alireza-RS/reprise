@@ -16,9 +16,12 @@ const fileOf = (name: string) => readFileSync(`borrowed/${folderOf(name)}/${name
 const listIn = (folder: string) =>
   JSON.parse(readFileSync(`borrowed/${folder}/notes.json`, 'utf8')) as Record<
     string,
-    { seconds: number }
+    { seconds: number; short?: unknown }
   >;
 const LIST = { ...listIn('instruments'), ...listIn('choir') };
+/** Whether a sound of so many samples is an instrument's file. (An orchestra's are unpacked at 32,000 a second, the others at 48,000.) */
+const isFileOf = (name: string, samples: number) =>
+  Math.abs(samples / (LIST[name]!.short ? 32000 : 48000) - LIST[name]!.seconds) < 0.5;
 /** Where the app's code is kept: at the state the plugin was built from, or at the newest. */
 const KEPT_AT =
   /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([0-9a-f]{40}|main)\/borrowed\/(instruments\/flute|choir\/choir)\.mp3$/;
@@ -71,8 +74,7 @@ test('a piece for a flute and a singer fetches the recordings of the flute and t
         async () => {
           const { strokes } = await sounded(page);
           for (const name of ['flute', 'choir'])
-            if (strokes.some((one) => Math.abs(one.samples / 48000 - LIST[name]!.seconds) < 0.5))
-              heard.add(name);
+            if (strokes.some((one) => isFileOf(name, one.samples))) heard.add(name);
           return [...heard].sort();
         },
         { timeout: 15_000 },

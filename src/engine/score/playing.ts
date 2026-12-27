@@ -22,6 +22,8 @@ export interface Key {
   as?: Instrument;
   /** How loud the page wants it, in decibels above or below an ordinary stroke, from its beginning to its end. */
   loud?: readonly Level[];
+  /** One of the little notes before a big one. */
+  isLittle?: boolean;
 }
 
 /** How a note that is held grows and fades: so many seconds after its beginning it is so many times as loud as there. */
@@ -40,6 +42,8 @@ const TOUCH: Readonly<Record<Part, number>> = {
   low: 0.21,
   chord: 0.12,
 };
+/** A little note is struck so many times as hard as the one behind it. */
+const LITTLE = 0.75;
 /** No hand is a machine: a stroke comes this much too early or too late, in seconds, and is so much louder or softer. */
 const UNEVEN = { by: 0.006, loud: 0.07 } as const;
 /** A tune is louder by this share for each key that it lies above its middle, and softer below. */
@@ -170,7 +174,8 @@ function swellOf(
 export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }: Way): Struck[] {
   const last = keys.reduce((most, { at }) => Math.max(most, at), 0);
   const paced = pacing(keys, slowsOver);
-  const changes = hasPedal ? pedalChanges(keys.filter(({ as }) => !as)) : [];
+  // (The foot takes no notice of little notes, and does not hold them either.)
+  const changes = hasPedal ? pedalChanges(keys.filter(({ as, isLittle }) => !as && !isLittle)) : [];
   const tune = keys.filter(({ part }) => part === 'tune' || part === 'alone');
   const middle = tune.reduce((sum, { midi }) => sum + midi, 0) / Math.max(1, tune.length);
   const together = new Map<number, number>();
@@ -193,7 +198,7 @@ export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }
     const { at, dur, midi, part } = key;
     const change = nextChange(at);
     const lifted =
-      !hasPedal || key.as
+      !hasPedal || key.as || key.isLittle
         ? 0
         : change === undefined
           ? Math.max(last, at) + LAST_RING
@@ -213,6 +218,7 @@ export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }
       dur: lasts,
       gain:
         TOUCH[part] *
+        (key.isLittle ? LITTLE : 1) *
         (part === 'alone' ? 1 : crowd) *
         (1 + rise) *
         (1 + UNEVEN.loud * either()) *

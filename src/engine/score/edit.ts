@@ -263,12 +263,16 @@ export function takeOutBar(sheet: Sheet, at: Place): Edited {
   }
   const bars = sheet.bars.filter((_, i) => i !== at.bar);
   const next = bars[at.bar];
+  const isPaced = !!gone.paces?.length;
   if (next)
     bars[at.bar] = {
       ...next,
       ...(gone.key && !next.key ? { key: gone.key } : {}),
       ...(gone.meter && !next.meter ? { meter: gone.meter } : {}),
       ...(gone.clefs && !next.clefs ? { clefs: gone.clefs } : {}),
+      ...(isPaced && !next.paces?.some(({ at }) => at <= HAIR)
+        ? { paces: [{ at: 0, times: gone.paces!.at(-1)!.times }, ...(next.paces ?? [])] }
+        : {}),
     };
   let less: Sheet = { ...sheet, bars };
   const bar = Math.max(0, at.bar - 1);
@@ -562,6 +566,34 @@ function piecesOf(event: SheetEvent, from: number, ticks: number, meter: Meter):
 }
 
 /**
+ * What is heard of some bars and not printed, their drums and where they go
+ * faster or slower, when the bar lines are set anew: one entry for each of
+ * them. Both lists of places are counted in ticks from the same beginning.
+ */
+function unprintedIn(
+  bars: readonly SheetBar[],
+  starts: readonly number[],
+  lines: readonly number[],
+): Pick<SheetBar, 'drums' | 'paces'>[] {
+  const inTime = <T extends { at: number }>(of: (bar: SheetBar) => readonly T[] | undefined) => {
+    const all = bars.flatMap((bar, b) =>
+      (of(bar) ?? []).flatMap((one) =>
+        one.at < barLength(bar) ? [{ ...one, at: one.at + starts[b]! }] : [],
+      ),
+    );
+    return (from: number, to: number) =>
+      all.filter(({ at }) => at >= from && at < to).map((one) => ({ ...one, at: one.at - from }));
+  };
+  const drumsIn = inTime((bar) => bar.drums);
+  const pacesIn = inTime((bar) => bar.paces);
+  return lines.map((from, i) => {
+    const to = lines[i + 1] ?? Infinity;
+    const [drums, paces] = [drumsIn(from, to), pacesIn(from, to)];
+    return { ...(drums.length > 0 ? { drums } : {}), ...(paces.length > 0 ? { paces } : {}) };
+  });
+}
+
+/**
  * Puts a bar line behind the event where the pen stands. At the end of the
  * last bar this begins a new one, which is how the short bar at the beginning
  * of a tune is closed.
@@ -577,11 +609,13 @@ export function putBarLine(sheet: Sheet, at: Place): Edited {
   }
   const { meter } = inForce(sheet)[at.bar]!;
   const parts = bar.voices.map((voice) => cutVoice(voice, time, meter));
-  const { closes, double, ...opening } = bar;
-  const first: SheetBar = { ...opening, voices: parts.map(([a]) => a) };
+  const { closes, double, drums: _drums, paces: _paces, ...opening } = bar;
+  const [before, behind] = unprintedIn([bar], [0], [0, time]);
+  const first: SheetBar = { ...opening, voices: parts.map(([a]) => a), ...before };
   const second: SheetBar = {
     id: freshId(sheet),
     voices: parts.map(([, b]) => b),
+    ...behind,
     ...(closes ? { closes } : {}),
     ...(double ? { double } : {}),
   };
@@ -617,6 +651,7 @@ export function takeBarLine(sheet: Sheet, index: number): Sheet | null {
         ...after,
       ];
     }),
+    ...unprintedIn([bar, next], [0, length], [0])[0],
     ...(next.closes ? { closes: true } : {}),
     ...(next.double ? { double: true } : {}),
   };
@@ -697,9 +732,11 @@ export function barsAnew(sheet: Sheet, pickup: number): Sheet {
     return [...bars, rest];
   });
   const id = freshId(sheet);
+  const unprinted = unprintedIn(sheet.bars, starts, lines);
   const bars: SheetBar[] = lines.map((_, b) => ({
     id: id + b,
     voices: cut.map((voice) => voice[b]!),
+    ...unprinted[b],
   }));
   const nearest = (at: number, list: readonly number[]) =>
     list.reduce((best, x, i) => (Math.abs(x - at) < Math.abs(list[best]! - at) ? i : best), 0);

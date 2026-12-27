@@ -1,15 +1,24 @@
 # The instruments beside the piano
 
-Each `<name>.mp3` here is one instrument: about every third key of it, one
-after the other in one file, from recordings of real instruments that their
-makers gave away without any condition. `notes.json` says of each note where
-in its file it begins, how long it is and how high it was measured to be, for
-`src/audio/instruments.ts` to play every key exactly in tune by running the
-nearest note a little faster or slower.
+Each `<name>.mp3` here is one instrument: about every third key of it, and of
+the guitar every key, one after the other in one file, from recordings of real
+instruments that their makers gave away without any condition. `notes.json`
+says of each note where in its file it begins, how long it is, how high it was
+measured to be and how loud the whole file is, for `src/audio/instruments.ts`
+to play every key exactly in tune by running the nearest note a little faster
+or slower.
+
+`violins`, `viola` and `cello` are groups that play together, in two channels.
+`violin` is one violin by itself, in one channel like everybody else.
+`<name>-soft.mp3` and `<name>-loud.mp3` hold the same instrument played softly
+or hard.
 
 A bowed or blown note can be held longer than its recording. Such a note has
 a stretch that runs round for as long as the key stays down (`turn` in the
 list: where the stretch begins and ends, counted from the note's beginning).
+Behind that stretch stands the end that the note had in the room, for the
+players of an orchestra. They have short strokes too (`short`): each key that
+was recorded twice, so that no two notes in a row are the same recording.
 
 Every file begins with one sample that stands alone, a fiftieth of a second
 in. Decoders put a moment of silence before everything, and not all of them

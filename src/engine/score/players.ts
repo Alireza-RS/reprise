@@ -8,6 +8,7 @@
 /** The instruments of which the app has recordings (see borrowed/instruments), and the choir (borrowed/choir). */
 export const INSTRUMENTS = [
   'violin',
+  'violins',
   'viola',
   'cello',
   'bass',
@@ -19,7 +20,6 @@ export const INSTRUMENTS = [
   'horn',
   'trombone',
   'tuba',
-  'saxophone',
   'recorder',
   'organ',
   'guitar',
@@ -35,9 +35,15 @@ export const INSTRUMENTS = [
 ] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 
+/** Some have a second file, in which they play softly or hard. It goes by their name and one of these words. */
+export const isManner = (file: string): boolean => /-(soft|loud)$/.test(file);
+
 /** As they are said in a sentence: "the recordings of the double bass". */
 export const CALLED: Record<Instrument, string> = {
   violin: 'violin',
+  // The group of them in an orchestra. (There is no single viola or cello among the recordings:
+  // those are groups under the name of one.)
+  violins: 'violins',
   viola: 'viola',
   cello: 'cello',
   bass: 'double bass',
@@ -49,7 +55,6 @@ export const CALLED: Record<Instrument, string> = {
   horn: 'horn',
   trombone: 'trombone',
   tuba: 'tuba',
-  saxophone: 'saxophone',
   recorder: 'recorder',
   organ: 'organ',
   guitar: 'guitar',
@@ -69,16 +74,20 @@ export interface PartSays {
   name?: string;
   /** In General MIDI's list, counted from 0. */
   program?: number;
+  /** On which staff it stands, where two voices may share one. Otherwise each has its own. */
+  staff?: number;
 }
 
 /**
  * A kind of player of which there are several sizes: which one it is shows in
  * how high the part lies. `deep` is a part that is only called "bass", which a
- * singer may be, or the largest of the strings.
+ * singer may be, or the largest of the strings. A saxophone is none of the
+ * recordings: no free one was good enough. The clarinet comes nearest, with one
+ * reed like it, and for the low ones the bassoon.
  */
-type Group = 'strings' | 'brass' | 'voice' | 'plucked' | 'deep';
+type Group = 'strings' | 'brass' | 'voice' | 'plucked' | 'deep' | 'saxophone';
 export type Plays = Instrument | Group | null;
-const GROUPS: readonly string[] = ['strings', 'brass', 'voice', 'plucked', 'deep'];
+const GROUPS: readonly string[] = ['strings', 'brass', 'voice', 'plucked', 'deep', 'saxophone'];
 
 /**
  * Which size of a group plays a part whose middle note is this key (60 is
@@ -86,6 +95,7 @@ const GROUPS: readonly string[] = ['strings', 'brass', 'voice', 'plucked', 'deep
  */
 function sized(group: Group, middle: number): Instrument {
   if (group === 'voice') return 'choir';
+  if (group === 'saxophone') return 'clarinet';
   if (group === 'brass')
     return middle >= 62 ? 'trumpet' : middle >= 53 ? 'horn' : middle >= 43 ? 'trombone' : 'tuba';
   if (group === 'plucked') return middle >= 50 ? 'harp' : 'pluckedbass';
@@ -240,7 +250,7 @@ const NAMED: readonly (readonly [RegExp, Plays])[] = [
   [/harpsi|cembal|clavecin|spinet|virginal/, 'harpsichord'],
   [/piano|klavier|clavier|\bpno\b|\bpf\b|keyboard|flugel\b/, null],
   [/recorder|blockfl|flauto dolce|flute a bec|flauta dulce|flute douce/, 'recorder'],
-  [/flute|flote|floete|flaut|\bfl\b|piccol|ottavin|travers|fife|whistle/, 'flute'],
+  [/flute|flote|floete|flaut|\bfl\b|(?<!violino? )piccol|ottavin|travers|fife|whistle/, 'flute'],
   [/obo[ei]|hautbo|hoboe|\bob\b|english horn|englisch ?horn|cor anglais|corno ingles/, 'oboe'],
   [/clarinet|klarinett|\bcl\b|\bklar\b|basset|chalumeau/, 'clarinet'],
   [/bassoon|fagot|basson|\bfg\b|\bbsn\b|\bfag\b|dulcian/, 'bassoon'],
@@ -280,7 +290,7 @@ const NAMED: readonly (readonly [RegExp, Plays])[] = [
   [/brass|\bblech|cuivres|ottoni/, 'brass'],
   [/\bbass(o|us|e|i|es)?\b|\bb\b/, 'deep'],
   [
-    /voice|vocal|voix|stimme|gesang|\bcant[ou]s?\b|\bvoces?\b|\bvoz\b|chant|sopran|mezzo|\balt[ou]?s?\b|contralt|tenor|bariton|baryton|discant|superius|quintus|choir|chorus|\bchor\b|\bcoro\b|ch[oe]ur|singer|\bsolo\b|melod|\b[sat]\b/,
+    /voice|vocal|voix|stimme|gesang|\bcant[ou]s?\b|\bvoces?\b|\bvoz\b|chant|sopran|mezzo|\balt[ou]?s?\b|contralt|tenor|bariton|baryton|discant|superius|quintus|\bsop\b|\bten\b|choir|chorus|\bchor\b|\bcoro\b|ch[oe]ur|singer|\bsolo\b|melod|\b[sat]\b/,
     'voice',
   ],
 ];
@@ -410,18 +420,50 @@ export function sungAmong(parts: readonly PartSays[], lie: readonly (Span | numb
   );
 }
 
+/** Pieces in which each plays alone, though there may be two violins, a double bass and horns among them. */
+const FEW =
+  /quartet|quatuor|quintet|sextet|sextuor|septet|septuor|o[ck]tet|octuor|nonet|\bduet|\bduo\b|trio ?sonat/i;
+const MANY = /concert|symphon|sinfon|orchest/i;
+/** Whoever stands in front of an orchestra. */
+const ALONE = /\bsol[oi]|princip|concertino/;
+
 /**
  * Who plays each part of a piece. A piece that is one sung line and nothing
  * else is a tune to learn, and stays with the piano: there is nothing beside
- * it from which it would have to stand out.
+ * it from which it would have to stand out. In an orchestra a part for violins
+ * is played by a group of them. Where it has more than two, the ones above the
+ * last two are for somebody who stands in front.
  */
 export function playersOf(
   parts: readonly PartSays[],
   lie: readonly (Span | number)[],
+  title = '',
 ): (Instrument | null)[] {
   const sung = sungAmong(parts, lie);
   if (parts.length === 1 && sung[0]) return [null];
-  return parts.map((part, p) => (sung[p] ? 'choir' : playerOf(part, lie[p])));
+  const staves = parts.map(({ staff }, p) => staff ?? p);
+  // Two voices on one staff are one player's, and who that is, is seen by the upper one: a violin
+  // stays a violin where it plays two notes at once. (The sound of all brass may be a horn's above
+  // and a trombone's below.)
+  const upper = parts.map((lower, p) => {
+    if (GROUPS.includes(kindOf(lower)!)) return p;
+    return parts.findIndex(
+      ({ name, program }, q) =>
+        staves[q] === staves[p] && name === lower.name && program === lower.program,
+    );
+  });
+  const who = parts.map((_, p) => {
+    const first = upper[p]!;
+    return sung[p] ? ('choir' as const) : playerOf(parts[first]!, lie[first]);
+  });
+  if ((FEW.test(title) && !MANY.test(title)) || !isOrchestra(who, staves)) return who;
+  const violins = [...new Set(staves.filter((_, p) => who[p] === 'violin'))];
+  const above = violins.slice(0, Math.max(0, violins.length - 2));
+  return who.map((one, p) =>
+    one === 'violin' && !above.includes(staves[p]!) && !ALONE.test(plain(parts[p]!.name ?? ''))
+      ? 'violins'
+      : one,
+  );
 }
 
 const WINDS: readonly (Instrument | null)[] = [
@@ -442,8 +484,12 @@ const WINDS: readonly (Instrument | null)[] = [
  * violins and winds of two kinds, or two parts for violins and a double bass. (Where all violins stand
  * on one line it takes more winds to tell. A quartet has two violins too, but no bass and no winds.)
  */
-export function isOrchestra(who: readonly (Instrument | null)[]): boolean {
-  const violins = who.filter((one) => one === 'violin').length;
+export function isOrchestra(
+  who: readonly (Instrument | null)[],
+  staves: readonly number[] = who.map((_, p) => p),
+): boolean {
+  const violins = new Set(staves.filter((_, p) => who[p] === 'violin' || who[p] === 'violins'))
+    .size;
   const winds = new Set(who.filter((one) => WINDS.includes(one))).size;
   if (violins >= 2) return winds >= 2 || who.includes('bass') || who.includes('pluckedbass');
   return violins === 1 && who.includes('viola') && winds >= 3;

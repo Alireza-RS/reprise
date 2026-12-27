@@ -25,6 +25,7 @@ import {
 import { type Key, type Mode } from '../music/scales';
 import { parseChord, type Chord } from '../music/chords';
 import { isLoudSign, type LoudSign } from './loudness';
+import { mainPace, pacesHeld, pacesIn, type Paces, type Timed } from './pace';
 import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE } from './ticks';
 
 export { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE };
@@ -60,6 +61,8 @@ export interface ScoreNote {
   lyric?: string;
   /** True when the syllable continues into the next note (a hyphen in print). */
   lyricContinues?: boolean;
+  /** The little notes that are printed before it, or before its chord, as MIDI numbers. */
+  little?: number[];
 }
 
 export interface ScoreRest {
@@ -130,7 +133,7 @@ export interface Score {
   barTicks: number;
   /** Length of the pickup bar in ticks, 0 when the tune starts on a full bar. */
   pickupTicks: number;
-  /** Beats per minute as marked, or a default when the tune gives none. */
+  /** Beats a minute with which it begins, or a default where the tune gives none. */
   tempoBpm: number;
   tempoGiven: boolean;
   key: Key;
@@ -153,6 +156,8 @@ export interface Score {
   warnings: string[];
   /** What the drums do in each of `bars`, where the song has drums: heard, and not printed. */
   drums?: (readonly DrumHit[] | undefined)[];
+  /** Where in each of `bars` it goes on faster or slower. */
+  paces?: Paces;
 }
 
 export class ScoreError extends Error {}
@@ -354,6 +359,26 @@ export function beatTicksFor(meter: { num: number; den: number }): number {
   return Math.round((multiplier / meter.den) * TICKS_PER_WHOLE);
 }
 
+/** What a tune's text says of its speed: so many of this length of note in a minute, in parts of a whole note. */
+export interface SaidTempo {
+  bpm?: number;
+  duration?: readonly number[];
+}
+
+/**
+ * How many beats a minute a tune asks for, or nothing where it does not say. (abcjs has an answer of
+ * its own. It takes three quarters for one beat in 6/4, as in 6/8, and here such a bar has six.)
+ */
+export function tempoIn(
+  said: SaidTempo | undefined,
+  meter: { num: number; den: number },
+): number | null {
+  if (typeof said?.bpm !== 'number' || !(said.bpm > 0)) return null;
+  const beat = beatTicksFor(meter) / TICKS_PER_WHOLE;
+  const length = said.duration?.reduce((sum, one) => sum + one, 0) || beat;
+  return (said.bpm * length) / beat;
+}
+
 /**
  * Parses ABC text into a Score. Only the first tune in the text is read.
  * Throws ScoreError when the text holds no playable notes.
@@ -361,9 +386,8 @@ export function beatTicksFor(meter: { num: number; den: number }): number {
 export function parseScore(abc: string): Score {
   const tunes = abcjs.parseOnly(abc) as unknown as {
     lines: AbcLine[];
-    metaText?: { title?: string; composer?: string; tempo?: { bpm?: number } };
+    metaText?: { title?: string; composer?: string; tempo?: SaidTempo };
     getMeterFraction(): { num: number; den: number };
-    getBpm(): number;
   }[];
   const tune = tunes[0];
   if (!tune) throw new ScoreError('No tune found in the text.');
@@ -553,10 +577,14 @@ export function parseScore(abc: string): Score {
               }
 
               // A sign before a small note holds for the rest of the bar like any other.
-              for (const small of el.gracenotes ?? []) {
+              const little = (el.gracenotes ?? []).map((small) => {
                 const sign = small.accidental && ACCIDENTAL_ALTER[small.accidental];
                 if (typeof sign === 'number') state.barAlter.set(small.pitch, sign);
-              }
+                const letter = LETTERS[((small.pitch % 7) + 7) % 7]!;
+                const alter = state.barAlter.get(small.pitch) ?? state.keyAlter.get(letter) ?? 0;
+                const octave = 4 + Math.floor(small.pitch / 7);
+                return spelledToMidi({ letter, alter, octave }) + state.octaveShift;
+              });
 
               const sounding: ScoreNote[] = [];
               const nextTies = new Map<number, ScoreNote>();
@@ -612,6 +640,7 @@ export function parseScore(abc: string): Score {
                 const syllable = el.lyric?.[0];
                 for (const note of sounding) {
                   note.chordSize = sounding.length;
+                  if (little.length > 0) note.little = little;
                   if (syllable && syllable.syllable.trim() !== '') {
                     note.lyric = syllable.syllable.trim();
                     note.lyricContinues = syllable.divider === '-';
@@ -646,6 +675,7 @@ export function parseScore(abc: string): Score {
   const bars: ScoreBar[] = rawBars.map((b, i) => ({ number: numberOf(i), ...b }));
   // The drums stand in a line of their own that the notation does not read: bar by bar, as written.
   const drums = drumsIn(abc).slice(0, bars.length);
+  const paces = pacesIn(abc).slice(0, bars.length);
 
   const voices: ScoreVoice[] = voiceStates.map((state) => {
     for (const note of state.notes) note.bar = numberOf(state.barOrdinals.get(note) ?? 0);
@@ -685,8 +715,7 @@ export function parseScore(abc: string): Score {
 
   const totalTicks = Math.max(...voiceStates.map((s) => s.tick));
   const key = openingKey ?? { tonic: { letter: 'C' as Letter, alter: 0 }, mode: 'major' as Mode };
-  const tempoGiven = typeof tune.metaText?.tempo?.bpm === 'number';
-  const tempoBpm = tempoGiven ? tune.getBpm() : DEFAULT_TEMPO;
+  const tempo = tempoIn(tune.metaText?.tempo, meter);
 
   return {
     title: tune.metaText?.title?.trim() ?? '',
@@ -696,8 +725,8 @@ export function parseScore(abc: string): Score {
     beatTicks: beatTicksFor(meter),
     barTicks,
     pickupTicks: hasPickup ? first!.lengthTicks : 0,
-    tempoBpm,
-    tempoGiven,
+    tempoBpm: tempo ?? DEFAULT_TEMPO,
+    tempoGiven: tempo !== null,
     key,
     signature,
     voices,
@@ -711,6 +740,7 @@ export function parseScore(abc: string): Score {
     hasLyrics: notes.some((n) => n.lyric !== undefined),
     warnings,
     ...(drums.some((bar) => bar?.length) ? { drums } : {}),
+    ...(paces.some(Boolean) ? { paces } : {}),
   };
 }
 
@@ -843,6 +873,28 @@ export function barIndexAt(score: Score, tick: number): number {
 
 export function ticksToSeconds(score: Score, ticks: number, bpm = score.tempoBpm): number {
   return (ticks / score.beatTicks) * (60 / bpm);
+}
+
+/** The bars of a score as far as time goes. */
+export const barsInTime = ({ bars, paces }: Score): Timed[] =>
+  bars.map(({ lengthTicks }, b) => ({ length: lengthTicks, paces: paces?.[b] }));
+
+/**
+ * How fast a passage is to be played, in beats a minute: of the speeds between two bars, which are
+ * told by their numbers, the one that holds for the longest time.
+ */
+export function tempoOf(score: Score, fromBar = -Infinity, toBar = Infinity): number {
+  const { bars, paces, tempoBpm } = score;
+  if (!paces) return tempoBpm;
+  const from = Math.max(
+    0,
+    bars.findIndex(({ number }) => number >= fromBar),
+  );
+  const its = barsInTime(score).slice(
+    from,
+    1 + bars.findLastIndex(({ number }) => number <= toBar),
+  );
+  return tempoBpm * mainPace(its, pacesHeld(paces, from + 1)[from]);
 }
 
 /** The chord symbol in force at a written tick, if any. */

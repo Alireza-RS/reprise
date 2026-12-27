@@ -125,8 +125,14 @@ export function midiOf(sheet: Sheet, take: Take = {}): Uint8Array {
   };
 
   const head: Happening[] = [{ at: 0, bytes: named(sheet.title) }];
-  const micros = Math.round(60e6 / (((sheet.tempo ?? 90) * beat) / TICKS_PER_QUARTER));
-  head.push({ at: 0, bytes: meta(0x51, [micros >> 16, (micros >> 8) & 255, micros & 255]) });
+  const speed = (at: number, times: number) => {
+    const micros = Math.round(60e6 / (((sheet.tempo ?? 90) * times * beat) / TICKS_PER_QUARTER));
+    head.push({ at, bytes: meta(0x51, [micros >> 16, (micros >> 8) & 255, micros & 255]) });
+  };
+  speed(0, 1);
+  sheet.bars.forEach((bar, b) =>
+    bar.paces?.forEach(({ at, times }) => speed(ticks(starts[b]! + at), times)),
+  );
   const signature = (at: number, num: number, den: number) =>
     head.push({ at, bytes: meta(0x58, [num, Math.log2(den), 24, 8]) });
   if (short && pickup === 'signature') {

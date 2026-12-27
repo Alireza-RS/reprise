@@ -17,7 +17,7 @@ import { Outcome } from '../../drills/common';
 import type { DrillProps, DrillResult } from '../../drills/types';
 import { readAbc, writeSheet } from '../../engine/score/abc';
 import { excerpt } from '../../engine/score/excerpt';
-import { parseScore } from '../../engine/score/score';
+import { parseScore, tempoOf } from '../../engine/score/score';
 import { transposed } from '../../engine/score/transpose';
 import type { Song } from '../../engine/songs/library';
 import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
@@ -101,7 +101,7 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
   const fromBar = def.params.fromBar as number;
   const toBar = def.params.toBar as number;
   const { score } = song;
-  const target = clampTempo(score.tempoBpm);
+  const target = clampTempo(tempoOf(score, fromBar, toBar));
   const ladder = useMemo(() => tempoLadder(target), [target]);
   const state = learner().get(def.id);
   const best = state?.level ?? 0;

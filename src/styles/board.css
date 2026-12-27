@@ -598,13 +598,18 @@
 }
 .sheet > header {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
+  /* Where a long word leaves no room beside it, the button stands above the name. */
+  flex-wrap: wrap-reverse;
+  align-items: start;
+  gap: 0.6rem 1rem;
   margin-bottom: 1.1rem;
+}
+.sheet > header > .page-name {
+  flex: 1 1 10em;
 }
 .sheet-close {
   flex: none;
+  margin-left: auto;
 }
 .sheet .row > span {
   flex: 1 1 14rem;

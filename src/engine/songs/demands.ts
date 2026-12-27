@@ -3,8 +3,17 @@
 // is hard about it, and whether it is better kept as a goal for later.
 
 import { spelledToMidi } from '../music/notes';
+import { clockOf } from '../score/pace';
 import { beatTicksFor } from '../score/score';
-import { hasPickup, inForce, octaveOf, signatureOf, sounding, type Sheet } from '../score/sheet';
+import {
+  hasPickup,
+  inForce,
+  inTime,
+  octaveOf,
+  signatureOf,
+  sounding,
+  type Sheet,
+} from '../score/sheet';
 
 export interface Demands {
   /** What is hard about it, each as the rest of a sentence that begins with "it": "has five sharps". */
@@ -32,7 +41,11 @@ function lowTenth(values: readonly number[]): number {
 /** What the first voice of a sheet, its tune, asks for. */
 export function demandsOf(sheet: Sheet): Demands {
   const tune = sounding(sheet).filter((note) => note.voice === 0);
-  const seconds = 60 / (sheet.tempo ?? USUAL_TEMPO) / beatTicksFor(sheet.meter);
+  const clock = clockOf(
+    inTime(sheet),
+    [...sheet.bars.keys()],
+    60 / (sheet.tempo ?? USUAL_TEMPO) / beatTicksFor(sheet.meter),
+  );
   // One place in time after the other: of keys struck together the highest is the tune.
   const at = new Map<number, number[]>();
   for (const { start, midi } of tune) at.set(start, [...(at.get(start) ?? []), midi]);
@@ -40,7 +53,7 @@ export function demandsOf(sheet: Sheet): Demands {
   const top = places.map(([, midis]) => Math.max(...midis));
   const [low, high] = [Math.min(...tune.map((n) => n.midi)), Math.max(...tune.map((n) => n.midi))];
 
-  const gaps = places.slice(1).map(([start], i) => (start - places[i]![0]) * seconds);
+  const gaps = places.slice(1).map(([start], i) => clock(start) - clock(places[i]![0]));
   const leaps = top.slice(1).filter((midi, i) => Math.abs(midi - top[i]!) > 9).length;
   const chords = places.filter(([, midis]) => midis.length > 1).length;
   const signature = signatureOf(sheet.key);

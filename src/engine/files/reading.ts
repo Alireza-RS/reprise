@@ -4,7 +4,8 @@
 
 import { keptDrums, type DrumHit } from '../drums/kit';
 import { spelledToMidi, type SpelledNote } from '../music/notes';
-import { HAIR } from '../score/score';
+import { speedsOf, type SaidSpeed } from '../score/pace';
+import { beatTicksFor, HAIR, TICKS_PER_QUARTER } from '../score/score';
 import {
   eventTicks,
   keyWith,
@@ -118,13 +119,20 @@ export interface Frame {
   lengths: number[];
   key?: SheetKey;
   meter?: Meter;
-  tempo?: number;
+  /** All that is said of how fast it goes, in the order in which it is read. */
+  speeds: SaidSpeed[];
   marks: Mark[];
   /** A sign sends the player back to an earlier place. */
   jumps: boolean;
 }
 
-export const newFrame = (): Frame => ({ bars: [], lengths: [], marks: [], jumps: false });
+export const newFrame = (): Frame => ({
+  bars: [],
+  lengths: [],
+  speeds: [],
+  marks: [],
+  jumps: false,
+});
 
 export const barAt = (frame: Frame, b: number) => (frame.bars[b] ??= { id: b });
 
@@ -360,6 +368,10 @@ export function putTogether(
     staves += Math.max(1, ...own.map((v) => v.staff));
   }
 
+  // (Every part of a file may say the same of it again.)
+  const said = [...frame.speeds].sort((x, y) => x.bar - y.bar || x.at - y.at);
+  const { quarters, paces } = speedsOf(said, frame.bars.length);
+  const meter = frame.meter ?? { num: 4, den: 4 };
   const odd = new Set<number>();
   const bars = frame.bars.map((bar, b): SheetBar => {
     // Printed music has a double line where the key changes. The line after the last bar is the end.
@@ -380,6 +392,7 @@ export function putTogether(
       }),
       ...(changed.some(Boolean) ? { clefs: changed } : {}),
       ...(drums.bars[b] ? { drums: drums.bars[b] } : {}),
+      ...(paces[b] ? { paces: paces[b] } : {}),
     };
   });
   if (odd.size)
@@ -390,9 +403,9 @@ export function putTogether(
   const { sheet, kept } = dropSilent({
     title: titleOf(names.title),
     composer: titleOf(names.composer),
-    meter: frame.meter ?? { num: 4, den: 4 },
+    meter,
     key: frame.key ?? keyWith(0, 'major'),
-    ...(frame.tempo ? { tempo: frame.tempo } : {}),
+    ...(quarters ? { tempo: (quarters * TICKS_PER_QUARTER) / beatTicksFor(meter) } : {}),
     voices,
     bars,
   });

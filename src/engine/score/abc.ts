@@ -9,7 +9,16 @@ import abcjs from 'abcjs';
 import { drumsIn, drumsLine } from '../drums/kit';
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import type { Place } from './edit';
-import { beatTicksFor, bracesOf, HAIR, ScoreError, TICKS_PER_WHOLE } from './score';
+import { pacesIn, pacesLine } from './pace';
+import {
+  beatTicksFor,
+  bracesOf,
+  HAIR,
+  type SaidTempo,
+  ScoreError,
+  tempoIn,
+  TICKS_PER_WHOLE,
+} from './score';
 import {
   barLength,
   eventTicks,
@@ -32,7 +41,7 @@ import {
   type SheetVoice,
   type Tuplet,
 } from './sheet';
-import { shapesFor } from './spell';
+import { countedFrom, isPickup, shapesFor } from './spell';
 
 const ACCIDENTAL: Readonly<Record<string, string>> = {
   '0': '=',
@@ -325,7 +334,10 @@ function header(sheet: Sheet, isBare: boolean): string {
     ...(isBare ? [] : partsLine(sheet.voices)),
     ...(isBare
       ? []
-      : [drumsLine(sheet.bars.map(({ drums }) => drums))].filter((line) => line !== null)),
+      : [
+          drumsLine(sheet.bars.map(({ drums }) => drums)),
+          pacesLine(sheet.bars.map(({ paces }) => paces)),
+        ].filter((line) => line !== null)),
     `M:${sheet.meter.num}/${sheet.meter.den}`,
     'L:1/8',
     ...(sheet.tempo ? [`Q:${beats}/${den}=${Math.round(sheet.tempo)}`] : []),
@@ -394,13 +406,29 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
   const moves = sheet.voices.map((_, v) => sheet.bars.some((bar) => bar.clefs?.[v]));
   let text = header(sheet, options.bare ?? false);
 
+  /** From where the beats of each bar are counted: only one that is not full may begin elsewhere. */
+  const lengths = sheet.bars.map(barLength);
+  const begins = sheet.bars.map(({ voices }, b) => {
+    const { meter } = holds[b]!;
+    if (Math.abs(lengths[b]! - meterTicks(meter)) <= HAIR) return 0;
+    const starts = voices.flatMap((events) => {
+      let at = 0;
+      return events.flatMap((event) => {
+        const start = at;
+        at += eventTicks(event);
+        return isRest(event) ? [] : [start];
+      });
+    });
+    const isEarly = isPickup(lengths[b]!, meter, lengths[b - 1]);
+    return countedFrom(lengths[b]!, meter, isEarly, starts);
+  });
+
   /** One voice of one bar. */
   const writeBar = (b: number, v: number) => {
     const bar = sheet.bars[b]!;
     const events = filled(bar, v, many);
     const beat = beatTicksFor(holds[b]!.meter);
-    // A pickup is counted from its end, where the first full bar begins.
-    let position = b === 0 ? Math.max(0, meterTicks(holds[b]!.meter) - barLength(bar)) : 0;
+    let position = begins[b]!;
     let left = 0;
     places[v]![b] = events.map((event, e) => {
       if (event.tuplet && (event.opens || left <= 0)) {
@@ -625,9 +653,8 @@ interface AbcTune {
   /** What the library could not read. */
   warnings?: string[];
   lines?: { staff?: AbcStaff[] }[];
-  metaText?: { title?: string; composer?: string; tempo?: { bpm?: number } };
+  metaText?: { title?: string; composer?: string; tempo?: SaidTempo };
   getMeterFraction?(): { num: number; den: number };
-  getBpm(): number;
 }
 
 const ALTER: Readonly<Record<string, number>> = {
@@ -838,6 +865,7 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
   // What a tune opens with is said once, at its head, and not again as a change in the first bar.
   const { key: firstKey = lead.key, meter: firstMeter = meter } = lead.bars[0] ?? NO_BAR;
   const drums = drumsIn(abc);
+  const paces = pacesIn(abc);
   const bars: SheetBar[] = Array.from({ length: count }, (_, b) => {
     const {
       events: _events,
@@ -856,15 +884,16 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
       ...(b > 0 && beat ? { meter: beat } : {}),
       ...(clefs.some(Boolean) ? { clefs } : {}),
       ...(drums[b]?.length ? { drums: drums[b] } : {}),
+      ...(paces[b] ? { paces: paces[b] } : {}),
     };
   });
-  const tempo = typeof tune.metaText?.tempo?.bpm === 'number' ? tune.getBpm() : 0;
+  const tempo = tempoIn(tune.metaText?.tempo, firstMeter);
   const sheet: Sheet = {
     title: tune.metaText?.title?.trim() ?? '',
     composer: tune.metaText?.composer?.trim() ?? '',
     meter: firstMeter,
     key: firstKey,
-    ...(tempo > 0 ? { tempo } : {}),
+    ...(tempo ? { tempo } : {}),
     voices: read.map(({ staff, clef, name, brace }, v) => ({
       staff,
       clef,

@@ -156,13 +156,156 @@ export interface Part extends PartSays {
  * part what it is, or null where the file is right about it or nobody knows better.
  */
 export function castBy(words: string, parts: readonly Part[]): (Role | null)[] {
-  const { named, isAll } = namedIn(words);
+  const list = namedIn(words);
+  const own = parts.map((part) => kindOf(part));
+  // A part that is called after the keyboard which the list names, and has no sound: "organRightVoice".
+  const known = parts.map(({ name = '', program }): Role | null => {
+    const kind = program === undefined && KEYBOARD.test(name) ? keyboardIn(name) : null;
+    return kind && list.named.some((one) => one.kind === kind) ? { program: SOUND[kind]! } : null;
+  });
+  for (const find of [singersAmong, strangerAmong])
+    find(words, list, parts, own).forEach((role, p) => {
+      if (!role) return;
+      known[p] = role;
+      own[p] = kindOf({ program: role.program });
+    });
+  return playersAmong(words, list, parts, own).map((role, p) => known[p] ?? role);
+}
+
+type List = ReturnType<typeof namedIn>;
+const SINGLE: ReadonlySet<Kind> = new Set([
+  'violin',
+  'viola',
+  'cello',
+  'flute',
+  'guitar',
+  'recorder',
+]);
+const isBeaten = (part: Part) => BEATEN.test(part.name ?? '');
+
+const CHOIR = /\bchoir|chorus|ch[oœ]e?ur|\bcoro\b|\bchor\b/i;
+/** Whoever plays along with singers, and does not stand in for one of them. */
+const ALONG: ReadonlySet<string> = new Set(['keys', 'guitar', 'harp', 'pluckedbass']);
+
+/**
+ * Which parts are sung, where a library names several singers. Whoever types in a piece for a
+ * choir often gives its lines to oboes or flutes, for the voices of old sound cards were not nice
+ * to hear. This app has a choir. One singer's line stays with whoever the file has for it.
+ */
+function singersAmong(
+  words: string,
+  { named, isAll }: List,
+  parts: readonly Part[],
+  own: readonly Plays[],
+): (Role | null)[] {
+  const nobody = parts.map(() => null);
+  const singers = named.filter(({ kind }) => kind === 'voice');
+  const others = new Set(named.flatMap(({ kind }) => (kind === 'voice' ? [] : [familyOf(kind)])));
+  const isAlone = others.size === 0 && isAll;
+  if (singers.length === 0) return nobody;
+  const goesAlong = (p: number) =>
+    KEYBOARD.test(parts[p]!.name ?? '') || (own[p] !== null && ALONG.has(familyOf(own[p]!)));
+  // "Voice" is all that some lists say of a song for four men.
+  const called = parts.map(({ name }) => (name ? kindOf({ name }) : null));
+  const areCalled = called.filter((name) => name === 'voice').length > 1;
+  const isSong =
+    isAlone &&
+    (areCalled ||
+      (parts.length > 2 && parts.every(({ isLine }, p) => isLine && own[p] && !goesAlong(p))));
+  const isChoir = CHOIR.test(words);
+  if (singers.length === 1 && !isChoir && !isSong) return nobody;
+
+  // Either the list has nobody else, or they are all those for whom the list has nobody else, or
+  // the parts are called after the singers.
+  const isElse = (p: number) => {
+    const plays = own[p] ? familyOf(own[p]) : null;
+    return plays === 'voice' || (plays !== null && !goesAlong(p) && !others.has(plays));
+  };
+  const isThem = isAll && parts.filter((_, p) => isElse(p)).length === singers.length;
+  const isCalled = !isAlone && !isThem && areCalled;
+  const isMine = parts.map((part, p) => {
+    const name = part.name ?? '';
+    if (isBeaten(part)) return false;
+    if (isAlone) return !SAYS_WHO.test(name) && !KEYBOARD.test(name);
+    if (!isCalled) return isElse(p);
+    const isString = own[p] !== null && familyOf(own[p]!) === 'strings' && others.has('strings');
+    return called[p] === 'voice' || (called[p] === 'deep' && !isString);
+  });
+  const mine = isMine.filter(Boolean).length;
+  const isMany = isChoir || singers.length > 2;
+  if (
+    !isAlone &&
+    !isCalled &&
+    (!isAll || (mine > singers.length && !isChoir) || (mine < 2 && !isMany))
+  )
+    return nobody;
+  const isEach = mine === singers.length && mine > 1;
+  const roles: (Role | null)[] = isEach
+    ? rolesFor(singers, isMine)
+    : isMine.map((it) => (it ? { program: SOUND.voice! } : null));
+  return roles.map((role, p) => {
+    if (!role) return null;
+    const name = parts[p]!.name ?? '';
+    // A name of its own says more than the list, which does not know who is on which staff. But
+    // "S2" and "Tr" do not.
+    if (name && !ONLY_WHERE.test(name) && !(isEach && name.length < 4))
+      return own[p] === 'voice' ? null : { program: role.program };
+    return { name: 'Choir', ...role };
+  });
+}
+
+/** The name of a part that says which instrument it is for. */
+const SAYS_WHO = /guitar|violin|viola|cello|flute|oboe|clarinet|recorder|trumpet|horn\b/i;
+/** The name of a part that says no more than where it stands. */
+const ONLY_WHERE = /^\W*(upper|lower|up|down|top|treble?|bottom|right|left|rh|lh|hi|lo)\W*$/i;
+
+/** What a list calls several instruments at once. */
+const WIDE: ReadonlySet<string> = new Set(['deep', 'strings', 'brass']);
+
+/**
+ * One part whom the list does not name, and one of the list whom nobody plays: that is who it is.
+ * The trumpet of a dance was typed in as a flute, and one of three violins as a viola.
+ */
+function strangerAmong(
+  words: string,
+  { named }: List,
+  parts: readonly Part[],
+  own: readonly Plays[],
+): (Role | null)[] {
+  const kinds = named.map(({ kind }) => kind);
+  const nobody = parts.map(() => null);
+  const isSmall = parts.length <= 6 && !/orchestra|ensemble/i.test(words);
+  // (It may stand in for a singer.)
+  if (!isSmall || (kinds.includes('voice') && !own.includes('voice'))) return nobody;
+  const isKeys = (plays: Kind) => familyOf(plays) === 'keys';
+  const isNamed = (plays: Kind) =>
+    kinds.some((kind) => (WIDE.has(kind) ? familyOf(kind) === familyOf(plays) : kind === plays));
+  const strangers = own.flatMap((plays, p) =>
+    plays && !isKeys(plays as Kind) && !isNamed(plays as Kind) ? [p] : [],
+  );
+  const count = (some: readonly unknown[], one: Kind) => some.filter((kind) => kind === one).length;
+  const lost = [...new Set(kinds)].filter(
+    (kind) =>
+      kind !== 'voice' &&
+      !isKeys(kind) &&
+      !WIDE.has(kind) &&
+      !(kind === 'cello' && /continuo/i.test(words)) &&
+      count(kinds, kind) > count(own, kind),
+  );
+  if (strangers.length !== 1 || lost.length !== 1) return nobody;
+  return parts.map((_, p) => (p === strangers[0] ? { program: SOUND[lost[0]!]! } : null));
+}
+
+function playersAmong(
+  words: string,
+  { named, isAll }: List,
+  parts: readonly Part[],
+  own: readonly Plays[],
+): (Role | null)[] {
   const leave = parts.map(() => null);
   const families = [...new Set(named.map(({ kind }) => familyOf(kind)))];
   // (What an orchestra beside a soloist is made of, only its file knows.)
   if (named.length === 0 || (!isAll && families.length === 1)) return leave;
-  const own = parts.map((part) => kindOf(part));
-  const isBeaten = (part: Part) => BEATEN.test(part.name ?? '');
 
   // Where the list names everybody, one by one, and no keyboard, a part that the file gives to a
   // harpsichord or an organ is played by whoever stands in its place in the list: the strings of a
@@ -178,8 +321,8 @@ export function castBy(words: string, parts: readonly Part[]): (Role | null)[] {
       const { says, kind } = named[p]!;
       return own[p] && familyOf(own[p]) === 'keys' ? { name: says, program: SOUND[kind]! } : null;
     });
-  // A list that names a cello and no bass means the cello by the lowest of the strings.
   const kindsNamed = named.map(({ kind }) => kind);
+  // A list that names a cello and no bass means the cello by the lowest of the strings.
   const hasCello = kindsNamed.includes('cello');
   if (hasCello && own.includes('bass') && !own.includes('cello') && !/bass|continuo/i.test(words))
     return parts.map((_, p) => (own[p] === 'bass' ? { program: SOUND.cello! } : null));
@@ -209,12 +352,17 @@ export function castBy(words: string, parts: readonly Part[]): (Role | null)[] {
   if (families.length === 1) {
     const [family] = families;
     const isThere = own.some((plays) => plays && familyOf(plays) === family);
+    // A piece for a violin alone is played by that alone: its second voice is no viola's.
+    const [only] = kindsNamed;
+    const isOnly =
+      SINGLE.has(only!) && kindsNamed.every((kind) => kind === only) && own.includes(only as Plays);
     // Where nobody plays what the piece is for, all that plays stands in for it. (A singer has to be
     // played by something else anyway, and what the file takes for that is as good.) Where somebody
     // does, a part that is given to a piano beside him is a piano's.
     const mine = parts.map((part, p) =>
       isThere
-        ? isOpen[p]! && part.program === undefined
+        ? (isOpen[p]! && part.program === undefined) ||
+          (isOnly && own[p] !== null && own[p] !== only && !isBeaten(part))
         : isOpen[p]! || (family !== 'voice' && !isBeaten(part)),
     );
     return rolesFor(named, mine);
@@ -227,18 +375,35 @@ export function castBy(words: string, parts: readonly Part[]): (Role | null)[] {
     ({ kind }) => familyOf(kind) !== 'keys' && !played.includes(familyOf(kind)),
   );
   const open = isOpen.filter(Boolean).length;
+  // Which keyboard, if the list names one and no other. (A piano stands for any of them.)
+  const boards = new Set(named.flatMap(({ kind }) => (familyOf(kind) === 'keys' ? [kind] : [])));
+  const board = boards.size === 1 ? SOUND[[...boards][0]!]! : 0;
+  const hasBoard = own.some((plays) => !plays || boards.has(plays as Kind));
+  const isNobodys = (p: number) => own[p] !== null && !families.includes(familyOf(own[p]!));
+  const isOther = (p: number) =>
+    isNobodys(p) ||
+    (own[p] !== null && familyOf(own[p]!) === 'keys' && !boards.has(own[p] as Kind));
+  // (Whoever stands in for a singer stays.)
+  const stands =
+    played.includes('voice') || !families.includes('voice')
+      ? -1
+      : parts.findIndex((_, p) => isOther(p));
   const back = families.includes('keys') ? parts.map((_, p) => toKeys(p)) : leave;
   function toKeys(p: number): Role | null {
     // A keyboard's lower staff is often called "bass", and no string plays it for that.
-    return isOpen[p] && own[p] ? { program: 0 } : null;
+    if (isOpen[p] && own[p]) return { program: board };
+    if (!own[p] && !isBeaten(parts[p]!)) return board === 0 ? null : { program: board };
+    // Where nobody has the keyboard that the list names, whoever it does not name stands in for it.
+    return !hasBoard && isNobodys(p) && p !== stands ? { program: board } : null;
   }
-  // One part that nobody is named for, and one of the list whom nobody plays: the viola of an
-  // orchestra whose typist forgot to say what it is.
+  // One part that nobody is named for, and somebody of the list whom nobody plays: the viola of an
+  // orchestra whose typist forgot to say what it is. (Of a cello and a bass, the cello.)
   const absent = named.filter(
     ({ kind }) => !own.includes(kind as Plays) && familyOf(kind) !== 'keys',
   );
-  if (open === 1 && missing.length === 0 && absent.length === 1 && isAll)
-    return rolesFor(absent, isOpen);
+  const areLow = absent.every(({ kind }) => ['cello', 'bass', 'deep'].includes(kind));
+  if (open === 1 && missing.length === 0 && isAll && (absent.length === 1 || (areLow && absent[0])))
+    return rolesFor([absent.find(({ kind }) => kind === 'cello') ?? absent[0]!], isOpen);
   if (missing.length === 0 || open === 0 || unnamed >= missing.length) return back;
   const kinds = new Set(missing.map(({ kind }) => familyOf(kind)));
   if (families.includes('keys')) {

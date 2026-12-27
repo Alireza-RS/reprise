@@ -9,7 +9,7 @@ import type { Instrument } from '../engine/score/players';
 import type { Step } from '../engine/player/piece';
 import type { Swell } from '../engine/score/playing';
 import { vowelLevels } from '../engine/voice/vowels';
-import { holdInstrument, soundInstrument, type HeldNote } from './instruments';
+import { holdInstrument, soundInstrument, type HeldNote, type Sounded } from './instruments';
 import { holdPiano, strikePiano } from './piano';
 
 let context: AudioContext | null = null;
@@ -241,6 +241,10 @@ export interface PlayOptions {
   sways?: boolean;
   /** It was begun so many seconds before and goes on from there, without a stroke. */
   already?: number;
+  /** For a note that stands on a page, and for one in an orchestra (see instruments.ts). */
+  stroke?: number;
+  loud?: number;
+  desks?: Sounded['desks'];
 }
 
 /** How loud a struck string of the app's own tones still is after a quarter of a second. */
@@ -255,9 +259,14 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   const voice = options.voice ?? chosen.voice;
   if (options.as && !options.glideTo) {
     const target = options.target ?? output();
-    const { swell, isJoined = false, sways = false } = options;
-    const how = { when, dur, gain, target, isJoined, sways, already, ...(swell ? { swell } : {}) };
-    const until = soundInstrument(ctx, options.as, hz, how);
+    const { swell, stroke, loud, desks, isJoined = false, sways = false } = options;
+    const until = soundInstrument(ctx, options.as, hz, {
+      ...{ when, dur, gain, target, isJoined, sways, already },
+      ...(swell ? { swell } : {}),
+      ...(stroke === undefined ? {} : { stroke }),
+      ...(loud === undefined ? {} : { loud }),
+      ...(desks ? { desks } : {}),
+    });
     if (until !== null) {
       noteOwnSound(hz, when, until, options.target);
       return when + dur;
@@ -570,9 +579,12 @@ export interface SequenceEvent {
  * Every note that waits in the sound card costs it work all the time it waits. A song of six
  * minutes handed over at once keeps it so busy that the sound breaks up. So no more than this many
  * wait there, and whatever happens the next two seconds do: a page that is hidden is still woken
- * about once a second. Anything short is handed over whole, and then nothing can hold it up.
+ * about once a second. Anything short is handed over whole, and then nothing can hold it up. (Each
+ * player in an orchestra puts a note together out of up to three stretches of a recording, and so
+ * counts for three.)
  */
 const WAITING = 160;
+const workOf = ({ how }: SequenceEvent): number => (how?.desks ? 3 * how.desks.length : 1);
 const LOOK_AHEAD = 2;
 /** How often the page looks whether there is room for more, in ms. */
 const LOOK_EVERY_MS = 300;
@@ -679,9 +691,10 @@ export function playSequence(
   const end = events.reduce((last, e) => Math.max(last, start + e.at + e.dur), start);
   const inOrder = events.map((_, index) => index).sort((a, b) => events[a]!.at - events[b]!.at);
   const startOf = (place: number) => start + events[inOrder[place]!]!.at;
-  /** How many have been handed over, and how many of those have begun. */
+  /** How many have been handed over, how many of those have begun, and how much work the others are. */
   let next = 0;
   let begun = 0;
+  let waiting = 0;
 
   /** What was left out, because its lane was closed when its turn came: nothing is made that nobody hears. */
   let leftOut: number[] = [];
@@ -702,12 +715,14 @@ export function playSequence(
     else if (midis.length === 1) playNote(midis[0]!, how);
   };
   const pump = () => {
-    while (begun < next && startOf(begun) <= ctx.currentTime) begun += 1;
+    for (; begun < next && startOf(begun) <= ctx.currentTime; begun += 1)
+      waiting -= workOf(events[inOrder[begun]!]!);
     while (next < inOrder.length) {
-      if (next - begun >= WAITING && startOf(next) > ctx.currentTime + LOOK_AHEAD) return;
+      if (waiting >= WAITING && startOf(next) > ctx.currentTime + LOOK_AHEAD) return;
       const index = inOrder[next]!;
       if (options.onNote) later(() => options.onNote!(index), startOf(next) - ctx.currentTime);
       sound(index);
+      waiting += workOf(events[index]!);
       next += 1;
     }
     window.clearInterval(interval);

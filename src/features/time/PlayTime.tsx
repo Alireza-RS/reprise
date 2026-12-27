@@ -10,7 +10,7 @@ import { keysForSong } from '../../drills/WaitChunk';
 import { chordVoicing, prettyChord, type Chord } from '../../engine/music/chords';
 import { namesIn, noteName } from '../../engine/music/notes';
 import { excerpt } from '../../engine/score/excerpt';
-import { melodyRange } from '../../engine/score/score';
+import { melodyRange, tempoOf } from '../../engine/score/score';
 import { lookInside } from '../../engine/session/inside';
 import { findingSkill } from '../../engine/skills/catalog';
 import type { Song } from '../../engine/songs/library';
@@ -133,7 +133,7 @@ function TimedPassage({
   const chords = mode === 'chords';
   const fromBar = def.params.fromBar as number;
   const toBar = def.params.toBar as number;
-  const target = clampTempo(song.score.tempoBpm);
+  const target = clampTempo(tempoOf(song.score, fromBar, toBar));
   const ladder = useMemo(() => tempoLadder(target), [target]);
   const state = learner().get(def.id);
   const best = state?.level ?? 0;

@@ -15,7 +15,10 @@ on what has been made of a piece does so under the same licence.
 What was changed: the sources are texts for the program LilyPond, which made MIDI
 files of them. Parts for one player were left out where the whole piece is there as
 well. Where a source gives LilyPond no speed in numbers, the one that is printed on
-its page or a usual one was put in. Nothing was changed in the notes.
+its page or a usual one was put in. Each file also says where the bar lines of its
+source stand. Words of older versions of LilyPond were brought up to date first, and
+those that nothing knows any more, nearly all of them about the look of the page, were
+left out. Nothing was changed in the notes.
 
 Each of these MIDI files is shared under the licence of its piece. That holds for this
 folder only. The app is no part of it: it reads these files as it reads any other file

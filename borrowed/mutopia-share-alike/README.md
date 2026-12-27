@@ -12,6 +12,6 @@ their own, apart from the pieces in [`borrowed/mutopia`](../mutopia), which ask 
 - `list.txt` has the numbers of all of them.
 - `NOTICE` names every piece with whoever typed it in, `LICENSE` says what was changed.
 
-They are made by `scripts/pieces.py` with the word `share-alike` at the end. Of 729 such
-pieces it can read 709. (One more has no number in the library. The app finds a piece
-that comes with it by its number, so it stays where it is.)
+They are made by `scripts/pieces.py` with the word `share-alike` at the end. Of 730 such
+pieces it can read 728. (One of them, a Gnossienne by Satie, has no number in the library.
+Here it is number 0.)

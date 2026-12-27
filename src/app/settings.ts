@@ -525,6 +525,12 @@ export const GROUPS: readonly Group[] = [
         more: { words: 'What the signs mean', at: 'why/loudness' },
       },
       {
+        key: 'hall',
+        name: 'An orchestra plays in a hall',
+        text: 'Its sound comes back from the walls and dies away within a second or so, as in a concert hall. Switched off, you hear the players and nothing else. It works at once, also while a piece plays, and only orchestras have a hall.',
+        control: { kind: 'switch' },
+      },
+      {
         key: 'drumVolume',
         name: 'The drums',
         text: 'The drums of a song, against its other instruments.',

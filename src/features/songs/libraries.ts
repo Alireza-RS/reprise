@@ -91,15 +91,30 @@ async function take(piece: Piece): Promise<FileSong[]> {
   const contents = await readSongFile(data, '', hintsOf(piece));
   if (contents.kind !== 'songs') throw new FileTrouble('This library sent something else.');
   const { songs } = contents;
+  const names = namesOfParts(songs.map(({ sheet }) => sheet.title));
+  const titleOf = (i: number): string => {
+    if (songs.length === 1) return piece.title;
+    return names ? `${piece.title}: ${names[i]}` : `${piece.title} (${i + 1} of ${songs.length})`;
+  };
   // What a piece is called and who wrote it is told by the list. Its files say less, or nothing.
   return songs.map((song, i) => ({
     ...song,
     sheet: {
       ...song.sheet,
-      title: songs.length > 1 ? `${piece.title} (${i + 1} of ${songs.length})` : piece.title,
+      title: titleOf(i),
       composer: song.sheet.composer || piece.by,
     },
   }));
+}
+
+/**
+ * What the parts of a piece are called, "Gnomus" or "French Suite V: Allemande", as far as each of
+ * its files says something of its own. (One that says nothing goes by its number: "02".)
+ */
+export function namesOfParts(titles: readonly string[]): string[] | null {
+  const own = titles.map((title) => title.replace(/^.*: +/, ''));
+  const isNamed = own.every((one) => /\p{L}{3}/u.test(one)) && new Set(own).size === own.length;
+  return isNamed && own.length > 1 ? own : null;
 }
 
 /**

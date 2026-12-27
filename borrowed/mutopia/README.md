@@ -15,6 +15,6 @@ anyone, or with their source named, so that they come with the app.
 - `NOTICE` names those whose licence asks for it, `LICENSE` says what was changed.
 
 They are made by `scripts/pieces.py`, which lets LilyPond read the sources that the
-project keeps [in one place](https://github.com/MutopiaProject/MutopiaProject). Of
-1,263 such pieces it can read 1,242. Those whose makers ask for more than a name are in
+project keeps [in one place](https://github.com/MutopiaProject/MutopiaProject). It can
+read all 1,263 of them. Those whose makers ask for more than a name are in
 [a folder of their own](../mutopia-share-alike).

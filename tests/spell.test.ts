@@ -83,6 +83,9 @@ describe('lengths, as printed music has them', () => {
     expect(page(FOUR, [0.5, 1])).toBe('C D2');
     expect(page(THREE, [0.5, 0.5])).toBe('CD');
     expect(page(FOUR, [0.5, 1 / 3, 1 / 3, 1 / 3])).toBe('C (3:2:3DEF');
+    // The end of a group: two of five before the first beat, three quick ones in its second half.
+    expect(page(FOUR, [0.4, 0.4])).toBe('(5:4:2CD');
+    expect(page(FOUR, [1 / 6, 1 / 6, 1 / 6])).toBe('(3:2:3C/2D/2E/2');
   });
 
   it('keeps every length and every place, whatever the rhythm', () => {

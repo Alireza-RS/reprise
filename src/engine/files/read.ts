@@ -83,8 +83,8 @@ function fromXml(text: string): FileSong {
   throw new FileTrouble('This file is written like a page of music, but holds something else.');
 }
 
-/** As many songs of one zip file are looked at. */
-const MOST_AT_ONCE = 60;
+/** As many songs of one zip file are looked at. (An opera may have 75 numbers.) */
+const MOST_AT_ONCE = 100;
 
 /** "part-2" before "part-10". */
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });

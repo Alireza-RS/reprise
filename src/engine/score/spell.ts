@@ -110,6 +110,38 @@ export function cutAt(from: number, ticks: number, meter: Meter, rest = false): 
   ];
 }
 
+/**
+ * Where in a full bar one begins that is shorter or longer than its time says. The notes before a
+ * full bar are counted from its end. Any other bar, such as the last one of a repeated part, is
+ * counted from its beginning, unless that puts fewer notes on beats: `starts` are the places in it
+ * where something begins.
+ */
+export function countedFrom(
+  length: number,
+  meter: Meter,
+  isPickup: boolean,
+  starts: readonly number[],
+): number {
+  const full = meterTicks(meter);
+  const fromEnd = Math.ceil((length - HAIR) / full) * full - length;
+  if (length <= HAIR || fromEnd <= HAIR) return 0;
+  if (isPickup) return fromEnd;
+  const beat = beatTicksFor(meter);
+  const onBeats = (place: number) =>
+    starts.filter((at) => {
+      const times = (place + at) / beat;
+      return Math.abs(times - Math.round(times)) * beat < TICKS_PER_QUARTER / 32;
+    }).length;
+  return onBeats(fromEnd) > onBeats(0) ? fromEnd : 0;
+}
+
+/** Whether a bar is the notes before a full one: the first of a piece, or one that makes up for a short one before it. */
+export function isPickup(length: number, meter: Meter, before: number | undefined): boolean {
+  const full = meterTicks(meter);
+  if (length > full - HAIR) return false;
+  return before === undefined || (before < full - HAIR && Math.abs(before + length - full) <= HAIR);
+}
+
 // ---- one voice of a bar -------------------------------------------------------
 
 /** What sounds in one voice at a time: a note, a chord, or nothing. */
@@ -123,7 +155,7 @@ export interface Stretch {
   chord?: string;
 }
 
-/** A part of a bar that is counted in threes, fives or sevens although the beat is not. */
+/** A part of a bar that is counted in threes, fives, sevens or nines although the beat is not. */
 interface Window {
   from: number;
   to: number;
@@ -139,18 +171,24 @@ const GROUPS: readonly Tuplet[] = [
   { n: 5, of: 4 },
   { n: 7, of: 4 },
 ];
+/** Nine are rare: it takes more than a few places to believe in them. */
+const NINE: Tuplet = { n: 9, of: 8 };
 
-/** Into how many equal parts a stretch falls when things begin at these places, given as shares of it. */
-function groupFor(shares: readonly number[], slack: number): Tuplet {
+/**
+ * Into how many equal parts a stretch falls when things begin at these places, given as shares of
+ * it. `count` says how many places there are in all, with those that halving reaches.
+ */
+function groupFor(shares: readonly number[], slack: number, count: number): Tuplet {
   const fits = (parts: number) =>
     shares.every((at) => Math.abs(at - Math.round(at * parts) / parts) <= slack);
-  return GROUPS.find(({ n }) => fits(n) || fits(2 * n) || fits(4 * n)) ?? GROUPS[0]!;
+  const usual = GROUPS.find(({ n }) => fits(n) || fits(2 * n) || fits(4 * n));
+  return usual ?? (count >= 4 && fits(NINE.n) ? NINE : GROUPS[0]!);
 }
 
 /**
  * Where triplets and the like lie in a bar, found from the places at which
  * something begins or ends. A pickup begins later than a full bar would, by
- * `shift`.
+ * `shift` (see `countedFrom`).
  */
 function windowsIn(
   places: readonly number[],
@@ -162,10 +200,13 @@ function windowsIn(
   // Where beats fall into three anyway, their thirds may do so again.
   const beat = beatTicksFor(meter) / (isThree ? 3 : 1);
   const out: Window[] = [];
-  const odd = places.filter((at) => {
+  const isOdd = (at: number) => {
     const times = at / SMALLEST;
     return Math.abs(times - Math.round(times)) * SMALLEST > HAIR;
-  });
+  };
+  const odd = places.filter(isOdd);
+  // Two notes out of five before the first full bar: there the beginning is an odd place too.
+  if (isOdd(shift)) odd.push(0);
   if (odd.length === 0) return out;
   const isPlace = (at: number) => places.some((place) => near(place, at));
   /** Where something begins at the half of a stretch, each half is a group for itself. */
@@ -178,9 +219,12 @@ function windowsIn(
       return;
     }
     const shares = inside.map((at) => (at - from) / width);
-    out.push({ from, to: from + width, tuplet: groupFor(shares, HAIR / width) });
+    const all = places.filter((at) => at > from + HAIR && at < from + width - HAIR);
+    const tuplet = groupFor(shares, HAIR / width, new Set(all.map(Math.round)).size);
+    out.push({ from, to: from + width, tuplet });
   };
-  const first = Math.ceil((shift - HAIR) / beat) * beat - shift;
+  // (A pickup may begin in the middle of a beat, and with a group.)
+  const first = Math.floor((shift + HAIR) / beat) * beat - shift;
   for (let from = first; from < length - HAIR; from += beat) {
     // Three long notes over two beats: every odd place is a third of the two together.
     const two = from + 2 * beat;
@@ -204,12 +248,16 @@ function windowsIn(
 /**
  * Puts one voice of a bar on paper: shapes, ties, rests and triplets. The
  * stretches follow one another without a gap; a stretch without a pitch is a
- * rest.
+ * rest. Where the bar begins is counted from its end if nothing else is said
+ * (`countedFrom`): the last beat of a pickup is the one before the bar line.
  */
-export function layOut(stretches: readonly Stretch[], length: number, meter: Meter): SheetEvent[] {
+export function layOut(
+  stretches: readonly Stretch[],
+  length: number,
+  meter: Meter,
+  shift = Math.max(0, meterTicks(meter) - length),
+): SheetEvent[] {
   const places = stretches.flatMap((s) => [s.start, s.start + s.ticks]);
-  // A pickup is counted from its end: its last beat is the one before the bar line.
-  const shift = Math.max(0, meterTicks(meter) - length);
   const windows = windowsIn(places, length, meter, shift);
   const out: SheetEvent[] = [];
   const opened = new Set<Window>();

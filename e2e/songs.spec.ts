@@ -236,7 +236,8 @@ test('of a find that holds several pieces, the learner says which one is meant',
   // Adding it does not take the first one unasked.
   await expect(found.getByTestId('find-add')).toHaveText('Choose and add');
   await found.getByTestId('find-add').click();
-  await expect(page.getByTestId('offer')).toContainText('There are 2 of it to choose from');
+  await expect(page.getByTestId('offer')).toContainText('There are 2 pieces in it');
+  await expect(page.getByTestId('offer-which')).toContainText('2. Made to be Hard');
   expect(await songsKept(page)).toHaveLength(0);
   await page.getByTestId('offer-which').selectOption({ index: 1 });
   await expect(page.getByTestId('offer-about')).toContainText('D♭ major');
@@ -508,13 +509,16 @@ test('a file that has no bar lines: they are moved until the strong beats are ri
         .slice(0, 8);
     });
   await expect(lines).toContainText('This kind of file has no bar lines');
-  const seen = new Set([await places()]);
+  let last = await places();
+  const seen = new Set([last]);
   // Wherever Reprise has put the first one, three steps go once around.
   for (let i = 0; i < 3; i += 1) {
     const before = await lines.innerText();
     await page.getByTestId('lines-later').click();
     await expect.poll(() => lines.innerText()).not.toBe(before);
-    seen.add(await places());
+    await expect.poll(places).not.toBe(last);
+    last = await places();
+    seen.add(last);
   }
   expect(seen.size).toBe(3);
   while (!(await lines.innerText()).includes('1 beat before the first full bar'))

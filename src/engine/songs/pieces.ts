@@ -173,8 +173,8 @@ export function readCatalogue(text: string): Piece[] {
     } else if (library === 'mutopia') {
       const [id = '', licence = '', opus = '', instrument = '', typist = '', pickup = ''] = more;
       const name = place.split('/').at(-1)!;
-      // Now and then two pieces have one number. scripts/pieces.py does the same.
-      const own = numbers.has(id) ? `${id}b` : id;
+      // Now and then two pieces have one number, and one has none. scripts/pieces.py does the same.
+      const own = numbers.has(id) ? `${id}b` : id || '0';
       numbers.add(own);
       out.push({
         id: own,
@@ -185,7 +185,9 @@ export function readCatalogue(text: string): Piece[] {
         terms: {
           library: LIBRARIES.mutopia.name,
           licence: licenceOf(licence),
-          url: `https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=${id}`,
+          url: id
+            ? `https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=${id}`
+            : `${MUTOPIA[0]}/${path(place)}/`,
           ...(typist ? { credit: typist } : {}),
         },
         // One piece is one file. Several movements lie together in a zip, though the sources do not

@@ -8,6 +8,7 @@
 // accent, and nobody notices their own.
 
 import type { Grade } from '../schedule/scheduler';
+import { isLittleBefore } from '../score/little';
 import { gradeRun } from '../session/grade';
 import { isLoose, median, robustSpread, windowFor } from '../time/match';
 import { SIDES, type HandNote, type Moment, type Side } from './meet';
@@ -86,6 +87,8 @@ export function judgeHands(
     (mark, { ms }) => Math.abs(ms - msOf(mark)),
     (mark) => (mark.outcome = 'right'),
   );
+  const adorned = marks.map((mark) => ({ ms: msOf(mark), little: mark.note.little }));
+  for (const event of [...free]) if (isLittleBefore(event, adorned)) free.delete(event);
   // What is left over in the place of a missing note was meant to be that note.
   const hits = marks.filter(({ outcome }) => outcome === 'right');
   for (const event of [...free])

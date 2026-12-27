@@ -29,6 +29,14 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** How fast a piece goes, in beats a minute: with which speed it begins, and which one it keeps for the longest time. */
+export function speedPhrase(first: number, main: number): string {
+  const [begins, goes] = [Math.round(first), Math.round(main)];
+  return Math.abs(main / first - 1) < 0.08
+    ? `${begins} beats a minute`
+    : `${begins} beats a minute at the beginning and ${goes} for most of it`;
+}
+
 /** "one", "one and two", "one, two and three". */
 export function listed(names: readonly string[]): string {
   const last = names.at(-1) ?? '';

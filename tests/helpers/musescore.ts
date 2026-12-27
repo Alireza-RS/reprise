@@ -4,6 +4,7 @@ import { spelledToMidi } from '../../src/engine/music/notes';
 import { TICKS_PER_WHOLE, beatTicksFor } from '../../src/engine/score/score';
 import {
   barLength,
+  eventTicks,
   fifthsOf,
   inForce,
   meterTicks,
@@ -49,6 +50,8 @@ export function museScoreOf(sheet: Sheet): string {
   const voicesOf = (staff: number) =>
     sheet.voices.flatMap((voice, v) => (voice.staff === staff ? [v] : []));
   const held = sheet.voices.map(() => new Set<number>());
+  const speed = (times: number) =>
+    `<Tempo><tempo>${(((sheet.tempo ?? 96) * times * beatTicksFor(sheet.meter)) / (TICKS_PER_WHOLE / 4) / 60).toFixed(6)}</tempo></Tempo>`;
 
   const staff = (s: number) => {
     const measures = sheet.bars.map((bar, b) => {
@@ -80,16 +83,16 @@ export function museScoreOf(sheet: Sheet): string {
               `<Spanner type="Volta"><Volta><endings>${bar.ending}</endings></Volta><next><location><measures>${bars}</measures></location></next></Spanner>`,
             );
           }
-          if (s === 0 && b === 0 && sheet.tempo)
-            first.push(
-              `<Tempo><tempo>${((sheet.tempo * beatTicksFor(sheet.meter)) / (TICKS_PER_WHOLE / 4) / 60).toFixed(6)}</tempo></Tempo>`,
-            );
+          if (s === 0 && b === 0 && sheet.tempo) first.push(speed(1));
         }
         const events = bar.voices[v]!;
+        let at = 0;
         const inside = events.map((event, e) => {
           const next = events[e + 1];
           const isLast = event.tuplet && (!next?.tuplet || next.opens);
-          return one(event, clefs[v]!, held[v]!, !!isLast);
+          const pace = v === 0 && bar.paces?.find((given) => given.at === at);
+          at += eventTicks(event);
+          return `${pace ? speed(pace.times) : ''}${one(event, clefs[v]!, held[v]!, !!isLast)}`;
         });
         // A voice that says nothing at the end of a bar jumps to it.
         const missing = length - voiceTicks(events);

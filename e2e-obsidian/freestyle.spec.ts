@@ -5,30 +5,30 @@ import { readFileSync } from 'node:fs';
 import { installEar, sounded } from '../e2e/ear';
 import { expect, test } from './obsidian';
 
-const SAXOPHONE = 'borrowed/instruments/saxophone.mp3';
+const CLARINET = 'borrowed/instruments/clarinet.mp3';
 const { seconds } = (
   JSON.parse(readFileSync('borrowed/instruments/notes.json', 'utf8')) as {
-    saxophone: { seconds: number };
+    clarinet: { seconds: number };
   }
-).saxophone;
+).clarinet;
 
-test('a note on the saxophone, played into a song on the keys of the screen, is kept in the vault and heard again after a restart', async ({
+test('a note on the clarinet, played into a song on the keys of the screen, is kept in the vault and heard again after a restart', async ({
   obsidian,
 }) => {
   test.setTimeout(90_000);
   let { page } = obsidian;
   obsidian.web.answer = (url) =>
-    url.endsWith(SAXOPHONE) ? new Uint8Array(readFileSync(SAXOPHONE)) : 404;
-  /** How many notes of the saxophone have been given to the sound card since the last time: told by its file's length. */
-  const blown = async () =>
-    (await sounded(page)).strokes.filter((one) => Math.abs(one.samples / 48000 - seconds) < 0.5)
-      .length;
+    url.endsWith(CLARINET) ? new Uint8Array(readFileSync(CLARINET)) : 404;
+  /** Whether the clarinet has gone to the sound card since the last time: told by its file's length. */
+  const isBlown = async () =>
+    (await sounded(page)).strokes.some((one) => Math.abs(one.samples / 32000 - seconds) < 0.5);
 
   await installEar(page, 'now');
   await obsidian.openApp();
   await obsidian.show('song/stepping-stones');
   await page.getByTestId('to-freestyle').click();
   await expect(page.getByTestId('whose-turn')).toHaveText('All of it is yours');
+  await page.getByTestId('free-as').selectOption('clarinet');
   await expect(page.getByTestId('free-keys')).toHaveAttribute('data-state', 'there');
   const key = page.getByTestId('free-keys').getByTestId('key-72');
   // (The page moves a little by itself so that the bars and the keys are seen together: a click waits for that.)
@@ -40,7 +40,7 @@ test('a note on the saxophone, played into a song on the keys of the screen, is 
   await take.getByTestId('take-keep').click();
   const kept = () => (obsidian.record()?.docs ?? []).filter(({ kind }) => kind === 'freestyle');
   await expect.poll(() => kept().length, { timeout: 15_000 }).toBe(1);
-  expect(kept()[0]!.data).toMatchObject({ into: 'song/stepping-stones', as: 'saxophone' });
+  expect(kept()[0]!.data).toMatchObject({ into: 'song/stepping-stones', as: 'clarinet' });
 
   await obsidian.quit();
   page = await obsidian.start();
@@ -49,5 +49,5 @@ test('a note on the saxophone, played into a song on the keys of the screen, is 
   await obsidian.show('freestyle');
   await page.getByTestId('freestyle-kept').getByRole('link').click();
   await page.getByTestId('takes-kept').getByTestId('take-hear').click();
-  await expect.poll(blown, { timeout: 15_000 }).toBe(1);
+  await expect.poll(isBlown, { timeout: 15_000 }).toBe(true);
 });

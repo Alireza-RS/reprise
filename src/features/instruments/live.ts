@@ -18,9 +18,7 @@ export const growth = signal<Growth>('stays');
 export const within = signal(8);
 /** Whether a held note sways, for each instrument for which somebody has said so. */
 const swaying = signal<Partial<Record<Playable, boolean>>>({});
-/** Those that were recorded without swaying, and whose players hardly ever hold a note so still. */
-const SWAY: ReadonlySet<Playable> = new Set(['saxophone']);
-export const isSwaying = (name: Playable): boolean => swaying.value[name] ?? SWAY.has(name);
+export const isSwaying = (name: Playable): boolean => swaying.value[name] ?? false;
 export const letSway = (name: Playable, isOn: boolean): void =>
   void (swaying.value = { ...swaying.value, [name]: isOn });
 

@@ -4,7 +4,7 @@
 
 import { ACCENT, FIRM, GHOST } from '../drums/kit';
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
-import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE, beatTicksFor } from '../score/score';
+import { HAIR, TICKS_PER_QUARTER } from '../score/score';
 import {
   eventTicks,
   keyWith,
@@ -568,18 +568,12 @@ const JUMPS: readonly [string, string][] = [
 function direction(el: Xml, frame: Frame, bar: number, at: number, isFirst: boolean): void {
   const sound = el.name === 'sound' ? el : child(el, 'sound');
   const kinds = childrenOf(el, 'direction-type').flatMap((kind) => kind.children);
-  if (frame.tempo === undefined && bar === 0) {
-    const beat = beatTicksFor(frame.meter ?? { num: 4, den: 4 });
-    const quarters = Number(sound?.attrs.tempo);
-    const mark = kinds.find((k) => k.name === 'metronome');
-    const perMinute = parseFloat(textAt(mark, 'per-minute'));
-    const base = SHAPES[textAt(mark, 'beat-unit')];
-    if (quarters > 0) frame.tempo = (quarters * TICKS_PER_QUARTER) / beat;
-    else if (perMinute > 0 && base) {
-      const unit = (TICKS_PER_WHOLE / base) * (child(mark, 'beat-unit-dot') ? 1.5 : 1);
-      frame.tempo = (perMinute * unit) / beat;
-    }
-  }
+  const mark = kinds.find((k) => k.name === 'metronome');
+  const unit =
+    (4 / (SHAPES[textAt(mark, 'beat-unit')] ?? NaN)) * (child(mark, 'beat-unit-dot') ? 1.5 : 1);
+  const marked = parseFloat(textAt(mark, 'per-minute')) * unit;
+  const quarters = Number(sound?.attrs.tempo) || marked;
+  if (quarters > 0) frame.speeds.push({ bar, at, quarters });
   if (!isFirst) return;
   const put = (signs: string) => frame.marks.push({ bar, at, signs });
   if (kinds.some((k) => k.name === 'segno')) put('!segno!');

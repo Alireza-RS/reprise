@@ -2,13 +2,21 @@
 // its time, which part of it is the tune, and what it asks for.
 
 import { useMemo, useState } from 'preact/hooks';
-import { plural } from '../../app/format';
+import { plural, speedPhrase } from '../../app/format';
 import { isOn, play, stop } from '../../app/player';
 import { prefs } from '../../app/state';
 import type { Piece } from '../../engine/player/piece';
 import { namesOf, type FileSong } from '../../engine/files/filesong';
 import { namesIn } from '../../engine/music/notes';
-import { hasPickup, onlyVoices, signatureOf, sounding, type Sheet } from '../../engine/score/sheet';
+import { mainPace } from '../../engine/score/pace';
+import {
+  hasPickup,
+  inTime,
+  onlyVoices,
+  signatureOf,
+  sounding,
+  type Sheet,
+} from '../../engine/score/sheet';
 import { saysOf } from '../../engine/songs/demands';
 import type { SongTerms } from '../../engine/songs/library';
 import {
@@ -46,7 +54,7 @@ export function aboutPage(sheet: Sheet): string {
     keyName(sheet.key),
     `${meter.num}/${meter.den}`,
     plural(bars.length - (hasPickup(sheet) ? 1 : 0), 'bar'),
-    ...(tempo ? [`${Math.round(tempo)} beats a minute`] : []),
+    ...(tempo ? [speedPhrase(tempo, tempo * mainPace(inTime(sheet)))] : []),
   ].join(', ');
 }
 
@@ -181,8 +189,13 @@ function beats(count: number): string {
 function Which(props: { songs: FileSong[]; at: number; onChoose: (at: number) => void }) {
   const { songs } = props;
   // ("Sonata (2 of 3)" stands behind the number 2 already.)
-  const titles = songs.map(({ sheet }) => sheet.title.replace(/ \(\d+ of \d+\)$/, ''));
-  const areSame = new Set(titles).size === 1;
+  const full = songs.map(({ sheet }) => sheet.title.replace(/ \(\d+ of \d+\)$/, ''));
+  const areSame = new Set(full).size === 1;
+  // What all of them begin with, "French Suite: ", is not said again with each.
+  const [start = ''] = /^.*?: /.exec(full[0]!) ?? [];
+  const titles = full.every((one) => one.startsWith(start))
+    ? full.map((one) => one.slice(start.length))
+    : full;
   return (
     <label class="stacked">
       <span>

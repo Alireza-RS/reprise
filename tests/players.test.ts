@@ -27,7 +27,8 @@ describe('who plays a part', () => {
       ['Clarinet in B♭', 'clarinet'],
       ['Bass Clarinet', 'clarinet'],
       ['Contrabassoon', 'bassoon'],
-      ['Alto Saxophone', 'saxophone'],
+      // (There are no recordings of a saxophone. The clarinet is its nearest relative.)
+      ['Alto Saxophone', 'clarinet'],
       ['Tromba', 'trumpet'],
       ['Flügelhorn', 'trumpet'],
       ['Trombone', 'trombone'],
@@ -94,6 +95,17 @@ describe('who plays a part', () => {
       'guitar',
       'cello',
     ]);
+  });
+
+  it('leaves the second voice on a staff to whoever plays the first', () => {
+    const violin = { name: 'Violin', program: 40, staff: 0 };
+    const lie = [
+      { middle: 74, low: 60, high: 88 },
+      { middle: 52, low: 43, high: 62 },
+    ];
+    expect(playersOf([violin, violin], lie)).toEqual(['violin', 'violin']);
+    // On a staff of its own the same line is played by whoever has such low notes.
+    expect(playersOf([violin, { ...violin, staff: 1 }], lie)).toEqual(['violin', 'cello']);
   });
 
   it('finds the middle of a part', () => {

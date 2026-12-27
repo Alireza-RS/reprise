@@ -4,6 +4,7 @@
 // with every bar of the piece, and come in when the song is played.
 
 import { partsIn } from '../score/abc';
+import { paceAt, type Pace } from '../score/pace';
 import type { Score, ScoreNote, ScoreVoice } from '../score/score';
 
 /** The other parts of a song, as they are kept with it. */
@@ -63,6 +64,14 @@ export function together(
     })),
   ];
   const first = own.bars[0]!.number;
+  // How fast it goes is counted from the song's own first bar, before which the others may have played.
+  const said = others.paces ?? [];
+  const begins = paceAt(said, before);
+  const paces = others.bars.map((_, b): readonly Pace[] | undefined => {
+    const here = said[b]?.map(({ at, times }) => ({ at, times: times / begins }));
+    const isOpening = b === 0 && begins !== 1 && !here?.some(({ at }) => at === 0);
+    return isOpening ? [{ at: 0, times: 1 / begins }, ...(here ?? [])] : here;
+  });
   return {
     ...own,
     voices,
@@ -73,5 +82,6 @@ export function together(
     playOrder: others.playOrder,
     totalTicks: others.totalTicks,
     ...(own.drums ? { drums: others.bars.map((_, b) => own.drums![b - before]) } : {}),
+    ...(paces.some(Boolean) ? { paces } : {}),
   };
 }

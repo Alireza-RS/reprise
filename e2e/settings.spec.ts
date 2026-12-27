@@ -1003,6 +1003,49 @@ const DOES: Record<OnThePage, Check> = {
     },
   },
 
+  hall: {
+    title: 'after the last note of an orchestra its hall still sounds, and not when it is off',
+    run: async (page) => {
+      // Made up: two groups of violins, a flute and an oboe play one short chord.
+      const chord = [
+        'X:1',
+        'T:Made up for a hall',
+        'M:4/4',
+        'L:1/8',
+        'Q:1/4=120',
+        'K:C',
+        'V:1 name="Flute"',
+        'V:2 name="Oboe"',
+        'V:3 name="Violin I"',
+        'V:4 name="Violin II"',
+        '[V:1] g z z2 z4 |]',
+        '[V:2] e z z2 z4 |]',
+        '[V:3] c z z2 z4 |]',
+        '[V:4] G z z2 z4 |]',
+        '',
+      ].join('\n');
+      await installRoom(page, { gain: 0 });
+      await openFresh(page);
+      /** How loud it still is a second after the chord, as a share of the chord. */
+      const rings = async () => {
+        await page.goto('./#/add');
+        await page
+          .getByTestId('song-file')
+          .setInputFiles({ name: 'hall.abc', mimeType: 'text/plain', buffer: Buffer.from(chord) });
+        await page.getByTestId('offer-hear').click();
+        await expect(page.getByTestId('offer-hear')).toHaveText('Stop');
+        await recordStart(page);
+        await page.waitForTimeout(2600);
+        const recording = await recordedSamples(page);
+        const zero = begins(recording);
+        return loudAt(recording, zero + 1, 0.3) / loudAt(recording, zero, 0.3);
+      };
+      expect(await rings()).toBeGreaterThan(0.0005);
+      await choose(page, { hall: false });
+      expect(await rings()).toBeLessThan(0.0001);
+    },
+  },
+
   newPieces: {
     title:
       'switched off, "Add a song" asks nobody for a newer list of free pieces, and its button still does',

@@ -20,6 +20,7 @@ import { stage } from '../../audio/stage';
 import { TO_PRACTISE_ON } from '../../content/tunes';
 import { Outcome } from '../../drills/common';
 import type { DrillResult } from '../../drills/types';
+import { tempoOf } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { calKind } from '../../engine/time/calibrate';
 import { clampTempo, tempoLadder } from '../../engine/time/tempo';
@@ -154,7 +155,7 @@ export function LineTry(props: {
 }) {
   const { song, line, way, range, chosen, bpm, onTempo, onward } = props;
   const { score } = song;
-  const target = clampTempo(score.tempoBpm);
+  const target = clampTempo(tempoOf(score, line.fromBar, line.toBar));
   const ladder = useMemo(() => tempoLadder(target), [target]);
   const timed = useMemo(() => lineInTime(score, line, bpm), [score, line, bpm]);
   const { timeline, due } = timed;

@@ -21,6 +21,7 @@ import { HandsWait, type HandsPress } from '../../engine/hands/wait';
 import { EarWait, hasOctaves } from '../../engine/listen/follow';
 import { isNatural, namesIn } from '../../engine/music/notes';
 import { excerpt } from '../../engine/score/excerpt';
+import { tempoOf } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { atTarget, clampTempo, nextTempo, tempoLadder } from '../../engine/time/tempo';
 import { notes } from '../../input/hub';
@@ -69,6 +70,10 @@ interface WayProps extends DrillProps {
   song: Song;
   ways: preact.ComponentChildren;
 }
+
+/** How fast the piece goes in the bars that are practised. */
+const tempoHere = ({ def, song }: Pick<WayProps, 'def' | 'song'>): number =>
+  tempoOf(song.score, def.params.fromBar as number, def.params.toBar as number);
 
 /** The bars, what is written in them for both hands, and the keys they need. */
 function useBars({ def, song }: Pick<WayProps, 'def' | 'song'>, bpm: number) {
@@ -186,7 +191,10 @@ const ECHO = 0.35;
 
 /** The app waits at each moment for all of its keys. */
 function Waiting({ def, fresh, onDone, song, ways }: WayProps) {
-  const { passage, abc, outside, range, charsOf } = useBars({ def, song }, song.score.tempoBpm);
+  const { passage, abc, outside, range, charsOf } = useBars(
+    { def, song },
+    tempoHere({ def, song }),
+  );
   const { moments, timeline } = passage;
   const run = useRef(new HandsWait(moments));
   const follower = useRef<{ of: Hearing; ear: EarWait } | null>(null);
@@ -343,7 +351,7 @@ function Waiting({ def, fresh, onDone, song, ways }: WayProps) {
 
 /** Both hands with the metronome. */
 function InTime({ def, fresh, onDone, song, ways }: WayProps) {
-  const target = clampTempo(song.score.tempoBpm);
+  const target = clampTempo(tempoHere({ def, song }));
   const state = learner().get(def.id);
   const best = state?.level ?? 0;
   const [bpm, setBpm] = useState(() => nextTempo(best, target, state?.missesInARow ?? 0));

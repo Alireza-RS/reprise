@@ -28,6 +28,8 @@ export interface Onset {
   startChar: number;
   /** Length in beats of the note before this one, or 0 for the first note or after a rest. */
   previousBeats: number;
+  /** The little notes before it. */
+  little?: readonly number[];
 }
 
 export interface ChordSpot {
@@ -144,6 +146,7 @@ export function passageTimeline(
       bar: n.bar,
       startChar: n.startChar,
       previousBeats: follows ? before.durTicks / score.beatTicks : 0,
+      ...(pitched && n.little ? { little: n.little } : {}),
     };
   });
 

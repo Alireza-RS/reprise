@@ -5,9 +5,12 @@
 //
 // Until 1.6.1 there was more here: a room made of noise, which left a haze for
 // a second after every note, and a hand that also turned everything quiet up,
-// the haze with it. A learner heard that as noise, and it is gone.
+// the haze with it. A learner heard that as noise, and it is gone. An orchestra
+// is another matter: it plays in a hall, and one that does not sounds as if
+// everybody sat in a cupboard. So it has one, which can be switched off.
 
 import { audio, output } from './engine';
+import { hallOf } from './hall';
 
 /** How much of its loudness a piece keeps, so that the hand is hardly ever needed. */
 const ROOM_TO_SPARE = 0.85;
@@ -64,4 +67,45 @@ export function stageWithDrums(): AudioNode {
   into.connect(stage());
   band = { ctx, into };
   return into;
+}
+
+/** Everybody has a seat and a loudness of their own there. This makes all of them together as loud as a piece for the piano. */
+export const MANY = 1.4;
+/** How loud the hall is beside the players themselves, in decibels. */
+const HALL = 10 ** (-9.5 / 20);
+/** So much of what reaches the walls is all of the sound together, and the rest comes from the side on which it is played. */
+const TOGETHER = 0.65;
+
+let hall: { ctx: BaseAudioContext; into: GainNode; walls: GainNode } | null = null;
+let isOpen = true;
+
+/** Where the notes of an orchestra go. */
+export function stageInHall(): AudioNode {
+  const ctx = audio();
+  if (hall?.ctx === ctx) return hall.into;
+  const into = ctx.createGain();
+  into.gain.value = MANY;
+  into.connect(stage());
+  const answer = ctx.createConvolver();
+  answer.normalize = false;
+  const ears = hallOf(ctx.sampleRate);
+  const clap = ctx.createBuffer(2, ears[0].length, ctx.sampleRate);
+  ears.forEach((ear, side) => clap.copyToChannel(ear, side));
+  answer.buffer = clap;
+  const [middle, sides, walls] = [ctx.createGain(), ctx.createGain(), ctx.createGain()];
+  middle.channelCount = 1;
+  middle.channelCountMode = 'explicit';
+  middle.gain.value = TOGETHER;
+  sides.gain.value = 1 - TOGETHER;
+  walls.gain.value = isOpen ? HALL : 0;
+  for (const way of [middle, sides]) into.connect(way).connect(answer);
+  answer.connect(walls).connect(stage());
+  hall = { ctx, into, walls };
+  return into;
+}
+
+/** Whether an orchestra is heard in its hall: at once, also while it plays. */
+export function openHall(isIt: boolean): void {
+  isOpen = isIt;
+  hall?.walls.gain.setTargetAtTime(isIt ? HALL : 0, hall.ctx.currentTime, 0.03);
 }

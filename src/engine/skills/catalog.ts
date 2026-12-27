@@ -14,7 +14,7 @@ import { handsPassage } from '../hands/meet';
 import { handsNeeds } from '../hands/needs';
 import { noteName, spelledToMidi } from '../music/notes';
 import { allOfIt, chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
-import type { ScoreNote } from '../score/score';
+import { tempoOf, type ScoreNote } from '../score/score';
 import type { Song } from '../songs/library';
 import type { BktParams } from './bkt';
 import { noteSkillId, readNoteSkill } from './noteskill';
@@ -699,7 +699,7 @@ export class Catalog {
         why: 'beat',
         options: 0,
         // At a tempo that is not yet the song's own.
-        seconds: 15 + Math.round((beats * 60) / (score.tempoBpm * 0.8)),
+        seconds: 15 + Math.round((beats * 60) / (tempoOf(score) * 0.8)),
         needs: 'note',
       };
     }

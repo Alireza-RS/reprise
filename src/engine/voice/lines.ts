@@ -14,7 +14,7 @@
 
 import type { Piece, SungSpot } from '../player/piece';
 import { rules } from '../rules';
-import { performNotes, type Score, type ScoreBar, type ScoreNote } from '../score/score';
+import { performNotes, tempoOf, type Score, type ScoreBar, type ScoreNote } from '../score/score';
 import { beatMs, originOf, type Timeline } from '../time/timeline';
 import type { Due } from './phrasing';
 
@@ -195,7 +195,7 @@ export function linesOf(score: Score): SungLine[] {
   const all = syllablesOf(score);
   if (all.length === 0) return [];
   /** Ticks in a second. */
-  const second = (score.tempoBpm * score.beatTicks) / 60;
+  const second = (tempoOf(score) * score.beatTicks) / 60;
   const lengths = all.map(({ from, to }) => to - from).sort((a, b) => a - b);
   const usual = lengths[lengths.length >> 1]!;
   const firsts = all.filter(({ word }, i) => word && !all[i - 1]?.joined);

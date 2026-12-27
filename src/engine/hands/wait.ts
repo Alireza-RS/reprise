@@ -47,8 +47,10 @@ export class HandsWait {
       if (isComplete) this.goOn();
       return { kind: 'right', index, isComplete, isDone: this.isDone };
     }
-    // A key of this moment once more, or one that came along with a right one.
+    // A key of this moment once more, or one that came along with a right one, or a little note.
     if (this.down.has(midi) || t - this.lastRight < TOGETHER) return IGNORED;
+    if (this.moments[this.index]!.notes.some(({ little }) => little?.includes(midi)))
+      return IGNORED;
     // It is held back a little: the right one may be among those that arrive just now.
     const earlier = this.flush(t);
     this.held ??= { got: midi, t };

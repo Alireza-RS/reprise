@@ -12,6 +12,7 @@
 
 import { rules } from '../rules';
 import type { Grade } from '../schedule/scheduler';
+import { isLittleBefore } from '../score/little';
 import { gradeRun } from '../session/grade';
 import { shortestGap, type Onset, type Timeline } from './timeline';
 
@@ -159,6 +160,7 @@ export function matchPlayed(
     if (used[j] || e.sure === false) return;
     // Taps during the count-in and after the last bar are not part of the passage.
     if (e.at < -windowMs || e.at > timeline.lengthMs) return;
+    if (isLittleBefore({ midi: e.midi, ms: e.at }, onsets)) return;
     if (
       e.source === 'midi' &&
       [...hitAt.values()].some((h) => h.source === 'midi' && Math.abs(h.at - e.at) <= COMPANION_MS)
