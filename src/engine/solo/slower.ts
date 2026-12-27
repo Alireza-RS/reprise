@@ -27,7 +27,7 @@ export interface Slowly {
 /**
  * Points no further apart than this belong to one sound, in ms. Where the voice jumps between two notes
  * there is no point for up to a fiftieth of a second, and its vibrations go on all the same: cut there,
- * the short high notes of a tahrir would be smeared.
+ * the short high notes of tahrir would be smeared.
  */
 const JOINED = 23;
 /** So far from where it is due the next vibration may begin, as a share of its length. */

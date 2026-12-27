@@ -1,4 +1,4 @@
-// The flips of a tahrir: for an instant the voice breaks up into its high
+// The flips of tahrir: for an instant the voice breaks up into its high
 // register and falls back.
 //
 // To find them, the line of the voice is planed: every bump that is narrower
@@ -21,7 +21,7 @@ export interface Flip {
 
 /** Half the width of what is planed off, in moments: narrower bumps than twice this go. */
 const HALF = 14;
-/** The voice may be gone for so many moments between two notes of a tahrir: the throat closes for an instant. */
+/** The voice may be gone for so many moments between two notes of tahrir: the throat closes for an instant. */
 const CLOSED = 8;
 /** A flip goes up by so much, in semitones, and is there for no longer than this, in ms. */
 const LEAST = 1.8;
@@ -125,12 +125,12 @@ export interface Tahrir {
   rate: number;
 }
 
-/** Two flips no further apart than this belong together, in ms, and so many of them are a tahrir. */
+/** Two flips no further apart than this belong together, in ms, and so many of them are tahrir. */
 const NEXT = 420;
 const FEWEST = 3;
 
 /** The places where the flips come one after the other. */
-export function tahrirsOf(flips: readonly Flip[]): Tahrir[] {
+export function tahrirIn(flips: readonly Flip[]): Tahrir[] {
   const runs: Flip[][] = [];
   for (const flip of flips) {
     const last = runs.at(-1);

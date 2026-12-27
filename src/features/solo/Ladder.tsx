@@ -2,11 +2,12 @@
 // note. Everything in it can be touched, and sounds.
 
 import { useState } from 'preact/hooks';
+import { signed } from '../../app/farsi';
 import { audio, audioReady, playNote } from '../../audio/engine';
 import { besidePiano, centsFrom, type Rung } from '../../engine/solo/heights';
+import { Lines, Named, spoken } from '../../ui/farsi';
 import { rem } from '../../ui/rem';
-import { nameOf } from './Picture';
-import { BETWEEN, onPiano } from './words';
+import { aboutKey, BETWEEN, nameOf, onPiano, stayedFor } from './words';
 
 /** A half step is so high, in rem, and this much is left over at both ends. */
 const STEP = 1.45;
@@ -50,17 +51,18 @@ export function Ladder(props: {
   return (
     <div class="ladder-box" data-testid="ladder">
       <div class="ladder" style={{ height: rem(2 * SPARE + ((top - bottom) / 100) * STEP) }}>
-        <span class="ladder-head small muted">Piano</span>
-        <span class="ladder-head small muted is-singer">Singer</span>
+        <span class="ladder-head">پیانو</span>
+        <span class="ladder-head is-singer">خواننده</span>
         {keys.map((one) => (
           <button
             type="button"
             class="ladder-key"
             style={{ top: place(one) }}
-            aria-label={`The key of a piano ${one} cents from the home note: hear it`}
+            aria-label={spoken(aboutKey(one))}
             onClick={() => void hear(one)}
+            data-cents={one}
           >
-            {one < 0 ? `−${-one}` : one}
+            <span>{signed(one)}</span>
           </button>
         ))}
         {rungs.map(({ midi, share }, i) => {
@@ -86,14 +88,16 @@ export function Ladder(props: {
       </div>
       {rung ? (
         <div class="ladder-says" data-testid="rung-says">
-          <p>
-            {onPiano(home, rung.midi)}
-            {onHome &&
-              ` ${Math.round(100 * rung.share)} percent of the time on held notes is spent on it.`}
-          </p>
+          <Lines of={onPiano(home, rung.midi)} />
+          {onHome && <Lines of={stayedFor(rung.share)} />}
           <div class="row">
             <button type="button" onClick={() => void hear(cents, key)} data-testid="beside-key">
-              Hear it, then the nearest key
+              <Named
+                of={[
+                  'اول این، بعد نزدیک‌ترین کلید پیانو',
+                  'This one, then the nearest key of a piano',
+                ]}
+              />
             </button>
             {onHome && cents !== 0 && (
               <button
@@ -104,17 +108,27 @@ export function Ladder(props: {
                 }}
                 data-testid="make-home"
               >
-                This is the home note
+                <Named of={['خانه اینجاست', 'Home is here']} />
               </button>
             )}
           </div>
         </div>
       ) : (
-        <p class="small muted">
-          Touch anything to hear it.
-          {onHome && ' The longer a rung, the longer this singer stays on it.'} A gold one lies
-          between two keys, where a piano has nothing.
-        </p>
+        <div class="ladder-says">
+          <Lines
+            of={
+              onHome
+                ? [
+                    'هر پله را لمس کن تا بشنوی. هرچه بلندتر است، خواننده بیشتر روی آن مانده. پله‌های طلایی میان دو کلید می‌افتند؛ پیانو آنجا چیزی ندارد.',
+                    'Touch a step to hear it. The longer it is, the longer the singer stays on it. The gold ones fall between two keys, where a piano has nothing.',
+                  ]
+                : [
+                    'هر پله را لمس کن تا بشنوی. پلهٔ طلایی میان دو کلید می‌افتد؛ پیانو آنجا چیزی ندارد.',
+                    'Touch a step to hear it. The gold one falls between two keys, where a piano has nothing.',
+                  ]
+            }
+          />
+        </div>
       )}
     </div>
   );

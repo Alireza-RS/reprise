@@ -2,12 +2,15 @@ import { href } from '../app/router';
 import { isBuilt } from './registry';
 import { Stressed } from '../ui/Title';
 import { rem } from '../ui/rem';
+import { InFarsi, Named } from '../ui/farsi';
 import { PageTop } from '../ui/PageTop';
 
 interface Place {
   path: string;
   title: string;
   text: string;
+  /** The same in Farsi, where the part is read in it. */
+  farsi?: { title: string; text: string };
 }
 
 const GROUPS: { title: string; places: Place[] }[] = [
@@ -66,8 +69,12 @@ const GROUPS: { title: string; places: Place[] }[] = [
       },
       {
         path: 'avaz',
-        title: 'Persian singing',
-        text: 'A solo voice phrase by phrase: slowed, laid out on its own ladder of notes, and sung back by you. For avaz, and for any voice that sings alone.',
+        title: 'Traditional avaz',
+        text: 'Phrase by phrase, slowly, in no hurry: listen, sing, and see your voice over the master’s.',
+        farsi: {
+          title: 'آواز سنتی',
+          text: 'جمله‌به‌جمله، آهسته، بی‌عجله: گوش کن، بخوان، صدایت را روی صدای استاد ببین.',
+        },
       },
     ],
   },
@@ -145,6 +152,21 @@ const GROUPS: { title: string; places: Place[] }[] = [
 
 export const ALL_PLACES: Place[] = GROUPS.flatMap((g) => g.places);
 
+/** What a part is called, and what is done there. */
+function Says({ of: { title, text, farsi } }: { of: Place }) {
+  const says = (
+    <>
+      <strong>
+        <Named of={farsi ? [farsi.title, title] : title} />
+      </strong>
+      <span class="small muted">
+        <Named of={farsi ? [farsi.text, text] : text} isSentence />
+      </span>
+    </>
+  );
+  return farsi ? <InFarsi>{says}</InFarsi> : says;
+}
+
 /** Every part of the app on one page: what is built and what is still to come. Nothing is locked. */
 export function RoadmapScreen() {
   const unbuilt = ALL_PLACES.filter((p) => !isBuilt(p.path)).length;
@@ -184,13 +206,11 @@ export function RoadmapScreen() {
                     data-testid={`place-${p.path}`}
                     data-built="yes"
                   >
-                    <strong>{p.title}</strong>
-                    <span class="small muted">{p.text}</span>
+                    <Says of={p} />
                   </a>
                 ) : (
                   <div class="tile unbuilt" data-testid={`place-${p.path}`} data-built="no">
-                    <strong>{p.title}</strong>
-                    <span class="small muted">{p.text}</span>
+                    <Says of={p} />
                     <span class="pill">Not built yet</span>
                   </div>
                 ),

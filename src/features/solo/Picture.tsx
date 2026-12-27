@@ -7,10 +7,12 @@ import type { ReadonlySignal } from '@preact/signals';
 import { useBoxSize } from '../../app/hooks';
 import { viewWindow } from '../../app/host';
 import type { Met } from '../../engine/solo/answer';
-import { centsFrom, type Rung } from '../../engine/solo/heights';
+import type { Rung } from '../../engine/solo/heights';
 import type { Phrase } from '../../engine/solo/solo';
 import type { VoicePoint } from '../../engine/voice/line';
+import { spoken } from '../../ui/farsi';
 import { SIGN } from '../voice/Graph';
+import { aboutPicture, nameOf } from './words';
 
 /** A silence longer than this breaks a line, in ms. */
 const BREAK = 60;
@@ -44,12 +46,6 @@ export function pathOf(
   }
   return d;
 }
-
-/** What a rung is called on the picture. */
-export const nameOf = (home: number, midi: number): string => {
-  const cents = centsFrom(home, midi);
-  return cents === 0 ? 'home' : `${cents > 0 ? '+' : '−'}${Math.abs(cents)}`;
-};
 
 const OUTCOME = { met: 'right', low: 'low', high: 'high', missing: 'missing' } as const;
 
@@ -137,7 +133,7 @@ export function PhrasePicture(props: {
       class="voice-graph solo-graph"
       ref={box}
       role="img"
-      aria-label={`The singer’s line: ${notes.length} held notes${flips.length ? ` and ${flips.length} flips` : ''} in ${seconds.toFixed(1)} seconds${marks ? ', and yours over it' : ''}.`}
+      aria-label={spoken(aboutPicture(notes.length, flips.length, seconds, !!marks))}
       data-testid="solo-graph"
       data-notes={notes.length}
       data-flips={flips.length}

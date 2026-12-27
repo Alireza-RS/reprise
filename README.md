@@ -119,7 +119,7 @@ a test with the queue held up for nine seconds the tab stood in under half a
 second and the first page in under four. There is only ever one tab: further
 clicks bring it to the front.
 
-The plugin's code is one file of about 3.7 MB, and the build refuses to write
+The plugin's code is one file of about 4.2 MB, and the build refuses to write
 it once it weighs more than 4.5 MB (`build/budget.ts`). The limit behind this
 is not ours: on its Standard plan
 [Obsidian's own Sync](https://obsidian.md/help/sync/plans) carries no file of
@@ -973,16 +973,23 @@ The code is in `src/engine/voice/` (hearing a voice, judging a passage, choosing
 finding lines and syllables) and `src/features/voice/` (the pages). `tests/helpers/voice.ts`
 makes the voices for the tests.
 
-### A solo voice, phrase by phrase
+### Avaz (آواز سنتی), phrase by phrase
 
-Avaz, the singing of Persian classical music, has no beat and is hardly ever written down. It is
-learned by ear: a master sings a phrase, and the learner sings it back. "Persian singing", on the
-page "Voice", does that with a recording that you own. It works for anybody who sings alone.
+Avaz, the singing of the classical music of Iran, has no beat and is hardly ever written down. It
+is learned by ear: a master sings a phrase, and the pupil gives it back. The page آواز سنتی
+(traditional avaz), which opens from the page "Voice", does that with a recording. It works for
+anybody who sings alone.
 
-- **A recording.** A file is opened and kept with your record. MP3 and WAV can last 40 minutes,
-  other kinds 12. A record on the turntable, or what plays on Tidal, can be heard through the
-  microphone instead. Then the app keeps the line of the voice and not the sound, and a plain
-  tone sings it to you.
+- **In Farsi.** This page, those behind it and the two lessons that go with it are written in
+  Farsi, with the English under every line, and run from right to left. Titles and poems are in
+  Nastaliq. What is read or pressed is in Zar.
+- **A recording.** The openings of the seven dastgah and the five avaz open when their names are
+  touched. Farahnaz Sahebghalam and Reza Zalpour sing them without an instrument, and the app
+  fetches them from the archive of the music university in Graz (KUG, CC BY-NC-ND 4.0). A file of
+  yours is opened and kept with your record. MP3 and WAV can last 40 minutes, other kinds 12. What
+  sounds in the room, a record, Tidal or one of the moments in the Golha radio programmes that the
+  page leads to, can be heard through the microphone instead. Then the app keeps the line of the
+  voice and not the sound, and a plain tone sings it to you.
 - **Its phrases.** The app cuts where the singer breathes. A phrase can be cut in two, or joined
   to the next one.
 - **The singer's own ladder.** A piano has twelve heights in an octave, once and for all. A voice
@@ -999,8 +1006,8 @@ page "Voice", does that with a recording that you own. It works for anybody who 
   slowed sound, clear enough to follow. How many you sang stands beside how many there were. They
   are not marked as right or wrong.
 
-One phrase at a time also comes up in your sessions. Two lessons go with it, "The notes between
-the keys" and "What a tahrir is", and they name the studies they rest on.
+One phrase at a time also comes up in your sessions. Two lessons go with it, "The notes a piano
+lacks" and "What tahrir is", and they name the studies they rest on.
 
 **A finer ear.** A flip lasts between 25 and 80 thousandths of a second, and the ear that follows
 you while you sing looks at 43 thousandths at a time. So a recording is read a second way, from
@@ -1016,8 +1023,9 @@ into a mouse or a giant. All of 570 made-up flips came through this, slowed, mov
 **Whole recordings.** With ten minutes of singing the page was ready after 8 seconds, and with
 twenty after 19. The hundredth phrase began a tenth of a second after the press.
 
-**Not proven.** All of this was tried on made-up singers, on two short recordings of other
-singers, and on nobody who sings avaz. It follows one voice: where an instrument answers the
+**Not proven.** All of this was tried on made-up singers and on five recordings of real ones. Three
+of these are avaz, and the steps the app found in them are those that the books give for their
+dastgah. But nobody has yet sung avaz into it. It follows one voice: where an instrument answers the
 singer, the line jumps from one to the other. And it cannot hear whether a throat is tight, what
 a poem means, or whether a phrase is beautiful.
 
@@ -1788,7 +1796,12 @@ The choice of look is kept in the practice record, so it comes back with it.
 
 The typefaces of the Folio looks come with the app, so no other site is asked
 for them: Cormorant Garamond, Playfair Display and DM Mono, each under the
-SIL Open Font License 1.1. Their licence texts are in `public/licences/`.
+SIL Open Font License 1.1. So do those of the pages in Farsi, in every look:
+IranNastaliq, drawn by Hossein Zahedi, and IRZar, both of the Information
+Technology Organization of Iran and under the same licence. Only the letters of
+Farsi are left in them, and because the licence asks for a new name then, they
+are called Avaz Nastaliq and Avaz Zar (`borrowed/typefaces/`). The licence texts
+are in `public/licences/`.
 
 The piano is the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
 by Alexander Holm, under the Creative Commons licence Attribution 3.0, cut and evened out for the

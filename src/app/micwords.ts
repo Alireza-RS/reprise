@@ -1,6 +1,7 @@
 // What the state of the microphone means, and what to do about it.
 
 import type { MicState } from '../audio/mic';
+import type { Both } from './farsi';
 import { HOST } from './host';
 
 const IN_OBSIDIAN = HOST === 'obsidian';
@@ -19,3 +20,19 @@ export const MIC_TEXT: Record<MicState, string> = {
     : 'This browser or device offers no microphone to web pages.',
   error: 'The microphone could not be started.',
 };
+
+/** The same on a page that is read in Farsi, for the states in which nothing is heard. */
+const IN_FARSI: Partial<Record<MicState, string>> = {
+  denied: IN_OBSIDIAN
+    ? 'این دستگاه میکروفن را به Obsidian نمی‌دهد، یا میکروفن ندارد. در ویندوز از Settings به Privacy & security و بعد به Microphone برو و آن را برای desktop apps باز کن. در گوشی، مجوزهای خود Obsidian را نگاه کن. بعد دوباره دکمه را بزن.'
+    : 'به مرورگر گفته شده که میکروفن را ندهد. در نوار نشانی، کنار اسم سایت، اجازه‌اش را بده و دوباره دکمه را بزن.',
+  unavailable: IN_OBSIDIAN
+    ? 'میکروفنی به Obsidian نمی‌رسد. ببین وصل و روشن است یا نه.'
+    : 'این مرورگر یا این دستگاه به صفحه‌های وب میکروفن نمی‌دهد.',
+};
+
+/** Why the microphone hears nothing. */
+export const micTrouble = (state: MicState): Both => [
+  IN_FARSI[state] ?? 'میکروفن راه نیفتاد.',
+  MIC_TEXT[state],
+];

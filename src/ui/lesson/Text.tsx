@@ -4,27 +4,56 @@
 
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
+import { digits, type Both } from '../../app/farsi';
 import { href, route } from '../../app/router';
-import { lessonById, type Lesson, type LessonStep, type Source } from '../../content/lessons';
+import {
+  asShown,
+  lessonById,
+  type Lesson,
+  type LessonStep,
+  type Source,
+} from '../../content/lessons';
 import type { Explained } from '../../engine/skills/learner';
 import { ALL_PLACES } from '../../screens/Roadmap';
 import { isBuilt } from '../../screens/registry';
 import { Demo } from '../demos';
+import { InFarsi, Lines, Named, spoken, useFarsi } from '../farsi';
+import {
+  BUILDS_ON,
+  IN_SHORT,
+  LIMITS,
+  SOURCES,
+  stepIs,
+  stepsRead,
+  TAKE_APART,
+  YOUR_WORDS,
+} from './words';
 
-/** Text in which *stars* mark a stressed word. */
-export function Rich(props: { text: string }) {
-  return <>{props.text.split('*').map((part, i) => (i % 2 === 1 ? <em>{part}</em> : part))}</>;
+/** Something of a lesson, on a page in English: a lesson that is read in Farsi runs from right to left there too. */
+export function InItsOwn(props: { lesson: Lesson; children: ComponentChildren }) {
+  return props.lesson.farsi && !useFarsi() ? (
+    <InFarsi>{props.children}</InFarsi>
+  ) : (
+    <>{props.children}</>
+  );
 }
 
-export function Paragraphs(props: { texts: readonly string[] }) {
+export function Paragraphs(props: { texts: readonly (Both | string)[] }) {
   return (
     <>
       {props.texts.map((text) => (
-        <p>
-          <Rich text={text} />
-        </p>
+        <Lines of={text} />
       ))}
     </>
+  );
+}
+
+/** A number in the margin. */
+function InMargin(props: { number: number }) {
+  return (
+    <span class="step-number" aria-hidden="true">
+      {useFarsi() ? digits(props.number) : props.number}
+    </span>
   );
 }
 
@@ -32,16 +61,14 @@ export function Paragraphs(props: { texts: readonly string[] }) {
 export function StepFrame(props: { number: number; children: ComponentChildren }) {
   return (
     <section class="lesson-step" data-testid={`step-${props.number}`} tabIndex={-1}>
-      <span class="step-number" aria-hidden="true">
-        {props.number}
-      </span>
+      <InMargin number={props.number} />
       <div class="step-body">{props.children}</div>
     </section>
   );
 }
 
 /** The text of a step and its demonstration. */
-function StepContent(props: { step: LessonStep }) {
+function StepContent(props: { step: LessonStep<Both | string> }) {
   const { step } = props;
   return (
     <>
@@ -53,14 +80,18 @@ function StepContent(props: { step: LessonStep }) {
 }
 
 /** A step under its title. `note` goes between the two. */
-export function StepText(props: { step: LessonStep; number: number; note?: ComponentChildren }) {
+export function StepText(props: {
+  step: LessonStep<Both | string>;
+  number: number;
+  note?: ComponentChildren;
+}) {
   const { step } = props;
   const place = step.describes ? ALL_PLACES.find((p) => p.path === step.describes) : undefined;
   return (
     <>
       <h3>
-        <span class="unseen">Step {props.number}: </span>
-        {step.title}
+        <span class="unseen">{stepIs(props.number)[useFarsi() ? 0 : 1]}</span>
+        <Named of={step.title} isSentence />
       </h3>
       {place && !isBuilt(place.path) && (
         <p class="label" data-testid="not-built-note">
@@ -84,9 +115,9 @@ export function StepText(props: { step: LessonStep; number: number; note?: Compo
 export function ChainOfThought(props: { lesson: Lesson }) {
   return (
     <ol class="lesson-chain" data-testid="chain">
-      {props.lesson.chain.map((text) => (
+      {asShown(props.lesson).chain.map((text) => (
         <li>
-          <Rich text={text} />
+          <Named of={text} isSentence />
         </li>
       ))}
     </ol>
@@ -97,55 +128,69 @@ export function ChainOfThought(props: { lesson: Lesson }) {
 export function FoldedSteps(props: { lesson: Lesson; upTo?: number }) {
   return (
     <div class="folded-steps">
-      {props.lesson.steps.slice(0, props.upTo).map((step, i) => (
-        <details>
-          <summary>
-            <span class="step-number" aria-hidden="true">
-              {i + 1}
-            </span>
-            {step.title}
-          </summary>
-          {step.guess && <p class="guess-prompt">{step.guess.prompt}</p>}
-          <StepContent step={step} />
-        </details>
-      ))}
+      {asShown(props.lesson)
+        .steps.slice(0, props.upTo)
+        .map((step, i) => (
+          <details>
+            <summary>
+              <InMargin number={i + 1} />
+              <Named of={step.title} isSentence />
+            </summary>
+            {step.guess && <Lines class="guess-prompt" of={step.guess.prompt} />}
+            <StepContent step={step} />
+          </details>
+        ))}
     </div>
   );
 }
 
 function SourceLine(props: { source: Source }) {
-  const { text, doi } = props.source;
-  return (
-    <li>
+  const { text, farsi, doi, url } = props.source;
+  const [to, name] = doi
+    ? [`https://doi.org/${doi}`, `doi:${doi}`]
+    : [url, url && new URL(url).hostname.replace(/^www\./, '')];
+  const english = (
+    <>
       {text}
-      {doi && (
+      {to && (
         <>
           {' '}
-          <a href={`https://doi.org/${doi}`} target="_blank" rel="noopener noreferrer">
-            doi:{doi}
+          <a href={to} target="_blank" rel="noopener noreferrer">
+            {name}
           </a>
         </>
       )}
+    </>
+  );
+  if (!useFarsi()) return <li>{english}</li>;
+  return (
+    <li>
+      {farsi && <span class="fa">{farsi}</span>}
+      <span class="en" lang="en" dir="ltr">
+        {english}
+      </span>
     </li>
   );
 }
 
 /** Where the story stops being exact, where it comes from, and what it rests on. */
 export function Footing(props: { lesson: Lesson }) {
-  const { limits, sources, builds } = props.lesson;
+  const { limits, sources, builds } = asShown(props.lesson);
   return (
     <div class="lesson-footing">
       {limits && (
         <>
-          <h4 class="label">Where this stops being exact</h4>
-          <p>
-            <Rich text={limits} />
-          </p>
+          <h4 class="label">
+            <Named of={LIMITS} />
+          </h4>
+          <Lines of={limits} />
         </>
       )}
       {sources && sources.length > 0 && (
         <>
-          <h4 class="label">Where this comes from</h4>
+          <h4 class="label">
+            <Named of={SOURCES} />
+          </h4>
           <ul class="lesson-sources">
             {sources.map((source) => (
               <SourceLine source={source} />
@@ -155,11 +200,15 @@ export function Footing(props: { lesson: Lesson }) {
       )}
       {builds.length > 0 && (
         <>
-          <h4 class="label">What it builds on</h4>
+          <h4 class="label">
+            <Named of={BUILDS_ON} />
+          </h4>
           <ul class="lesson-sources">
             {builds.map((id) => (
               <li>
-                <a href={href(`why/${id}`)}>{lessonById(id)?.title ?? id}</a>
+                <a class="en" href={href(`why/${id}`)} lang="en" dir="ltr">
+                  {lessonById(id)?.title ?? id}
+                </a>
               </li>
             ))}
           </ul>
@@ -172,22 +221,34 @@ export function Footing(props: { lesson: Lesson }) {
 /** What the learner wrote the last time they explained this. */
 export function OwnWords(props: { said: Explained }) {
   if (!props.said.text) return null;
-  const day = new Date(props.said.t).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'long',
-  });
+  const on = (locale?: string) =>
+    new Date(props.said.t).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+  return (
+    <InYourWords
+      heading={[`${YOUR_WORDS[0]}، ${on('fa-IR')}`, `${YOUR_WORDS[1]}, ${on()}`]}
+      text={props.said.text}
+    />
+  );
+}
+
+/** An explanation of the learner's, in whichever language it was written. */
+export function InYourWords(props: { heading: Both; text: string }) {
   return (
     <div class="own-words" data-testid="own-words">
-      <h4 class="label">In your own words, {day}</h4>
-      <p>{props.said.text}</p>
+      <h4 class="label">
+        <Named of={props.heading} />
+      </h4>
+      <p dir="auto">{props.text}</p>
     </div>
   );
 }
 
 /** How far a lesson has been read: a dot for every step. */
 export function StepDots(props: { of: number; read: number }) {
+  const isFarsi = useFarsi();
+  const says = stepsRead(props.read, props.of);
   return (
-    <span class="step-dots" role="img" aria-label={`${props.read} of ${props.of} steps read`}>
+    <span class="step-dots" role="img" aria-label={isFarsi ? spoken(says) : says[1]}>
       {Array.from({ length: props.of }, (_, i) => (
         <i class={i < props.read ? 'read' : ''} />
       ))}
@@ -199,37 +260,55 @@ export function StepDots(props: { of: number; read: number }) {
 export function InShort(props: { lesson: Lesson; heading?: boolean }) {
   const { lesson } = props;
   return (
-    <div class="lesson" data-testid="lesson" data-lesson={lesson.id} data-view="short">
-      {props.heading !== false && <h2>{lesson.title}</h2>}
-      <ChainOfThought lesson={lesson} />
-      <details class="take-apart" data-testid="take-apart">
-        <summary>Take it apart, step by step</summary>
-        <FoldedSteps lesson={lesson} />
-      </details>
-    </div>
+    <InItsOwn lesson={lesson}>
+      <div class="lesson" data-testid="lesson" data-lesson={lesson.id} data-view="short">
+        {props.heading !== false && (
+          <h2>
+            <Named of={asShown(lesson).title} />
+          </h2>
+        )}
+        <ChainOfThought lesson={lesson} />
+        <details class="take-apart" data-testid="take-apart">
+          <summary>
+            <Named of={TAKE_APART} />
+          </summary>
+          <FoldedSteps lesson={lesson} />
+        </details>
+      </div>
+    </InItsOwn>
   );
 }
 
 /** Everything at once, for somebody who has read it before or wants to see it all. */
-export function Whole(props: { lesson: Lesson; said?: Explained | undefined }) {
+export function Whole(props: {
+  lesson: Lesson;
+  said?: Explained | undefined;
+  /** The title stands at the top of the page already. */
+  isTitled?: boolean;
+}) {
   const { lesson, said } = props;
+  const { title, opening, steps } = asShown(lesson);
   return (
     <article class="lesson" data-testid="lesson" data-lesson={lesson.id} data-view="whole">
-      <h2>{lesson.title}</h2>
-      <p class="lesson-opening">
-        <Rich text={lesson.opening} />
-      </p>
-      {lesson.steps.map((step, i) => (
+      {!props.isTitled && (
+        <h2>
+          <Named of={title} />
+        </h2>
+      )}
+      <Lines class="lesson-opening" of={opening} />
+      {steps.map((step, i) => (
         <StepFrame number={i + 1}>
           <StepText
             step={step}
             number={i + 1}
-            note={step.guess && <p class="guess-prompt">{step.guess.prompt}</p>}
+            note={step.guess && <Lines class="guess-prompt" of={step.guess.prompt} />}
           />
         </StepFrame>
       ))}
       <section class="lesson-end">
-        <h3>The whole argument in short</h3>
+        <h3>
+          <Named of={IN_SHORT} />
+        </h3>
         <ChainOfThought lesson={lesson} />
         {said && <OwnWords said={said} />}
         <Footing lesson={lesson} />

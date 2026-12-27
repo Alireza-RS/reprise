@@ -1,22 +1,24 @@
 // Solos of the learner's own: how a recording is taken in, how its line is
 // found again, and how any stretch of it is heard, as slow as one likes.
 
-import { docsVersion, now, putDoc, solos, store } from '../../app/state';
+import { digits } from '../../app/farsi';
+import { docsVersion, learner, now, putDoc, solos, store } from '../../app/state';
 import { audio } from '../../audio/engine';
 import { heldWhole, playTracks, stretchesOf, type Stretches } from '../../audio/tracks';
 import { titleFromName } from '../../engine/files/read';
 import type { Piece } from '../../engine/player/piece';
+import { SOLO_SKILL } from '../../engine/skills/catalog';
 import { fineLine, FineEar } from '../../engine/solo/fine';
 import { packLine, unpackLine } from '../../engine/solo/packed';
 import { phrasesOf, within, type Span } from '../../engine/solo/phrases';
 import { slowed } from '../../engine/solo/slower';
-import type { Solo } from '../../engine/solo/solo';
+import { nameOfPhrase, type Solo } from '../../engine/solo/solo';
 import { toneOf } from '../../engine/solo/tone';
 import { STRETCH, type Cut } from '../../engine/tracks/cut';
 import type { VoicePoint } from '../../engine/voice/line';
 import { aboutPage } from '../songs/beats';
 import { rows } from '../songs/fresh';
-import { NotTaken, UNREADABLE } from '../songs/soundfiles';
+import { NotTaken } from '../songs/soundfiles';
 import { apart } from '../songs/tracks';
 
 /** What a solo is kept under in the record, and the line of one that has no recording. */
@@ -24,6 +26,10 @@ const SOLO = 'solo';
 const LINE = 'solo-line';
 
 export const pageOf = (id: string): string => `avaz/${encodeURIComponent(id)}`;
+
+/** Whether a phrase, counted from 0, has been given back well. */
+export const doneOn = (id: string, solo: Solo, k: number): boolean =>
+  learner().get(SOLO_SKILL)?.on?.has(nameOfPhrase(id, solo.phrases[k]!)) ?? false;
 
 // ---- taking one in ------------------------------------------------------------------------
 
@@ -40,6 +46,7 @@ export const LONGEST = 40 * 60;
 const LEAST = 1;
 
 const minutes = (seconds: number): number => Math.round(seconds / 60);
+const megabytes = (bytes: number): number => Math.round(bytes / 1_000_000);
 
 /** The stretches of a sound file, however it can be read, and how long it is. */
 async function opened(file: Blob, hz: number, known?: Cut) {
@@ -47,9 +54,10 @@ async function opened(file: Blob, hz: number, known?: Cut) {
   if (found)
     return { stretch: stretchesOf(file, found.cut, hz), seconds: found.seconds, cut: found.cut };
   if (file.size > LARGEST_WHOLE)
-    throw new NotTaken(
-      `This file has ${Math.round(file.size / 1_000_000)} MB, and of its kind files of up to ${LARGEST_WHOLE / 1_000_000} MB are taken, because it has to be held in memory unpacked. Saved as MP3 or WAV it can be longer.`,
-    );
+    throw new NotTaken([
+      `این فایل ${digits(megabytes(file.size))} مگابایت است. فایلی از این نوع باید یکجا در حافظه باز شود، پس تا ${digits(megabytes(LARGEST_WHOLE))} مگابایت می‌شود. اگر MP3 یا WAV باشد، بلندتر هم می‌شود.`,
+      `This file has ${megabytes(file.size)} MB. One of its kind has to be held in memory as a whole, so up to ${megabytes(LARGEST_WHOLE)} MB are opened. As MP3 or WAV it can be longer.`,
+    ]);
   return { ...(await heldWhole(file, hz)), cut: undefined };
 }
 
@@ -99,35 +107,47 @@ export async function dropSolo(id: string, solo: Solo): Promise<void> {
   docsVersion.value += 1;
 }
 
-const NOBODY =
-  'The app heard nobody sing in it. It needs a recording of one voice, with no band under it.';
+/** What an avaz is called that brought no name with it. */
+export const NAMELESS = 'آواز بی‌نام';
 
-/** Takes a recording in, and says which page it has then. */
+/** Takes a recording in, and says which page it has then. `about` is what is known of one that the app has fetched itself. */
 export async function takeSolo(
   [file]: readonly File[],
   onFar: (share: number) => void,
+  about?: Pick<Solo, 'title' | 'from'>,
 ): Promise<string> {
-  if (!file) throw new NotTaken('No file was chosen.');
+  if (!file) throw new NotTaken(['فایلی انتخاب نشد.', 'No file was chosen.']);
   if (file.size > LARGEST)
-    throw new NotTaken(
-      `This file has ${Math.round(file.size / 1_000_000)} MB, and files of up to ${LARGEST / 1_000_000} MB are taken.`,
-    );
+    throw new NotTaken([
+      `این فایل ${digits(megabytes(file.size))} مگابایت است، و تا ${digits(megabytes(LARGEST))} مگابایت باز می‌شود.`,
+      `This file has ${megabytes(file.size)} MB, and files of up to ${megabytes(LARGEST)} MB are opened.`,
+    ]);
   const unreadable = (error: unknown): never => {
-    throw error instanceof NotTaken ? error : new NotTaken(`This file ${UNREADABLE}`);
+    if (error instanceof NotTaken) throw error;
+    throw new NotTaken([
+      'این فایل صدا نیست، یا این دستگاه نمی‌تواند بازش کند. MP3، M4A، WAV، OGG و FLAC تقریباً همه‌جا باز می‌شوند.',
+      'This file is no sound, or this device cannot open it. MP3, M4A, WAV, OGG and FLAC files open nearly everywhere.',
+    ]);
   };
   const { stretch, seconds, cut } = await opened(file, HEARD_AT).catch(unreadable);
   const most = cut ? LONGEST : LONGEST_WHOLE;
   if (seconds > most)
-    throw new NotTaken(
-      `This recording is ${minutes(seconds)} minutes long, and up to ${minutes(most)} are taken${cut ? '' : ' of its kind. As an MP3 or WAV file it can be longer'}. Cut out the part that you want to learn.`,
-    );
+    throw new NotTaken([
+      `این آواز ${digits(minutes(seconds))} دقیقه است، و ${cut ? '' : 'از این نوع '}تا ${digits(minutes(most))} دقیقه باز می‌شود.${cut ? '' : ' اگر MP3 یا WAV باشد، بلندتر هم می‌شود.'} آن تکه‌ای را که می‌خواهی یاد بگیری جدا کن.`,
+      `This recording is ${minutes(seconds)} minutes long, and up to ${minutes(most)} are opened${cut ? '' : ' of its kind. As MP3 or WAV it can be longer'}. Cut out the part that you want to learn.`,
+    ]);
   const line = await listened(stretch, seconds, onFar).catch(unreadable);
   const phrases = phrasesOf(line, seconds);
-  if (line.length * 0.005 < LEAST || phrases.length === 0) throw new NotTaken(NOBODY);
+  if (line.length * 0.005 < LEAST || phrases.length === 0)
+    throw new NotTaken([
+      'در این فایل صدای خواننده‌ای پیدا نشد. آوازی باز کن که در آن یک نفر تنها می‌خواند، بی‌ساز.',
+      'No singer was found in this file. Open one in which somebody sings alone, with no instrument.',
+    ]);
   const { id } = await store.putBlob(SOLO, file);
   await shelve(id, line);
   await keepSolo(id, {
-    title: titleFromName(file.name) || 'A solo',
+    title: titleFromName(file.name) || NAMELESS,
+    ...about,
     added: now().getTime(),
     seconds,
     file: id,

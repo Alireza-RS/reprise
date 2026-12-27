@@ -3,6 +3,7 @@
 
 import { signal, useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Both } from '../../app/farsi';
 import { viewWindow } from '../../app/host';
 import { prefs } from '../../app/state';
 import { audio, audioReady, feedbackSound, playRecorded, type Playing } from '../../audio/engine';
@@ -16,18 +17,24 @@ import { sungIn } from '../../engine/solo/phrases';
 import { nameOfPhrase, phraseOf, type Known, type Solo } from '../../engine/solo/solo';
 import { middle, type VoicePoint } from '../../engine/voice/line';
 import { Dock } from '../../ui/Dock';
+import { Lines, Named, spoken } from '../../ui/farsi';
 import { isOwn, useHearing } from '../voice/hearing';
 import { hearsItself } from '../voice/itself';
 import { MicGate, useResultInView } from '../voice/parts';
 import { useDrone } from './drone';
 import { fineOf, heardAt } from './keep';
 import { PhrasePicture } from './Picture';
-import { aboutFlips, toldOf, type Told } from './words';
+import { aboutLeaps, DONE as FINISHED, ONE_MOMENT, STOP, toldOf, type Told } from './words';
 
 /** How fast a phrase is played: chosen for one, it stays for the next. */
 export const SPEEDS = [1, 0.75, 0.5, 0.35] as const;
 const speed = signal<number>(1);
-const SAID: Record<number, string> = { 1: 'As sung', 0.75: '75 %', 0.5: 'Half', 0.35: 'A third' };
+const SAID: Record<number, Both> = {
+  1: ['همان‌طور که خوانده', 'As sung'],
+  0.75: ['سه‌چهارم', 'Three quarters'],
+  0.5: ['نصف', 'Half'],
+  0.35: ['یک‌سوم', 'A third'],
+};
 
 /** Somebody who has begun is done after so much silence, in ms. Somebody who has not yet sung much is given longer. */
 const DONE = 1700;
@@ -38,6 +45,15 @@ const NOBODY = 12_000;
 const ROOM = 0.004;
 /** So many ms of voice each point of the line stands for while somebody sings. */
 const POINT = 10.7;
+
+const AGAIN: Both = ['دوباره', 'Again'];
+/** What is going on, while it goes on. */
+const GOES_ON = {
+  ready: ONE_MOMENT,
+  playing: ['گوش کن', 'Listen'],
+  singing: ['نوبت توست. عجله نکن.', 'Your turn. Take your time.'],
+  looking: ['ببینیم چه خواندی…', 'Let us see what you sang…'],
+} satisfies Record<string, Both>;
 
 interface Tried {
   answer: Answer | null;
@@ -56,7 +72,7 @@ export function PhraseTry(props: {
   k: number;
   onMove: (cents: number) => void;
   /** What leads on from a try, by whether it went well. Null where another try does. */
-  onward: (isRight: boolean) => { says: string; go: (result: DrillResult) => void } | null;
+  onward: (isRight: boolean) => { says: Both; go: (result: DrillResult) => void } | null;
 }) {
   const { id, solo, known, k, onMove, onward } = props;
   const span = solo.phrases[k]!;
@@ -293,7 +309,7 @@ export function PhraseTry(props: {
   const canSing = micState.value === 'on';
   const lead = tried?.result && onward(tried.result.correct);
   const slower = SPEEDS.find((one) => one < speed.value);
-  const flips = aboutFlips(phrase.flips, tried?.result ? tried.flips : null);
+  const leaps = aboutLeaps(phrase.flips, tried?.result ? tried.flips : null);
   const both = () => void sound(() => void listen());
   const { told } = tried ?? {};
   return (
@@ -314,12 +330,17 @@ export function PhraseTry(props: {
         at={at}
         isRunning={isMoving}
       />
-      <p class="small muted solo-key">
-        <span class="is-singer">The singer</span>
-        {(tried?.answer || phase === 'singing') && <span class="is-you">You</span>}
-        <span>Lines across: where this singer holds notes, in cents from the home note.</span>
-      </p>
-      <div class="row" role="group" aria-label="How fast it is played">
+      <div class="solo-key">
+        <span class="is-singer">خواننده</span>
+        {(tried?.answer || phase === 'singing') && <span class="is-you">تو</span>}
+        <Lines
+          of={[
+            'خط‌های افقی پرده‌های این خواننده‌اند، و عددها فاصله تا خانه، به سِنت.',
+            'The lines across are the steps of this singer, and the numbers the distance from home, in cents.',
+          ]}
+        />
+      </div>
+      <div class="row" role="group" aria-label={spoken(['با چه سرعتی', 'How fast'])}>
         {SPEEDS.map((one) => (
           <button
             type="button"
@@ -328,7 +349,7 @@ export function PhraseTry(props: {
             onClick={() => (speed.value = one)}
             data-testid={`speed-${one}`}
           >
-            {SAID[one]}
+            <Named of={SAID[one]!} />
           </button>
         ))}
         <button
@@ -338,14 +359,24 @@ export function PhraseTry(props: {
           onClick={drone.turn}
           data-testid="drone"
         >
-          {drone.isFetching ? 'Fetching the cello…' : 'Hold the home note'}
+          <Named
+            of={
+              drone.isFetching
+                ? ['ویولن‌سل در راه است…', 'The cello is on its way…']
+                : ['واخوان', 'Hold the home note']
+            }
+          />
         </button>
       </div>
       {isMissing && (
-        <p class="note-box bad left" data-testid="solo-missing">
-          The recording is not on this device, so it cannot be heard here. A record that travels
-          between devices can leave large files behind.
-        </p>
+        <div class="note-box bad" data-testid="solo-missing">
+          <Lines
+            of={[
+              'صدای این آواز روی این دستگاه نیست، پس اینجا شنیده نمی‌شود. فایل‌های بزرگ گاهی در راهِ دستگاهی به دستگاه دیگر جا می‌مانند.',
+              'The sound of this one is not on this device, so it cannot be heard here. Large files are sometimes left behind on the way from one device to another.',
+            ]}
+          />
+        </div>
       )}
       {!tried && (
         <Dock playing={!isResting}>
@@ -359,7 +390,7 @@ export function PhraseTry(props: {
                   onClick={both}
                   data-testid="hear-and-sing"
                 >
-                  Hear it, then sing it
+                  <Named of={['گوش کن، بعد بخوان', 'Hear it, then sing it']} />
                 </button>
               )}
               <button
@@ -368,32 +399,26 @@ export function PhraseTry(props: {
                 onClick={() => void sound(() => setPhase('rest'))}
                 data-testid="only-hear"
               >
-                {canSing ? 'Only hear it' : 'Hear it'}
+                <Named of={canSing ? ['فقط گوش کن', 'Only hear it'] : ['گوش کن', 'Hear it']} />
               </button>
               {canSing && (
                 <button type="button" onClick={() => void listen()} data-testid="only-sing">
-                  Only sing it
+                  <Named of={['فقط بخوان', 'Only sing it']} />
                 </button>
               )}
             </div>
           ) : (
             <div class="row">
               <span role="status">
-                {phase === 'ready'
-                  ? 'One moment…'
-                  : phase === 'playing'
-                    ? 'Listen'
-                    : phase === 'singing'
-                      ? 'Your turn. Take your own time.'
-                      : 'Looking at it…'}
+                <Named of={GOES_ON[phase]} />
               </span>
               {phase === 'singing' && (
                 <button type="button" class="primary" onClick={judge} data-testid="sung-it">
-                  Done
+                  <Named of={FINISHED} />
                 </button>
               )}
               <button type="button" class="quiet" onClick={stop} data-testid="stop-solo">
-                Stop
+                <Named of={STOP} />
               </button>
             </div>
           )}
@@ -408,23 +433,32 @@ export function PhraseTry(props: {
               result={tried.result}
               auto={false}
               isPlaced
-              label={lead?.says ?? 'Again'}
+              label={<Named of={lead?.says ?? AGAIN} />}
               onNext={() => (lead ? lead.go(tried.result!) : both())}
             >
-              <p data-testid="solo-said">
-                <strong>{told.head}</strong> {told.more}
-              </p>
+              <div data-testid="solo-said">
+                <p class="fa">
+                  <strong>{told.head[0]}</strong> {told.more.map(([fa]) => fa).join(' ')}
+                </p>
+                <p class="en" lang="en" dir="ltr">
+                  <strong>{told.head[1]}</strong> {told.more.map(([, en]) => en).join(' ')}
+                </p>
+              </div>
             </Outcome>
           ) : (
-            <p class="note-box left" data-testid="solo-said">
-              <strong>The app heard too little of you.</strong> Sing a little louder, or nearer to
-              the microphone.
-            </p>
+            <div class="note-box" data-testid="solo-said">
+              <Lines
+                of={[
+                  'صدایت کم رسید. کمی بلندتر بخوان، یا به میکروفن نزدیک‌تر شو.',
+                  'Too little of your voice came through. Sing a little louder, or nearer to the microphone.',
+                ]}
+              />
+            </div>
           )}
           <div class="row">
             {(lead || !tried.result) && (
               <button type="button" onClick={both} data-testid="again-solo">
-                Again
+                <Named of={AGAIN} />
               </button>
             )}
             {told && !told.isRight && !told.isElsewhere && slower && (
@@ -436,7 +470,7 @@ export function PhraseTry(props: {
                 }}
                 data-testid="slower-solo"
               >
-                Hear it slower
+                <Named of={['آهسته‌تر بشنو', 'Hear it slower']} />
               </button>
             )}
             {told?.isElsewhere && (
@@ -448,7 +482,7 @@ export function PhraseTry(props: {
                 }}
                 data-testid="move-solo"
               >
-                Move it to where I sang it
+                <Named of={['بیاورش همان‌جا که من خواندم', 'Bring it to where I sang it']} />
               </button>
             )}
             <button
@@ -459,21 +493,25 @@ export function PhraseTry(props: {
               }}
               data-testid="hear-self"
             >
-              {isReplaying ? 'Stop' : 'Hear yourself'}
+              <Named of={isReplaying ? STOP : ['صدای خودت را بشنو', 'Hear yourself']} />
             </button>
           </div>
         </>
       )}
-      {flips && (
-        <p class="small left" data-testid="about-flips">
-          {flips}
-        </p>
+      {leaps && (
+        <div class="left" data-testid="about-flips">
+          <Lines of={leaps} />
+        </div>
       )}
       {drone.isOn && live.current.isPrivate === false && (
-        <p class="small muted">
-          The home note falls silent while you sing, because the microphone would hear it. With
-          headphones on it stays.
-        </p>
+        <div class="left">
+          <Lines
+            of={[
+              'وقتی می‌خوانی واخوان ساکت می‌شود، چون میکروفن آن را هم می‌شنود. با هدفون می‌ماند.',
+              'The home note falls silent while you sing, because the microphone would hear it too. With headphones on it stays.',
+            ]}
+          />
+        </div>
       )}
     </div>
   );

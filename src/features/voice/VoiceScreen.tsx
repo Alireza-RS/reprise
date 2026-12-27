@@ -15,7 +15,9 @@ import { fitTune } from '../../engine/voice/fit';
 import { middle } from '../../engine/voice/line';
 import type { Way } from '../../engine/voice/phrasing';
 import type { VoiceRange } from '../../engine/voice/range';
+import { InFarsi, Lines, Named } from '../../ui/farsi';
 import { PageTop } from '../../ui/PageTop';
+import { DOOR, NAME as AVAZ } from '../solo/words';
 import { VoiceGraph } from './Graph';
 import { useHearing } from './hearing';
 import { WAY_NAMES } from './lineWords';
@@ -291,17 +293,16 @@ export function VoiceScreen() {
         </div>
       </section>
 
-      <section class="card" data-testid="solo-door">
-        <h2>Persian singing, and any solo voice</h2>
-        <p>
-          Open a recording of somebody who sings alone. The app cuts it at the breaths, slows a
-          phrase down without making it lower, and lays your voice over the singer’s, on the notes
-          of that singer and not on those of a piano.
+      <InFarsi class="card" data-testid="solo-door">
+        <h2 class="nastaliq">{AVAZ[0]}</h2>
+        <p class="cap" lang="en" dir="ltr">
+          {AVAZ[1]}
         </p>
+        <Lines of={DOOR} />
         <a class="button" href={href('avaz')} data-testid="to-avaz">
-          A solo, phrase by phrase
+          <Named of={['بیا تو', 'Come in']} />
         </a>
-      </section>
+      </InFarsi>
 
       <section class="card" data-testid="only-looking">
         <h2>Just look</h2>
@@ -339,7 +340,7 @@ export function VoiceScreen() {
           A voice is steered by ear, and that can be trained. Seven lessons explain it from the
           beginning: what vibrates in your throat, what moves the pitch when you did not mean to,
           which part of a word belongs on the beat, where a line breathes, why some singers are late
-          on purpose, which notes lie between the keys of a piano, and what a tahrir is.
+          on purpose, which notes lie between the keys of a piano, and what tahrir is.
         </p>
         <div class="row left">
           {LESSONS_OF_SINGING.map((id) => (

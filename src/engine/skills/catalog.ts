@@ -154,14 +154,14 @@ export const VOICE_SKILLS: readonly FixedSkill[] = [
 ];
 
 /**
- * Singing back a phrase of a solo that the learner has opened. It is no exercise like those above: nothing
- * leads to it, and no session asks for it before the learner has done it once.
+ * Giving back a phrase of avaz, or of any other solo that the learner has opened. It is no exercise like
+ * those above: nothing leads to it, and no session asks for it before the learner has done it once.
  */
 export const SOLO_SKILL = 'voice.answer';
 const SOLO_SKILLS: readonly FixedSkill[] = [
   {
     id: SOLO_SKILL,
-    title: 'Sing back a phrase of a solo voice',
+    title: 'Give back a phrase of avaz',
     short: 'Answer',
     drill: 'solo-answer',
     prereqs: ['voice.match'],

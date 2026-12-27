@@ -265,15 +265,21 @@
 /* ---- The folio family: type and shape ---- */
 [data-theme='folio'],
 [data-theme='nocturne'] {
-  --font-body: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
-  --font-display: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  --font-title: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --font-label: 'DM Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
-  --font-aside: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* (Avaz Zar has only Farsi in it: it is there for the name that somebody has given a song.) */
+  --font-body:
+    'DM Mono', 'Avaz Zar', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --font-display:
+    'Cormorant Garamond', 'Avaz Zar', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-title: 'Playfair Display', 'Avaz Zar', Georgia, 'Times New Roman', serif;
+  --font-label:
+    'DM Mono', 'Avaz Zar', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --font-aside:
+    'Cormorant Garamond', 'Avaz Zar', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   /* The gold of a title is for large type. A line of ordinary size has the darker one, which can be read. */
   --aside-ink: var(--link);
   /* Text that is read for minutes and not for a moment: a book's typeface, and room between lines. */
-  --font-read: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-read:
+    'Cormorant Garamond', 'Avaz Zar', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --read-size: 1.3rem;
   --read-weight: 500;
   --read-leading: 1.42;

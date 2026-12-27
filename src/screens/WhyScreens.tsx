@@ -1,9 +1,8 @@
 import { useRef, useState } from 'preact/hooks';
-import { plural } from '../app/format';
 import { scrollToTop } from '../app/host';
 import { href } from '../app/router';
 import { catalog, learner, record } from '../app/state';
-import { CHAPTERS, LESSONS, lessonById, type Lesson } from '../content/lessons';
+import { asShown, CHAPTERS, LESSONS, lessonById, type Lesson } from '../content/lessons';
 import { lessonMinutes } from '../content/lessons/parts';
 import { ResultShown } from '../drills/common';
 import { keepResult } from '../drills/keep';
@@ -11,30 +10,53 @@ import { AskAbout } from '../drills/Why';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
 import type { Learner } from '../engine/skills/learner';
 import type { SkillDef } from '../engine/skills/types';
+import { Beyt, InFarsi, Lines, Named } from '../ui/farsi';
 import { Reader } from '../ui/lesson/Reader';
-import { StepDots, Whole } from '../ui/lesson/Text';
-import { PageTop } from '../ui/PageTop';
+import { InItsOwn, StepDots, Whole } from '../ui/lesson/Text';
+import {
+  AGAIN,
+  ALL,
+  ANOTHER,
+  answered,
+  ASK_ME,
+  both,
+  EXPLAIN_AGAIN,
+  IN_RECORD,
+  minutesLong,
+  nextIs,
+  SHOW_WHOLE,
+  STEP_BY_STEP,
+  UNDERSTOOD,
+} from '../ui/lesson/words';
+import { FarsiTop, PageTop } from '../ui/PageTop';
 
 /** One lesson in the list: what it settles, how long it is, and how far it has been read. */
 function LessonTile(props: { lesson: Lesson; model: Learner }) {
   const { lesson, model } = props;
   const state = model.get(`theory.${lesson.id}`);
   const read = Math.min(model.stepsRead(lesson.id), lesson.steps.length);
+  const { title, gist } = asShown(lesson);
   return (
     <a class="tile" href={href(`why/${lesson.id}`)} data-testid={`lesson-${lesson.id}`}>
-      <strong>{lesson.title}</strong>
-      <span class="small muted">{lesson.gist}</span>
-      <span class="lesson-meta">
-        <StepDots of={lesson.steps.length} read={read} />
-        <span class="small muted">{lessonMinutes(lesson)} min</span>
-        {state && (
-          <span class={`pill${state.pKnow >= KNOWN_THRESHOLD ? ' good' : ''}`}>
-            {state.pKnow >= KNOWN_THRESHOLD
-              ? 'understood'
-              : `${plural(state.attempts, 'question')} answered`}
+      <InItsOwn lesson={lesson}>
+        <strong>
+          <Named of={title} />
+        </strong>
+        <span class="small muted">
+          <Named of={gist} isSentence />
+        </span>
+        <span class="lesson-meta">
+          <StepDots of={lesson.steps.length} read={read} />
+          <span class="small muted">
+            <Named of={minutesLong(lessonMinutes(lesson))} />
           </span>
-        )}
-      </span>
+          {state && (
+            <span class={`pill${state.pKnow >= KNOWN_THRESHOLD ? ' good' : ''}`}>
+              <Named of={state.pKnow >= KNOWN_THRESHOLD ? UNDERSTOOD : answered(state.attempts)} />
+            </span>
+          )}
+        </span>
+      </InItsOwn>
     </a>
   );
 }
@@ -87,6 +109,7 @@ export function WhyScreen(props: { lessonId: string }) {
 
 function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
   const { lesson, def } = props;
+  const { farsi } = lesson;
   const model = learner();
   const count = lesson.steps.length;
   const finished = model.stepsRead(lesson.id) >= count;
@@ -109,9 +132,8 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
     show('ask');
   };
 
-  return (
-    <main class="page" data-testid="why-screen" data-view={view}>
-      <PageTop title="Why it works" label="A lesson" above="why" />
+  const shown = (
+    <>
       {view === 'read' && (
         <>
           <Reader
@@ -119,6 +141,7 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
             from={Math.min(model.stepsRead(lesson.id), count)}
             part={null}
             onEnd={ask}
+            isTitled={!!farsi}
           />
           <p class="center">
             <button
@@ -127,17 +150,17 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
               data-testid="show-whole"
               onClick={() => show('whole')}
             >
-              Show the whole lesson at once
+              <Named of={SHOW_WHOLE} />
             </button>
           </p>
         </>
       )}
       {view === 'whole' && (
         <>
-          <Whole lesson={lesson} said={model.explained.get(lesson.id)} />
+          <Whole lesson={lesson} said={model.explained.get(lesson.id)} isTitled={!!farsi} />
           <div class="row center-row">
             <button type="button" class="primary" data-testid="ask-me" onClick={ask}>
-              Ask me a question about it
+              <Named of={ASK_ME} />
             </button>
             <button
               type="button"
@@ -145,7 +168,7 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
               data-testid="step-by-step"
               onClick={() => show('read')}
             >
-              {finished ? 'Explain it again' : 'One step at a time'}
+              <Named of={finished ? EXPLAIN_AGAIN : STEP_BY_STEP} />
             </button>
           </div>
         </>
@@ -167,25 +190,37 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
       )}
       {view === 'answered' && (
         <div class="card" data-testid="lesson-answered">
-          <p>That is in your record. Another of its questions will come up when it is time.</p>
+          <Lines of={IN_RECORD} />
           <div class="row">
             {after && (
               <a class="button primary" href={href(`why/${after.id}`)} data-testid="next-lesson">
-                Next: {after.title}
+                <Named of={nextIs(both(asShown(after).title))} />
               </a>
             )}
             <button type="button" data-testid="another-question" onClick={ask}>
-              Another question
+              <Named of={ANOTHER} />
             </button>
             <button type="button" class="quiet" onClick={() => show('whole')}>
-              The lesson again
+              <Named of={AGAIN} />
             </button>
             <a class="button quiet" href={href('why')}>
-              All lessons
+              <Named of={ALL} />
             </a>
           </div>
         </div>
       )}
+    </>
+  );
+  return farsi ? (
+    <InFarsi isPage data-testid="why-screen" data-view={view}>
+      <FarsiTop title={farsi.title[0]} under={farsi.title[1]} above="why" />
+      <Beyt of={farsi.beyt} />
+      {shown}
+    </InFarsi>
+  ) : (
+    <main class="page" data-testid="why-screen" data-view={view}>
+      <PageTop title="Why it works" label="A lesson" above="why" />
+      {shown}
     </main>
   );
 }

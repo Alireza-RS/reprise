@@ -14,6 +14,7 @@ import baseCss from '../styles/base.css?inline';
 import boardCss from '../styles/board.css?inline';
 import boxCss from '../styles/box.css?inline';
 import earCss from '../styles/ear.css?inline';
+import farsiCss from '../styles/farsi.css?inline';
 import chartsCss from '../styles/charts.css?inline';
 import handsCss from '../styles/hands.css?inline';
 import recordingCss from '../styles/recording.css?inline';
@@ -346,7 +347,7 @@ export async function openApp(
   into.empty();
   const { frame, root } = boxIn(
     into,
-    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${chordsCss}\n${chartsCss}\n${recordingCss}\n${guitarCss}\n${freestyleCss}\n${handsCss}`,
+    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${chordsCss}\n${chartsCss}\n${recordingCss}\n${guitarCss}\n${freestyleCss}\n${handsCss}\n${farsiCss}`,
   );
   frame.style.height = '100%';
   root.dataset.testid = 'reprise-app';

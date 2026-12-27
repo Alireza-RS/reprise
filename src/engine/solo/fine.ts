@@ -1,8 +1,8 @@
 // The line of a voice, fine enough for the quickest thing a voice can do.
 //
-// In Persian singing (and in yodelling, and in many other places) the voice
-// flips up for an instant and is back before one can say where it was: the
-// high note of a tahrir lasts between 25 and 80 thousandths of a second. The
+// In avaz (and in yodelling, and in many other places) the voice flips up for
+// an instant and is back before one can say where it was: the high note in
+// tahrir lasts between 25 and 80 thousandths of a second. The
 // ear that listens while somebody sings (voice/ear.ts) looks at 43 thousandths
 // at a time, because that makes it sure. Through such a window the flip is a
 // smear.

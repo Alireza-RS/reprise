@@ -181,6 +181,8 @@ test('the app says whose copy it is, where its code is kept, and whose work it i
     './licences/cormorant-garamond-OFL.txt',
     './licences/playfair-display-OFL.txt',
     './licences/dm-mono-OFL.txt',
+    './licences/avaz-nastaliq-OFL.txt',
+    './licences/avaz-zar-OFL.txt',
   ]);
   for (const link of links) {
     const res = await request.get(new URL(link, baseURL).toString());

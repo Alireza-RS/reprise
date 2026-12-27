@@ -3700,3 +3700,30 @@ players of an orchestra has never been measured in whole pieces and is the next 
 Not proven here: nobody has heard the pedal at the rests yet, or the click that counts parts of a
 beat. The letters for loud and soft on the packed pages are still worked out from how hard each note
 is struck, and about one in ten was never typed.
+
+## Avaz in Farsi (27 December 2026)
+
+Version 1.22.2. The pages for Persian singing are now called آواز سنتی, traditional avaz, and they
+and their two lessons are written in Farsi, from right to left, with the English under every line.
+Titles and poems stand in Nastaliq, everything else in Zar. The openings of all twelve dastgah and
+avaz are opened by touching their names.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,950 of 1,950, and the ones that count days in four time zones |
+| Browser tests of what was touched, the look, the colours, the phone and the lessons with letters as GitHub's machine draws them | 208 of 208 |
+| Inside Obsidian 1.15.1: avaz, voice, the plugin itself, settings | 21 of 21 |
+| The typefaces, cut down to the letters of Farsi, against the whole ones in 60,000 made-up words | every word drawn the same; 206 KB instead of 420 |
+| Every number in the Farsi of the lessons against its English | the same |
+| All pages and both lessons, read in five looks and sizes, down to 320 pixels with letters of 140 % | nothing cut off, no word broken, nothing wider than the page |
+| The twelve recordings, asked for from the published page | all answer |
+
+Found on the way: the lesson about the notes a piano lacks counted shur from the note under its home,
+as the table it was taken from does. Whoever grew up with shur would have heard that at once. It is
+counted from the home now, 137 hundredths of a half step to the second step and 288 to the third.
+Tahrir was called "a tahrir", as if it were one thing that can be counted. It is the name of the art.
+
+Not proven here: nobody has sung avaz into the app yet. The five places in the Golha programmes in
+which Shajarian sings alone were found in pictures of the sound and not by ear. The Farsi of the
+lessons has not been read by somebody who grew up with it, only a sample of the pages has.

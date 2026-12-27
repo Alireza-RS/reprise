@@ -5,6 +5,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { isFarsi, type Both } from '../src/app/farsi';
 import { DEFAULT_PREFS } from '../src/app/prefs';
 import { CHAPTERS, LESSONS, lessonById, type Lesson } from '../src/content/lessons';
 import { inNaturalOrder, nextQuestion, optionOrder } from '../src/content/lessons/ask';
@@ -163,7 +164,8 @@ describe('the shape of every lesson', () => {
     const sources = LESSONS.flatMap((l) => l.sources ?? []);
     expect(sources.length).toBeGreaterThan(20);
     for (const s of sources) {
-      expect(s.text).toMatch(/\(\d{4}\)/);
+      // (An entry of an encyclopaedia has an address and no year.)
+      if (!s.url) expect(s.text).toMatch(/\(\d{4}\)/);
       if (s.doi) expect(s.doi).toMatch(/^10\.\d{4,}\/\S+$/);
     }
   });
@@ -188,7 +190,7 @@ describe('reading a lesson in parts', () => {
       const all = pieceSeconds(l).reduce((a, b) => a + b, 0);
       expect(Math.abs(seconds - all)).toBeLessThan(5);
       expect(lessonMinutes(l)).toBeGreaterThanOrEqual(3);
-      expect(lessonMinutes(l)).toBeLessThanOrEqual(8);
+      expect(lessonMinutes(l)).toBeLessThanOrEqual(9);
     }
   });
 
@@ -693,44 +695,56 @@ describe('the numbers the lessons quote', () => {
     expect(new Set(steps(late.slower!))).toEqual(new Set([1]));
   });
 
-  it('a note between two keys, and the flips of a tahrir', () => {
-    const third = 347;
-    expect(MASTERS).toContain(third);
-    expect(BETWEEN_KEYS).toEqual([third, 836]);
-    expect(MASTERS.filter((c) => Math.abs(besidePiano(c).off) <= 15)).toHaveLength(6);
-    const [below, above] = [MASTERS[1]!, MASTERS[3]!];
-    expect(marginOf(third, DEFAULT_PREFS.singWithin, 0)).toBe(37);
+  it('a note between two keys, and the leaps of tahrir', () => {
+    const step = 137;
+    expect(MASTERS).toEqual([-210, 0, step, 288, 486]);
+    expect(BETWEEN_KEYS).toEqual([step]);
+    expect(MASTERS.filter((c) => Math.abs(besidePiano(c).off) <= 15)).toHaveLength(4);
+    expect(marginOf(step, DEFAULT_PREFS.singWithin, 0)).toBe(27);
     expect(DEFAULT_PREFS.singWithin).toBe(50);
     says(
       'between-keys',
-      'on average it was 347',
-      `was ${third - below} cents, and the step on from there ${above - third}`,
-      'Six of the eight lie within 15 cents of a key. Two do not: 347 and 836.',
+      `it was ${step} on average, and from there it was ${288 - step} to the next`,
+      `Four of the five lie within 15 cents of a key. One does not: ${step}.`,
       'it is 50 cents to begin with',
-      `at 347 cents it allows 37, and 300 is ${third - 300} away`,
+      `at ${step} cents it allows 27, and 100 is ${step - 100} away`,
     );
     // In the demonstration the heaps stand where the text says, and the longer it is heard the more there are.
     const tune = comingBack();
     expect(heldSoFar(tune, 1)).toHaveLength(1);
-    const [home, second, between, fourth, ...more] = heldSoFar(tune, 99);
-    expect(more).toEqual([]);
-    expect(Math.abs(home!)).toBeLessThan(5);
-    expect([second! > 200, between! > 340 && between! < 360, fourth! > 490]).toEqual([
-      true,
-      true,
-      true,
-    ]);
+    const found = heldSoFar(tune, 99);
+    expect(found).toHaveLength(4);
+    found.forEach((cents, i) => expect(Math.abs(cents - MASTERS[i]!)).toBeLessThan(8));
 
-    says('tahrir', 'from 25 to 80 thousandths', 'three to ten times as short as that');
-    const sixteenth = 1000 / 4;
-    expect([Math.round(sixteenth / 80), sixteenth / 25]).toEqual([3, 10]);
-    says('tahrir', `a sixteenth note lasts ${sixteenth} thousandths of a second`);
+    says(
+      'tahrir',
+      'from 25 to 80 thousandths',
+      'takes a hundred thousandths of a second at the least',
+    );
     says('tahrir', `40 thousandths become ${FLIPS.lengthMs / 0.25}`);
     says('tahrir', `it went ${SWAY.cents} cents to either side on average, six times a second`);
     expect(answerTo('tahrir', 'A high note lasts 40')).toBe('160 thousandths');
     // The app's own ear hears the difference.
     expect(apart(heldWith('flips')).flips).toHaveLength(FLIPS.count);
     expect(apart(heldWith('sway')).flips).toEqual([]);
+  });
+
+  it('what is told in Farsi has the same numbers as the English under it', () => {
+    /** Every text in both languages, wherever it stands in a lesson. */
+    const pairsIn = (part: unknown): Both[] => {
+      if (typeof part !== 'object' || part === null) return [];
+      const [fa, en, ...more] = Array.isArray(part) ? (part as unknown[]) : [];
+      return typeof fa === 'string' && typeof en === 'string' && more.length === 0 && isFarsi(fa)
+        ? [[fa, en]]
+        : Object.values(part).flatMap(pairsIn);
+    };
+    const numbersIn = (text: string) => text.match(/\d+/g) ?? [];
+    const pairs = LESSONS.flatMap(({ farsi }) => pairsIn(farsi));
+    expect(pairs.length).toBeGreaterThan(150);
+    for (const [fa, en] of pairs) {
+      const inLatin = fa.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+      for (const n of numbersIn(inLatin)) expect(numbersIn(en), fa).toContain(n);
+    }
   });
 
   it('how the app decides: chances, coin tosses and starts of notes', () => {

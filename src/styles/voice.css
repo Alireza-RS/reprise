@@ -375,7 +375,7 @@
   display: inline-block;
   width: 1.3em;
   height: 0;
-  margin-right: 0.4em;
+  margin-inline-end: 0.4em;
   vertical-align: 0.28em;
   border-top: 3px solid var(--accent);
 }

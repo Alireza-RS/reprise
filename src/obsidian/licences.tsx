@@ -1,5 +1,7 @@
 // The licences of other people's work, as a screen: a plugin has no web address to link their files at.
 
+import nastaliq from '../../public/licences/avaz-nastaliq-OFL.txt?raw';
+import zar from '../../public/licences/avaz-zar-OFL.txt?raw';
 import cormorant from '../../public/licences/cormorant-garamond-OFL.txt?raw';
 import dmMono from '../../public/licences/dm-mono-OFL.txt?raw';
 import playfair from '../../public/licences/playfair-display-OFL.txt?raw';
@@ -15,6 +17,8 @@ const TEXTS: Record<string, { title: string; text: string }> = {
   'cormorant-garamond-OFL': { title: 'Cormorant Garamond', text: cormorant },
   'playfair-display-OFL': { title: 'Playfair Display', text: playfair },
   'dm-mono-OFL': { title: 'DM Mono', text: dmMono },
+  'avaz-nastaliq-OFL': { title: 'IranNastaliq', text: nastaliq },
+  'avaz-zar-OFL': { title: 'IRZar', text: zar },
 };
 
 registerScreen('licences', 'Licence', ({ args }) => {

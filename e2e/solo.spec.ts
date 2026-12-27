@@ -1,6 +1,6 @@
-// A solo voice, phrase by phrase: a recording is opened, or a record is
-// listened to through the microphone, and what the learner sings back is held
-// against the singer's own heights.
+// آواز سنتی, phrase by phrase: a recording is opened, or a record is listened
+// to through the microphone, and what the learner sings back is held against
+// the singer's own heights. The pages are in Farsi, with the English under it.
 
 import { expect, test, type Page } from '@playwright/test';
 import { DARAMAD, solo, tonesOf } from '../tests/helpers/avaz';
@@ -8,6 +8,7 @@ import { openFresh, storedDocs, storedEvents } from './helpers';
 import { wavOf } from './records';
 import { audioNow, installRoom, recordedSound, recordStart, roomSound } from './room';
 import { singNow } from './voice';
+import { installWeb } from './web';
 
 /** Between two keys of a piano, as a singer's home note is. */
 const HOME = 51.3;
@@ -57,7 +58,9 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
     await expect(page.getByTestId('solo-said')).toBeVisible({ timeout: 20_000 });
   };
   await answer(HOME + 3.3);
-  await expect(page.getByTestId('solo-said')).toContainText('The same phrase, in another place');
+  await expect(page.getByTestId('solo-said')).toContainText(
+    'The same phrase, but in another place',
+  );
   await page.getByTestId('move-solo').click();
   const byNow = async () => Number(await page.getByTestId('moved').getAttribute('data-cents'));
   await expect.poll(async () => Math.abs((await byNow()) - 330)).toBeLessThan(15);
@@ -72,7 +75,10 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
   const tries = (await storedEvents(page)).filter(({ type }) => type === 'attempt');
   expect(tries).toHaveLength(2);
   await page.goto('./#/practise/voice.answer');
-  await expect(page.locator('.prompt')).toHaveText('“Blue Lamp”, phrase 2');
+  await expect(page.locator('.prompt')).toHaveText([
+    '«Blue Lamp»، جملهٔ دوم',
+    '“Blue Lamp”, phrase 2',
+  ]);
   await expect(page.getByTestId('solo-try')).toHaveAttribute('data-phase', 'rest');
 });
 
@@ -99,4 +105,34 @@ test('a record that is heard through the microphone leaves its line, and a plain
   await recordStart(page);
   await page.waitForTimeout(1500);
   expect((await recordedSound(page)).peak).toBeGreaterThan(0.05);
+});
+
+test('the opening of a dastgah comes from its archive when its name is touched, and from then on it is one of the learner’s own', async ({
+  page,
+}) => {
+  await installRoom(page);
+  const [, second] = DARAMAD.flatMap((part, i) => ('breath' in part ? [i] : []));
+  const sung = wavOf(solo(DARAMAD.slice(0, second), { home: HOME }).sound, 48_000);
+  let isThere = false;
+  const asked = await installWeb(page, () => (isThere ? sung : 'silence'));
+  await openFresh(page);
+  await page.goto('./#/avaz');
+  const shur = page.getByTestId('daramad-o:127377');
+  await shur.click();
+  await expect(page.getByTestId('daramad-said')).toContainText('This one did not get here');
+  isThere = true;
+  await shur.click();
+  const isReady = () =>
+    expect(page.getByTestId('solo')).toHaveAttribute('data-ready', 'yes', { timeout: 30_000 });
+  await isReady();
+  await expect(page.locator('h1')).toHaveText('درآمد شور');
+  await expect(page.locator('[data-testid^="phrase-"]')).toHaveCount(2);
+  const address = 'https://phaidra.kug.ac.at/api/object/o:127377/download';
+  expect(asked).toEqual([address, address]);
+
+  await page.goto('./#/avaz');
+  await expect(page.getByTestId('a-solo')).toHaveCount(1);
+  await shur.click();
+  await isReady();
+  expect(asked).toHaveLength(2);
 });

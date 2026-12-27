@@ -7,7 +7,7 @@ import { audio, click, output } from '../../audio/engine';
 import { RangeInput } from '../RangeInput';
 
 export function Slider(props: {
-  label: string;
+  label: ComponentChildren;
   min: number;
   max: number;
   step?: number;

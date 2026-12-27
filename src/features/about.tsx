@@ -485,8 +485,10 @@ function AboutScreen() {
           other site is asked for them:{' '}
           <LicenceLink of="cormorant-garamond-OFL">Cormorant Garamond</LicenceLink>,{' '}
           <LicenceLink of="playfair-display-OFL">Playfair Display</LicenceLink> and{' '}
-          <LicenceLink of="dm-mono-OFL">DM Mono</LicenceLink>. Each name opens its licence, the SIL
-          Open Font License.
+          <LicenceLink of="dm-mono-OFL">DM Mono</LicenceLink>. What is written in Farsi is set in{' '}
+          <LicenceLink of="avaz-nastaliq-OFL">IranNastaliq</LicenceLink>, drawn by Hossein Zahedi,
+          and <LicenceLink of="avaz-zar-OFL">IRZar</LicenceLink>, both given away by the Information
+          Technology Organization of Iran. Each name opens its licence, the SIL Open Font License.
         </p>
       </section>
 

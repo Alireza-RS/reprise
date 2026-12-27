@@ -21,6 +21,7 @@ import './styles/chords.css';
 import './styles/guitar.css';
 import './styles/freestyle.css';
 import './styles/skills.css';
+import './styles/farsi.css';
 
 /** Where each of the other instruments lies beside the page (build/instruments.ts). */
 declare const __INSTRUMENTS__: Record<string, { from: readonly string[] }>;

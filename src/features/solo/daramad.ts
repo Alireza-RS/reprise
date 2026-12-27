@@ -1,0 +1,76 @@
+// The opening of every dastgah and of every avaz, sung by one voice alone. The
+// music university in Graz recorded them for study and lets everybody have
+// them. The app fetches one when its name is touched, straight from there to
+// the learner's own device. None of them is part of the app.
+
+import type { Both } from '../../app/farsi';
+import { askFor, NoAnswer } from '../../app/host';
+import { solos } from '../../app/state';
+import type { Solo } from '../../engine/solo/solo';
+import { NotTaken } from '../songs/soundfiles';
+import { pageOf, takeSolo } from './keep';
+
+const SITE = 'https://phaidra.kug.ac.at';
+export const LICENCE = 'https://creativecommons.org/licenses/by-nc-nd/4.0/';
+
+const SAHEBGHALAM: Both = ['فرحناز صاحب‌قلم', 'Farahnaz Sahebghalam'];
+const ZALPOUR: Both = ['رضا زال‌پور', 'Reza Zalpour'];
+
+export interface Daramad {
+  /** What the site keeps it under. */
+  from: string;
+  name: Both;
+  by: Both;
+}
+
+const sung = (from: string, name: Both, by = SAHEBGHALAM): Daramad => ({ from, name, by });
+
+/** The seven dastgahs. */
+export const DASTGAHS: readonly Daramad[] = [
+  sung('o:127377', ['شور', 'Shur']),
+  sung('o:127131', ['سه‌گاه', 'Segah']),
+  sung('o:127145', ['چهارگاه', 'Chahargah']),
+  sung('o:127372', ['همایون', 'Homayun']),
+  sung('o:127122', ['ماهور', 'Mahur']),
+  sung('o:127154', ['نوا', 'Nava']),
+  sung('o:127138', ['راست‌پنج‌گاه', 'Rast-Panjgah'], ZALPOUR),
+];
+/** The five avazes that belong to them. */
+export const AVAZES: readonly Daramad[] = [
+  sung('o:127368', ['ابوعطا', 'Abu’ata']),
+  sung('o:127347', ['بیات ترک', 'Bayat-e Tork']),
+  sung('o:127350', ['افشاری', 'Afshari']),
+  sung('o:127352', ['دشتی', 'Dashti']),
+  sung('o:127371', ['بیات اصفهان', 'Bayat-e Esfahan']),
+];
+
+/** The one that a recording of the learner's was fetched as, if it was. */
+export const daramadOf = ({ from }: Solo): Daramad | undefined =>
+  [...DASTGAHS, ...AVAZES].find((one) => one.from === from);
+
+/** Where the site shows it. */
+export const siteOf = ({ from }: Daramad): string => `${SITE}/${from}`;
+
+export const keptAs = ({ from }: Daramad): string | undefined =>
+  solos.value.find(({ solo }) => solo.from === from)?.id;
+
+/** Several megabytes may take a while, in ms. */
+const PATIENCE = 180_000;
+
+/** Fetches one, if it is not among the learner's own already, and says which page it has. */
+export async function takeDaramad(one: Daramad, onFar: (share: number) => void): Promise<string> {
+  const id = keptAs(one);
+  if (id) return pageOf(id);
+  const data = await askFor(`${SITE}/api/object/${one.from}/download`, PATIENCE).catch(
+    (error: unknown) => {
+      if (!(error instanceof NoAnswer)) throw error;
+      throw new NotTaken([
+        'این آواز نرسید. اینترنت را نگاه کن و دوباره بزن.',
+        'This one did not get here. Look at your internet connection, and press again.',
+      ]);
+    },
+  );
+  const title = `درآمد ${one.name[0]}`;
+  const file = new File([data as Uint8Array<ArrayBuffer>], `${title}.flac`, { type: 'audio/flac' });
+  return takeSolo([file], onFar, { title, from: one.from });
+}

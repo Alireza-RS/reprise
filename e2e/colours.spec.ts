@@ -314,6 +314,8 @@ test('the gear leads to the settings from every page, and a link there works a s
         (await gear.boundingBox())!,
         (await page.getByTestId('flip-scheme').boundingBox())!,
       ];
+      // (A page in Farsi runs from right to left, and so do these two.)
+      if (path === 'avaz') [a.x, b.x] = [b.x, a.x];
       const where = `${path} at ${width}`;
       expect(Math.abs(a.y - b.y), where).toBeLessThanOrEqual(1);
       expect(b.x - (a.x + a.width), where).toBeGreaterThanOrEqual(4);
@@ -364,7 +366,10 @@ const PRESSED = [
   'song/flow-example',
   'freestyle/song/small-waltz',
   'chart/hit-3',
+  'avaz',
   'avaz/blue-lamp',
+  'avaz/blue-lamp/1',
+  'why/tahrir',
   'voice',
   'guitar',
   'settings/look',

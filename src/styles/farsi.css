@@ -1,0 +1,628 @@
+/*
+ * Farsi, on the pages and in the lessons that are read in it (ui/farsi.tsx). They run from right to
+ * left. Titles and poems are written in Nastaliq, and everything that is read or pressed is set in
+ * Zar, in every look. The English stands under it in the typefaces of the look.
+ *
+ * Farsi is never spaced out, never slanted and never in capitals: its letters are joined, and it has
+ * neither. A stressed word is told by its colour or its weight. This file comes after the others,
+ * because it has the last word on whatever is written in Farsi.
+ */
+.in-farsi {
+  /* What is read, what is pressed or stands beside something, and a name over something. */
+  --fa: 1.34rem;
+  --fa-small: 1.02rem;
+  --fa-name: 1.1rem;
+  text-align: start;
+}
+.in-farsi .fa {
+  font-family: 'Avaz Zar', var(--font-read);
+  font-size: var(--fa);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.7;
+  letter-spacing: 0;
+  text-transform: none;
+  /* (A word broken in two would have the wrong letters at the break.) */
+  overflow-wrap: normal;
+}
+/* A stressed word. The heavy Zar is drawn larger than the light one: among light words it is set smaller. */
+.in-farsi .fa :is(em, strong) {
+  font-size: 0.86em;
+  font-style: normal;
+  font-weight: 700;
+}
+/* The English under it: a sentence, or the small line under a name. */
+.in-farsi .en {
+  font-family: var(--font-read);
+  font-size: calc(0.8 * var(--read-size));
+  font-weight: var(--read-weight);
+  font-variant-numeric: lining-nums;
+  line-height: 1.36;
+  color: var(--muted);
+  text-align: left;
+}
+.in-farsi .cap {
+  font-family: var(--font-label);
+  font-size: calc(0.88 * var(--label-size));
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: var(--label-track);
+  text-transform: var(--label-case);
+  color: var(--muted);
+}
+.in-farsi p {
+  text-wrap: pretty;
+}
+.in-farsi :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+.in-farsi p.fa {
+  margin: 0 0 0.15em;
+}
+.in-farsi p.en {
+  margin: 0 0 1.1em;
+}
+.in-farsi :is(.card, .note-box, .verdict > div) > div > p:last-child,
+.in-farsi :is(.card, .note-box, .verdict > div, .guess-result) > p:last-child {
+  margin-bottom: 0;
+}
+/* A name and its English, one under the other. */
+.in-farsi .named {
+  display: inline-grid;
+  grid-template-columns: minmax(0, auto);
+  justify-items: start;
+  text-align: right;
+}
+/* Over a part of a page, and on what folds open, they stand side by side where there is room. */
+.in-farsi :is(summary, h4, .head) .named {
+  display: inline;
+}
+.in-farsi :is(summary, h4, .head) .cap {
+  display: inline-block;
+}
+.in-farsi :is(summary, h4, .head) .fa {
+  margin-inline-end: 0.8rem;
+  font-size: var(--fa-name);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/*
+ * ---- Nastaliq ----
+ * This hand reaches far up and far down, and its words stand close to each other.
+ */
+.nastaliq,
+.beyt blockquote {
+  font-family: 'Avaz Nastaliq', 'Avaz Zar', serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+h1.nastaliq {
+  padding-inline: 0.22em 0.1em;
+  font-size: calc(1.62 * var(--bar-title-size));
+  line-height: 1.86;
+  word-spacing: 0.12em;
+}
+h1.nastaliq em {
+  font-style: normal;
+}
+/* (Over the door that leads to them.) */
+h2.nastaliq {
+  margin: 0;
+  font-size: 2.3rem;
+  line-height: 1.8;
+  word-spacing: 0.12em;
+}
+.in-farsi h2.nastaliq + .cap {
+  margin: 0 0 0.6rem;
+  text-align: right;
+}
+/* A line of a poet: its halves side by side or, on a narrow page, one below the other. Neither is ever broken. */
+.beyt {
+  container-type: inline-size;
+  margin: 0.4rem 0 1.7rem;
+  text-align: center;
+}
+.card .beyt {
+  margin-top: 0.9rem;
+}
+.beyt blockquote {
+  display: flex;
+  justify-content: center;
+  gap: 0 2.6rem;
+  margin: 0;
+  padding: 0.5em 0 0.26em;
+  font-size: min(2.2rem, 8.4cqi);
+  line-height: 1.75;
+  word-spacing: 0.14em;
+  white-space: nowrap;
+}
+.in-farsi .beyt p.en {
+  max-width: 34rem;
+  margin: 0.35rem auto 0.25rem;
+  font-family: var(--font-aside);
+  font-size: calc(0.86 * var(--read-size));
+  font-style: var(--aside-style);
+  color: color-mix(in srgb, var(--ink) 82%, var(--card));
+  text-align: center;
+  text-wrap: balance;
+}
+.beyt p.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 0.9rem;
+  margin: 0;
+}
+.in-farsi .by .fa {
+  font-size: var(--fa-small);
+  line-height: 1.6;
+  color: var(--link);
+}
+@container (max-width: 45em) {
+  .beyt blockquote {
+    display: grid;
+    gap: 0;
+    width: fit-content;
+    margin-inline: auto;
+  }
+  .beyt blockquote span:first-child {
+    justify-self: start;
+  }
+  .beyt blockquote span:last-child {
+    justify-self: end;
+  }
+}
+
+/* ---- The top of a page ---- */
+.in-farsi .page-top::after {
+  inset: auto 0 -2px auto;
+}
+.in-farsi .page-row {
+  align-items: center;
+}
+.in-farsi .arrow-back {
+  transform: scaleX(-1);
+}
+.in-farsi .back-to {
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: var(--fa-small);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.in-farsi .page-name p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8rem;
+  margin: 0;
+}
+/* (What hangs below the line of the title keeps its own room.) */
+.in-farsi .nastaliq + p {
+  padding-top: 0.35rem;
+}
+.in-farsi .page-name .fa {
+  font-size: var(--fa-small);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--link);
+}
+@container (max-width: 34em) {
+  .in-farsi .ways-out {
+    float: right;
+    margin: 0 0 0.6rem 0.6rem;
+  }
+  .in-farsi .page-corner {
+    float: left;
+    margin: 0 0.6rem 0.6rem 0;
+  }
+  .in-farsi .page-name {
+    clear: both;
+    width: auto;
+  }
+}
+@container (max-width: 20em) {
+  .in-farsi .ways-out {
+    margin-left: 0.35rem;
+  }
+  .in-farsi .page-corner {
+    margin-right: 0;
+  }
+}
+
+/* ---- Headings, buttons, tiles ---- */
+.in-farsi h2 {
+  margin-bottom: 0.8rem;
+}
+.in-farsi h2 .fa {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.in-farsi :is(button, .button) {
+  padding-block: 0.42rem 0.5rem;
+}
+.in-farsi :is(button, .button) .named {
+  justify-items: center;
+  text-align: center;
+}
+.in-farsi :is(button, .button) .fa {
+  font-size: var(--fa-small);
+  font-weight: 700;
+  line-height: 1.6;
+}
+.in-farsi :is(button, .button) .cap {
+  line-height: 1.35;
+}
+.in-farsi :is(.primary, .quiet, .danger, .on, .right, .wrong) :is(.cap, .en) {
+  color: inherit;
+}
+/* (Of a quiet button only the Farsi is underlined.) */
+.in-farsi .quiet {
+  text-decoration: none;
+}
+.in-farsi .quiet .fa {
+  text-decoration: var(--quiet-line);
+  text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent);
+  text-underline-offset: 0.35em;
+}
+.in-farsi .button.corner {
+  padding: 0;
+}
+.in-farsi .chip {
+  min-width: 4.4rem;
+  padding: 0.3rem 0.8rem 0.38rem;
+}
+.in-farsi button.big {
+  padding: 0.8rem min(2.2rem, 8cqi);
+}
+.in-farsi button.big .fa {
+  font-size: 1.24rem;
+  line-height: 1.5;
+}
+.in-farsi button.big::after {
+  margin: 0 0.75em 0 0;
+  transform: scaleX(-1);
+}
+/* A tile, on a page in Farsi or in a list in English. (A title in Latin letters stands on the same side as the others.) */
+:is(.in-farsi .tile, .tile .in-farsi) strong {
+  margin: 0 0 0.3rem;
+  font-family: 'Avaz Zar', var(--font-title);
+  font-size: 1.38rem;
+  line-height: 1.5;
+  text-align: right;
+}
+:is(.in-farsi .tile, .tile .in-farsi) .fa {
+  font-size: var(--fa-name);
+  line-height: 1.6;
+  color: var(--muted);
+}
+:is(.in-farsi .tile, .tile .in-farsi) strong .fa {
+  font-size: 1.38rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.in-farsi :is(.note-box, .guess-result, .own-words) {
+  border-right: var(--note-bar) solid var(--gilt);
+  border-left: 0;
+  border-radius: var(--radius-ctl) 0 0 var(--radius-ctl);
+}
+.in-farsi .note-box.good {
+  border-color: var(--good);
+}
+.in-farsi .note-box.bad {
+  border-color: var(--bad);
+}
+.in-farsi .left {
+  text-align: start;
+}
+.in-farsi .fold > summary .fa {
+  font-size: 1.28rem;
+}
+/* What is written in a field is Farsi or English: the first letter decides from which side it runs. */
+.in-farsi :is(input[type='text'], select, textarea) {
+  font-family: 'Avaz Zar', var(--font-read);
+  font-size: 1.24rem;
+  font-weight: 400;
+}
+.in-farsi .stacked {
+  gap: 0.3rem;
+}
+.in-farsi .stacked + p {
+  margin-top: 0.9rem;
+}
+.in-farsi .stacked .fa {
+  font-size: var(--fa-name);
+  font-weight: 700;
+}
+.in-farsi hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.in-farsi .credit {
+  display: grid;
+  justify-items: start;
+  margin: 0.9rem 0 0;
+}
+.in-farsi .credit .fa {
+  font-size: var(--fa-small);
+  color: var(--muted);
+}
+
+/* ---- Moments of a radio programme, and the names of the dastgahs ---- */
+.moments {
+  container-type: inline-size;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.moments a {
+  display: grid;
+  grid-template-columns: 7.4rem minmax(0, 1fr) auto;
+  gap: 0 1rem;
+  align-items: baseline;
+  padding: 0.55rem 0.2rem 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  border-top: 1px solid var(--line);
+}
+.moments a:is(:hover, :focus-visible) {
+  background: var(--soft);
+}
+.moments :is(b, time) {
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: var(--fa);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.moments time {
+  font-size: var(--fa-small);
+  font-weight: 400;
+  color: var(--link);
+  white-space: nowrap;
+}
+.moments .cap {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+@container (max-width: 40em) {
+  .moments a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .moments a > .fa {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .moments .fa .muted {
+    display: block;
+    line-height: 1.4;
+  }
+}
+@container (max-width: 14em) {
+  .moments a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .moments a > :is(.fa, .cap) {
+    grid-row: auto;
+  }
+}
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+}
+.modes > .head {
+  flex: 1 0 100%;
+  color: var(--link);
+}
+/* One that has been fetched already. */
+.modes .kept .fa::after {
+  content: ' ✓';
+}
+.modes + [role='status'] {
+  margin-top: 1rem;
+}
+
+/* ---- One recording ---- */
+.in-farsi .solo-phrases {
+  container-type: inline-size;
+}
+.in-farsi .solo-phrases a {
+  flex-wrap: nowrap;
+  gap: 0.9rem;
+  padding: 0.45rem 0.2rem;
+}
+.in-farsi .solo-number {
+  min-width: 1.8rem;
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: var(--fa);
+  font-weight: 700;
+}
+.solo-phrases .fa {
+  flex: 0 0 8.4rem;
+  font-size: var(--fa-small);
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: end;
+}
+@container (max-width: 34em) {
+  .in-farsi .solo-phrases a {
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+    padding: 0.5rem 0 0.35rem;
+  }
+  .in-farsi .solo-phrases .fa {
+    flex: 1 0 100%;
+    padding-inline-start: 2.7rem;
+    text-align: start;
+  }
+}
+/* The piano stands to the left of the singer, as it does in every picture of this app. */
+.in-farsi .ladder-box {
+  direction: ltr;
+  margin-top: 2rem;
+}
+.in-farsi .ladder-says {
+  direction: rtl;
+}
+.in-farsi .ladder :is(.ladder-head, button) {
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: 0.94rem;
+}
+.in-farsi .ladder-head {
+  font-size: var(--fa-small);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.in-farsi .ladder button {
+  padding-block: 0;
+}
+.in-farsi .ladder-rung.home {
+  font-weight: 700;
+}
+/* The figures of this face stand a little high on their line. */
+.in-farsi .ladder button > span {
+  position: relative;
+  top: 0.065em;
+  line-height: 1.3rem;
+}
+
+/* ---- One phrase: what is drawn runs from left to right, as time does in every picture ---- */
+.in-farsi .line-card {
+  container-type: inline-size;
+}
+.in-farsi .line-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.in-farsi .line-picker .chip {
+  min-width: 3.4rem;
+}
+@container (max-width: 16em) {
+  .in-farsi .line-picker {
+    grid-template-columns: 1fr 1fr;
+  }
+  .in-farsi .line-picker select {
+    grid-column: 1 / -1;
+  }
+}
+.in-farsi :is(.solo-graph, .figure, input[type='range']) {
+  direction: ltr;
+}
+.in-farsi :is(.solo-names, .figure) text {
+  font-family: 'Avaz Zar', var(--font-label);
+}
+.in-farsi .solo-names text {
+  font-size: 0.94rem;
+}
+.in-farsi .solo-key {
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: var(--fa-small);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.in-farsi .solo-key p {
+  flex: 1 0 100%;
+  margin: 0;
+  text-align: center;
+}
+.in-farsi .solo-key p.fa {
+  margin-top: 0.2rem;
+  font-size: var(--fa-name);
+}
+.in-farsi .dock [role='status'] .fa {
+  font-size: 1.24rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* ---- A lesson ---- */
+.in-farsi .lesson {
+  text-align: start;
+}
+.in-farsi .lesson-opening.fa {
+  font-size: 1.46rem;
+  line-height: 1.75;
+}
+.in-farsi :is(.lesson-opening, .guess-prompt).en {
+  font-family: var(--font-aside);
+  font-size: calc(0.86 * var(--read-size));
+  font-style: var(--aside-style);
+}
+.in-farsi .lesson h2 .fa {
+  font-size: 1.6rem;
+}
+.in-farsi .lesson h3 {
+  margin-bottom: 0.5rem;
+}
+.in-farsi :is(.lesson h3, .prompt) .fa {
+  font-size: 1.42rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.in-farsi .lesson .label .fa {
+  font-size: var(--fa-name);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--link);
+}
+.in-farsi .guess-prompt.fa {
+  font-weight: 700;
+}
+.in-farsi .step-number,
+.in-farsi .lesson-chain li::before {
+  font-family: 'Avaz Zar', var(--number-font);
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.in-farsi .lesson-chain li::before {
+  content: counter(chain, persian);
+}
+.in-farsi .choice .fa {
+  font-size: 1.24rem;
+  font-weight: 400;
+}
+.in-farsi :is(.choice.wide, .choice .named) {
+  justify-items: start;
+  text-align: right;
+}
+.in-farsi .choice:is(.right, .wrong)::after {
+  margin: 0 auto 0 0;
+}
+.in-farsi .folded-steps details > :not(summary) {
+  margin-right: var(--gutter);
+  margin-left: 0;
+}
+.in-farsi .folded-steps summary .named {
+  display: grid;
+}
+.in-farsi .lesson-go {
+  padding: 0.4rem var(--gutter) 1.4rem 0;
+}
+.in-farsi .lesson-sources :is(.fa, .en) {
+  display: block;
+}
+
+/* ---- What has its middle in the middle ---- */
+.in-farsi .drill > p.fa + p.en {
+  margin: -0.7rem 0 0;
+}
+.in-farsi :is(.prompt, .demo, .mic-gate, .dock) .named {
+  justify-items: center;
+  text-align: center;
+}
+.in-farsi :is(.prompt, .demo, .mic-gate) .en {
+  text-align: center;
+}
+.in-farsi .demo p {
+  margin: 0;
+}
+.in-farsi .demo :is(.demo-slider, .demo-readout) .fa {
+  font-size: var(--fa-name);
+  font-weight: 700;
+}

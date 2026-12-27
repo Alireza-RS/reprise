@@ -1,17 +1,18 @@
 // A made-up singer of a solo without bars: phrases on one breath, notes held
-// where a real singer was measured to hold them, slides, and tahrirs. No
+// where a real singer was measured to hold them, slides, and tahrir. No
 // recording of anybody was used.
 
 import { dice } from '../../src/engine/random';
 import { sing, type Singer, type SungTone } from './voice';
 
 /**
- * The heights at which one master sang the mode shur, in cents above the home
- * note, as they were measured in fifteen recordings (Shafiei 2021).
+ * The heights at which one master sang the mode shur, in cents, as they were
+ * measured in fifteen recordings (Shafiei 2021). They are counted from the note
+ * under the home of shur. That is the note on which this singer comes to rest.
  */
 export const SHUR = [0, 210, 347, 498, 696, 836, 985, 1190] as const;
 
-/** What is sung: a rung and its length in seconds, a tahrir on a rung, or a breath. */
+/** What is sung: a rung and its length in seconds, tahrir on a rung, or a breath. */
 export type Part =
   | { rung: number; long: number; vibrato?: number }
   | { rung: number; flips: number; up?: number; flip?: number; main?: number }

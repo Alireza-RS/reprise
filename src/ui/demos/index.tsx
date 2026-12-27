@@ -2,6 +2,8 @@
 // something to hear or move. Lessons name them; this is the list.
 
 import type { ComponentType } from 'preact';
+import type { Both } from '../../app/farsi';
+import { Lines } from '../farsi';
 import { Belief } from './belief';
 import {
   AddHertz,
@@ -116,12 +118,16 @@ const DEMOS: Record<string, ComponentType> = {
 
 export const DEMO_NAMES = Object.keys(DEMOS);
 
-export function Demo(props: { name: string; hint?: string }) {
+export function Demo(props: { name: string; hint?: Both | string }) {
   const Component = DEMOS[props.name];
   if (!Component) return null;
   return (
     <div class="demo" data-testid="demo" data-demo={props.name}>
-      {props.hint && <p class="demo-hint">{props.hint}</p>}
+      {props.hint && (
+        <div class="demo-hint">
+          <Lines of={props.hint} />
+        </div>
+      )}
       <Component />
     </div>
   );

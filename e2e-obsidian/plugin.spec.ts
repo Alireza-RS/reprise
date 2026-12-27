@@ -602,7 +602,7 @@ test('every screen opens in a tab, every link leads somewhere, and nothing is wi
   }
   expect(wide).toEqual([]);
   expect(seen.size).toBeGreaterThan(20);
-  expect([...seen].filter((path) => path.startsWith('licences/')).length).toBe(4);
+  expect([...seen].filter((path) => path.startsWith('licences/')).length).toBe(6);
   await obsidian.show('licences/third-party');
   for (const name of ['preact', 'dexie', 'abcjs', 'ts-fsrs'])
     await expect(page.getByTestId('licence')).toContainText(new RegExp(`^${name} \\d`, 'm'));

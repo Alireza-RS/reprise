@@ -3,13 +3,24 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import type { Both } from '../../app/farsi';
 import { showWhole } from '../../app/host';
-import { MIC_TEXT } from '../../app/micwords';
+import { micTrouble } from '../../app/micwords';
 import { prefs } from '../../app/state';
 import { micState, startMic } from '../../audio/mic';
 import { noteName } from '../../engine/music/notes';
 import type { VoiceRange } from '../../engine/voice/range';
+import { Lines, Named } from '../../ui/farsi';
 import { rangeWords } from './words';
+
+const NEEDED: Both = [
+  'برای خواندن، میکروفن باید گوش بدهد.',
+  'For singing the app listens through the microphone.',
+];
+const STAYS: Both = [
+  'صدایت همین‌جا روی دستگاه خودت سنجیده می‌شود و هیچ‌جا فرستاده نمی‌شود.',
+  'It works out the pitch on this device. Nothing you sing is sent anywhere.',
+];
 
 /** Shows what is inside once the microphone listens. Until then, the button that switches it on. */
 export function MicGate(props: {
@@ -27,16 +38,19 @@ export function MicGate(props: {
   const { isAside } = props;
   return (
     <div class="drill mic-gate" data-testid="mic-gate" data-state={state}>
-      <p class={isAside ? 'small muted' : 'prompt'}>
-        For singing the app listens through the microphone.
-        {isAside && ' It works out the pitch on this device. Nothing you sing is sent anywhere.'}
-      </p>
-      {!isAside && (
-        <p class="small">
-          It works out the pitch on this device. Nothing you sing is sent anywhere.
-        </p>
+      {isAside ? (
+        <Lines class="small muted" of={[`${NEEDED[0]} ${STAYS[0]}`, `${NEEDED[1]} ${STAYS[1]}`]} />
+      ) : (
+        <>
+          <Lines class="prompt" of={NEEDED} />
+          <Lines class="small" of={STAYS} />
+        </>
       )}
-      {isRefused && <p class="note-box bad left">{MIC_TEXT[state]}</p>}
+      {isRefused && (
+        <div class="note-box bad left">
+          <Lines of={micTrouble(state)} />
+        </div>
+      )}
       <button
         type="button"
         class={isAside ? '' : 'primary big'}
@@ -44,7 +58,13 @@ export function MicGate(props: {
         onClick={() => void startMic()}
         data-testid="gate-start"
       >
-        {state === 'asking' ? 'Waiting for the microphone…' : 'Switch the microphone on'}
+        <Named
+          of={
+            state === 'asking'
+              ? ['منتظر میکروفن…', 'Waiting for the microphone…']
+              : ['میکروفن را روشن کن', 'Switch the microphone on']
+          }
+        />
       </button>
     </div>
   );

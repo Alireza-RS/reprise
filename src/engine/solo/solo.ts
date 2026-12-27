@@ -17,6 +17,8 @@ import { cutPlace, within, type Span } from './phrases';
 
 export interface Solo {
   title: string;
+  /** Where the app has fetched it from, if it has. */
+  from?: string;
   added: number;
   seconds: number;
   /** The recording, by what it is kept under in the record, how large it is, and where it can be taken apart. */

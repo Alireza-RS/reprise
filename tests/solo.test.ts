@@ -1,11 +1,11 @@
 // A solo voice taken apart: its phrases, the heights the singer keeps to, the
-// flips of a tahrir, the same voice slower, and an answer held against it. All
+// flips of tahrir, the same voice slower, and an answer held against it. All
 // of it with a made-up singer whose every note is known.
 
 import { describe, expect, it } from 'vitest';
 import { answerTo, type Met } from '../src/engine/solo/answer';
 import { fineLine } from '../src/engine/solo/fine';
-import { apart, tahrirsOf } from '../src/engine/solo/flips';
+import { apart, tahrirIn } from '../src/engine/solo/flips';
 import { centsFrom } from '../src/engine/solo/heights';
 import { heldIn } from '../src/engine/solo/notes';
 import { packLine, unpackLine } from '../src/engine/solo/packed';
@@ -61,7 +61,7 @@ describe('a solo', () => {
       expect(Math.abs(lengthMs - dur * 1000)).toBeLessThan(16);
       expect(up).toBeGreaterThan(4);
     });
-    expect(tahrirsOf(known.flips).map(({ count }) => count)).toEqual([6, 13]);
+    expect(tahrirIn(known.flips).map(({ count }) => count)).toEqual([6, 13]);
   });
 
   it('is slowed at the same height, with its flips, and moved as far as it is asked to', () => {

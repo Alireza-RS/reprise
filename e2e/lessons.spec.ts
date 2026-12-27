@@ -136,7 +136,8 @@ for (const chapter of CHAPTERS) {
       await page.goto(`./#/why/${lesson.id}`);
       await expect(page.getByTestId('lesson')).toHaveAttribute('data-lesson', lesson.id);
       for (const [i, step] of lesson.steps.entries()) {
-        await expect(page.getByTestId('lesson-place')).toHaveText(
+        // (A lesson that is read in Farsi says all of this in both languages.)
+        await expect(page.getByTestId('lesson-place')).toContainText(
           `Step ${i + 1} of ${lesson.steps.length}`,
         );
         const here = page.getByTestId(`step-${i + 1}`);

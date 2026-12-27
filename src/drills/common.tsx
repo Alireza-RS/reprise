@@ -1,5 +1,6 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { Named } from '../ui/farsi';
 import { rem } from '../ui/rem';
 import type { DrillResult } from './types';
 
@@ -19,7 +20,7 @@ export function Outcome(props: {
   children?: ComponentChildren;
   onNext: () => void;
   auto?: boolean;
-  label?: string;
+  label?: ComponentChildren;
   /** The drill brings it into view itself, together with something else that is to be seen with it. */
   isPlaced?: boolean;
   /**
@@ -47,7 +48,7 @@ export function Outcome(props: {
       class={`note-box ${tone}`}
       data-testid="outcome"
       data-right={right ? 'yes' : 'no'}
-      style={{ textAlign: 'left', width: '100%', maxWidth: rem(34) }}
+      style={{ textAlign: 'start', width: '100%', maxWidth: rem(34) }}
     >
       <div class="verdict">
         {/* A tick or a cross, so that right and wrong are not told by the colour of the bar alone. */}
@@ -64,7 +65,7 @@ export function Outcome(props: {
           onClick={props.onNext}
           data-testid="next"
         >
-          {props.label ?? 'Next'}
+          {props.label ?? <Named of={['بعدی', 'Next']} />}
         </button>
       </div>
     </div>

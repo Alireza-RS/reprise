@@ -3,10 +3,16 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Both } from '../../app/farsi';
 import { go } from '../../app/router';
+import { Lines } from '../../ui/farsi';
 
 /** Why files were not taken, in a sentence. */
-export class NotTaken extends Error {}
+export class NotTaken extends Error {
+  constructor(readonly said: string | Both) {
+    super(typeof said === 'string' ? said : said[1]);
+  }
+}
 
 /** How that sentence goes on for one that is no sound, as far as this device knows. */
 export const UNREADABLE =
@@ -24,6 +30,8 @@ export const isSound = ({ type, name }: Pick<File, 'type' | 'name'>): boolean =>
 
 export interface Choosing {
   isBusy: boolean;
+  /** How far it has come. */
+  share: number;
   /** What the button says meanwhile. */
   busy: string;
   /** Opens the list of files. */
@@ -43,7 +51,7 @@ export function useSoundFiles(
   const isOpen = useRef(true);
   useEffect(() => () => void (isOpen.current = false), []);
   const [share, setShare] = useState<number | null>(null);
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | Both | null>(null);
   const take = async (files: readonly File[]) => {
     setSaid(null);
     setShare(0);
@@ -54,8 +62,11 @@ export function useSoundFiles(
     } catch (error) {
       setSaid(
         error instanceof NotTaken
-          ? error.message
-          : `${areMany ? 'These files' : 'This file'} could not be kept.`,
+          ? error.said
+          : [
+              'این فایل نگه داشته نشد.',
+              `${areMany ? 'These files' : 'This file'} could not be kept.`,
+            ],
       );
     }
     setShare(null);
@@ -63,6 +74,7 @@ export function useSoundFiles(
   const percent = Math.round(100 * (share ?? 0));
   return {
     isBusy: share !== null,
+    share: share ?? 0,
     busy: percent > 0 ? `Listening: ${percent} percent` : 'Listening to it',
     choose: () => picker.current?.click(),
     take: (files) => void take(files),
@@ -83,9 +95,9 @@ export function useSoundFiles(
           data-testid={`${testId}-file`}
         />
         {said && (
-          <p class="note-box bad" role="alert" data-testid={`${testId}-said`}>
-            {said}
-          </p>
+          <div class="note-box bad" role="alert" data-testid={`${testId}-said`}>
+            <Lines of={said} />
+          </div>
         )}
       </>
     ),

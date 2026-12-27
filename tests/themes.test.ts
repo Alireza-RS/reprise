@@ -357,9 +357,9 @@ describe('the looks', () => {
     // In gold it stood out on the dark button of a light look and was lost on the light button of a dark one.
     expect(css).toMatch(/button\.big::after \{[^}]*background: currentColor;/);
     const rules = [...css.matchAll(/([^{}]*button\.big::after[^{}]*)\{([^}]*)\}/g)];
-    expect(rules.length).toBe(2);
+    expect(rules.length).toBe(3);
     expect(rules.filter((rule) => /(^|\s)(color|opacity)\s*:/.test(rule[2]!))).toEqual([]);
-    // The second one is for a device that sets all colours itself.
+    // The second one is for a device that sets all colours itself, and the third turns the arrow round in Farsi.
     expect(rules[1]![2]).toContain('ButtonText');
   });
 
@@ -409,8 +409,9 @@ describe('the typefaces that come with the app', () => {
     ...new Set(faces.map((face) => /font-family:\s*'([^']+)'/.exec(face)?.[1] ?? '')),
   ];
 
-  it('are the three the folio looks are set in', () => {
-    expect(families.sort()).toEqual(['Cormorant Garamond', 'DM Mono', 'Playfair Display']);
+  it('are the three the folio looks are set in, and the two for Farsi', () => {
+    const folio = ['Cormorant Garamond', 'DM Mono', 'Playfair Display'];
+    expect(families.sort()).toEqual(['Avaz Nastaliq', 'Avaz Zar', ...folio]);
     for (const family of families) expect(css).toContain(`'${family}'`);
   });
 
@@ -426,8 +427,10 @@ describe('the typefaces that come with the app', () => {
     for (const face of faces) {
       const urls = [...face.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/['"]/g, ''));
       expect(urls.length).toBe(1);
-      // A package path, which the build turns into a file of the app. Never an address.
-      expect(urls[0]).toMatch(/^@fontsource(-variable)?\/[a-z-]+\/files\/[a-z0-9-]+\.woff2$/);
+      // A path in a package or in this repository, which the build turns into a file of the app. Never an address.
+      expect(urls[0]).toMatch(
+        /^(@fontsource(-variable)?\/[a-z-]+\/files|\.\.\/\.\.\/borrowed\/typefaces)\/[a-z0-9-]+\.woff2$/,
+      );
       // The page is shown at once in a fallback and redrawn when the typeface arrives.
       expect(face).toContain('font-display: swap');
     }

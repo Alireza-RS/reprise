@@ -1,5 +1,7 @@
+import type { Both } from '../app/farsi';
 import { goBackTo, href, trail } from '../app/router';
 import { nameOfPage } from '../screens/registry';
+import { useFarsi } from './farsi';
 import { SettingsButton } from './Gear';
 import { SchemeButton } from './SchemeButton';
 import { Title } from './Title';
@@ -17,7 +19,7 @@ function House() {
 
 function ArrowBack() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+    <svg class="arrow-back" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M20.5 12H4M10.8 5.2 4 12l6.8 6.8" />
     </svg>
   );
@@ -45,16 +47,17 @@ export function backTo(path: string) {
 /** The two ways out of a page: straight to the home page, and one step back. Where these are the same there is one button. */
 function WaysOut({ above }: { above: string | undefined }) {
   const before = stepBack(above);
+  const isFarsi = useFarsi();
   return (
     <nav class="ways-out" aria-label="Ways out of this page">
       <a class="back" {...backTo('')} aria-label="Home" title="Home" data-testid="page-home">
         <House />
-        {!before && <span class="back-to">Home</span>}
+        {!before && <span class="back-to">{nameOfPage('', isFarsi)}</span>}
       </a>
       {before && (
         <a class="back" {...backTo(before)} title={nameOfPage(before)} data-testid="page-back">
           <ArrowBack />
-          <span class="back-to">{nameOfPage(before)}</span>
+          <span class="back-to">{nameOfPage(before, isFarsi)}</span>
         </a>
       )}
     </nav>
@@ -88,6 +91,37 @@ export function PageTop(props: {
         <div class="page-name">
           {props.label && <p class="label">{props.label}</p>}
           <Title text={props.title} />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** The top of a page that is read in Farsi: the same from right to left, and what is said beside the title stands under it. */
+export function FarsiTop(props: {
+  title: string;
+  /** What the title says in English, the part of the app the page belongs to, or where on the page one is. */
+  under: Both | string;
+  above: string;
+}) {
+  const { title, under, above } = props;
+  const [fa, en] = typeof under === 'string' ? ['', under] : under;
+  return (
+    <header class="page-top tone-sage">
+      <div class="page-row">
+        <WaysOut above={above} />
+        <div class="page-corner">
+          <SettingsButton />
+          <SchemeButton />
+        </div>
+        <div class="page-name">
+          <Title text={title} />
+          <p>
+            {fa && <span class="fa">{fa}</span>}{' '}
+            <span class="cap" lang="en" dir="ltr">
+              {en}
+            </span>
+          </p>
         </div>
       </div>
     </header>

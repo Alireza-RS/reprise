@@ -5,9 +5,11 @@ import { lessonById, type Lesson } from '../content/lessons';
 import { nextQuestion } from '../content/lessons/ask';
 import { PART_SECONDS, nextPart } from '../content/lessons/parts';
 import { gradeAnswer } from '../engine/session/grade';
+import { Named } from '../ui/farsi';
 import { Explanation, Question } from '../ui/lesson/Question';
 import { Reader } from '../ui/lesson/Reader';
-import { InShort } from '../ui/lesson/Text';
+import { InItsOwn, InShort } from '../ui/lesson/Text';
+import { ASK_ME, GO_OVER_FIRST } from '../ui/lesson/words';
 import { Outcome } from './common';
 import type { DrillProps, DrillResult } from './types';
 
@@ -58,7 +60,7 @@ export function AskAbout(props: {
       />
       {props.help && !help && picked === null && (
         <button type="button" class="quiet" data-testid="read-again" onClick={() => setHelp(true)}>
-          Go over the argument first
+          <Named of={GO_OVER_FIRST} />
         </button>
       )}
       {picked !== null && result.current && (
@@ -102,36 +104,38 @@ export function Why({ def, fresh, inShort, inParts, onDone }: DrillProps) {
     });
 
   return (
-    <div class="drill" data-testid="drill-why" data-phase={reading ? 'read' : 'ask'}>
-      {!reading ? (
-        <AskAbout
-          lesson={lesson}
-          help={!fresh && !inShort}
-          onDone={(result) =>
-            onDone(fresh ? { ...result, read: { from: start.from, to: of, of } } : result)
-          }
-        />
-      ) : fresh ? (
-        <Reader
-          lesson={lesson}
-          from={start.from}
-          part={start.part}
-          {...(inParts ? { onLeave: leave } : {})}
-          onEnd={() => setReading(false)}
-        />
-      ) : (
-        <>
-          <InShort lesson={lesson} />
-          <button
-            type="button"
-            class="primary"
-            data-testid="try-it"
-            onClick={() => setReading(false)}
-          >
-            Ask me a question about it
-          </button>
-        </>
-      )}
-    </div>
+    <InItsOwn lesson={lesson}>
+      <div class="drill" data-testid="drill-why" data-phase={reading ? 'read' : 'ask'}>
+        {!reading ? (
+          <AskAbout
+            lesson={lesson}
+            help={!fresh && !inShort}
+            onDone={(result) =>
+              onDone(fresh ? { ...result, read: { from: start.from, to: of, of } } : result)
+            }
+          />
+        ) : fresh ? (
+          <Reader
+            lesson={lesson}
+            from={start.from}
+            part={start.part}
+            {...(inParts ? { onLeave: leave } : {})}
+            onEnd={() => setReading(false)}
+          />
+        ) : (
+          <>
+            <InShort lesson={lesson} />
+            <button
+              type="button"
+              class="primary"
+              data-testid="try-it"
+              onClick={() => setReading(false)}
+            >
+              <Named of={ASK_ME} />
+            </button>
+          </>
+        )}
+      </div>
+    </InItsOwn>
   );
 }

@@ -31,19 +31,32 @@ const CALLED: Record<string, Called> = {
 
 const CORE_SCREENS = Object.keys(CALLED);
 
+/** The same on a page that is read in Farsi, for the pages from which one gets there. */
+const IN_FARSI: Record<string, Called> = {
+  '': 'خانه',
+  session: 'تمرین',
+  practise: 'تمرین',
+  settings: 'تنظیمات',
+  roadmap: 'نقشهٔ راه',
+  voice: 'صدا',
+  why: ['درس‌ها', 'درس'],
+};
+
 export function registerScreen(
   name: string,
   called: Called,
   component: ComponentType<{ args: string[] }>,
+  inFarsi?: Called,
 ): void {
   SCREENS[name] = component;
   CALLED[name] = called;
+  if (inFarsi) IN_FARSI[name] = inFarsi;
 }
 
 /** The name of a page, for a button that leads to it. */
-export function nameOfPage(path: string): string {
+export function nameOfPage(path: string, isFarsi = false): string {
   const { name, args } = parse(path);
-  const called = CALLED[name] ?? 'Back';
+  const called = isFarsi ? (IN_FARSI[name] ?? 'برگرد') : (CALLED[name] ?? 'Back');
   if (typeof called === 'function') return called(args);
   return typeof called === 'string' ? called : called[args.length > 0 ? 1 : 0];
 }

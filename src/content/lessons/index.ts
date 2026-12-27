@@ -5,6 +5,7 @@
 // after the ones it builds on. tests/lessons.test.ts checks the shape of all
 // of them and works out every number they quote.
 
+import { AVAZ_LESSONS } from './avaz';
 import { HARMONY_LESSONS } from './harmony';
 import { INSTRUMENT_LESSONS } from './instruments';
 import { MACHINE_LESSONS } from './machine';
@@ -13,7 +14,8 @@ import { PITCH_LESSONS } from './pitch';
 import { TIME_LESSONS } from './time';
 import type { Lesson } from './types';
 
-export type { Guess, Lesson, LessonQuestion, LessonStep, Source } from './types';
+export { asShown } from './types';
+export type { Guess, Lesson, LessonQuestion, LessonShown, LessonStep, Source } from './types';
 
 export interface Chapter {
   id: string;
@@ -30,6 +32,7 @@ const ALL = new Map(
     ...TIME_LESSONS,
     ...HARMONY_LESSONS,
     ...INSTRUMENT_LESSONS,
+    ...AVAZ_LESSONS,
     ...MACHINE_LESSONS,
   ].map((lesson) => [lesson.id, lesson]),
 );

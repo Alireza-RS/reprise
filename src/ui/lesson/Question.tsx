@@ -1,9 +1,11 @@
 // One question of a lesson, with its answers in an order of their own.
 
-import type { Lesson } from '../../content/lessons';
+import { asShown, type Lesson } from '../../content/lessons';
 import { optionOrder } from '../../content/lessons/ask';
+import { Lines, Named } from '../farsi';
 import { rem } from '../rem';
-import { InShort, Rich, useOrder } from './Text';
+import { InShort, useOrder } from './Text';
+import { both, GO_OVER, joined, RIGHT } from './words';
 
 export function Question(props: {
   lesson: Lesson;
@@ -15,18 +17,18 @@ export function Question(props: {
   onPick: (option: number) => void;
 }) {
   const { lesson, number, picked } = props;
-  const question = lesson.questions[number]!;
+  const { prompt, options, answer } = asShown(lesson).questions[number]!;
   const key = `${lesson.id}:${number}:${props.times}`;
-  const order = useOrder(() => optionOrder(question, key), key);
+  const order = useOrder(() => optionOrder(lesson.questions[number]!, key), key);
   const over = picked !== null;
   return (
     <>
       <p class="prompt" data-testid="question" data-number={number} style={{ maxWidth: rem(34) }}>
-        <Rich text={question.prompt} />
+        <Named of={prompt} isSentence />
       </p>
       <div class="stackanswers">
         {order.map((i) => {
-          const right = i === question.answer;
+          const right = i === answer;
           return (
             <button
               type="button"
@@ -37,7 +39,7 @@ export function Question(props: {
               onClick={() => props.onPick(i)}
             >
               <span>
-                <Rich text={question.options[i]!} />
+                <Named of={options[i]!} isSentence />
               </span>
             </button>
           );
@@ -50,23 +52,22 @@ export function Question(props: {
 /** What is said after an answer: the thought behind a wrong one, why the right one is right, and the lesson. */
 export function Explanation(props: { lesson: Lesson; number: number; picked: number }) {
   const { lesson, number, picked } = props;
-  const question = lesson.questions[number]!;
-  const correct = picked === question.answer;
-  const because = correct ? undefined : question.because?.[picked];
+  const { answer, explain, because } = asShown(lesson).questions[number]!;
+  const correct = picked === answer;
+  const why = !correct && because?.[picked];
   return (
     <>
-      {because && (
+      {why && both(why)[1] && (
         <p data-testid="because">
-          <Rich text={because} />
+          <Named of={why} isSentence />
         </p>
       )}
-      <p>
-        {correct ? 'Right. ' : ''}
-        <Rich text={question.explain} />
-      </p>
+      <Lines of={correct ? joined(RIGHT, both(explain)) : explain} />
       {!correct && (
         <details class="take-apart" data-testid="go-over">
-          <summary>Go over the argument</summary>
+          <summary>
+            <Named of={GO_OVER} />
+          </summary>
           <InShort lesson={lesson} heading={false} />
         </details>
       )}

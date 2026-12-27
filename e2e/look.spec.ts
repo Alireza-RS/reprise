@@ -198,12 +198,17 @@ test('one button in the corner of every page changes between light and dark, and
         if (isLink) scrollTo(0, 0);
         const main = document.querySelector('main')!;
         const box = el.getBoundingClientRect();
-        const edge =
-          main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight);
+        const { left, right } = main.getBoundingClientRect();
+        const { paddingLeft, paddingRight, direction } = getComputedStyle(main);
         const x = box.left + box.width / 2;
         const y = box.top + box.height / 2;
         return {
-          fromTheEdge: Math.abs(edge - box.right),
+          // (A page in Farsi ends at its left edge.)
+          fromTheEdge: Math.abs(
+            direction === 'rtl'
+              ? box.left - left - parseFloat(paddingLeft)
+              : right - parseFloat(paddingRight) - box.right,
+          ),
           bottom: box.bottom,
           size: Math.min(box.width, box.height),
           free: el.contains(document.elementFromPoint(x, y)),
@@ -514,6 +519,7 @@ const EVERY_KIND = [
   'why/octave',
   'why/chord',
   'why/gap',
+  'why/tahrir',
   'skills',
   'skills/keys.treble.60',
   'look/keys.treble.60',
