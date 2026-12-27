@@ -3636,7 +3636,7 @@ in the wrong octave.
 | Run here | Result |
 | --- | --- |
 | Type check, formatting | clean |
-| Unit tests | 1,935 passed in 114 files, and the dates in three time zones |
+| Unit tests | 1,935 passed in 114 files, and the dates in four time zones |
 | Browser tests of what was touched: songs found, played and recorded, practice on the sheet, lines and hands, loudness, drums, the settings, Freestyle and Instruments, the look and the colours on wide and narrow screens, the piano, the phone, with letters as GitHub's machine draws them | 230 passed |
 | Inside Obsidian 1.15.1: instruments, Freestyle, settings | 7 passed |
 | Every note of the 1,991 packed pieces against its file, 2,537,797 of them | 1,571 not heard; most of these are strokes of a drum on top of another |

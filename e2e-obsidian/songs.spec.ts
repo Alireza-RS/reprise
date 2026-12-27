@@ -78,8 +78,8 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   expect(pitches(kept!.abc).length).toBeGreaterThan(1300);
 
   // One that the app could not make itself is not among them. Its library gives it to the plugin, though not to a web page.
-  await where.fill('pictures at an exhibition');
-  await expect(first.getByTestId('look')).toContainText('Pictures at an Exhibition');
+  await where.fill('here halewijn');
+  await expect(first.getByTestId('look')).toContainText('Here Halewijn sanc');
   await expect(first.getByTestId('find-about')).toContainText('G major, 3/4, 8 bars');
   expect(web.asked).toContainEqual(
     expect.stringMatching(/^https:\/\/www\.mutopiaproject\.org\/ftp\/\S+\.mid$/),
