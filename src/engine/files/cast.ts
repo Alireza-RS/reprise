@@ -164,6 +164,26 @@ export function castBy(words: string, parts: readonly Part[]): (Role | null)[] {
   const own = parts.map((part) => kindOf(part));
   const isBeaten = (part: Part) => BEATEN.test(part.name ?? '');
 
+  // Where the list names everybody, one by one, and no keyboard, a part that the file gives to a
+  // harpsichord or an organ is played by whoever stands in its place in the list: the strings of a
+  // concerto that somebody typed in as four harpsichords.
+  const isListed =
+    isAll &&
+    named.length === parts.length &&
+    !families.includes('keys') &&
+    !families.includes('voice') &&
+    !/continuo/i.test(words);
+  if (isListed && own.some((plays) => plays && familyOf(plays) === 'keys'))
+    return parts.map((_, p) => {
+      const { says, kind } = named[p]!;
+      return own[p] && familyOf(own[p]) === 'keys' ? { name: says, program: SOUND[kind]! } : null;
+    });
+  // A list that names a cello and no bass means the cello by the lowest of the strings.
+  const kindsNamed = named.map(({ kind }) => kind);
+  const hasCello = kindsNamed.includes('cello');
+  if (hasCello && own.includes('bass') && !own.includes('cello') && !/bass|continuo/i.test(words))
+    return parts.map((_, p) => (own[p] === 'bass' ? { program: SOUND.cello! } : null));
+
   if (families.length === 1 && families[0] === 'keys') {
     // Which keyboard the file means is believed where the list names it, or any.
     const kinds = named.map(({ kind }) => kind);
@@ -212,6 +232,13 @@ export function castBy(words: string, parts: readonly Part[]): (Role | null)[] {
     // A keyboard's lower staff is often called "bass", and no string plays it for that.
     return isOpen[p] && own[p] ? { program: 0 } : null;
   }
+  // One part that nobody is named for, and one of the list whom nobody plays: the viola of an
+  // orchestra whose typist forgot to say what it is.
+  const absent = named.filter(
+    ({ kind }) => !own.includes(kind as Plays) && familyOf(kind) !== 'keys',
+  );
+  if (open === 1 && missing.length === 0 && absent.length === 1 && isAll)
+    return rolesFor(absent, isOpen);
   if (missing.length === 0 || open === 0 || unnamed >= missing.length) return back;
   const kinds = new Set(missing.map(({ kind }) => familyOf(kind)));
   if (families.includes('keys')) {

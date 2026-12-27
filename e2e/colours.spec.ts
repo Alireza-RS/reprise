@@ -6,6 +6,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { contrast, PAINTS, paintNamed, toHex } from '../src/app/colours';
 import { LOOKS } from '../src/app/looks';
 import { choose, keptSettings, openFresh, wear } from './helpers';
+import { openTools, pointAtAll, unreadable } from './readable';
+import { withSolo } from './voice';
 
 const PAINT_IDS = PAINTS.flatMap((group) => group.paints.map((paint) => paint.id));
 
@@ -40,85 +42,8 @@ const say = (field: Locator, kind: 'input' | 'change', colour: string) =>
     { type: kind, value: colour },
   );
 
-/** Puts functions into the page that say which colours are really seen, whatever words a stylesheet has for them. */
-async function installReader(page: Page) {
-  await page.addInitScript(() => {
-    type Colour = readonly [number, number, number, number];
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const pen = canvas.getContext('2d', { willReadFrequently: true })!;
-    const known = new Map<string, Colour>();
-    const read = (colour: string): Colour => {
-      const before = known.get(colour);
-      if (before) return before;
-      pen.clearRect(0, 0, 1, 1);
-      pen.fillStyle = colour;
-      pen.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
-      const out = [r!, g!, b!, a! / 255] as const;
-      known.set(colour, out);
-      return out;
-    };
-    const over = (top: Colour, below: Colour): Colour => {
-      const mix = (i: 0 | 1 | 2) => top[i] * top[3] + below[i] * (1 - top[3]);
-      return [mix(0), mix(1), mix(2), 1];
-    };
-    const behind = (el: Element | null): Colour => {
-      if (!el) return [255, 255, 255, 1];
-      const own = read(getComputedStyle(el).backgroundColor);
-      return own[3] === 1 ? own : over(own, behind(el.parentElement));
-    };
-    const light = ([r, g, b]: Colour) => {
-      const [x, y, z] = [r, g, b].map((v) => {
-        const c = v / 255;
-        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * x! + 0.7152 * y! + 0.0722 * z!;
-    };
-    /** How far the text of an element is from what is behind it. */
-    const contrastOf = (el: Element) => {
-      const ground = behind(el);
-      const [a, b] = [light(over(read(getComputedStyle(el).color), ground)), light(ground)];
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    };
-    Object.assign(window, { contrastOf });
-  });
-}
-
-/** How far the text of an element is from what is really behind it. */
-const contrastIn = (el: Locator) =>
-  el.evaluate((node) =>
-    (window as unknown as { contrastOf(el: Element): number }).contrastOf(node),
-  );
-
-/** Every text on the page that is too close to what is really behind it. Large type may be fainter than the rest. */
-function faintTexts(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const { contrastOf } = window as unknown as { contrastOf(el: Element): number };
-    const out = new Set<string>();
-    for (const el of document.querySelectorAll<HTMLElement>('main *')) {
-      const text = [...el.childNodes]
-        .filter((node) => node.nodeType === Node.TEXT_NODE)
-        .map((node) => node.textContent!.trim())
-        .join(' ')
-        .trim();
-      if (!text || !el.getClientRects().length) continue;
-      if (getComputedStyle(el).visibility === 'hidden') continue;
-      // Samples are drawn in looks and colours of their own, and what is switched off is meant to be faint.
-      if (el.closest('[aria-hidden=true], svg, :disabled')) continue;
-      if (el.closest('[data-theme]') !== document.documentElement) continue;
-      const { fontSize, fontWeight } = getComputedStyle(el);
-      const size = parseFloat(fontSize);
-      const least = size >= 24 || (size >= 18.6 && Number(fontWeight) >= 700) ? 3 : 4.5;
-      const ratio = contrastOf(el);
-      if (ratio < least - 0.02)
-        out.add(`${ratio.toFixed(2)} ${el.tagName.toLowerCase()}.${el.className}: ${text}`);
-    }
-    return [...out];
-  });
-}
-
-test.beforeEach(({ page }) => installReader(page));
+/** Every text on the page that is too close to what is really behind it. */
+const faintTexts = (page: Page) => unreadable(page.locator('html'), 'main');
 
 test('a colour is worn by the whole app while it is being chosen, and kept once it is', async ({
   page,
@@ -428,27 +353,51 @@ test('the gear leads to the settings from every page, and a link there works a s
   }
 });
 
-test('what is chosen, and what is to be pressed, stays readable under the pointer in every look', async ({
-  page,
-}) => {
-  await openFresh(page);
-  for (const look of LOOKS) {
+/** Between them these pages show every kind of button, link, key and field. */
+const PRESSED = [
+  '',
+  'songs',
+  'add',
+  'recording',
+  'edit/two-hands',
+  'song/two-hands',
+  'song/flow-example',
+  'freestyle/song/small-waltz',
+  'chart/hit-3',
+  'avaz/blue-lamp',
+  'voice',
+  'guitar',
+  'settings/look',
+  'settings/sound',
+  'practise/keys.treble.60',
+  'practise/guitar.strum.d-du-udu',
+];
+for (const look of LOOKS)
+  test(`whatever can be pressed can be read, also with the pointer on it: ${look.id}`, async ({
+    page,
+  }) => {
+    await openFresh(page);
+    await withSolo(page);
     await wear(page, look.id);
-    for (const [path, button] of [
-      ['settings/time', page.getByTestId('group-time')],
-      ['settings/sound', page.getByTestId('noteVoice').locator('[aria-checked=true]')],
-      ['settings/sound', page.getByTestId('hear-it')],
-      ['settings/sound', page.getByTestId('group-look')],
-      ['songs', page.locator('.button.primary, button.primary').first()],
-      ['songs', page.getByTestId('page-home')],
-      ['', page.getByTestId('start-session')],
-    ] as const) {
+    const tools = await openTools(page);
+    const found: string[] = [];
+    for (const path of PRESSED) {
       await page.goto(`./#/${path}`);
-      await button.hover();
-      await page.waitForTimeout(250); // the colour of a button changes over a moment
-      expect(await button.evaluate((el) => el.matches(':hover'))).toBe(true);
-      const where = `${look.id}: ${await button.innerText()}`;
-      expect(await contrastIn(button), where).toBeGreaterThanOrEqual(4.5);
+      await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      // (The notice of a newer version is there only when there is one.)
+      if (path === '')
+        await page.locator('main').evaluate((main) => {
+          const notice = document.createElement('div');
+          notice.className = 'toast';
+          notice.append(document.createElement('button'));
+          notice.firstElementChild!.textContent = 'Use it now';
+          main.after(notice);
+        });
+      for (const isOn of [false, true]) {
+        await pointAtAll(tools, isOn);
+        for (const line of await unreadable(page.locator('html')))
+          found.push(`${path}${isOn ? ', pointer on it' : ''}: ${line}`);
+      }
     }
-  }
-});
+    expect(found).toEqual([]);
+  });

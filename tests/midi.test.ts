@@ -466,7 +466,73 @@ describe('who plays what', () => {
   });
 });
 
+describe('strings that are plucked', () => {
+  /** A stroke of the thumb, and three quick ones of the fingers above it, over a bass that rings for the whole bar. */
+  const tremolo = (bars: number): Happening[] => {
+    const note = (at: number, long: number, key: number): Happening[] => [
+      { at: at * 480, bytes: [0x90, key, 80], rank: 2 },
+      { at: (at + long) * 480, bytes: [0x80, key, 0], rank: 1 },
+    ];
+    return Array.from({ length: bars }, (_, bar) => [
+      ...note(3 * bar, 3, 45),
+      ...[0, 1, 2, 3, 4, 5].flatMap((half) => [
+        ...(half ? note(3 * bar + half / 2, 0.5, [52, 57, 60][half % 3]!) : []),
+        ...[1, 2, 3].flatMap((i) => note(3 * bar + half / 2 + i / 8, 1 / 8, 76)),
+      ]),
+    ]).flat();
+  };
+  const guitar: Happening[] = [
+    { at: 0, bytes: meta(0x58, [3, 2, 24, 8]) },
+    { at: 0, bytes: [0xc0, 24] },
+  ];
+
+  it('go on sounding under what is struck above them, and stand on the page as voices of their own', () => {
+    const { sheet } = readMidi(midiFile([track([...guitar, ...tremolo(4)])]), {
+      forWhat: 'Guitar',
+    });
+    expect(sheet.voices.map((v) => v.staff)).toEqual([0, 0, 0]);
+    const long = (key: number) => [
+      ...new Set(sounding(sheet).flatMap((n) => (n.midi === key ? [n.dur / Q] : []))),
+    ];
+    expect([45, 52, 57, 60, 76].map(long)).toEqual([[3], [0.5], [0.5], [0.5], [1 / 8]]);
+    expect(shapes(sheet)[0]).toMatch(/^z0.13 E0.13 E0.13 E0.13 z0.13 /);
+    expect(shapes(sheet, 1)[0]).toBe('A3');
+  });
+
+  it('are one guitar where its file has a track for each voice', () => {
+    const all = tremolo(4);
+    const [low, high] = [
+      (e: Happening) => e.bytes[1]! < 60,
+      (e: Happening) => e.bytes[1]! >= 60,
+    ].map((which) => track([...guitar, ...all.filter(which)]));
+    const read = (forWhat: string) => readMidi(midiFile([low!, high!]), { forWhat });
+    expect(read('Guitar').parts).toHaveLength(1);
+    expect(read('2 Guitars').parts).toHaveLength(2);
+  });
+});
+
 describe('the key', () => {
+  it('may change on the way, and is believed where each of them fits its own stretch', () => {
+    const scale = (from: number, steps: readonly number[]) =>
+      [...steps, ...[...steps].reverse()].flatMap((step, i): Happening[] => [
+        { at: (from + i) * 480, bytes: [0x90, 57 + step, 80], rank: 2 },
+        { at: (from + i + 1) * 480, bytes: [0x80, 57 + step, 0], rank: 1 },
+      ]);
+    const its = track([
+      { at: 0, bytes: meta(0x59, [0, 1]) },
+      ...scale(0, [0, 2, 3, 5, 7, 8, 10, 12]),
+      { at: 16 * 480, bytes: meta(0x59, [3, 0]) },
+      ...scale(16, [0, 2, 4, 5, 7, 9, 11, 12]),
+      ...scale(32, [0, 2, 4, 5, 7, 9, 11, 12]),
+      ...scale(48, [0, 2, 4, 5, 7, 9, 11, 12]),
+    ]);
+    const { sheet, remarks } = readMidi(midiFile([its]));
+    expect(remarks.join()).not.toMatch(/key/);
+    expect([sheet.key, ...sheet.bars.flatMap((bar) => bar.key ?? [])].map(signatureOf)).toEqual([
+      0, 3,
+    ]);
+  });
+
   const song = tune(
     'K:Bb\n%%score 1 | 2\nV:1 clef=treble\nV:2 clef=bass\n[V:1] B2 c d | e2 d2 | c d e c | d4 | f2 e d | c2 B2 | A B c A | B4 |\n[V:2] B,,4 | E,4 | F,4 | B,,4 | B,,4 | E,4 | F,,4 | B,,4 |',
   );

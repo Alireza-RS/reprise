@@ -68,7 +68,7 @@
   height: 1.6rem;
 }
 .chart-overview path {
-  fill: color-mix(in srgb, var(--tone, var(--muted)) 75%, var(--ink));
+  fill: color-mix(in srgb, var(--tone, var(--muted)) 50%, var(--ink));
 }
 .chart-overview .its-now {
   fill: none;
@@ -597,7 +597,7 @@
   fill: color-mix(in srgb, var(--tone, var(--muted)) 16%, var(--card));
 }
 .hit-strip path {
-  fill: color-mix(in srgb, var(--tone, var(--muted)) 75%, var(--ink));
+  fill: color-mix(in srgb, var(--tone, var(--muted)) 50%, var(--ink));
 }
 .hit-search {
   margin-bottom: 0.7rem;

@@ -33,6 +33,8 @@ export interface RecordPlace {
   former(): Promise<RoomyFolder[]>;
   /** Every folder that holds a record, the one written last first. */
   withRecord(): RoomyFolder[];
+  /** Whether any of these records has something in it. Only a look, which nothing else of the host's holds up. */
+  hasRecord(): Promise<boolean>;
 }
 
 interface Setup {

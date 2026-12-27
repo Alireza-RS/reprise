@@ -10,6 +10,13 @@ export const VIEW_TYPE = 'reprise';
 /** Screens that start something by themselves. Obsidian puts old tabs back when it starts; these are not put back. */
 const NOT_REOPENED = ['session', 'look', 'practise', 'listen', 'time'];
 
+/** Until the window has been drawn once more. One that is covered is not drawn: then it goes on all the same. */
+const drawn = (win: Window) =>
+  new Promise<void>((resolve) => {
+    win.requestAnimationFrame(() => win.setTimeout(resolve));
+    win.setTimeout(resolve, 120);
+  });
+
 export class RepriseView extends ItemView {
   /** Lets Obsidian's back and forward buttons, and a phone's back gesture, move through the app's screens. */
   override navigation = true;
@@ -59,9 +66,18 @@ export class RepriseView extends ItemView {
 
   protected override async onOpen(): Promise<void> {
     this.contentEl.addClass('reprise-view');
+    this.say(`Opening ${APP_NAME}…`);
     // A tab that was open when Obsidian was closed is opened again as Obsidian
     // starts. The app then waits until Obsidian has finished, and never holds it up.
-    this.app.workspace.onLayoutReady(() => void this.fill());
+    const { workspace } = this.app;
+    const isPutBack = !workspace.layoutReady;
+    workspace.onLayoutReady(() => void this.fill(isPutBack));
+  }
+
+  /** A line in place of the app. */
+  private say(text: string): void {
+    this.contentEl.empty();
+    this.contentEl.createDiv({ cls: 'reprise-says' }).createEl('p', { text });
   }
 
   protected override async onClose(): Promise<void> {
@@ -71,17 +87,24 @@ export class RepriseView extends ItemView {
     this.appHere = null;
   }
 
-  /** Puts the app into this view, unless another view has it. */
-  private async fill(): Promise<void> {
+  /** Puts the app into this view. */
+  private async fill(isPutBack: boolean): Promise<void> {
     if (this.gone) return;
     const { contentEl, plugin } = this;
-    contentEl.empty();
-    if (plugin.showing && plugin.showing !== this) {
-      this.pointTo(plugin.showing);
+    const other = plugin.showing;
+    if (other && other !== this) {
+      // There is one app, so there is one tab. A second one, such as "Split right" makes, closes
+      // itself again and brings the first to the front. (Not while Obsidian is still opening it.)
+      window.setTimeout(() => {
+        this.leaf.detach();
+        if (!isPutBack) void this.app.workspace.revealLeaf(other.leaf);
+      });
       return;
     }
     plugin.showing = this;
     try {
+      // Reading the app's code keeps the window busy for a moment. What the tab says is on the screen before that.
+      await drawn(contentEl.win);
       // The app's own code is run here, and not before.
       const { openApp, endApp } = await import('./app');
       plugin.endApp = endApp;
@@ -98,24 +121,7 @@ export class RepriseView extends ItemView {
     } catch (error) {
       console.error(error);
       if (plugin.showing === this) plugin.showing = null;
-      contentEl.empty();
-      contentEl
-        .createDiv({ cls: 'reprise-elsewhere' })
-        .createEl('p', { text: `${APP_NAME} could not start: ${String(error)}` });
+      this.say(`${APP_NAME} could not start: ${String(error)}`);
     }
-  }
-
-  /** For a second tab, such as the one "Split right" makes: says where the app is, and offers to move it. */
-  private pointTo(other: RepriseView): void {
-    const note = this.contentEl.createDiv({ cls: 'reprise-elsewhere' });
-    note.createEl('p', { text: `${APP_NAME} is already open in another tab.` });
-    note.createEl('button', { text: 'Go to it' }).addEventListener('click', () => {
-      void this.app.workspace.revealLeaf(other.leaf);
-      this.leaf.detach();
-    });
-    note.createEl('button', { text: 'Open it here instead' }).addEventListener('click', () => {
-      other.leaf.detach();
-      void this.fill();
-    });
   }
 }

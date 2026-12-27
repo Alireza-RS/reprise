@@ -30,7 +30,8 @@ import { fitToBox } from './css';
 import { folderInVault } from './folder';
 import type ReprisePlugin from './main';
 import { asSpelled, foldersWithRecord, tidyPath, whyNot } from './paths';
-import { pianoFrom, type PianoFacts } from './pianofile';
+import { readOwn, readOwnText } from './ownfiles';
+import { pianoFrom, type PianoFacts, type Shelf } from './pianofile';
 import { RepriseView, VIEW_TYPE } from './view';
 
 /** The app while it is open in a view. */
@@ -95,6 +96,13 @@ function placeIn(plugin: ReprisePlugin, inUse: string): RecordPlace {
     void import('../app/start').then(({ saveSoon }) => saveSoon());
   };
   const at = (path: string) => folderInVault(vault.adapter, () => path);
+  const withRecord = () =>
+    foldersWithRecord(
+      vault
+        .getFiles()
+        .filter((file) => file.name === RECORD_FILE)
+        .map((file) => ({ path: file.path, written: file.stat.mtime })),
+    );
   const all = () =>
     vault
       .getAllFolders()
@@ -121,13 +129,23 @@ function placeIn(plugin: ReprisePlugin, inUse: string): RecordPlace {
       current = path;
     },
     former: async () => (await plugin.remembered()).formerly.map(at),
-    withRecord: () =>
-      foldersWithRecord(
-        vault
-          .getFiles()
-          .filter((file) => file.name === RECORD_FILE)
-          .map((file) => ({ path: file.path, written: file.stat.mtime })),
-      ).map(at),
+    withRecord: () => withRecord().map(at),
+    async hasRecord() {
+      const holds = withRecord().map(async (folder) => {
+        try {
+          const text = await readOwnText(vault.adapter, `${folder}/${RECORD_FILE}`);
+          const { events, docs } = JSON.parse(text ?? '{}') as {
+            events?: unknown[];
+            docs?: unknown[];
+          };
+          return (events?.length ?? 0) + (docs?.length ?? 0) > 0;
+        } catch {
+          // It is being written at this moment, or it is broken: that is looked into with all due care.
+          return true;
+        }
+      });
+      return (await Promise.all(holds)).includes(true);
+    },
   };
 }
 
@@ -161,6 +179,10 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   const place = placeIn(plugin, folder);
   captureUrl ||= URL.createObjectURL(new Blob([captureCode], { type: 'text/javascript' }));
   const beside = plugin.manifest.dir ?? `${app.vault.configDir}/plugins/${plugin.manifest.id}`;
+  const files: Shelf = {
+    readBinary: (path) => readOwn(app.vault.adapter, path),
+    writeBinary: (path, data) => app.vault.adapter.writeBinary(path, data),
+  };
   /** Each instrument's file is looked for beside the plugin and fetched there once, as the piano's is. */
   const instruments = new Map<string, (mayAsk: boolean) => Promise<ArrayBuffer>>();
   /** A quartet fetches three at once: they are told in one notice, not in three. */
@@ -211,7 +233,7 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
     let from = instruments.get(name);
     if (!from) {
       from = pianoFrom({
-        files: app.vault.adapter,
+        files,
         path: normalizePath(`${beside}/instrument-${name}.mp3`),
         facts,
         ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
@@ -241,7 +263,7 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
     },
     instrument,
     piano: pianoFrom({
-      files: app.vault.adapter,
+      files,
       path: normalizePath(`${beside}/piano.mp3`),
       facts: __PIANO__,
       ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
@@ -319,6 +341,7 @@ export async function openApp(
 ): Promise<OpenApp> {
   const { mountApp, show, wearLastLook } = await prepare(plugin);
   const { workspace } = plugin.app;
+  into.empty();
   const { frame, root } = boxIn(
     into,
     `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${chordsCss}\n${chartsCss}\n${recordingCss}\n${guitarCss}\n${freestyleCss}\n${handsCss}`,

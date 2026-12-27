@@ -373,7 +373,7 @@
 }
 /* A swing past the strings. */
 .strum-swing.miss .strum-arrow {
-  opacity: 0.2;
+  opacity: 0.5;
 }
 .strum-swing.now {
   background: color-mix(in srgb, var(--accent) 24%, var(--card));

@@ -285,6 +285,12 @@ const NAMED: readonly (readonly [RegExp, Plays])[] = [
   ],
 ];
 
+/** Who belongs to a group that has one sound for all of it. */
+const MEMBERS: Partial<Record<string, readonly Instrument[]>> = {
+  strings: ['violin', 'viola', 'cello', 'bass'],
+  brass: ['trumpet', 'horn', 'trombone', 'tuba'],
+};
+
 /** A name as the rules above expect it. */
 const plain = (name: string) =>
   name
@@ -301,9 +307,10 @@ export function kindOf(part: PartSays): Plays {
     program === undefined
       ? null
       : (NUMBERED.find(([from, to]) => program >= from && program <= to)?.[2] ?? null);
-  if (numbered) return numbered;
   const name = plain(part.name ?? '');
   const named = name ? (NAMED.find(([rule]) => rule.test(name))?.[1] ?? null) : null;
+  // The sound of all strings together, or of all brass, says less than the name of one of them.
+  if (numbered) return MEMBERS[numbered]?.includes(named as Instrument) ? named : numbered;
   // A number says more than a name, unless it is a piano's: programs write "piano" into every
   // file that says nothing else. Then an instrument's name is believed, but a singer's is not:
   // the lines of a fugue for the keyboard are called soprano and bass, too.
@@ -351,22 +358,28 @@ const COMPASS: Partial<Record<Instrument, readonly [low: number, high: number]>>
 const LET_PASS = 2;
 
 /** By how many keys a part goes beyond what an instrument has, below and above together. */
-function beyond(name: Instrument, { low, high }: Span): number {
+function lacks(name: Instrument, { low, high }: Span): number {
   const has = COMPASS[name];
   return has ? Math.max(0, has[0] - low) + Math.max(0, high - has[1]) : 0;
 }
 
+/** The key in the middle of those that an instrument has, where it is known. */
+export function homeOf(name: Instrument | null): number | null {
+  const has = name && COMPASS[name];
+  return has ? (has[0] + has[1]) / 2 : null;
+}
+
 /** The instrument itself, or the size of it that has the notes of the part where it has not. */
 function reaching(name: Instrument, span: Span): Instrument {
-  if (beyond(name, span) <= LET_PASS) return name;
+  if (lacks(name, span) <= LET_PASS) return name;
   const sizes = SIZES.find((all) => all[0] === name) ?? SIZES.find((all) => all.includes(name));
   if (!sizes) return name;
   const other = sizes.reduce(
-    (best, one) => (beyond(one, span) < beyond(best, span) ? one : best),
+    (best, one) => (lacks(one, span) < lacks(best, span) ? one : best),
     name,
   );
   // (For a key or two that it lacks nobody hands the horn's part to a trombone.)
-  return beyond(name, span) - beyond(other, span) > LET_PASS ? other : name;
+  return lacks(name, span) - lacks(other, span) > LET_PASS ? other : name;
 }
 
 /**
@@ -409,6 +422,31 @@ export function playersOf(
   const sung = sungAmong(parts, lie);
   if (parts.length === 1 && sung[0]) return [null];
   return parts.map((part, p) => (sung[p] ? 'choir' : playerOf(part, lie[p])));
+}
+
+const WINDS: readonly (Instrument | null)[] = [
+  'flute',
+  'recorder',
+  'oboe',
+  'clarinet',
+  'bassoon',
+  'trumpet',
+  'horn',
+  'trombone',
+  'tuba',
+  'kettledrums',
+];
+
+/**
+ * Whether these players are an orchestra, in which many play each part of the strings: two parts for
+ * violins and winds of two kinds, or two parts for violins and a double bass. (Where all violins stand
+ * on one line it takes more winds to tell. A quartet has two violins too, but no bass and no winds.)
+ */
+export function isOrchestra(who: readonly (Instrument | null)[]): boolean {
+  const violins = who.filter((one) => one === 'violin').length;
+  const winds = new Set(who.filter((one) => WINDS.includes(one))).size;
+  if (violins >= 2) return winds >= 2 || who.includes('bass') || who.includes('pluckedbass');
+  return violins === 1 && who.includes('viola') && winds >= 3;
 }
 
 /** Where a part's notes lie. At middle C where there are none. */

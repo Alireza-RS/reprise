@@ -424,7 +424,7 @@
 }
 .solo-small path {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--link);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -478,10 +478,6 @@
   border: 1px solid var(--key-edge);
   border-radius: 0 0.3rem 0.3rem 0;
 }
-.ladder .ladder-key:hover {
-  color: var(--key-black);
-  background: color-mix(in srgb, var(--gilt) 40%, var(--key-white));
-}
 .ladder .ladder-rung {
   left: 4.4rem;
   width: calc((100% - 4.4rem) * (0.32 + 0.68 * var(--share, 0) / 100));
@@ -490,12 +486,8 @@
   background: color-mix(in srgb, var(--accent) 16%, var(--card));
   border: 1px solid var(--line);
 }
-.ladder .ladder-rung:hover {
-  color: var(--ink);
-  border-color: var(--ink);
-}
 .ladder .ladder-rung.between {
-  background: color-mix(in srgb, var(--gilt) 62%, var(--card));
+  background: color-mix(in srgb, var(--gilt) 45%, var(--card));
   border-color: var(--gilt);
 }
 .ladder .ladder-rung.home {

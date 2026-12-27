@@ -59,7 +59,7 @@
   margin: 0;
   padding: 0.2rem 0.25rem 0.25rem;
   overflow: hidden;
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
   border: 1px solid var(--line);
   border-radius: calc(var(--radius) / 2);
   box-shadow: none;
@@ -93,7 +93,7 @@
   height: 3.1rem;
 }
 .strip-bar .strip-notes {
-  fill: color-mix(in srgb, var(--ink) 34%, transparent);
+  fill: color-mix(in srgb, var(--ink) 52%, transparent);
 }
 .strip-bar .strip-yours {
   fill: var(--accent);

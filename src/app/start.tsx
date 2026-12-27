@@ -180,10 +180,11 @@ function openRecord(): Promise<void> {
   opened ??= (async () => {
     const place = recordPlace();
     // On a device that holds nothing yet, what the folder holds is read in before the first screen
-    // is drawn. Where there is a record already, that screen does not have to wait for the folder.
+    // is drawn. Where there is a record already, or nothing to read in, that screen does not have to
+    // wait for the folder: Obsidian may have a great deal to read before it comes to that.
     let folderRead = false;
     await boot(async () => {
-      if (!place || (await store.eventCount()) > 0) return;
+      if (!place || !(await store.isEmpty()) || !(await place.hasRecord())) return;
       await initVault();
       folderRead = true;
     });

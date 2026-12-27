@@ -102,13 +102,24 @@ of its instruments. A sound file of your own
 that you make a beat, and the files of a song in separate sound files, are another matter: they
 are yours, and are kept with the practice record.
 
-Until the icon is clicked the plugin does nothing but show it. On the computer
-the tests run on, that adds about 0.05 seconds to Obsidian's own start, and
-the first click takes about 0.13 seconds to show the app. Obsidian will tell
-you your own figures: Settings, General, the timer button beside the line
-about slow start-ups. `e2e-obsidian/measure.ts` is how ours were taken.
+Until the icon is clicked the plugin does nothing but show it and read its own
+small file of settings. On the computer the tests run on, that adds about 0.05
+seconds to Obsidian's own start, and the first click takes about 0.13 seconds
+to show the app. Obsidian will tell you your own figures: Settings, General,
+the timer button beside the line about slow start-ups.
+`e2e-obsidian/measure.ts` is how ours were taken.
 
-The plugin's code is one file of about 3.3 MB, and the build refuses to write
+Obsidian reads and writes every file of a vault one after another, in a single
+queue. While other plugins go through a large vault at its start, whoever asks
+for a file next can wait for half a minute, and up to version 1.20.0 a click on
+the icon showed nothing for as long. Now the tab is there at once and says that
+the app is opening, and the app reads its own files past that queue
+(`src/obsidian/ownfiles.ts`). It writes through it, as every plugin should. In
+a test with the queue held up for nine seconds the tab stood in under half a
+second and the first page in under four. There is only ever one tab: further
+clicks bring it to the front.
+
+The plugin's code is one file of about 3.7 MB, and the build refuses to write
 it once it weighs more than 4.5 MB (`build/budget.ts`). The limit behind this
 is not ours: on its Standard plan
 [Obsidian's own Sync](https://obsidian.md/help/sync/plans) carries no file of
@@ -526,6 +537,21 @@ pipes of an organ. In 397 of the 1,951 pieces that come with the app the file an
 did not agree (`src/engine/files/cast.ts`). Music for the guitar is printed an octave higher
 than it sounds, and in 146 of those pieces it was typed as it is printed. They are set down
 to where a guitar sounds.
+
+An orchestra's score has more such traps. A horn in E flat sounds nine keys lower than it is
+printed, a trumpet in D two keys higher, a double bass an octave lower, and cello and double
+bass often share one line. In 51 pieces, most of them for orchestra, the notes give such a slip
+away: horns and trumpets that were all typed as English horns, parts moved up where they go down,
+a bass line with nobody an octave below it. There the right players get their parts back
+(`src/engine/files/orchestra.ts`). In a file of your own nothing is changed.
+
+**One guitar, several voices.** The thumb's bass rings on while the fingers play the tune over
+it. A MIDI file says only when each note begins and ends, so the voices have to be found again,
+and up to version 1.20.0 there were two of them at most: a bass note was cut off where the next
+note came. Now a string that is still sounding goes into a voice of its own. Of the 209 pieces for
+one or more guitars or lutes, 112 had lost more than a tenth of the time their notes should sound.
+Now it is two, and there it is the measure that errs. Songs that were added before version 1.21.0
+stay as they were until they are added again.
 
 **Where the recordings are.** Each instrument is one file of 0.07 to 0.8 MB, the choir one of
 1.4 MB, 12 MB together, and none of them travels with the app. The web page fetches one from beside
@@ -1592,6 +1618,12 @@ look is a new block and a line in `src/app/looks.ts`. `tests/themes.test.ts`
 reads the stylesheet and measures every look: ordinary text reaches 7 to 1
 against each background it lies on, quiet text, links and the right, wrong
 and take-care colours 4.5 to 1, and shapes that carry meaning 3 to 1.
+
+What can be pressed is measured in the browser, on the pages themselves, at rest and with the
+pointer on it (`e2e/readable.ts`): 4.5 to 1 for words, 3 to 1 for large ones, for pictures and
+for what is switched off. A pointer lays a thin veil in the colour of the writing over a button
+and leaves the button's own colour under it, so a new button with a colour of its own is as safe
+as the rest.
 
 Seventeen of a look's colours can be changed one by one, under "Colours" in the
 settings, each look for itself. They lie on top of the look and leave it as it

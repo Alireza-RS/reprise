@@ -43,9 +43,6 @@ button.take-way {
   background: var(--tone);
   border-color: var(--tone);
 }
-button.take-way:hover {
-  background: color-mix(in srgb, var(--tone) 88%, var(--on-tone));
-}
 .take-way svg {
   width: 3.6rem;
   height: 2.4rem;

@@ -301,7 +301,6 @@
   --btn-track: 0.12em;
   --btn-weight: 500;
   --btn-bg: transparent;
-  --btn-hover: color-mix(in srgb, var(--ink) 6%, transparent);
   --btn-hover-edge: var(--gilt);
   --big-size: 1rem;
   --big-track: 0.3em;
@@ -367,8 +366,7 @@
   --btn-track: normal;
   --btn-weight: 400;
   --btn-bg: var(--soft);
-  --btn-hover: color-mix(in srgb, var(--ink) 9%, var(--soft));
-  --btn-hover-edge: var(--edge);
+  --btn-hover-edge: color-mix(in srgb, var(--ink) 45%, var(--edge));
   --big-size: 1.5rem;
   --big-track: normal;
   --big-after: none;
@@ -579,10 +577,6 @@ button,
   min-height: 2.75rem;
   touch-action: manipulation;
 }
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 button.primary,
 .button.primary {
   background: var(--primary);
@@ -606,15 +600,32 @@ button.danger {
   background: color-mix(in srgb, var(--bad) 20%, var(--card));
   border-color: var(--bad);
 }
+/* Switched off: pale, flat and with a broken edge, but still to be read. */
+button:disabled {
+  opacity: 0.75;
+  border-style: dashed;
+  box-shadow: none;
+  cursor: default;
+}
+button.primary:disabled {
+  background: color-mix(in srgb, var(--primary) 25%, var(--card));
+  color: var(--ink);
+}
 /* Only where a pointer can hover: on a touch screen a hover colour sticks after the tap. */
 @media (hover: hover) {
-  /* (What is switched on stays as it is: the text on it is made for that colour.) */
+  /*
+   * A thin veil in the colour of the writing lies over the button's own colour. It never takes the
+   * place of that colour: the writing was chosen for it, and could not be read on another.
+   */
   button:hover:not(:disabled):not(.primary):not(.quiet):not(.right):not(.wrong):not(.danger):not(
       .white
     ):not(.black):not(.theme-choice):not(.on),
   .button:hover:not(.primary):not(.quiet),
   .back:hover {
-    background: var(--btn-hover);
+    background-image: linear-gradient(
+      color-mix(in srgb, currentColor 5%, transparent),
+      color-mix(in srgb, currentColor 5%, transparent)
+    );
     border-color: var(--btn-hover-edge);
   }
   button.primary:hover:not(:disabled),
@@ -623,7 +634,7 @@ button.danger {
   }
   button.quiet:hover:not(:disabled),
   .button.quiet:hover {
-    background: color-mix(in srgb, var(--link) 12%, transparent);
+    background: color-mix(in srgb, var(--link) 7%, transparent);
   }
   .tile:not(.unbuilt):hover {
     border-color: var(--edge);
@@ -709,6 +720,9 @@ button.wrong,
  * a cross. The two answers that matter stay at full strength when the row is
  * switched off; the others fade.
  */
+button.choice:disabled {
+  border-style: solid;
+}
 button.choice.right:disabled,
 button.choice.wrong:disabled {
   opacity: 1;
@@ -1280,7 +1294,7 @@ td {
   font-size: 0.85rem;
 }
 .keys .hint {
-  opacity: 0.55;
+  opacity: 0.75;
   font-size: 0.7rem;
 }
 
@@ -2046,9 +2060,6 @@ ul.left {
 .tap-pad.down {
   background: var(--accent);
   color: var(--accent-ink);
-}
-.tap-pad:disabled {
-  opacity: 0.45;
 }
 .beat-lights {
   display: flex;

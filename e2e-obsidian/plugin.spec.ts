@@ -471,23 +471,50 @@ test('a tab that is moved into a window of its own while a drill is open goes on
   await expect(own.getByTestId('outcome')).toHaveAttribute('data-right', 'yes');
 });
 
-test('a second tab says where the app is, and can take it over', async ({ obsidian }) => {
+test('there is one tab: a second one closes itself, and the first comes to the front as it was', async ({
+  obsidian,
+}) => {
   const { page } = obsidian;
   await obsidian.openApp();
+  await obsidian.show('songs');
   await obsidian.command('workspace:split-vertical');
-  await expect(obsidian.tabs).toHaveCount(2);
-  const note = page.locator('.reprise-elsewhere');
-  await expect(note).toContainText('already open in another tab');
-  await expect(page.getByTestId('home')).toHaveCount(1);
-  await note.getByRole('button', { name: 'Open it here instead' }).click();
-  await expect(note).toHaveCount(0);
   await expect(obsidian.tabs).toHaveCount(1);
-  await expect(page.getByTestId('home')).toBeVisible();
+  await expect(page.getByTestId('songs')).toBeVisible();
+  // An earlier version left several behind. Obsidian puts them all back when it starts, and one stays.
+  await obsidian.quit();
+  const layout = JSON.parse(obsidian.read('.obsidian/workspace.json')!) as {
+    main: { children: { children: { id: string }[] }[] };
+  };
+  const [tabs] = layout.main.children;
+  const ours = tabs!.children.at(-1)!;
+  for (const n of [1, 2, 3]) tabs!.children.push({ ...ours, id: `${ours.id.slice(0, -1)}${n}` });
+  obsidian.write('.obsidian/workspace.json', JSON.stringify(layout));
+  const again = await obsidian.start();
+  await expect(again.getByTestId('reprise-app')).toHaveCount(1);
+  await expect(obsidian.tabs).toHaveCount(1);
+});
 
-  await obsidian.command('workspace:split-vertical');
-  await note.getByRole('button', { name: 'Go to it' }).click();
+test('the icon opens one tab at once, however busy Obsidian is and however often it is clicked', async ({
+  obsidian,
+}) => {
+  const { page } = obsidian;
+  // Obsidian reads files one after the other. Another plugin has asked for a great many of them.
+  await page.evaluate(() => {
+    type Queue = { queue(job: () => Promise<unknown>): unknown };
+    const { app } = window as unknown as { app: { vault: { adapter: Queue } } };
+    void app.vault.adapter.queue(() => new Promise((resolve) => setTimeout(resolve, 9000)));
+  });
+  const found = await obsidian.icon.evaluate(async (icon) => {
+    const since = performance.now();
+    for (let i = 0; i < 10; i += 1) (icon as HTMLElement).click();
+    const tab = () => document.querySelector('.reprise-view');
+    while (!tab()) await new Promise((resolve) => setTimeout(resolve, 5));
+    return { said: tab()!.textContent, after: performance.now() - since };
+  });
+  expect(found.said).toBe('Opening Reprise…');
+  expect(found.after).toBeLessThan(500);
+  await expect(page.getByTestId('home')).toBeVisible({ timeout: 4000 });
   await expect(obsidian.tabs).toHaveCount(1);
-  await expect(page.getByTestId('home')).toBeVisible();
 });
 
 test('the microphone, the cable and the click work inside Obsidian', async ({ obsidian }) => {
@@ -751,7 +778,7 @@ test('an engine too old for the app is told so, in words that say what to do', a
     CSS.supports = () => false;
   });
   await obsidian.icon.click();
-  await expect(page.locator('.reprise-elsewhere')).toContainText('newest installer');
+  await expect(page.locator('.reprise-says')).toContainText('newest installer');
   await expect(page.getByTestId('home')).toHaveCount(0);
   // It is written in the console as well, where someone helping would look.
   expect(obsidian.errors.splice(0).join()).toContain('too old');

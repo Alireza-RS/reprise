@@ -168,6 +168,11 @@ export class Store {
     return all.sort(compareEvents);
   }
 
+  /** Whether this device holds nothing at all yet. */
+  async isEmpty(): Promise<boolean> {
+    return (await this.db.events.count()) + (await this.db.docs.count()) === 0;
+  }
+
   async eventCount(): Promise<number> {
     return this.db.events.count();
   }

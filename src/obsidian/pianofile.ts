@@ -12,9 +12,9 @@
 // not the very one the code was built with would play wrong notes, so nothing
 // is played from a file whose fingerprint is another.
 
-/** The part of Obsidian's file access that is used here. Paths are counted from the vault. */
+/** Where the files are read and written. Paths are counted from the vault. */
 export interface Shelf {
-  exists(path: string): Promise<boolean>;
+  /** Rejects when there is no such file. */
   readBinary(path: string): Promise<ArrayBuffer>;
   writeBinary(path: string, data: ArrayBuffer): Promise<void>;
 }
@@ -54,10 +54,7 @@ export function pianoFrom(place: PianoPlace): (mayAsk: boolean) => Promise<Array
   const keepAnother = new Set<string>();
   return async (mayAsk) => {
     // (A file that cannot be read is as good as none: an older one, or one that was cut short.)
-    const there = await files
-      .exists(path)
-      .then((is) => (is ? files.readBinary(path) : null))
-      .catch(() => null);
+    const there = await files.readBinary(path).catch(() => null);
     if (there && (await isTheOne(there, facts))) return there;
     if (!mayAsk) throw new Error('The piano is not beside the plugin');
     for (const address of facts.from) {
@@ -69,12 +66,12 @@ export function pianoFrom(place: PianoPlace): (mayAsk: boolean) => Promise<Array
         if (came.byteLength > facts.bytes / 2) keepAnother.add(address);
         continue;
       }
-      // Kept for the next time. Where it cannot be written, it serves this once.
-      const isKept = await files.writeBinary(path, came.slice(0)).then(
-        () => true,
-        () => false,
+      // Kept for the next time, while it is listened to already: Obsidian may have a great deal to
+      // read before it comes to writing this. Where it cannot be written, it serves this once.
+      void files.writeBinary(path, came.slice(0)).then(
+        () => say('fetched'),
+        () => undefined,
       );
-      if (isKept) say('fetched');
       return came;
     }
     if (!saidMissing) say('missing');

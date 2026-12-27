@@ -493,6 +493,7 @@ button.clef-button {
   padding: 0.35rem 0.1rem 0.7rem;
 }
 .clef-button .notation {
+  color: inherit;
   pointer-events: none;
 }
 
@@ -1003,14 +1004,11 @@ button.tile {
   position: relative;
   display: block;
   height: 100%;
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
   border-radius: calc(var(--radius) / 2);
 }
 .words-row.is-now .words-in {
   background: color-mix(in srgb, var(--accent) 13%, transparent);
-}
-.words-row:hover .words-in {
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
 .words-number {
   position: absolute;
@@ -1062,7 +1060,7 @@ button.tile {
 }
 .sung sup {
   margin-left: 0.15em;
-  color: var(--link);
+  color: color-mix(in srgb, var(--link) 60%, var(--ink));
   font-size: 0.7em;
   line-height: 0;
 }

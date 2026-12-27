@@ -3601,3 +3601,27 @@ and a song by ten people counted for the one whose tune they had borrowed.
 
 Not proven here: anybody who really sings avaz. Nobody has listened to the choir inside the app yet.
 MusicBrainz was too busy to answer in that trial, and so ListenBrainz could not be asked.
+
+## The first click in Obsidian, buttons that can be read, and strings that ring (27 December 2026)
+
+Version 1.21.0. The app opens at the first click however busy Obsidian is, in one tab; whatever can
+be pressed can be read in every look; a guitar's bass rings on under its tune, and the horns,
+trumpets and double basses of 51 pieces are the right ones.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,900 passed in 111 files |
+| Browser tests of what was touched: the look and the colours, the first page, songs found and played, instruments and drums, the piano, loudness, the editor, the settings, Freestyle, recordings, solos, the guitar, with letters as GitHub's machine draws them | 136 passed |
+| Inside Obsidian 1.15.1: opening, the record, the folder, the settings, the piano and the instruments | 39 passed |
+| Ten clicks on the icon while another plugin reads 3,000 notes from a slow disk | before: nothing for 26 seconds, then ten tabs; now one tab and the first page within the two seconds that the clicks take |
+| Everything that can be pressed on 80 kinds of page, in seven looks, at rest, under the pointer, pressed, with the keyboard on it: words, pictures, letters on keys | before: contrasts down to 1.0; now none under 4.5 to 1 (3 to 1 for large words, pictures and what is switched off) |
+| The same while a song plays, after an answer, and among Obsidian's own settings, light and dark | none under it either |
+| All 209 pieces for guitar or lute: how long their notes sound, against the file | more than a tenth missing in 112 before, in 2 now |
+
+Found on the way: everything a plugin reads through Obsidian waits in one queue behind what others
+have asked for, its own settings too. The rule for a button under the pointer took away the colour
+that its words were chosen for, and only the plainest seven buttons had been looked at.
+
+Not proven here: what filled the queue on the computer where this was noticed. On a phone the app's
+own files still wait in it.

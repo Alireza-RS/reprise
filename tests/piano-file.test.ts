@@ -23,11 +23,8 @@ function place(kept?: ArrayBuffer, facts = FACTS) {
   const shelf: Shelf & { isReadOnly: boolean; isBroken: boolean } = {
     isReadOnly: false,
     isBroken: false,
-    async exists(path) {
-      if (this.isBroken) throw new Error('EIO');
-      return files.has(path);
-    },
     async readBinary(path) {
+      if (this.isBroken) throw new Error('EIO');
       const file = files.get(path);
       if (!file) throw new Error(`ENOENT: no such file '${path}'`);
       return file.slice(0);

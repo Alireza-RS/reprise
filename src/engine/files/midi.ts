@@ -36,6 +36,7 @@ import {
 import { castBy, isAsPrinted } from './cast';
 import { FileTrouble, likelyTune, withBraces, type FileSong, type Part } from './filesong';
 import { DRUM_CHANNEL, parseMidi, type MidiFile } from './midifile';
+import { seatOrchestra } from './orchestra';
 import { syllable, titleOf } from './reading';
 import { signsBehind, unlessSaid, type Said } from './strengths';
 
@@ -63,7 +64,7 @@ const DRUMS = DRUM_CHANNEL;
 const NOISES = 115;
 
 /** One note, in the ticks of the score. */
-interface Note {
+export interface Note {
   midi: number;
   start: number;
   end: number;
@@ -92,7 +93,7 @@ interface Bar {
 }
 
 /** One instrument of the file, or one hand of a keyboard whose hands have a track each. */
-interface Player {
+export interface Player {
   name: string;
   family: number;
   /** The sound that the file sets for it, where it sets one. */
@@ -137,6 +138,8 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
     throw new FileTrouble(
       drums ? 'There are only drums in this file.' : 'There are no notes in this file.',
     );
+  if (hints.forWhat) remarks.push(...seatOrchestra(players, hints.forWhat));
+  asOneGuitar(players, hints.forWhat ?? '');
   // Whatever is done to the times of the notes is done to the drums' as well: they go together.
   const everybody = kit ? [...players, kit] : players;
   if (drums && !kit) remarks.push('The noises in this file are left out.');
@@ -408,6 +411,29 @@ function recast(players: readonly Player[], labels: readonly string[], forWhat: 
     else if (player.name === calledBy(player.program, player.family) || NO_NAME.test(labels[i]!))
       player.name = calledBy(role.program, player.family);
   });
+}
+
+/** What a library calls the player of a piece for one guitar, or for one of its kin. */
+const ONE_GUITAR = /^\W*(classical |spanish |baroque )?(guitar|lute|vihuela)\W*$/i;
+/** So many strings can sound at once. */
+const STRINGS = 6;
+
+/**
+ * Some files give each voice of a guitar a track of its own. Where the library
+ * says that the piece is for one guitar they are one player's, unless they have
+ * names of their own, or there are too many of them for its strings.
+ */
+function asOneGuitar(players: Player[], words: string): void {
+  if (players.length < 2 || !ONE_GUITAR.test(words)) return;
+  if (players.some((p) => p.family !== GUITAR || p.name !== players[0]!.name)) return;
+  const notes = players.flatMap((p) => p.notes).sort((a, b) => a.start - b.start);
+  const ends: number[] = [];
+  for (const { start, end } of notes) {
+    ends.splice(0, ends.length, ...ends.filter((one) => one > start + HAIR), end);
+    if (ends.length > STRINGS) return;
+  }
+  players[0]!.notes = notes;
+  players.length = 1;
 }
 
 /** Lets the guitars of a piece sound where they do, if the file has the printed notes. Says whether it had to. */
@@ -820,6 +846,8 @@ interface Grid {
   endAt(at: number, length: number): number;
   /** The file has every end where it belongs. Otherwise keys were let go a little early or late. */
   isExact: boolean;
+  /** How far behind the beginning of its bar a place is. */
+  inBar: (at: number) => number;
 }
 
 /**
@@ -890,7 +918,7 @@ function snap(notes: Note[], bars: readonly Bar[], slack: number): Grid {
     const best = Math.abs(offBy(at, 1)) < 0.2 ? 1 : Math.abs(offBy(at, half)) < near ? half : fine;
     return Math.round(beat.from + (Math.round(at * best) / best) * beat.ticks);
   };
-  return { endAt, isExact };
+  return { endAt, isExact, inBar: (at) => at - barAt(bars, at).start };
 }
 
 /** The division of a beat that explains best where the notes in it begin. */
@@ -919,7 +947,7 @@ function linesOf(player: Player, grid: Grid): Line[] {
   const onStaff = (some: readonly Note[], staff: number, isLeft = false): Line[] => {
     const clef = clefFor(some);
     const { first, rest } = isOneLine(some) ? { first: some, rest: [] } : outerLine(some, isLeft);
-    return [first, rest]
+    return (isGuitar ? stringsOf(some, grid.isExact) : [first, rest])
       .filter((line) => line.length > 0)
       .map((line, i) => ({
         groups: closed(together(line), grid),
@@ -999,7 +1027,13 @@ function closed(groups: readonly Group[], grid: Grid): Group[] {
     // sixteenth on an eighth's place with silence after it.
     const half = QUARTER / 2;
     const wanted = step <= half + HAIR ? step : half;
-    const isPlace = wanted === step || Math.abs(offBy(group.start / half, 1)) * half <= HAIR;
+    // (The last of three quick strokes before the thumb's next one is no such note, for a sixteenth
+    // never stands there. It has a rest behind it.)
+    const isAmiss =
+      step <= QUARTER / 4 + HAIR &&
+      Math.abs(offBy(grid.inBar(group.start) / step, 1)) * step > HAIR;
+    const isPlace =
+      (wanted === step && !isAmiss) || Math.abs(offBy(group.start / half, 1)) * half <= HAIR;
     if (isExact && isPlace && Math.abs(length - wanted / 2) <= HAIR)
       return { ...group, end: group.start + wanted, isShort: true };
     const end = Math.max(
@@ -1027,41 +1061,104 @@ function outerLine(notes: readonly Note[], isLow: boolean): { first: Note[]; res
 }
 
 /**
- * Where the second voice of a staff does the same as the first for a whole
- * bar, its notes go into the first one's chords. Not on the tune's own staff.
+ * The voices of somebody who plucks: the highest line, the lowest one, and what lies between. A
+ * string that goes on sounding while another is struck above it, or below it, is not in the line of
+ * that one, or it would be cut off there. The thumb's notes under a tremolo are such.
+ */
+function stringsOf(notes: readonly Note[], isExact: boolean): Note[][] {
+  /** By so much two notes of one line may overlap: a player's hand is not exact. */
+  const slack = (n: Note) =>
+    isExact ? BREATH / 2 : Math.max(QUARTER / 4, (n.end - n.start) * 0.35);
+  /** Whether one voice can have them all, as chords one after the other, without cutting any off. */
+  const isOneVoice = (some: readonly Note[]) => {
+    const sorted = [...some].sort((a, b) => a.start - b.start);
+    return sorted.every((note, i) => {
+      const other = sorted.slice(i + 1).find((n) => n.start > note.start + HAIR);
+      const isCut = other && other.start < note.end - slack(note);
+      const next = sorted[i + 1];
+      const isUneven =
+        next &&
+        next.start <= note.start + HAIR &&
+        Math.abs(next.end - note.end) > Math.max(slack(next), slack(note));
+      return !isCut && !isUneven;
+    });
+  };
+  if (isOneVoice(notes)) return [[...notes]];
+  /** The notes at one edge, and all that lie inside of it. */
+  const edge = (some: readonly Note[], isLow: boolean) => {
+    const height = (n: Note) => (isLow ? -n.midi : n.midi);
+    const sorted = [...some].sort((a, b) => a.start - b.start || height(b) - height(a));
+    const outer: Note[] = [];
+    const inner: Note[] = [];
+    sorted.forEach((note, i) => {
+      const last = outer.at(-1);
+      const isInside =
+        last &&
+        height(last) >= height(note) &&
+        (last.start >= note.start - HAIR || last.end > note.start + slack(last));
+      let isCovered = false;
+      for (let k = i + 1; k < sorted.length && !isCovered; k += 1) {
+        const later = sorted[k]!;
+        if (later.start >= note.end - slack(note)) break;
+        isCovered = later.start > note.start + HAIR && height(later) > height(note);
+      }
+      (isInside || isCovered ? inner : outer).push(note);
+    });
+    return { outer, inner };
+  };
+  const top = edge(notes, false);
+  if (isOneVoice(top.inner)) return [top.outer, top.inner];
+  const low = edge(top.inner, true);
+  return [top.outer, low.outer, low.inner];
+}
+
+/**
+ * Where a second voice of a staff does the same as another one for a whole
+ * bar, its notes go into the chords of that one. Not on the tune's own staff.
  */
 function asChords(lines: readonly Line[], bars: readonly Bar[], tune: Line): Line[] {
-  return lines.flatMap((line, l) => {
-    const second = lines[l + 1]?.isSecond ? lines[l + 1]! : null;
-    if (line.isSecond) return [];
-    if (!second) return [line];
-    if (line === tune || second === tune) return [line, second];
-    const first = new Map(line.groups.map((g) => [g.start, g]));
-    const joined = new Map<number, Group>();
-    const left: Group[] = [];
-    let g = 0;
-    for (const { start, length } of bars) {
-      const end = start + length;
-      const here: Group[] = [];
-      for (; g < second.groups.length && second.groups[g]!.start < end - HAIR; g += 1)
-        here.push(second.groups[g]!);
-      const before = left.at(-1);
-      const goes =
-        !(before && before.end > start + HAIR) &&
-        here.every((group) => {
-          const partner = first.get(group.start);
-          return partner && Math.abs(partner.end - group.end) <= HAIR && group.end <= end + HAIR;
-        });
-      for (const group of here)
-        if (goes) joined.set(group.start, group);
-        else left.push(group);
-    }
-    const groups = line.groups.map((group) => {
-      const more = joined.get(group.start);
-      return more ? { ...group, midis: [...new Set([...group.midis, ...more.midis])] } : group;
-    });
-    return [{ ...line, groups }, ...(left.length ? [{ ...second, groups: left }] : [])];
+  return [...new Set(lines.map(({ staff }) => staff))].flatMap((staff) => {
+    const [first, ...others] = lines.filter((line) => line.staff === staff);
+    const [low, between] = others;
+    const seconds = low && between ? joined(low, between, bars) : others;
+    if (first === tune || others.includes(tune)) return [first!, ...seconds];
+    return seconds.reduce(
+      ([line, ...rest], second) => {
+        const [whole, left] = joined(line!, second, bars);
+        return [whole!, ...rest, ...(left ? [left] : [])];
+      },
+      [first!],
+    );
   });
+}
+
+/** One voice with what another one does along with it, and what is left of the other. */
+function joined(line: Line, second: Line, bars: readonly Bar[]): Line[] {
+  const first = new Map(line.groups.map((g) => [g.start, g]));
+  const more = new Map<number, Group>();
+  const left: Group[] = [];
+  let g = 0;
+  for (const { start, length } of bars) {
+    const end = start + length;
+    const here: Group[] = [];
+    for (; g < second.groups.length && second.groups[g]!.start < end - HAIR; g += 1)
+      here.push(second.groups[g]!);
+    const before = left.at(-1);
+    const goes =
+      !(before && before.end > start + HAIR) &&
+      here.every((group) => {
+        const partner = first.get(group.start);
+        return partner && Math.abs(partner.end - group.end) <= HAIR && group.end <= end + HAIR;
+      });
+    for (const group of here)
+      if (goes) more.set(group.start, group);
+      else left.push(group);
+  }
+  const groups = line.groups.map((group) => {
+    const its = more.get(group.start);
+    return its ? { ...group, midis: [...new Set([...group.midis, ...its.midis])] } : group;
+  });
+  return [{ ...line, groups }, ...(left.length ? [{ ...second, groups: left }] : [])];
 }
 
 /** The widest a hand reaches without effort: an octave. */
@@ -1136,12 +1233,14 @@ function keysOf(
   remarks: string[],
 ): SheetKey[] {
   const notes = players.flatMap((p) => p.notes);
-  const weights = noteWeights(notes.map((n) => ({ midi: n.midi, length: n.end - n.start })));
+  const weightsOf = (some: readonly Note[]) =>
+    noteWeights(some.map((n) => ({ midi: n.midi, length: n.end - n.start })));
+  const weights = weightsOf(notes);
   const all = weights.reduce((a, b) => a + b, 0);
   const fits = rankKeys(weights);
   /** How much of the piece is written without a sign in front of a note. */
-  const plain = (signature: number) =>
-    weights.reduce((sum, w, pc) => {
+  const plain = (signature: number, some = weights) =>
+    some.reduce((sum, w, pc) => {
       const place = (((pc * 7 + 1 - signature) % 12) + 12) % 12;
       return sum + (place < 7 ? w : 0);
     }, 0) / all;
@@ -1162,8 +1261,15 @@ function keysOf(
     best(b) > best(a) ? b : a,
   );
   const [said] = file.keys;
-  const isUnset = said?.fifths === 0 && !said.isMinor;
-  if (!said || plain(found) - plain(said.fifths) > (isUnset ? 0.02 : 0.15)) {
+  const isUnset = file.keys.every(({ fifths, isMinor }) => fifths === 0 && !isMinor);
+  /** The same for the keys that the file has, each of them where it stands. */
+  const asSaid = file.keys.reduce((sum, { fifths }, k) => {
+    const from = k === 0 ? -Infinity : file.keys[k]!.at * scale - HAIR;
+    const to = (file.keys[k + 1]?.at ?? Infinity) * scale - HAIR;
+    const here = notes.filter((n) => n.start >= from && n.start < to);
+    return sum + plain(fifths, weightsOf(here));
+  }, 0);
+  if (!said || plain(found) - asSaid > (isUnset ? 0.02 : 0.15)) {
     remarks.push(
       said
         ? 'The key in the file does not fit its notes, so Reprise chose another.'
