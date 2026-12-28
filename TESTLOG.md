@@ -4013,3 +4013,29 @@ Not proven here: nobody has sung into the lessons yet. The lines and numbers are
 measurements, and no musician has listened to the passages with the texts beside them. A recording
 with much echo misleads the ear: in ten minutes of one the drawn line fell far below the voice 156
 times, for about 70 thousandths of a second each. That is mended next.
+
+## The page goes along with the music, and lets go (28 December 2026)
+
+Version 1.24.1. Whoever scrolled while a piece played was pulled back by the next note, and the line
+that sounded wandered down to the edge of the page before the page jumped after it. Now that line
+stands at the top, a hand on the page takes over for good, and a button leads back. Mended with it:
+"Look closer" stopped the music, the notes left the page half empty, nobody could choose whose notes
+to see, many a button looked like a link, and "Add a song" opened without the cursor in its box.
+
+| Tried with the first movement of Vivaldi's "Spring", 82 bars, in windows 1,038 and 390 pixels wide | |
+| --- | --- |
+| Played on a song's page, in the sheet and on a phone, and scrolled with wheel, keys, scroll bar and finger | the line that sounds is always seen; once the page is scrolled nothing moves by itself; the button brings the line back within a second |
+| "Look closer" opened while it plays, and closed seven seconds later | the music plays on, lit in the sheet and in the list |
+| Width of the notes in a find | 794 of 800 pixels; 302 of 306 on the phone |
+| Empty room under them | none, on every page of the piece |
+| All 82 bars shown at once in the sheet | after 0.2 seconds |
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,069, all pass |
+| Browser tests | all 344 pass. They found one fault of this version, now mended: while it played, the editor turned its page once and then no more |
+| Inside Obsidian 1.15.1 | all 64 tests pass. The note beside the record is a Markdown file there now, and the text file of old goes if nobody has written in it |
+| The plugin's main file | 4.380 MB of the 4.5 that it may have |
+
+Not proven here: a real phone, and a touch screen under a real finger.

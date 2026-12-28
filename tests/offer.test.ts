@@ -8,6 +8,7 @@ import { pageLike } from '../src/engine/songs/again';
 import { demandsOf, saysOf } from '../src/engine/songs/demands';
 import { loadSong } from '../src/engine/songs/library';
 import {
+  orderOf,
   pageOf,
   readyToAdd,
   toKeep,
@@ -145,15 +146,19 @@ describe('what is taken of a file', () => {
 
   it('knows the voices of the page that was picked among all that sound', async () => {
     const song = await songIn(bytes(LIED));
+    const whole = wholeOf(song);
+    const order = orderOf(song);
+    const notes = (sheet: Sheet, v: number) =>
+      sheet.bars.flatMap((bar) => bar.voices[v]!.flatMap((event) => event.pitches));
+    order.forEach((v, at) => expect(notes(whole, at)).toEqual(notes(song.sheet, v)));
     for (const tune of song.sheet.voices.map((_, v) => v)) {
       const pick = { ...usualPick(song), tune };
       const page = pageOf(song, pick);
-      const whole = wholeOf(song, tune);
       const voices = voicesOnPage(song, pick);
-      expect(voices).toHaveLength(page.voices.length);
-      const notes = (sheet: Sheet, v: number) =>
-        sheet.bars.flatMap((bar) => bar.voices[v]!.flatMap((event) => event.pitches));
-      voices.forEach((v, at) => expect(notes(whole, v)).toEqual(notes(page, at)));
+      expect(voices).toContain(order.indexOf(tune));
+      expect(new Set(voices.map((v) => notes(whole, v)))).toEqual(
+        new Set(page.voices.map((_, v) => notes(page, v))),
+      );
     }
   });
 
@@ -167,7 +172,7 @@ describe('what is taken of a file', () => {
       one.bars.flatMap((bar) => bar.voices[v]!.flatMap((e) => e.pitches.map(spelledToMidi)));
     expect(notes(usual, 0)).toEqual(notes(sheet, song.tune));
     // Another voice may be the tune: then that one is in front, and still nothing is lost.
-    const other = wholeOf(song, 1);
+    const other = wholeOf({ ...song, tune: 1 });
     expect(notes(other, 0)).toEqual(notes(sheet, 1));
     const all = (one: Sheet) => one.voices.flatMap((_, v) => notes(one, v)).sort();
     expect(all(other)).toEqual(all(sheet));

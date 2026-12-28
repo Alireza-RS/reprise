@@ -233,7 +233,9 @@ Edge, in a folder the learner chooses once:
   piece of practice;
 - `history/`, one copy a day of the record as it stood before that day's
   first save, the last fourteen, or as many as the settings say;
-- `recordings/`, one file per recording and a list of them.
+- `recordings/`, one file per recording and a list of them;
+- a note that says what all this is, for whoever finds it later: `READ ME.md` in a
+  vault, `READ ME.txt` in any other folder.
 
 What the folder holds is always read and merged in before anything is
 written, so an app whose storage was emptied cannot replace a full record
@@ -268,9 +270,10 @@ numbers it is a released version, and with something, as in `1.3.0-dev`, it is n
 
 ## Songs
 
-Press "Songs", then "Add a song". The page asks one thing, "Which song?", and
-looks in your own songs first and then in a list of 3,616 pieces that are free
-to have. The list is part of the app, so it answers while you type. Each piece
+Press "Songs", then "Add a song". The page asks one thing, "Which song?", with the
+cursor in the box already, and looks in your own songs first and then in a list of
+3,616 pieces that are free to have. The list is part of the app, so it answers while
+you type. (On a phone the box waits for a tap, or the keyboard would cover the page.) Each piece
 that fits says who plays in it and has a "Hear it" button, which fetches its notes
 and plays all of them. For the first three the notes are fetched without asking,
 so that their first bars are shown, with a sentence on what would be hard about
@@ -283,19 +286,28 @@ the app knows (see "Hits to play along with").
 **While a piece plays you see whoever has the tune**, a few bars at a time, with the name of
 the player above the staff. In an orchestra the tune goes from the violins to an oboe and on
 to the horns, and the picture goes with it. When a singer waits, it is the piano that is
-seen, and the singer again once the voice comes in. "Look closer" stays with the part you
-have picked for as long as that has something to play. Who has the tune is worked out from
+seen, and the singer again once the voice comes in. Who has the tune is worked out from
 the notes (`src/engine/score/lead.ts`): it moves, and it mostly lies on top. Held against
 the notes of scholars on eleven symphony movements by Mozart and Beethoven (Le, Giraud,
 Levé, Maccarini 2022, https://doi.org/10.1145/3543882.3543884) that is right in 80 of 100
 bars. The picture is calmer than that and does not follow every short answer: 77 of 100.
 
+**Or whom you choose.** Over the notes stands whose they are. In "Look closer" and on a song's own
+page that is a list of all players: whoever is chosen there is seen and lights up from then on, and
+what is heard stays as it is. "Look closer" can be opened and closed while a piece plays. It plays
+on, and the notes light up in both places.
+
+**The page goes along with the music.** The line that sounds stands at the top, what comes next
+stands under it, and the page glides on from line to line. Whoever scrolls takes over, with a wheel,
+a finger, a key or the scroll bar: from then on nothing moves by itself, and the button "Back to
+the music" leads back to the place that sounds (`src/app/along.ts`).
+
 **Bars and notes keep one size, from the first bar to the last.** The same length of time is the
 same width on the page, whatever stands in it, so a quarter looks like a quarter all the way
 through, while the piece plays as well. How wide that is follows from the whole piece: its most
-crowded bars have to fit (`src/engine/score/room.ts`). A phone shows fewer bars on a line for
-that, one or two as a rule, and squeezes none. A rare bar that is far more crowded than all
-others takes twice the width of its time, or three times.
+crowded bars have to fit (`src/engine/score/room.ts`). Every line is as long as the page is wide
+and holds whole bars, and notes that lead into the first bar hang before it. A phone shows fewer bars on a line for that, one or two as a rule, and squeezes none. A rare bar
+that is far more crowded than all others takes twice the width of its time, or three times.
 
 **The words over the notes are said in plain English.** "Poco a poco animato" is no help to
 somebody who knows no Italian. So under the notes stands every such word with what it means and

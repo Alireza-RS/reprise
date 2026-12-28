@@ -11,38 +11,33 @@ import {
   SET_ASIDE_DIR,
 } from '../store/vault';
 
-/** Left beside the record once, for whoever finds these files later. */
+/**
+ * Left beside the record once, for whoever finds these files later. A paragraph
+ * is one long line, because Obsidian shows the end of a line as a new line.
+ */
 const NOTE = `The Reprise plugin for Obsidian keeps your practice record in this folder.
 
-${RECORD_FILE}
-    The whole record: every attempt and review, your songs and your settings.
-    The app rewrites it a moment after you practise. It is plain text.
+## What is in here
 
-${HISTORY_DIR}
-    One copy a day of the record as it stood before that day's first save.
-    The last ${HISTORY_DAYS} are kept, or as many as you chose in Settings.
+- \`${RECORD_FILE}\`: the whole record, with every attempt and review, your songs and your settings. The app rewrites it a moment after you practise. It is plain text.
+- \`${HISTORY_DIR}\`: one copy a day of the record as it stood before that day's first save. The last ${HISTORY_DAYS} are kept, or as many as you chose in Settings.
+- \`${RECORDINGS_DIR}\`: your recordings, one file each, and a list (\`index.json\`) that says what each one is.
+- \`${SET_ASIDE_DIR}\`: records that were put out of the way and not deleted, such as one that could not be read, or one you erased or replaced yourself. Delete them if you like.
+- \`${BACKUPS_DIR}\`: backup files you saved from Settings.
 
-${RECORDINGS_DIR}
-    Your recordings, one file each, and a list (index.json) that says what each one is.
+A folder is there only once it has something in it. Please do not edit these files by hand.
 
-${SET_ASIDE_DIR}
-    Records that were put out of the way and not deleted: one that could not be
-    read, or one you erased or replaced yourself. Delete them if you like.
+## Keeping it in another folder
 
-${BACKUPS_DIR}
-    Backup files you saved from Settings.
+Choose one in the app, under **Settings**, **Your record**. The files move there. You can also rename or move this folder in Obsidian's list of files, and the app follows.
 
-To keep all this in another folder, choose one in the app: Settings, Your
-record. The files move there. You can also rename or move this folder in
-Obsidian's list of files, and the app follows.
+## Getting the record back
 
-To get the record back on another device, or after Obsidian's own storage was
-cleared, open this vault and click the Reprise icon. Whatever is here is read
-in before anything is written, so an app that has been emptied cannot replace a
-full record with an empty one.
+On another device, or after Obsidian's own storage was cleared, open this vault and click the Reprise icon. Whatever is here is read in before anything is written, so an app that has been emptied cannot replace a full record with an empty one.
 
-Removing the plugin leaves this folder where it is. Please do not edit the
-files by hand.
+## Removing the plugin
+
+This folder stays where it is.
 `;
 
 /** The parts of Obsidian's file access that are used here. */

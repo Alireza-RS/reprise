@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
-import { scrollToTop } from '../app/host';
+import { scrollToTop } from '../app/scroll';
 import { href } from '../app/router';
 import { catalog, learner, record } from '../app/state';
 import { asShown, CHAPTERS, LESSONS, lessonById, type Lesson } from '../content/lessons';

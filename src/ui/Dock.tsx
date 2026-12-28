@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { showAbove } from '../app/host';
+import { showAbove } from '../app/scroll';
 
 /**
  * What is pressed in a drill: the buttons that start it, the keys, the pad.

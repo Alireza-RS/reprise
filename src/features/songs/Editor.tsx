@@ -4,7 +4,9 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { listenToKeys, showWhole } from '../../app/host';
+import { listenToKeys } from '../../app/host';
+import { showWhole } from '../../app/scroll';
+import { isTaken, take } from '../../app/along';
 import { barNow, isOn, play as playPiece, stop } from '../../app/player';
 import { whenLeaving } from '../../app/vault';
 import { playNote } from '../../audio/engine';
@@ -312,15 +314,21 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
     const piece = pieceOfSheet(sheet, about, { isWhole: false });
     playPiece(piece, piece.bars[first]?.at);
   };
-  // The page goes along with what plays.
-  const bar = isPlaying ? barNow.value : null;
+  const desk = useRef<HTMLDivElement>(null);
+  /** The box that the notes scroll in. */
+  const inner = () => desk.current?.querySelector('.sheet-view .notation') ?? null;
+  // The page goes along with what plays, until it is scrolled or turned by hand.
+  const bar = isPlaying && !isTaken(inner()) ? barNow.value : null;
   useEffect(() => {
     if (bar !== null) setFrom((old) => windowFor(live.current.now.sheet, bar, old));
   }, [bar]);
+  const turnTo = (first: number) => {
+    if (isPlaying) take(inner()!);
+    setFrom(first);
+  };
 
   // Once it is said how the page begins, the notes and the keys are on the screen together, as far
   // as there is room for both. (A page that is opened begins at its top, like every other.)
-  const desk = useRef<HTMLDivElement>(null);
   const wasHeadOpen = useRef(false);
   useLayoutEffect(() => {
     if (wasHeadOpen.current && !headOpen)
@@ -375,7 +383,7 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
                 type="button"
                 class="corner"
                 disabled={from === 0}
-                onClick={() => setFrom(Math.max(0, from - shown + 4))}
+                onClick={() => turnTo(Math.max(0, from - shown + 4))}
                 aria-label="Earlier bars"
                 title="Earlier bars"
                 data-testid="bars-earlier"
@@ -390,7 +398,7 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
                 type="button"
                 class="corner"
                 disabled={last >= sheet.bars.length}
-                onClick={() => setFrom(Math.min(sheet.bars.length - 1, from + shown - 4))}
+                onClick={() => turnTo(Math.min(sheet.bars.length - 1, from + shown - 4))}
                 aria-label="Later bars"
                 title="Later bars"
                 data-testid="bars-later"

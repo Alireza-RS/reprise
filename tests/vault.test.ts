@@ -7,9 +7,11 @@ import {
   HISTORY_DIR,
   MemoryFolder,
   NOTE_FILE,
+  NOTE_TEXT,
   RECORD_FILE,
   RECORDINGS_DIR,
   SET_ASIDE_DIR,
+  VAULT_NOTE_FILE,
   Vault,
   VaultNewerError,
   dayStamp,
@@ -20,6 +22,7 @@ import {
   type DirectoryHandleLike,
   type FileHandleLike,
 } from '../src/store/vault';
+import { OLD_NOTE } from './helpers/oldnote';
 
 let counter = 0;
 
@@ -510,12 +513,79 @@ describe('the record kept in a folder', () => {
     for (const path of originals) expect(folder.files.has(path)).toBe(true);
   });
 
-  it('leaves the note that belongs to the place the folder is in', async () => {
-    const other = new MemoryFolder('Reprise');
-    Object.assign(other, { note: 'Kept by the plugin.' });
-    await store.append('attempt', { n: 1 });
-    await new Vault(store, other, { now: () => clock.t }).sync();
-    expect(await other.readText(NOTE_FILE)).toBe('Kept by the plugin.');
+  describe('the note beside the record in an Obsidian vault', () => {
+    const NOTE =
+      'The Reprise plugin for Obsidian keeps your practice record in this folder.\n\n## …';
+    const open = () => new Vault(store, folder, { now: () => clock.t }).sync();
+    beforeEach(async () => {
+      Object.assign(folder, { note: NOTE });
+      await store.append('attempt', { n: 1 });
+    });
+    const notes = async () =>
+      Object.fromEntries(
+        await Promise.all(
+          (await folder.list(''))
+            .filter((name) => name !== RECORD_FILE)
+            .map(async (name) => [name, await folder.readText(name)] as const),
+        ),
+      );
+
+    it('is a Markdown file, and what is written into it stays', async () => {
+      await open();
+      expect(await notes()).toEqual({ [VAULT_NOTE_FILE]: NOTE });
+      await folder.write(VAULT_NOTE_FILE, `${NOTE}\nMy own line.`);
+      await store.append('attempt', { n: 2 });
+      await open();
+      expect(await notes()).toEqual({ [VAULT_NOTE_FILE]: `${NOTE}\nMy own line.` });
+    });
+
+    it.each([
+      ['the plugin', OLD_NOTE],
+      ['the web app', NOTE_TEXT],
+      [
+        'the plugin, copied by a program that writes line ends anew',
+        OLD_NOTE.replaceAll('\n', '\r\n'),
+      ],
+    ])(
+      'takes the place of the text file left by %s, without waiting for practice',
+      async (_, text) => {
+        await vault.sync();
+        await folder.remove(VAULT_NOTE_FILE);
+        await folder.write(NOTE_FILE, text);
+        expect((await open()).wrote).toBe(false);
+        expect(await notes()).toEqual({ [VAULT_NOTE_FILE]: NOTE });
+      },
+    );
+
+    it('leaves a text file in which one letter is another', async () => {
+      const mine = OLD_NOTE.replace('Removing', 'removing');
+      await folder.write(NOTE_FILE, mine);
+      await open();
+      expect(await notes()).toEqual({ [NOTE_FILE]: mine, [VAULT_NOTE_FILE]: NOTE });
+    });
+
+    it('leaves the text file as well where the other name is taken by a note of one’s own', async () => {
+      await folder.write(NOTE_FILE, OLD_NOTE);
+      await folder.write(VAULT_NOTE_FILE, 'My songs');
+      await open();
+      expect(await notes()).toEqual({ [NOTE_FILE]: OLD_NOTE, [VAULT_NOTE_FILE]: 'My songs' });
+    });
+
+    it('is enough for the web app, when that keeps its record in the same folder', async () => {
+      await open();
+      Object.assign(folder, { note: undefined });
+      await store.append('attempt', { n: 2 });
+      await open();
+      expect(await notes()).toEqual({ [VAULT_NOTE_FILE]: NOTE });
+    });
+
+    it('does not hold up the record when the text file cannot be removed', async () => {
+      await folder.write(NOTE_FILE, OLD_NOTE);
+      folder.remove = async () => {
+        throw new Error('Another program is using this file');
+      };
+      expect((await open()).wrote).toBe(true);
+    });
   });
 
   it('can say what a folder holds without changing it', async () => {

@@ -4,7 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { Both } from '../../app/farsi';
-import { showWhole } from '../../app/host';
+import { showWhole } from '../../app/scroll';
 import { micTrouble } from '../../app/micwords';
 import { prefs } from '../../app/state';
 import { micState, startMic } from '../../audio/mic';

@@ -245,6 +245,16 @@ test('the buttons at the top of a page keep to one row and to the size of a fing
   }
 });
 
+test('“Add a song” opens as a whole on a phone: no keyboard comes over it before somebody wants to type', async ({
+  page,
+}) => {
+  await onPhone(page, PHONES[0]);
+  await page.goto('./#/songs');
+  await page.getByTestId('add-song').tap();
+  await expect(page.getByTestId('which-song')).toBeVisible();
+  await expect(page.getByTestId('which-song')).not.toBeFocused();
+});
+
 test('every drill opens at its beginning, with what is pressed on the screen', async ({ page }) => {
   for (const phone of PHONES) {
     await onPhone(page, phone);

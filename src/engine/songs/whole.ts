@@ -21,8 +21,11 @@ export function saidOf(score: Score): PartSaid[] {
   return said.length === score.voices.length ? said : score.voices.map(() => ({ name: '' }));
 }
 
-/** Notes that stand on no page: nothing lights up there when they sound. */
-export const UNPRINTED = -1;
+/**
+ * The place of a note in the text of the others, told from one on the song's own page by lying below
+ * zero. The same turns it back.
+ */
+export const inOthers = (place: number): number => -1 - place;
 
 /**
  * The song and the others as one score, with the song's own voices first and
@@ -60,7 +63,7 @@ export function together(
       notes: voice.notes.map((note): ScoreNote => ({
         ...note,
         voice: own.voices.length + note.voice,
-        startChar: UNPRINTED,
+        startChar: inOthers(note.startChar),
       })),
     })),
   ];

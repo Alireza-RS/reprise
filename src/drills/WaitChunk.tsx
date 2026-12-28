@@ -82,7 +82,7 @@ interface PassageProps extends DrillProps {
 /** A passage on the staff, the current note marked, and the app waits for each right note. */
 function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }: PassageProps) {
   const cut = useMemo(
-    () => excerpt(song.score, fromBar, toBar, { alone: true }),
+    () => excerpt(song.score, fromBar, toBar, { voices: [0] }),
     [song, fromBar, toBar],
   );
   const run = useRef(new WaitRun(targets));

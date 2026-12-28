@@ -82,7 +82,7 @@ describe('a name once given', () => {
     const given = namesOf(song!);
     expect(given).toEqual(['Voice 1', 'Voice 2', 'Piano, right hand', 'Piano, left hand']);
     // The second voice first: as a page of its own, and written down and read again.
-    const turned = wholeOf(song!, 1);
+    const turned = wholeOf({ ...song!, tune: 1 });
     expect(namesIn(turned)).toEqual([given[1], given[0], given[2], given[3]]);
     expect(namesIn(readAbc(writeSheet(turned).abc))).toEqual(namesIn(turned));
     expect(namesIn(onlyVoices(song!.sheet, [1]))).toEqual(['Voice 2']);

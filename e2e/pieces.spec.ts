@@ -46,7 +46,7 @@ test("whoever looks for Clair de lune hears Debussy's, whatever its library says
   const first = page.locator('.find').first();
   await expect(first.getByTestId('look')).toHaveText('Suite Bergamasque: Clair de Lune');
   await expect(first).toContainText('C. Debussy');
-  await expect(first.locator('.find-notes svg')).toBeVisible();
+  await expect(first.locator('.notation svg')).toBeVisible();
   const button = first.getByTestId('find-hear');
   // Once for nothing: a recorder can only be put on something that sounds.
   await button.click();

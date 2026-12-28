@@ -5,7 +5,8 @@
 import { useSignalEffect } from '@preact/signals';
 import { useRef } from 'preact/hooks';
 import { clock, type Both } from '../../app/farsi';
-import { filmPage, showWhole } from '../../app/host';
+import { filmPage } from '../../app/host';
+import { showWhole } from '../../app/scroll';
 import { now, pause } from '../../app/player';
 import { useSwitch } from '../../ui/demos/kit';
 import { Beyt, Lines, Named, spoken } from '../../ui/farsi';

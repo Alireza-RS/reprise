@@ -170,7 +170,12 @@ describe('the address inside another program', () => {
     const page = { room: 5000 };
     const root = {
       scrollTop: 0,
-      scrollTo: (_: number, down: number) => void (root.scrollTop = Math.min(down, page.room)),
+      scrollLeft: 0,
+      clientHeight: 800,
+      get scrollHeight() {
+        return 800 + page.room;
+      },
+      scrollTo: ({ top }: { top: number }) => void (root.scrollTop = Math.min(top, page.room)),
       ownerDocument: { defaultView: view },
     } as unknown as HTMLElement;
     const nextFrame = () => {

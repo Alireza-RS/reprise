@@ -25,7 +25,15 @@
 // tests, and so will the desktop program's own files.
 
 import type { BlobRecord } from './db';
-import { HISTORY_DIR, NOTE_FILE, RECORDINGS_DIR, RECORD_FILE, SET_ASIDE_DIR } from './names';
+import { seedFrom } from '../engine/random';
+import {
+  HISTORY_DIR,
+  NOTE_FILE,
+  RECORDINGS_DIR,
+  RECORD_FILE,
+  SET_ASIDE_DIR,
+  VAULT_NOTE_FILE,
+} from './names';
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
@@ -67,6 +75,21 @@ You can copy this whole folder somewhere else as a spare. Please do not edit
 the files by hand.
 `;
 
+// Up to 1.23.2 the note was a text file in a vault as well. The four wordings
+// it ever had: how many letters, and a number made from all of them.
+const TEXT_NOTES = [
+  [1031, 723_532_828],
+  [1263, 1_283_035_287],
+  [1016, 719_074_582],
+  [1053, 120_405_513],
+] as const;
+
+/** Whether such a text file still says word for word what the app wrote. Line ends do not count: programs that copy files change them. */
+function isUntouched(text: string | null): boolean {
+  const words = (text ?? '').replaceAll('\r\n', '\n');
+  return TEXT_NOTES.some(([length, sum]) => words.length === length && seedFrom(words) === sum);
+}
+
 /** Whether a note found beside a record is one the app left, whichever version and shell of it that was. */
 export function isOurNote(text: string | null): boolean {
   return /^(?:The Reprise plugin for Obsidian|Reprise) keeps your practice record in this folder\./.test(
@@ -97,7 +120,7 @@ export interface VaultFolder {
   list(dir: string): Promise<string[]>;
   /** Deletes a file. Deleting one that is not there is not an error. */
   remove(path: string): Promise<void>;
-  /** What the note left beside the record says, where the usual text would not be true. */
+  /** The Markdown note to leave beside the record, where the folder is in an Obsidian vault. */
   readonly note?: string;
 }
 
@@ -337,6 +360,8 @@ export class Vault {
       await this.leaveNote();
     } else {
       this.last = inFile;
+      // The text file of an earlier version gives way at once, and not only after the next practice.
+      if (this.folder.note !== undefined) await this.leaveNote();
     }
     return result;
   }
@@ -407,8 +432,19 @@ export class Vault {
 
   private async leaveNote(): Promise<void> {
     if (this.noteLeft) return;
-    if ((await this.folder.readText(NOTE_FILE)) === null)
-      await this.folder.write(NOTE_FILE, this.folder.note ?? NOTE_TEXT);
+    const [plain, markdown] = [
+      await this.folder.readText(NOTE_FILE),
+      await this.folder.readText(VAULT_NOTE_FILE),
+    ];
+    const { note } = this.folder;
+    if (note === undefined) {
+      if (plain === null && !isOurNote(markdown)) await this.folder.write(NOTE_FILE, NOTE_TEXT);
+    } else {
+      if (markdown === null) await this.folder.write(VAULT_NOTE_FILE, note);
+      if (isUntouched(plain) && isOurNote(markdown ?? note))
+        // Where another program is holding it, it stays until the next start.
+        await this.folder.remove(NOTE_FILE).catch(() => {});
+    }
     this.noteLeft = true;
   }
 

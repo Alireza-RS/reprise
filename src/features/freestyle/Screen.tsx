@@ -3,7 +3,7 @@
 
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { useDocs } from '../../app/hooks';
-import { uncover } from '../../app/host';
+import { uncover } from '../../app/scroll';
 import { plural } from '../../app/format';
 import { isOn, position, stop, useLights } from '../../app/player';
 import { href } from '../../app/router';

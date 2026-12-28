@@ -89,7 +89,7 @@ describe('excerpts', () => {
     const cut = excerpt(hands.score, 1, 2);
     expect(new Set(cut.notes.map((n) => n.voice)).size).toBe(2);
     expect(parseScore(cut.abc).voices.length).toBe(2);
-    const alone = excerpt(hands.score, 1, 2, { alone: true });
+    const alone = excerpt(hands.score, 1, 2, { voices: [0] });
     expect(parseScore(alone.abc).voices.length).toBe(1);
     expect(alone.notes.every((n) => n.voice === 0)).toBe(true);
     const low = hands.score.voices[1]!.notes[0]!;

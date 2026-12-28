@@ -135,6 +135,31 @@ test('what plays is held, taken up where it was, moved to another place, and end
   expect((await sounded(page)).tones).toEqual([]);
 });
 
+test('a find is looked at more closely while it plays: the music goes on without a break, and the notes light up there and in the list', async ({
+  page,
+}) => {
+  const first = await hearFirst(page);
+  const lit = first.locator('.notation .n-lit').first();
+  await expect(lit).toBeVisible();
+  await first.getByRole('button', { name: 'Look closer' }).click();
+  const offer = page.getByTestId('offer');
+  await expect(offer.getByTestId('offer-hear')).toHaveText('Stop');
+  await expect(offer.locator('.notation .n-lit').first()).toBeVisible();
+  await page.waitForTimeout(2000);
+  await page.getByTestId('sheet-close').click();
+  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(lit).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(lit).toBeVisible();
+  // From the first note on, each has come half a second after the one before it.
+  const { tones } = await sounded(page);
+  expect(tones.slice(0, 40).map(({ midi }) => midi)).toEqual(
+    Array.from({ length: 40 }, (_, i) => WHITE[i % WHITE.length]),
+  );
+  const steps = tones.slice(1).map(({ at }, i) => (at - tones[i]!.at).toFixed(1));
+  expect([...new Set(steps)]).toEqual(['0.5']);
+});
+
 for (const [name, width, letters] of [
   ['a phone', 390, 100],
   ['the narrowest phone with the largest letters', 320, 140],
@@ -239,12 +264,12 @@ test('every find can be heard, says who plays in it, and the list can be narrowe
 
   // One that is far down the list has no notes yet. It fetches them when it is asked to play.
   const later = finds.nth(4);
-  await expect(later.locator('.find-notes')).toHaveCount(0);
+  await expect(later.locator('.notation')).toHaveCount(0);
   const title = (await later.getByTestId('look').textContent())!;
   await later.getByTestId('find-hear').click();
   await expect(later.getByTestId('find-hear')).toHaveText('Stop');
   await expect(page.getByTestId('now-title')).toContainText(title);
-  await expect(later.locator('.find-notes svg')).toBeVisible();
+  await expect(later.locator('.notation svg')).toBeVisible();
   // Another one takes its place: only one piece plays at a time.
   const other = (await finds.first().getByTestId('look').textContent())!;
   expect(other).not.toBe(title);
@@ -264,7 +289,10 @@ test('every find can be heard, says who plays in it, and the list can be narrowe
     expect(kindsOf({ forWhat: text.replace(/^For /, '') }), text).toContain('strings');
   expect(await orderOf()).toMatch(/^(heard ?)*(silent ?)*$/);
   await expect(page.getByTestId('now-title')).toContainText(other);
-  await expect(page.getByTestId('more-pieces')).toHaveText(`Show more of ${of('strings').length}`);
+  const { length: many } = of('strings');
+  await expect(page.getByTestId('more-pieces')).toHaveText(
+    many > 18 ? 'Show more pieces' : `Show all ${many} pieces`,
+  );
   await page.getByTestId('more-pieces').click();
   await expect(finds).toHaveCount(Math.min(18, of('strings').length));
   expect(await orderOf()).toMatch(/^(heard ?)*(silent ?)*$/);
@@ -400,6 +428,62 @@ test('the steps to a newer song keep the width they need: at every width of the 
     return 0;
   }, 'MuseScore.com');
   expect(lines).toBe(1);
+});
+
+test('the page goes along with the music, the line that plays at its top, leaves it to whoever scrolls, and comes back when it is asked to', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await openFresh(page);
+  // A bar in a second, on more lines than the screen has room for.
+  const abc = WALK.replace('Q:1/4=120', 'Q:1/4=240').replace('A Long Walk', 'A Quick Walk');
+  const data = {
+    id: 'walk',
+    title: 'A Quick Walk',
+    abc,
+    source: 'mine',
+    origin: 'mine',
+    addedAt: 1,
+  };
+  await withDocs(page, [{ kind: 'song', id: 'walk', data }]);
+  await page.reload();
+  await page.goto('./#/song/walk');
+  await page.getByTestId('show-all').click();
+  await page.getByTestId('play-song').click();
+  /** How far the line that sounds stands under the top of the box that the notes are scrolled in, and how far that and the page are scrolled. */
+  const places = () =>
+    page.evaluate(() => {
+      const box = document.querySelector('.notation')!;
+      const line = box.querySelector('.n-lit')?.closest('.abcjs-staff-wrapper');
+      const under = line ? line.getBoundingClientRect().top - box.getBoundingClientRect().top : NaN;
+      return { under, scrolled: `${Math.round(box.scrollTop)} ${Math.round(window.scrollY)}` };
+    });
+  const isAtTheTop = () =>
+    expect
+      .poll(async () => {
+        const { under } = await places();
+        return under >= 0 && under < 40;
+      })
+      .toBe(true);
+  const back = page.getByTestId('to-music');
+  for (const second of ['20', '30', '40']) {
+    await page.getByTestId('now-where').fill(second);
+    await isAtTheTop();
+  }
+  await expect(back).toHaveCount(0);
+
+  await page.locator('.notation').hover();
+  await page.mouse.wheel(0, -900);
+  await expect(back).toBeVisible();
+  await page.waitForTimeout(500);
+  const { scrolled } = await places();
+  // Long enough for the music to come to another line.
+  await page.waitForTimeout(5000);
+  expect((await places()).scrolled).toBe(scrolled);
+  await back.click();
+  await isAtTheTop();
+  expect((await places()).scrolled).not.toBe(scrolled);
+  await expect(back).toHaveCount(0);
 });
 
 test('on a phone a song keeps the note that sounds in sight, and no sign of its notes is cut off', async ({

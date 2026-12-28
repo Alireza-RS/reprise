@@ -173,9 +173,14 @@ export const allSounds = (): Sounds | null => setup.sounds;
 /** The page that shows a film of YouTube in a frame, from so many seconds on. */
 export const filmPage = (name: string, from: number): string => setup.film(name, from);
 
-/** The element that carries the look and does the scrolling: the app's own box, or the whole page. */
+/** The element that carries the look: the app's own box, or the whole page. */
 export function appRoot(): HTMLElement {
   return setup.root ?? document.documentElement;
+}
+
+/** The element that the pages scroll in. */
+export function pageBox(): Element {
+  return setup.root ?? document.scrollingElement ?? document.documentElement;
 }
 
 /**
@@ -185,128 +190,6 @@ export function appRoot(): HTMLElement {
  */
 export function viewWindow(): Window {
   return setup.root?.ownerDocument.defaultView ?? window;
-}
-
-/** How far down the app is scrolled. */
-export function scrolledTo(): number {
-  return setup.root ? setup.root.scrollTop : window.scrollY;
-}
-
-/** Ends what is still being done to put a screen where it is to be seen from, if anything is. */
-let settled = () => {};
-
-/** What a learner does who does not want to be taken anywhere any more. */
-const TAKES_OVER = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
-
-/**
- * Shows a screen again as far down as it was when it was left. What is on it
- * may take a moment to be drawn, so this goes on until the screen is long
- * enough, or the learner does something.
- */
-export function scrollBackTo(top: number): void {
-  settled();
-  const view = viewWindow();
-  const latest = performance.now() + 1000;
-  let frame = 0;
-  let steady = 0;
-  const end = () => {
-    view.cancelAnimationFrame(frame);
-    for (const sign of TAKES_OVER) view.removeEventListener(sign, end);
-  };
-  const step = () => {
-    steady = Math.abs(scrolledTo() - top) < 1 ? steady + 1 : 0;
-    if (steady === 0) (setup.root ?? view).scrollTo(0, top);
-    if (steady > 5 || performance.now() > latest) end();
-    else frame = view.requestAnimationFrame(step);
-  };
-  for (const sign of TAKES_OVER) view.addEventListener(sign, end, { passive: true });
-  frame = view.requestAnimationFrame(step);
-  settled = end;
-}
-
-/** Shows the top of a screen that has just been opened. */
-export function scrollToTop(): void {
-  settled();
-  const view = viewWindow();
-  const top = () => (setup.root ?? view).scrollTo(0, 0);
-  top();
-  // A smooth scroll that was still under way on the screen before may have one more step to make.
-  const frame = view.requestAnimationFrame(top);
-  settled = () => view.cancelAnimationFrame(frame);
-}
-
-/** How far the screen would have to move for something on it to begin near the top edge. */
-function fromTheTop(element: HTMLElement): number {
-  const edge = setup.root ? setup.root.getBoundingClientRect().top : 0;
-  return element.getBoundingClientRect().top - edge - 12;
-}
-
-function scrollOnBy(top: number): void {
-  settled();
-  const view = viewWindow();
-  const calm =
-    appRoot().dataset.calm === 'yes' || view.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  (setup.root ?? view).scrollBy({ top, behavior: calm ? 'auto' : 'smooth' });
-}
-
-/** Scrolls so that something which has just appeared on a screen begins near its top. */
-export function bringToTop(element: HTMLElement): void {
-  scrollOnBy(fromTheTop(element));
-}
-
-/**
- * Scrolls something into the room above a dock that is held at the bottom of
- * the screen, if the dock hides any of it or its beginning is out of sight.
- * Never so far that the dock itself would move: a finger may be on it.
- */
-export function showAbove(element: HTMLElement, dock: HTMLElement): void {
-  const held = dock.getBoundingClientRect();
-  dock.style.position = 'static';
-  const room = dock.getBoundingClientRect().bottom - held.bottom;
-  dock.style.position = '';
-  const wanted = fromTheTop(element);
-  const seen = wanted >= -12 && element.getBoundingClientRect().bottom <= held.top;
-  if (!seen && room > 0) scrollOnBy(Math.min(wanted, room));
-}
-
-/** Scrolls just as far as it takes for something to come out from behind a bar that is held at the foot of the screen. */
-export function uncover(element: HTMLElement, bar: HTMLElement): void {
-  const behind = element.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
-  if (behind > 0) scrollOnBy(behind + 8);
-}
-
-/** From where to where the app is seen, without the bar that is held over its foot while something plays. */
-function seen(): { top: number; bottom: number } {
-  const view = setup.root?.getBoundingClientRect() ?? { top: 0, bottom: viewWindow().innerHeight };
-  const bar = appRoot().querySelector('.now-playing')?.getBoundingClientRect();
-  return { top: view.top, bottom: Math.min(view.bottom, bar?.top ?? view.bottom) };
-}
-
-/**
- * Takes the page along from the note that sounded to the one that sounds now, as long as the reader
- * is with the music too. Whoever has scrolled away from it is left where they are.
- */
-export function goAlong(before: Element, mark: Element): void {
-  const { top, bottom } = seen();
-  const [last, at] = [before.getBoundingClientRect(), mark.getBoundingClientRect()];
-  if (last.bottom < top || last.top > bottom) return;
-  const room = bottom - top;
-  if (at.top < top || at.bottom > bottom - room / 6) scrollOnBy(at.top - top - room / 4);
-}
-
-/**
- * Scrolls so that everything from the top of one thing to the foot of another
- * can be seen, or as much of it as there is room for from its beginning on.
- */
-export function showWhole(first: HTMLElement, last = first): void {
-  const view = seen();
-  // Its own place on the page, even where it is held at the top of the screen.
-  first.style.position = 'static';
-  const above = first.getBoundingClientRect().top - view.top;
-  first.style.position = '';
-  const below = last.getBoundingClientRect().bottom - view.bottom;
-  if (above < 0) scrollOnBy(above);
-  else if (below > 0) scrollOnBy(Math.min(above, below));
 }
 
 export function databaseName(): string | undefined {

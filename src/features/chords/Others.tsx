@@ -7,6 +7,7 @@ import type { Degree } from '../../engine/music/degrees';
 import type { Key } from '../../engine/music/scales';
 import type { TheirSong } from '../../engine/songs/trends';
 import { Fold } from '../../ui/Fold';
+import { More } from '../../ui/More';
 import {
   asTheirs,
   nextAfter,
@@ -252,15 +253,9 @@ function Theirs(props: {
         ))}
       </ul>
       {its.hasMore && (
-        <button
-          type="button"
-          class="quiet"
-          disabled={props.isBusy}
-          onClick={props.onMore}
-          data-testid="more-of-theirs"
-        >
-          More of them
-        </button>
+        <More onMore={props.onMore} isBusy={props.isBusy} testId="more-of-theirs">
+          Show more songs
+        </More>
       )}
       <p class="small muted">
         For Hooktheory a chord with a seventh, or with another note at the bottom, is another chord.

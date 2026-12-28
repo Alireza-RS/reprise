@@ -13,6 +13,7 @@ import { measured } from '../../engine/ear/own';
 import type { TrackVerdicts } from '../../engine/listen/verdicts';
 import { nextForEar } from '../../engine/session/planner';
 import { LINES_LEVELS, LINES_SKILL } from '../../engine/works/which';
+import { More } from '../../ui/More';
 import { PageTop } from '../../ui/PageTop';
 import { allClips } from '../listening/clips';
 import { Agreed, Own } from './Own';
@@ -172,14 +173,9 @@ function OwnRecords() {
             ))}
           </ul>
           {listed.length < songs.length && (
-            <button
-              type="button"
-              class="quiet"
-              onClick={() => setShowsAll(true)}
-              data-testid="own-all"
-            >
+            <More onMore={() => setShowsAll(true)} testId="own-all">
               Show all {songs.length} songs
-            </button>
+            </More>
           )}
         </>
       )}

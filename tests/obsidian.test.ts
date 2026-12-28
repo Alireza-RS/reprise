@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pluginDirFrom, refusal } from '../build/vaultdir';
 import { fitToBox } from '../src/obsidian/css';
 import { folderInVault, type Files } from '../src/obsidian/folder';
-import { NOTE_FILE, RECORD_FILE } from '../src/store/vault';
+import { RECORD_FILE, isOurNote } from '../src/store/vault';
 import { rem } from '../src/ui/rem';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -165,9 +165,20 @@ describe('a folder of the vault', () => {
   it('has a note for whoever finds it that names every kind of file in it', () => {
     const { note } = folderInVault(new PretendVault(), () => 'Reprise');
     for (const name of [RECORD_FILE, 'history', 'recordings', 'set-aside', 'backups'])
-      expect(note).toContain(`\n${name}\n`);
+      expect(note).toContain(`\n- \`${name}\`: `);
     // It is written beside the record under its own name, so it does not list itself.
-    expect(note).not.toContain(NOTE_FILE);
+    expect(note).not.toContain('READ ME');
+    expect(isOurNote(note!)).toBe(true);
+  });
+
+  it('writes that note as Obsidian shows it: headings, one list, and no line broken in the middle', () => {
+    const { note } = folderInVault(new PretendVault(), () => 'Reprise');
+    const lines = note!.trimEnd().split('\n');
+    for (const [i, line] of lines.entries()) {
+      const isItem = line.startsWith('- ');
+      if (line && !isItem) expect([undefined, ''], line).toContain(lines[i + 1]);
+      if (line) expect(line).toMatch(/^(?:## [A-Z][^.]*|(?:- `[a-z.-]+`: )?.*\.)$/);
+    }
   });
 });
 

@@ -34,21 +34,29 @@ export interface BarNeed {
 export interface Need {
   /** The brace, the clef, the key and the time signature before the notes of a line, where they take the most room. */
   lead: number;
-  /** How long its usual bar is, the longest that is not rare, and the short one it begins with, in ticks. */
+  /** How long its usual bar is, and the longest that is not rare, in ticks. */
   bar: number;
   longest: number;
+  /** The short bar that it begins with: how long it is, and how wide. Both are 0 where it begins with a whole one. */
   pickup: number;
+  short: number;
   /** What a usual bar would need if all of it were as crowded as the most crowded place. */
   close: number;
+  /** The same where several bars stand on a line: then most of them have some air besides. */
   wide: number;
 }
 
 /** How a piece is set on lines of a given length. */
 export interface Setting {
-  /** The length of a line with its clef, and what that and the key take of it. */
+  /** The length of a line. */
   room: number;
+  /** Where the first whole bar of every line begins: behind the clef and the key, and the place for a short bar. */
   lead: number;
-  /** The width of a whole note's time. */
+  /** How long the bar is that the piece begins with, if it is a short one, and how wide its place before the whole ones. */
+  pickup: number;
+  short: number;
+  /** How long a usual bar is, in ticks, and the width of a whole note's time. */
+  bar: number;
   perWhole: number;
   /** How many usual bars stand on a line. */
   bars: number;
@@ -70,6 +78,8 @@ const FEW = 0.03;
 const FAR_MORE = 1.25;
 /** Where so many bars are longer than the usual one, there has to be room for them as well. */
 const MANY = 0.1;
+/** No more than so much of every line is kept free for the short bar that a piece begins with. */
+const SHORT = 0.12;
 
 /** From a bar line to the first note behind it, with the line itself. */
 export const AFTER_LINE = 6;
@@ -292,17 +302,16 @@ export function needOf(
   const full = needs.filter(({ ticks }) => ticks > 0);
   const bar = mostOf(full.map(({ ticks }) => ticks)) || 1;
   /** For a usual bar as crowded as each of them. (What a very short one needs says little about a whole one.) */
-  const asked = (which: 'close' | 'wide') => {
-    const all = full
-      .map((need) => (need[which] * bar) / Math.max(need.ticks, bar / 2))
-      .sort((a, b) => a - b);
-    const most = all.at(-1) ?? 0;
-    const usual = all[Math.floor((1 - FEW) * all.length)] ?? most;
-    return most > FAR_MORE * usual ? usual : most;
-  };
+  const asked = (which: 'close' | 'wide') =>
+    full.map((need) => (need[which] * bar) / Math.max(need.ticks, bar / 2)).sort((a, b) => a - b);
+  const crowded = asked('close');
+  const most = crowded.at(-1) ?? 0;
+  const usual = crowded[Math.floor((1 - FEW) * crowded.length)] ?? most;
+  const close = most > FAR_MORE * usual ? usual : most;
   const holds = inForce(sheet);
   const digits = Math.max(1, ...holds.map(({ meter }) => String(meter.num).length));
-  const first = needs[0]?.ticks ?? 0;
+  const [first] = needs;
+  const isShort = needs.length > 1 && first!.ticks > 0 && first!.ticks < bar - HAIR;
   const lengths = full.map(({ ticks }) => ticks).sort((a, b) => a - b);
   const keys = Math.max(0, ...holds.map(({ key }) => keyWidth(key)));
   const brace = [...views].some((seen) => hasBrace(sheet, seen)) ? BRACE : 0;
@@ -310,37 +319,56 @@ export function needOf(
     lead: brace + CLEF + IN_LEAD + keys + TIME * digits,
     bar,
     longest: Math.max(bar, lengths[Math.floor((1 - MANY) * lengths.length)] ?? 0),
-    pickup: needs.length > 1 && first < bar - HAIR ? first : 0,
-    close: asked('close'),
-    wide: asked('wide'),
+    pickup: isShort ? first!.ticks : 0,
+    short: isShort ? first!.wide : 0,
+    close,
+    wide: Math.max(close, asked('wide')[full.length >> 1] ?? 0),
   };
 }
 
-/** The same where some of the voices are seen in each bar, and others in another. */
-export function needOfViews(sheet: Sheet, seen: readonly (readonly number[])[]): Need {
-  const needs: BarNeed[] = [];
-  const views = new Set(seen);
-  for (const voices of views)
-    needsOf(onlyVoices(sheet, voices)).forEach((need, b) => {
-      if (seen[b] === voices) needs[b] = need;
-    });
-  return needOf(sheet, needs, views);
+/**
+ * The same where some of the voices are seen in each bar, others in another, and `own` at rest. `each` holds
+ * what all bars ask for with each of these.
+ */
+export function needOfViews(
+  sheet: Sheet,
+  seen: readonly (readonly number[])[],
+  own: readonly number[],
+) {
+  const each = new Map(
+    [...new Set([own, ...seen])].map((voices) => [voices, needsOf(onlyVoices(sheet, voices))]),
+  );
+  const needs = seen.map((voices, b) => each.get(voices)![b]!);
+  return { need: needOf(sheet, needs, each.keys()), each };
 }
 
 /** Sets a piece on lines of a length: as many bars on one as there is room for, and none of them wider than the others. */
 export function settingOf(need: Need, length: number): Setting {
-  const { lead, bar, longest, pickup, close, wide } = need;
+  const { bar, longest, pickup, close, wide } = need;
+  const short = need.short <= SHORT * length ? need.short : 0;
+  const lead = need.lead + short;
   const bars = Math.max(1, Math.min(MOST, Math.floor((length * FOR_MORE - lead) / wide)));
   /** The time that stands on a line. */
   const time = Math.max(bars * bar, longest);
   const wanted = bars > 1 ? bars * wide : (close * time) / bar;
   const smaller = Math.min(SMALLEST, Math.max(1, (wanted + lead) / length));
   const room = length * smaller;
-  const perWhole = (ticks: number) => ((room - lead) * TICKS_PER_WHOLE) / ticks;
-  // The few notes before the first full bar stand on a line with as many bars as the others, if that can be.
-  const withPickup = perWhole(time + pickup);
-  const hasRoom = pickup > 0 && (withPickup * bar) / TICKS_PER_WHOLE >= wide;
-  return { room, lead, perWhole: hasRoom ? withPickup : perWhole(time), bars, smaller };
+  const perWhole = ((room - lead) * TICKS_PER_WHOLE) / time;
+  return { room, lead, pickup, short, bar, perWhole, bars, smaller };
+}
+
+/**
+ * How a short bar begins a line, so that the whole ones behind it stand where they do on every other line, and
+ * reach to its end: it has a place of its own before them, or, where it is too long for that and nothing goes
+ * before it, the place of a whole one, and stands at the end of that.
+ */
+export function shortAt(
+  { pickup, short }: Setting,
+  ticks: number,
+  isFirst: boolean,
+): 'before' | 'inside' | null {
+  if (pickup === 0 || ticks > pickup + HAIR) return null;
+  return short > 0 ? 'before' : isFirst ? 'inside' : null;
 }
 
 /** So much more than its time asks for a bar may take before it counts as a crowded one. */
@@ -356,19 +384,19 @@ export function widthOf(time: number, needed: number, room: number): number {
 }
 
 /** The bars that begin a line in such a setting. */
-export function linesIn(needs: readonly BarNeed[], { room, lead, perWhole }: Setting): number[] {
+export function linesIn(needs: readonly BarNeed[], setting: Setting): number[] {
+  const { room, lead, bar, perWhole } = setting;
   const starts: number[] = [];
   const free = room - lead;
+  const timeOf = (ticks: number) => (ticks / TICKS_PER_WHOLE) * perWhole;
   let left = 0;
   needs.forEach(({ ticks, close, news }, b) => {
-    const time = (ticks / TICKS_PER_WHOLE) * perWhole;
-    const behind = widthOf(time, close + news, free);
-    const isFirst = b === 0 || behind > left + 0.5;
-    if (isFirst) {
-      starts.push(b);
-      left = free;
-    }
-    left -= isFirst ? widthOf(time, close, free) : behind;
+    const behind = widthOf(timeOf(ticks), close + news, free);
+    if (b > 0 && behind <= left + 0.5) return void (left -= behind);
+    starts.push(b);
+    const short = shortAt(setting, ticks, b === 0);
+    left = free;
+    if (short !== 'before') left -= widthOf(timeOf(short ? bar : ticks), close, free);
   });
   return starts;
 }

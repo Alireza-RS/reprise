@@ -5,6 +5,7 @@ import {
   needOf,
   needsOf,
   settingOf,
+  shortAt,
   textsIn,
   widthOf,
   type Need,
@@ -60,11 +61,31 @@ describe('the room that a piece takes', () => {
     expect(widthOf(100, 550, 580)).toBe(580);
   });
 
-  it('lets the short bar at the beginning stand on a line of its own only where it has to', () => {
-    const need: Need = { lead: 50, bar: 4, longest: 4, pickup: 1, close: 60, wide: 100 };
-    const whole = (perWhole: number, ticks: number) => (perWhole * ticks) / TICKS_PER_WHOLE;
-    const { perWhole, room, lead } = settingOf(need, 600);
-    expect(whole(perWhole, 4 * 4 + 1)).toBeCloseTo(room - lead);
+  // (Ali, 28 December 2026: "Not to mention the empty space on the side for some fucking reason.")
+  it('fills every line with whole bars, also where the piece begins with a short one', () => {
+    const [bar, pickup] = [TICKS_PER_WHOLE, TICKS_PER_WHOLE / 4];
+    const lengths = [pickup, ...Array.from({ length: 12 }, () => bar)];
+    for (const short of [30, 90])
+      for (const [close, wide] of [
+        [60, 100],
+        [150, 200],
+      ] as const)
+        for (const length of [PHONE, DESK]) {
+          const need: Need = { lead: 50, bar, longest: bar, pickup, short, close, wide };
+          const setting = settingOf(need, length);
+          const { room, lead, perWhole, bars } = setting;
+          expect(bars * perWhole).toBeCloseTo(room - lead);
+          // It hangs before the whole ones, or, where that would cost every line too much, takes the place of one.
+          const place = shortAt(setting, pickup, true);
+          expect(place).toBe(short === 30 ? 'before' : 'inside');
+          expect(shortAt(setting, bar, false)).toBeNull();
+          const starts = linesIn(
+            lengths.map((ticks) => ({ ticks, close: ticks === bar ? close : 20, wide, news: 0 })),
+            setting,
+          );
+          const first = place === 'inside' ? bars : bars + 1;
+          expect(starts.slice(1)).toEqual(starts.slice(1).map((_, line) => first + line * bars));
+        }
   });
 });
 

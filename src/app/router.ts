@@ -4,7 +4,8 @@
 // so there the current screen is simply remembered.
 
 import { batch, signal } from '@preact/signals';
-import { goBack, HOST, navigated, scrollBackTo, scrolledTo, scrollToTop } from './host';
+import { goBack, HOST, navigated } from './host';
+import { scrollBackTo, scrolledTo, scrollToTop } from './scroll';
 
 export interface Route {
   /** First part of the path: "" for home, "song", "setup" ... */

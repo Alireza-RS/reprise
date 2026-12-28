@@ -6,7 +6,7 @@
 // lesson can be left at any point and goes on from there.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { bringToTop } from '../../app/host';
+import { bringToTop } from '../../app/scroll';
 import { record } from '../../app/state';
 import { lessonMinutes, type LessonPart } from '../../content/lessons/parts';
 import { optionOrder } from '../../content/lessons/ask';

@@ -82,7 +82,7 @@ import {
 import { usualTempo } from '../../engine/score/usual';
 import { playersOfSheet, sungIn } from '../../engine/score/who';
 import type { Song } from '../../engine/songs/library';
-import { saidOf, together, UNPRINTED } from '../../engine/songs/whole';
+import { saidOf, together } from '../../engine/songs/whole';
 
 /** Seconds that a quarter note takes. */
 export function secondsPerQuarter(sheet: Sheet): number {
@@ -797,7 +797,9 @@ export interface Known {
   score: Score;
   said: readonly PartSaid[];
   isGuitar: boolean;
-  /** The song has other bars than the parts that were kept with it, so that those cannot play. */
+  /** The parts that were kept with it, as they stand in their own text. */
+  others?: Score;
+  /** The song has other bars than those parts, so that they cannot play. */
   isAlone?: boolean;
 }
 
@@ -814,7 +816,7 @@ export function knownOf({
   const rest = parseScore(others.abc);
   const all = together(score, rest, others);
   return all
-    ? { ...own, score: all, said: [...own.said, ...saidOf(rest)] }
+    ? { ...own, score: all, said: [...own.said, ...saidOf(rest)], others: rest }
     : { ...own, isAlone: true };
 }
 
@@ -886,8 +888,13 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
   const touches = score.voices.length > 1 ? [] : accompanyScore(score);
   const { lines, clock } = inSeconds(
     all.map(({ startTick, voice, note }): Stands<number> => ({
-      ...(note.startChar === UNPRINTED ? {} : { mark: note.startChar }),
-      ...{ voice, at: startTick, from: note.startTick, to: note.startTick + note.durTicks },
+      ...{
+        mark: note.startChar,
+        voice,
+        at: startTick,
+        from: note.startTick,
+        to: note.startTick + note.durTicks,
+      },
       midi: Math.round(note.midi),
       isTop: tops.get(`${voice}@${startTick}`) === note.midi,
       asks: note.asks ?? {},

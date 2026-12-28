@@ -17,6 +17,7 @@ import {
 import { chartOf, type Entry } from '../../engine/charts/book';
 
 import type { Found } from '../../engine/songs/pieces';
+import { More } from '../../ui/More';
 import { PageTop } from '../../ui/PageTop';
 import { findHits, lookedThrough, type LookedThrough } from './book';
 import { ChordKeys, keysOf } from './ChordKeys';
@@ -261,9 +262,9 @@ function Songs(props: {
       {shown.length === 0 && hits.length > 0 && <p>None from these years.</p>}
       <HitList hits={shown.slice(0, count)} />
       {shown.length > count && (
-        <button type="button" onClick={() => setCount(count + 40)} data-testid="more-hits">
-          {Math.min(40, shown.length - count)} more
-        </button>
+        <More onMore={() => setCount(count + 40)} testId="more-hits">
+          Show more hits
+        </More>
       )}
     </section>
   );

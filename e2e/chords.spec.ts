@@ -249,7 +249,7 @@ test('an old song that goes this way is one tap from being looked up, and one of
   const free = page.getByTestId('free-songs').getByRole('link');
   await expect(free).toHaveCount(6);
   const all = OLD.filter((s) => s.mode === 'major' && s.letters.includes(letters('I IV V I')));
-  await expect(page.getByTestId('all-free-songs')).toHaveText(`Show all ${all.length}`);
+  await expect(page.getByTestId('all-free-songs')).toHaveText(`Show all ${all.length} songs`);
   await page.getByTestId('all-free-songs').click();
   await expect(free).toHaveCount(all.length);
   const titles = await free.allTextContents();
@@ -281,7 +281,7 @@ test('an old song that goes this way is one tap from being looked up, and one of
   const hits = page.getByTestId('hit-songs').getByRole('link');
   await expect(hits).toHaveCount(6);
   const these = songs('major', 'I V vi IV').filter((s) => HITS.includes(s as never));
-  await expect(page.getByTestId('all-hit-songs')).toHaveText(`Show all ${these.length}`);
+  await expect(page.getByTestId('all-hit-songs')).toHaveText(`Show all ${these.length} songs`);
   await page.getByTestId('all-hit-songs').click();
   const names = await hits.allTextContents();
   expect([...names].sort()).toEqual(these.map((song) => song.title).sort());

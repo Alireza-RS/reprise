@@ -5,6 +5,7 @@
 
 import { signal, useComputed } from '@preact/signals';
 import { useLayoutEffect, useState } from 'preact/hooks';
+import { backToMusic, isAway } from '../app/along';
 import { goOn, isBarSeen, jump, now, pause, position, stop } from '../app/player';
 import { href } from '../app/router';
 import { prefs, savePrefs } from '../app/state';
@@ -60,10 +61,19 @@ function Far({ of }: { of: number }) {
   );
 }
 
+/** For a reader who has scrolled away while a piece plays. Nothing pulls them back, so there has to be a way. */
+export const ToMusic = ({ onSheet = false }: { onSheet?: boolean }) =>
+  isAway(onSheet) ? (
+    <button type="button" class="primary to-music" onClick={backToMusic} data-testid="to-music">
+      Back to the music
+    </button>
+  ) : null;
+
 /** The piece whose rows were opened though its page needs the room. */
 const opened = signal<string | null>(null);
 
-export function PlayerBar() {
+/** The bar with what plays, on the page or on the sheet that lies over it. */
+export function PlayerBar({ onSheet = false }: { onSheet?: boolean }) {
   const plays = now.value;
   if (!plays) return null;
   const { piece, isPaused } = plays;
@@ -82,6 +92,7 @@ export function PlayerBar() {
       data-testid="now-playing"
       data-piece={piece.name}
     >
+      <ToMusic onSheet={onSheet} />
       {isOpen && <PartRows key={piece.name} piece={piece} />}
       <div class="now-line">
         <button

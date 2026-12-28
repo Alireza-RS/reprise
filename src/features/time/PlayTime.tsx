@@ -149,7 +149,7 @@ function TimedPassage({
     [song, fromBar, toBar, bpm],
   );
   const cut = useMemo(
-    () => excerpt(song.score, fromBar, toBar, { alone: true }),
+    () => excerpt(song.score, fromBar, toBar, { voices: [0] }),
     [song, fromBar, toBar],
   );
   /** Everything below the tune's lowest note is taken to be the left hand. */

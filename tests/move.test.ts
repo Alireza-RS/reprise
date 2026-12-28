@@ -8,9 +8,11 @@ import {
   HISTORY_DIR,
   MemoryFolder,
   NOTE_FILE,
+  NOTE_TEXT,
   RECORD_FILE,
   RECORDINGS_DIR,
   SET_ASIDE_DIR,
+  VAULT_NOTE_FILE,
   Vault,
 } from '../src/store/vault';
 
@@ -256,6 +258,11 @@ describe('moving the record to another folder', () => {
     expect(await otherThings(from)).toEqual(['a.md', 'scans']);
     await from.write(NOTE_FILE, 'not the app’s words');
     expect(await otherThings(from)).toEqual([NOTE_FILE, 'a.md', 'scans'].sort());
+    await from.write(NOTE_FILE, NOTE_TEXT);
+    await from.write(VAULT_NOTE_FILE, NOTE_TEXT);
+    expect(await otherThings(from)).toEqual(['a.md', 'scans']);
+    await from.write(VAULT_NOTE_FILE, 'not the app’s words');
+    expect(await otherThings(from)).toEqual([VAULT_NOTE_FILE, 'a.md', 'scans'].sort());
   });
 });
 

@@ -15,6 +15,7 @@ import { asFreestyle, asHeard, type Freestyle } from '../../engine/freestyle/tak
 import { blocksOf, HIGH, reachOfSpots, WIDE } from '../../engine/player/piece';
 import { penAtEnd } from '../../engine/score/pen';
 import { pageFor } from '../../engine/transcribe/draft';
+import { More } from '../../ui/More';
 import { playableOf, type Playable } from '../instruments/families';
 import { keepDraft, newDraftId } from '../songs/drafts';
 import { begin, change, isPlayingOn, keep, KIND, type Desk, type Take } from './desk';
@@ -204,9 +205,7 @@ export function Takes({ desk }: { desk: Desk }) {
             ))}
           </ol>
           {loose.length > SOME && !showsAll && (
-            <button type="button" class="quiet" onClick={() => setShowsAll(true)}>
-              Show all {loose.length}
-            </button>
+            <More onMore={() => setShowsAll(true)}>Show all {loose.length} takes</More>
           )}
           <p class="small muted">What you do not keep is gone when you close the app.</p>
         </>

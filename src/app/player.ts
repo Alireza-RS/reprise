@@ -14,6 +14,7 @@ import {
   type Spot,
   type SungSpot,
 } from '../engine/player/piece';
+import { goAlong } from './along';
 import { viewWindow } from './host';
 import { route } from './router';
 
@@ -183,6 +184,7 @@ export function play(piece: Piece, from?: number): void {
   const place = from ?? (Number.isFinite(first) ? Math.max(0, first - LEAD) : 0);
   batch(() => {
     halt();
+    goAlong();
     silent.value = quiet;
     lights = piece.parts.map(({ id }) => ({
       id,
@@ -230,6 +232,7 @@ export function jump(to: number): void {
   if (!at) return;
   const place = Math.min(Math.max(0, to), Math.max(0, at.piece.seconds - LAST));
   position.value = place;
+  goAlong();
   if (at.isPaused) return;
   halt();
   begin(at.piece, place);

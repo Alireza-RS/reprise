@@ -6,7 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
 import { useSettled } from '../../app/hooks';
-import { NoAnswer } from '../../app/host';
+import { NoAnswer, viewWindow } from '../../app/host';
 import { isOn, play, stop } from '../../app/player';
 import { go, href } from '../../app/router';
 import { addSongs, chooseSong, putDoc, songs } from '../../app/state';
@@ -24,13 +24,14 @@ import {
   type Kind,
   type Piece,
 } from '../../engine/songs/pieces';
-import { firstView, staffOf } from '../../engine/songs/views';
+import { staffOf } from '../../engine/songs/views';
 import { PageTop } from '../../ui/PageTop';
 import { findHits } from '../charts/book';
 import { HitList } from '../charts/HitsScreen';
 import { useSheets } from '../charts/own';
 import type { Entry } from '../../engine/charts/book';
 import { Fold } from '../../ui/Fold';
+import { More } from '../../ui/More';
 import { openRecording } from '../recording/take';
 import {
   chordSites,
@@ -63,8 +64,8 @@ const NOTES_AFTER = 800;
 /** As many are listed at once, and as many show their notes without being asked. */
 const LISTED = 6;
 const SHOWN = 3;
-/** Bars of a piece that are drawn in the list. Twice as many are played. */
-const TASTE = 4;
+/** Lines of notes that are seen of a piece in the list. */
+const TASTE = 2;
 
 const EXAMPLES = ['Für Elise', 'Scarborough Fair', 'Clair de lune', 'The Entertainer'];
 
@@ -106,10 +107,12 @@ interface FindProps {
   onAdded: (added: Added) => void;
 }
 
+/** What a find is called while it plays, in the list and in the sheet that is opened from there. */
+const calledAs = (name: string) => `find ${name}`;
+
 function Find(props: FindProps) {
   const { name, title, by, detail, take, added } = props;
-  /** What it is called while it plays. */
-  const called = `find ${name}`;
+  const called = calledAs(name);
   const plays = isOn(called);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -147,8 +150,7 @@ function Find(props: FindProps) {
     const [song] = offer.songs as [Offer['songs'][number]];
     const page = pageOf(song, usualPick(song));
     const whole = wholeOf(song);
-    const rest = firstView(whole, staffOf(whole, 0), TASTE);
-    return { page, whole, rest, ...readyToAdd(page) };
+    return { page, whole, own: staffOf(whole, 0), ...readyToAdd(page) };
   }, [offer]);
   // Who plays is said once: some libraries say it in the detail as well.
   const forWhat = props.forWhat ?? '';
@@ -158,7 +160,6 @@ function Find(props: FindProps) {
       : detail;
 
   const look = async () => {
-    stop();
     const got = await get();
     if (got) props.onLook(got);
   };
@@ -172,7 +173,6 @@ function Find(props: FindProps) {
     play(pieceOfSheet(wholeOf(song), about));
   };
   const add = async () => {
-    stop();
     const got = await get();
     if (!got) return;
     // Where there is a choice, it is the learner's.
@@ -204,22 +204,6 @@ function Find(props: FindProps) {
           </span>
         )}
       </div>
-      {usual && (
-        <div class="find-notes">
-          <Bars
-            sheet={usual.whole}
-            rest={usual.rest}
-            turns={TASTE}
-            piece={called}
-            label={`The first bars of ${title}`}
-            size={0.8}
-          />
-          <p class="small muted" data-testid="find-about">
-            {offer!.songs.length > 1 ? `${offer!.songs.length} to choose from. The first: ` : ''}
-            {aboutPage(usual.page)}. {saysOf(usual.demands)}
-          </p>
-        </div>
-      )}
       {trouble && (
         <div class="note-box warn" data-testid="find-trouble">
           {trouble}
@@ -250,10 +234,27 @@ function Find(props: FindProps) {
           >
             {offer && offer.songs.length > 1 ? 'Choose and add' : 'Add it'}
           </button>
-          <button type="button" class="quiet" disabled={isBusy} onClick={() => void look()}>
+          <button type="button" disabled={isBusy} onClick={() => void look()}>
             {isBusy ? 'Fetching its notes …' : usual ? 'Look closer' : 'Show its notes'}
           </button>
         </div>
+      )}
+      {/* The notes come last: some of their pages are higher than others, and that moves nothing else in here. */}
+      {usual && (
+        <>
+          <p class="small muted" data-testid="find-about">
+            {offer!.songs.length > 1 ? `${offer!.songs.length} to choose from. The first: ` : ''}
+            {aboutPage(usual.page)}. {saysOf(usual.demands)}
+          </p>
+          <Bars
+            sheet={usual.whole}
+            own={usual.own}
+            lines={TASTE}
+            piece={called}
+            label={`The first bars of ${title}`}
+            size={0.8}
+          />
+        </>
       )}
     </li>
   );
@@ -390,14 +391,11 @@ function FreePieces(props: Hand & { found: Found<Piece>; words: string }) {
         })}
       </ul>
       {count < items.length && (
-        <button
-          type="button"
-          class="quiet"
-          onClick={() => setCount(count + 2 * LISTED)}
-          data-testid="more-pieces"
-        >
-          Show more of {items.length}
-        </button>
+        <More onMore={() => setCount(count + 2 * LISTED)} testId="more-pieces">
+          {items.length > count + 2 * LISTED
+            ? 'Show more pieces'
+            : `Show all ${items.length} pieces`}
+        </More>
       )}
     </section>
   );
@@ -430,8 +428,12 @@ function Hits({ words }: { words: string }) {
       </p>
       <HitList hits={items.slice(0, HITS).map((entry) => ({ entry }))} />
       {items.length > HITS && (
-        <a href={href(`hits/${encodeURIComponent(words)}`)} data-testid="all-hits">
-          See all {items.length}
+        <a
+          class="button more"
+          href={href(`hits/${encodeURIComponent(words)}`)}
+          data-testid="all-hits"
+        >
+          Show all {items.length} hits
         </a>
       )}
     </section>
@@ -511,9 +513,7 @@ function FolkTunes(props: Hand & { words: string }) {
         })}
       </ul>
       {!showsAll && items.length > SHOWN && (
-        <button type="button" class="quiet" onClick={() => setShowsAll(true)}>
-          Show all {items.length}
-        </button>
+        <More onMore={() => setShowsAll(true)}>Show all {items.length} tunes</More>
       )}
     </section>
   );
@@ -776,6 +776,12 @@ export function AddScreen({ args }: { args: string[] }) {
   const [words, setWords] = useState(asked);
   // (Before anything can be typed: a moment later it could be somebody's first letters that go.)
   useLayoutEffect(() => setWords(asked), [asked]);
+  const box = useRef<HTMLInputElement>(null);
+  // Whoever opens the page can type at once. (On a phone the keyboard would come up over half of it.)
+  useEffect(() => {
+    if (!asked && viewWindow().matchMedia('(hover: hover) and (pointer: fine)').matches)
+      box.current?.focus({ preventScroll: true });
+  }, []);
   const settled = useSettled(words.trim(), LIST_AFTER);
   const [found, setFound] = useState<{ words: string; found: Found<Piece> } | null>(null);
   // (After a newer list has come, what was looked for is looked for in that one.)
@@ -861,6 +867,7 @@ export function AddScreen({ args }: { args: string[] }) {
           <label class="stacked">
             <span class="ask-label">Which song?</span>
             <input
+              ref={box}
               type="search"
               value={words}
               onInput={(event) => setWords(event.currentTarget.value)}
@@ -1004,6 +1011,7 @@ export function AddScreen({ args }: { args: string[] }) {
       {offer && (
         <Preview
           offer={offer.offer}
+          called={calledAs(offer.name)}
           onClose={() => setOffer(null)}
           onAdd={async (one, song, pick, waits) => {
             const kept = await keep(one, song, pick, waits);

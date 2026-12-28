@@ -66,7 +66,7 @@ test('a newer list of free pieces is fetched when “Add a song” is opened, an
   await said.getByTestId('list-new').nth(1).click();
   const first = page.locator('.find').first();
   await expect(first.getByTestId('look')).toHaveText('A Waltz That Nobody Wrote');
-  await expect(first.locator('.find-notes svg')).toBeVisible();
+  await expect(first.locator('.notation svg')).toBeVisible();
   expect(web.asked.filter((url) => url.includes('NobodyN/waltz-nobody')).length).toBeGreaterThan(0);
 
   await obsidian.quit();

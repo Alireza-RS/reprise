@@ -7,6 +7,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { storedEvents } from '../e2e/helpers';
+import { OLD_NOTE } from '../tests/helpers/oldnote';
 import { expect, RECORD, test, VAULT_DATABASE, type Obsidian } from './obsidian';
 
 const count = async (page: Page) => (await storedEvents(page, VAULT_DATABASE)).length;
@@ -56,8 +57,8 @@ test('practice is in the vault a moment later, and comes back from there after O
   await obsidian.practise('keys.treble.62', true);
   await expect.poll(() => obsidian.attempts()).toEqual(['reading.treble.60', 'keys.treble.62']);
   // The daily copy holds the record as it stood before today's second save.
-  expect(obsidian.list('Reprise')).toEqual(['READ ME.txt', 'history', 'reprise-record.json']);
-  expect(obsidian.read('Reprise/READ ME.txt')).toContain('plugin for Obsidian');
+  expect(obsidian.list('Reprise')).toEqual(['READ ME.md', 'history', 'reprise-record.json']);
+  expect(obsidian.read('Reprise/READ ME.md')).toContain('plugin for Obsidian');
   await obsidian.show('');
   await expect(obsidian.page.getByTestId('folder-home')).toContainText('in the folder “Reprise”');
   const before = await storedEvents(obsidian.page, VAULT_DATABASE);
@@ -66,6 +67,9 @@ test('practice is in the vault a moment later, and comes back from there after O
   await obsidian.closeTabs();
   await obsidian.quit();
   rmSync(join(obsidian.settings, 'IndexedDB'), { recursive: true });
+  // As the versions up to 1.23.2 left it, with their note as a text file.
+  rmSync(join(obsidian.vault, 'Reprise/READ ME.md'));
+  obsidian.write('Reprise/READ ME.txt', OLD_NOTE);
   const page = await obsidian.start();
   // Notes every first line the home page shows, frame by frame.
   await page.evaluate(() => {
@@ -88,6 +92,9 @@ test('practice is in the vault a moment later, and comes back from there after O
   const after = await storedEvents(page, VAULT_DATABASE);
   expect(after.map((e) => e.id)).toEqual(before.map((e) => e.id));
   expect(obsidian.attempts()).toEqual(['reading.treble.60', 'keys.treble.62']);
+  await expect
+    .poll(() => obsidian.list('Reprise'))
+    .toEqual(['READ ME.md', 'history', 'reprise-record.json']);
 });
 
 test('what was done in the last moment before Obsidian closes is saved, and a drill that was open does not start by itself', async ({

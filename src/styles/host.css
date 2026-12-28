@@ -79,7 +79,6 @@
   --big-size: 1.2rem;
   --big-track: normal;
   --big-after: none;
-  --quiet-line: none;
   --choice-font: var(--font-interface);
   --number-font: var(--font-interface);
   --number-ink: var(--ink);

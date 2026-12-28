@@ -55,7 +55,7 @@ export function Sheet(props: {
           </button>
         </header>
         {props.children}
-        <PlayerBar />
+        <PlayerBar onSheet />
       </div>
     </div>
   );

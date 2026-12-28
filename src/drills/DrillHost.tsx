@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
-import { scrollToTop } from '../app/host';
+import { scrollToTop } from '../app/scroll';
 import { catalog } from '../app/state';
 import { lessonById } from '../content/lessons';
 import type { SkillDef } from '../engine/skills/types';

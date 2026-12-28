@@ -16,6 +16,7 @@ import { middle } from '../../engine/voice/line';
 import type { Way } from '../../engine/voice/phrasing';
 import type { VoiceRange } from '../../engine/voice/range';
 import { InFarsi, Lines, Named } from '../../ui/farsi';
+import { More } from '../../ui/More';
 import { Nastaliq } from '../../ui/Nastaliq';
 import { PageTop } from '../../ui/PageTop';
 import { DOOR, NAME as AVAZ } from '../solo/words';
@@ -245,14 +246,9 @@ export function VoiceScreen() {
           ))}
         </ul>
         {listed.length < songs.length && (
-          <button
-            type="button"
-            class="quiet"
-            onClick={() => setShowsAll(true)}
-            data-testid="all-sing"
-          >
+          <More onMore={() => setShowsAll(true)} testId="all-sing">
             Show all {songs.length} songs
-          </button>
+          </More>
         )}
       </section>
 

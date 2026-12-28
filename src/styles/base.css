@@ -311,7 +311,6 @@
   --big-size: 1rem;
   --big-track: 0.3em;
   --big-after: '';
-  --quiet-line: underline;
   --choice-font: var(--font-title);
   --number-font: var(--font-title);
   --number-ink: var(--em);
@@ -376,7 +375,6 @@
   --big-size: 1.5rem;
   --big-track: normal;
   --big-after: none;
-  --quiet-line: none;
   --choice-font: var(--font-body);
   --number-font: var(--font-body);
   --number-ink: var(--ink);
@@ -504,7 +502,7 @@ a {
   border-bottom: var(--rule) solid var(--line);
 }
 .topbar .quiet {
-  padding-inline: min(0.4rem, 1cqi);
+  padding-inline: min(0.75rem, 1cqi);
 }
 /* On a phone the row belongs to the buttons, and the line beneath it shows how far the session has come. */
 @container (max-width: 26em) {
@@ -590,16 +588,14 @@ button.primary,
   color: var(--primary-ink);
   font-weight: 600;
 }
+/* What may be done besides. It steps back behind the others, but it is seen to be a button and no link. */
 button.quiet,
 .button.quiet {
   background: transparent;
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--edge) 65%, transparent);
   box-shadow: none;
   color: var(--link);
-  padding-inline: 0.4rem;
-  text-decoration: var(--quiet-line);
-  text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent);
-  text-underline-offset: 0.35em;
+  padding-inline: 0.75rem;
 }
 /* A button that erases or removes: it says so in words, and takes the colour of a warning. */
 button.danger {
@@ -672,6 +668,40 @@ button.big::after {
 }
 @media (forced-colors: active) {
   button.big::after {
+    background: ButtonText;
+  }
+}
+/*
+ * Something has been cut short here: a button of its whole width, in the colour of the look, with an
+ * arrow to where the rest comes. (Down for what is added, up for what goes away, on to another page.)
+ */
+button.more,
+.button.more {
+  display: flex;
+  width: 100%;
+  margin-block: 0.7rem 1rem;
+  background: color-mix(in srgb, var(--primary) 11%, var(--card));
+  border: 2px solid var(--primary);
+  font-weight: 600;
+}
+.more::after {
+  content: '';
+  flex: none;
+  width: 0.85em;
+  height: 0.85em;
+  margin-left: 0.2em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4'%3E%3Cpath d='m2 5 6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.more.less::after {
+  rotate: 180deg;
+}
+a.more::after {
+  rotate: -90deg;
+}
+@media (forced-colors: active) {
+  .more::after {
     background: ButtonText;
   }
 }
@@ -1095,7 +1125,6 @@ td {
 .notation.follow {
   max-height: max(46vh, calc(100vh - 14.8rem - var(--view-bottom-spacing, 0px)));
   overflow-y: auto;
-  scroll-behavior: smooth;
 }
 .notation svg path,
 .notation svg text,
@@ -2421,7 +2450,7 @@ input[type='number'].set-number {
 }
 button.set-usual {
   min-height: 2rem;
-  padding: 0.2rem 0;
+  padding: 0.2rem 0.6rem;
 }
 .set-picks {
   display: flex;
@@ -2972,7 +3001,7 @@ button.pipette.on {
 }
 button.paint-back {
   min-height: 2rem;
-  padding: 0.2rem 0;
+  padding: 0.2rem 0.6rem;
 }
 .paint-fault {
   flex: 1 1 100%;
@@ -2981,7 +3010,7 @@ button.paint-back {
 }
 .paint-fault button {
   min-height: 2rem;
-  padding: 0.2rem 0;
+  padding: 0.2rem 0.6rem;
 }
 /* What is wrong with the colours is said in the look's own, which can be read whatever has become of the others. */
 .colours .note-box[data-theme] {

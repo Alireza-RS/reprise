@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { APP_NAME } from '../app/brand';
-import { bringToTop } from '../app/host';
+import { bringToTop } from '../app/scroll';
 import { parse } from '../app/router';
 import { GROUPS, SESSION_LENGTH, type Group, type GroupId, type Slider } from '../app/settings';
 import { store } from '../app/state';

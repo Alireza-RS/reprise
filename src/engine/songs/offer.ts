@@ -68,15 +68,17 @@ export function toKeep(song: FileSong, pick: Picked): ToKeep {
 const allBut = (song: FileSong, tune: number): number[] =>
   song.sheet.voices.map((_, v) => v).filter((v) => v !== tune);
 
-/** Everything that is in the file, for the ear: the tune first, and nothing left out. */
-export const wholeOf = (song: FileSong, tune = song.tune): Sheet =>
-  songOf(song, tune, allBut(song, tune));
+/** Everything that is in the file, for the ear: the likeliest tune first, and nothing left out. */
+export const wholeOf = (song: FileSong): Sheet => songOf(song, song.tune, allBut(song, song.tune));
 
-/** Where the voices of the page that is learned stand among all of them (see wholeOf). */
+/** Which voice of the file each voice of that page is. */
+export const orderOf = (song: FileSong): number[] =>
+  staffByStaff(song.sheet, [song.tune, ...allBut(song, song.tune)]);
+
+/** Where the voices of the page that is learned stand among all of them. */
 export function voicesOnPage(song: FileSong, pick: Pick<Picked, 'tune'>): number[] {
-  const all = staffByStaff(song.sheet, [pick.tune, ...allBut(song, pick.tune)]);
   const page = printed(song, pick);
-  return all.flatMap((v, at) => (page.includes(v) ? [at] : []));
+  return orderOf(song).flatMap((v, at) => (page.includes(v) ? [at] : []));
 }
 
 /** Whether nothing sounds in a bar, not even a drum. */

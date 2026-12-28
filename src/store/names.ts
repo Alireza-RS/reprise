@@ -10,7 +10,10 @@ export const RECORDINGS_DIR = 'recordings';
 export const SET_ASIDE_DIR = 'set-aside';
 /** Backup files the learner saved. */
 export const BACKUPS_DIR = 'backups';
+/** Says what these files are, for whoever finds them later. */
 export const NOTE_FILE = 'READ ME.txt';
+/** The same in an Obsidian vault, where a note is a Markdown file. */
+export const VAULT_NOTE_FILE = 'READ ME.md';
 
 /** The sub-folders the app makes for itself. */
 export const OWN_DIRS = [HISTORY_DIR, RECORDINGS_DIR, SET_ASIDE_DIR, BACKUPS_DIR] as const;

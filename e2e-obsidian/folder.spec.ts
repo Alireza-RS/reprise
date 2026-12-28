@@ -133,7 +133,7 @@ test('the record goes to the folder its owner chooses, with all that belongs to 
 
   expect(obsidian.attempts('Music/Reprise')).toEqual(['reading.treble.60', 'keys.treble.62']);
   expect(obsidian.list('Music/Reprise')).toEqual([
-    'READ ME.txt',
+    'READ ME.md',
     'backups',
     'history',
     'reprise-record.json',

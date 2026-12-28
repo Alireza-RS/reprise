@@ -3,7 +3,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { showWhole } from '../../app/host';
+import { showWhole } from '../../app/scroll';
 import { learner } from '../../app/state';
 import { Keyboard } from '../../ui/Keyboard';
 

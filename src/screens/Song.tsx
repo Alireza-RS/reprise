@@ -2,7 +2,7 @@ import { useComputed } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
 import { dayPhrase, speedPhrase } from '../app/format';
-import { showWhole } from '../app/host';
+import { showWhole } from '../app/scroll';
 import { barNow, isOn, play, shareNow, stop } from '../app/player';
 import { goBackTo, href } from '../app/router';
 import {
@@ -19,10 +19,9 @@ import {
 import { hasDrill } from '../drills/registry';
 import { milestoneOf, songProgress, type MilestoneTry } from '../engine/progress';
 import { chunkLabel } from '../engine/score/chunks';
-import { excerpt, wholeTune } from '../engine/score/excerpt';
 import { tempoOf } from '../engine/score/score';
 import { currentSong } from '../engine/session/planner';
-import { timeOfBar, type Mark } from '../engine/player/piece';
+import { timeOfBar } from '../engine/player/piece';
 import { placeIn, sectionsOf, stepsOf } from '../engine/songs/glance';
 import {
   sayHeard,
@@ -32,7 +31,7 @@ import {
   pieceOfSong,
   playersOfSong,
 } from '../features/songs/player';
-import { Notation } from '../ui/Notation';
+import { More } from '../ui/More';
 import { PartRows } from '../ui/PartRows';
 import { Gauge } from './board/parts';
 import { ToFreestyle } from '../features/freestyle/way';
@@ -42,9 +41,12 @@ import { WordsPicture } from '../ui/WordsPicture';
 import { Quest } from './skills/Quest';
 import { AtAGlance } from './song/AtAGlance';
 import { Newer } from './song/Newer';
+import { Notes } from './song/Notes';
 
-/** A longer piece shows as many bars at first, and as many parts beyond those that have been begun. */
-const SOME_BARS = 16;
+/** A piece longer than this shows as many bars at first: they fill whole lines, be there one bar on each, two, three or four. */
+const LONG = 32;
+const SOME_BARS = 12;
+/** And as many parts beyond those that have been begun. */
 const SOME_PARTS = 8;
 
 function Status(props: { skill: string }) {
@@ -134,36 +136,19 @@ export function SongScreen(props: { songId: string }) {
   }
   const model = learner();
   const { bars } = song.score;
-  const isLong = bars.length > 2 * SOME_BARS;
+  const isLong = bars.length > LONG;
   const isCut = isLong && !showsAll;
   const section = picked === null ? null : sections[picked]!;
-  const [fromBar, toBar] = section
-    ? [section.fromBar, section.toBar]
-    : [bars[0]!.number, bars[Math.min(SOME_BARS, bars.length) - 1]!.number];
-  const cut = useMemo(
-    () => (isCut ? excerpt(song.score, fromBar, toBar) : wholeTune(song.score)),
-    [song.score, isCut, fromBar, toBar],
-  );
-  // Whole lines are shown, also where a section begins in the middle of one.
-  const outside = !isCut
-    ? []
-    : song.score.notes
-        .filter(({ bar }) => bar < fromBar || bar > toBar)
-        .flatMap(({ startChar }) => cut.charAt(startChar) ?? []);
   const chosen = prefs.value.songId === song.id;
   // Who is heard when it plays, where it is not the piano alone.
   const { ownSounds } = prefs.value;
-  /** The song with everybody who plays in it. On the page stands only what is learned. */
+  /** The song with everybody who plays in it. */
   const known = useMemo(() => knownOf(song), [song]);
   const players = useMemo(() => (ownSounds ? playersOfSong(known) : []), [known, ownSounds]);
   const cast = instrumentsOf(players);
   const hasDrums = !!song.score.drums;
-  /** All of it as it plays, and the character that stands for each of its notes in the part that is shown. */
+  /** All of it as it plays. */
   const piece = useMemo(() => pieceOfSong(song, known), [song, known, ownSounds]);
-  const charOf = useMemo(
-    () => (mark: Mark) => (typeof mark === 'number' ? cut.charAt(mark) : null),
-    [cut],
-  );
   /** What sounds now, in the picture of the song. */
   const at = useComputed(() => {
     const bar = isOn(piece.name) ? piece.bars[barNow.value] : undefined;
@@ -263,25 +248,28 @@ export function SongScreen(props: { songId: string }) {
           )}
         </div>
         <div ref={sheet}>
-          <Notation
-            abc={cut.abc}
-            need={cut.need}
-            lit={{ piece: piece.name, charOf }}
-            dim={outside}
-            label={`The notation of ${song.title}`}
+          <Notes
+            key={song.id}
+            song={song}
+            known={known}
+            piece={piece}
+            some={
+              !isCut
+                ? null
+                : section
+                  ? [section.fromBar, section.toBar]
+                  : [bars[0]!.number, SOME_BARS]
+            }
             follow={isLong && showsAll}
+            more={
+              isCut && (
+                <More onMore={() => setShowsAll(true)} testId="show-all">
+                  Show all {song.score.barCount} bars
+                </More>
+              )
+            }
           />
         </div>
-        {isCut && (
-          <button
-            type="button"
-            class="quiet"
-            onClick={() => setShowsAll(true)}
-            data-testid="show-all"
-          >
-            Show all {song.score.barCount} bars
-          </button>
-        )}
         <div class="row">
           <ToFreestyle home={`song/${song.id}`} />
           <a class="button" href={href(`edit/${song.id}`)} data-testid="change-notes">
@@ -411,14 +399,9 @@ export function SongScreen(props: { songId: string }) {
           </table>
         </div>
         {listed.length < path.steps.length && (
-          <button
-            type="button"
-            class="quiet"
-            onClick={() => setShowsParts(true)}
-            data-testid="all-parts"
-          >
+          <More onMore={() => setShowsParts(true)} testId="all-parts">
             Show all {path.steps.length} parts
-          </button>
+          </More>
         )}
         <p class="small muted">
           A number beside a timed part is the fastest tempo you have played it through at, in beats

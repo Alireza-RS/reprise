@@ -6,7 +6,7 @@
 import { readPlaced, writeSheet } from './abc';
 import { needOf, type Need } from './room';
 import type { Score, ScoreNote } from './score';
-import { onlyVoices, someBars } from './sheet';
+import { hasPickup, onlyVoices, someBars } from './sheet';
 
 export interface Excerpt {
   abc: string;
@@ -14,11 +14,13 @@ export interface Excerpt {
   charAt(startChar: number): number | null;
   /** The notes of the chosen bars, all voices that are shown. */
   notes: ScoreNote[];
+  /** Where in the excerpt the notes of the other bars are that stand on the same lines. */
+  outside: number[];
   /** How much room the whole tune asks for. */
   need: Need;
 }
 
-/** How many bars stand on a line. */
+/** How many bars are shown together. */
 const PER_LINE = 4;
 
 const pages = new WeakMap<Score, ReturnType<typeof readPlaced>>();
@@ -29,21 +31,24 @@ function pageOf(score: Score): ReturnType<typeof readPlaced> {
   return page;
 }
 
-/** The lines of a tune that hold bars `fromBar` to `toBar`: of all its voices, or only of the tune itself. */
+/** The lines of a tune that hold bars `fromBar` to `toBar`: of all its voices, or only of some, such as the tune itself. */
 export function excerpt(
   score: Score,
   fromBar: number,
   toBar: number,
-  { alone = false }: { alone?: boolean } = {},
+  { voices: some }: { voices?: readonly number[] } = {},
 ): Excerpt {
   const { sheet, places } = pageOf(score);
-  const voices = alone ? [0] : sheet.voices.map((_, v) => v);
-  const indexOf = (number: number) => score.bars.findIndex((bar) => bar.number === number);
-  const from = Math.floor(Math.max(0, indexOf(fromBar)) / PER_LINE) * PER_LINE;
-  const to = Math.min(
-    sheet.bars.length - 1,
-    Math.floor(indexOf(toBar) / PER_LINE) * PER_LINE + PER_LINE - 1,
-  );
+  const voices = some ?? sheet.voices.map((_, v) => v);
+  // (The short bar at the beginning stands before the first line, and is not counted.)
+  const short = hasPickup(sheet) ? 1 : 0;
+  const lineOf = (number: number) => {
+    const at = score.bars.findIndex((bar) => bar.number === number) - short;
+    return Math.floor(Math.max(0, at) / PER_LINE);
+  };
+  const [first, last] = [lineOf(fromBar), lineOf(toBar)];
+  const from = first === 0 ? 0 : first * PER_LINE + short;
+  const to = Math.min(sheet.bars.length, (last + 1) * PER_LINE + short) - 1;
   const cut = writeSheet(onlyVoices(someBars(sheet, from, to), voices), {
     perLine: PER_LINE,
     bare: true,
@@ -57,11 +62,11 @@ export function excerpt(
       }),
     ),
   );
+  const isIn = ({ bar }: ScoreNote) => bar >= fromBar && bar <= toBar;
   return {
     abc: cut.abc,
-    notes: score.notes.filter(
-      (n) => n.bar >= fromBar && n.bar <= toBar && voices.includes(n.voice),
-    ),
+    notes: score.notes.filter((note) => isIn(note) && voices.includes(note.voice)),
+    outside: score.notes.flatMap((note) => (isIn(note) ? [] : (moved.get(note.startChar) ?? []))),
     charAt: (startChar) => moved.get(startChar) ?? null,
     need: needOf(onlyVoices(sheet, voices)),
   };
@@ -88,6 +93,7 @@ export function wholeTune(score: Score): Excerpt {
   return {
     abc: kept.join('\n'),
     notes: [...score.notes],
+    outside: [],
     charAt(startChar) {
       const line = shifts.find((l) => startChar >= l.from && startChar < l.to);
       return line ? startChar - line.by : null;

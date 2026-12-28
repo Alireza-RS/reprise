@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { asText, readSongFile } from '../src/engine/files/read';
 import { loadSong, type Song, type SongRecord } from '../src/engine/songs/library';
 import { toKeep, usualPick } from '../src/engine/songs/offer';
+import { inOthers } from '../src/engine/songs/whole';
 import { knownOf, songAsPlayed } from '../src/features/songs/player';
 
 // A song is kept as the part that is learned, and everybody else who plays in it
@@ -61,9 +62,12 @@ describe('a song that has more than one player', () => {
     expect(doneBy(parts[1]!)).toEqual(bass);
     // Its bars are counted as on its page. What goes before the first and behind the last has numbers of its own.
     expect(bars.map(({ number }) => number)).toEqual([0, 1, 2, 0, 1, 2, 3]);
-    // Only what stands on the page can light up there.
-    expect(parts[0]!.spots.every(({ mark }) => typeof mark === 'number')).toBe(true);
-    expect(parts[1]!.spots.some(({ mark }) => mark !== undefined)).toBe(false);
+    // What stands on its page can light up there, and the notes of the others in the text that is kept of them.
+    const [mine, theirs] = parts.map(({ spots }) => spots.map(({ mark }) => mark as number));
+    expect(mine!.every((mark) => mark >= 0)).toBe(true);
+    const { abc } = song.others!;
+    const marked = theirs!.map((mark) => abc.slice(inOthers(mark)).trimStart()[0]);
+    expect(marked.join('')).toBe('CEGCEGC');
   });
 
   it('is played by one alone once it has been given other bars', async () => {

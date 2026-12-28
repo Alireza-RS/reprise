@@ -649,7 +649,7 @@ test('a hit is found where songs are looked for, and other sites are one tap awa
   await page.goto('./#/add/love');
   const many = Number(await found.getAttribute('data-count'));
   expect(many).toBeGreaterThan(50);
-  await expect(page.getByTestId('all-hits')).toHaveText(`See all ${many}`);
+  await expect(page.getByTestId('all-hits')).toHaveText(`Show all ${many} hits`);
   await page.getByTestId('all-hits').click();
   await expect(page.getByTestId('which-hit')).toHaveValue('love');
   await expect(page.getByTestId('more-hits')).toBeVisible();

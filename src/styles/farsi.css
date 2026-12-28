@@ -326,15 +326,6 @@ h2.nastaliq {
 .in-farsi :is(.primary, .quiet, .danger, .on, .right, .wrong) :is(.cap, .en) {
   color: inherit;
 }
-/* (Of a quiet button only the Farsi is underlined.) */
-.in-farsi .quiet {
-  text-decoration: none;
-}
-.in-farsi .quiet .fa {
-  text-decoration: var(--quiet-line);
-  text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent);
-  text-underline-offset: 0.35em;
-}
 .in-farsi .button.corner {
   padding: 0;
 }

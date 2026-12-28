@@ -137,7 +137,7 @@ test('a newer list is fetched, its new pieces are named and found, and it stays 
   const first = page.locator('.find').first();
   await expect(first.getByTestId('look')).toHaveText('Lied von Niemand');
   await expect(first).toContainText('N. Niemand');
-  await expect(first.locator('.find-notes svg')).toBeVisible();
+  await expect(first.locator('.notation svg')).toBeVisible();
   expect(
     asked.filter((url) => url.endsWith('/Niemand,_N/_/Lied_von_Niemand/lc9900001.mxl')),
   ).toHaveLength(1);

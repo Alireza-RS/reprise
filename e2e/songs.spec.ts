@@ -65,13 +65,15 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
     /mutopia/.test(url) ? 'not for web pages' : inKind(url, EASY),
   );
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/songs');
+  await page.getByTestId('add-song').click();
   await expect(page.getByTestId('add')).toBeVisible();
+  await expect(page.getByTestId('which-song')).toBeFocused();
   // (Nobody but the place the app's code is kept at, which is asked once a day whether a newer list has come.)
   expect(butTheList(asked)).toEqual([]);
 
   // While it is typed the list follows, from this device alone. Then the notes of the first three come.
-  await page.getByTestId('which-song').fill('clair de lune');
+  await page.keyboard.type('clair de lune');
   const finds = page.getByTestId('free-pieces').locator('.find');
   await expect(finds.first()).toContainText('Clair de Lune');
   await expect(finds.first()).toContainText('C. Debussy');

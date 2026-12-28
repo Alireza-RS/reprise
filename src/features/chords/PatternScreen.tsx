@@ -22,6 +22,7 @@ import {
   whatUsuallyComes,
 } from '../../engine/songs/walks';
 import { Fold } from '../../ui/Fold';
+import { More } from '../../ui/More';
 import { PageTop } from '../../ui/PageTop';
 import { addressOf, LONGEST, patternIn, plainName, readAddress, type Asked } from './address';
 import { Others } from './Others';
@@ -409,17 +410,15 @@ function Group(props: { name: string; says: string; songs: readonly Goes[]; test
         ))}
       </ul>
       {songs.length > FEW && !showsAll && (
-        <button
-          type="button"
-          class="quiet"
-          onClick={() => {
+        <More
+          onMore={() => {
             listedWhole.add(name);
             setShowsAll(true);
           }}
-          data-testid={`all-${testId}`}
+          testId={`all-${testId}`}
         >
-          Show all {songs.length}
-        </button>
+          Show all {songs.length} songs
+        </More>
       )}
     </>
   );

@@ -434,17 +434,13 @@ button.sign-button {
 }
 .list-line > p {
   margin: 0;
-  /* (The button's own inset: the words of both lines begin at the same place.) */
-  column-gap: 0.2rem;
-  row-gap: 0.15rem;
+  gap: 0.5rem 0.75rem;
 }
 .list-line > p + p {
-  margin-top: 0.35rem;
-  column-gap: 0.6rem;
+  margin-top: 0.5rem;
 }
 .list-line button.quiet {
-  margin-inline-start: -0.4rem;
-  /* (On a narrow phone its words take two lines: they begin where the sentence above begins.) */
+  /* (On a narrow phone its words take two lines.) */
   text-align: start;
 }
 
@@ -619,17 +615,37 @@ button.find-title {
 .find-name .pill {
   margin-left: 0.3rem;
 }
-.find-notes .notation {
-  max-width: 40rem;
-}
-/* Whose notes are seen in a few bars of a piece. */
+/* Whose notes are seen in a few bars of a piece, and the way to somebody else's. */
 .whose {
   margin: 0 0 0.15rem;
   font-weight: 600;
 }
+.whose .muted {
+  font-weight: 400;
+}
+.whose-notes {
+  margin-bottom: 0.5rem;
+}
+.card .whose-notes {
+  margin-top: 0.8rem;
+}
+.whose-notes label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  min-width: 0;
+}
+.whose-notes select {
+  width: auto;
+  max-width: 100%;
+}
 .results .button + p,
 .results .row + p {
   margin-top: 1.4rem;
+}
+.results .find .row + p {
+  margin-top: 0;
 }
 .ways {
   display: grid;
@@ -658,9 +674,6 @@ button.tile {
 .offer h3,
 .offer .note-box {
   margin-bottom: 0;
-}
-.offer-page .notation.follow {
-  max-height: 24rem;
 }
 .offer select {
   width: 100%;
@@ -780,6 +793,20 @@ button.tile {
   border-left: calc(1px + var(--rule) * 3) solid var(--gilt);
   border-radius: var(--radius);
   box-shadow: 0 0.35rem 1.2rem color-mix(in srgb, var(--ink) 22%, transparent);
+}
+/* The way back for a reader who has scrolled away from the music. It lies over the page, so that nothing moves for it. */
+.to-music {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% + 0.7rem);
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: 100%;
+  box-shadow: 0 0.35rem 1.2rem color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.sheet-view > .to-music {
+  bottom: 0.7rem;
 }
 /* In a sheet that lies over the page. */
 [role='dialog'] .now-playing {
@@ -1120,7 +1147,12 @@ button.tile {
   border-left: 2px solid var(--link);
 }
 .rows-all {
-  margin: 0;
+  gap: 0.5rem;
+  margin: 0 0 0.4rem;
+}
+.rows-all button {
+  min-height: 2.2rem;
+  padding: 0.2rem 0.55rem;
 }
 /* Who plays in a find, and the row that narrows the list to one kind of player. */
 .find .plays {

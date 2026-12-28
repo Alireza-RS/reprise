@@ -68,7 +68,7 @@ function OnTheStaff(props: { song: Song; fromBar: number; toBar: number; shift: 
       written === 0
         ? song.score
         : parseScore(writeSheet(transposed(readAbc(song.abc), written)).abc);
-    return excerpt(score, fromBar, toBar, { alone: true });
+    return excerpt(score, fromBar, toBar, { voices: [0] });
   }, [song, fromBar, toBar, written]);
   return (
     <div data-testid="sing-staff" data-written={written}>

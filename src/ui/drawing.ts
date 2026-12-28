@@ -147,7 +147,7 @@ export function draw(host: HTMLElement, abc: string, how: HowToDraw): Drawing {
     // Something the app's own reader does not know. It is drawn as it stands.
   }
   const setting = own?.setting;
-  let news: News = [];
+  let news: News | null = null;
   /** (The library calls this for each line, with what puts its notes as close together as they can be.) */
   const lay = (line: Line, pack: () => void) => {
     news = layLine(line, pack, setting!, PADDING, news);

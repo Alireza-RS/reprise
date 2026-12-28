@@ -3,12 +3,15 @@
 // down by the handle under it, or with a mouse by the note itself.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { isOn } from '../../app/player';
+import { moveTo, placeOf } from '../../app/scroll';
 import type { Mark } from '../../engine/player/piece';
 import type { Place } from '../../engine/score/edit';
 import { eventAt } from '../../engine/score/edit';
 import type { Pen } from '../../engine/score/pen';
 import type { Drawing, Spot } from '../../ui/drawing';
 import { Notation } from '../../ui/Notation';
+import { ToMusic } from '../../ui/PlayerBar';
 import { pageView } from './page';
 
 /** As far from a note as a tap may be to mean it, in pixels. */
@@ -123,19 +126,22 @@ export function SheetView({ pen, from, piece, onPick, onMove }: SheetViewProps) 
     if (found) onPick(found.at, found.index);
   };
 
-  // The pen is kept in sight as it goes along. (While a note is dragged nothing moves but the note.)
+  // The pen is kept in sight as it goes along. (While a note is dragged nothing moves but the note,
+  // and while the page plays it goes along with the music.)
   const follow = (mark: HTMLElement) => {
     const box = frame.current!.querySelector<HTMLElement>('.notation');
-    if (!box || drag.current) return;
+    if (!box || drag.current || isOn(piece)) return;
     const [seen, at] = [box.getBoundingClientRect(), mark.getBoundingClientRect()];
+    let { top, left } = placeOf(box);
     if (at.top < seen.top || at.bottom > seen.bottom)
       // In the middle, or as much of it as there is room for, from the staff's upper edge on.
-      box.scrollTop +=
+      top +=
         at.height < seen.height
           ? (at.top + at.bottom - seen.top - seen.bottom) / 2
           : at.top - seen.top;
     if (at.left < seen.left || at.right > seen.right)
-      box.scrollLeft += (at.left + at.right - seen.left - seen.right) / 2;
+      left += (at.left + at.right - seen.left - seen.right) / 2;
+    moveTo(box, { top, left }, true);
   };
 
   return (
@@ -178,6 +184,7 @@ export function SheetView({ pen, from, piece, onPick, onMove }: SheetViewProps) 
           );
         }}
       />
+      <ToMusic />
     </div>
   );
 }

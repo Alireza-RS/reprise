@@ -23,6 +23,7 @@ import {
   RECORDINGS_DIR,
   RECORD_FILE,
   SET_ASIDE_DIR,
+  VAULT_NOTE_FILE,
 } from './names';
 import {
   Vault,
@@ -130,12 +131,18 @@ async function hasRecording(
   return !!theirs && (await sameBytes(mine, theirs));
 }
 
+/** The app's own notes in a folder that say what the record is. A learner may have one of that name as well. */
+async function ourNotes(folder: RoomyFolder): Promise<string[]> {
+  const out: string[] = [];
+  for (const name of [NOTE_FILE, VAULT_NOTE_FILE])
+    if (isOurNote(await folder.readText(name).catch(() => null))) out.push(name);
+  return out;
+}
+
 /** Names of the things directly in a folder that the app has not put there. */
 export async function otherThings(folder: RoomyFolder): Promise<string[]> {
-  const note = await folder.readText(NOTE_FILE);
-  const files = (await folder.list('')).filter(
-    (name) => name !== RECORD_FILE && !(name === NOTE_FILE && isOurNote(note)),
-  );
+  const ours = [RECORD_FILE, ...(await ourNotes(folder))];
+  const files = (await folder.list('')).filter((name) => !ours.includes(name));
   const own: readonly string[] = OWN_DIRS;
   return [...files, ...(await folder.folders('')).filter((name) => !own.includes(name))];
 }
@@ -212,8 +219,8 @@ export async function moveRecord(
   }
 
   // The note beside the record says that the record is there. It is not any more.
-  if (kept.length === 0 && isOurNote(await from.readText(NOTE_FILE).catch(() => null)))
-    await drop(NOTE_FILE, async () => true);
+  if (kept.length === 0)
+    for (const note of await ourNotes(from)) await drop(note, async () => true);
 
   let gone = false;
   let others: string[] = [];

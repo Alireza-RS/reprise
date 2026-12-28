@@ -21,6 +21,7 @@ import { plainTerms, siteName } from '../../engine/beats/source';
 import type { Mark, Piece } from '../../engine/player/piece';
 import { excerpt, wholeTune } from '../../engine/score/excerpt';
 import type { Song } from '../../engine/songs/library';
+import { More } from '../../ui/More';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
 import { PartRows } from '../../ui/PartRows';
@@ -282,17 +283,14 @@ function Written({ song, piece }: { song: Song; piece: string }) {
         label={`The rhythm of ${title}`}
         asItStands={halves !== null}
         follow={isLong && !isCut}
+        more={
+          isCut && (
+            <More onMore={() => setShowsAll(true)} testId="show-all">
+              Show all {bars.length} bars
+            </More>
+          )
+        }
       />
-      {isCut && (
-        <button
-          type="button"
-          class="quiet"
-          onClick={() => setShowsAll(true)}
-          data-testid="show-all"
-        >
-          Show all {bars.length} bars
-        </button>
-      )}
     </div>
   );
 }

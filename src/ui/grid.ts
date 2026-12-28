@@ -4,7 +4,8 @@
 // stand at equal distances. Only where the notes would run into each other do
 // they move apart, as little as they have to, and the bar keeps its width.
 
-import { AFTER_LINE, IN_LEAD, widthOf, type Setting } from '../engine/score/room';
+import { AFTER_LINE, IN_LEAD, shortAt, widthOf, type Setting } from '../engine/score/room';
+import { TICKS_PER_WHOLE } from '../engine/score/ticks';
 
 /** A sign or a text that belongs to a note, as the drawing library keeps it. */
 interface Part {
@@ -140,25 +141,31 @@ function handOn({ voices }: Line, news: News): News {
 }
 
 /**
- * Lays out one line that begins `left` on the page, and gives back what it said about the next.
- * `pack` puts everything as close together as it can stand.
+ * Lays out one line that begins `left` on the page, and gives back what it said about the next. `news`
+ * is what the line before said, if this one is not the first. `pack` puts everything as close together
+ * as it can stand.
  */
 export function layLine(
   line: Line,
   pack: () => void,
-  { room, lead, perWhole }: Setting,
+  setting: Setting,
   left: number,
-  news: News,
+  news: News | null,
 ): News {
-  const next = handOn(line, news);
+  const { room, lead, perWhole } = setting;
+  const next = handOn(line, news ?? []);
   for (const { children } of line.voices)
     for (const item of children)
       if (item.type === 'bar') item.minspacing = AFTER_LINE - 1;
       else if (isHead(item)) item.minspacing = IN_LEAD;
   pack();
   const { columns, lengths } = columnsOf(line);
+  const whole = setting.bar / TICKS_PER_WHOLE;
+  const short = shortAt(setting, (lengths[0] ?? whole) * TICKS_PER_WHOLE, !news);
+  /** What is missing of the first bar: so much later its first note comes than that of a whole one. */
+  const missing = short === 'inside' ? whole - lengths[0]! : 0;
   /** Where the first bar begins. */
-  const begins = left + lead;
+  const begins = left + lead - (short === 'before' ? setting.short : 0);
   const edge = left + room;
 
   /** Each bar with what is in it, and what it needs at the least from where it begins to where it ends. */
@@ -182,7 +189,9 @@ export function layLine(
     return width;
   });
   const wanted = bars.map(({ length }, b) =>
-    widthOf(length * perWhole, least[b]! + 2, room - lead),
+    b === 0 && short === 'before'
+      ? Math.max(setting.short, least[b]!)
+      : widthOf((b === 0 ? length + missing : length) * perWhole, least[b]! + 2, room - lead),
   );
   const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
   const spare = sum(wanted) - sum(least);
@@ -209,10 +218,12 @@ export function layLine(
       const notes = inIt.findIndex(({ rank }) => rank === 0);
       // The signatures at the head of a bar stand at once behind its line, and the beats begin behind them.
       const first = Math.max(TO_FIRST, notes > 0 ? inIt[notes]!.tight - closeStart + 3 : 0);
+      const late = b === 0 ? missing : 0;
+      const partAt = (at: number) => (late + at) / (late + length);
       const wished = inIt.map(({ at, rank, tight }, i) =>
         rank < 0 && i < notes
           ? start + tight - closeStart
-          : start + first + (at / length) * (width - first) - (rank < 0 ? (steps[i + 1] ?? 0) : 0),
+          : start + first + partAt(at) * (width - first) - (rank < 0 ? (steps[i + 1] ?? 0) : 0),
       );
       const places = apart(wished, gaps, [start + steps[0]!, stop - last - Math.min(air, 2)]);
       inIt.forEach((column, i) => move(column, places[i]!));

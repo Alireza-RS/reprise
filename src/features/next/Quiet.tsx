@@ -22,6 +22,7 @@ import {
 import { seedFrom, shuffled } from '../../engine/random';
 import type { JudgedSong } from '../../engine/taste/songs';
 import { Fold, forgetLeft } from '../../ui/Fold';
+import { More } from '../../ui/More';
 import { PLAYS } from './known';
 import { listSays, spanSays } from './words';
 
@@ -219,12 +220,8 @@ function Songs({ songs, says }: { songs: readonly PlayedSong[]; says?: (i: numbe
           </li>
         ))}
       </ol>
+      {songs.length > shown && <More onMore={() => setShown(shown + SHOWN)}>Show more songs</More>}
       <div class="row">
-        {songs.length > shown && (
-          <button type="button" onClick={() => setShown(shown + SHOWN)}>
-            More of them
-          </button>
-        )}
         <span class="small muted">
           A press looks for the song in your streaming app.{' '}
           <a href={href('settings/listening')}>Choose which one</a>

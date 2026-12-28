@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { glossary } from '../app/glossary';
 import { rowsOf, type Row } from '../engine/words/rows';
 import type { Words } from './drawing';
+import { More } from './More';
 
 const LANGUAGES: Readonly<Record<string, string>> = {
   it: 'Italian',
@@ -152,14 +153,20 @@ export function Said(props: {
     };
   }, [said, of]);
 
-  // A long list is turned like the pages of a book while the piece plays.
-  const from = isLit && !isWhole ? Math.floor((now[0] ?? 0) / SOME) * SOME : 0;
+  // A long list is turned like the pages of a book while the piece plays. The last of them is full, too.
+  const page = Math.floor((now[0] ?? 0) / SOME) * SOME;
+  const from = isLit && !isWhole ? Math.max(0, Math.min(page, rows.length - SOME)) : 0;
   const seen = isWhole ? rows : rows.slice(from, from + SOME);
   const list = useRef<HTMLElement>(null);
+  /** For which notes the list keeps its height. Others have words of their own, or none. */
+  const kept = useRef(said);
   useLayoutEffect(() => {
     const el = list.current;
-    if (el) el.style.minHeight = isLit ? `${el.offsetHeight}px` : '';
-  }, [isLit, from]);
+    if (!el) return;
+    if (!isLit || kept.current !== said) el.style.minHeight = '';
+    if (isLit) el.style.minHeight = `${el.offsetHeight}px`;
+    kept.current = said;
+  }, [isLit, from, said]);
 
   const languages = new Set(rows.flatMap(({ language }) => language ?? []));
   const [only] = languages;
@@ -200,9 +207,9 @@ export function Said(props: {
             ))}
           </dl>
           {rows.length > SOME && (
-            <button type="button" onClick={() => setIsWhole(!isWhole)} data-testid="said-all">
+            <More onMore={() => setIsWhole(!isWhole)} isLess={isWhole} testId="said-all">
               {isWhole ? 'Show fewer words' : `Show all ${rows.length} words`}
-            </button>
+            </More>
           )}
           {unknown.length > 0 && (isWhole || rows.length <= SOME) && (
             <p class="small muted">The app does not know: {unknown.join(', ')}</p>

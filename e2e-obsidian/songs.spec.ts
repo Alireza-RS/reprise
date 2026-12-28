@@ -33,13 +33,15 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   await obsidian.openApp();
   await page.getByTestId('link-songs').click();
   await page.getByTestId('add-song').click();
+  // The cursor is in the box already: what is typed now is what is looked for.
   const where = page.getByTestId('which-song');
-  await expect(where).toBeVisible();
+  await expect(where).toBeFocused();
   // So far the app has asked no other site for anything, but for the place its code is kept at: whether a newer list has come.
   await page.waitForTimeout(500);
   expect(butTheList(web.asked)).toEqual([]);
 
-  await where.fill('clair de lune');
+  await page.keyboard.type('clair de lune');
+  await expect(where).toHaveValue('clair de lune');
   const first = page.getByTestId('free-pieces').locator('.find').first();
   await expect(first).toContainText('C. Debussy');
   await expect(first.locator('.abcjs-note').first()).toBeVisible();
