@@ -25,6 +25,7 @@ import { More } from '../../ui/More';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
 import { PartRows } from '../../ui/PartRows';
+import { PlayButton } from '../../ui/Sign';
 import { WordsPicture } from '../../ui/WordsPicture';
 import { ToFreestyle } from '../freestyle/way';
 import { allBeats, beatNamed, beatUnder, pieceOfBeat, pieceOfVerse } from './beats';
@@ -38,14 +39,12 @@ const saidSpeed = (bpm: number): string => String(Math.round(bpm * 10) / 10);
 export function Play({ piece }: { piece: Piece }) {
   const isPlaying = isOn(piece.name);
   return (
-    <button
-      type="button"
+    <PlayButton
+      isOn={isPlaying}
       class="primary"
       onClick={() => (isPlaying ? stop() : play(piece))}
       data-testid="play-round"
-    >
-      {isPlaying ? 'Stop' : 'Play it'}
-    </button>
+    />
   );
 }
 

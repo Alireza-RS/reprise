@@ -15,7 +15,7 @@ import { dice } from '../../engine/random';
 import { excerptOf, type Excerpt, type Span } from '../../engine/works/excerpt';
 import { linesGame, type LineQuestion, type LinesGame } from '../../engine/works/which';
 import { anySeed, RoundEnd } from '../ear/Choose';
-import { Beads, HearButton, LevelLine, LevelPick, Told, Waves } from '../ear/parts';
+import { Beads, HearAgain, HearButton, LevelLine, LevelPick, Told } from '../ear/parts';
 import type { Birdsong } from './birdsong';
 import { Rows } from './Rows';
 import { useStretchPlayer, type Heard } from './stretch';
@@ -192,16 +192,11 @@ function Game(props: DrillProps & { piece: Excerpt; game: LinesGame }) {
         <>
           <LevelLine level={round.at} words={WHICH.levels} needed={game.needed} />
           <p class="prompt">{WHICH.ask[question.kind]}</p>
-          <button
-            type="button"
-            class={`ear-hear${player.isOn && phase === 'ask' ? ' on' : ''}`}
+          <HearAgain
+            isOn={player.isOn && phase === 'ask'}
             disabled={phase !== 'ask'}
             onClick={() => hear()}
-            data-testid="hear"
-          >
-            <Waves />
-            {player.isOn && phase === 'ask' ? 'Listen' : 'Hear it again'}
-          </button>
+          />
           <div class="answers">
             {game.answers.map((one) => (
               <button

@@ -29,6 +29,7 @@ import {
   vinylKey,
 } from '../src/engine/songs/library';
 import type { EventRecord } from '../src/store/db';
+import { daysOf, secondsOf } from '../src/ui/demos/weeks';
 
 let scheduler: Scheduler;
 beforeAll(async () => {
@@ -66,6 +67,14 @@ function attempt(
   };
 }
 const newLearner = () => new Learner(scheduler, (id) => catalog.bkt(id));
+/** Somebody new who has read what a session is, which every learner's first lesson says. */
+const whoKnowsSessions = (): Learner => {
+  const l = newLearner();
+  const data = { lesson: 'start', step: lessonById('start')!.steps.length };
+  l.apply({ id: 'start', deviceId: 'test', t: T0 - 9000, type: 'lesson', data });
+  l.apply(attempt('theory.start', true, T0 - 8000));
+  return l;
+};
 const canAll = () => true;
 const canNoMic = (def: { needs: string }) => def.needs !== 'mic' && def.needs !== 'cable';
 
@@ -388,7 +397,7 @@ describe('session planner', () => {
   const now = new Date(T0);
 
   it('starts a new learner on three notes, their chunk and one "why"', () => {
-    const l = newLearner();
+    const l = whoKnowsSessions();
     const songId = currentSong(l, catalog, null);
     expect(songId).toBe('stepping-stones');
     const plan = planSession({ learner: l, catalog, now, minutes: 5, songId, can: canNoMic });
@@ -817,8 +826,37 @@ describe('lessons, in the record and in a session', () => {
     expect(l.get('keys.treble.60')!.asked).toBeUndefined();
   });
 
-  it('reads a lesson over several sessions and asks about it only at its end', () => {
+  it('says first of all what a session is, then why, and how the app works before it digs deeper', () => {
     const l = newLearner();
+    const first = plan(l);
+    expect(whyOf(first)).toEqual(['theory.start']);
+    expect(first.items[1]!.skill).toBe('theory.start'); // after something has been done
+    const finish = (lesson: string, t: number) => {
+      l.apply(read(lesson, lessonById(lesson)!.steps.length, t));
+      l.apply(attempt(`theory.${lesson}`, true, t + 1, { item: 0 }));
+    };
+    const course: string[] = [];
+    for (let t = T0; course.length < 6; t += 10) {
+      const lesson = whyOf(plan(l))[0]!.replace('theory.', '');
+      course.push(lesson);
+      finish(lesson, t);
+    }
+    expect(course).toEqual(['start', 'staff', 'keyboard', 'spacing', 'gap', 'semitone']);
+  });
+
+  it('goes on for five weeks as the first lesson says', () => {
+    const days = [...daysOf(scheduler)];
+    expect(days).toHaveLength(35);
+    expect(days[0]!.back).toBe(0);
+    const later = days.slice(14);
+    const sum = (seconds: number[]) => seconds.reduce((a, b) => a + b, 0);
+    const back = sum(later.map((day) => secondsOf(day, 'back')));
+    expect(back / sum(later.map(({ seconds }) => seconds))).toBeGreaterThan(0.6);
+    expect(Math.max(...days.map(({ seconds }) => seconds))).toBeLessThanOrEqual(360);
+  });
+
+  it('reads a lesson over several sessions and asks about it only at its end', () => {
+    const l = whoKnowsSessions();
     const staff = lessonById('staff')!;
     let sessions = 0;
     for (let ends = false; !ends; sessions += 1) {
@@ -850,7 +888,7 @@ describe('lessons, in the record and in a session', () => {
 
   it('sets the time for a lesson aside before the extra tries fill what is left', () => {
     for (const minutes of [2, 5, 10, 15]) {
-      const p = plan(newLearner(), minutes);
+      const p = plan(whoKnowsSessions(), minutes);
       expect(p.seconds, `${minutes} minutes`).toBeLessThanOrEqual(minutes * 60 + 60);
       const part = nextPart(lessonById('staff')!, 0).seconds;
       const drills = p.items

@@ -53,16 +53,31 @@ import {
   Values,
 } from './rhythm';
 import { BreathPush, EarLoop, VowelBeat } from './singing';
+import {
+  AtANote,
+  LetGo,
+  OneBow,
+  PageJumps,
+  PageLoop,
+  RestOfBar,
+  SharedBeat,
+  StoppedClock,
+  WrittenOut,
+} from './signs';
 import { DealAgain, SoFar, TwentyLooks } from './taste';
+import { Throat } from './throat';
 import { Brightness, ClickTrain, Formants, Partials, PitchSlider, Recipes, Wave } from './tone';
+import { FiveWeeks } from './weeks';
 
 const DEMOS: Record<string, ComponentType> = {
   ...AVAZ_DEMOS,
   'add-hertz': AddHertz,
   'add-or-multiply': AddOrMultiply,
+  'at-a-note': AtANote,
   'beat-gap': BeatGap,
   beating: Beating,
   belief: Belief,
+  throat: Throat,
   'breath-push': BreathPush,
   'breath-room': BreathRoom,
   brightness: Brightness,
@@ -78,6 +93,7 @@ const DEMOS: Record<string, ComponentType> = {
   'ear-loop': EarLoop,
   'early-part': EarlyPart,
   fifths: Fifths,
+  'five-weeks': FiveWeeks,
   flux: Flux,
   forgetting: Forgetting,
   formants: Formants,
@@ -89,25 +105,32 @@ const DEMOS: Record<string, ComponentType> = {
   interval: IntervalDemo,
   'key-bars': KeyBars,
   keys: Keys,
+  'let-go': LetGo,
   meter: Meter,
   metronome: Metronome,
   numbers: Numbers,
+  'one-bow': OneBow,
   'one-wave': OneWave,
   'open-strings': OpenStrings,
   overlap: () => <Overlap />,
   'overlap-chords': OverlapChords,
   'overlap-fifth': () => <Overlap start="fifth" />,
+  'page-jumps': PageJumps,
+  'page-loop': PageLoop,
   partials: Partials,
   'pitch-slider': PitchSlider,
   'pulse-fit': PulseFit,
   recipes: Recipes,
   resolve: Resolve,
+  'rest-of-bar': RestOfBar,
   'said-again': SaidAgain,
   'long-notes': LongNotes,
   scale: Scale,
+  'shared-beat': SharedBeat,
   'so-far': SoFar,
   squeeze: Squeeze,
   staff: Staff,
+  'stopped-clock': StoppedClock,
   string: StringDemo,
   strum: Strum,
   swing: Swing,
@@ -124,6 +147,7 @@ const DEMOS: Record<string, ComponentType> = {
   values: Values,
   'vowel-beat': VowelBeat,
   wave: Wave,
+  'written-out': WrittenOut,
 };
 
 export const DEMO_NAMES = Object.keys(DEMOS);

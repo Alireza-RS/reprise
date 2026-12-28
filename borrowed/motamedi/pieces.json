@@ -1,0 +1,38 @@
+{
+  "shur": {
+    "piece": "01-HAMD-O-SANA",
+    "from": 0,
+    "seconds": 43.62,
+    "bytes": 1743480
+  },
+  "segah": {
+    "piece": "07-DEL-O-DIN",
+    "from": 352.05,
+    "seconds": 39.05,
+    "bytes": 1560780
+  },
+  "homayun": {
+    "piece": "04-MAGHSOUD-E-ASHEGHAN",
+    "from": 189.2,
+    "seconds": 81.71,
+    "bytes": 3265632
+  },
+  "tork": {
+    "piece": "06-VASLO-HEJRAN",
+    "from": 0,
+    "seconds": 55.9,
+    "bytes": 2234160
+  },
+  "afshari": {
+    "piece": "08-ELAHI",
+    "from": 0,
+    "seconds": 54.52,
+    "bytes": 2178828
+  },
+  "dashti": {
+    "piece": "05-GHEBLEYE-VAHDAT",
+    "from": 0,
+    "seconds": 54.02,
+    "bytes": 2158992
+  }
+}

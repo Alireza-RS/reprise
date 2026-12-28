@@ -316,7 +316,7 @@ describe('MusicXML from the wild', () => {
 /** A MuseScore file: one instrument with the staves given, each a list of bars. */
 function museScore(
   staves: string[][],
-  { version = '3.01', part = '', heads = [] as string[] } = {},
+  { version = '3.01', part = '', heads = [] as string[], behind = '' } = {},
 ): FileSong {
   const list = staves.map((_, i) => `<Staff id="${i + 1}">${heads[i] ?? ''}</Staff>`).join('');
   const bars = staves.map(
@@ -325,7 +325,7 @@ function museScore(
   );
   return readMuseScore(
     parseXml(
-      `<museScore version="${version}"><Score><Part>${list}<Instrument>${part}</Instrument></Part>${bars.join('')}</Score></museScore>`,
+      `<museScore version="${version}"><Score><Part>${list}<Instrument>${part}</Instrument></Part>${bars.join('')}${behind}</Score></museScore>`,
     ),
   );
 }
@@ -381,6 +381,41 @@ describe('MuseScore from the wild', () => {
       ],
     ]);
     expect(heard(song)).toEqual(['0:60 0+2', '0:74 2+2', '0:76 4+2', '0:65 6+2']);
+  });
+
+  it('reads the held notes and the lines of version 4.80, which stand elsewhere', () => {
+    const named = (id: string, midi: number, name: number, more = '') =>
+      chord('half', head(midi, name, `<eid>n${id}</eid>${more}`), `<eid>c${id}</eid>`);
+    const tie = '<Tie><startElement>na</startElement><endElement>nb</endElement></Tie>';
+    const line = (name: string, more: string, from: string, long: string) =>
+      `<${name}>${more}<startTick>${from}</startTick><ticks>${long}</ticks><track>0</track></${name}>`;
+    const song = museScore(
+      [
+        [
+          `<voice>${common}${named('a', 60, 14)}${named('b', 60, 14, tie)}</voice>`,
+          `<voice>${named('c', 62, 16)}${named('d', 64, 18)}</voice>`,
+        ],
+      ],
+      {
+        version: '4.80',
+        behind: `<SpannerMap>${line('Ottava', '<subtype>8va</subtype>', '1/1', '1/2')}${line('HairPin', '<subtype>0</subtype>', '0/1', '1/1')}<Slur><startElement>cc</startElement><endElement>cd</endElement><track>0</track></Slur></SpannerMap>`,
+      },
+    );
+    expect(heard(song)).toEqual(['0:60 0+4', '0:74 4+2', '0:64 6+2']);
+    const [first, second] = song.sheet.bars.map(({ voices }) => voices[0]!);
+    expect(first![0]!.signs).toContain('!crescendo(!');
+    expect(second!.map(({ over }) => !!over)).toEqual([true, false]);
+  });
+
+  it('keeps the finger of every note of a chord, and leaves out the numbers of strings', () => {
+    const finger = (n: number, style = 'fingering') =>
+      `<Fingering><style>${style}</style><text>${n}</text></Fingering>`;
+    const song = museScore([
+      [
+        `<voice>${common}${chord('whole', head(60, 14, finger(2)) + head(64, 18, finger(2) + finger(1, 'string_number')))}</voice>`,
+      ],
+    ]);
+    expect(song.sheet.bars[0]!.voices[0]![0]!.signs).toBe('!2!!2!');
   });
 
   it('puts little notes after a note in their right order', () => {

@@ -218,8 +218,8 @@ function LineDemo(props: {
         isSaid={false}
       />
       <Readout>{way.says}</Readout>
-      <Play onClick={turn} disabled={isFetching}>
-        {isFetching ? 'Fetching the instruments…' : on ? 'Stop' : 'Hear it with the band'}
+      <Play isOn={!!on} onClick={turn} disabled={isFetching}>
+        {isFetching ? 'Fetching the instruments…' : 'Hear it with the band'}
       </Play>
     </>
   );

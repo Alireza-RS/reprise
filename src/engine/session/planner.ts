@@ -11,7 +11,9 @@
 //  - The session stays on one song and what it rests on until that song is
 //    learned, then widens. Nothing outside the session is locked by this.
 
+import { CHAPTERS } from '../../content/lessons';
 import { PART_SECONDS } from '../../content/lessons/parts';
+import { ALL_SIGNS } from '../../content/signs';
 import { learnerDay } from '../schedule/scheduler';
 import { KNOWN_THRESHOLD } from '../skills/bkt';
 import type { Catalog, SongPath, SongStep } from '../skills/catalog';
@@ -113,12 +115,14 @@ function kindOfNew(id: string): NewKind {
   return 'extra';
 }
 
+const nameOfSign = ({ id }: { id: string }) => `signs.${id}`;
+
 /**
  * Areas the session opens up, one skill at a time, once the first song is
  * learned. Where no song can be played this is what there is, so it begins
  * with what a song would have brought along.
  */
-const WIDEN_ORDER = [
+const WIDEN = [
   'rhythm.pulse',
   'ear.higher',
   'rhythm.one-two',
@@ -147,6 +151,12 @@ const WIDEN_ORDER = [
   'hands.dotted',
   'hands.offbeat',
   'hands.three-two',
+];
+
+/** With one of the signs after each of them, from the second one on, as far as there are any. */
+const WIDEN_ORDER = [
+  ...WIDEN.flatMap((id, i) => [id, ...ALL_SIGNS.slice(Math.max(0, i - 1), i).map(nameOfSign)]),
+  ...ALL_SIGNS.slice(WIDEN.length - 1).map(nameOfSign),
 ];
 
 /** What singing is made of, in the order in which sessions bring it in once a note can be matched. */
@@ -341,6 +351,8 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
         if (!ready(step.notes) && isHere(step.notes, input)) open -= 1;
       }
       if (ready(step.notes)) {
+        // Somebody who can find the notes sees the signs around them, and may wonder.
+        for (const id of step.signs) if (isOpen(id, input)) push(id);
         // In time: the rhythm skills the chunk leans on come first.
         const timeDef = catalog.get(step.time);
         if (timeDef && can(timeDef) && !learner.introduced(step.time)) {
@@ -393,12 +405,15 @@ export function nextNew(input: Omit<PlanInput, 'minutes' | 'now'>): string[] {
   return out;
 }
 
+/** The lessons on how the app works. The first of them says what a session is. */
+const [WHAT_A_SESSION_IS, ...ON_THE_APP] = CHAPTERS[0]!.lessons.map(({ id }) => id);
+
 /**
  * Picks the lesson a session goes on with. A lesson that has been begun is
  * finished first: it is one argument, and it is best followed without another
- * one in between. Otherwise it is the "why" of something practised in this
- * session that has not been read yet. Where nothing is practised, it is the
- * next one of the course.
+ * one in between. Then comes what a session is, for whoever has not read that,
+ * and after it the "why" of something practised in this session. Where nothing
+ * is practised, it is the next one of the course.
  */
 function pickLesson(
   items: readonly PlanItem[],
@@ -418,31 +433,28 @@ function pickLesson(
       if (!begun || at > begun.at) begun = { lesson, at };
   }
   if (begun) return `theory.${begun.lesson}`;
+  const isNext = (lesson: string) => unfinished(lesson) && wanted(lesson);
+  if (isNext(WHAT_A_SESSION_IS!)) return `theory.${WHAT_A_SESSION_IS}`;
   const ordered = [
     ...items.filter((i) => i.reason === 'new'),
     ...items.filter((i) => i.reason !== 'new'),
   ];
   for (const item of ordered) {
     const def = catalog.get(item.skill);
-    if (def && def.area !== 'theory' && unfinished(def.why) && wanted(def.why))
-      return `theory.${def.why}`;
+    if (def && def.area !== 'theory' && isNext(def.why)) return `theory.${def.why}`;
   }
-  // Everything practised has been explained: go one layer deeper into what those lessons build on.
+  // Everything practised has been explained: how the app works comes next, and then what those lessons build on.
+  const onTheApp = items.length > 0 && ON_THE_APP.find(isNext);
+  if (onTheApp) return `theory.${onTheApp}`;
   for (const item of ordered) {
     const def = catalog.get(item.skill);
     const why = def && catalog.get(`theory.${def.why}`);
-    const deeper = why?.prereqs
-      .map((p) => p.replace(/^theory\./, ''))
-      .find((lesson) => unfinished(lesson) && wanted(lesson));
+    const deeper = why?.prereqs.map((p) => p.replace(/^theory\./, '')).find(isNext);
     if (deeper) return `theory.${deeper}`;
   }
   if (items.length > 0) return null;
   const course = catalog.fixedSkills().filter(({ area }) => area === 'theory');
-  const next = course.find(({ id }) => {
-    const lesson = id.replace(/^theory\./, '');
-    return unfinished(lesson) && wanted(lesson);
-  });
-  return next?.id ?? null;
+  return course.find(({ id }) => isNext(id.replace(/^theory\./, '')))?.id ?? null;
 }
 
 /** For each gap that is still open, one skill that shows whether it holds, unless one has been tried today. */

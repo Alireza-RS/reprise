@@ -1,16 +1,23 @@
 import { useRef, useState } from 'preact/hooks';
 import { scrollToTop } from '../app/scroll';
 import { href } from '../app/router';
-import { catalog, learner, record } from '../app/state';
-import { asShown, CHAPTERS, LESSONS, lessonById, type Lesson } from '../content/lessons';
+import { catalog, learner, prefs, record, savePrefs } from '../app/state';
+import {
+  asShown,
+  CHAPTERS,
+  LESSONS,
+  lessonById,
+  type Chapter,
+  type Lesson,
+} from '../content/lessons';
 import { lessonMinutes } from '../content/lessons/parts';
 import { ResultShown } from '../drills/common';
 import { keepResult } from '../drills/keep';
 import { AskAbout } from '../drills/Why';
 import { KNOWN_THRESHOLD } from '../engine/skills/bkt';
-import type { Learner } from '../engine/skills/learner';
 import type { SkillDef } from '../engine/skills/types';
 import { Beyt, InFarsi, Lines, Named } from '../ui/farsi';
+import { Fold } from '../ui/Fold';
 import { Reader } from '../ui/lesson/Reader';
 import { InItsOwn, StepDots, Whole } from '../ui/lesson/Text';
 import {
@@ -31,8 +38,8 @@ import {
 import { FarsiTop, PageTop } from '../ui/PageTop';
 
 /** One lesson in the list: what it settles, how long it is, and how far it has been read. */
-function LessonTile(props: { lesson: Lesson; model: Learner }) {
-  const { lesson, model } = props;
+function LessonTile({ lesson }: { lesson: Lesson }) {
+  const model = learner();
   const state = model.get(`theory.${lesson.id}`);
   const read = Math.min(model.stepsRead(lesson.id), lesson.steps.length);
   const { title, gist } = asShown(lesson);
@@ -61,9 +68,47 @@ function LessonTile(props: { lesson: Lesson; model: Learner }) {
   );
 }
 
+/**
+ * A chapter with its lessons. Whoever is done with it folds it away, and it is still folded the next time.
+ * It asks for the record itself: handed the same one again, it would not be drawn anew when a step is noted.
+ */
+function ChapterOf({ chapter: { id, title, about, lessons } }: { chapter: Chapter }) {
+  const model = learner();
+  const folded = prefs.value.chaptersFolded;
+  const done = lessons.filter(
+    (one) => model.stepsRead(one.id) >= one.steps.length && model.introduced(`theory.${one.id}`),
+  );
+  return (
+    <Fold
+      name={`chapter/${id}`}
+      open={!folded.includes(id)}
+      onLeft={(isOpen) => {
+        const others = folded.filter((one) => one !== id);
+        void savePrefs({ chaptersFolded: isOpen ? others : [...others, id] });
+      }}
+      class="chapter"
+      data-testid={`chapter-${id}`}
+    >
+      <summary class="section-title">
+        <h2>{title}</h2>
+        <span class="small muted">
+          {done.length} of {lessons.length} done
+        </span>
+      </summary>
+      <p class="muted">{about}</p>
+      <ul class="stack bare">
+        {lessons.map((lesson) => (
+          <li>
+            <LessonTile lesson={lesson} />
+          </li>
+        ))}
+      </ul>
+    </Fold>
+  );
+}
+
 /** The list of lessons by chapter, in an order where each comes after what it builds on. */
 export function WhyListScreen() {
-  const model = learner();
   return (
     <main class="page" data-testid="why-list">
       <PageTop />
@@ -74,17 +119,7 @@ export function WhyListScreen() {
         any order.
       </p>
       {CHAPTERS.map((chapter) => (
-        <section class="chapter" data-testid={`chapter-${chapter.id}`}>
-          <h2 class="section-title">{chapter.title}</h2>
-          <p class="muted">{chapter.about}</p>
-          <ul class="stack bare">
-            {chapter.lessons.map((lesson) => (
-              <li>
-                <LessonTile lesson={lesson} model={model} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        <ChapterOf key={chapter.id} chapter={chapter} />
       ))}
     </main>
   );

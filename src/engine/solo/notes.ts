@@ -86,7 +86,7 @@ const PASSING = 300;
  * one, or takes hold of it again: then its pieces are put together. What the
  * voice only passes is left out. Where nothing is held for long, all of them count.
  */
-export function longIn(notes: readonly Held[]): Held[] {
+export function longIn(notes: readonly Held[], least = PASSING): Held[] {
   const all: Held[] = [];
   for (const note of notes) {
     const last = all.at(-1);
@@ -96,6 +96,6 @@ export function longIn(notes: readonly Held[]): Held[] {
       last.to = note.to;
     } else all.push({ ...note });
   }
-  const long = all.filter(({ from, to }) => to - from >= PASSING);
+  const long = all.filter(({ from, to }) => to - from >= least);
   return long.length > 0 ? long : all;
 }

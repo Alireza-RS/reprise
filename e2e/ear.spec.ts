@@ -339,7 +339,7 @@ test('with a microphone: claps count once the music has stopped, and home can be
   await page.goto('./#/practise/ear.tonic');
   await page.getByTestId('try-it').click();
   const home = homeOf(await nextPiece(page));
-  await expect(page.getByTestId('hear')).toHaveText('Hear it again');
+  await expect(page.getByTestId('hear')).toHaveAccessibleName('Hear it again');
   await singNow(page, [{ at: 0, dur: 1, midi: 48 + home }]);
   const tried = async () =>
     Number(await page.getByTestId('drill-ear-tonic').getAttribute('data-tried')) % 12;
@@ -513,7 +513,7 @@ test('one’s own records: an opening that was kept is asked about, and each ans
   // Its opening sounds by itself, all twenty seconds of it.
   expect((await nextPiece(page)).recordings).toEqual([20]);
   await expect(own(page)).toContainText('1 of 5: “Pretend song 1A1”, The Lamps');
-  await expect(page.getByTestId('hear')).toHaveText(/Listen/);
+  await expect(page.getByTestId('hear')).toHaveAccessibleName(/Listen/);
   const told = page.getByTestId('own-told');
 
   // Nobody knows its speed yet, so the learner's own hand says it.
@@ -562,7 +562,7 @@ test('one’s own records: an opening that was kept is asked about, and each ans
     const [root, middle] = (await nextPiece(page)).tones.map((one) => one.midi);
     expect([root! % 12, middle! - root!]).toEqual([9, third]);
   }
-  await expect(page.getByTestId('hear')).toHaveText(/Hear the opening/);
+  await expect(page.getByTestId('hear')).toHaveAccessibleName(/Hear the opening/);
   await say('swing', 'straight', true, 'You and the app say the same: straight.');
   await sounded(page);
   await page.getByTestId('settle-swung').click();

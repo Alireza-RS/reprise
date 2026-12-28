@@ -5,6 +5,7 @@ import { useState } from 'preact/hooks';
 import { viewWindow } from '../../app/host';
 import { audio, click, playHz, playNote } from '../../audio/engine';
 import { rem } from '../rem';
+import { SignButton } from '../Sign';
 import { Choice, Play, Readout, Slider, clicksAt, useStage } from './kit';
 
 export function Metronome() {
@@ -16,9 +17,7 @@ export function Metronome() {
       <Readout>One beat lasts {(60 / bpm).toFixed(2)} seconds.</Readout>
       <div class="row">
         <Play onClick={() => clicksAt(bpm, 8, 0, { target: stage.open() })}>Eight beats</Play>
-        <button type="button" onClick={stage.stop}>
-          Stop
-        </button>
+        <SignButton onClick={stage.stop} sign="stop" says="Stop" />
       </div>
     </>
   );
@@ -181,14 +180,7 @@ export function Groups() {
         >
           Play twenty-four clicks
         </Play>
-        <button
-          type="button"
-          onClick={() => {
-            stage.stop();
-          }}
-        >
-          Stop
-        </button>
+        <SignButton onClick={stage.stop} sign="stop" says="Stop" />
       </div>
     </>
   );

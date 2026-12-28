@@ -68,4 +68,34 @@ export const POEMS: Readonly<Record<string, Verse>> = {
     en: 'You are like the morning, and I am the candle of the lonely hour before it. Smile, and see how I give up my life.',
     by: HAFEZ,
   },
+  // What Mohammad Motamedi sings. Shur: ganjoor.net/saadi/mavaez/ghazal2/sh1.
+  'motamedi-shur': {
+    halves: ['ثنـا و حمد بی‌پایان خدا را', 'که صنعش در وجود آورد ما را'],
+    en: 'Praise and thanks without end to God, whose art has brought us into being.',
+    by: SAADI,
+  },
+  // Homayun: ganjoor.net/saadi/mavaez/ghazal2/sh7.
+  'motamedi-homayun': {
+    halves: ['بودم بر آن که عشق تو پنهان کنم ولیک', 'شهـری تمام غلغله و ماجرای توست'],
+    en: 'I had meant to keep my love for you hidden, but a whole town is full of it and in uproar.',
+    by: SAADI,
+  },
+  // Bayat-e Tork: ganjoor.net/moulavi/shams/ghazalsh/sh2020.
+  'motamedi-tork': {
+    halves: ['ای خدا این وصل را هجران مکن', 'سرخوشان عشق را نالان مـکن'],
+    en: 'O God, do not turn this being together into parting. Do not make those cry out who are drunk with love.',
+    by: by('مولانا', 'Rumi'),
+  },
+  // Afshari: ganjoor.net/vahshi/farhad-shirin/sh1.
+  'motamedi-afshari': {
+    halves: ['الهی سینه‌ای ده آتـش افروز', 'در آن سینه دلی وان دل همه سوز'],
+    en: 'O God, give me a breast that kindles fire, in that breast a heart, and that heart all burning.',
+    by: by('وحشی بافقی', 'Vahshi Bafqi'),
+  },
+  // Dashti: ganjoor.net/jami/7ourang/7-4/sh5.
+  'motamedi-dashti': {
+    halves: ['ای حیات دل هر زنده دلی', 'سرخ رویی ده هر جا خجـلی'],
+    en: 'You who are the life of every living heart, who give back the colour to every face that shame has made pale.',
+    by: by('جامی', 'Jami'),
+  },
 };

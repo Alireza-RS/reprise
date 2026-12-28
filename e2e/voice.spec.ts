@@ -420,7 +420,7 @@ test('the plan’s test: sing the first four bars and read your pitch line', asy
   expect(heard.levels[0]).toBeGreaterThan(0.002);
   expect(heard.levels[0]).toBeGreaterThan(8 * heard.levels[1]!);
   await page.getByTestId('hear-self').click();
-  await expect(page.getByTestId('hear-self')).toHaveText('Hear yourself');
+  await expect(page.getByTestId('hear-self')).toHaveAccessibleName('Hear yourself');
 
   const bpm = Number(await drill.getAttribute('data-bpm'));
   await again(page);
@@ -875,7 +875,7 @@ test('sessions bring singing in once a voice has been heard, and it can be skipp
 
   // Now that it has been begun, sessions may also be made of singing and of nothing else.
   await page.goto('./#/settings/sessions');
-  for (const area of ['voice', 'keys', 'reading', 'rhythm', 'ear', 'theory', 'song'])
+  for (const area of ['voice', 'keys', 'reading', 'signs', 'rhythm', 'ear', 'theory', 'song'])
     await page.getByTestId(`area-${area}`).click();
   await expect(page.getByTestId('area-voice')).toBeDisabled();
   await expect(page.getByTestId('row-areasOff')).toContainText('Voice stays on');

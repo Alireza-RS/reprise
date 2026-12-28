@@ -692,7 +692,7 @@ const DOES: Record<OnThePage, Check> = {
       // The last kind that is left cannot be switched off as well. Singing does not count as long
       // as nothing has been sung: a session could not be made of it.
       await page.goto('./#/settings/sessions');
-      for (const area of ['reading', 'rhythm', 'theory'])
+      for (const area of ['reading', 'signs', 'rhythm', 'theory'])
         await page.getByTestId(`area-${area}`).click();
       await expect(page.getByTestId('area-song')).toBeEnabled();
       await page.getByTestId('area-ear').click();
@@ -928,7 +928,7 @@ const DOES: Record<OnThePage, Check> = {
           .setInputFiles({ name: 'duo.abc', mimeType: 'text/plain', buffer: Buffer.from(duo) });
         await sounded(page);
         await page.getByTestId('offer-hear').click();
-        await expect(page.getByTestId('offer-hear')).toHaveText('Stop');
+        await expect(page.getByTestId('offer-hear')).toHaveAccessibleName('Stop');
         // The last note is handed over two seconds before it sounds.
         await page.waitForTimeout(4500);
         const all = await sounded(page);
@@ -995,7 +995,7 @@ const DOES: Record<OnThePage, Check> = {
           .getByTestId('song-file')
           .setInputFiles({ name: 'swell.abc', mimeType: 'text/plain', buffer: Buffer.from(swell) });
         await page.getByTestId('offer-hear').click();
-        await expect(page.getByTestId('offer-hear')).toHaveText('Stop');
+        await expect(page.getByTestId('offer-hear')).toHaveAccessibleName('Stop');
         await recordStart(page);
         await page.waitForTimeout(5000);
         const recording = await recordedSamples(page);
@@ -1042,7 +1042,7 @@ const DOES: Record<OnThePage, Check> = {
           .getByTestId('song-file')
           .setInputFiles({ name: 'hall.abc', mimeType: 'text/plain', buffer: Buffer.from(chord) });
         await page.getByTestId('offer-hear').click();
-        await expect(page.getByTestId('offer-hear')).toHaveText('Stop');
+        await expect(page.getByTestId('offer-hear')).toHaveAccessibleName('Stop');
         await recordStart(page);
         await page.waitForTimeout(2600);
         const recording = await recordedSamples(page);

@@ -105,7 +105,7 @@ test.describe('what is heard', () => {
     const { beats, bars, notes, tune } = await openPlayed(page, 'small-waltz', { seed: 2 });
     const first = notes[0]!.from;
     await press(page, 'take-play');
-    await expect(page.getByTestId('take-play')).toHaveText('Stop');
+    await expect(page.getByTestId('take-play')).toHaveAccessibleName('Stop');
     const heard = await begun(page);
     // It begins half a second before the first note, and not with the silence before it.
     expect(heard.strokes).toHaveLength(1);
@@ -143,7 +143,7 @@ test.describe('what is heard', () => {
     // Stopped, and on from there: from the same second.
     await page.waitForTimeout(1500);
     await press(page, 'take-play');
-    await expect(page.getByTestId('take-play')).toHaveText('Play');
+    await expect(page.getByTestId('take-play')).toHaveAccessibleName('Play');
     const place = await second(page);
     await press(page, 'take-play');
     const goesOn = await begun(page);
@@ -187,15 +187,15 @@ test.describe('what is heard', () => {
     };
     await sounded(page);
     await hear.click();
-    await expect(hear).toHaveText('Stop');
+    await expect(hear).toHaveAccessibleName('Stop');
     await heardAre(0, 8);
     // The recording and the page are not heard at the same time, whichever comes first.
     await listen.click();
     await expect(hear).toHaveText(/^Hear these bars/);
-    await expect(listen).toHaveText('Stop');
+    await expect(listen).toHaveAccessibleName('Stop');
     await hear.click();
-    await expect(listen).toHaveText('Play');
-    await expect(hear).toHaveText('Stop');
+    await expect(listen).toHaveAccessibleName('Play');
+    await expect(hear).toHaveAccessibleName('Stop');
     await hear.click();
     await expect(hear).toHaveText(/^Hear these bars/);
 
@@ -203,7 +203,7 @@ test.describe('what is heard', () => {
     await expect(page.getByTestId('page-card')).toHaveAttribute('data-from', '8');
     await sounded(page);
     await hear.click();
-    await expect(hear).toHaveText('Stop');
+    await expect(hear).toHaveAccessibleName('Stop');
     await heardAre(8, 16);
   });
 
@@ -315,7 +315,7 @@ test.describe('the beat', () => {
     expect(Math.abs(2 * bpm - before.bpm)).toBeLessThanOrEqual(3);
     // It goes on playing, and the clicks lie where the taps were, up to the end.
     await expect(page.getByTestId('hear-beat')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('take-play')).toHaveText('Stop');
+    await expect(page.getByTestId('take-play')).toHaveAccessibleName('Stop');
     const { strokes, clicks } = await sounded(page);
     const { at, from } = strokes.at(-1)!;
     const new_ = clicks.filter((click) => click >= at).map((click) => click - at + from);

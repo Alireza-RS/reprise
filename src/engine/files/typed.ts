@@ -5,6 +5,7 @@
 // page: signs in ABC writing, letters and wedges, words, and repeats.
 
 import type { Letter } from '../music/notes';
+import { eachOnce } from '../score/asks';
 import { FADES, GROWS } from '../score/loudness';
 import { eventTicks, type Sheet, type SheetEvent } from '../score/sheet';
 import { HAIR, TICKS_PER_WHOLE } from '../score/ticks';
@@ -16,7 +17,7 @@ import { sending } from './ways';
 import { meaning, standWords, tidy, type Worded } from './words';
 
 const SWELLS = [...GROWS, ...FADES].map((name) => `!${name}!`).join('');
-/** What the signs are called in ABC writing. What is not here is not printed: fingers, and the feet of an organist. */
+/** What the signs are called in ABC writing. What is not here is not printed, such as the feet of an organist. */
 const SIGNS: Readonly<Record<string, string>> = {
   staccato: '.',
   staccatissimo: '!wedge!',
@@ -25,6 +26,13 @@ const SIGNS: Readonly<Record<string, string>> = {
   marcato: '!marcato!',
   portato: '!tenuto!.',
   espressivo: SWELLS,
+  // The finger that takes a key, counted from the thumb. An open string has 0.
+  f0: '!0!',
+  f1: '!1!',
+  f2: '!2!',
+  f3: '!3!',
+  f4: '!4!',
+  f5: '!5!',
   trill: '!trill!',
   prall: '!uppermordent!',
   mordent: '!lowermordent!',
@@ -54,6 +62,8 @@ const SIGNS: Readonly<Record<string, string>> = {
 };
 /** The order in which they stand at a note: what is nearest to its head comes first. */
 const RANK = Object.keys(SIGNS);
+/** (Those of a chord stand as its keys do, from the lowest to the highest.) */
+const rankOf = (name: string): number => RANK.indexOf(/^f\d$/.test(name) ? 'f0' : name);
 
 /** Strokes through a stem say that the note is struck again and again: in sixteenths where the word is "x16". */
 const STROKES = /^x(\d+)$/;
@@ -66,15 +76,15 @@ export function shakenEvery(names: readonly string[] = []): number | undefined {
 
 /** The signs of a note, as they stand at one of the shapes in which it is written. */
 export function signText(names: readonly string[], { shape }: Pick<SheetEvent, 'shape'>): string {
-  const known = [...new Set(names)].filter((name) => name in SIGNS);
-  const signs = known.sort((a, b) => RANK.indexOf(a) - RANK.indexOf(b)).map((one) => SIGNS[one]!);
+  const known = names.filter((name) => name in SIGNS).sort((a, b) => rankOf(a) - rankOf(b));
+  const own = eachOnce(known.map((name) => SIGNS[name]!));
   const every = shakenEvery(names);
   // (A note with flags has as many strokes less.)
   const flags = Math.max(0, Math.log2(shape.base / 4));
   const strokes = every
     ? Math.min(4, Math.round(Math.log2(TICKS_PER_WHOLE / 4 / every)) - flags)
     : 0;
-  return [...new Set(signs), ...(strokes > 0 ? [`!${'/'.repeat(strokes)}!`] : [])].join('');
+  return [...own, ...(strokes > 0 ? [`!${'/'.repeat(strokes)}!`] : [])].join('');
 }
 
 interface Name {

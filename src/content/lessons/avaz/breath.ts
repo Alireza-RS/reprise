@@ -1,6 +1,7 @@
 // How one finds one's way in singing that has no beat: by the breaths. What is
 // said of a recording was measured in it: the daramad of Mahur, and one breath
-// out of that of Segah, both sung by Farahnaz Sahebghalam.
+// out of that of Segah, both sung by Farahnaz Sahebghalam, and a long breath of
+// Mohammad Motamedi.
 
 import { NONE } from './both';
 import type { LessonInFarsi } from '../types';
@@ -36,8 +37,8 @@ export const ONE_PHRASE: LessonInFarsi = {
       hint: ['۱۰.۵ ثانیه، همه‌ش با یه نفس.', '10.5 seconds, all of it on one breath.'],
       after: [
         [
-          'توی همین یه نفس، صدا راه می‌افته، بالا می‌ره، ۱۴ بار می‌پره، اون بالا می‌مونه، برمی‌گرده و می‌شینه. شاید تو الان فقط یه موج شنیدی که اومد و رفت. همین برای امروز کافیه.',
-          'In this one breath the voice sets out, climbs, leaps 14 times, stays up there, comes back and settles. Perhaps all you heard just now was a wave that came and went. For today that is enough.',
+          'توی همین یه نفس، صدا راه می‌افته، بالا می‌ره، بیشتر از ۲۰ بار می‌پره، اون بالا می‌مونه، برمی‌گرده و می‌شینه. شاید تو الان فقط یه موج شنیدی که اومد و رفت. همین برای امروز کافیه.',
+          'In this one breath the voice sets out, climbs, leaps more than 20 times, stays up there, comes back and settles. Perhaps all you heard just now was a wave that came and went. For today that is enough.',
         ],
         [
           'توی این درس‌ها همین نفس رو تیکه‌تیکه باز می‌کنیم. توی درس آخر دوباره گوشش می‌کنی، و می‌بینی چند تا چیز توش هست که امروز نشنیدی.',
@@ -72,8 +73,8 @@ export const ONE_PHRASE: LessonInFarsi = {
       ],
       demo: 'avaz-breaths',
       hint: [
-        'یه آواز ۲ دقیقه‌ای با ۱۵ نفس، از چپ به راست. خط همون صداست: بالا می‌ره و پایین می‌آد. جایی که هیچی نیست، سکوته. روی یه نفس بزن، یا همه‌ش رو گوش کن.',
-        'An avaz of 2 minutes with 15 breaths, from left to right. The line is the voice itself: it goes up and comes down. Where there is nothing, there is silence. Press a breath, or hear all of it.',
+        'یه آواز ۲ دقیقه‌ای با ۱۵ نفس، از چپ به راست. خط همون صداست: بالا می‌ره و پایین می‌آد. نوار عمودی باریک یه حرف بی‌نته، مثل «ش». جایی که هیچی نیست، سکوته. روی یه نفس بزن، یا همه‌ش رو گوش کن.',
+        'An avaz of 2 minutes with 15 breaths, from left to right. The line is the voice itself: it goes up and comes down. A narrow upright band is a sound without a note, like “sh”. Where there is nothing, there is silence. Press a breath, or hear all of it.',
       ],
       after: [
         [
@@ -135,6 +136,42 @@ export const ONE_PHRASE: LessonInFarsi = {
       ],
     },
     {
+      title: ['چقدر توی یه نفس جا می‌شه؟', 'How much fits into one breath?'],
+      guess: {
+        prompt: [
+          'کلمه‌های شعر تموم شده، و خواننده یه نفس دیگه می‌گیره. فکر می‌کنی با همین یه نفس چند ثانیه می‌خونه؟',
+          'The words of the poem are over, and the singer takes one more breath. For how many seconds do you think he sings on it?',
+        ],
+        options: [
+          ['۵ ثانیه', '5 seconds'],
+          ['۱۰ ثانیه', '10 seconds'],
+          ['۱۷ ثانیه', '17 seconds'],
+        ],
+        answer: 2,
+      },
+      text: [
+        [
+          'اول خودت یه چیزی رو امتحان کن. نفس بگیر و فقط هوا بده بیرون: «هااا»، انگار داری شیشه رو بخار می‌ندازی. بشمر چند ثانیه می‌مونه. حالا همون‌قدر نفس بگیر و «آ» بخون. خیلی بیشتر می‌مونه.',
+          'First try something yourself. Take a breath, and let out nothing but air: “haaa”, as if you were fogging up a window. Count how many seconds it lasts. Now take the same breath, and sing “ah”. It lasts much longer.',
+        ],
+        [
+          'هوا همون‌قدر بود، پس چی عوض شد؟ توی «هااا» تارهای صوتی از هم بازن و هوا یه‌سره می‌ره بیرون. توی «آ» مدام به هم می‌رسن، و هر بار فقط یه کم هوا رد می‌شه. پس نفس بلند فقط این نیست که زیاد نفس بگیری. بیشتر اینه که هدرش ندی. شجریان هم می‌گه هر چی کمتر فوت کنی بهتره.',
+          'It was the same air, so what has changed? In “haaa” the vocal folds stand apart, and the air simply runs out. In “ah” they touch again and again, and each time only a little air gets through. So a long breath is not only a matter of taking in much air. It is more a matter of wasting none. Shajarian too says that the less you blow, the better.',
+        ],
+      ],
+      demo: 'avaz-long-breath',
+      hint: [
+        'محمد معتمدی، توی همایون. باهاش نفس بگیر و نگهش دار، و ببین تا کجا باهاش می‌مونی.',
+        'Mohammad Motamedi, in Homayun. Breathe in together with him, hold it, and see how far you get.',
+      ],
+      after: [
+        [
+          'نزدیک ۱۷ ثانیه، با یه نفس. صداش توی همین نفس نزدیک ۳۰ بار می‌پره، تا ۶ کلید بالاتر از نت اصلی می‌ره، و بعد تا خود نت اصلی پایین می‌آد. آخرش هم نفسش تموم نشده: ۱.۷ ثانیه روی نت اصلی می‌مونه، به همون بلندی که شروع کرده بود.',
+          'Nearly 17 seconds, on one breath. In it his voice leaps about 30 times, goes up to 6 keys above the home note, and then comes down all the way to it. And at the end he has not run out of breath: he stays on the home note for 1.7 seconds, as loud as he began.',
+        ],
+      ],
+    },
+    {
       title: ['حالا تو', 'Now you'],
       text: [
         [
@@ -142,7 +179,7 @@ export const ONE_PHRASE: LessonInFarsi = {
           'Sit comfortably and take a breath. Lungs that are three quarters full are enough, says Shajarian. Open your mouth by a finger’s width, and do not push.',
         ],
         [
-          'این نصف اول همون نفسیه که از نزدیک دیدی: ۵ ثانیه، و تقریبا همه‌ش یه نت. اول گوش کن، بعد با «آ» بخونش. لازم نیست صدات اندازه صدای خواننده بالا باشه: هر جا راحتی بخون، اپ خودش حسابش می‌کنه. این بار فقط یه چیز مهمه: صدات تا آخر بمونه و وسط راه نیفته.',
+          'این نصف اول همون نفسیه که از نزدیک دیدی: ۵ ثانیه، و تقریبا همه‌ش یه نت. اول گوش کن، بعد با «آ» بخونش. لازم نیست صدات اندازه صدای خواننده بالا باشه: هر جا راحتی بخون، خودش حساب می‌شه. این بار فقط یه چیز مهمه: صدات تا آخر بمونه و وسط راه نیفته.',
           'This is the first half of the breath that you saw from close by: 5 seconds, and nearly all of it one note. Listen first, and then sing it on “ah”. Your voice need not be as high as the singer’s: sing where it is easy, and the app allows for that. This time only one thing matters: that your voice lasts to the end, and does not drop on the way.',
         ],
       ],
@@ -302,9 +339,18 @@ export const ONE_PHRASE: LessonInFarsi = {
       url: 'https://www.khabaronline.ir/news/1816945/',
     },
     {
+      text: 'Stathopoulos, Hoit, Hixon, Watson and Solomon (1991), Respiratory and laryngeal function during whispering. Journal of Speech and Hearing Research 34/4',
+      doi: '10.1044/jshr.3404.761',
+    },
+    {
       text: 'Nikzat and Caro Repetto (2022), KUG Dastgahi Corpus, the recordings',
       url: 'https://phaidra.kug.ac.at/o:133467',
     },
+    {
+      text: 'Mohammad Motamedi, Monajat, the recordings',
+      farsi: 'محمد معتمدی، آلبوم مناجات',
+      url: 'https://mohammadmotamedi.com',
+    },
   ],
-  builds: ['voice'],
+  builds: ['avaz-note'],
 };

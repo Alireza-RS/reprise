@@ -13,6 +13,7 @@ import { partnersOf, songOf } from '../../engine/files/filesong';
 import { barAt, pageFor, type Wanted } from '../../engine/transcribe/draft';
 import type { Reading } from '../../engine/transcribe/reading';
 import { Notation } from '../../ui/Notation';
+import { PlayButton } from '../../ui/Sign';
 import { keepDraft, newDraftId } from '../songs/drafts';
 import { aboutPage } from '../songs/Preview';
 import { pieceOfSheet } from '../songs/player';
@@ -99,17 +100,16 @@ export function PageCard(props: {
         lit={{ piece: CALLED, charOf }}
       />
       <div class="row">
-        <button
-          type="button"
+        <PlayButton
+          isOn={isPlaying}
+          words="Hear these bars as they are written"
           onClick={() => {
             props.onQuiet();
             if (isPlaying) stop();
             else play(pieceOfSheet(shown, { name: CALLED, title: page.title || 'The page' }));
           }}
           data-testid="hear-page"
-        >
-          {isPlaying ? 'Stop' : 'Hear these bars as they are written'}
-        </button>
+        />
         <button
           type="button"
           class="primary"

@@ -112,9 +112,7 @@ export function Flux() {
           ? 'It grows slowly and evenly, so nothing stands out: no start is found.'
           : `Found: ${starts.length === 1 ? 'one start' : `${starts.length} starts`}, marked below.`}
       </Readout>
-      <Play onClick={() => playSamples(samples, RATE, { target: stage.open(), gain: 0.8 })}>
-        Hear it
-      </Play>
+      <Play onClick={() => playSamples(samples, RATE, { target: stage.open(), gain: 0.8 })} />
     </>
   );
 }

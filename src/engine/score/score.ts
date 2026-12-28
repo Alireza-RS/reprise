@@ -24,7 +24,7 @@ import {
 } from '../music/notes';
 import { type Key, type Mode } from '../music/scales';
 import { parseChord, type Chord } from '../music/chords';
-import { asksOf, type Asks } from './asks';
+import { asksOf, HOLDS_FOR, HOLDS_ON, type Asks } from './asks';
 import { isLoudSign, type LoudSign } from './loudness';
 import { handIn, takeFor, type AtHand } from './athand';
 import { isEye, mainPace, pacesHeld, pacesIn, type Eye, type Paces, type Timed } from './pace';
@@ -68,6 +68,8 @@ export interface ScoreNote {
   lyricContinues?: boolean;
   /** The little notes that are printed before it, or before its chord, as MIDI numbers. */
   little?: number[];
+  /** One of these is this note, and is held into it. */
+  isLittleHeld?: true;
   /** How it is played on a guitar, where the song says so. */
   atHand?: AtHand;
   /** What the signs at it ask of whoever plays it. */
@@ -251,6 +253,8 @@ interface VoiceState {
   keyAlter: Map<Letter, number>;
   barAlter: Map<number, number>;
   openTies: Map<number, ScoreNote>;
+  /** The last note at each height. */
+  lately: Map<number, ScoreNote>;
   tupletLeft: number;
   tupletMultiplier: number;
   brace: number | undefined;
@@ -459,6 +463,7 @@ export function parseScore(abc: string): Score {
             keyAlter: keyAlterations(staff.key?.accidentals),
             barAlter: new Map(),
             openTies: new Map(),
+            lately: new Map(),
             tupletLeft: 0,
             tupletMultiplier: 1,
             brace: braces[staffIndex],
@@ -605,9 +610,10 @@ export function parseScore(abc: string): Score {
               });
 
               const isOver = state.slurs > 0;
+              const holdsOn = el.decoration?.some((name) => `!${name}!` === HOLDS_ON) ?? false;
               const sounding: ScoreNote[] = [];
               const nextTies = new Map<number, ScoreNote>();
-              for (const p of el.pitches) {
+              const keys = el.pitches.map((p) => {
                 const letterIndex = ((p.pitch % 7) + 7) % 7;
                 const letter = LETTERS[letterIndex]!;
                 const octave = 4 + Math.floor(p.pitch / 7);
@@ -624,13 +630,19 @@ export function parseScore(abc: string): Score {
                   alter = state.keyAlter.get(letter) ?? 0;
                 }
                 const spelled: SpelledNote = { letter, alter, octave };
-                const midi = spelledToMidi(spelled) + state.octaveShift;
-
+                return { p, spelled, midi: spelledToMidi(spelled) + state.octaveShift };
+              });
+              const byLittle = keys.some(({ midi }) => little.includes(midi));
+              for (const { p, spelled, midi } of keys) {
                 // Found here and not taken from abcjs, which loses the ties of chords at the end of
                 // a line when there are several voices.
-                const tied = state.openTies.get(midi);
+                const last = state.lately.get(midi);
+                const isLittleHeld = holdsOn && little.includes(midi);
+                const isLate = !last || state.tick - last.startTick > HOLDS_FOR + HAIR;
+                const tied =
+                  state.openTies.get(midi) ?? (holdsOn && !byLittle && !isLate ? last : undefined);
                 if (tied) {
-                  tied.durTicks += durTicks;
+                  tied.durTicks = state.tick + durTicks - tied.startTick;
                   tied.tiedChars.push([el.startChar ?? 0, el.endChar ?? 0]);
                   if (tied.asks || isOver) tied.asks = { ...tied.asks, over: isOver };
                   if (p.startTie) nextTies.set(midi, tied);
@@ -651,8 +663,10 @@ export function parseScore(abc: string): Score {
                   endChar: el.endChar ?? 0,
                   tiedChars: [],
                   chordSize: 1,
+                  ...(isLittleHeld ? { isLittleHeld } : {}),
                 };
                 sounding.push(note);
+                state.lately.set(midi, note);
                 if (p.startTie) nextTies.set(midi, note);
               }
               state.openTies = nextTies;

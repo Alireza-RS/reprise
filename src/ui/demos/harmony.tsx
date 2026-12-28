@@ -194,9 +194,7 @@ export function Triads() {
           );
           playChord(chord, { when: audio().currentTime + 1, dur: 1.2, target });
         }}
-      >
-        Play it
-      </Play>
+      />
     </>
   );
 }

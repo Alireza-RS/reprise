@@ -12,9 +12,11 @@ import { nameOf } from '../../content/places';
 import { audioReady } from '../../audio/engine';
 import { ResultShown } from '../../drills/common';
 import type { DrillProps } from '../../drills/types';
+import { isHis } from '../../engine/solo/his';
 import {
   cutInTwo,
   joined,
+  lengthOf,
   movedInto,
   phraseOf,
   type Known,
@@ -23,11 +25,24 @@ import {
 import { Beyt, InFarsi, Lines, Named, ReadIn, spoken } from '../../ui/farsi';
 import { Fold, useLeft } from '../../ui/Fold';
 import { FarsiTop, PageTop } from '../../ui/PageTop';
+import { SignButton } from '../../ui/Sign';
 import { CARRIED } from '../songs/soundfiles';
 import { MicGate, rangeOf } from '../voice/parts';
 import { Unhurt } from '../voice/Unhurt';
 import { SoloMap } from './Breaths';
-import { daramadOf, LICENCE, siteOf } from './daramad';
+import { Credit } from './Credit';
+import {
+  choose,
+  daramadOf,
+  isOnItsWay,
+  isSilent,
+  takeOthers,
+  titleOf,
+  useSilent,
+  voicesIn,
+  type Daramad,
+} from './daramad';
+import { Coming, useFetching } from './fetching';
 import { FirstPage } from './First';
 import {
   doneOn,
@@ -39,12 +54,14 @@ import {
   openIn,
   pageOf,
   pieceOfSolo,
+  placedFrom,
   sungOn,
 } from './keep';
 import { useKnown, Waiting } from './known';
 import { Ladder } from './Ladder';
 import { SmallLine } from './Picture';
 import { PhraseTry } from './PhraseTry';
+import { ItsPlace, PlacePage, PutHere, WHERE } from './Place';
 import { POEMS } from './poems';
 import { triesOn } from './tries';
 import {
@@ -89,9 +106,66 @@ const NotThere = () => (
 );
 
 /** What stands under the name of a recording: who sings, where that is known. */
-function aboutSinger(solo: Solo): Both {
-  const one = daramadOf(solo);
-  return one ? [`با صدای ${one.by[0]}`, `Daramad of ${one.name[1]}, sung by ${one.by[1]}`] : NAME;
+function aboutSinger(one: Daramad | undefined): Both {
+  if (!one) return NAME;
+  const [title] = one.title;
+  const [by, byEn] = one.by;
+  if (!one.isOwn) return [`با صدای ${by}`, `${one.title[1]}, sung by ${byEn}`];
+  return by === title
+    ? [title, one.name[1]]
+    : [`${title}، با صدای ${by}`, `${one.name[1]}, sung by ${byEn}`];
+}
+
+/**
+ * The voices that sing in the dastgah of this recording, one of them chosen. Nothing where there is only
+ * one. The page opens as soon as one is here, and the others come in by themselves.
+ */
+function Voices({ of }: { of: Daramad }) {
+  const fetching = useFetching();
+  useSilent();
+  useEffect(() => void takeOthers(of), []);
+  const all = voicesIn(of);
+  if (all.length < 2) return null;
+  const isIt = ({ from }: Daramad) => from === of.from;
+  return (
+    <section class="card">
+      <div class="modes" role="group" aria-label="با صدای کی؟ / Whose voice?" data-testid="voices">
+        <span class="head">
+          <Named of={['با صدای کی؟', 'Whose voice?']} />
+        </span>
+        {all.map((one) => (
+          <button
+            type="button"
+            class={`chip${isIt(one) ? ' on' : ''}`}
+            aria-pressed={isIt(one)}
+            disabled={fetching.isBusy}
+            key={one.from}
+            onClick={() => {
+              if (isIt(one)) return;
+              choose(one);
+              void fetching.open(one, 'voices', go);
+            }}
+            data-testid={`voice-${one.from}`}
+          >
+            <Named
+              of={
+                isOnItsWay(one)
+                  ? [`${one.by[0]}، داره دانلود می‌شه…`, `${one.by[1]}, downloading…`]
+                  : isSilent(one)
+                    ? [`${one.by[0]}، صداش اینجا نیست`, 'Your recording: its sound is not here']
+                    : one.isOwn
+                      ? [one.by[0], 'Your recording']
+                      : one.by
+              }
+            />
+          </button>
+        ))}
+      </div>
+      <Coming of={fetching} place="voices" />
+      {of.about && <Lines of={of.about} />}
+      {of.isOwn && <PutHere id={of.from} />}
+    </section>
+  );
 }
 
 /** Phrases shown before the others are asked for. */
@@ -118,7 +192,7 @@ function SoloScreen({ id }: { id: string }) {
   if (!solo) return <NotThere />;
   const save = (change: Partial<Solo>) => void keepSolo(id, { ...solo, ...change });
   const { file, bytes = 0, phrases, moved = 0, inEnglish = false } = solo;
-  const daramad = daramadOf(solo);
+  const daramad = daramadOf({ id, solo });
   const poem = daramad && POEMS[daramad.from];
   const isReady = known !== null && known !== 'missing';
   const next = Math.max(0, openIn(id, solo));
@@ -129,9 +203,14 @@ function SoloScreen({ id }: { id: string }) {
       {inEnglish ? (
         <PageTop title={solo.title} label={nameOf('bring/sing')} above={homeOf(solo)} />
       ) : (
-        <FarsiTop title={solo.title} under={aboutSinger(solo)} above={homeOf(solo)} />
+        <FarsiTop
+          title={daramad?.isOwn ? daramad.name[0] : solo.title}
+          under={aboutSinger(daramad)}
+          above={homeOf(solo)}
+        />
       )}
       {poem && <Beyt of={poem} />}
+      {daramad && <Voices key={daramad.from} of={daramad} />}
       {!isReady || !scale ? (
         <Waiting known={known} share={share} />
       ) : (
@@ -140,7 +219,7 @@ function SoloScreen({ id }: { id: string }) {
             <Lines
               of={aboutRecording(
                 phrases.length,
-                solo.seconds,
+                lengthOf(solo),
                 phrases.some(([from], k) => from === phrases[k - 1]?.[1]),
                 inEnglish
                   ? 0
@@ -160,15 +239,15 @@ function SoloScreen({ id }: { id: string }) {
                 <Named of={goOnWith(next + 1)} />
               </button>
               {file && (
-                <button
-                  type="button"
+                <SignButton
                   onClick={() =>
                     isOn(pageOf(id)) ? stop() : play(pieceOfSolo(id, { ...solo, file }, known.line))
                   }
+                  sign="stop"
+                  says={inEnglish ? STOP[1] : spoken(STOP)}
+                  words={!isOn(pageOf(id)) && <Named of={['همه‌ش رو پخش کن', 'Play all of it']} />}
                   data-testid="play-solo"
-                >
-                  <Named of={isOn(pageOf(id)) ? STOP : ['همه‌ش رو پخش کن', 'Play all of it']} />
-                </button>
+                />
               )}
             </div>
           </section>
@@ -180,6 +259,7 @@ function SoloScreen({ id }: { id: string }) {
               {take && <SoloMap take={take} />}
             </section>
           )}
+          {!inEnglish && file && !daramad && <ItsPlace id={id} />}
           <section class="card" data-testid="phrases">
             <h2>
               <Named of={['جمله‌ها', 'Its phrases']} />
@@ -254,7 +334,7 @@ function SoloScreen({ id }: { id: string }) {
               of={
                 solo.home === undefined
                   ? [
-                      'نت اصلی رو اپ حدس زده. اگه به نظرت یه نت دیگه‌ست، روی همون بزن و بگو.',
+                      'نت اصلی اینجا یه حدسه. اگه به نظرت یه نت دیگه‌ست، روی همون بزن و بگو.',
                       'The app has guessed which one is the home note. If you think it is another one, touch that one and say so.',
                     ]
                   : ['نت اصلی رو خودت انتخاب کردی.', 'You have chosen the home note yourself.']
@@ -269,82 +349,80 @@ function SoloScreen({ id }: { id: string }) {
                 }}
                 data-testid="guess-home"
               >
-                <Named of={['بذار اپ حدس بزنه', 'Let the app guess']} />
+                <Named of={['بذار خودش حدس بزنه', 'Let the app guess']} />
               </button>
             )}
           </Fold>
         )}
-        <Fold name={`its-file/${id}`} class="fold">
-          <summary data-testid="its-file">
-            <Named of={['اسم و فایل این آواز', 'Its name and its file']} />
-          </summary>
-          <label class="stacked">
-            <Named of={['اسم این آواز', 'What it is called']} />
-            <input
-              type="text"
-              dir="auto"
-              value={solo.title}
-              maxLength={80}
-              onChange={({ currentTarget }) => {
-                const title = currentTarget.value.trim();
-                if (title) save({ title });
-              }}
-              data-testid="solo-title"
+        {!solo.placed && (
+          <Fold name={`its-file/${id}`} class="fold">
+            <summary data-testid="its-file">
+              <Named of={['اسم و فایل این آواز', 'Its name and its file']} />
+            </summary>
+            <label class="stacked">
+              <Named of={['اسم این آواز', 'What it is called']} />
+              <input
+                type="text"
+                dir="auto"
+                value={solo.title}
+                maxLength={80}
+                onChange={({ currentTarget }) => {
+                  const title = currentTarget.value.trim();
+                  if (title) save({ title });
+                }}
+                data-testid="solo-title"
+              />
+            </label>
+            <Lines
+              of={
+                file
+                  ? [
+                      `فایل همراه تمرین‌هات ذخیره شده (${size[0]}).${isLarge ? ' بزرگه: اگه تمرین‌هات رو بین کامپیوتر و گوشی جابه‌جا می‌کنی، ممکنه منتقل نشه. Sync خود Obsidian هم توی اشتراک معمولی فایل به این بزرگی رو نمی‌بره.' : ''}`,
+                      `The file is saved with your practice (${size[1]}).${isLarge ? ' It is large: if you carry your practice between a computer and a phone, it may not make it across. Obsidian’s own Sync does not take files of this size either on its standard plan.' : ''}`,
+                    ]
+                  : [
+                      'فقط نت‌هاش ذخیره شده، نه خود صدا.',
+                      'Only its notes were saved, not the sound itself.',
+                    ]
+              }
             />
-          </label>
-          <Lines
-            of={
-              file
-                ? [
-                    `فایل همراه تمرین‌هات ذخیره شده (${size[0]}).${isLarge ? ' بزرگه: اگه تمرین‌هات رو بین کامپیوتر و گوشی جابه‌جا می‌کنی، ممکنه منتقل نشه. Sync خود Obsidian هم توی اشتراک معمولی فایل به این بزرگی رو نمی‌بره.' : ''}`,
-                    `The file is saved with your practice (${size[1]}).${isLarge ? ' It is large: if you carry your practice between a computer and a phone, it may not make it across. Obsidian’s own Sync does not take files of this size either on its standard plan.' : ''}`,
-                  ]
-                : [
-                    'فقط نت‌هاش ذخیره شده، نه خود صدا.',
-                    'Only its notes were saved, not the sound itself.',
-                  ]
-            }
-          />
-          <div class="row">
-            {asks ? (
-              <>
-                <Named of={['برای همیشه پاک بشه؟', 'Remove it for good?']} />
-                <button
-                  type="button"
-                  class="danger"
-                  onClick={() => {
-                    stop();
-                    void dropSolo(id, solo).then(() => goBackTo(homeOf(solo)));
-                  }}
-                  data-testid="confirm-remove"
-                >
-                  <Named of={['پاکش کن', 'Remove it']} />
+            <div class="row">
+              {asks ? (
+                <>
+                  <Named
+                    of={
+                      placedFrom(id).length > 0
+                        ? [
+                            'برای همیشه پاک بشه؟ هر تیکه‌ش که توی یه دستگاه گذاشتی هم می‌ره.',
+                            'Remove it for good? What you have put in a dastgah of it goes too.',
+                          ]
+                        : ['برای همیشه پاک بشه؟', 'Remove it for good?']
+                    }
+                  />
+                  <button
+                    type="button"
+                    class="danger"
+                    onClick={() => {
+                      stop();
+                      void dropSolo(id, solo).then(() => goBackTo(homeOf(solo)));
+                    }}
+                    data-testid="confirm-remove"
+                  >
+                    <Named of={['پاکش کن', 'Remove it']} />
+                  </button>
+                  <button type="button" onClick={() => setAsks(false)}>
+                    <Named of={['نه، بمونه', 'No, keep it']} />
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setAsks(true)} data-testid="remove-solo">
+                  <Named of={['این آواز رو پاک کن', 'Remove this recording']} />
                 </button>
-                <button type="button" onClick={() => setAsks(false)}>
-                  <Named of={['نه، بمونه', 'No, keep it']} />
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={() => setAsks(true)} data-testid="remove-solo">
-                <Named of={['این آواز رو پاک کن', 'Remove this recording']} />
-              </button>
-            )}
-          </div>
-        </Fold>
-        {daramad && (
-          <p class="credit">
-            <span class="cap" lang="en" dir="ltr">
-              Recorded at the{' '}
-              <a href={siteOf(daramad)} target="_blank" rel="noopener noreferrer">
-                KUG Graz
-              </a>
-              ,{' '}
-              <a href={LICENCE} target="_blank" rel="noopener noreferrer">
-                CC BY-NC-ND 4.0
-              </a>
-            </span>
-          </p>
+              )}
+            </div>
+          </Fold>
         )}
+        <Credit of={daramad} />
       </section>
     </ReadIn>
   );
@@ -410,6 +488,7 @@ function PhraseScreen(props: { id: string; place: number }) {
   useEffect(stop, []);
   if (!solo) return <NotThere />;
   const { phrases, moved = 0, inEnglish = false } = solo;
+  const daramad = daramadOf({ id, solo });
   const place = Math.min(phrases.length, Math.max(1, props.place));
   const k = place - 1;
   const isLast = place === phrases.length;
@@ -423,7 +502,11 @@ function PhraseScreen(props: { id: string; place: number }) {
       {inEnglish ? (
         <PageTop title={solo.title} label={here[1]} above={pageOf(id)} />
       ) : (
-        <FarsiTop title={solo.title} under={here} above={pageOf(id)} />
+        <FarsiTop
+          title={daramad?.isOwn ? daramad.name[0] : solo.title}
+          under={here}
+          above={pageOf(id)}
+        />
       )}
       <section class="card line-card">
         {!known || known === 'missing' ? (
@@ -519,6 +602,7 @@ function PhraseScreen(props: { id: string; place: number }) {
         </div>
       </section>
       {!inEnglish && <Beyt of={HAFEZ} />}
+      {isHis(solo.from) && <Credit of={daramad} />}
       <Unhurt />
     </ReadIn>
   );
@@ -527,6 +611,7 @@ function PhraseScreen(props: { id: string; place: number }) {
 /** The page of one recording, or of one of its phrases, whichever language it is read in. */
 export function SoloPages({ id, place }: { id: string; place: string | undefined }) {
   if (!place) return <SoloScreen key={id} id={id} />;
+  if (place === WHERE) return <PlacePage key={id} id={id} />;
   return <PhraseScreen key={id} id={id} place={Number(place) || 1} />;
 }
 
@@ -580,7 +665,7 @@ export function SoloDrill({ onDone }: DrillProps) {
   return (
     <ReadIn isFarsi={isFarsi}>
       <MicGate>
-        <Lines class="prompt" of={phraseIn(solo.title, chosen.k + 1)} />
+        <Lines class="prompt" of={phraseIn(titleOf(solo)[0], chosen.k + 1)} />
         <PhraseTry
           id={chosen.id}
           solo={solo}

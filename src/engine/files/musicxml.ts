@@ -4,6 +4,7 @@
 
 import { ACCENT, FIRM, GHOST } from '../drums/kit';
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
+import { eachOnce } from '../score/asks';
 import { HAIR, TICKS_PER_QUARTER } from '../score/score';
 import {
   eventTicks,
@@ -377,7 +378,7 @@ function readPart(
       for (const one of els) loudness(one, [b, start]);
       const grace = small.get(id);
       small.delete(id);
-      const signs = [...new Set(els.flatMap(signsOf))].join('');
+      const signs = eachOnce(els.flatMap(signsOf)).join('');
       const whole: SheetEvent = {
         pitches,
         shape: { base: 4, dots: 0 },

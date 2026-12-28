@@ -90,8 +90,8 @@ export const HEIGHT: LessonInFarsi = {
       },
       text: [
         [
-          'نفس ۱۲ رو با دقت گوش کن. از ۶.۵ کلید بالاتر شروع می‌شه و تا نزدیک نت اصلی می‌آد. فکر می‌کنی رسید؟ نه: دوباره می‌ره تا ۴.۶. باز می‌آد پایین، این بار تا خود نت اصلی، و باز می‌ره بالا. آخرش هم یه قدم مونده به نت اصلی وایمیسه. تازه نفس ۱۳ آروم می‌شینه.',
-          'Listen to breath 12 with care. It begins 6.5 keys up and comes down until it is close to the home note. Has it arrived? No: it goes up again to 4.6. It comes down once more, this time to the home note itself, and goes up once more. And in the end it stops one step before the home note. Only breath 13 calmly settles.',
+          'نفس ۱۲ رو با دقت گوش کن. از ۶.۵ کلید بالاتر شروع می‌شه و تا نزدیک نت اصلی می‌آد. فکر می‌کنی رسید؟ نه: دوباره می‌ره تا ۴.۶. باز می‌آد پایین، این بار تا خود نت اصلی، و باز می‌ره بالا. آخرش هم یه قدم مونده به نت اصلی وایمیسه، و فقط توی یه لحظه آخر بهش می‌خوره. تازه نفس ۱۳ آروم می‌شینه.',
+          'Listen to breath 12 with care. It begins 6.5 keys up and comes down until it is close to the home note. Has it arrived? No: it goes up again to 4.6. It comes down once more, this time to the home note itself, and goes up once more. And in the end it stops one step before the home note, and touches it only in the very last moment. Only breath 13 calmly settles.',
         ],
       ],
       demo: 'avaz-down',

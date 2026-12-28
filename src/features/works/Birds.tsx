@@ -12,6 +12,7 @@ import { excerptOf, type Excerpt, type Span } from '../../engine/works/excerpt';
 import { PageTop } from '../../ui/PageTop';
 import { PartRows } from '../../ui/PartRows';
 import { Rich } from '../../ui/Rich';
+import { SignButton } from '../../ui/Sign';
 import { Terms } from '../../ui/Terms';
 import type { Birdsong } from './birdsong';
 import { useBirdsong } from './use';
@@ -116,9 +117,13 @@ function Step(props: {
           </button>
         )}
         {isPlaying && (
-          <button type="button" class="quiet" onClick={stop} data-testid="walk-stop">
-            Stop
-          </button>
+          <SignButton
+            class="quiet"
+            onClick={stop}
+            sign="stop"
+            says="Stop"
+            data-testid="walk-stop"
+          />
         )}
       </div>
       {step.canLean && (

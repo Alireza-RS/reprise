@@ -6,6 +6,7 @@
 
 import { spelledToMidi } from '../music/notes';
 import { HAIR } from '../score/score';
+import { HOLDS_FOR, HOLDS_ON } from '../score/asks';
 import { eventTicks, type SheetEvent, type SheetPitch } from '../score/sheet';
 import { gap, type Placed } from './filesong';
 import type { PartReading, Reading } from './reading';
@@ -162,6 +163,74 @@ export function joinVoices(part: PartReading, lengths: readonly number[]): void 
             if (isInChords) takeOut(one.placed, one.pitch);
           }
         }
+}
+
+/** The last time that a voice struck a key before a moment, if that was not long ago: whether a curve leads on from there, and to where. */
+function strokeBefore(voice: Reading, starts: readonly number[], at: number, midi: number) {
+  for (let bar = starts.findLastIndex((start) => start < at - HAIR); bar >= 0; bar -= 1) {
+    const last = voice.bars
+      .get(bar)
+      ?.findLast(
+        (one) =>
+          starts[bar]! + one.at < at - HAIR &&
+          one.event.pitches.some((p) => spelledToMidi(p) === midi),
+      );
+    const begins = starts[bar]! + (last?.at ?? 0);
+    if (at - begins > HOLDS_FOR + HAIR) return null;
+    if (last)
+      return {
+        ties: last.event.pitches.some((p) => p.tie && spelledToMidi(p) === midi),
+        ends: begins + eventTicks(last.event),
+      };
+  }
+  return null;
+}
+
+/**
+ * A chord may be broken and held: its notes come one after the other, each goes on sounding, and at last
+ * they stand together. Or little notes before it are held into it. Curves lead there over other notes, and
+ * no page of a song knows such: the chord gets a sign that says so (HOLDS_ON). Only where that is true of
+ * all its notes that came just before.
+ */
+export function holdBroken({ held, voices }: PartReading, starts: readonly number[]): void {
+  const all = [...voices.values()];
+  const events = (voice: Reading) =>
+    [...voice.bars].flatMap(([bar, list]) =>
+      list.sort((a, b) => a.at - b.at).map((placed) => ({ bar, placed })),
+    );
+  // Where the notes came in another voice of the staff, what is held of the chord goes over to it.
+  for (const voice of all)
+    for (const { bar, placed } of events(voice))
+      for (const pitch of placed.event.pitches.filter((p) => held.has(p))) {
+        const [at, midi] = [starts[bar]! + placed.at, spelledToMidi(pitch)];
+        const { grace, word: _w, joined: _j, signs: _s, chord: _c, ...bare } = placed.event;
+        if (grace?.some((one) => spelledToMidi(one) === midi)) continue;
+        if (strokeBefore(voice, starts, at, midi)?.ties) continue;
+        const from = all.find(
+          (one) =>
+            one !== voice && one.staff === voice.staff && strokeBefore(one, starts, at, midi)?.ties,
+        );
+        const end = { ...pitch };
+        if (!from || !putIn(from, bar, placed.at, { ...bare, pitches: [end] })) continue;
+        held.add(end);
+        takeOut(placed, pitch);
+      }
+  for (const voice of all)
+    for (const { bar, placed } of events(voice)) {
+      const { pitches, grace = [], signs = '' } = placed.event;
+      const at = starts[bar]! + placed.at;
+      const little = new Set(grace.map(spelledToMidi));
+      const byLittle = pitches.some((pitch) => little.has(spelledToMidi(pitch)));
+      const cameBefore = pitches.flatMap((pitch) => {
+        const midi = spelledToMidi(pitch);
+        const last = strokeBefore(voice, starts, at, midi);
+        if (last?.ties && isAt(last.ends, at)) return [];
+        if (byLittle) return little.has(midi) ? [held.has(pitch)] : [];
+        return last ? [last.ties && held.has(pitch)] : [];
+      });
+      if (cameBefore.length > 0 && cameBefore.every(Boolean))
+        placed.event = { ...placed.event, signs: `${HOLDS_ON}${signs}` };
+    }
 }
 
 /**

@@ -10,6 +10,7 @@ import { chunkLabel } from '../../engine/score/chunks';
 import type { SongPath } from '../../engine/skills/catalog';
 import { barsKnown, stepsOf, type Place, type Section } from '../../engine/songs/glance';
 import type { Song } from '../../engine/songs/library';
+import { PlayButton } from '../../ui/Sign';
 import { goingOn } from '../skills/Quest';
 import { EvenPieces } from './EvenPieces';
 
@@ -200,13 +201,12 @@ function Picked(props: {
         {whereElse(sections, place)}
       </p>
       <div class="row">
-        <button
-          type="button"
+        <PlayButton
+          isOn={!!props.onStop}
+          words="Hear it from here"
           onClick={props.onStop ?? (() => props.onHear(section.fromBar))}
           data-testid="hear-section"
-        >
-          {props.onStop ? 'Stop' : 'Hear it from here'}
-        </button>
+        />
         {next && (
           <a
             class="button primary"

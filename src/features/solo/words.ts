@@ -26,6 +26,9 @@ export const ONE_MOMENT: Both = ['یه لحظه…', 'One moment…'];
 export const DONE: Both = ['تموم شد', 'Done'];
 export const STOP: Both = ['قطعش کن', 'Stop'];
 export const LISTEN: Both = ['گوش کن', 'Listen'];
+export const HALT: Both = ['نگهش دار', 'Pause'];
+export const GO_ON: Both = ['ادامه بده', 'Go on'];
+export const FROM_THE_START: Both = ['از اول', 'From the start'];
 export const AGAIN: Both = ['دوباره', 'Again'];
 /** Moves all of it to where the learner sings. */
 export const TO_MY_VOICE: Both = ['با صدای من جورش کن', 'Fit it to my voice'];
@@ -77,7 +80,7 @@ const percent = (share: number): Both => {
 /** The app goes through a recording and writes down which notes are sung in it. */
 export const listening = (share: number): Both => {
   const [fa, en] = percent(share);
-  return [`اپ داره نت‌هاش رو پیدا می‌کنه… ${fa}`, `The app is working out its notes… ${en}`];
+  return [`داره نت‌هاش رو پیدا می‌کنه… ${fa}`, `The app is working out its notes… ${en}`];
 };
 
 /** One of the learner's own in the list of them, with how many of its phrases were sung well. */
@@ -103,7 +106,7 @@ export function aboutRecording(
 ): Both {
   const [shorter, shorterEn] = isCut
     ? [
-        ' اپ جمله‌های بلند رو نصف کرده تا راحت‌تر یاد بگیری.',
+        ' جمله‌های طولانی نصف شدن تا راحت‌تر یاد بگیری.',
         ' The app has cut long phrases in two, so that they are easier to learn.',
       ]
     : ['', ''];
@@ -115,8 +118,8 @@ export function aboutRecording(
           ` There is tahrir in ${sung === 1 ? 'one' : sung} of them: the voice leaps like that of a nightingale.`,
         ];
   return [
-    `${digits(phrases)} جمله، ${clock(seconds)}. هر جا خواننده نفس گرفته، یه جمله تموم شده.${shorter}${fa}`,
-    `${plural(phrases, 'phrase')}, ${minutes(seconds)}. Wherever the singer took a breath, a phrase ends.${shorterEn}${en}`,
+    `${digits(phrases)} جمله، ${clock(seconds)}. هر جا خواننده نفس گرفته، یه جمله تموم شده. این فقط علامته: خود فایل بریده نشده.${shorter}${fa}`,
+    `${plural(phrases, 'phrase')}, ${minutes(seconds)}. Wherever the singer took a breath, a phrase ends. That is only a mark: the file itself is not cut.${shorterEn}${en}`,
   ];
 }
 
@@ -165,11 +168,17 @@ export const aboutPicture = (
   `The shape of the singer’s voice: ${plural(notes, 'held note')}${hasTahrir ? ' and tahrir' : ''} in ${seconds.toFixed(1)} seconds${hasYours ? ', and your voice over it' : ''}.`,
 ];
 
+/** How far the voice is in it. */
+export const secondOf = (now: number, seconds: number): Both => [
+  `ثانیه ${digits(now.toFixed(1))} از ${digits(seconds.toFixed(1))}`,
+  `Second ${now.toFixed(1)} of ${seconds.toFixed(1)}`,
+];
+
 /** Where all of it was moved to. */
 export const movedBy = (cents: number): Both => {
   if (cents === 0)
     return [
-      'اگه برات زیادی بالا یا زیادی پایینه، همه‌ش رو با هم جابه‌جا کن. آهنگ همون می‌مونه. می‌تونی همون رو یه اکتاو پایین‌تر یا بالاتر هم بخونی، مثل وقتی که یه زن و یه مرد یه آهنگ رو با هم می‌خونن: اپ این رو غلط حساب نمی‌کنه.',
+      'اگه برات زیادی بالا یا زیادی پایینه، همه‌ش رو با هم جابه‌جا کن. آهنگ همون می‌مونه. می‌تونی همون رو یه اکتاو پایین‌تر یا بالاتر هم بخونی، مثل وقتی که یه زن و یه مرد یه آهنگ رو با هم می‌خونن: این غلط حساب نمی‌شه.',
       'If it is too high or too low for you, move all of it together. The tune stays the same. You can also sing the same an octave lower or higher, the way a woman and a man sing one song together: the app does not count that as a mistake.',
     ];
   const [fa, en] = further(cents);
@@ -284,7 +293,7 @@ function aboutNote({ outcome, off, isPianos }: Met, [fa, en]: Both): Both {
 function headOf(met: number, all: number): Both {
   if (all === 0)
     return [
-      'تا آخر خوندی. توی این جمله هیچ نتی کشیده نمی‌شه، پس اپ چیزی برای اندازه گرفتن نداره.',
+      'تا آخر خوندی. توی این جمله هیچ نتی کشیده نمی‌شه، پس چیزی برای اندازه گرفتن نیست.',
       'You sang it to the end. No note in this phrase is held, so there is nothing for the app to measure.',
     ];
   if (met === all)

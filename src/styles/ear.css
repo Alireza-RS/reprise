@@ -71,6 +71,13 @@
   /* As wide as the longer of its two words, so that nothing moves when it changes. */
   min-width: 13rem;
 }
+.ear-hear.play-button {
+  min-width: 5.4rem;
+}
+.ear-hear.play-button svg {
+  width: 1.9rem;
+  height: 1.9rem;
+}
 .ear-hear.on {
   border-color: var(--accent);
 }

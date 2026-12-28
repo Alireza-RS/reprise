@@ -327,6 +327,17 @@ export function needOf(
   };
 }
 
+/** What a few bars ask for that are to fill one line by themselves. */
+export function needOfLine(sheet: Sheet): Need {
+  const needs = needsOf(sheet);
+  const [bar, close] = (['ticks', 'close'] as const).map((of) =>
+    needs.reduce((sum, need) => sum + need[of], 0),
+  ) as [number, number];
+  // (No second line is ever thought of, so nothing else has to fit in beside them.)
+  const { lead } = needOf(sheet, needs);
+  return { lead, bar, longest: bar, pickup: 0, short: 0, close, wide: Infinity };
+}
+
 /**
  * The same where some of the voices are seen in each bar, others in another, and `own` at rest. `each` holds
  * what all bars ask for with each of these.

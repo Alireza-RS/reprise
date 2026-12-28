@@ -11,7 +11,7 @@ import type { Others } from './whole';
  * Which reading of pieces this is. It goes up by one whenever the app has learned to read the free
  * pieces, or files of notes, better: songs from before then offer to be brought up to date.
  */
-export const READING = 4;
+export const READING = 5;
 
 export interface SongRecord {
   /** Letters, digits and dashes only: it becomes part of skill ids. */

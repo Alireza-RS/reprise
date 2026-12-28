@@ -4111,3 +4111,104 @@ the keys of the piano left the screen; and on small phones with wide letters of 
 "Instruments" and "Understand" were broken in two.
 
 Not proven here: a real phone, and somebody who opens the app for the first time.
+
+## The signs are taught, and the lessons begin with the app itself (28 December 2026)
+
+Version 1.26.0. Seven lessons on the signs around the notes, each with something to try, a page with 27 signs and
+practice for them, which the sessions and the songs bring in. The first lesson says what happens when Start is
+pressed, and the sessions begin with it. The chapters in the list of lessons fold and stay folded.
+
+What the lessons say about the player was measured with the player itself, from the moments and strengths that it
+hands to the sound machine (`tests/signs.test.ts`):
+
+| Sign | What the player does |
+| --- | --- |
+| none, dot, line, dot and line | 94, 50, 100 and 75 percent of the note's time |
+| >, hat, sfz | 2.5, 3.5 and 3 decibels harder than without |
+| slur, on a violin | one beginning for all its notes, the last of them at 0.84 of its strength |
+| fermata | half as long again, at least 0.3 and at most 1.2 seconds |
+| comma | up to a quarter of a second taken from the note before |
+| little note | 0.07 seconds, taken from the note before, at every speed |
+
+Two faults of the player were found on the way and mended: a line over a note held it for 94 percent of its time
+like any other note, and the last of the dotted notes under a slur was shorter than the others.
+
+Five weeks planned for somebody made up, five minutes a day with one answer in twenty wrong: nothing comes back on
+the first day, 70 percent of the time goes to what comes back after the second week, and the longest session takes
+353 seconds.
+
+Found by these tests and mended: the plugin carried the new lessons twice and grew past its limit; on a phone 320
+points wide with large letters the name of a chapter was pressed into a column; on such a phone the last bar of a
+long page to walk through was too narrow to press.
+
+Not proven here: whether anybody learns a sign faster in this way, and how any of it sounds. Nobody has listened.
+
+## A voice to look into, and a place for a recording of one's own (28 December 2026)
+
+Version 1.26.0. In the drawn line of a singer there were gaps, and somebody who looked at them heard something there
+all the same. They were right: the singer says an "sh" or a "p" there, which is only air and has no height that could
+be drawn. Nothing in the app had said so, and nobody could stop in the middle and listen again. Now the first of
+eleven lessons on avaz is about which sounds carry a note, with a hand on one's own throat and with the microphone. An
+upright band stands where such a sound is, a key under every picture says what is what in it, and every voice with a
+picture can be paused, gone on with, and heard from any place in it.
+
+Mohammad Motamedi sings in six of the dastgahs and in three of the lessons, and one chooses on the page whose voice
+one hears. A recording of one's own, or a stretch of it, can be put in a dastgah and is one more voice there. And
+play, pause and stop are signs without words, in some 35 parts of the app.
+
+The app was at fault too. In some gaps the singer was singing and the ear had lost the voice, and where a room rings
+on after a note it missed most of the quick leaps. Version 1.24.0 had counted 14 leaps in the breath with which the
+lessons begin. There are 24.
+
+| Measured | Before | Now |
+| --- | --- | --- |
+| Quick leaps found, of 288 made-up ones | 276 | 285 |
+| The same in a made-up room that rings on for two seconds | 66 | 188 |
+| How long the line runs on there after the voice has ended | 0.795 seconds | 0.015 seconds |
+| A recording of ten minutes, opened as one's own: until its phrases and its map are there | 8 seconds | 18 seconds |
+
+The better ear is slower, as the last line says. Lines that were kept from an earlier version are made anew, once, when
+their recording is opened.
+
+Can the notes alone tell in which dastgah somebody sings? How long the voice stays at each height was held against
+known recordings, and at best 7 of 11 came out right, for the branches of Shur lie close to each other. So the app does
+not guess: it asks.
+
+Found by these tests and mended: whoever left a lesson as soon as a step was read saw one step too few in the new list
+with chapters, until the list was opened again.
+
+Not proven here: nobody has held a hand to their throat with these pages yet, and no real voice has spoken into the
+lesson. A made-up one was heard as a note of 196 vibrations a second, and a made-up hiss as air. In a room with a long
+echo a third of the quickest leaps are still lost. In which dastgah each of the six pieces is sung was read, and not
+heard. And nobody has listened to any of it here.
+
+## Fingers, chords and signs on the page, and notes that are held (28 December 2026)
+
+Version 1.26.0. Of the faults that had been mended for most pieces and not for all, 1.24.2 finished five. These are
+the other four. The numbers of the fingers stand at their notes, and chord names wherever the source has them.
+Triplet brackets, trills, letters and wedges make room for each other. A broken chord that is held on, or a little
+note that stays down, is not struck a second time in files of one's own, and files of MuseScore 4.80, which writes
+ties, slurs and wedges in a new way, are read like older ones. And no key of the harp, the plucked bass, the
+marimba, the vibraphone and the glockenspiel jumps out beside its neighbour.
+
+| Measured | Before | Now |
+| --- | --- | --- |
+| Finger numbers on the pages of the free pieces | 0 | 46,989, on 346 pages |
+| Pages on which signs lie on each other, of 4,321, on a computer | 304 | 44 |
+| Held notes struck again, in 1,623 songs read as files of one's own | 1,133 | 357 at most |
+| Two neighbouring keys, the largest difference in loudness | 19 phon (vibraphone) | 5 phon (marimba) |
+
+| Run here, for all of version 1.26.0 | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,122, all pass, those that count days in four time zones |
+| Browser tests | all 363 pass |
+| Inside Obsidian 1.15.1 | all 64 pass |
+| The plugin's main file | 4.465 MB of the 4.5 that it may have |
+
+Left as they are, each for a reason. Ten guitar pieces have no chord names in their source (Mutopia's 1656, 1657,
+1664, 1665, 1667, 1670, 1671, 1672, 1674 and 1675). On the 44 pages the bracket of a triplet mostly comes near a
+beam or a dot (377, 422, 2002). A note that is held from one voice into another is still struck again where neither
+voice has room for it, and so are broken chords of which only some notes stay down.
+
+Not proven here: nobody has listened to the instruments.

@@ -13,7 +13,7 @@ import { lengthOf, stretches, type VoicePoint } from '../voice/line';
 export type Span = [from: number, to: number];
 
 /** So long nothing is sung where somebody breathes, in ms. */
-const BREATH = 280;
+export const BREATH = 280;
 /** What is fainter than this share of the loudest near by only rings, or is a breath. Near by: within so many ms. */
 const FAINT = 0.12;
 const NEAR = 900;

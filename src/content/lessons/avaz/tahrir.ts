@@ -281,7 +281,7 @@ export const TAHRIR: LessonInFarsi = {
     },
   ],
   limits: [
-    'فقط صدای ۲ نفر این‌طوری اندازه‌گیری شده، و شاید بقیه جور دیگه‌ای بخونن. فقط از روی صدا نمی‌شه با اطمینان گفت تارهای صوتی چی کار می‌کنن: اپ هر چیزی رو که یه‌دفعه بالا بره و فوری برگرده یه پرش حساب می‌کنه.',
+    'فقط صدای ۲ نفر این‌طوری اندازه‌گیری شده، و شاید بقیه جور دیگه‌ای بخونن. فقط از روی صدا نمی‌شه با اطمینان گفت تارهای صوتی چی کار می‌کنن: اینجا هر چیزی که یه‌دفعه بالا بره و فوری برگرده یه پرش حساب می‌شه.',
     'Only 2 people were measured in this way, and others may do it differently. From the sound alone nobody can say for certain what the vocal folds do: the app counts whatever goes up all at once and is back right away as a leap.',
   ],
   sources: [

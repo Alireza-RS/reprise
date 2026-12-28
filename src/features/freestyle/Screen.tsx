@@ -11,6 +11,7 @@ import { inTracks, songs } from '../../app/state';
 import { HITS, nameOf, type Door } from '../../content/places';
 import { asFreestyle } from '../../engine/freestyle/takes';
 import { PageTop } from '../../ui/PageTop';
+import { PlayButton } from '../../ui/Sign';
 import { NotHere } from '../songs/BeatPage';
 import { allBeats } from '../songs/beats';
 import { begin, change, deskOf, isPlayingOn, KIND, type Desk } from './desk';
@@ -80,8 +81,9 @@ function Turn({ desk }: { desk: Desk }) {
   const plays = isPlayingOn(desk);
   return (
     <div class="free-turn">
-      <button
-        type="button"
+      <PlayButton
+        isOn={plays}
+        says="Play"
         class="primary"
         onClick={() => {
           if (plays) return stop();
@@ -90,9 +92,7 @@ function Turn({ desk }: { desk: Desk }) {
           begin(desk);
         }}
         data-testid="free-play"
-      >
-        {plays ? 'Stop' : 'Play'}
-      </button>
+      />
       <strong class="free-whose" data-testid="whose-turn">
         {plays ? <WhoseTurn desk={desk} /> : 'Press Play, and play along'}
       </strong>

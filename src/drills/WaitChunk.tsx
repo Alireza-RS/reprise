@@ -12,6 +12,7 @@ import { notes } from '../input/hub';
 import { Dock } from '../ui/Dock';
 import { Keyboard, keysFor } from '../ui/Keyboard';
 import { Notation } from '../ui/Notation';
+import { SignButton } from '../ui/Sign';
 import { Outcome } from './common';
 import type { DrillProps, DrillResult } from './types';
 
@@ -198,9 +199,13 @@ function WaitPassage({ def, fresh, onDone, song, targets, fromBar, toBar, cold }
       <Dock playing={index > 0 && !finished}>
         <div class="row">
           {!cold && (
-            <button type="button" onClick={listen} disabled={!!finished} data-testid="listen">
-              Hear it
-            </button>
+            <SignButton
+              onClick={listen}
+              disabled={!!finished}
+              sign="play"
+              says="Hear it"
+              data-testid="listen"
+            />
           )}
           {slip && !finished && (
             <span class="pill bad" data-testid="slip" role="status">

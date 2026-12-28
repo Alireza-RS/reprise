@@ -181,7 +181,8 @@ describe('the looks', () => {
     // And some that are set from outside: how far along a slider stands, by the slider; how many bars
     // a section of a song has, by its box; how many bars a line of a hit has, how wide each of them
     // is and how high its chords stand, by the line; how many steps a bar of drums has, by its grid;
-    // how many short syllables a foot of a poem is long, by the foot;
+    // how many short syllables a foot of a poem is long, by the foot; how much silence comes before
+    // a breath of a recording, by the breath;
     // the text of a card whose colour is the learner's own; and one that Obsidian sets on a phone.
     // Each rule that uses one has something to fall back on.
     const added = ADDED_NAMES.map((name) => `--${name}`);
@@ -195,6 +196,7 @@ describe('the looks', () => {
       '--need',
       '--steps',
       '--room',
+      '--before',
     ];
     expect(rest.sort()).toEqual([...added, ...boxes, '--view-bottom-spacing'].sort());
     for (const name of rest)
@@ -372,9 +374,9 @@ describe('the looks', () => {
     // In gold it stood out on the dark button of a light look and was lost on the light button of a dark one.
     expect(css).toMatch(/button\.big::after \{[^}]*background: currentColor;/);
     const rules = [...css.matchAll(/([^{}]*button\.big::after[^{}]*)\{([^}]*)\}/g)];
-    expect(rules.length).toBe(4);
+    expect(rules.length).toBe(5);
     expect(rules.filter((rule) => /(^|\s)(color|opacity)\s*:/.test(rule[2]!))).toEqual([]);
-    // The second one is for a device that sets all colours itself. In Farsi the arrow is turned round, and left out on the narrowest page.
+    // The second one is for a device that sets all colours itself. A button with a sign on it has no arrow. In Farsi it is turned round, and left out on the narrowest page.
     expect(rules[1]![2]).toContain('ButtonText');
   });
 

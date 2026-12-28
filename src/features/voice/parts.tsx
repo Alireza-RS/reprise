@@ -14,7 +14,7 @@ import { Lines, Named } from '../../ui/farsi';
 import { rangeWords } from './words';
 
 const NEEDED: Both = [
-  'برای اینکه اپ صدات رو بشنوه، میکروفن رو روشن کن.',
+  'برای اینکه صدات شنیده بشه، میکروفن رو روشن کن.',
   'For singing the app listens through the microphone.',
 ];
 const STAYS: Both = [

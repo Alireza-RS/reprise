@@ -2,10 +2,12 @@
 // and unpacked by the app's own code at its start.
 
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { constants, deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { packedTexts } from '../build/lessons';
+import { packedList, packedShapes, packedTexts } from '../build/lessons';
+import kept from '../borrowed/instruments/notes.json';
 import { TEXTS } from '../src/content/lessons/all';
 import { unpacked, unpackedText } from '../src/engine/files/unpack';
 
@@ -51,5 +53,29 @@ describe('the lessons in the plugin', () => {
     expect(code.length).toBeLessThan(0.45 * Number(size));
     // (Nothing in them may be lost on that way: they are text, numbers and lists.)
     expect(JSON.parse(text)).toEqual(TEXTS);
+  });
+
+  it('and so is the list of what is recorded of each instrument', () => {
+    const code = packedList(resolve('borrowed/instruments/notes.json'));
+    const [, packed, size] = /unpackedText\('([^']+)', (\d+)\)/.exec(code)!;
+    expect(JSON.parse(unpackedText(packed!, Number(size)))).toEqual(kept);
+  });
+
+  it('and so are the shapes of the signs on a page of notes, which draw the same as the library’s own', () => {
+    const file = resolve('node_modules/abcjs/src/write/creation/glyphs.js');
+    /** What the file hands on, run as the library's other files run it. */
+    const drawnBy = (code: string) => {
+      const out = {
+        exports: {} as { getPathForSymbol: (x: number, y: number, name: string) => unknown },
+      };
+      new Function('module', 'require', code)(out, () => ({ unpackedText }));
+      return out.exports;
+    };
+    const own = readFileSync(file, 'utf8');
+    const [ours, theirs] = [drawnBy(packedShapes(file)), drawnBy(own)];
+    const names = [...own.matchAll(/^\t'([^']+)': \{ d:/gm)].map(([, name]) => name!);
+    expect(names.length).toBeGreaterThan(80);
+    for (const name of [...names, 'noteheads.slash.whole'])
+      expect(ours.getPathForSymbol(3, 4, name), name).toEqual(theirs.getPathForSymbol(3, 4, name));
   });
 });

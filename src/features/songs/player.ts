@@ -196,6 +196,8 @@ interface Line<M> {
   joined?: boolean;
   /** The little notes before it, or before its chord. */
   little?: readonly number[];
+  /** One of these is this note, and is held into it. */
+  isLittleHeld?: boolean;
   isLittle?: boolean;
   /** A line, a dot or a trill that the page has at it. */
   asks?: Asks;
@@ -216,6 +218,7 @@ interface Asked<M> {
   hasPedal: boolean;
   /** Over how many seconds it slows down at its end. */
   slowsOver: number;
+  isExact?: boolean;
 }
 
 export interface Performance<M> {
@@ -301,6 +304,28 @@ function withLittle<M>(lines: readonly Line<M>[]): Line<M>[] {
     }),
   ];
 }
+
+/** The same, but the last of the notes that have dots under a curved line is as long as the others: the line leads to it, and nowhere from it. */
+function withLastOnes<M>(lines: Line<M>[]): Line<M>[] {
+  /** The notes of each voice that began last, and whether such a line leads to them, and on from them. */
+  const groups = new Map<number, { at: number; until: number; isLed: boolean; goesOn: boolean }>();
+  const out = [...lines];
+  const inOrder = lines.map((_, i) => i).sort((a, b) => lines[a]!.at - lines[b]!.at);
+  for (const i of inOrder) {
+    const { at, dur, voice, asks = {} } = lines[i]!;
+    let group = groups.get(voice);
+    if (!group || at - group.at > AT_ONCE) {
+      const isLed = group?.goesOn === true && Math.abs(at - group.until) < AT_ONCE;
+      const goesOn = asks.isDotted === true && asks.over === true;
+      group = { at, until: at + dur, isLed, goesOn };
+      groups.set(voice, group);
+    }
+    if (group.isLed && asks.isDotted) out[i] = { ...lines[i]!, asks: { ...asks, isCarried: true } };
+  }
+  return out;
+}
+/** What begins so many seconds after something is over follows it at once. */
+const AT_ONCE = 0.01;
 
 /** So much of its time a note with a dot is heard: half of it, and three quarters where a line over the dots says that one bow plays them all, or a stroke that each is to be broad. */
 const shareOf = ({ isDotted, isCarried, over }: Asks) =>
@@ -421,8 +446,8 @@ const levelAfter = ({ at, loud }: Key, seconds: number): number =>
 
 /** Has a page played: everything that sounds, and what each part of it does. */
 function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
-  const { under, strokes, bars, voices, players, hasPedal, slowsOver } = asked;
-  const lines = withLittle(asked.lines);
+  const { under, strokes, bars, voices, players, hasPedal, slowsOver, isExact = false } = asked;
+  const lines = withLastOnes(withLittle(asked.lines));
   const isAlone = players.length === 1 && under.length === 0;
   const isMany =
     players.includes('violins') &&
@@ -437,7 +462,7 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
       const as = isMany && line.isAlone && players[voice] === 'violins' ? 'violin' : players[voice];
       return {
         at,
-        dur: dur * (asks.isDotted ? shareOf(asks) : asks.over ? 1 : HELD),
+        dur: dur * (asks.isDotted ? shareOf(asks) : asks.over || asks.isBroad ? 1 : HELD),
         over: at + dur,
         midi,
         // (In an orchestra the seats say how loud each is, and the tune goes from one to the other.)
@@ -477,6 +502,7 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
   const struck = played(keys, {
     hasPedal: hasPedal && !isAlone,
     slowsOver,
+    isExact,
     ...(isMany ? { crowds: crowdsOf(placed) } : {}),
   });
   const few = () => {
@@ -607,8 +633,8 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
  * voice, from where to where a note of it is written, how many seconds a tick
  * takes, and how many ticks later than written it is played.
  */
-function linesOf(voices: readonly Standing[], clock: (tick: number) => number) {
-  const lines = prefs.value.loudAsWritten ? loudLines(voices) : [];
+function linesOf(voices: readonly Standing[], clock: (tick: number) => number, isTaught = false) {
+  const lines = isTaught || prefs.value.loudAsWritten ? loudLines(voices) : [];
   return (voice: number, from: number, to: number, later = 0) => {
     const line = lines[voice];
     if (!line) return undefined;
@@ -673,6 +699,7 @@ interface Standards {
   moves: readonly number[];
   /** All of it is played on an organ. */
   isOrgan: boolean;
+  isTaught?: boolean;
 }
 
 /** A breath takes this much of the note before it, and no more than so many seconds. */
@@ -680,7 +707,7 @@ const BREATH = { share: 0.3, most: 0.25 };
 
 /** When the notes of a page sound, and how loud, and the clock that they go by. */
 function inSeconds<M>(notes: readonly Stands<M>[], page: Standards) {
-  const { voices, said, steady, eyes, moves, isOrgan } = page;
+  const { voices, said, steady, eyes, moves, isOrgan, isTaught } = page;
   const clock = waiting(steady, eyes, [...notes.map(({ at }) => at), ...moves], isOrgan);
   const signs = levelsOf(
     voices.map(({ loud }) => loud),
@@ -689,6 +716,7 @@ function inSeconds<M>(notes: readonly Stands<M>[], page: Standards) {
   const louds = linesOf(
     voices.map((voice, v) => ({ ...voice, loud: signs[v]! })),
     clock,
+    isTaught,
   );
   const alone = said.map(aloneIn);
   const lines = notes.map(({ from, to, at: place, asks, ...note }): Line<M> => {
@@ -715,19 +743,22 @@ function inSeconds<M>(notes: readonly Stands<M>[], page: Standards) {
  * voice, where the page is a part of something larger and cannot know by
  * itself. What is only listened to for its mistakes is not played as a whole
  * piece is: no bar comes again then, nobody waits, there is no pedal, and no
- * end that slows down.
+ * end that slows down. And where a lesson shows what a sign does, `isTaught`,
+ * it does so whatever the learner has chosen for songs, and nothing else
+ * differs from note to note.
  */
 export function asPlayed(
   sheet: Sheet,
   isWhole = true,
   cast?: readonly (Instrument | null)[],
+  isTaught = false,
 ): Performance<Place> {
   const order = isWhole ? orderOf(sheet) : [...sheet.bars.keys()];
   const timed = inTime(sheet);
   const steady = clockOf(timed, order, secondsPerQuarter(sheet) / TICKS_PER_QUARTER);
   const under = sheet.voices.length > 1 ? [] : accompanySheet(sheet, order);
   const named = cast ?? playersOfSheet(sheet);
-  const players = asWritten() ? [...named] : sheet.voices.map(() => null);
+  const players = isTaught || asWritten() ? [...named] : sheet.voices.map(() => null);
   const sung = sungIn(sheet);
   const signs = loudnessOf(sheet);
   const holds = inForce(sheet);
@@ -745,7 +776,7 @@ export function asPlayed(
   for (const b of order) {
     bars.push({ at: now, bar: b });
     eyes.push(...waits[b]!.map(({ from, to }) => ({ from: now + from, to: now + to })));
-    for (const { at, dur, over = false, midi, place, little } of written[b]!) {
+    for (const { at, dur, over = false, midi, place, little, isLittleHeld } of written[b]!) {
       const from = at * TICKS_PER_QUARTER;
       const top = Math.max(...midi);
       const { word, joined } = sheet.bars[b]!.voices[place.voice]![place.event]!;
@@ -754,6 +785,7 @@ export function asPlayed(
         ...{ from, to: from + dur * TICKS_PER_QUARTER },
         asks: { ...asksAt(sheet, place, holds[b]!.key), over },
         ...(little ? { little } : {}),
+        ...(isLittleHeld ? { isLittleHeld } : {}),
         ...(word ? { word } : {}),
         ...(joined ? { joined } : {}),
       };
@@ -771,6 +803,7 @@ export function asPlayed(
     eyes: isWhole ? eyes : [],
     moves: [...under, ...beaten].map(({ at }) => at),
     isOrgan: named.every(isOrgan),
+    isTaught,
   });
   return performed({
     lines,
@@ -785,6 +818,7 @@ export function asPlayed(
     voices: sheet.voices.map((voice, v) => ({ ...voice, isSung: sung[v]! })),
     players,
     hasPedal: isWhole,
+    isExact: isTaught,
     // (A drummer keeps the time to the last stroke: with drums nothing slows down.)
     slowsOver:
       isWhole && beaten.length === 0
@@ -912,6 +946,7 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
       isTop: tops.get(`${voice}@${startTick}`) === note.midi,
       asks: note.asks ?? {},
       ...(note.little ? { little: note.little.map(Math.round) } : {}),
+      ...(note.isLittleHeld ? { isLittleHeld: true } : {}),
       ...(note.lyric ? { word: note.lyric } : {}),
       ...(note.lyricContinues ? { joined: true } : {}),
     })),

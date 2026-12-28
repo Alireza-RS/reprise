@@ -16,6 +16,7 @@ import { blocksOf, HIGH, reachOfSpots, WIDE } from '../../engine/player/piece';
 import { penAtEnd } from '../../engine/score/pen';
 import { pageFor } from '../../engine/transcribe/draft';
 import { More } from '../../ui/More';
+import { PlayButton } from '../../ui/Sign';
 import { playableOf, type Playable } from '../instruments/families';
 import { keepDraft, newDraftId } from '../songs/drafts';
 import { begin, change, isPlayingOn, keep, KIND, type Desk, type Take } from './desk';
@@ -94,14 +95,12 @@ function One(props: { desk: Desk; take: Take; called: string; isKept: boolean })
       </span>
       <Picture take={take} />
       <span class="row left">
-        <button
-          type="button"
+        <PlayButton
+          isOn={isHeard}
           class={isHeard ? '' : 'primary'}
           onClick={() => (isHeard ? stop() : hear(false))}
           data-testid="take-hear"
-        >
-          {isHeard ? 'Stop' : 'Hear it'}
-        </button>
+        />
         {take.place && !base.isRound && !isHeard && (
           <button type="button" onClick={() => hear(true)} data-testid="take-whole">
             In the whole song

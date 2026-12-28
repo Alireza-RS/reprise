@@ -265,6 +265,10 @@ export class Store {
     return this.db.blobs.get(id);
   }
 
+  async hasBlob(id: string): Promise<boolean> {
+    return (await this.db.blobs.where('id').equals(id).count()) > 0;
+  }
+
   async listBlobs(kind: string): Promise<Omit<BlobRecord, 'blob'>[]> {
     const records = await this.db.blobs.where('kind').equals(kind).toArray();
     return records

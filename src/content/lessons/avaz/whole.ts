@@ -20,8 +20,8 @@ export const WHOLE: LessonInFarsi = {
     'All that you have learned, together, in one whole avaz. And then you, without help.',
   ],
   opening: [
-    'یادته توی درس اول یه نفس شنیدی، و گفتیم شاید فقط یه موج بود که اومد و رفت؟ توی اون صدا هیچی عوض نشده. اونی که عوض شده، تویی. بیا ببینیم چقدر.',
-    'Do you remember hearing one breath in the first lesson, and how we said that perhaps it was only a wave that came and went? Nothing in that voice has changed. The one who has changed is you. Let us see how much.',
+    'یادته توی درس نفس یه نفس شنیدی، و گفتیم شاید فقط یه موج بود که اومد و رفت؟ توی اون صدا هیچی عوض نشده. اونی که عوض شده، تویی. بیا ببینیم چقدر.',
+    'Do you remember hearing one breath in the lesson on the breath, and how we said that perhaps it was only a wave that came and went? Nothing in that voice has changed. The one who has changed is you. Let us see how much.',
   ],
   steps: [
     {
@@ -60,8 +60,8 @@ export const WHOLE: LessonInFarsi = {
       title: ['همون یه نفس', 'That one breath'],
       text: [
         [
-          'و این همون نفس درس اوله، ۱۰.۵ ثانیه. اول بدون نگاه کردن گوش کن و بشمر چند تا چیزش رو می‌شناسی. بعد با نوشته‌ها.',
-          'And this is the breath of the first lesson, 10.5 seconds. Listen without looking first, and count how many things in it you know. Then with the words.',
+          'و این همون نفسه، ۱۰.۵ ثانیه. اول بدون نگاه کردن گوش کن و بشمر چند تا چیزش رو می‌شناسی. بعد با نوشته‌ها.',
+          'And this is that very breath, 10.5 seconds. Listen without looking first, and count how many things in it you know. Then with the words.',
         ],
       ],
       demo: 'avaz-again',

@@ -132,6 +132,20 @@ BARS = {"marimba", "xylophone", "glockenspiel", "vibraphone"}
 # Where a note's shape misleads by octaves (a soft pluck is mostly thump), the octave in the file's
 # name is believed instead: so many octaves lie between how this library counts and a piano's keys.
 OCTAVES = {"pluckedbass": 2}
+# What is struck or plucked is as loud as its neighbours in its loudest moment. But an ear goes by the
+# half second after it as well, and there one string or bar rings on and the next one is a mere knock:
+# from key to key some instruments jumped by up to 19 phon (10 are twice as loud). So many decibels each
+# recording gets for that, the lowest first: what brings its loudness after Zwicker, at the stroke and in
+# the half second after it, to a line through that of the keys around it. No step is above 6.5 now.
+EVENED = {
+    "harp": (0, 0, -1, 0, -2, 0, -3.5, 0, -2.5, -1.5, -1, 0, 0, -2.5, -2, 0, 0, -2.5, 0, -2, 2.5),
+    "marimba": (-1.5, 3, 0, -8.5, -5.5, -2, -1.5, -1.5, -2, 1),
+    "glockenspiel": (1, -2.5, 2, 6, -4, 1.5),
+    "vibraphone": (9.5, -5.5, -6, -5, -4.5, -3.5, 0, 0, 1, 0),
+    "pluckedbass": (0, 4, -2, -5, -3, 3, 2.5, 0, 0, -2),
+}
+# Of this one the second tone is the loudest, and lies 40 cents under all the others: they count.
+SOUNDS_AT = {("pluckedbass", 31): 30.92}
 # The files of the five kettledrums do not say which notes they are. What is heard as a kettledrum's
 # note is the tone with which three others make 1 : 1.5 : 2 : 2.4. It was looked up in each.
 HEIGHTS = {"Timpani1": 41.53, "Timpani2": 46.84, "Timpani3": 49.54, "Timpani4": 52.48, "Timpani5": 54.62}
@@ -595,7 +609,7 @@ def pack(name):
         if not heights[file] and round(midi) % 12 != named(file):
             print(f"   ! {file} sounds as key {midi:.2f}, which its name does not say: left out")
             continue
-        taken.append((midi, file, x, floor))
+        taken.append((SOUNDS_AT.get((name, round(midi)), midi), file, x, floor))
     taken.sort(key=lambda one: one[0])
     # About every third key is enough: the app runs a note a little faster or slower for the keys between.
     kept = []
@@ -609,8 +623,8 @@ def pack(name):
         cut = [(x, None) for x in evened([x for x, _ in cut])]
     strip = Strip()
     notes = []
-    for (midi, file, _, floor), (x, turn) in zip(kept, cut):
-        x = x / loudness(x, kind)
+    for (midi, file, _, floor), (x, turn), more in zip(kept, cut, EVENED.get(name, [0] * len(kept)), strict=True):
+        x = x / loudness(x, kind) * 10 ** (more / 20)
         at, long = strip.add(x)
         note = {"midi": round(float(midi), 4), "at": at, "long": long}
         if turn:

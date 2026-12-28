@@ -4,9 +4,10 @@
 import { solos } from '../../app/state';
 import { ResultShown } from '../../drills/common';
 import type { Solo } from '../../engine/solo/solo';
+import { Named } from '../../ui/farsi';
 import type { Daramad } from './daramad';
 import { useKnown, Waiting } from './known';
-import { Fetched, Listen } from './Passage';
+import { Fetched } from './Passage';
 import { PhraseTry } from './PhraseTry';
 import { bring, useTake } from './takes';
 import { triesOn } from './tries';
@@ -18,11 +19,14 @@ export function SingHere({ of, at }: { of: Daramad; at: number }) {
   if (take && solo) return <Phrase id={take.id} solo={solo} at={at} />;
   return (
     <>
-      <Listen
-        isOn={false}
+      <button
+        type="button"
+        class="primary"
         onClick={() => void bring(of).catch(() => undefined)}
-        says={['بیار که بخونیم', 'Fetch it, and let us sing']}
-      />
+        data-testid="demo-play"
+      >
+        <Named of={['بیار که بخونیم', 'Fetch it, and let us sing']} />
+      </button>
       <Fetched all={[of]} />
     </>
   );

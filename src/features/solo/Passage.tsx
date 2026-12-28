@@ -3,19 +3,25 @@
 // side on one scale, to be told apart. Until an opening has been fetched there
 // is only the button, and what is said of its size.
 
+import type { JSX } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { digits, named, type Both, type Verse } from '../../app/farsi';
 import { passageOf } from '../../engine/solo/places';
 import { within, type Span } from '../../engine/solo/phrases';
-import { Beyt, Lines, Named, spoken } from '../../ui/farsi';
+import { Beyt, Lines, Named, spoken, useSpoken } from '../../ui/farsi';
+import { listed } from '../../app/format';
+import { isHis } from '../../engine/solo/his';
+import { SignButton } from '../../ui/Sign';
+import { His } from './Credit';
 import type { Daramad } from './daramad';
 import { DidNotWork, OnItsWay } from './fetching';
-import { PhrasePicture, SmallLine, withEveryBeat } from './Picture';
+import { PhrasePicture, SmallLine, withEveryBeat, type Said } from './Picture';
+import { useScrub } from './scrub';
 import { useLatest, useSounding, type Sounding } from './sounding';
 import { isAway, useTake, type Take } from './takes';
-import { inMB, LISTEN, NOT_HERE, STOP } from './words';
+import { FROM_THE_START, GO_ON, HALT, inMB, LISTEN, NOT_HERE } from './words';
 
-/** What has to be said of the openings that a part of a page needs: how much is fetched, how far that has come, or why it did not work. */
+/** What has to be said of the openings that a part of a page needs: how much is fetched, how far that has come, or why it did not work, and whose voice it is. */
 export function Fetched({ all }: { all: readonly Daramad[] }) {
   const each = [...new Set(all)];
   const away = each.filter(isAway);
@@ -29,11 +35,12 @@ export function Fetched({ all }: { all: readonly Daramad[] }) {
         <Lines
           class="small muted"
           of={[
-            `بار اول ${away.length > 1 ? 'درآمدهای' : 'درآمد'} ${named(away.map(({ name }) => name[0]))} دانلود می‌شه (${fa}). بعد همیشه همین‌جاست.`,
-            `The first time the ${away.length > 1 ? 'daramads' : 'daramad'} of ${away.map(({ name }) => name[1]).join(' and ')} ${away.length > 1 ? 'are' : 'is'} downloaded (${en}). After that ${away.length > 1 ? 'they are' : 'it is'} always here.`,
+            `بار اول ${named(away.map(({ title }) => title[0]))} دانلود می‌شه (${fa}). بعد همیشه همین‌جاست.`,
+            `Downloaded the first time (${en}): ${listed(away.map(({ title }) => title[1]))}. After that always here.`,
           ]}
         />
       )}
+      {each.some(({ from }) => isHis(from)) && <His />}
     </>
   );
 }
@@ -54,34 +61,51 @@ export const Missing = ({ of }: { of: Sounding }) =>
     </div>
   ) : null;
 
-/** The one button that makes the voice sound, and stops it. */
+/** The one button that makes the voice sound, halts it, and lets it go on. Beside it, once there is a way back, the one to its beginning. */
 export function Listen(props: {
-  isOn: boolean;
-  onClick: () => void;
-  /** What it says while all is quiet. */
+  of: Sounding;
+  /** Makes it sound, while there is nothing yet. */
+  hear: () => void;
+  /** What will be heard, where that has to be said. */
   says?: Both;
   isMain?: boolean;
 }) {
-  const { isOn, onClick, says = LISTEN, isMain = true } = props;
+  const { of, hear, says, isMain = true } = props;
+  const spoken = useSpoken();
+  const isOn = of.on !== null;
+  const common = {
+    class: isMain && !of.isRunning ? 'primary' : '',
+    'aria-pressed': of.isRunning,
+    onClick: !isOn ? hear : of.isHalted ? of.goOn : of.halt,
+    'data-testid': 'demo-play',
+  };
   return (
-    <button
-      type="button"
-      class={isMain && !isOn ? 'primary' : ''}
-      aria-pressed={isOn}
-      onClick={onClick}
-      data-testid="demo-play"
-    >
-      <Named of={isOn ? STOP : says} />
-    </button>
+    <span class="listen">
+      <SignButton
+        {...common}
+        sign={of.isRunning ? 'pause' : 'play'}
+        says={spoken(!isOn ? LISTEN : of.isHalted ? GO_ON : HALT)}
+        words={!isOn && says && <Named of={says} />}
+      />
+      {isOn && (
+        <SignButton
+          class="quiet"
+          onClick={of.again}
+          sign="start"
+          says={spoken(FROM_THE_START)}
+          data-testid="demo-again"
+        />
+      )}
+    </span>
   );
 }
 
 /** The mark that runs over a drawing, exactly where the voice is. The drawing begins at `from` and is so many seconds wide. */
 export function NowMark({ of, from, wide }: { of: Sounding; from: number; wide: number }) {
   const mark = useRef<HTMLElement>(null);
-  const { at, isRunning } = of;
+  const { at, isThere } = of;
   useLayoutEffect(() => {
-    if (!isRunning) return;
+    if (!isThere) return;
     return withEveryBeat((seen) => {
       const share = ((at(seen) ?? from) - from) / wide;
       mark.current?.style.setProperty(
@@ -89,8 +113,8 @@ export function NowMark({ of, from, wide }: { of: Sounding; from: number; wide: 
         `${(100 * Math.min(1, Math.max(0, share))).toFixed(2)}%`,
       );
     });
-  }, [isRunning, from, wide]);
-  return isRunning ? <i class="now-mark" ref={mark} /> : null;
+  }, [isThere, from, wide]);
+  return isThere ? <i class="now-mark" ref={mark} /> : null;
 }
 
 // ---- one passage --------------------------------------------------------------------------
@@ -140,16 +164,19 @@ export function Passage(props: {
   of: Daramad;
   span: Span;
   sung?: SungVerse;
+  /** Its words piece by piece, under the line. */
+  said?: readonly Said[];
   /** How slow it can be made. */
   speeds?: readonly number[];
 }) {
-  const { of, span, sung, speeds = [] } = props;
+  const { of, span, sung, said, speeds = [] } = props;
   const { take } = useTake(of);
   const [speed, setSpeed] = useState(1);
   const voice = useSounding();
   const phrase = useMemo(() => take && passageOf(take.known, span), [take, ...span]);
   const word = useLatest(voice, sung?.begins ?? NOTHING);
-  const hear = (how: number) => voice.play('it', of, span, { speed: how });
+  const hear = (how = speed, from?: number, isHeld = false) =>
+    voice.play('it', of, span, { speed: how, from, isHeld });
   return (
     <>
       {sung && <Beyt of={sung.verse} now={word} isBare />}
@@ -161,20 +188,21 @@ export function Passage(props: {
           mine={NONE}
           at={msFrom(voice, span[0])}
           isRunning={voice.isRunning}
+          isHalted={voice.isHalted}
+          onHear={(ms, isHeld) => hear(speed, span[0] + ms / 1000, isHeld)}
+          said={said}
           isWhole
         />
       )}
       <div class="row">
-        <Listen
-          isOn={voice.on !== null}
-          onClick={() => (voice.on === null ? hear(speed) : voice.stop())}
-        />
+        <Listen of={voice} hear={() => hear()} />
         <Speeds
           of={speeds}
           now={speed}
           onPick={(next) => {
             setSpeed(next);
-            hear(next);
+            // (Slowed in the middle it goes on from there.)
+            hear(next, voice.at(performance.now()) ?? undefined, voice.isHalted);
           }}
         />
       </div>
@@ -182,6 +210,28 @@ export function Passage(props: {
       <Fetched all={[of]} />
     </>
   );
+}
+
+/**
+ * A button with the line of a voice on it. The first press chooses it, and it is heard from its beginning.
+ * After that a press on the line is one on a place in it. Drawn along it, a finger always chooses a place.
+ */
+export function Drawing(
+  props: Omit<JSX.IntrinsicElements['button'], 'type' | 'onClick'> & {
+    isOn: boolean;
+    press: () => void;
+    put: (share: number, isHeld: boolean) => void;
+    /** Only this part of it is the drawing. */
+    part?: string;
+  },
+) {
+  const { isOn, press, put, part, ...rest } = props;
+  const scrub = useScrub(
+    (share, isHeld) => (isOn || isHeld ? put(share, isHeld) : press()),
+    press,
+    part,
+  );
+  return <button {...rest} type="button" {...scrub} />;
 }
 
 // ---- some of them side by side ------------------------------------------------------------
@@ -216,10 +266,10 @@ export function Beside(props: {
   /** The one that was heard last: another speed is for that one. */
   const [last, setLast] = useState(0);
   const voice = useSounding();
-  const hear = (k: number, how: number) => {
+  const hear = (k: number, how = speed, from?: number, isHeld = false) => {
     const { name, of, span } = parts[k]!;
     setLast(k);
-    voice.play(name[1], of, span, { speed: how });
+    voice.play(name[1], of, span, { speed: how, from, isHeld });
   };
   const [first, second] = [...new Set(parts.map(({ of }) => of))];
   const [a, b] = [useTake(first!), useTake(second ?? first!)];
@@ -247,12 +297,16 @@ export function Beside(props: {
         {parts.map(({ name, of, span }, k) => {
           const [isOn, seconds, line] = [voice.on === name[1], span[1] - span[0], lines[k]];
           return (
-            <button
+            <Drawing
               key={name[1]}
-              type="button"
-              class={`hear${isOn ? ' on' : ''}`}
-              aria-pressed={isOn}
-              onClick={() => (isOn ? voice.stop() : hear(k, speed))}
+              class={`hear${isOn ? ' on' : ''}${isOn && voice.isRunning ? ' is-running' : ''}`}
+              aria-pressed={isOn && voice.isRunning}
+              part=".hear-shape"
+              isOn={isOn}
+              press={() => voice.press(name[1], () => hear(k))}
+              put={(share, isHeld) =>
+                hear(k, speed, span[0] + Math.min(seconds, share * scale.longest), isHeld)
+              }
               data-testid="hear-word"
             >
               <Named of={name} />
@@ -268,7 +322,7 @@ export function Beside(props: {
                   </span>
                 )}
               </span>
-            </button>
+            </Drawing>
           );
         })}
       </div>
@@ -279,7 +333,7 @@ export function Beside(props: {
             now={speed}
             onPick={(next) => {
               setSpeed(next);
-              hear(last, next);
+              hear(last, next, voice.at(performance.now()) ?? undefined, voice.isHalted);
             }}
           />
         </div>

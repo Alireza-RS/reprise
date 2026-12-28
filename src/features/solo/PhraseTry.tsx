@@ -24,16 +24,20 @@ import { takeOver } from '../../ui/demos/kit';
 import { Dock } from '../../ui/Dock';
 import { Lines, Named, useFarsi, useSpoken } from '../../ui/farsi';
 import { Fold } from '../../ui/Fold';
+import { SignButton } from '../../ui/Sign';
 import { isOwn, useHearing } from '../voice/hearing';
 import { hearsItself } from '../voice/itself';
 import { useResultInView } from '../voice/parts';
 import { useDrone } from './drone';
 import { doneOn, fineOf, heardAt, isAsked, pageOf } from './keep';
 import { PhrasePicture } from './Picture';
+import { Piece } from './sounding';
 import {
   aboutLeaps,
   AGAIN,
   DONE as FINISHED,
+  GO_ON,
+  HALT,
   LISTEN,
   NOT_HERE,
   ONE_MOMENT,
@@ -96,12 +100,16 @@ const ALLOW_IT: Both = [
 const GOES_ON = {
   ready: ONE_MOMENT,
   playing: LISTEN,
+  halted: [
+    'نگهش داشتی. هر جای شکل رو بزنی، از همون‌جا می‌شنوی.',
+    'You paused it. Press anywhere in the picture to hear it from there.',
+  ],
   asking: [
     'میکروفن داره روشن می‌شه… اگه پرسید، اجازه بده.',
     'Waiting for the microphone… If you are asked, allow it.',
   ],
   singing: [
-    'بخون، عجله نکن. تموم که شد، اپ خودش می‌فهمه.',
+    'بخون، عجله نکن. تموم که شد، خودش می‌فهمه.',
     'Sing, and take your time. The app notices when you are done.',
   ],
   looking: ['ببینیم چطور خوندی…', 'Let us see how you sang it…'],
@@ -155,7 +163,13 @@ export function PhraseTry(props: {
     isHere: true,
     /** Counts what was asked for, so that nothing comes back that is not wanted any more. */
     turn: 0,
-    playing: null as (Playing & { speed: number }) | null,
+    playing: null as Playing | null,
+    /** The phrase as it was heard last, how fast, and what comes after it. */
+    piece: null as Piece | null,
+    how: 0,
+    then: () => undefined as void,
+    /** Where a finger holds it before it was heard at all, in seconds of the recording. */
+    held: null as number | null,
     blocks: null as Float32Array[] | null,
     since: 0,
     isPrivate: null as boolean | null,
@@ -169,6 +183,8 @@ export function PhraseTry(props: {
     now.turn += 1;
     now.playing?.stop();
     now.playing = null;
+    now.piece?.halt();
+    now.held = null;
     now.blocks = null;
     setReplaying(false);
   };
@@ -200,6 +216,7 @@ export function PhraseTry(props: {
   useEffect(() => {
     const { next } = comes;
     comes.next = 'rest';
+    live.current.piece = null;
     setTried(null);
     setHeard(false);
     if (next === 'hear') void sound(rest);
@@ -209,36 +226,60 @@ export function PhraseTry(props: {
 
   // ---- it sounds ----
 
-  /** Plays the phrase, and then goes on with something. */
-  const sound = async (then: () => void, how = speed.value) => {
+  /** Plays the phrase, from its beginning or from a moment of the recording on, and then goes on with something. */
+  const sound = async (then: () => void, from = span[0]) => {
     takeOver(makeWay);
+    const now = live.current;
+    const how = speed.value;
     quiet();
-    showPicture();
-    setTried(null);
-    setMissing(false);
-    const { turn } = live.current;
-    const isWanted = () => live.current.isHere && live.current.turn === turn;
-    setPhase('ready');
-    await audioReady();
-    const buffer = await heardAt(id, solo, known.line, span, { speed: how, cents: moved }).catch(
-      () => null,
-    );
-    if (!isWanted()) return;
-    if (!buffer) {
-      setMissing(true);
-      return rest();
+    now.then = then;
+    if (from === span[0]) {
+      showPicture();
+      setTried(null);
     }
-    const ended = () => {
+    setMissing(false);
+    const { turn } = now;
+    const isWanted = () => now.isHere && now.turn === turn;
+    if (!now.piece || now.how !== how) {
+      setPhase('ready');
+      now.held = from;
+      now.piece = null;
+      await audioReady();
+      const asked = heardAt(id, solo, known.line, span, { speed: how, cents: moved });
+      const buffer = await asked.catch(() => null);
       if (!isWanted()) return;
-      live.current.playing = null;
-      then();
-    };
-    // Somebody who answers at once is heard at once: what comes after the singer's last note is silence.
-    const sounds = (phrase.line.at(-1)?.ms ?? 0) / 1000 / how;
-    const playing = playRecorded(buffer, audio().currentTime + 0.06, ended, sounds);
-    live.current.playing = { ...playing, speed: how };
+      if (!buffer) {
+        setMissing(true);
+        return stop();
+      }
+      // Somebody who answers at once is heard at once: what comes after the singer's last note is silence.
+      const sounds = (phrase.line.at(-1)?.ms ?? 0) / 1000;
+      now.piece = new Piece(buffer, span[0], how, () => now.isHere && now.then(), sounds);
+      now.how = how;
+    }
+    await audioReady();
+    if (!isWanted()) return;
+    now.held = null;
+    now.piece.playFrom(from);
     setHeard(true);
     setPhase('playing');
+  };
+  /** Where the singer is, or was halted, in seconds of the recording. */
+  const placeAt = (when: number) => live.current.held ?? live.current.piece?.at(when) ?? span[0];
+  const halt = (place = placeAt(performance.now())) => {
+    const now = live.current;
+    now.turn += 1;
+    if (now.piece) now.piece.halt(place);
+    else now.held = place;
+    setPhase('halted');
+  };
+  /** A finger on the picture. What was to come after the phrase is off then: somebody wants to look at a place in it. */
+  const put = (ms: number, isHeld: boolean) => {
+    if (phase === 'asking' || phase === 'singing' || phase === 'looking') return;
+    live.current.then = rest;
+    const place = span[0] + ms / 1000;
+    if (isHeld) halt(place);
+    else void sound(rest, place);
   };
 
   // ---- the learner answers ----
@@ -340,7 +381,7 @@ export function PhraseTry(props: {
                 source: 'mic',
                 wrong: answer.notes.length - answer.met,
                 total: answer.notes.length,
-                on: nameOfPhrase(id, span),
+                on: nameOfPhrase(id, solo, span),
               }
             : null,
       });
@@ -360,7 +401,7 @@ export function PhraseTry(props: {
     const playing = playRecorded(buffer, audio().currentTime + 0.05, () => {
       if (live.current.isHere) stop();
     });
-    live.current.playing = { ...playing, speed: 0 };
+    live.current.playing = playing;
     setReplaying(true);
   };
 
@@ -368,10 +409,9 @@ export function PhraseTry(props: {
 
   const isMoving = phase === 'playing' || phase === 'singing';
   /** How far the singer will have come at a moment of the page's clock, in ms of the phrase. Null while nobody sings it. */
-  const at = (when: number): number | null => {
-    const { playing } = live.current;
-    return playing && playing.speed > 0 ? playing.position(when) * playing.speed : null;
-  };
+  const isSounding = phase === 'playing' || phase === 'halted' || phase === 'ready';
+  const at = (when: number): number | null =>
+    isSounding ? (placeAt(when) - span[0]) * 1000 : null;
 
   /** The learner's line: as it was judged, or while it is sung as it comes, begun where the singer begins. */
   const centre = useMemo(() => middle(phrase.melody.map(({ midi }) => midi)), [phrase]);
@@ -438,19 +478,16 @@ export function PhraseTry(props: {
         marks={tried?.answer?.notes}
         at={at}
         isRunning={isMoving}
+        isHalted={phase === 'halted'}
+        onHear={put}
+        isYours={!!tried?.answer || phase === 'singing'}
       />
-      <div class="solo-key">
-        <span class="is-singer">{isFarsi ? 'خواننده' : 'The singer'}</span>
-        {(tried?.answer || phase === 'singing') && (
-          <span class="is-you">{isFarsi ? 'تو' : 'You'}</span>
-        )}
-      </div>
       {isMissing && (
         <div class="note-box bad" data-testid="solo-missing">
           <Lines of={NOT_HERE} />
         </div>
       )}
-      {!tried && (
+      {(!tried || isSounding) && (
         <Dock playing={!isResting}>
           <span role="status">
             <Named
@@ -460,19 +497,22 @@ export function PhraseTry(props: {
           </span>
           {isResting ? (
             <div class="row">
-              <button
-                type="button"
+              <SignButton
                 class="primary big"
-                ref={button}
+                at={button}
                 onClick={() => void (hasHeard ? listen() : sound(rest))}
+                sign="play"
+                says={spoken(LISTEN)}
+                words={hasHeard && <Named of={['حالا تو بخون', 'Now you sing']} />}
                 data-testid={hasHeard ? 'only-sing' : 'only-hear'}
-              >
-                <Named of={hasHeard ? ['حالا تو بخون', 'Now you sing'] : LISTEN} />
-              </button>
+              />
               {hasHeard ? (
-                <button type="button" onClick={() => void sound(rest)} data-testid="only-hear">
-                  <Named of={['دوباره گوش کن', 'Listen again']} />
-                </button>
+                <SignButton
+                  onClick={() => void sound(rest)}
+                  sign="play"
+                  says={spoken(['دوباره گوش کن', 'Listen again'])}
+                  data-testid="only-hear"
+                />
               ) : (
                 doneOn(id, solo, k) && (
                   <button type="button" onClick={() => void listen()} data-testid="only-sing">
@@ -488,9 +528,33 @@ export function PhraseTry(props: {
                   <Named of={FINISHED} />
                 </button>
               )}
-              <button type="button" class="quiet" onClick={stop} data-testid="stop-solo">
-                <Named of={phase === 'singing' ? LEAVE_IT : STOP} />
-              </button>
+              {phase === 'playing' && (
+                <SignButton
+                  key="turn"
+                  onClick={() => halt()}
+                  sign="pause"
+                  says={spoken(HALT)}
+                  data-testid="halt-solo"
+                />
+              )}
+              {phase === 'halted' && (
+                <SignButton
+                  key="turn"
+                  class="primary"
+                  onClick={() => void sound(live.current.then, placeAt(performance.now()))}
+                  sign="play"
+                  says={spoken(GO_ON)}
+                  data-testid="go-on-solo"
+                />
+              )}
+              <SignButton
+                class="quiet"
+                onClick={stop}
+                sign="stop"
+                says={spoken(STOP)}
+                words={phase === 'singing' && <Named of={LEAVE_IT} />}
+                data-testid="stop-solo"
+              />
             </div>
           )}
         </Dock>
@@ -565,16 +629,16 @@ export function PhraseTry(props: {
                 <Named of={['آهسته‌تر گوش کن', 'Listen to it slower']} />
               </button>
             )}
-            <button
-              type="button"
+            <SignButton
               onClick={() => {
                 showPicture();
                 hearMe();
               }}
+              sign="stop"
+              says={spoken(STOP)}
+              words={!isReplaying && <Named of={['صدای خودت رو گوش کن', 'Listen to yourself']} />}
               data-testid="hear-self"
-            >
-              <Named of={isReplaying ? STOP : ['صدای خودت رو گوش کن', 'Listen to yourself']} />
-            </button>
+            />
             {told && !told.isRight && onSkip && (
               <button type="button" class="quiet" onClick={onSkip} data-testid="skip-solo">
                 <Named of={['فعلا برو جمله بعدی', 'On to the next one for now']} />

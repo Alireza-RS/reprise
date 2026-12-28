@@ -93,7 +93,7 @@ test('a piece for a flute, a singer and a choir fetches the recordings of all th
   };
   await sounded(page);
   await button.click();
-  await expect(button).toHaveText('Stop');
+  await expect(button).toHaveAccessibleName('Stop');
   await allSound();
   await button.click();
   expect(asked()).toHaveLength(3);
@@ -172,12 +172,12 @@ test('the drums of a song are fetched like an instrument: without a connection t
     };
     await sounded(page);
     await button.click();
-    await expect(button).toHaveText('Stop');
+    await expect(button).toHaveAccessibleName('Stop');
     await expect.poll(take, { timeout: 15_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(400);
     await take();
     await button.click();
-    await expect(button).not.toHaveText('Stop');
+    await expect(button).not.toHaveAccessibleName('Stop');
     return all;
   };
 
@@ -314,7 +314,14 @@ test('what an older version left beside the code is brought over, no old file go
   const all = ['instruments', 'choir', 'singers', 'piano'].flatMap((folder) =>
     readdirSync(`borrowed/${folder}`).filter((name) => name.endsWith('.flac')),
   );
-  expect(obsidian.list(SOUNDS)).toEqual([...all, ...beats.map((name) => `beat-${name}`)].sort());
+  const his = readdirSync('borrowed/motamedi').filter((name) => name.endsWith('.mp3'));
+  expect(obsidian.list(SOUNDS)).toEqual(
+    [
+      ...all,
+      ...beats.map((name) => `beat-${name}`),
+      ...his.map((name) => `motamedi-${name}`),
+    ].sort(),
+  );
   for (const name of all)
     expect(
       readFileSync(at(`sounds/${name}`)).equals(

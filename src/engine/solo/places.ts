@@ -19,9 +19,14 @@ export interface Breath {
   sung: Span;
   /** The notes that are held in it, their times in ms of the whole recording. */
   notes: readonly Held[];
+  /** The note on which it ends. That one stays in the ear, even if it was short. */
+  last: Held | null;
   /** So many leaps of tahrir are in it. */
   leaps: number;
 }
+
+/** The last note of a breath counts from this length on, in ms. */
+const LAST = 200;
 
 /** Everything that is sung, breath by breath, whatever its phrases were cut into to be learned. */
 export function breathsIn({ line, flips, notes }: Known, seconds: number): Breath[] {
@@ -29,23 +34,46 @@ export function breathsIn({ line, flips, notes }: Known, seconds: number): Breat
   const sung = breathsOf(line);
   return phrasesOf(line, seconds).map(([from, to], i) => {
     const isIn = (ms: number) => ms >= from * 1000 && ms <= to * 1000;
+    const its = all.filter((note) => isIn((note.from + note.to) / 2));
     return {
       span: [from, to],
       sung: [sung[i]![0] / 1000, sung[i]![1] / 1000],
-      notes: longIn(all.filter((note) => isIn((note.from + note.to) / 2))),
+      notes: longIn(its),
+      last: longIn(its, LAST).at(-1) ?? null,
       leaps: tahrirIn(flips.filter(({ ms }) => isIn(ms))).reduce((sum, run) => sum + run.count, 0),
     };
   });
 }
 
+// ---- a stretch of them ----------------------------------------------------------------------
+
+/** Some breaths that follow one another: the first and the last of them, counted from 0. */
+export type Stretch = readonly [first: number, last: number];
+
+/** The breaths that are sung in a stretch of the recording. Null where there are none. */
+export function stretchIn(breaths: readonly Breath[], [from, to]: Span): Stretch | null {
+  const isIn = ({ sung }: Breath) => sung[0] < to && sung[1] > from;
+  const first = breaths.findIndex(isIn);
+  return first < 0 ? null : [first, breaths.findLastIndex(isIn)];
+}
+
+/** How far a stretch can reach around a breath without touching one that is taken. Null for one that is taken itself, and for none. */
+export function roomAt(k: number, isTaken: readonly boolean[]): Stretch | null {
+  if (isTaken[k] !== false) return null;
+  const next = isTaken.indexOf(true, k);
+  return [isTaken.lastIndexOf(true, k) + 1, (next < 0 ? isTaken.length : next) - 1];
+}
+
+// ---- where the voice comes home, and how high it goes ----------------------------------------
+
 /** No further from the home note than this, in semitones, a breath has come home. */
 const AT_HOME = 0.5;
-/** A note that counts as the top of a breath is held for so long, in ms: the voice touches higher ones in passing. */
+/** Where the voice stays it holds a note for so long, in ms: others it touches in passing. */
 const STAYS = 300;
 
 /** Whether a breath ends on the home note. */
-export const endsAt = ({ notes }: Breath, home: number): boolean =>
-  Math.abs((notes.at(-1)?.midi ?? Infinity) - home) <= AT_HOME;
+export const endsAt = ({ last }: Breath, home: number): boolean =>
+  last !== null && Math.abs(last.midi - home) <= AT_HOME;
 
 /** So much is heard of what comes before the voice is home, in seconds: the note from which it goes there. */
 const COMING = 1.6;
@@ -53,9 +81,9 @@ const COMING = 1.6;
 /** How a breath comes home: from the last note before it to its end. Null where it ends elsewhere. */
 export function homecomingIn(breath: Breath, home: number): Span | null {
   if (!endsAt(breath, home)) return null;
-  const { notes, span } = breath;
+  const { notes, last, span } = breath;
   const away = notes.findLastIndex(({ midi }) => Math.abs(midi - home) > AT_HOME);
-  return [Math.max(span[0], notes[away + 1]!.from / 1000 - COMING), span[1]];
+  return [Math.max(span[0], (notes[away + 1] ?? last!).from / 1000 - COMING), span[1]];
 }
 
 /** The highest note that is held in a breath. Null where none is. */
@@ -137,8 +165,11 @@ export function placesOf(breaths: readonly Breath[], home: number): Place[] {
   if (top >= 0) {
     whole('top', top);
     places.at(-1)!.much = Math.round(100 * heights[top]!);
-    // It may come down within the same breath. Then there is nothing more to show.
-    const back = breaths.findIndex((one, i) => i > top && endsAt(one, home));
+    // It may come down within the same breath. Then there is nothing more to show. And a breath that
+    // touches the home note with its very end has not settled on it yet.
+    const back = breaths.findIndex(
+      (one, i) => i > top && endsAt(one, home) && one.last!.to - one.last!.from >= STAYS,
+    );
     if (back > 0 && !endsAt(breaths[top]!, home)) whole('back', back);
   }
   // (Where the way home is the end of it, there is no need to say so twice.)

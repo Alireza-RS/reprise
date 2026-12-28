@@ -73,7 +73,7 @@ test('what plays is held, taken up where it was, moved to another place, and end
   await expect(page.getByTestId('now-title')).toHaveText(`${piece!.title}, ${piece!.by}`);
   // 64 bars of two seconds each, and the last note rings out.
   await expect(clock).toHaveText(/^0:0\d \/ 2:0[89]$/);
-  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Stop');
   await expect(pause).toHaveAccessibleName('Pause');
 
   // It is held. The clock stands, and nothing that was still to come is heard.
@@ -88,7 +88,7 @@ test('what plays is held, taken up where it was, moved to another place, and end
   expect((await recordedSound(page)).peak).toBeLessThan(0.0005);
   await expect(clock).toHaveText(stood);
   await expect(bar).toBeVisible();
-  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Stop');
   const before = (await sounded(page)).tones;
   const begun = before.filter(({ at }) => at < heldAt);
   expect(begun.length).toBeGreaterThanOrEqual(4);
@@ -126,7 +126,7 @@ test('what plays is held, taken up where it was, moved to another place, and end
   // And it is ended: the bar goes, and nothing more is heard or handed over.
   await page.getByTestId('now-stop').click();
   await expect(bar).toHaveCount(0);
-  await expect(first.getByTestId('find-hear')).toHaveText('Hear it');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Hear it');
   await page.waitForTimeout(250);
   await recordStart(page);
   await sounded(page);
@@ -143,11 +143,11 @@ test('a find is looked at more closely while it plays: the music goes on without
   await expect(lit).toBeVisible();
   await first.getByRole('button', { name: 'Look closer' }).click();
   const offer = page.getByTestId('offer');
-  await expect(offer.getByTestId('offer-hear')).toHaveText('Stop');
+  await expect(offer.getByTestId('offer-hear')).toHaveAccessibleName('Stop');
   await expect(offer.locator('.notation .n-lit').first()).toBeVisible();
   await page.waitForTimeout(2000);
   await page.getByTestId('sheet-close').click();
-  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Stop');
   await expect(lit).toBeVisible();
   await page.waitForTimeout(1000);
   await expect(lit).toBeVisible();
@@ -267,15 +267,15 @@ test('every find can be heard, says who plays in it, and the list can be narrowe
   await expect(later.locator('.notation')).toHaveCount(0);
   const title = (await later.getByTestId('look').textContent())!;
   await later.getByTestId('find-hear').click();
-  await expect(later.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(later.getByTestId('find-hear')).toHaveAccessibleName('Stop');
   await expect(page.getByTestId('now-title')).toContainText(title);
   await expect(later.locator('.notation svg')).toBeVisible();
   // Another one takes its place: only one piece plays at a time.
   const other = (await finds.first().getByTestId('look').textContent())!;
   expect(other).not.toBe(title);
   await finds.first().getByTestId('find-hear').click();
-  await expect(finds.first().getByTestId('find-hear')).toHaveText('Stop');
-  await expect(later.getByTestId('find-hear')).toHaveText('Hear it');
+  await expect(finds.first().getByTestId('find-hear')).toHaveAccessibleName('Stop');
+  await expect(later.getByTestId('find-hear')).toHaveAccessibleName('Hear it');
   await expect(page.getByTestId('now-title')).toContainText(other);
 
   // Narrowed to the violin and its family. What plays goes on.

@@ -12,6 +12,7 @@ import { paceWord } from '../../engine/listen/tempo';
 import { dice } from '../../engine/random';
 import { taps } from '../../input/hub';
 import { Dock } from '../../ui/Dock';
+import { SignButton } from '../../ui/Sign';
 import { TapPad } from '../../ui/TapPad';
 import { anySeed, RoundEnd } from './Choose';
 import { Beads, HearButton, LevelLine, LevelPick, Told } from './parts';
@@ -163,15 +164,14 @@ export function TapAlong({ def, fresh, inParts, onDone }: DrillProps) {
       {(phase === 'ready' || phase === 'play') && (
         <Dock playing={phase === 'play'}>
           {phase === 'ready' && (
-            <button
-              type="button"
+            <SignButton
               class="primary big"
-              ref={main}
+              at={main}
               onClick={() => start()}
+              sign="play"
+              says="Play"
               data-testid="start-run"
-            >
-              Play
-            </button>
+            />
           )}
           {phase === 'play' && (
             <p role="status" data-testid="tap-status">

@@ -1,18 +1,19 @@
-// What is heard and done in the lessons on avaz. All of it is the voice of one
-// singer, in the recordings that the app fetches: nothing in it is made by the
-// app. A passage sounds, its line is drawn while it does, and most of what a
+// What is heard and done in the lessons on avaz. Nearly all of it is the voice of
+// one singer, and here and there that of a second, in the recordings that the
+// app fetches: nothing in it is made by the app. A passage sounds, its line is drawn while it does, and most of what a
 // lesson has to say is said after it was heard. (Only where notes were measured
 // in recordings that nobody may pass on, a cello plays them.)
 
 import type { ComponentType } from 'preact';
 import { digits } from '../../app/farsi';
 import type { Span } from '../../engine/solo/phrases';
-import { AVAZES, DASTGAHS, MAHUR, SHUR } from '../../features/solo/daramad';
+import { AVAZES, DASTGAHS, MAHUR, PRAYERS, SHUR } from '../../features/solo/daramad';
 import { breathsOfTake, SoloMap } from '../../features/solo/Breaths';
 import { EarGame, type Round } from '../../features/solo/EarGame';
 import { FinishIt } from '../../features/solo/FinishIt';
 import { Guide, type Note } from '../../features/solo/Guide';
 import { Ladder } from '../../features/solo/Ladder';
+import { Letters } from '../../features/solo/Letters';
 import { Beside, Fetched, Listen, Passage } from '../../features/solo/Passage';
 import {
   BOTH_HALVES,
@@ -23,9 +24,14 @@ import {
   FREE_OF_IT,
   HALFWAY,
   HALVES,
+  HEAVEN,
+  HEAVEN_SAID,
   LAST_STEP,
   LAST_WORDS,
+  LONG_BREATH,
   LONG_TAHRIR,
+  MIRROR,
+  MIRROR_SAID,
   ONE_BREATH,
   PHRASE,
   SEGAH,
@@ -33,6 +39,7 @@ import {
   SUNG_LINE,
   SWAY_AND_LEAPS,
   THREE_BREATHS,
+  TWO_BREATHS,
   WHOLE_LINE,
 } from '../../features/solo/passages';
 import { Sand } from '../../features/solo/Sand';
@@ -188,8 +195,8 @@ const THROUGH_ONE_BREATH: readonly Note[] = [
     says: ['از نت اصلی راه می‌افته و بالا می‌ره.', 'It sets out from the home note, and climbs.'],
   },
   {
-    at: 122.17,
-    says: ['تحریر: ۸ تا پرش پشت سر هم.', 'Tahrir: 8 leaps in a row.'],
+    at: 120.36,
+    says: ['تحریر: نزدیک ۱۸ تا پرش توی ۴.۵ ثانیه.', 'Tahrir: about 18 leaps in 4.5 seconds.'],
   },
   {
     at: 125.8,
@@ -227,24 +234,23 @@ function MapOf({ of }: { of: typeof MAHUR }) {
   if (take) return <SoloMap take={take} isInLesson />;
   return (
     <>
-      <Listen
-        isOn={voice.on !== null}
-        onClick={() =>
-          voice.on === null
-            ? voice.play('0', of, (all) => breathsOfTake(all)[0]!.span)
-            : voice.stop()
-        }
-      />
+      <Listen of={voice} hear={() => voice.play('0', of, (all) => breathsOfTake(all)[0]!.span)} />
       <Fetched all={[of]} />
     </>
   );
 }
 
 export const AVAZ_DEMOS: Record<string, ComponentType> = {
+  letters: Letters,
+  'avaz-letters': () => <Passage of={MAHUR} span={MIRROR} said={MIRROR_SAID} />,
+  'avaz-stays': () => <Passage of={MAHUR} span={HEAVEN} said={HEAVEN_SAID} />,
+  'avaz-parts': () => <Passage of={MAHUR} span={PHRASE} />,
+
   'avaz-one-breath': () => <Passage of={SEGAH} span={ONE_BREATH} />,
   'avaz-breaths': () => <AllBreaths of={MAHUR} />,
   'avaz-first': () => <Passage of={MAHUR} span={FIRST} />,
   'avaz-silence': () => <Passage of={MAHUR} span={SILENCE} />,
+  'avaz-long-breath': () => <Passage of={PRAYERS.homayun} span={LONG_BREATH} />,
   'sing-first': () => <SingHere of={MAHUR} at={0.3} />,
 
   'avaz-halfway': () => <Beside parts={HALFWAY} />,
@@ -294,6 +300,10 @@ export const AVAZ_DEMOS: Record<string, ComponentType> = {
       groups={[
         { name: ['دستگاه‌ها', 'The dastgahs'], all: DASTGAHS.filter(({ by }) => by === MAHUR.by) },
         { name: ['آوازها', 'The avazes'], all: AVAZES },
+        {
+          name: ['۴ تاشون با صدای محمد معتمدی', '4 of them sung by Mohammad Motamedi'],
+          all: [PRAYERS.shur, PRAYERS.tork, PRAYERS.afshari, PRAYERS.dashti],
+        },
       ]}
     />
   ),
@@ -315,10 +325,12 @@ export const AVAZ_DEMOS: Record<string, ComponentType> = {
     />
   ),
   'avaz-between': () => <Notes of={[SEGAH]} reach={[-200, 700]} />,
+  'avaz-two-singers': () => <Notes of={[SHUR, PRAYERS.shur]} reach={NEAR} />,
 
   'tahrir-after': () => <Passage of={DASHTI} span={LAST_WORDS} sung={FREE_OF_IT} />,
   'tahrir-beside': () => <Beside parts={SWAY_AND_LEAPS} speeds={SPEEDS} />,
   'tahrir-slowly': () => <Passage of={DASHTI} span={LONG_TAHRIR} speeds={SPEEDS} />,
+  'tahrir-two': () => <Beside parts={TWO_BREATHS} speeds={SPEEDS} />,
   'sing-leaps': () => <SingHere of={MAHUR} at={33.3} />,
 
   'avaz-climb': () => <Passage of={SHUR} span={[78.05, 98.79]} />,

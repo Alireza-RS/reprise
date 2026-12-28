@@ -314,6 +314,7 @@ function partNames(song: string, { fromBar, toBar }: { fromBar: number; toBar: n
 }
 
 const TITLES: Partial<Record<Area, string>> = {
+  signs: 'Signs',
   rhythm: 'Rhythm',
   ear: 'Ear',
   voice: 'Voice',
@@ -344,7 +345,9 @@ export function skillMap(input: MapInput): Island[] {
     ...songs.map((id) => mountain(id, input)),
     ...both.map((clef) => notes('reading', clef, ids, input)),
     ...both.map((clef) => notes('keys', clef, ids, input)),
-    ...(['rhythm', 'ear', 'voice', 'guitar', 'theory'] as const).map((area) => grown(area, input)),
+    ...(['signs', 'rhythm', 'ear', 'voice', 'guitar', 'theory'] as const).map((area) =>
+      grown(area, input),
+    ),
   ].filter((island) => island !== null);
 }
 

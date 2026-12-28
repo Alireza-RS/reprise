@@ -4,14 +4,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { fineLine } from '../src/engine/solo/fine';
-import { phrasesOf } from '../src/engine/solo/phrases';
+import { phrasesOf, type Span } from '../src/engine/solo/phrases';
 import {
   breathsIn,
   endsAt,
   homecomingIn,
   passageOf,
   placesOf,
+  roomAt,
   silenceIn,
+  stretchIn,
   topOf,
   type Breath,
 } from '../src/engine/solo/places';
@@ -106,7 +108,7 @@ describe('the map of a solo', () => {
     expect(named).not.toContain('leaps');
     expect(placesOf([], HOME)).toEqual([]);
     // (Nor does it break on a breath in which no note was held.)
-    const bare: Breath = { span: [0, 1], sung: [0, 1], notes: [], leaps: 0 };
+    const bare: Breath = { span: [0, 1], sung: [0, 1], notes: [], last: null, leaps: 0 };
     expect(placesOf([bare], HOME).map(({ where }) => where)).toEqual(['first']);
     expect(topOf(bare)).toBeNull();
     expect(endsAt(bare, HOME)).toBe(false);
@@ -126,5 +128,23 @@ describe('the map of a solo', () => {
     }
     // What lies beyond the end of a recording is empty, and no reason to stop.
     expect(passageOf(known, [900, 910])).toMatchObject({ line: [], flips: [], notes: [] });
+  });
+
+  it('finds the breaths of a stretch again, and leaves room for another only where none is taken', () => {
+    const span: Span = [breaths[1]!.span[0], breaths[3]!.span[1]];
+    expect(stretchIn(breaths, span)).toEqual([1, 3]);
+    expect(stretchIn(breaths, [900, 910])).toBeNull();
+    const isTaken = [false, false, true, true, false, false, true];
+    expect(isTaken.map((_, k) => roomAt(k, isTaken))).toEqual([
+      [0, 1],
+      [0, 1],
+      null,
+      null,
+      [4, 5],
+      [4, 5],
+      null,
+    ]);
+    expect(roomAt(-1, isTaken)).toBeNull();
+    expect(roomAt(3, [false, false, false, false])).toEqual([0, 3]);
   });
 });

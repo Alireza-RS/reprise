@@ -276,7 +276,7 @@ The page "Find a song" looks in your own songs first and then in a list of
 3,616 pieces that are free to have. The list is part of the app, so it answers while
 you type. Opened by itself, that page has the cursor in the box already. (On a phone the box waits
 for a tap, or the keyboard would cover the page.) Each piece
-that fits says who plays in it and has a "Hear it" button, which fetches its notes
+that fits says who plays in it and has a button with the play sign, which fetches its notes
 and plays all of them. For the first three the notes are fetched without asking,
 so that their first bars are shown, with a sentence on what would be hard about
 them. A row of buttons narrows what was found to one kind of player: piano alone,
@@ -397,8 +397,8 @@ has it beside itself and keeps it with the rest of the app, so the piano is ther
 without a connection too. The plugin reads it from its own folder (see "In
 Obsidian" for a device on which it is missing).
 
-"Hear it" and "Play it" play all that is on the page and not only its tune: the other
-hand, the piano under a singer, every instrument. Where a page has a tune and chord
+Whatever is played from a page of notes, all that stands on it sounds and not only its tune: the
+other hand, the piano under a singer, every instrument. Where a page has a tune and chord
 letters and nothing else, the app plays the chords with it as a pianist would who has only
 that page. And it plays as somebody plays, not as a machine does:
 
@@ -558,8 +558,8 @@ And such a file has room for notes only. Slurs, dots, trills, letters and wedges
 such as "dolce", repeats and the names of the staves are not in it. So LilyPond writes each of them
 down as it passes too, and the script puts them into the files as remarks, which other programs skip
 (`src/engine/files/typed.ts`). 1,230 pieces have curved lines now, 537 have dots, 551 trills,
-mordents or turns, 815 words, and 458 say what comes again. (The fingerings lie in the files too and are not
-printed yet.) All of it was held against another reading of the same sources: 303,211 of 304,341 curved lines are there, 132,510 of 132,888 dots, and 3,508 of 3,510
+mordents or turns, 815 words, and 458 say what comes again. In 305 of them small numbers name the finger for a
+note: 1 is the thumb, 5 the little finger. All of it was held against another reading of the same sources: 303,211 of 304,341 curved lines are there, 132,510 of 132,888 dots, and 3,508 of 3,510
 trills.
 
 Two more things were asked of every piece, because nothing complains when a whole bar is missing:
@@ -692,7 +692,10 @@ every key, so that a string that is struck again and again, as in a tremolo, is 
 same recording: the keys beside it take turns with it. A key
 in between is the nearest recorded note, run a little faster or slower: twice as fast is
 an octave higher, so one key is the twelfth root of two. How high each recorded note
-really is was measured, so a key is in tune even where the player was not quite. A bowed
+really is was measured, so a key is in tune even where the player was not quite. So was how loud
+it is to an ear: on the harp, the plucked bass, the marimba, the vibraphone and the
+glockenspiel neighbours differed by 6 to 19 phon, and since version 1.26.0 by 5 at most
+(`EVENED` in `scripts/instruments.py`). A bowed
 or blown note has to last as long as the page says, which may be longer than its
 recording. Such a note has a stretch in its middle that runs round and round, and the end
 of the stretch was faded into what stands before its beginning, so that no seam is heard.
@@ -1126,9 +1129,11 @@ famous singers: a recording that is opened there keeps its pages in English.
   Beside each stands a question to listen with, and the lesson that answers it. Nothing of these
   films is in the app. YouTube plays them in its own player, and is asked for nothing before the
   press. A film, a song in the bar and an example on the page are never heard together.
-- **Ten lessons, one way.** They lead from one breath to a whole avaz: the breath, the home note,
-  what an opening does, how a poem is sung, how one tells one dastgah from another, the notes that a
-  piano does not have, tahrir, how to sing it, the climb and the way back, and all of it together.
+- **Eleven lessons, one way.** They lead from one sound to a whole avaz: which sounds carry a note
+  at all, the breath, the home note, what an opening does, how a poem is sung, how one tells one
+  dastgah from another, the notes that a piano does not have, tahrir, how to sing it, the climb and
+  the way back, and all of it together. The first begins with a hand on your own throat: it buzzes
+  on “ah” and is still on “sh”, and the microphone shows the one as a line and the other as a band.
   The page shows how far you have come, and one button goes on from there. Every lesson is built on
   passages of studio recordings. You hear one first, with its line drawn while it sounds, and then
   you read what happened in it. You answer questions by ear, and sing the passage yourself. What is
@@ -1143,7 +1148,7 @@ famous singers: a recording that is opened there keeps its pages in English.
   listen, sing the same, see how it went, and on to the next phrase. Further down four words are
   explained that one needs, the home note, dastgah, daramad and tahrir, each with a singer to
   hear. All the rest is folded away until you want it, and stays open once you have opened it.
-- **In Farsi.** This page, those behind it and the ten lessons that go with it are written in
+- **In Farsi.** This page, those behind it and the eleven lessons that go with it are written in
   Farsi, with the English under every line, and run from right to left. Titles and poems are in
   Nastaliq, and the two halves of a line of verse are equally wide. The app draws its own titles
   and verses as shapes, so that their edges are as sharp as a reed cuts them on every screen: the
@@ -1153,12 +1158,26 @@ famous singers: a recording that is opened there keeps its pages in English.
 - **A recording.** The openings of the seven dastgah and the five avaz open when their names are
   touched. Farahnaz Sahebghalam and Reza Zalpour sing them without an instrument, and the app
   fetches them from the archive of the music university in Graz (KUG, CC BY-NC-ND 4.0).
+- **Whose voice?** In six of them Mohammad Motamedi sings as well, a passage each from his album
+  Monajat, prayers sung alone in a studio. He has told the press in public that everybody may use
+  and share them. A web page cannot read the files on his site, so the app has copies of its own
+  (`borrowed/motamedi/`), and wherever he is heard stand his name and a link to
+  [his site](https://mohammadmotamedi.com). In the list each dastgah is one button, however many
+  sing in it. It opens as soon as one voice is there, the others come in by themselves, and one
+  chooses among them on the page. A tick in the list means that all of its voices are there.
 - **An avaz of your own.** The page has a card for a recording that you bring. It is opened on your
   device, kept with your record, and sent nowhere. MP3 and WAV can last 40 minutes, other kinds 12.
-  It gets its phrases and its map like all the others. What sounds in the room, a record, your
+  It gets its phrases and its map like all the others. The phrases are marks where the singer takes
+  a breath, and the file itself is never cut. What sounds in the room, a record, your
   streaming app or one of the moments in the Golha radio programmes that the page leads to, can be
   heard through the microphone instead. Then the app keeps the line of the voice and not the sound,
   and a plain tone sings it to you.
+- **Its place.** The app does not guess in which dastgah your recording is sung. You put it there:
+  press a breath on the map to hear it, say with which breath your stretch begins and with which it
+  ends, or take all of it, choose one of the twelve and name the singer. From then on it is one more
+  voice there. Several stretches of a recording can stand in different ones, but a breath stands in
+  one place only. A stretch can be moved, made longer or shorter and taken out again, and the
+  recording stays as it was. What was sung well in the one counts in the other.
 - **Its map.** Every recording is shown at one look: a piece of line for each breath, room between
   them for each silence, and a dot on those that end on the home note. Under it stand the places by
   which one finds one's way: the beginning, the longest note, the first return to the home note, the
@@ -1176,6 +1195,13 @@ famous singers: a recording that is opened there keeps its pages in English.
   suits your voice. A drone can hold the home note. A mark goes through the picture with the
   voice, drawn for the moment at which the screen shows it. Then your line is drawn over the
   singer's.
+- **A picture to look into.** Every line of a voice, here and in the lessons, can be paused and
+  gone on with. Press anywhere in it and it is heard from there; draw a finger or the mouse along
+  it, and it is heard from where you let go. With the keyboard the arrow keys go half a second to
+  either side. Where a sound without a note is said, such as “sh”, “p” or “ft”, the line stops, and
+  an upright band stands in its place. Under each picture stands what is what in it: the voice, a
+  sound without a note, a held note, the home note, the other notes. Press a name, and it lights up
+  in the picture and is explained in one sentence.
 - **What counts** is every note that the singer holds: did you come to it, as near as you want
   to be? The steps from one to the next count too, so one single note hummed all the way through
   is no tune. Where a rung lies between two keys, the key beside it is not near enough. Your own
@@ -1194,20 +1220,26 @@ of these readings together. Of 384 made-up flips it found 377, and the other ear
 minute of a real singer, whose line had been corrected by hand, 96 % of the moments were right and
 none was an octave off.
 
+**In a room that rings on.** After a note the walls still sound, and what is left of the old note
+lies under the new one. So the ear reads each moment once more with that taken out: from what was
+heard just before, it works out what the room must still be sounding, and takes it away. In a
+made-up room it finds 188 of 288 flips now, and 66 before. The line ends where the voice ends, and
+not where the walls fall silent, and it no longer falls an octave under a note or shoots away from
+its end.
+
 **Slower, and the same voice.** Every vibration of the throat is cut out and put down twice, or
 closer together for a higher voice. Nothing is drawn out, so a voice that is moved does not turn
 into a mouse or a giant. All of 570 made-up flips came through this, slowed, moved or both.
 
-**Whole recordings.** With ten minutes of singing the page was ready after 8 seconds, and with
-twenty after 19. The hundredth phrase began a tenth of a second after the press.
+**Whole recordings.** With ten minutes of singing the page was ready after 18 seconds. The hundredth
+phrase began a tenth of a second after the press.
 
 **Not proven.** All of this was tried on made-up singers and on five recordings of real ones. Three
 of these are avaz, and the steps the app found in them are those that the books give for their
 dastgah. But nobody has yet sung avaz into it. It follows one voice: where an instrument answers the
-singer, the line jumps from one to the other. Where a room rings on after a note, the line can fall
-far below the voice for a moment: that happened 156 times in ten minutes of one recording with much
-echo. And it cannot hear whether a throat is tight, what a poem means, or whether a phrase is
-beautiful.
+singer, the line jumps from one to the other. Where a room rings on for long, a third of the quickest
+flips are still lost. And it cannot hear whether a throat is tight, what a poem means, or whether a
+phrase is beautiful.
 
 The code is in `src/engine/solo/` and `src/features/solo/`.
 
@@ -1546,6 +1578,33 @@ listen just now, one press leaves them out for two hours. The pages are in
 
 One more game stands on the same page and belongs to the next part: which of three
 violins comes in, drops out, or is missing.
+
+## The lessons, and the signs around the notes
+
+There are 61 lessons in chapters, and the first chapter is about the app itself: what happens
+when you press Start, when something comes back, and how the app finds out what is missing. The
+sessions keep to that order. In the list each chapter can be folded away. It says how many of its
+lessons are done, and stays as you left it.
+
+- **Five weeks, planned before your eyes.** In the first lesson the part of the app that plans
+  your sessions plans 35 days for somebody who does not exist and gets one answer in twenty
+  wrong. Each day can be opened: what came back, what was new, which lesson was read.
+- **The signs are taught, one group at a time.** Dots, lines and accents; slurs; what stops the
+  clock; the way through a page with repeats, D.C., D.S. and Coda; ornaments; sharps and flats
+  inside a bar; triplets. Seven lessons, each with something to try: a line of notes with the
+  sign and without it, and under each note a block that shows when it begins, how long it is
+  heard and how hard it is struck. The lines are played by the same player as the songs, so a
+  sign does there what it does in a song.
+- **And practised.** The page "Signs" shows 27 of them with what each asks. A question goes three
+  ways: what does this sign ask, which sign asks this, and which one was just played. The last
+  comes only for signs that can be told apart by ear, and can be skipped. For the ways through a
+  page you press the bars in the order in which they are played, and a wrong step is explained.
+- **Your songs bring their own.** When the notes of a passage can be found, the signs that stand
+  in it are taught next. The other signs come one at a time between other new things.
+
+The texts are in `src/content/lessons/`, the signs in `src/content/signs.ts`, their page and
+their practice in `src/features/signs/`. What a lesson says about how the app plays a sign is
+measured in `tests/signs.test.ts`.
 
 ## How a piece works
 
@@ -1985,7 +2044,7 @@ learning. The others are what one may want to do:
 | **Play**          | Guitar, Freestyle, Instruments, Rhythm                                             |
 | **Sing**          | Your voice, Line by line, Persian singing (آواز سنتی), Phrase by phrase            |
 | **Listen**        | Ear games, Judge a song, What you like, What to hear next                          |
-| **Understand**    | Lessons, How a piece works, Chord patterns                                         |
+| **Understand**    | Lessons, Signs, How a piece works, Chord patterns                                  |
 | **Your progress** | This week, What has stuck, The map                                                 |
 
 The same doors stand in the menu, with Sound check, Settings and About this app under them. The
@@ -2084,6 +2143,10 @@ Colour is never the only sign. A right answer carries a tick and a wrong one
 a cross, a key shown as right carries a dot, the note to play has a pointer
 under it, and a run's result draws a late note as a ring, a wrong note as a
 square and a note left out as a dashed box.
+
+Play, pause, stop and back to the beginning are four drawn signs without words, the same on every
+page (`src/ui/Sign.tsx`), and a screen reader says their names. A button has words where they say
+what will be heard, such as "Hear this bar", and where they begin an exercise.
 
 The choice of look is kept in the practice record, so it comes back with it.
 

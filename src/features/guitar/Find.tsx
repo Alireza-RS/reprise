@@ -13,6 +13,7 @@ import { pitchToAbc } from '../../engine/score/abc';
 import { gradeAnswer } from '../../engine/session/grade';
 import { notes } from '../../input/hub';
 import { Notation } from '../../ui/Notation';
+import { SignButton } from '../../ui/Sign';
 import { Fretboard, ordinal, soundString } from './parts';
 
 const placeWords = ({ string, fret }: Place) =>
@@ -81,9 +82,12 @@ export function FindOnGuitar({ def, fresh, onDone }: DrillProps) {
             What is written here sounds as {noteName(midi)}.
           </p>
           <div class="row">
-            <button type="button" onClick={() => soundString(midi)} data-testid="hear-note">
-              Hear it
-            </button>
+            <SignButton
+              onClick={() => soundString(midi)}
+              sign="play"
+              says="Hear it"
+              data-testid="hear-note"
+            />
             <button
               type="button"
               class="primary"

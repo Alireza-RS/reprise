@@ -55,7 +55,7 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   expect(web.asked.filter((url) => /mutopiaproject\S+clair/i.test(url))).toEqual([]);
   // It is a piano that plays it.
   await first.getByTestId('find-hear').click();
-  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Stop');
   // What plays is held at the bottom of the pane, in sight, where it can be paused and ended.
   const bar = page.getByTestId('now-playing');
   await expect(bar).toBeInViewport({ ratio: 1 });
@@ -63,12 +63,12 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   await expect(page.getByTestId('now-clock')).toHaveText(/^0:0\d \/ \d:\d\d$/);
   await page.getByTestId('now-pause').click();
   await expect(page.getByTestId('now-pause')).toHaveAccessibleName('Go on');
-  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Stop');
   await page.getByTestId('now-pause').click();
   await expect(page.getByTestId('now-pause')).toHaveAccessibleName('Pause');
   await page.getByTestId('now-stop').click();
   await expect(bar).toHaveCount(0);
-  await expect(first.getByTestId('find-hear')).toHaveText('Hear it');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Hear it');
   // Each find says who plays in it, and the way to a newer song stands above them.
   await expect(first.getByTestId('find-plays')).toHaveText('For Piano');
   await expect(page.getByTestId('newer-song').locator('ol > li')).toHaveCount(3);

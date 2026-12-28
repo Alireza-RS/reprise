@@ -118,10 +118,7 @@ export function Syllables(props: {
           </li>
         ))}
       </ol>
-      <Listen
-        isOn={voice.on !== null}
-        onClick={() => (voice.on === null ? voice.play('it', of, span) : voice.stop())}
-      />
+      <Listen of={voice} hear={() => voice.play('it', of, span)} />
       <Missing of={voice} />
       <Fetched all={[of]} />
     </>

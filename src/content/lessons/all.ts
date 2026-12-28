@@ -10,6 +10,7 @@ import { MACHINE_LESSONS } from './machine';
 import { NOTATION_LESSONS } from './notation';
 import { PIECE_LESSONS } from './piece';
 import { PITCH_LESSONS } from './pitch';
+import { SIGN_LESSONS } from './signs';
 import { TIME_LESSONS } from './time';
 import type { Lesson, LessonInFarsi } from './types';
 
@@ -19,6 +20,7 @@ export const TEXTS: { inEnglish: readonly Lesson[]; inFarsi: readonly LessonInFa
     ...NOTATION_LESSONS,
     ...TIME_LESSONS,
     ...HARMONY_LESSONS,
+    ...SIGN_LESSONS,
     ...INSTRUMENT_LESSONS,
     ...PIECE_LESSONS,
     ...MACHINE_LESSONS,

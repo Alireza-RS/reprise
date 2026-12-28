@@ -5,6 +5,7 @@
 
 import { ACCENT, FIRM } from '../drums/kit';
 import { spelledToMidi, type SpelledNote } from '../music/notes';
+import { eachOnce } from '../score/asks';
 import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE } from '../score/score';
 import {
   eventTicks,
@@ -102,6 +103,26 @@ interface Going {
   small: Map<number, SpelledNote[]>;
 }
 
+/**
+ * What version 4.80 writes in another way. A curve that holds a note stands under the note where it ends,
+ * and names the one where it begins. All lines over several notes stand together behind the music.
+ */
+interface Behind {
+  /** The names of the notes from which a curve leads on. */
+  heldOn: ReadonlySet<string>;
+  lines: readonly Xml[];
+  /** Where each chord stands, by its name. */
+  chords: Map<string, { part: PartReading; voice: string; spot: Place }>;
+}
+
+const tiesIn = (el: Xml): Xml[] => (el.name === 'Tie' ? [el] : el.children.flatMap(tiesIn));
+
+const behind = (score: Xml, version: number): Behind => ({
+  heldOn: new Set(version < 4.8 ? [] : tiesIn(score).map((tie) => textAt(tie, 'startElement'))),
+  lines: child(score, 'SpannerMap')?.children ?? [],
+  chords: new Map(),
+});
+
 /** `forWhat`: who plays, in the words of the library that the file is from. */
 export function readMuseScore(root: Xml, forWhat = ''): FileSong {
   const score = child(root, 'Score');
@@ -154,6 +175,14 @@ export function readMuseScore(root: Xml, forWhat = ''): FileSong {
     childrenOf(staff, 'Measure').filter((m) => !child(m, 'multiMeasureRest')),
   );
   const counts = readFrame(music, frame);
+  const newer = behind(score, Number(root.attrs.version));
+  const placeOf = (tick: number): Place => {
+    const b = Math.max(
+      0,
+      counts.findLastIndex(({ start }) => start <= tick + HAIR),
+    );
+    return [b, tick - (counts[b]?.start ?? 0)];
+  };
   // Staves may have keys of their own. The first one that has a key says it for all.
   const keyed = music.findIndex(
     (measures, s) =>
@@ -172,6 +201,14 @@ export function readMuseScore(root: Xml, forWhat = ''): FileSong {
       slurs: new Map(),
       small: new Map(),
     };
+    for (const line of newer.lines) {
+      const from = lengthIn(child(line, 'startTick'));
+      const lasts = lengthIn(child(line, 'ticks'));
+      if (Math.floor((numberAt(line, 'track') ?? 0) / 4) !== s || !lasts) continue;
+      const [begins, ends] = [placeOf(from ?? 0), placeOf((from ?? 0) + lasts)];
+      if (line.name === 'Ottava') octaves(line, '', begins, ends, going);
+      if (line.name === 'HairPin') hairpin(line, '', begins, ends, staff, going);
+    }
     measures.forEach((measure, b) => {
       const sign = signOf(measure);
       if (sign) going.stretch = stretchIn(sign);
@@ -189,12 +226,18 @@ export function readMuseScore(root: Xml, forWhat = ''): FileSong {
           frame,
           isFirst: s === 0,
           saysKey: s === keyed,
+          newer,
         }),
       );
       if (s === 0) closeBracket(b, going, frame);
     });
     moveOctaves(staff, going);
   });
+  for (const line of newer.lines.filter(({ name }) => name === 'Slur')) {
+    const from = newer.chords.get(textAt(line, 'startElement'));
+    const to = newer.chords.get(textAt(line, 'endElement'));
+    if (from && to) from.part.slurs.push({ voice: from.voice, from: from.spot, to: to.spot });
+  }
   for (const { kit, part } of kits)
     for (const { bars } of kit.voices.values())
       for (const [b, list] of bars)
@@ -364,10 +407,11 @@ interface Where {
   isFirst: boolean;
   /** This staff gives the key for the whole song. */
   saysKey: boolean;
+  newer: Behind;
 }
 
 function readLine(elements: readonly Xml[], where: Where): void {
-  const { own, b, staff, going, ratio, count, frame, isFirst, saysKey } = where;
+  const { own, b, staff, going, ratio, count, frame, isFirst, saysKey, newer } = where;
   const { part, shift } = staff;
   let at = 0;
   /** Groups of three in the time of two and the like, one inside the other. */
@@ -398,7 +442,7 @@ function readLine(elements: readonly Xml[], where: Where): void {
     const base = SHAPES[textAt(el, 'durationType')];
     const dots = Math.min(2, numberAt(el, 'dots') ?? 0) as 0 | 1 | 2;
     const shape: Shape | undefined = base && { base, dots };
-    const pitches = isRest ? [] : pitchesOf(el, part);
+    const pitches = isRest ? [] : pitchesOf(el, part, newer);
     const little = el.children.find((c) => GRACE.test(c.name))?.name;
     if (little) {
       const notes = pitches.map(withoutTie);
@@ -439,6 +483,8 @@ function readLine(elements: readonly Xml[], where: Where): void {
     place(part, list, start, whole, shapes);
     before.set(voice, list.at(-1)!);
     const id = `${Math.max(1, number)}/${staff.number}.${voice + 1}`;
+    const name = textAt(el, 'eid');
+    if (name) newer.chords.set(name, { part, voice: id, spot: [b, start] });
     const first = turning.get(voice);
     turning.delete(voice);
     if (first) part.turns.push({ ...first, other: { voice: id, spot: [b, start] } });
@@ -674,7 +720,7 @@ function bracket(el: Xml, b: number, going: Going, frame: Frame): void {
   going.bracket = Math.max(1, (numberAt(far, 'measures') ?? 0) + (isInside ? 1 : 0));
 }
 
-function pitchesOf(el: Xml, part: PartReading): SheetPitch[] {
+function pitchesOf(el: Xml, part: PartReading, { heldOn }: Behind): SheetPitch[] {
   const out: SheetPitch[] = [];
   for (const note of childrenOf(el, 'Note')) {
     const midi = numberAt(note, 'pitch');
@@ -682,8 +728,12 @@ function pitchesOf(el: Xml, part: PartReading): SheetPitch[] {
     const isCue = isSmall && textAt(note, 'play') === '0';
     if (midi === undefined || isCue) continue;
     const ties = childrenOf(note, 'Spanner').filter((s) => s.attrs.type === 'Tie');
-    const begins = child(note, 'Tie') !== undefined || ties.some((t) => child(t, 'next'));
-    const ends = child(note, 'endSpanner') !== undefined || ties.some((t) => child(t, 'prev'));
+    const tie = child(note, 'Tie');
+    const isItsEnd = child(tie, 'endElement') !== undefined;
+    const begins =
+      (tie && !isItsEnd) || ties.some((t) => child(t, 'next')) || heldOn.has(textAt(note, 'eid'));
+    const ends =
+      isItsEnd || child(note, 'endSpanner') !== undefined || ties.some((t) => child(t, 'prev'));
     const pitch: SheetPitch = {
       ...spelledAs(midi, numberAt(note, 'tpc')),
       ...(begins ? { tie: true } : {}),
@@ -736,10 +786,11 @@ function signsOf(el: Xml): string {
   if (strokes) out.push(`!${'/'.repeat(strokes)}!`);
   for (const note of childrenOf(el, 'Note'))
     for (const finger of childrenOf(note, 'Fingering')) {
+      if (/string/i.test(textAt(finger, 'style'))) continue;
       const text = wordsIn(child(finger, 'text'));
       if (/^[0-5]$/.test(text)) out.push(`!${text}!`);
     }
-  return [...new Set(out)].join('');
+  return eachOnce(out).join('');
 }
 
 /** A chord letter. Newer files put what it says one level deeper. */

@@ -30,10 +30,10 @@ const LONGEST = 125;
 /**
  * It is a flip only between two notes. Hisses and clicks of a language are heard as high notes now and
  * then, at the edge of a sound: so there has to be a voice on both sides, in half of so many moments,
- * and the flip is not much fainter than that.
+ * and the flip is not much fainter than that. (Its thin sound may well have a fifth of the strength.)
  */
 const BESIDE = 12;
-const FAINT = 0.25;
+const FAINT = 0.15;
 /** Within so many moments it climbs at least this share of its height: that is a jump. */
 const AT_ONCE = 5;
 const STEEP = 0.6;

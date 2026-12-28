@@ -12,6 +12,7 @@ import type { Reading, Wishes } from '../../engine/transcribe/reading';
 import { taps } from '../../input/hub';
 import { useDrop } from '../../ui/drop';
 import { PageTop } from '../../ui/PageTop';
+import { PlayButton } from '../../ui/Sign';
 import { Already } from './Already';
 import { BeatCard, Tapping, TAPS } from './Beat';
 import { playTake, TRACKS, type Mix, type Track } from './play';
@@ -318,9 +319,13 @@ function Going({ now }: { now: Take }) {
           onWanted={setWanted}
           transport={
             <div class="take-transport">
-              <button type="button" class="primary" onClick={run} data-testid="take-play">
-                {mix.running ? 'Stop' : 'Play'}
-              </button>
+              <PlayButton
+                isOn={!!mix.running}
+                says="Play"
+                class="primary"
+                onClick={run}
+                data-testid="take-play"
+              />
               <span class="take-clock" data-testid="take-clock">
                 {clockText(place)} of {clockText(now.length)}
               </span>

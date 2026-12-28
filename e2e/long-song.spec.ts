@@ -175,10 +175,10 @@ test.describe('a song of six minutes', () => {
     const x = () => line.getAttribute('d');
     const before = await x();
     await expect.poll(x).not.toBe(before);
-    await expect(page.getByTestId('hear-section')).toHaveText('Stop');
+    await expect(page.getByTestId('hear-section')).toHaveAccessibleName('Stop');
     await page.getByTestId('hear-section').click();
     await expect(line).toHaveCount(0);
-    await expect(page.getByTestId('hear-section')).toHaveText('Hear it from here');
+    await expect(page.getByTestId('hear-section')).toHaveAccessibleName('Hear it from here');
 
     // Choosing it a second time lets it go.
     await tile(page, i).click();

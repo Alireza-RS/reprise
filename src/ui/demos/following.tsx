@@ -218,7 +218,7 @@ export function SuddenPart() {
         }}
       />
       <div class="row">
-        <Play onClick={play}>{said === null && isUp !== null ? 'Play it again' : 'Play it'}</Play>
+        <Play onClick={play} />
         <button
           type="button"
           onClick={() => answer(true)}

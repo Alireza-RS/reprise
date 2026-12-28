@@ -91,9 +91,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are fifty-three, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(53);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(53);
+  it('there are sixty-two, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(62);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(62);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {

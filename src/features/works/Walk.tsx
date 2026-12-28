@@ -6,6 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import { now, stop } from '../../app/player';
 import { Rich } from '../../ui/Rich';
+import { SignButton } from '../../ui/Sign';
 
 /** The paragraphs of a step. */
 export function Texts({ texts }: { texts: readonly string[] }) {
@@ -23,9 +24,7 @@ export function Texts({ texts }: { texts: readonly string[] }) {
 /** Ends what plays, while it is something of the page that plays. */
 export function StopButton({ isMine }: { isMine: () => boolean }) {
   return isMine() && !now.value?.isPaused ? (
-    <button type="button" class="quiet" onClick={stop} data-testid="walk-stop">
-      Stop
-    </button>
+    <SignButton class="quiet" onClick={stop} sign="stop" says="Stop" data-testid="walk-stop" />
   ) : null;
 }
 

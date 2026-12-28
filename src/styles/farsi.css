@@ -313,6 +313,9 @@ h2.nastaliq {
 .in-farsi :is(button, .button) {
   padding-block: 0.42rem 0.5rem;
 }
+.in-farsi .play-button {
+  padding: 0;
+}
 .in-farsi :is(button, .button) .named {
   justify-items: center;
   text-align: center;
@@ -830,7 +833,11 @@ h2.nastaliq {
   gap: 0.2rem;
   padding: 0.5rem 0.9rem 0.6rem;
 }
-/* What it does, in its corner: the sign for play, or while it sounds the one for stop. */
+/* (Its name keeps clear of the sign in the corner.) */
+.hear .named .fa {
+  padding-inline: 0.9rem;
+}
+/* What it does, in its corner: the sign for play, or while it sounds the one for pause. */
 .hear::before {
   content: '';
   position: absolute;
@@ -843,8 +850,10 @@ h2.nastaliq {
 }
 .hear.on::before {
   background: currentColor;
+}
+.hear.is-running::before {
+  background: linear-gradient(to right, currentColor 36%, transparent 36% 64%, currentColor 64%);
   clip-path: none;
-  height: 0.7rem;
 }
 .hear-shape {
   position: relative;
@@ -993,12 +1002,15 @@ h2.nastaliq {
   flex: 1 0 100%;
   color: var(--link);
 }
-/* One that has been fetched already. */
+/* One of which every voice has been fetched already. */
 .modes .kept .fa::after {
   content: ' ✓';
 }
-.modes + [role='status'] {
-  margin-top: 1rem;
+.in-farsi .modes:not(:last-child) {
+  margin-bottom: 1rem;
+}
+.card > .modes:first-child {
+  margin-top: 0;
 }
 
 /* ---- One recording ---- */
@@ -1105,11 +1117,17 @@ h2.nastaliq {
 .in-farsi .figure text {
   font-size: 15px;
 }
-.in-farsi .solo-key {
-  font-family: 'Avaz Zar', var(--font-label);
+.in-farsi .picture-key button {
   font-size: var(--fa-small);
-  line-height: 1.5;
-  color: var(--muted);
+  font-weight: 400;
+}
+/* A button and the smaller one that stands beside it for as long as something sounds. */
+.listen {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
 }
 .in-farsi .dock [role='status'] .fa {
   font-size: 1.24rem;
@@ -1247,6 +1265,11 @@ h2.nastaliq {
 .demo .beyt {
   margin: 0;
 }
+.in-farsi .demo .credit {
+  justify-items: center;
+  margin: 0;
+  text-align: center;
+}
 .demo .beyt blockquote {
   font-size: min(2.2rem, calc(100cqi / (2 * var(--half) + 4.6)));
 }
@@ -1319,6 +1342,43 @@ h2.nastaliq {
   height: 0.5rem;
   background: var(--link);
   border-radius: 50%;
+}
+
+/* A stretch of it that is marked: one band, through the silences too, with a bracket at both ends. What lies outside steps back. */
+.marking .breath:not(.inside) {
+  opacity: 0.45;
+}
+.in-farsi .breath.inside {
+  border: 0 solid var(--accent);
+  border-radius: 0;
+}
+.in-farsi .breath.begins {
+  border-left-width: 4px;
+  border-radius: var(--radius-ctl) 0 0 var(--radius-ctl);
+}
+.in-farsi .breath.ends {
+  border-right-width: 4px;
+  border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0;
+}
+.in-farsi .breath.begins.ends {
+  border-radius: var(--radius-ctl);
+}
+.breath.inside:not(.begins)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: var(--before, 0px);
+  background: color-mix(in srgb, var(--accent) 13%, var(--card));
+}
+.stretch-heard {
+  align-items: center;
+  margin-bottom: 0.7rem;
+}
+.sung-by {
+  width: min(26rem, 100%);
+  margin-bottom: 1.1rem;
 }
 
 /* The places by which one finds one's way, and what is said while a whole avaz sounds. */
@@ -1539,4 +1599,41 @@ h2.nastaliq {
 /* A note of the singer that has not been heard before. */
 .ladder .ladder-rung.new {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 55%, transparent);
+}
+/* The sounds of Farsi: a line under one that has a note, and a band behind one that has none. */
+.letters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr));
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin: 0 auto;
+}
+.in-farsi .letter {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding: 0.2rem 0.4rem 0.5rem;
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: 1.7rem;
+  line-height: 1.5;
+}
+.letter::after {
+  content: '';
+  display: block;
+  width: 1.8rem;
+  margin: 0 auto;
+  border-bottom: 3px solid transparent;
+}
+.letter.note::after {
+  border-color: var(--accent);
+}
+.in-farsi .letter.air {
+  background: linear-gradient(var(--no-note) 0 0) center / 1.6rem 100% no-repeat;
+}
+.letters-demo {
+  width: 100%;
+}
+.letter-says {
+  min-height: 5.4rem;
+  margin-top: 0.8rem;
 }

@@ -10,6 +10,7 @@ import { patternTimeline } from '../../engine/time/timeline';
 import { restingNote } from '../../engine/voice/exercise';
 import type { VoiceRange } from '../../engine/voice/range';
 import { Dock } from '../../ui/Dock';
+import { SignButton } from '../../ui/Sign';
 import { BeatLights, countInWords, RunReport, RunStatus, lightsOf } from '../time/parts';
 import { useTimedRun, type RunOutcome } from '../time/run';
 import { WithRange } from './Exercise';
@@ -87,9 +88,13 @@ function Starting(props: DrillProps & { range: VoiceRange }) {
           {isActive ? (
             <div class="row">
               <RunStatus demo={run.demo} phase={run.phase} doing="Sing" />
-              <button type="button" class="quiet" onClick={run.stop} data-testid="stop-run">
-                Stop
-              </button>
+              <SignButton
+                class="quiet"
+                onClick={run.stop}
+                sign="stop"
+                says="Stop"
+                data-testid="stop-run"
+              />
             </div>
           ) : (
             <div class="row">

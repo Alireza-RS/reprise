@@ -110,7 +110,7 @@ test('a pattern is put together by tapping, heard twice through and then home, a
   }
   // Pressed once more it stops at once, long before the end.
   await page.getByTestId('hear-pattern').click();
-  await expect(page.getByTestId('hear-pattern')).toHaveText('Hear it', { timeout: 1500 });
+  await expect(page.getByTestId('hear-pattern')).toHaveAccessibleName('Hear it', { timeout: 1500 });
   await expect(pattern(page).locator('.sounds')).toHaveCount(0);
 
   await page.getByTestId('chords-key').selectOption('Bb major');
@@ -157,7 +157,8 @@ test('it falls silent when the pattern is changed, taken back, or left', async (
     await expect(page.locator('.sounds')).toHaveCount(0);
     await page.waitForTimeout(200);
     expect(await loudness(), name).toBeLessThan(0.001);
-    if (name !== 'home') await expect(page.getByTestId('hear-pattern')).toHaveText('Hear it');
+    if (name !== 'home')
+      await expect(page.getByTestId('hear-pattern')).toHaveAccessibleName('Hear it');
   }
 });
 

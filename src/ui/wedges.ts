@@ -21,7 +21,8 @@ const numberIn = (of: Element, letter: 'l' | 'v'): number =>
 /** `voices` holds what was drawn, for each line of the page and each voice on it. */
 export function setWedges(host: Element, voices: readonly (readonly (readonly Placed[])[])[]) {
   const signs = [...host.querySelectorAll<SVGGraphicsElement>('.abcjs-dynamics')];
-  const letters: { line: number; box: DOMRect }[] = [];
+  const letters: { of: Element; line: number; box: DOMRect }[] = [];
+  const edge = host.querySelector('svg')?.viewBox.baseVal.width ?? Infinity;
   const wedges: { of: Element; line: number; voice: number; y: string[]; ends: number[] }[] = [];
   for (const of of signs) {
     const [, left, a, right, b, , c, , d] = WEDGE.exec(of.getAttribute('d') ?? '') ?? [];
@@ -34,7 +35,7 @@ export function setWedges(host: Element, voices: readonly (readonly (readonly Pl
         y: [a, b, c, d],
         ends: [Number(left), Number(right)],
       });
-    else letters.push({ line, box: placeOf(of) });
+    else letters.push({ of, line, box: placeOf(of) });
   }
   for (const wedge of wedges) {
     const { line, voice, ends } = wedge;
@@ -54,15 +55,31 @@ export function setWedges(host: Element, voices: readonly (readonly (readonly Pl
   }
   for (const { of, line, y, ends } of wedges) {
     let [left, right] = ends as [number, number];
+    let next = Infinity;
+    let before: Element | undefined;
     const [top, bottom] = [Math.min(...y.map(Number)), Math.max(...y.map(Number))];
-    for (const { line: its, box } of letters) {
+    for (const { of: letter, line: its, box } of letters) {
       if (its !== line || box.y > bottom || box.y + box.height < top) continue;
       const middle = box.x + box.width / 2;
+      if (box.x > ends[0]! + GAP) next = Math.min(next, box.x - GAP);
       if (box.x + box.width < left || box.x > right) continue;
-      if (middle - left < right - middle) left = Math.max(left, box.x + box.width + GAP);
+      const isFirst = box.x <= ends[0]! + GAP || middle - left < right - middle;
+      if (isFirst) [left, before] = [Math.max(left, box.x + box.width + GAP), letter];
       else right = Math.min(right, box.x - GAP);
     }
-    if (right - left < SHORTEST) continue;
+    // Where two notes stand close together there may be no room beside the letter: then it goes on behind it.
+    if (right - left < SHORTEST) right = Math.min(left + 2 * SHORTEST, next);
+    // And between two letters that are no further apart than this, these two say it all.
+    if (right - left < SHORTEST) {
+      of.remove();
+      continue;
+    }
+    // At the end of a line the letter makes room.
+    const over = right - edge;
+    if (over > 0 && before) {
+      [left, right] = [left - over, edge];
+      before.setAttribute('transform', `translate(${-over} 0)`);
+    }
     const [a, b, c, d] = y;
     of.setAttribute('d', `M ${left} ${a} L ${right} ${b} M ${left} ${c} L ${right} ${d}`);
   }

@@ -3,18 +3,26 @@ import { readMusicXml } from '../src/engine/files/musicxml';
 import { parseXml } from '../src/engine/files/xml';
 import { sounding, type Sheet } from '../src/engine/score/sheet';
 import { TICKS_PER_QUARTER as Q } from '../src/engine/score/ticks';
+import { writeSheet } from '../src/engine/score/abc';
+import { parseScore } from '../src/engine/score/score';
 import { asPlayed } from '../src/features/songs/player';
 
-/** A note such as "C4", or a rest "z", that lasts for so many sixteenths, begins a curve ("(") or ends one (")"). */
+/**
+ * A note such as "C4", a chord such as "C4 E4", or a rest "z", that lasts for so many sixteenths, begins a
+ * curve ("(") or ends one (")"). One that lasts for none is a little note.
+ */
 type Written = [what: string, sixteenths: number, curve?: '(' | ')' | '()'];
 
 const TYPES: Record<number, string> = { 1: '16th', 2: 'eighth', 4: 'quarter', 8: 'half' };
 
 function note([what, long, curve]: Written, voice: number): string {
-  const ends = `<duration>${long}</duration>${curve?.includes(')') ? '<tie type="stop"/>' : ''}${curve?.includes('(') ? '<tie type="start"/>' : ''}<voice>${voice}</voice><type>${TYPES[long]!}</type>`;
-  return what === 'z'
-    ? `<note><rest/>${ends}</note>`
-    : `<note><pitch><step>${what[0]!}</step><octave>${what[1]!}</octave></pitch>${ends}</note>`;
+  const ends = `${long ? `<duration>${long}</duration>` : ''}${curve?.includes(')') ? '<tie type="stop"/>' : ''}${curve?.includes('(') ? '<tie type="start"/>' : ''}<voice>${voice}</voice><type>${TYPES[long || 1]!}</type>`;
+  if (what === 'z') return `<note><rest/>${ends}</note>`;
+  const heads = what.split(' ').map((one, i) => {
+    const pitch = `<pitch><step>${one[0]!}</step><octave>${one[1]!}</octave></pitch>`;
+    return `<note>${long ? '' : '<grace/>'}${i ? '<chord/>' : ''}${pitch}${ends}</note>`;
+  });
+  return heads.join('');
 }
 
 /** A page of a piano in 2/4, each bar with what its two voices play. */
@@ -90,5 +98,59 @@ describe('a note that is held from one voice into another', () => {
       ]);
     for (const sheet of [twice(), twice('(')])
       expect(struck(sheet)).toEqual(['64 at 0 for 8', '64 at 8 for 8']);
+  });
+});
+
+describe('a chord into which its notes are held one after the other', () => {
+  /** What is struck in the song that is kept of it. */
+  const kept = (sheet: Sheet) =>
+    parseScore(writeSheet(sheet).abc)
+      .notes.map((n) => `${n.midi} at ${(4 * n.startTick) / Q} for ${(4 * n.durTicks) / Q}`)
+      .sort();
+  const broken: Written[] = [
+    ['C4', 1, '('],
+    ['E4', 1, '('],
+    ['G4', 2, '('],
+  ];
+
+  it('strikes none of them again, also where it stands in another voice', () => {
+    const rest: Written = ['z', 4];
+    for (const bar of [
+      [
+        [...broken, ['C4 E4 G4', 4, ')']],
+        [rest, rest],
+      ],
+      [
+        [...broken, rest],
+        [rest, ['C4 E4 G4', 4, ')']],
+      ],
+    ] as [Written[], Written[]][]) {
+      const sheet = pageOf([bar]);
+      expect(struck(sheet)).toEqual(['60 at 0 for 8', '64 at 1 for 7', '67 at 2 for 6']);
+      expect(kept(sheet)).toEqual(struck(sheet));
+    }
+  });
+
+  it('strikes all of them where one of them is not held', () => {
+    const sheet = pageOf([[[...broken.slice(0, 2), ['G4', 2], ['C4 E4 G4', 4, ')']], [['z', 8]]]]);
+    expect(struck(sheet)).toHaveLength(6);
+    expect(kept(sheet)).toEqual(struck(sheet));
+  });
+
+  it('strikes a little note that is held into it, and not the note', () => {
+    const sheet = pageOf([
+      [
+        [
+          ['z', 4],
+          ['C4', 0, '('],
+          ['C4', 4, ')'],
+        ],
+        [['z', 8]],
+      ],
+    ]);
+    const { events } = asPlayed(sheet);
+    const [only, ...more] = events.filter(({ midi }) => midi === 60);
+    expect(more).toEqual([]);
+    expect(only!.at + only!.dur).toBeGreaterThan(0);
   });
 });

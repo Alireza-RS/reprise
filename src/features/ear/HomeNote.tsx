@@ -11,7 +11,7 @@ import { dice } from '../../engine/random';
 import { notes } from '../../input/hub';
 import { Keyboard } from '../../ui/Keyboard';
 import { anySeed, RoundEnd } from './Choose';
-import { Beads, HearButton, LevelLine, LevelPick, Told, Waves } from './parts';
+import { Beads, HearAgain, HearButton, LevelLine, LevelPick, Told } from './parts';
 import { usePlayer } from './sound';
 
 const LEVELS = [
@@ -139,15 +139,7 @@ export function HomeNote({ def, fresh, inParts, onDone }: DrillProps) {
       {(phase === 'ask' || phase === 'told') && (
         <>
           <p class="prompt">Which note does this tune want to end on?</p>
-          <button
-            type="button"
-            class={`ear-hear${player.isOn ? ' on' : ''}`}
-            onClick={() => void player.play(question.piece)}
-            data-testid="hear"
-          >
-            <Waves />
-            {player.isOn ? 'Listen' : 'Hear it again'}
-          </button>
+          <HearAgain isOn={player.isOn} onClick={() => void player.play(question.piece)} />
           <Keyboard
             low={low}
             high={low + 12}

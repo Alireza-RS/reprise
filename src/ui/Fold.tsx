@@ -28,6 +28,7 @@ type Details = Omit<JSX.IntrinsicElements['details'], 'name' | 'open' | 'childre
 export function Fold({
   name,
   open = false,
+  onLeft,
   children,
   ...rest
 }: Details & {
@@ -38,6 +39,8 @@ export function Fold({
   name: string;
   /** Whether it is open as long as nobody has opened or closed it. */
   open?: boolean;
+  /** Is told how somebody left it, where that is to be remembered for longer. */
+  onLeft?: (isOpen: boolean) => void;
   /** Its title in a `summary`, and what is under it. What takes long to draw can ask whether it is seen. */
   children: ComponentChildren | ((isOpen: boolean) => ComponentChildren);
 }) {
@@ -48,7 +51,9 @@ export function Fold({
       open={isOpen}
       onToggle={({ currentTarget }) => {
         // (The browser says so too when the app itself has opened or closed it. That was nobody's choice.)
-        if (currentTarget.open !== isOpen) leave(currentTarget.open);
+        if (currentTarget.open === isOpen) return;
+        leave(currentTarget.open);
+        onLeft?.(currentTarget.open);
       }}
     >
       {typeof children === 'function' ? children(isOpen) : children}

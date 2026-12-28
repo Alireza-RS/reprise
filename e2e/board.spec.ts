@@ -367,7 +367,6 @@ test('the arrow on Start is as clear as the word, in the light and in the dark',
     for (const [path, button] of [
       ['', 'start-session'],
       ['practise/rhythm.pulse', 'start-run'],
-      ['time', 'metro-toggle'],
     ] as const) {
       await page.goto(`./#/${path}`);
       await expect(page.getByTestId(button)).toBeVisible();

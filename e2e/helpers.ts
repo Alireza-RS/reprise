@@ -438,7 +438,7 @@ async function answerByEar(page: Page, drill: string, isMissed: boolean): Promis
       await tapBeat(page, beatOf(await nextPiece(page), level) * (isMissed ? 1.4 : 1));
     }
   } else {
-    await expect(page.getByTestId('hear')).toHaveText('Hear it again');
+    await expect(page.getByTestId('hear')).toHaveAccessibleName('Hear it again');
     await again();
     for (let i = 0; i < 3; i += 1) {
       if (i > 0) {
@@ -460,6 +460,16 @@ export async function pressKey(page: Page, pc: number): Promise<void> {
     .locator('[data-testid^=key-]')
     .evaluateAll((all) => all.map((key) => Number(key.getAttribute('data-testid')!.slice(4))));
   await page.getByTestId(`key-${keys.find((midi) => midi % 12 === pc)}`).click();
+}
+
+/** Presses the bars of a page in the order in which they are played, after a wrong one if that is wanted. */
+export async function walkOn(page: Page, wrong = false): Promise<void> {
+  const walk = page.getByTestId('walk');
+  const order = (await walk.getAttribute('data-order'))!.split(' ');
+  if (wrong) await page.getByTestId('bar-end').click();
+  for (const bar of order) await page.getByTestId(`bar-${bar}`).click();
+  await page.getByTestId('bar-end').click();
+  await expect(page.getByTestId('outcome')).toBeVisible();
 }
 
 /** Answers one drill of the kinds built so far. Returns false for part of a lesson, where nothing is asked. */
@@ -485,7 +495,15 @@ export async function answerDrill(
   }
   const tryIt = page.getByTestId('try-it');
   if (await tryIt.isVisible().catch(() => false)) await tryIt.click();
-  if (drill === 'name-note') {
+  if (drill === 'read-sign') {
+    await page
+      .getByTestId(wrong ? /^answer-\d$/ : 'answer-right')
+      .first()
+      .click();
+  } else if (drill === 'page-way') {
+    await walkOn(page, wrong);
+    return true;
+  } else if (drill === 'name-note') {
     const [, clef, midi] = skill.split('.');
     const right = letterOf(Number(midi));
     const letter = wrong ? (right === 'A' ? 'B' : 'A') : call(right, clef!);

@@ -94,8 +94,8 @@ export const COMING_HOME: LessonInFarsi = {
       },
       text: [
         [
-          'از اون ۱۱ بار، ۹ بارش از یه جا می‌آد: از نتی که ۲ کلید پیانو بالاتره، یعنی درست بغل نت اصلی. و ۷ بار، خواننده ۱ ثانیه یا بیشتر همون‌جا می‌مونه و بعد می‌آد پایین.',
-          '9 of those 11 times it comes from one place: from the note that lies 2 piano keys higher, right beside the home note. And 7 times the singer stays there for 1 second or longer, and only then comes down.',
+          'از اون ۱۱ بار، ۹ بارش از یه جا می‌آد: از نتی که ۲ کلید پیانو بالاتره، یعنی درست بغل نت اصلی. و ۷ بار، خواننده نزدیک ۱ ثانیه یا بیشتر همون‌جا می‌مونه و بعد می‌آد پایین.',
+          '9 of those 11 times it comes from one place: from the note that lies 2 piano keys higher, right beside the home note. And 7 times the singer stays there for nearly 1 second or longer, and only then comes down.',
         ],
         [
           'مثل کسی که روی آخرین پله وایساده. می‌دونی که می‌آد پایین، و هر چی بیشتر صبر کنه، رسیدنش شیرین‌تره.',

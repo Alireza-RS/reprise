@@ -108,12 +108,12 @@ export const BETWEEN_KEYS: LessonInFarsi = {
       },
       text: [
         [
-          'کسی که می‌خواد نت یه کلید رو بخونه و نمی‌تونه، یه بار یه کم بالاتر می‌خونه و یه بار یه کم پایین‌تر. کسی که خودش یه نت بین دو تا کلید رو می‌خواد، هر بار همون رو می‌خونه. پس مهم نیست نت چقدر از کلید دوره. مهم اینه که هر بار همون‌جا باشه.',
-          'Somebody who wants to sing the note of a key and cannot, sings a little too high one time and a little too low the next. Somebody who wants a note between two keys sings the same one every time. So it does not matter how far a note is from a key. What matters is that it is in the same place every time.',
+          'کسی که می‌خواد نت یه کلید رو بخونه و نمی‌تونه، یه بار یه کم بالاتر می‌خونه و یه بار یه کم پایین‌تر. کسی که خودش یه نت بین دو تا کلید رو می‌خواد، هر بار همون رو می‌خونه. مهم این نیست که نت چقدر از کلید دوره. مهم اینه که هر بار همون‌جا باشه.',
+          'Somebody who wants to sing the note of a key and cannot, sings a little too high one time and a little too low the next. Somebody who wants a note between two keys sings the same one every time. What matters is not how far a note is from a key, but that it is in the same place every time.',
         ],
         [
-          'محمود کریمی استاد آواز بود و آواز همه دستگاه‌ها رو خونده و ضبط کرده. ۱۵ تا از آوازهایی که توی شور خونده اندازه‌گیری شده. روی پیانو، اولین نت بالای نت اصلی یا ۱ کلید بالاتره یا ۲ کلید. نتی که کریمی می‌خوند به طور متوسط ۱.۴ کلید بالاتر بود، و از اونجا تا نت بعدی ۱.۵ کلید. و از یه آواز به یه آواز دیگه معمولا کمتر از ۰.۱ کلید فرق می‌کرد. این خارج خوندن نیست. خودش همین نت رو می‌خواسته.',
-          'Mahmud Karimi was a master who sang and recorded the avaz of every dastgah. Researchers have measured 15 pieces of his Shur. On a piano, the first note above the home note is either 1 key higher or 2. The one that Karimi sings was 1.4 keys higher on average, and from there it was 1.5 keys to the next. And from piece to piece it usually varied by less than 0.1 of a key. That is not singing out of tune. This is the note he wants.',
+          'محمود کریمی استاد آواز بود و آواز همه دستگاه‌ها رو خونده و ضبط کرده. ۱۵ تا از آوازهایی که توی شور خونده اندازه‌گیری شده. روی پیانو، اولین نت بالای نت اصلی یا ۱ کلید بالاتره یا ۲ کلید. نتی که کریمی می‌خوند به طور متوسط ۱.۴ کلید بالاتر بود، و از اونجا تا نت بعدی ۱.۵ کلید. و از یه آواز به یه آواز دیگه معمولا کمتر از ۰.۱ کلید فرق می‌کرد. خودش همین نت رو می‌خواسته.',
+          'Mahmud Karimi was a master who sang and recorded the avaz of every dastgah. Researchers have measured 15 pieces of his Shur. On a piano, the first note above the home note is either 1 key higher or 2. The one that Karimi sings was 1.4 keys higher on average, and from there it was 1.5 keys to the next. And from piece to piece it usually varied by less than 0.1 of a key. This is the note he wants.',
         ],
       ],
       demo: 'beside-keys',
@@ -143,8 +143,8 @@ export const BETWEEN_KEYS: LessonInFarsi = {
       ],
       after: [
         [
-          'اگه می‌خواستی این آواز رو روی پیانو بزنی، باید هر بار یا ۳ رو می‌زدی یا ۴ رو. هر کدوم رو که بزنی، دیگه سه‌گاه نیست.',
-          'If you wanted to play this avaz on a piano, you would have to play either 3 or 4 each time. Whichever you play, it is no longer Segah.',
+          'روی پیانو باید هر بار یا ۳ رو می‌زدی یا ۴ رو. هر کدوم رو که بزنی، دیگه سه‌گاه نیست.',
+          'On a piano you would have to play either 3 or 4 each time. Whichever you play, it is no longer Segah.',
         ],
       ],
     },
@@ -153,15 +153,26 @@ export const BETWEEN_KEYS: LessonInFarsi = {
       text: [
         [
           'علینقی وزیری برای نوشتن این نت‌ها دو تا علامت ساخت: *کُرُن* نت رو حدود نیم کلید پایین می‌آره، و *سُری* حدود نیم کلید بالا می‌بره.',
-          'To write these notes down, Ali-Naqi Vaziri made two signs: *koron* lowers a note by about half a key, and *sori* raises it by about half a key.',
+          'To write these notes down, Ali-Naqi Vaziri made two signs: *koron* lowers a note by about half a key, and *sori* raises it by as much.',
         ],
         [
-          'ولی هیچ دو استادی این نت‌ها رو دقیقا مثل هم نمی‌خونن. برای همون نتی که کریمی ۱.۴ کلید بالاتر می‌خونه، مهدی برکشلی ۱.۲ نوشته و خود وزیری ۱.۵. لازم نیست کسی اشتباه کرده باشه: این فاصله توی هر دستگاه و پیش هر استاد یه کم فرق می‌کنه.',
-          'But no two masters sing these notes in exactly the same way. For the note that Karimi sings 1.4 keys higher, Mehdi Barkeshli wrote 1.2, and Vaziri himself 1.5. None of them need be wrong: this distance is a little different in every dastgah, and with every master.',
+          'ولی هیچ دو استادی این نت‌ها رو دقیقا مثل هم نمی‌خونن. برای همون نتی که کریمی ۱.۴ کلید بالاتر می‌خونه، مهدی برکشلی ۱.۲ نوشته و خود وزیری ۱.۵. توی هر دستگاه هم یه کم فرق می‌کنه.',
+          'But no two masters sing these notes in exactly the same way. For the note that Karimi sings 1.4 keys higher, Mehdi Barkeshli wrote 1.2, and Vaziri himself 1.5. And it differs from dastgah to dastgah.',
         ],
         [
-          'برای همین اپ با جدول کار نمی‌کنه. نت‌ها رو از همون فایلی درمی‌آره که باز کردی، و صدای تو رو با همون خواننده مقایسه می‌کنه. اول کار می‌تونی تا ۰.۵ کلید باهاش فاصله داشته باشی، و این رو توی تنظیمات می‌شه عوض کرد. برای نت‌های بین دو تا کلید کمتره، وگرنه نزدیک‌ترین نت پیانو هم درست حساب می‌شد: برای ۱.۴ فقط ۰.۳ کلید.',
-          'That is why the app does not work with a table. It takes the notes out of the very file that you have opened, and compares your voice with that singer. To begin with you may be up to 0.5 of a key away, and this can be changed in the settings. For notes between two keys it is less, or the nearest note of a piano would count as right too: for 1.4 it is only 0.3 of a key.',
+          'برای همین اینجا جدولی در کار نیست: نت‌ها از همون فایلی درمی‌آن که باز کردی، و صدای تو با همون خواننده مقایسه می‌شه.',
+          'So the app does not work with a table: it takes the notes out of the file you have opened, and compares your voice with that singer.',
+        ],
+      ],
+      demo: 'avaz-two-singers',
+      hint: [
+        'دو نفر، هر دو توی شور. نتی رو بزن که بین دو تا کلیده. بعد خواننده رو عوض کن و دوباره بزنش.',
+        'Two people in Shur. Press the note between two keys, then change the singer and press it again.',
+      ],
+      after: [
+        [
+          'فرحناز صاحب‌قلم ۱.۲ کلید بالاتر از نت اصلی می‌خوندش و محمد معتمدی ۱.۳: دو تا صدا، دو تا شعر، و تقریبا همون یه جا. اگه خارج بود، هر کی یه جای دیگه می‌خوندش.',
+          'With Farahnaz Sahebghalam it lies 1.2 keys above the home note, with Mohammad Motamedi 1.3: two voices, two poems, and nearly the same place. Out of tune, each would sing it somewhere else.',
         ],
       ],
     },
@@ -332,7 +343,7 @@ export const BETWEEN_KEYS: LessonInFarsi = {
     },
     {
       prompt: [
-        'خواننده ۱.۴ کلید بالاتر از نت اصلی می‌خونه و تو ۱ کلید بالاتر خوندی. اجازه داری تا ۰.۵ کلید فاصله داشته باشی. اپ چی می‌گه؟',
+        'خواننده ۱.۴ کلید بالاتر از نت اصلی می‌خونه و تو ۱ کلید بالاتر خوندی. اجازه داری تا ۰.۵ کلید فاصله داشته باشی. چه جوابی می‌گیری؟',
         'The singer is 1.4 keys above the home note, and you sang 1 key above it. You may be up to 0.5 of a key away. What does the app say?',
       ],
       options: [
@@ -343,7 +354,7 @@ export const BETWEEN_KEYS: LessonInFarsi = {
       ],
       answer: 1,
       explain: [
-        'برای نت‌های بین دو تا کلید اپ کمتر اجازه می‌ده: اینجا ۰.۳ کلید. وگرنه نت پیانو به‌جای نت خواننده درست حساب می‌شد.',
+        'برای نت‌های بین دو تا کلید این اجازه کمتره: اینجا ۰.۳ کلید. وگرنه نت پیانو به‌جای نت خواننده درست حساب می‌شد.',
         'For notes between two keys the app allows less: here 0.3 of a key. Otherwise the note of a piano would count as right in place of the singer’s.',
       ],
       because: [
@@ -390,8 +401,8 @@ export const BETWEEN_KEYS: LessonInFarsi = {
     },
   ],
   limits: [
-    'این‌ها نت‌های یه خواننده توی یه دستگاهه، و بقیه خواننده‌ها یه کم جور دیگه می‌خونن. تپه فقط نشون می‌ده صدا به کجا برگشته، نه اینکه چرا: ممکنه کسی از روی عادت یه نت رو همیشه یه کم بالا بخونه. اینکه چی قشنگه رو استاد می‌دونه، نه اپ. و اگه یه ساز همراه خواننده بزنه، اپ نت‌ها رو درست پیدا نمی‌کنه.',
-    'These are the notes of one singer in one dastgah, and other singers sing them a little differently. A heap only shows where a voice came back to, and not why: somebody may always sing one note a little high out of habit. What is beautiful a master knows, and not the app. And where an instrument plays along with the singer, the app does not find the notes properly.',
+    'این‌ها نت‌های یه خواننده توی یه دستگاهه، و بقیه خواننده‌ها یه کم جور دیگه می‌خونن. تپه فقط نشون می‌ده صدا به کجا برگشته، نه اینکه چرا: ممکنه کسی از روی عادت یه نت رو همیشه یه کم بالا بخونه. اینکه چی قشنگه رو استاد می‌دونه، نه برنامه. و اگه یه ساز همراه خواننده بزنه، نت‌ها درست پیدا نمی‌شن. اول کار می‌تونی تا ۰.۵ کلید با خواننده فاصله داشته باشی، و این رو توی تنظیمات می‌شه عوض کرد. برای نت‌های بین دو تا کلید کمتره، وگرنه نزدیک‌ترین نت پیانو هم درست حساب می‌شد: برای ۱.۴ فقط ۰.۳ کلید.',
+    'These are the notes of one singer in one dastgah, and other singers sing them a little differently. A heap only shows where a voice came back to, and not why: somebody may always sing one note a little high out of habit. What is beautiful a master knows, and not the app. And where an instrument plays along with the singer, the app does not find the notes properly. To begin with you may be up to 0.5 of a key away from the singer, which can be changed in the settings. For notes between two keys it is less, or the nearest note of a piano would count as right too: for 1.4 it is only 0.3 of a key.',
   ],
   sources: [
     {
@@ -409,6 +420,11 @@ export const BETWEEN_KEYS: LessonInFarsi = {
     {
       text: 'Burns and Ward (1978), Categorical perception: phenomenon or epiphenomenon. Evidence from experiments in the perception of melodic musical intervals',
       doi: '10.1121/1.381737',
+    },
+    {
+      text: 'Mohammad Motamedi, Monajat, the recordings',
+      farsi: 'محمد معتمدی، آلبوم مناجات',
+      url: 'https://mohammadmotamedi.com',
     },
   ],
   builds: ['cents', 'avaz-dastgah'],

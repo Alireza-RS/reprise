@@ -12,10 +12,10 @@ import type { Piece } from '../../engine/player/piece';
 import { SOLO_SKILL } from '../../engine/skills/catalog';
 import { fineLine, FineEar } from '../../engine/solo/fine';
 import type { Rung } from '../../engine/solo/heights';
-import { packLine, unpackLine } from '../../engine/solo/packed';
+import { isDated, packLine, unpackLine } from '../../engine/solo/packed';
 import { phrasesOf, shortPhrasesOf, within, type Span } from '../../engine/solo/phrases';
 import { slowed } from '../../engine/solo/slower';
-import { heldOn, nameOfPhrase, type Known, type Solo } from '../../engine/solo/solo';
+import { heldOn, nameOfPhrase, type Known, type Placed, type Solo } from '../../engine/solo/solo';
 import { toneOf } from '../../engine/solo/tone';
 import { STRETCH, type Cut } from '../../engine/tracks/cut';
 import type { VoicePoint } from '../../engine/voice/line';
@@ -39,7 +39,9 @@ export function pageOf(id: string): string {
 
 /** Whether a phrase, counted from 0, has been given back well. */
 export const doneOn = (id: string, solo: Solo, k: number): boolean =>
-  learner().get(SOLO_SKILL)?.on?.has(nameOfPhrase(id, solo.phrases[k]!)) ?? false;
+  learner()
+    .get(SOLO_SKILL)
+    ?.on?.has(nameOfPhrase(id, solo, solo.phrases[k]!)) ?? false;
 
 /** The first phrase that has not been given back well yet, counted from 0. -1 where all of them have. */
 export const openIn = (id: string, solo: Solo): number =>
@@ -48,7 +50,7 @@ export const openIn = (id: string, solo: Solo): number =>
 /** Whether somebody has begun to sing from it. */
 export const isBegun = ({ at }: Solo): boolean => at !== undefined;
 
-type Kept = (typeof solos.value)[number];
+export type Kept = (typeof solos.value)[number];
 /** First the one that somebody sang from last, and after those that were sung from the one that was taken in last. */
 const bySung = ({ solo: a }: Kept, { solo: b }: Kept): number =>
   Number(isBegun(b)) - Number(isBegun(a)) || (b.sung ?? 0) - (a.sung ?? 0) || b.added - a.added;
@@ -142,16 +144,69 @@ export async function keepSolo(id: string, solo: Solo): Promise<void> {
   solos.value = [...others, { id, solo }].sort((a, b) => a.solo.added - b.solo.added);
 }
 
-/** Removes one, recording and all. */
+/** Removes one, recording and all, and with it every stretch of it that has a place in a dastgah. Of such a stretch only the place goes. */
 export async function dropSolo(id: string, solo: Solo): Promise<void> {
-  for (const blob of [solo.file, solo.line]) if (blob) await store.deleteBlob(blob);
-  await store.deleteDoc(SOLO, id);
-  await rows()
-    .delete(rowOf(id))
-    .catch(() => undefined);
-  if (open?.id === id) open = null;
-  solos.value = solos.peek().filter((one) => one.id !== id);
+  const all = [id, ...placedFrom(id).map((one) => one.id)];
+  if (!solo.placed) {
+    for (const blob of [solo.file, solo.line]) if (blob) await store.deleteBlob(blob);
+    await rows()
+      .delete(rowOf(id))
+      .catch(() => undefined);
+  }
+  for (const one of all) await store.deleteDoc(SOLO, one);
+  if (open && all.includes(open.id)) open = null;
+  solos.value = solos.peek().filter((one) => !all.includes(one.id));
   docsVersion.value += 1;
+}
+
+// ---- a place in a dastgah ------------------------------------------------------------------
+
+/** The stretches of a recording that have a place, as they follow one another in it. */
+export const placedFrom = (id: string): (Placed & { id: string })[] =>
+  solos.value
+    .flatMap(({ id: its, solo: { placed } }) => (placed?.of === id ? [{ ...placed, id: its }] : []))
+    .sort((a, b) => a.span[0] - b.span[0]);
+
+/**
+ * Puts a stretch of a recording in a dastgah, or gives another place to one that has one already.
+ * `id` is that of the stretch, or that of the recording where it is a new one. Says what it is kept
+ * under. The phrases are those that the recording has been cut into.
+ */
+export async function placeSolo(
+  id: string,
+  { id: of, solo }: { id: string; solo: Solo },
+  to: Omit<Placed, 'of'>,
+): Promise<string> {
+  const { title, seconds, file, bytes, cut } = solo;
+  const before = id === of ? undefined : solos.peek().find((one) => one.id === id)?.solo;
+  const added = before?.added ?? now().getTime();
+  const phrases = solo.phrases.filter(
+    ([from, end]) => (from + end) / 2 > to.span[0] && (from + end) / 2 < to.span[1],
+  );
+  const { at, ...rest } = before ?? { home: solo.home, moved: solo.moved };
+  const last = at === undefined ? undefined : before?.phrases[at]?.[0];
+  const its = before ? id : `${of}-${added.toString(36)}`;
+  const own: Solo = {
+    ...rest,
+    title,
+    added,
+    seconds,
+    file,
+    bytes,
+    cut,
+    phrases,
+    at:
+      at === undefined
+        ? at
+        : Math.max(
+            0,
+            phrases.findIndex(([from]) => from === last),
+          ),
+    placed: { of, ...to },
+  };
+  // (What is not known is left out: nothing is written down as undefined.)
+  await keepSolo(its, JSON.parse(JSON.stringify(own)) as Solo);
+  return its;
 }
 
 /** What a recording is called that brought no name with it. */
@@ -245,6 +300,11 @@ export async function lineOf(
   solo: Solo,
   onFar: (share: number) => void,
 ): Promise<VoicePoint[] | null> {
+  const { placed, ...whole } = solo;
+  if (placed) {
+    const all = await lineOf(placed.of, whole, onFar);
+    return all && within(all, placed.span);
+  }
   if (solo.line) {
     const kept = await store.getBlob(solo.line);
     return kept ? unpackLine(new Uint8Array(await kept.blob.arrayBuffer())) : null;
@@ -252,10 +312,12 @@ export async function lineOf(
   const row = await rows()
     .get(rowOf(id))
     .catch(() => undefined);
-  const line = row?.value instanceof Uint8Array ? unpackLine(row.value) : null;
-  if (line) return line;
+  const kept = row?.value instanceof Uint8Array ? row.value : null;
+  const line = kept && unpackLine(kept);
+  if (line && !isDated(kept)) return line;
   const file = solo.file && (await store.getBlob(solo.file))?.blob;
-  if (!file) return null;
+  // (Without the recording an old line is all there is.)
+  if (!file) return line;
   const { stretch } = await opened(file, HEARD_AT, solo.cut);
   const found = await listened(stretch, solo.seconds, onFar);
   await shelve(id, found);
@@ -393,7 +455,11 @@ export function pieceOfSolo(
   solo: Solo & { file: string },
   line: readonly VoicePoint[],
 ) {
-  const { title, seconds, file, cut, phrases } = solo;
+  const { title, seconds, file, cut, phrases, placed } = solo;
+  // (The bar knows nothing of what comes before a stretch, nor of what follows it.)
+  const [start, end] = placed?.span ?? [0, seconds];
+  const long = end - start;
+  const own = line.map((point) => ({ ...point, ms: point.ms - start * 1000 }));
   return {
     ...aboutPage(pageOf(id), title),
     parts: [
@@ -402,23 +468,25 @@ export function pieceOfSolo(
         name: 'The voice',
         role: 'tune' as const,
         isUnpitched: true,
-        spots: phrases.map(([from, to]) => ({ at: from, dur: to - from, high: 60 })),
-        shape: shapeOf(line, seconds),
+        spots: phrases.map(([from, to]) => ({ at: from - start, dur: to - from, high: 60 })),
+        shape: shapeOf(own, long),
       },
     ],
     bars: [],
-    seconds,
+    seconds: long,
     isRecorded: true,
-    begin: (from, how) =>
-      playTracks(
+    begin: (from, how) => {
+      const running = playTracks(
         {
           key: id,
-          seconds,
+          seconds: end,
           level: 1,
           tracks: [{ id: file, cut, file: async () => (await store.getBlob(file))?.blob ?? null }],
         },
-        { from, ...how },
-      ),
+        { from: start + from, ...how },
+      );
+      return { ...running, at: () => running.at() - start };
+    },
   } satisfies Piece;
 }
 

@@ -33,6 +33,7 @@ import {
 import { playersIn } from '../../engine/songs/views';
 import { More } from '../../ui/More';
 import { Sheet as Overlay } from '../../ui/Sheet';
+import { PlayButton } from '../../ui/Sign';
 import { Terms } from '../../ui/Terms';
 import { WordsPicture } from '../../ui/WordsPicture';
 import { Bars } from './Bars';
@@ -121,14 +122,12 @@ function Parts(props: {
                   </span>
                 </span>
               </label>
-              <button
-                type="button"
+              <PlayButton
+                isOn={isOn(called(v))}
+                says={`Hear ${names[v]}`}
                 onClick={() => props.onPlay(v)}
-                aria-label={`${isOn(called(v)) ? 'Stop' : 'Hear'} ${names[v]}`}
                 data-testid={`hear-${v}`}
-              >
-                {isOn(called(v)) ? 'Stop' : 'Hear it'}
-              </button>
+              />
             </li>
           );
         })}
@@ -348,13 +347,11 @@ export function Preview(props: {
           {nameOf(demands.high)}. {saysOf(demands)}
         </p>
         <div class="row">
-          <button
-            type="button"
+          <PlayButton
+            isOn={isOn(name)}
             onClick={() => hear(pieceOfSheet(whole, { name, title }))}
             data-testid="offer-hear"
-          >
-            {isOn(name) ? 'Stop' : 'Hear it'}
-          </button>
+          />
         </div>
         <div class="offer-page">
           <Bars

@@ -10,6 +10,7 @@ import { CHORD_SHAPES, stringsGiving } from '../../engine/guitar/chords';
 import { wasChord, type ChordVerdict } from '../../engine/guitar/hear';
 import { gradeAnswer } from '../../engine/session/grade';
 import { GUITAR_CHORDS } from '../../engine/skills/catalog';
+import { SignButton } from '../../ui/Sign';
 import { useStrums } from './listen';
 import {
   ChordBox,
@@ -107,9 +108,12 @@ export function ChordDrill({ def, fresh, onDone }: DrillProps) {
             fingertips, just behind the fret, so that the strings next to them are free to ring.
           </p>
           <div class="row">
-            <button type="button" onClick={() => soundChord(name)} data-testid="hear-chord">
-              Hear it
-            </button>
+            <SignButton
+              onClick={() => soundChord(name)}
+              sign="play"
+              says="Hear it"
+              data-testid="hear-chord"
+            />
             <button
               type="button"
               class="primary"

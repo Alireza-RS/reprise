@@ -10,7 +10,7 @@
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import type { DrumHit } from '../drums/kit';
 import { takeFor, type AtHand, type Taken } from './athand';
-import { namesOfSigns } from './asks';
+import { HOLDS_FOR, HOLDS_ON, namesOfSigns } from './asks';
 import { isEye, paceAt, type Eye, type Pace, type Timed } from './pace';
 import { loudIn, type LoudSign } from './loudness';
 import type { Way } from './repeats';
@@ -301,6 +301,8 @@ export interface Sounding {
   event: number;
   /** The little notes before it, or before the chord to which it belongs. */
   little?: number[];
+  /** One of these is this note, and is held into it. */
+  isLittleHeld?: true;
   /** A curved line leads from it, or from the last one that is tied onto it, to the next note. */
   over?: boolean;
   /** How it is played on a guitar, where that is said. */
@@ -315,6 +317,7 @@ export function sounding(sheet: Sheet): Sounding[] {
   const holds = inForce(sheet);
   let barStart = 0;
   const open = sheet.voices.map(() => new Map<number, Sounding>());
+  const lately = sheet.voices.map(() => new Map<number, Sounding>());
   sheet.bars.forEach((bar, b) => {
     bar.voices.forEach((events, voice) => {
       let at = barStart;
@@ -324,18 +327,30 @@ export function sounding(sheet: Sheet): Sounding[] {
         const midiOf = (pitch: SpelledNote) =>
           spelledToMidi(pitch) + OCTAVE_OF[holds[b]!.clefs[voice]!];
         const little = event.grace?.length ? { little: event.grace.map(midiOf) } : {};
+        const holdsOn = !!event.signs?.includes(HOLDS_ON);
+        const byLittle = event.pitches.some((pitch) => little.little?.includes(midiOf(pitch)));
         for (const pitch of event.pitches) {
           const midi = midiOf(pitch);
           const tied = open[voice]!.get(midi);
           // Where a voice leaves its bar early there is a silence, and nothing is held across it.
-          const before = tied && Math.abs(tied.start + tied.dur - at) <= HAIR ? tied : undefined;
+          const isLittleHeld = holdsOn && !!little.little?.includes(midi);
+          const last = holdsOn && !byLittle ? lately[voice]!.get(midi) : undefined;
+          const before =
+            tied && Math.abs(tied.start + tied.dur - at) <= HAIR
+              ? tied
+              : last && at - last.start <= HOLDS_FOR + HAIR
+                ? last
+                : undefined;
           const hand = pitch.atHand ? { atHand: pitch.atHand } : {};
           const note = before ?? {
             ...{ voice, midi, start: at, dur: 0, bar: b, event: e },
-            ...{ ...little, ...hand },
+            ...{ ...little, ...hand, ...(isLittleHeld ? { isLittleHeld } : {}) },
           };
-          if (!before) out.push(note);
-          note.dur += ticks;
+          if (!before) {
+            out.push(note);
+            lately[voice]!.set(midi, note);
+          }
+          note.dur = at + ticks - note.start;
           if (event.over) note.over = true;
           else delete note.over;
           if (pitch.tie) held.set(midi, note);

@@ -30,7 +30,11 @@ export function AllBreaths({ of, count }: { of: Daramad; count?: number }) {
     useMemo(() => breaths.map(({ span }) => span[0]), [breaths]),
   );
   const isAll = voice.on === 'all';
-  const end = breaths.at(-1)?.span[1];
+  const hear = (from?: number, isHeld?: boolean) =>
+    voice.play('all', of, (all) => [0, breathsIn(all).slice(0, count).at(-1)!.span[1]], {
+      from,
+      isHeld,
+    });
   return (
     <>
       {take && (
@@ -39,23 +43,14 @@ export function AllBreaths({ of, count }: { of: Daramad; count?: number }) {
           breaths={breaths}
           now={isAll ? passed : Number(voice.on ?? -1)}
           voice={voice}
-          onPress={(k) =>
-            voice.on === String(k) ? voice.stop() : voice.play(String(k), of, breaths[k]!.span)
+          onHear={(k, from, isHeld) =>
+            isAll
+              ? hear(from ?? breaths[k]!.span[0], isHeld)
+              : voice.play(String(k), of, breaths[k]!.span, { from, isHeld })
           }
         />
       )}
-      <Listen
-        isOn={isAll}
-        says={['همه‌ش رو گوش کن', 'Hear all of it']}
-        onClick={() =>
-          isAll
-            ? voice.stop()
-            : voice.play('all', of, (all) => [
-                0,
-                end ?? breathsOfTake(all).slice(0, count).at(-1)!.span[1],
-              ])
-        }
-      />
+      <Listen of={voice} says={['همه‌ش رو گوش کن', 'Hear all of it']} hear={() => hear()} />
       <Missing of={voice} />
       <Fetched all={[of]} />
     </>
@@ -87,25 +82,24 @@ export function Endings({ of }: { of: Daramad }) {
           breaths={breaths}
           now={now}
           voice={voice}
-          onPress={(k) => (k === now ? voice.stop() : hear(k, false))}
+          // (Only the end of a breath is heard here, and always from where it begins.)
+          onHear={(k, _, isHeld) => !isHeld && hear(k, false)}
           marked={(_, k) => endings[k] !== null}
           says={ENDS_AT_HOME}
         />
       )}
       <Listen
-        isOn={voice.on !== null}
+        of={voice}
         {...(take
           ? { says: ['آخر جمله‌ها رو پشت سر هم گوش کن', 'Hear the ends of the phrases in a row'] }
           : {})}
-        onClick={() =>
-          voice.on !== null
-            ? voice.stop()
-            : take
-              ? hear(
-                  endings.findIndex((one) => one !== null),
-                  true,
-                )
-              : voice.play('0', of, ({ solo }) => [0, Math.min(10, solo.seconds)])
+        hear={() =>
+          take
+            ? hear(
+                endings.findIndex((one) => one !== null),
+                true,
+              )
+            : voice.play('0', of, ({ solo }) => [0, Math.min(10, solo.seconds)])
         }
       />
       <Missing of={voice} />
@@ -154,14 +148,7 @@ export function Tops({ of }: { of: Daramad }) {
         </div>
       )}
       {!take && (
-        <Listen
-          isOn={voice.on !== null}
-          onClick={() =>
-            voice.on === null
-              ? voice.play('0', of, (all) => breathsOfTake(all)[0]!.span)
-              : voice.stop()
-          }
-        />
+        <Listen of={voice} hear={() => voice.play('0', of, (all) => breathsOfTake(all)[0]!.span)} />
       )}
       <Missing of={voice} />
       <Fetched all={[of]} />
@@ -237,7 +224,7 @@ export function Arriving({ of, count, reach }: { of: Daramad; count: number; rea
   );
 }
 
-/** The notes of an opening, or those of two of them in turn, on the same keys. */
+/** The notes of an opening, or those of two of them in turn, on the same keys: of two dastgahs, or of two who sing in one. */
 export function Notes({ of, reach }: { of: readonly Daramad[]; reach: Span }) {
   const [at, setAt] = useState(0);
   const one = of[at]!;
@@ -251,8 +238,11 @@ export function Notes({ of, reach }: { of: readonly Daramad[]; reach: Span }) {
     <>
       {of.length > 1 && (
         <Choice
-          label={spoken(['کدوم دستگاه', 'Which dastgah'])}
-          options={of.map(({ name }, k) => ({ value: k, label: <Named of={name} /> }))}
+          label={spoken(['کدوم', 'Which one'])}
+          options={of.map(({ name, by }, k) => ({
+            value: k,
+            label: <Named of={of[0]!.name === of[1]!.name ? by : name} />,
+          }))}
           value={at}
           onPick={setAt}
         />
@@ -269,12 +259,8 @@ export function Notes({ of, reach }: { of: readonly Daramad[]; reach: Span }) {
         />
       ) : (
         <Listen
-          isOn={voice.on !== null}
-          onClick={() =>
-            voice.on === null
-              ? voice.play('0', one, (all) => breathsOfTake(all)[0]!.span)
-              : voice.stop()
-          }
+          of={voice}
+          hear={() => voice.play('0', one, (all) => breathsOfTake(all)[0]!.span)}
         />
       )}
       <Fetched all={[one]} />

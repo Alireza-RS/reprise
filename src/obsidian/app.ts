@@ -9,6 +9,7 @@ import { asRequest, configureHost, followKeys, type RecordPlace } from '../app/h
 import { DRUMS_FILE } from '../engine/drums/kit';
 import { beatOfFile } from '../engine/beats/beats';
 import { CALLED, isManner, type Instrument } from '../engine/score/players';
+import { isHis } from '../engine/solo/his';
 import { BACKUPS_DIR, RECORD_FILE } from '../store/names';
 import baseCss from '../styles/base.css?inline';
 import boardCss from '../styles/board.css?inline';
@@ -204,17 +205,18 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   };
   /** Each instrument's file is looked for beside the plugin and fetched there once, as the piano's is. */
   const instruments = new Map<string, FileFrom>();
-  /** (The beats are packed as MP3, everything else without loss.) */
+  /** (The beats and what is sung are packed as MP3, everything else without loss.) */
   const fileOf = (name: string) =>
-    normalizePath(`${sounds}/${name}.${beatOfFile(name) ? 'mp3' : 'flac'}`);
+    normalizePath(`${sounds}/${name}.${beatOfFile(name) || isHis(name) ? 'mp3' : 'flac'}`);
   const olderOf = (name: string) => normalizePath(`${beside}/${oldFileOf(name)}`);
   /** A quartet fetches three at once: they are told in one notice, not in three. */
   const told = { fetched: [] as string[], missing: [] as string[], soon: 0 };
   const listed = (names: readonly string[]) =>
     names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
   const tell = (what: 'fetched' | 'missing', name: string) => {
-    // (The same players once more, for what is soft or loud, are no news. Without that file they play as ever.)
-    if (isManner(name)) return;
+    // (The same players once more, for what is soft or loud, are no news. Without that file they play as ever.
+    // And the page on which somebody sings says itself how far his voice has come.)
+    if (isManner(name) || isHis(name)) return;
     told[what].push(name);
     window.clearTimeout(told.soon);
     told.soon = window.setTimeout(() => {

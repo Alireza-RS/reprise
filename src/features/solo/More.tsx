@@ -12,7 +12,17 @@ import { Lines, Named, useFarsi } from '../../ui/farsi';
 import { Fold } from '../../ui/Fold';
 import { useSoundFiles } from '../songs/soundfiles';
 import { MicGate, SWITCH_ON } from '../voice/parts';
-import { AVAZES, DASTGAHS, keptAs, LICENCE, type Daramad } from './daramad';
+import { His } from './Credit';
+import {
+  AVAZES,
+  DASTGAHS,
+  isHere,
+  LICENCE,
+  useSilent,
+  voiceFor,
+  voicesIn,
+  type Daramad,
+} from './daramad';
 import { Coming, type Fetching } from './fetching';
 import { LONGEST, NAMELESS, takeLine, takeSolo } from './keep';
 import { DONE, listening, roomHears } from './words';
@@ -224,6 +234,9 @@ export function Golha() {
 // ---- the opening of every dastgah ----------------------------------------------------------
 
 export function Daramads({ fetching }: { fetching: Fetching }) {
+  useSilent();
+  /** In so many of them there is a choice of voices. */
+  const many = [...DASTGAHS, ...AVAZES].filter((one) => voicesIn(one).length > 1).length;
   const group = (all: readonly Daramad[], name: Both) => (
     <div class="modes" role="group" aria-label={name.join(' / ')}>
       <span class="head">
@@ -232,10 +245,10 @@ export function Daramads({ fetching }: { fetching: Fetching }) {
       {all.map((one) => (
         <button
           type="button"
-          class={`chip${keptAs(one) ? ' kept' : ''}`}
+          class={`chip${voicesIn(one).every(isHere) ? ' kept' : ''}`}
           disabled={fetching.isBusy}
           key={one.from}
-          onClick={() => void fetching.open(one, 'list', go)}
+          onClick={() => void fetching.open(voiceFor(one), 'list', go)}
           data-testid={`daramad-${one.from}`}
         >
           <Named of={one.name} />
@@ -250,8 +263,14 @@ export function Daramads({ fetching }: { fetching: Fetching }) {
       </summary>
       <Lines
         of={[
-          'اینجا درآمد هر دستگاه رو یه نفر تنها می‌خونه، بدون ساز. یکی رو بزن تا دانلود بشه (هر کدوم ۲ تا ۸ MB) و جمله‌به‌جمله باز بشه. بعد از ماهور، شور رو امتحان کن. راست‌پنج‌گاه رو خواننده خودش با گوشی ضبط کرده، بقیه توی استودیو ضبط شدن.',
-          'Here one person sings the daramad of each dastgah alone, without an instrument. Press one: it is downloaded (2 to 8 MB each) and opens phrase by phrase. After Mahur, try Shur. The singer of Rast-Panjgah recorded it himself on a phone; all the others were recorded in a studio.',
+          'اینجا درآمد هر دستگاه رو یه نفر تنها می‌خونه، بدون ساز. یکی رو بزن تا دانلود بشه (هر صدا ۲ تا ۸ MB) و جمله‌به‌جمله باز بشه. بعد از ماهور، شور رو امتحان کن. راست‌پنج‌گاه رو خواننده خودش با گوشی ضبط کرده، بقیه توی استودیو ضبط شدن.',
+          'Here one person sings the daramad of each dastgah alone, without an instrument. Press one: it is downloaded (2 to 8 MB for each voice) and opens phrase by phrase. After Mahur, try Shur. The singer of Rast-Panjgah recorded it himself on a phone; all the others were recorded in a studio.',
+        ]}
+      />
+      <Lines
+        of={[
+          `${digits(many)} تاشون بیشتر از یه صدا داره. توی صفحه خودش انتخاب می‌کنی با صدای کی گوش کنی. ✓ یعنی همه صداهاش دیگه اینجاست.`,
+          `In ${many} of them more than one voice sings. You choose whose voice you hear on the page that opens. A ✓ means that all its voices are here.`,
         ]}
       />
       {group(DASTGAHS, ['۷ دستگاه', '7 dastgah'])}
@@ -266,6 +285,7 @@ export function Daramads({ fetching }: { fetching: Fetching }) {
           </a>
         </span>
       </p>
+      <His />
     </Fold>
   );
 }
@@ -282,14 +302,14 @@ export function YourOwn() {
       </h2>
       <Lines
         of={[
-          'فایل هر آوازی که داری رو باز کن. اپ هر جا که خواننده نفس گرفته می‌بُردش، پس جمله‌به‌جمله یادش می‌گیری. نقشه‌ش رو هم می‌کشه: نفس‌ها، اوج، تحریر، و کنار هر کدوم درسی که توضیحش می‌ده. فایلت پیش خودت می‌مونه: اپ هیچ‌جا نمی‌فرستدش.',
-          'Open any recording that you have. The app cuts it wherever the singer takes a breath, so you learn it phrase by phrase. It also draws a map of it: the breaths, the peak, the tahrir, and beside each of them the lesson that explains it. Your file stays with you: the app sends it nowhere.',
+          'فایل هر آوازی که داری رو باز کن. هر جا که خواننده نفس گرفته یه جمله تموم می‌شه، پس جمله‌به‌جمله یادش می‌گیری. نقشه‌ش هم کشیده می‌شه: نفس‌ها، اوج، تحریر، و کنار هر کدوم درسی که توضیحش می‌ده. بعد می‌تونی همه‌ش یا یه تیکه‌ش رو بذاری توی دستگاه خودش. فایلت پیش خودت می‌مونه: بریده نمی‌شه و هیچ‌جا فرستاده نمی‌شه.',
+          'Open any recording that you have. Wherever the singer takes a breath, a phrase ends, so you learn it phrase by phrase. You also get a map of it: the breaths, the peak, the tahrir, and beside each of them the lesson that explains it. After that you can put all of it, or a stretch of it, in the dastgah where it belongs. Your file stays with you: it is not cut, and it is sent nowhere.',
         ]}
       />
       <Lines
         class="small muted"
         of={[
-          'MP3، M4A، FLAC یا WAV. فعلا باید جایی باشه که خواننده تنهاست: اگه هم‌زمان ساز بزنه، اپ صداها رو با هم قاطی می‌کنه.',
+          'MP3، M4A، FLAC یا WAV. فعلا باید جایی باشه که خواننده تنهاست: اگه هم‌زمان ساز بزنه، صداها با هم قاطی می‌شن.',
           'MP3, M4A, FLAC or WAV. For now it has to be a part where the singer is alone: if an instrument plays at the same time, the app mixes the two up.',
         ]}
       />
@@ -313,7 +333,7 @@ export function YourOwn() {
         </summary>
         <Lines
           of={[
-            'از گرامافون یا اپ موسیقیت پخشش کن تا Reprise با میکروفن گوش کنه. خود صدا ضبط نمی‌شه، فقط نت‌هاش ذخیره می‌شه. بعد همون جمله‌ها رو با یه صدای ساده می‌شنوی و می‌خونی.',
+            'از گرامافون یا گوشیت پخشش کن تا Reprise با میکروفن گوش کنه. خود صدا ضبط نمی‌شه، فقط نت‌هاش ذخیره می‌شه. بعد همون جمله‌ها رو با یه صدای ساده می‌شنوی و می‌خونی.',
             'Play it from a record or from your streaming app, and Reprise listens through the microphone. The sound itself is not recorded, only its notes are saved. Then you hear the same phrases in a plain tone, and sing them.',
           ]}
         />
@@ -404,7 +424,7 @@ function Room(props: { onClose: () => void }) {
         <Lines
           of={
             state === 'thinking'
-              ? ['اپ داره جمله‌هاش رو پیدا می‌کنه…', 'The app is looking for its phrases…']
+              ? ['داره جمله‌هاش رو پیدا می‌کنه…', 'The app is looking for its phrases…']
               : roomHears(seconds)
           }
         />

@@ -21,6 +21,10 @@ const BORROWED = '/borrowed/';
 const SHARED_ALIKE = '/borrowed/mutopia-share-alike';
 const ALLOWED_THERE = ['CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'CC-BY-SA-2.5'];
 
+/** One singer has given his recordings to everybody in words of his own. They stand in that folder. */
+const IN_HIS_WORDS = '/borrowed/motamedi';
+const HIS_WORDS = ['SEE LICENSE IN LICENSE'];
+
 /** The licence text a package came with: a file of its own or, failing that, the section of its README. */
 function licenceText(folder: string): string | null {
   const names = readdirSync(folder);
@@ -78,9 +82,11 @@ export function thirdPartyText(folders: Iterable<string>): string {
     const place = folder.replaceAll('\\', '/');
     const allowed = place.endsWith(SHARED_ALIKE)
       ? ALLOWED_THERE
-      : place.includes(BORROWED)
-        ? [...ALLOWED_LICENCES, ...ALLOWED_FOR_SOUNDS]
-        : ALLOWED_LICENCES;
+      : place.endsWith(IN_HIS_WORDS)
+        ? HIS_WORDS
+        : place.includes(BORROWED)
+          ? [...ALLOWED_LICENCES, ...ALLOWED_FOR_SOUNDS]
+          : ALLOWED_LICENCES;
     if (!pkg.license?.split(' AND ').every((one) => allowed.includes(one)))
       throw new Error(
         `${pkg.name} is under "${pkg.license ?? 'no licence'}", which is not one of ${allowed.join(', ')}`,

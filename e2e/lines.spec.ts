@@ -75,7 +75,7 @@ test('a line is said on the beat: each syllable is drawn where it came, and the 
     on: 'no-reason-to-be-fast@0',
   });
   await page.getByTestId('hear-self').click();
-  await expect(page.getByTestId('hear-self')).toHaveText('Stop');
+  await expect(page.getByTestId('hear-self')).toHaveAccessibleName('Stop');
   await page.getByTestId('next').click();
   await expect(page.getByTestId('way-breath')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('way-say')).toHaveText('Say it ✓');

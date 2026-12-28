@@ -96,10 +96,10 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
   // It is played, and stops when it is asked to.
   await first.getByTestId('find-hear').click();
   await recordStart(page);
-  await expect(first.getByTestId('find-hear')).toHaveText('Stop');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Stop');
   await expect.poll(async () => (await recordedSound(page)).peak).toBeGreaterThan(0.01);
   await first.getByTestId('find-hear').click();
-  await expect(first.getByTestId('find-hear')).toHaveText('Hear it');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Hear it');
 
   // One tap adds it, and leads to its page. It is hard, so it waits, and the sessions leave it alone.
   await first.getByTestId('find-add').click();
@@ -454,7 +454,7 @@ test('a file with several instruments asks which one is the tune', async ({ page
   // Each part can be heard by itself.
   await offer.getByTestId('hear-0').click();
   await recordStart(page);
-  await expect(offer.getByTestId('hear-0')).toHaveText('Stop');
+  await expect(offer.getByTestId('hear-0')).toHaveAccessibleName('Stop');
   await expect
     .poll(async () => (await recordedSound(page, [hz(84)])).levels[0])
     .toBeGreaterThan(0.005);

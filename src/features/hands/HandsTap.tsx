@@ -16,6 +16,7 @@ import { Notation } from '../../ui/Notation';
 import { BeatLights, countInWords, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
 import { Braid, BraidKey } from '../../ui/Braid';
+import { SignButton } from '../../ui/Sign';
 import { HandsReport } from './Report';
 import { KEY_OF, sideOfKey, TwoPads } from './TwoPads';
 
@@ -168,25 +169,22 @@ export function HandsTap({ def, fresh, onDone }: DrillProps) {
                 >
                   Start
                 </button>
-                <button type="button" onClick={hear} data-testid="hear-run">
-                  Hear it
-                </button>
+                <SignButton onClick={hear} sign="play" says="Hear it" data-testid="hear-run" />
               </div>
             ) : (
               <div class="row">
                 <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
                 <RunStatus demo={run.demo} phase={run.phase} doing="Tap" />
-                <button
-                  type="button"
+                <SignButton
                   class="quiet"
                   onClick={() => {
                     player.current?.stop();
                     run.stop();
                   }}
+                  sign="stop"
+                  says="Stop"
                   data-testid="stop-run"
-                >
-                  Stop
-                </button>
+                />
               </div>
             )}
             <TwoPads disabled={!active || run.demo} />

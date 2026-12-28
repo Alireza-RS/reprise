@@ -12,6 +12,7 @@ import { Outcome } from '../../drills/common';
 import type { DrillProps, DrillResult } from '../../drills/types';
 import { CHORD_SHAPES } from '../../engine/guitar/chords';
 import { ChangeCounter } from '../../engine/guitar/hear';
+import { SignButton } from '../../ui/Sign';
 import { useStrums } from './listen';
 import { bestOf, ChordBox, GuitarGate, IF_YOU_PLAYED, soundChord, Uncounted } from './parts';
 
@@ -171,16 +172,15 @@ export function ChangeDrill({ def, fresh, onDone }: DrillProps) {
               <div class="change-bar" aria-hidden="true">
                 <span style={{ width: `${(left / CHANGE_SECONDS) * 100}%` }} />
               </div>
-              <button
-                type="button"
+              <SignButton
                 class="quiet"
                 onClick={() =>
                   finish(CHANGE_SECONDS - Math.max(0, (endsAt.current - performance.now()) / 1000))
                 }
+                sign="stop"
+                says="Stop"
                 data-testid="change-stop"
-              >
-                Stop
-              </button>
+              />
             </>
           )}
         </GuitarGate>

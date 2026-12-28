@@ -28,6 +28,7 @@ import type { VoiceRange } from '../../engine/voice/range';
 import { judgeSung, type Sung } from '../../engine/voice/sung';
 import { Dock } from '../../ui/Dock';
 import { Notation } from '../../ui/Notation';
+import { PlayButton, SignButton } from '../../ui/Sign';
 import { To } from '../../ui/To';
 import { BeatLights, countInWords, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
@@ -385,9 +386,13 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
             <div class="row">
               <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
               <RunStatus demo={run.demo} phase={run.phase} doing="Sing" />
-              <button type="button" class="quiet" onClick={stop} data-testid="stop-run">
-                Stop
-              </button>
+              <SignButton
+                class="quiet"
+                onClick={stop}
+                sign="stop"
+                says="Stop"
+                data-testid="stop-run"
+              />
             </div>
           ) : (
             <div class="row">
@@ -401,16 +406,15 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
               >
                 {checking ? 'Checking the headphones…' : 'Sing'}
               </button>
-              <button
-                type="button"
+              <SignButton
                 class={isHeard ? '' : 'primary big'}
-                ref={isHeard ? undefined : button}
+                at={isHeard ? null : button}
                 disabled={checking}
                 onClick={hear}
+                sign="play"
+                says={isHeard ? 'Hear it' : 'Hear it first'}
                 data-testid="hear-run"
-              >
-                {isHeard ? 'Hear it' : 'Hear it first'}
-              </button>
+              />
             </div>
           )}
         </Dock>
@@ -432,17 +436,16 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
           </Outcome>
           <div class="row">
             {mine.current && (
-              <button
-                type="button"
+              <PlayButton
+                isOn={recording.playing !== null}
+                words="Hear yourself"
                 onClick={() => {
                   if (recording.playing) return recording.stop();
                   showPicture();
                   void recording.play('now', () => mine.current!.sound);
                 }}
                 data-testid="hear-self"
-              >
-                {recording.playing ? 'Stop' : 'Hear yourself'}
-              </button>
+              />
             )}
             {sang.sung.moved !== 0 && (
               <button

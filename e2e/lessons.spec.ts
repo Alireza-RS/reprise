@@ -135,7 +135,8 @@ for (const chapter of CHAPTERS) {
   test(`${chapter.title}: every lesson reads to its end, and all its demonstrations work`, async ({
     page,
   }) => {
-    test.setTimeout(120_000);
+    // (On avaz the app first listens to four recordings from end to end.)
+    test.setTimeout(chapter.id === 'avaz' ? 300_000 : 120_000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await installEar(page);
@@ -197,6 +198,7 @@ for (const chapter of CHAPTERS) {
     const list = page.getByTestId(`chapter-${chapter.id}`);
     await expect(list.locator('.tile')).toHaveCount(chapter.lessons.length);
     await expect(list).toContainText('1 question answered');
+    await expect(list).toContainText(`${chapter.lessons.length} of ${chapter.lessons.length} done`);
   });
 }
 
@@ -346,13 +348,13 @@ test('in a session a lesson comes in parts, can be read on or left, and goes on 
   page,
 }) => {
   test.setTimeout(120_000);
-  const staff = lessonById('staff')!;
-  const first = nextPart(staff, 0);
+  const start = lessonById('start')!;
+  const first = nextPart(start, 0);
   await installClock(page);
   await openFresh(page);
   await page.getByTestId('start-session').click();
   await playSession(page, { maxDrills: 1, stopAfter: true });
-  await expect(page.getByTestId('drill')).toHaveAttribute('data-skill', 'theory.staff');
+  await expect(page.getByTestId('drill')).toHaveAttribute('data-skill', 'theory.start');
   // At the end of the part there is a choice. Going on takes the rest of it.
   for (let i = 1; i < first.to; i += 1) {
     if (await page.getByTestId('guess-skip').isVisible())
@@ -364,15 +366,15 @@ test('in a session a lesson comes in parts, can be read on or left, and goes on 
   await expect(page.getByTestId('part-done')).toBeVisible();
   await page.getByTestId('read-on').click();
   await expect(page.getByTestId('lesson-place')).toHaveText(
-    `Step ${first.to + 1} of ${staff.steps.length}`,
+    `Step ${first.to + 1} of ${start.steps.length}`,
   );
   // And it can be left at any point. The step on the screen has not been read then.
   await page.getByTestId('enough').click();
-  await expect(page.getByTestId('drill')).not.toHaveAttribute('data-skill', 'theory.staff');
+  await expect(page.getByTestId('drill')).not.toHaveAttribute('data-skill', 'theory.start');
   await playSession(page, { maxDrills: 1, stopAfter: true });
   await page.getByTestId('stop-session').click();
   await expect(page.getByTestId('summary-read')).toContainText(
-    `${staff.title}, ${first.to} of its ${staff.steps.length} steps`,
+    `${start.title}, ${first.to} of its ${start.steps.length} steps`,
   );
   await page.getByTestId('summary-home').click();
 
@@ -382,13 +384,13 @@ test('in a session a lesson comes in parts, can be read on or left, and goes on 
   for (let guard = 0; ; guard += 1) {
     expect(guard).toBeLessThan(20);
     await expect(page.getByTestId('drill')).toBeVisible();
-    if ((await page.getByTestId('drill').getAttribute('data-skill')) === 'theory.staff') break;
+    if ((await page.getByTestId('drill').getAttribute('data-skill')) === 'theory.start') break;
     await playSession(page, { maxDrills: 1, stopAfter: true });
   }
   await expect(page.getByTestId('lesson-place')).toHaveText(
-    `Step ${first.to + 1} of ${staff.steps.length}`,
+    `Step ${first.to + 1} of ${start.steps.length}`,
   );
-  await expect(page.getByTestId('so-far')).toContainText(staff.steps[0]!.title);
+  await expect(page.getByTestId('so-far')).toContainText(start.steps[0]!.title);
 });
 
 test('no lesson is wider than the screen, on a phone and on a computer, in both families of looks', async ({

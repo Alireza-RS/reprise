@@ -11,7 +11,7 @@ import { solos } from '../../app/state';
 import { shortPhrasesOf } from '../../engine/solo/phrases';
 import { knownOf, type Known, type Solo } from '../../engine/solo/solo';
 import { NotTaken } from '../songs/soundfiles';
-import { keptAs, takeDaramad, type Daramad } from './daramad';
+import { keptAs, takeDaramad, withHome, type Daramad } from './daramad';
 import { lineOf } from './keep';
 import { NOT_HERE, NOT_SAVED } from './words';
 
@@ -65,7 +65,7 @@ export function bring(one: Daramad): Promise<Take> {
     if (!line) throw new NotTaken(NOT_HERE);
     const { home: _, ...asFound } = solo;
     const phrases = shortPhrasesOf(line, solo.seconds);
-    const take = takeOf(id, solo, knownOf(line, { ...asFound, phrases }));
+    const take = takeOf(id, solo, knownOf(line, withHome({ ...asFound, phrases })));
     is({ take });
     return take;
   })();

@@ -744,6 +744,41 @@ button.corner {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* A button with only a sign on it: play, pause, stop, back to the start. */
+.play-button {
+  flex: none;
+  width: 3.4rem;
+  height: 2.75rem;
+  min-width: 0;
+  padding: 0;
+}
+.play-sign {
+  width: 1.8rem;
+  height: 1.8rem;
+  fill: currentColor;
+}
+button.play-button.big {
+  place-content: center;
+  width: 5.4rem;
+  height: 4.2rem;
+  min-width: 0;
+  padding: 0;
+}
+button.play-button.big::after {
+  content: none;
+}
+.play-button.big .play-sign {
+  width: 2.7rem;
+  height: 2.7rem;
+}
+.play-button.small {
+  width: 2.8rem;
+  height: 2.4rem;
+}
+.play-button.small .play-sign {
+  width: 1.4rem;
+  height: 1.4rem;
+}
 /* An answer to pick. A single letter or number is set large; a sentence reads as text. */
 button.choice {
   min-width: 3.2rem;
@@ -1758,6 +1793,52 @@ td {
 .chapter {
   margin-top: 2.2rem;
 }
+.chapter > .section-title {
+  flex-wrap: wrap;
+  row-gap: 0.2rem;
+}
+.chapter > .section-title h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.chapter > .section-title .button {
+  align-self: center;
+}
+.chapter > summary {
+  color: var(--ink);
+  list-style: none;
+}
+.chapter > summary::-webkit-details-marker {
+  display: none;
+}
+.chapter > summary h2 {
+  position: relative;
+  padding-left: 0.8em;
+}
+.chapter > summary h2::before {
+  content: '';
+  position: absolute;
+  top: calc(0.5lh - 0.08em);
+  left: 0.05em;
+  width: 0.32em;
+  height: 0.32em;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.chapter[open] > summary h2::before {
+  transform: translateY(-0.1em) rotate(45deg);
+}
+.chapter > summary .small {
+  margin-left: auto;
+  font-family: var(--font-body);
+}
+.chapter:not([open]) + .chapter {
+  margin-top: 0.9rem;
+}
 .lesson-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1825,6 +1906,74 @@ td {
   height: auto;
   overflow: visible;
 }
+/* A short line of music over a figure, as wide as that. */
+.sign-line {
+  width: 100%;
+  max-width: 28rem;
+}
+/* A page to find the way through: a button under each of its bars. */
+.page-walk {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+.page-walk-bars {
+  position: relative;
+  height: 2.6rem;
+}
+.page-walk-bars .choice {
+  position: absolute;
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0;
+}
+.page-walk-bars .choice.on {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.page-walk-way {
+  margin: 0;
+}
+/* The signs on their page and in their drills. */
+.sign-drill .sign-line {
+  margin-inline: auto;
+}
+.sign-asks {
+  max-width: 28rem;
+  margin: 0;
+  font-weight: var(--strong-weight);
+}
+.sign-tiles,
+.sign-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.7rem;
+  width: 100%;
+}
+.sign-answers {
+  max-width: 32rem;
+  margin-inline: auto;
+}
+.sign-tile {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+}
+.sign-tile .pill {
+  margin-left: 0.6rem;
+}
+.sign-answers .choice {
+  display: block;
+  position: relative;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+}
+.sign-answers .choice::after {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.6rem;
+}
 .f-text {
   font-family: var(--font-body);
   font-size: 11.5px;
@@ -1882,6 +2031,16 @@ td {
   fill: var(--accent);
   stroke: var(--ink);
 }
+/* A note as it is heard, from its beginning, which is the dark edge, to its end. */
+.f-block {
+  fill: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.f-block.now {
+  fill: var(--accent);
+}
+.f-edge {
+  fill: var(--ink);
+}
 .f-join {
   stroke: var(--good);
   stroke-width: 3;
@@ -1921,6 +2080,24 @@ td {
 }
 .f-gone {
   opacity: 0.18;
+}
+/* What the kinds of marks in a figure mean, over it. */
+.f-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 1rem;
+  margin: 0;
+}
+.f-legend svg {
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+}
+/* Where a figure can be pressed. */
+.f-hit {
+  fill: transparent;
+  cursor: pointer;
 }
 .bar-rows {
   display: grid;

@@ -339,7 +339,8 @@
   stroke-dasharray: 7 4;
 }
 /* A held note is a soft bed, and the line of the singer lies in it. */
-.sg-note rect {
+.sg-note rect,
+.sg-held {
   fill: color-mix(in srgb, var(--accent) 22%, var(--card));
 }
 .sg-note.right rect {
@@ -361,26 +362,101 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* Which line is whose. */
-.solo-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.1rem 1rem;
+:is(.solo-graph, .solo-small, .picture-key, .throat, .letters) {
+  --no-note: color-mix(in srgb, var(--ink) 13%, var(--card));
+}
+/* A consonant without a note: a band from top to bottom with nothing in it, so that nobody takes it for a held note. */
+.sg-gap {
+  fill: var(--no-note);
+}
+/* Where a breath is taken nothing is drawn, until somebody asks where that is. */
+.sg-breath {
+  fill: none;
+}
+/* A picture to put a finger on. Where all of it is on the page, a finger drawn along moves the mark, and not the page. */
+.is-pressed {
+  cursor: pointer;
+}
+.solo-graph {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.is-drawn,
+.breath,
+.hear-shape {
+  touch-action: pan-y;
+}
+.solo-graph:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+/* What was asked for in the key stands out, and all else steps back. */
+.solo-graph[data-lit] svg :where(path, rect, line:not(.vg-now)) {
+  opacity: 0.22;
+}
+.solo-graph[data-lit='line'] .sg-line,
+.solo-graph[data-lit='gap'] .sg-gap,
+.solo-graph[data-lit='breath'] .sg-breath,
+.solo-graph[data-lit='held'] .sg-note rect,
+.solo-graph[data-lit='home'] .sg-home,
+.solo-graph[data-lit='rung'] .sg-rung,
+.solo-graph[data-lit='you'] .vg-voice {
+  opacity: 1;
+}
+.solo-graph[data-lit='gap'] .sg-gap {
+  fill: color-mix(in srgb, var(--ink) 34%, var(--card));
+}
+.solo-graph[data-lit='breath'] .sg-breath {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.solo-graph[data-lit='held'] .sg-note rect {
+  fill: color-mix(in srgb, var(--accent) 55%, var(--card));
+}
+.solo-graph[data-lit='rung'] .sg-rung {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+/* What is what: under the picture, a sample of each thing with its name. */
+.picture-key .row {
+  gap: 0 0.9rem;
   justify-content: center;
   margin: 0;
 }
-.is-singer::before,
-.is-you::before {
-  content: '';
-  display: inline-block;
-  width: 1.3em;
-  height: 0;
-  margin-inline-end: 0.4em;
-  vertical-align: 0.28em;
-  border-top: 3px solid var(--accent);
+.picture-key button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.4rem;
+  padding: 0.1rem 0.3rem;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
-.is-you::before {
-  border-color: var(--ink);
+.picture-key button.on {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+/* (A veil under the samples would make their lines fainter than they are in the picture.) */
+@media (hover: hover) {
+  .picture-key button.quiet:hover:not(:disabled) {
+    color: var(--ink);
+    background: none;
+  }
+}
+.picture-key svg {
+  flex: none;
+  width: 2rem;
+}
+/* (So small a band has to be seen all the same.) */
+.picture-key .sg-gap {
+  fill: color-mix(in srgb, var(--ink) 27%, var(--card));
+}
+.picture-key .sg-rung {
+  stroke: var(--muted);
 }
 .solo-phrases {
   display: grid;
@@ -428,6 +504,10 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.solo-small .sg-gap {
+  fill: var(--no-note);
+  stroke: none;
 }
 /* The keys of a piano to the left, the rungs of the singer to the right, both by their height. */
 .ladder-box {
@@ -502,4 +582,29 @@
 .ladder-box > p {
   flex: 1 1 15rem;
   margin: 0;
+}
+/* The words under a line, each piece where it is sung. */
+.solo-graph .sg-said {
+  text-anchor: middle;
+  font-size: 1.15rem;
+}
+.solo-graph .sg-said.is-air {
+  font-weight: 700;
+  fill: var(--link);
+}
+/* What somebody says into the microphone, as a line or as bands. */
+.throat {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+}
+.throat svg {
+  width: 100%;
+  max-width: 34rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.throat-says {
+  min-height: 4.6rem;
 }

@@ -11,6 +11,7 @@ import { href } from '../app/router';
 import { prefs, savePrefs } from '../app/state';
 import { PartRows } from './PartRows';
 import { RangeInput } from './RangeInput';
+import { SignButton } from './Sign';
 import { SoundsLine } from './SoundsLine';
 
 /** Minutes and seconds, as a record player shows them. */
@@ -77,7 +78,6 @@ export function PlayerBar({ onSheet = false }: { onSheet?: boolean }) {
   const plays = now.value;
   if (!plays) return null;
   const { piece, isPaused } = plays;
-  const says = isPaused ? 'Go on' : 'Pause';
   const hasParts = piece.parts.filter(({ isUnheard }) => !isUnheard).length > 1;
   const isOpen = hasParts && (piece.isAlong ? opened.value === piece.name : prefs.value.partsOpen);
   const turnRows = () => {
@@ -95,34 +95,20 @@ export function PlayerBar({ onSheet = false }: { onSheet?: boolean }) {
       <ToMusic onSheet={onSheet} />
       {isOpen && <PartRows key={piece.name} piece={piece} />}
       <div class="now-line">
-        <button
-          type="button"
+        <SignButton
           class="now-button primary"
           onClick={isPaused ? goOn : pause}
-          aria-label={says}
-          title={says}
+          sign={isPaused ? 'play' : 'pause'}
+          says={isPaused ? 'Go on' : 'Pause'}
           data-testid="now-pause"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {isPaused ? (
-              <path d="M8 5.2v13.6L19 12z" />
-            ) : (
-              <path d="M7 5.2h3.4v13.6H7zM13.6 5.2H17v13.6h-3.4z" />
-            )}
-          </svg>
-        </button>
-        <button
-          type="button"
+        />
+        <SignButton
           class="now-button"
           onClick={stop}
-          aria-label="Stop"
-          title="Stop"
+          sign="stop"
+          says="Stop"
           data-testid="now-stop"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6.6 6.6h10.8v10.8H6.6z" />
-          </svg>
-        </button>
+        />
         <div class="now-what">
           <strong class="now-title" data-testid="now-title">
             {piece.home ? <a href={href(piece.home)}>{piece.title}</a> : piece.title}

@@ -66,6 +66,26 @@ export const SINGING_TAHRIR: LessonInFarsi = {
       ],
     },
     {
+      title: ['همون‌قدر وقت، ۴۵ تا پرش', 'The same time, and 45 leaps'],
+      text: [
+        [
+          'اون نفس ۲۰ تا پرش داشت. حالا یکی دیگه بشنو که درست همون‌قدر طول می‌کشه، ۱۰.۵ ثانیه، ولی صدا توش ۴۵ بار می‌پره. محمد معتمدی می‌خوندش، توی مخالف سه‌گاه. مجله انگلیسی Songlines بهش گفته «استاد تحریر».',
+          'That breath had 20 leaps. Now hear another that takes just as long, 10.5 seconds, but in which the voice leaps 45 times. Mohammad Motamedi sings it, in the Mokhalef of Segah. The English magazine Songlines has called him “a master in tahrir”.',
+        ],
+      ],
+      demo: 'tahrir-two',
+      hint: [
+        'هر دو یه نفسن. اول همون‌طوری که خونده شدن، بعد ۴ برابر آهسته‌تر. فقط به فاصله پرش‌ها گوش کن.',
+        'Both are one breath. First as they were sung, then 4 times as slow. Listen only to how far apart the leaps are.',
+      ],
+      after: [
+        [
+          'تندش که می‌شنوی، شاید فقط یه جور برق زدن باشه. آهسته که می‌شه، باز همون دونه‌های تسبیحه: پرش‌ها هر ۰.۱۶ ثانیه می‌آن، یعنی توی هر ثانیه ۶ تا، و فاصله‌هاشون تقریبا یکیه. تحریر تند یه چیز دیگه نیست. همون تحریره، با دونه‌های نزدیک‌تر.',
+          'At full speed it may be no more than a shimmer. Slowed down, it is the beads of the tasbih again: the leaps come every 0.16 seconds, which makes 6 in every second, and the distances between them are nearly the same. Quick tahrir is nothing else. It is the same tahrir, with its beads closer together.',
+        ],
+      ],
+    },
+    {
       title: ['تحریر هم الگو داره', 'Tahrir has its patterns'],
       text: [
         [
@@ -106,7 +126,7 @@ export const SINGING_TAHRIR: LessonInFarsi = {
       demo: 'sing-leaps',
       after: [
         [
-          'اپ فقط می‌شمره که صدای خواننده چند بار پریده و صدای تو چند بار. نمی‌گه درست بود یا غلط، چون این رو فقط گوش استاد می‌فهمه. کسی که خودش بلده و صدای تو رو می‌شنوه، توی یه ساعت بیشتر از هر صفحه‌ای بهت یاد می‌ده.',
+          'اینجا فقط شمرده می‌شه که صدای خواننده چند بار پریده و صدای تو چند بار. درست بود یا غلط، این رو فقط گوش استاد می‌فهمه. کسی که خودش بلده و صدای تو رو می‌شنوه، توی یه ساعت بیشتر از هر صفحه‌ای بهت یاد می‌ده.',
           'The app only counts how often the singer’s voice leapt, and how often yours did. It does not say whether that was right or wrong, because only the ear of a master can tell. Somebody who can do it, and hears you do it, will teach you more in an hour than any page.',
         ],
         [
@@ -251,6 +271,15 @@ export const SINGING_TAHRIR: LessonInFarsi = {
     {
       text: 'Castellengo, During and Henrich Bernardoni (2020), Electroglottographic assessment of tahrir, a Persian vocal technique. International Conference on Voice Physiology and Biomechanics',
       url: 'https://icvpb2020.sciencesconf.org/301552/ICVBP2020_tahrir_castellengo_final_EN_Dec.pdf',
+    },
+    {
+      text: 'Songlines, review of Intizar: “Motamedi is a master in tahrir”',
+      url: 'https://www.songlines.co.uk/review/intizar',
+    },
+    {
+      text: 'Mohammad Motamedi, Monajat, the recordings',
+      farsi: 'محمد معتمدی، آلبوم مناجات',
+      url: 'https://mohammadmotamedi.com',
     },
   ],
   builds: ['tahrir'],

@@ -33,6 +33,7 @@ import { Notation } from '../../ui/Notation';
 import { BeatLights, countInWords, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
 import { Braid, BraidKey } from '../../ui/Braid';
+import { SignButton } from '../../ui/Sign';
 import { struckInRun, useKeyEar, type KeyEar } from './ear';
 import { HandsReport } from './Report';
 
@@ -300,9 +301,13 @@ function Waiting({ def, fresh, onDone, song, ways }: WayProps) {
               </button>
             ))}
             {shown !== null && (
-              <button type="button" class="quiet" onClick={stop} data-testid="hear-stop">
-                Stop
-              </button>
+              <SignButton
+                class="quiet"
+                onClick={stop}
+                sign="stop"
+                says="Stop"
+                data-testid="hear-stop"
+              />
             )}
             {(slip !== null || (ear.state === 'on' && down.length > 0)) && (
               <span
@@ -489,17 +494,16 @@ function InTime({ def, fresh, onDone, song, ways }: WayProps) {
               <div class="row">
                 <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
                 <RunStatus demo={run.demo} phase={run.phase} doing="Play" />
-                <button
-                  type="button"
+                <SignButton
                   class="quiet"
                   onClick={() => {
                     stop();
                     run.stop();
                   }}
+                  sign="stop"
+                  says="Stop"
                   data-testid="stop-run"
-                >
-                  Stop
-                </button>
+                />
               </div>
             )}
             {ear.state === 'on' && (

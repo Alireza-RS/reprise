@@ -19,6 +19,21 @@ export const INSTRUMENT_LESSONS: Lesson[] = [
         ],
       },
       {
+        title: 'Which sounds have a note',
+        guess: {
+          prompt:
+            'Lay a hand on the front of your throat. Say “ssss”, and then “zzzz”, without moving your mouth. What changes under your hand?',
+          options: ['Nothing', 'In “z” the throat buzzes', 'In “s” the throat buzzes'],
+          answer: 1,
+        },
+        text: [
+          'For an “s” the folds stand apart. The air runs through freely and only hisses behind your teeth. For a “z” the mouth stays as it is, but the folds come together, and the air sets them going. The buzz under your hand is the puffs.',
+          'So a sound has a note only if the folds swing in it. All vowels do, and so do m, n, l, r, v and z. In s, sh, f and h there is only the hiss of air, and in p, t and k the air is shut off and let go at once. You hear them well, but there is nothing in them that could be high or low. That is why singers stay on the vowels: there the folds swing, and the mouth is open.',
+        ],
+        demo: 'throat',
+        hint: 'Say “sss”, “zzz”, “mmm” and “aaa”. Where there is a note you see a line, and how many times a second your folds open. Where there is only air you see an upright band.',
+      },
+      {
         title: 'Stretching them makes the note rise',
         guess: {
           prompt:

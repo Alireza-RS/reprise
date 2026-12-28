@@ -24,7 +24,7 @@ export const MIC_TEXT: Record<MicState, string> = {
 /** The same on a page that is read in Farsi, for the states in which nothing is heard. */
 const IN_FARSI: Partial<Record<MicState, string>> = {
   denied: IN_OBSIDIAN
-    ? 'Obsidian اجازه میکروفن نداره، یا اینجا میکروفنی نیست. توی ویندوز از Settings برو به Privacy & security و بعد به Microphone، و برای desktop apps روشنش کن. توی گوشی، از تنظیمات اپ Obsidian به میکروفن اجازه بده. بعد دوباره دکمه رو بزن.'
+    ? 'Obsidian اجازه میکروفن نداره، یا اینجا میکروفنی نیست. توی ویندوز از Settings برو به Privacy & security و بعد به Microphone، و برای desktop apps روشنش کن. توی گوشی، از تنظیمات خود گوشی برو به Obsidian و بهش اجازه میکروفن بده. بعد دوباره دکمه رو بزن.'
     : 'مرورگر اجازه میکروفن نداره. کنار آدرس سایت اجازه‌ش رو بده و دوباره دکمه رو بزن.',
   unavailable: IN_OBSIDIAN
     ? 'میکروفن پیدا نشد. ببین وصله و روشنه یا نه.'

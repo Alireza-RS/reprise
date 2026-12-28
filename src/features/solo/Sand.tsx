@@ -11,6 +11,7 @@ import { spoken } from '../../ui/farsi';
 import type { Daramad } from './daramad';
 import { Fetched, Listen, Missing } from './Passage';
 import { pathOf, withEveryBeat } from './Picture';
+import { useScrub } from './scrub';
 import { useSounding } from './sounding';
 import { useTake } from './takes';
 
@@ -67,7 +68,9 @@ export function Sand({ of, span, reach }: { of: Daramad; span: Span; reach: Span
   }, [take]);
   const seen = useRef<SVGRectElement>(null);
   const bars = useRef<SVGGElement>(null);
-  const { at, isRunning } = voice;
+  const { at, isThere } = voice;
+  const hear = (from?: number, isHeld?: boolean) => voice.play('it', of, span, { from, isHeld });
+  const scrub = useScrub((share, isHeld) => hear(span[0] + share * (span[1] - span[0]), isHeld));
   useLayoutEffect(() => {
     if (!drawn) return;
     const { heaps, most } = drawn;
@@ -79,9 +82,9 @@ export function Sand({ of, span, reach }: { of: Daramad; span: Span; reach: Span
         bars.current?.children[i]?.setAttribute('width', ((sand / most) * LONGEST).toFixed(1));
       });
     };
-    if (!isRunning) return draw(long);
+    if (!isThere) return draw(long);
     return withEveryBeat((when) => draw(((at(when) ?? span[0]) - span[0]) * 1000));
-  }, [drawn, isRunning]);
+  }, [drawn, isThere]);
   const keys = Array.from({ length: high - low + 1 }, (_, i) => low + i);
   return (
     <>
@@ -124,13 +127,18 @@ export function Sand({ of, span, reach }: { of: Daramad; span: Span; reach: Span
                 />
               ))}
             </g>
+            <rect
+              class="is-pressed is-drawn"
+              x={LEFT}
+              width={x(long) - LEFT}
+              height="100%"
+              fill="transparent"
+              {...scrub}
+            />
           </Figure>
         </div>
       )}
-      <Listen
-        isOn={voice.on !== null}
-        onClick={() => (voice.on === null ? voice.play('it', of, span) : voice.stop())}
-      />
+      <Listen of={voice} hear={() => hear()} />
       <Missing of={voice} />
       <Fetched all={[of]} />
     </>

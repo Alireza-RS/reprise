@@ -21,8 +21,9 @@ export function AnyVoice() {
     <main class={`page bring${isOver ? ' is-over' : ''}`} data-testid="any-voice" {...onto}>
       <PageTop />
       <p>
-        Open a recording in which one voice sings alone. The app cuts it wherever the singer takes a
-        breath. You listen to a phrase, slower if you like, sing it back, and see where you differ.
+        Open a recording in which one voice sings alone. Wherever the singer takes a breath, a
+        phrase ends: that is only a mark, and your file is not cut. You listen to a phrase, slower
+        if you like, sing it back, and see where you differ.
       </p>
       <section class="drop">
         <strong>Drop a recording here</strong>

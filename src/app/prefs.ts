@@ -212,6 +212,8 @@ export interface Prefs {
   knownChords: readonly string[];
   /** "What to hear next" may put forward songs that few people know, too. */
   lessKnown: boolean;
+  /** The chapters that are folded away in the list of lessons. */
+  chaptersFolded: readonly string[];
 }
 
 export const DEFAULT_PREFS: Readonly<Prefs> = {
@@ -297,6 +299,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   // C, F and G, as after the first lessons.
   knownChords: ['0', '5', '7'],
   lessKnown: false,
+  chaptersFolded: [],
 };
 
 /** What is remembered beside the settings: found out by the app, or chosen on another screen. */
@@ -313,7 +316,8 @@ type Beside =
   | 'guitarlessUntil'
   | 'seeTaste'
   | 'knownChords'
-  | 'lessKnown';
+  | 'lessKnown'
+  | 'chaptersFolded';
 
 /** Everything that is on the settings page. */
 export type SettingKey = Exclude<keyof Prefs, Beside>;

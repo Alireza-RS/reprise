@@ -32,7 +32,7 @@ async function hear(page: Page, text: string, seconds: number): Promise<Recordin
   const button = page.getByTestId('offer-hear');
   // Once for nothing: a recorder can only be put on something that sounds.
   await button.click();
-  await expect(button).toHaveText('Stop');
+  await expect(button).toHaveAccessibleName('Stop');
   await button.click();
   await page.waitForTimeout(1600);
   await recordStart(page);

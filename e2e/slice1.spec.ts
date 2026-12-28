@@ -58,14 +58,14 @@ test('a new learner completes a first session with the on-screen keys', async ({
   expect(shown.filter((s) => s.label === 'New').map((s) => s.skill)).toEqual(FIRST_SESSION);
   // The lesson is longer than a session has room for: its first steps today, and no question yet.
   expect(shown[1]).toEqual({
-    skill: 'theory.staff',
+    skill: 'theory.start',
     drill: 'why',
     label: 'A lesson',
     wrong: false,
     asked: false,
   });
-  const staff = lessonById('staff')!;
-  const part = nextPart(staff, 0);
+  const start = lessonById('start')!;
+  const part = nextPart(start, 0);
   expect(part.ends).toBe(false);
   // The missed note comes back inside the session, and the session ends on a success.
   expect(shown.filter((s) => s.skill === 'keys.treble.62').length).toBeGreaterThanOrEqual(2);
@@ -75,9 +75,9 @@ test('a new learner completes a first session with the on-screen keys', async ({
   await expect(page.getByTestId('summary-new')).toContainText(
     'Play bars 1 to 2 of Stepping Stones',
   );
-  await expect(page.getByTestId('summary-new')).not.toContainText(staff.title);
+  await expect(page.getByTestId('summary-new')).not.toContainText(start.title);
   await expect(page.getByTestId('summary-read')).toHaveText(
-    `Read: ${staff.title}, ${part.to} of its ${staff.steps.length} steps. It goes on from there next time.`,
+    `Read: ${start.title}, ${part.to} of its ${start.steps.length} steps. It goes on from there next time.`,
   );
   await expect(page.getByTestId('summary-next')).toContainText('tomorrow');
   await page.getByTestId('summary-home').click();
@@ -97,7 +97,7 @@ test('a new learner completes a first session with the on-screen keys', async ({
   expect(events.filter((e) => e.type === 'session').map((e) => e.data.newSkills)).toEqual([7]);
   // How far the reading came is written down step by step.
   expect(events.filter((e) => e.type === 'lesson').map((e) => e.data)).toEqual(
-    Array.from({ length: part.to }, (_, i) => ({ lesson: 'staff', step: i + 1 })),
+    Array.from({ length: part.to }, (_, i) => ({ lesson: 'start', step: i + 1 })),
   );
   expect(errors).toEqual([]);
 });
@@ -130,14 +130,14 @@ test("tomorrow, yesterday's notes come back first, then something new", async ({
   const isLesson = (s: { label: string }) => s.label === 'A lesson';
   const fresh = [...new Set(shown.filter((s) => s.label === 'New').map((s) => s.skill))];
   expect(fresh).toContain('song.stepping-stones.notes.3-4');
-  expect(shown.filter(isLesson).map((s) => s.skill)).toEqual(['theory.staff']);
-  const staff = lessonById('staff')!;
-  const [first, second] = [nextPart(staff, 0), nextPart(staff, nextPart(staff, 0).to)];
+  expect(shown.filter(isLesson).map((s) => s.skill)).toEqual(['theory.start']);
+  const start = lessonById('start')!;
+  const [first, second] = [nextPart(start, 0), nextPart(start, nextPart(start, 0).to)];
   const stepsRead = async () =>
     (await storedEvents(page)).filter((e) => e.type === 'lesson').map((e) => e.data.step);
   expect(await stepsRead()).toEqual(Array.from({ length: second.to }, (_, i) => i + 1));
   expect(second.to).toBeGreaterThan(first.to);
-  if (shown.find(isLesson)!.asked) fresh.push('theory.staff');
+  if (shown.find(isLesson)!.asked) fresh.push('theory.start');
   // Time starts here too, with the smallest thing: one tap on every click.
   expect(fresh).toContain('rhythm.pulse');
   expect(shown.find((s) => s.skill === 'rhythm.pulse')).toMatchObject({

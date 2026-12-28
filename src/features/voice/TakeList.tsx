@@ -5,6 +5,7 @@ import { dayPhrase } from '../../app/format';
 import { docsVersion, store } from '../../app/state';
 import { playRecording, type Playing } from '../../audio/engine';
 import { noteName } from '../../engine/music/notes';
+import { PlayButton } from '../../ui/Sign';
 import { VoiceGraph, type Bar, type Mark } from './Graph';
 import { allTakes, dropTake, lineOfTake, pairsOf, type Take, type TakeNotes } from './takes';
 import { OUTCOME_WORDS } from './words';
@@ -129,16 +130,14 @@ export function ThenAndNow(props: { first: Take; latest: Take | null }) {
         isRunning={recording.playing !== null}
       />
       <div class="row">
-        <button
-          type="button"
+        <PlayButton
+          isOn={recording.playing !== null}
           onClick={() =>
             recording.playing ? recording.stop() : void recording.play(take.id, () => load(take))
           }
           data-testid="take-play"
           data-playing={recording.playing ? 'yes' : 'no'}
-        >
-          {recording.playing ? 'Stop' : 'Listen to it'}
-        </button>
+        />
         {isSure ? (
           <>
             <button

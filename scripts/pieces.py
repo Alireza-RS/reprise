@@ -1861,6 +1861,10 @@ def files_of(piece):
                     continue
                 if (best := max(met, key=met.get)) and met[best] >= 0.5 * len(keys):
                     with_other(staves, rest[best], is_page)
+                    # The names of the chords often stand over the version for the page alone.
+                    if not any(text.startswith("chord ") for _, text in typed[1][number]):
+                        named = (at for at in list(typed[1][best]) if at[1].startswith("chord "))
+                        typed[1][number].update(dict.fromkeys(named, True))
         for name in sorted(names, key=lambda n: natural(re.sub(r"\.midi?$", "", os.path.basename(n)))):
             data, begin = with_bars(open(name, "rb").read(), lines, said, typed, early)
             struck, speeds = notes(data, begin)

@@ -2,6 +2,7 @@
 // phone without keys, on a bus, in a room where others would hear it.
 
 import { beforeAll, describe, expect, it } from 'vitest';
+import { CHAPTERS } from '../src/content/lessons';
 import { createScheduler, type Scheduler } from '../src/engine/schedule/scheduler';
 import { currentSong, planSession, type PlanInput } from '../src/engine/session/planner';
 import { Catalog } from '../src/engine/skills/catalog';
@@ -173,12 +174,12 @@ describe('sessions where something is left out', () => {
     expect(met.some((id) => id.startsWith('rhythm.'))).toBe(false);
   });
 
-  it('beside practice, a lesson is always about what is practised', () => {
+  it('beside practice, a lesson is about what is practised or about the app itself', () => {
     const { learner, person, wake, plan, play } = someone(['reading', 'theory'], 'small-waltz');
     wake(0);
     play();
-    // Somebody who has read everything that reading notes rests on, and nothing else.
-    const under = new Set<string>();
+    // Somebody who has read how the app works and everything that reading notes rests on, and nothing else.
+    const under = new Set(CHAPTERS[0]!.lessons.map(({ id }) => id));
     const dig = (lesson: string) => {
       if (under.has(lesson)) return;
       under.add(lesson);

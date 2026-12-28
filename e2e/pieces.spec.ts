@@ -50,14 +50,14 @@ test("whoever looks for Clair de lune hears Debussy's, whatever its library says
   const button = first.getByTestId('find-hear');
   // Once for nothing: a recorder can only be put on something that sounds.
   await button.click();
-  await expect(button).toHaveText('Stop');
+  await expect(button).toHaveAccessibleName('Stop');
   await button.click();
   await page.waitForTimeout(2600);
   await recordStart(page);
   await button.click();
   await page.waitForTimeout(17_000);
   const recording = await recordedSamples(page);
-  await expect(button).toHaveText('Stop');
+  await expect(button).toHaveAccessibleName('Stop');
   await button.click();
 
   const data = await fromSlice(

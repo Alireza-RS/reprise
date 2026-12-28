@@ -54,6 +54,7 @@ describe('the list of settings', () => {
       'seeTaste',
       'knownChords',
       'lessKnown',
+      'chaptersFolded',
       'freestyle',
     ];
     const onPage = SETTINGS.map((s) => s.key);
@@ -332,7 +333,7 @@ const DOES: Record<WithoutPage, () => void | Promise<void>> = {
     expect(long).toBeGreaterThan(usual);
     expect(long).toBeLessThanOrEqual(300);
     // However short, it is one whole step: a thought is not cut in half.
-    const shortest = nextPart(lessonById('staff')!, 0, 10);
+    const shortest = nextPart(lessonById('start')!, 0, 10);
     expect(shortest.to).toBe(1);
     expect(part(10)).toBe(shortest.seconds);
   },

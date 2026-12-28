@@ -23,6 +23,7 @@ import {
 } from '../../engine/songs/pieces';
 import { staffOf } from '../../engine/songs/views';
 import { PageTop } from '../../ui/PageTop';
+import { PlayButton } from '../../ui/Sign';
 import { To } from '../../ui/To';
 import { findHits } from '../charts/book';
 import { HitList } from '../charts/HitsScreen';
@@ -197,14 +198,12 @@ function Find(props: FindProps) {
         </p>
       ) : (
         <div class="row">
-          <button
-            type="button"
+          <PlayButton
+            isOn={plays}
             disabled={isBusy && !plays}
             onClick={() => void hear()}
             data-testid="find-hear"
-          >
-            {plays ? 'Stop' : 'Hear it'}
-          </button>
+          />
           <button
             type="button"
             class={usual ? 'primary' : ''}

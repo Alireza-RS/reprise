@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { showWhole } from '../../app/scroll';
 import { learner } from '../../app/state';
 import { Keyboard } from '../../ui/Keyboard';
+import { Sign } from '../../ui/Sign';
 
 /** One bead for each question of a round: a tick, a cross, or still empty. */
 export function Beads(props: { of: number; answered: readonly boolean[] }) {
@@ -112,6 +113,25 @@ export function HearButton(props: {
     >
       <Waves />
       {props.children}
+    </button>
+  );
+}
+
+/** Plays what a question is about once more. While it sounds a loudspeaker shows that it does. */
+export function HearAgain(props: { isOn: boolean; disabled?: boolean; onClick: () => void }) {
+  const { isOn, disabled = false, onClick } = props;
+  const says = isOn ? 'Listen' : 'Hear it again';
+  return (
+    <button
+      type="button"
+      class={`play-button ear-hear${isOn ? ' on' : ''}`}
+      aria-label={says}
+      title={says}
+      disabled={disabled}
+      onClick={onClick}
+      data-testid="hear"
+    >
+      {isOn ? <Waves /> : <Sign of="play" />}
     </button>
   );
 }

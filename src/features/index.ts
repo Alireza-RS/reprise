@@ -11,6 +11,7 @@ import './hands';
 import './listening';
 import './next';
 import './recording';
+import './signs';
 import './solo';
 import './songs';
 import './taste';

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { knownOf, type Known, type Solo } from '../../engine/solo/solo';
 import type { VoicePoint } from '../../engine/voice/line';
 import { Lines } from '../../ui/farsi';
+import { withHome } from './daramad';
 import { closeSolo, lineOf } from './keep';
 import { takeOf } from './takes';
 import { listening, NOT_HERE, ONE_MOMENT } from './words';
@@ -15,7 +16,7 @@ export type Read = (Known & { home: number }) | 'missing' | null;
 export function useKnown(id: string, solo: Solo | undefined): { known: Read; share: number } {
   const [line, setLine] = useState<readonly VoicePoint[] | 'missing' | null>(null);
   const [share, setShare] = useState(0);
-  const file = solo?.file ?? solo?.line;
+  const file = [solo?.file ?? solo?.line, solo?.placed?.span].join();
   useEffect(() => {
     if (!solo) return;
     let isHere = true;
@@ -31,7 +32,7 @@ export function useKnown(id: string, solo: Solo | undefined): { known: Read; sha
   const known = useMemo((): Read => {
     if (!solo || !line) return null;
     if (line === 'missing') return line;
-    return takeOf(id, solo, knownOf(line, solo)).known;
+    return takeOf(id, solo, knownOf(line, withHome(solo))).known;
   }, [line, cuts]);
   return { known, share };
 }

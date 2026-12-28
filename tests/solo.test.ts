@@ -8,7 +8,7 @@ import { fineLine } from '../src/engine/solo/fine';
 import { apart, tahrirIn } from '../src/engine/solo/flips';
 import { centsFrom } from '../src/engine/solo/heights';
 import { heldIn, longIn } from '../src/engine/solo/notes';
-import { packLine, unpackLine } from '../src/engine/solo/packed';
+import { isDated, packLine, unpackLine } from '../src/engine/solo/packed';
 import { phrasesOf, shortPhrasesOf } from '../src/engine/solo/phrases';
 import { slowed } from '../src/engine/solo/slower';
 import {
@@ -99,7 +99,10 @@ describe('a solo', () => {
     expect(cut).toHaveLength(6);
     expect(cut[2]![1]).toBe(cut[3]![0]);
     // A phrase that nobody touched keeps its name, and with it what was sung of it.
-    expect(nameOfPhrase('x', cut[4]!)).toBe(nameOfPhrase('x', phrases[3]!));
+    expect(nameOfPhrase('x', kept, cut[4]!)).toBe(nameOfPhrase('x', kept, phrases[3]!));
+    // In a stretch of the recording it is the same phrase as in all of it.
+    const placed = { of: 'x', span: phrases[3]!, in: 'shur', by: '' };
+    expect(nameOfPhrase('y', { placed }, phrases[3]!)).toBe(nameOfPhrase('x', kept, phrases[3]!));
     expect(joined(cut, 2)).toEqual(phrases);
     expect(joined(phrases, 4)).toEqual(phrases);
 
@@ -130,6 +133,10 @@ describe('a solo', () => {
       expect(level / line[i]!.level).toBeCloseTo(1, 1);
     });
     expect(unpackLine(Uint8Array.of(9, 1, 2, 3))).toBeNull();
+    // One that an older ear has made is read all the same: the recording may be gone.
+    const old = bytes.with(0, 1);
+    expect([isDated(bytes), isDated(old)]).toEqual([false, true]);
+    expect(unpackLine(old)).toEqual(back);
     // Where only the line is there, a plain tone follows it.
     const tone = knownOf(fineLine(toneOf(line, made.seconds, RATE), RATE), kept);
     expect(tone.flips.length).toBeGreaterThan(0.9 * made.flips.length);

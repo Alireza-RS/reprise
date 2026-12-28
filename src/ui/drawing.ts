@@ -89,7 +89,7 @@ interface Tune {
 const NEAR = 24;
 
 /** Free room to both sides of the lines. */
-const PADDING = 4;
+export const PADDING = 4;
 /** Where the page is not set in one size, a line that is too long is drawn so many times smaller at the most. */
 const SMALLEST = 1.3;
 

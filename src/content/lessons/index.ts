@@ -33,6 +33,12 @@ const chapter = (id: string, title: string, about: string, ids: readonly string[
 
 export const CHAPTERS: readonly Chapter[] = [
   chapter(
+    'app',
+    'How this app works',
+    'What a session does, why things come back, and what a wrong answer says.',
+    ['start', 'spacing', 'gap'],
+  ),
+  chapter(
     'pitch',
     'What a note is',
     'From shaken air to the twelve notes and the gaps between them.',
@@ -61,6 +67,12 @@ export const CHAPTERS: readonly Chapter[] = [
     ['scale', 'key', 'mode', 'chord', 'transpose', 'degree'],
   ),
   chapter(
+    'signs',
+    'The signs around the notes',
+    'What the dots, curves, waves and small words around the notes ask of whoever plays.',
+    ['touch', 'slur', 'waiting', 'way', 'ornaments', 'accidentals', 'triplet'],
+  ),
+  chapter(
     'instruments',
     'Voice, colour and strings',
     'What makes a sound, and what gives it its character.',
@@ -75,18 +87,15 @@ export const CHAPTERS: readonly Chapter[] = [
   chapter(
     'avaz',
     'Avaz, the singing of Iran',
-    'From one breath to a whole avaz: how to listen to it, and how to sing its first phrases.',
+    'From one note to a whole avaz: how to listen to it, and how to sing its first phrases.',
     AVAZ.map(({ id }) => id),
   ),
-  chapter('app', 'How this app works', 'What it hears, what it guesses, and when it asks again.', [
-    'onset',
-    'key-estimate',
-    'opening',
-    'luck',
-    'model',
-    'gap',
-    'spacing',
-  ]),
+  chapter(
+    'machine',
+    'What this app hears and guesses',
+    'How it finds beginnings, keys and your taste in plain sound, and how far to believe it.',
+    ['onset', 'key-estimate', 'opening', 'luck', 'model'],
+  ),
 ];
 
 /** Every lesson, each after the ones it builds on. */

@@ -8,7 +8,7 @@ import { takeDaramad, type Daramad } from './daramad';
 import { inMB, listening, NOT_SAVED } from './words';
 
 /** Where on the page it was asked for: what is said of it stands there. */
-type Place = 'begin' | 'list';
+type Place = 'begin' | 'list' | 'voices';
 
 export interface Fetching {
   isBusy: boolean;
@@ -59,8 +59,8 @@ export function OnItsWay({ one, share }: { one: Daramad; share: number | null })
         of={
           share === null
             ? [
-                `درآمد ${one.name[0]} داره دانلود می‌شه (${fa})… چند ثانیه طول می‌کشه.`,
-                `Downloading the daramad of ${one.name[1]} (${en})… This takes a few seconds.`,
+                `${one.title[0]} داره دانلود می‌شه (${fa})… چند ثانیه طول می‌کشه.`,
+                `Downloading: ${one.title[1]} (${en})… This takes a few seconds.`,
               ]
             : [`دانلود شد. حالا ${listening(share)[0]}`, `Downloaded. ${listening(share)[1]}`]
         }

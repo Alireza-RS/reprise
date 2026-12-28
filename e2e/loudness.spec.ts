@@ -50,7 +50,7 @@ async function playOnce(page: Page) {
   await page.getByTestId('search').click();
   const hear = page.getByTestId('free-pieces').locator('.find').first().getByTestId('find-hear');
   await hear.click();
-  await expect(hear).toHaveText('Stop');
+  await expect(hear).toHaveAccessibleName('Stop');
   // (The piano is fetched first. Only then is the piece wired up.)
   await page.waitForFunction(() =>
     (window as unknown as { __wires: [AudioNode, AudioNode][] }).__wires.some(

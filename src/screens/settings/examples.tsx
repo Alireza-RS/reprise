@@ -17,6 +17,7 @@ import type { PlanItem } from '../../engine/session/planner';
 import { Keyboard } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
 import { pointed, shown } from '../../app/draft';
+import { PlayButton } from '../../ui/Sign';
 
 /** A part of an example, lit up while a setting that bears on it is under the pointer. */
 const lit = (part: string) => (pointed.value === part ? ' lit' : '');
@@ -251,9 +252,7 @@ function Listen() {
   };
   return (
     <div class="row" data-testid="listen-example" data-playing={on ? 'yes' : 'no'}>
-      <button type="button" class="primary" onClick={() => void play()} data-testid="hear-it">
-        {on ? 'Stop' : 'Hear it'}
-      </button>
+      <PlayButton isOn={on} class="primary" onClick={() => void play()} data-testid="hear-it" />
       <p class="small">Four clicks, a note on each, and the sound of a right answer.</p>
     </div>
   );

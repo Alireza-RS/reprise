@@ -5,8 +5,9 @@
 // written them down: they are those of Saadi's ghazals 86 and 366.
 
 import type { Span } from '../../engine/solo/phrases';
-import { AVAZES, DASTGAHS, MAHUR, SHUR } from './daramad';
+import { AVAZES, DASTGAHS, MAHUR, PRAYERS, SHUR } from './daramad';
 import type { Part, SungVerse } from './Passage';
+import type { Said } from './Picture';
 import { POEMS } from './poems';
 import type { Syllable, Weight } from './Syllables';
 
@@ -15,9 +16,9 @@ export const SEGAH = DASTGAHS[2]!;
 
 /**
  * One breath of Segah, with which the lessons begin and end. It lasts ten and a
- * half seconds. The voice sets out from the home note, climbs with eight leaps of
- * tahrir, stays six keys up, comes down with six more, waits on a note that no
- * piano has, and is home. All that the lessons speak of is in it.
+ * half seconds. The voice sets out from the home note, climbs, leaps some eighteen
+ * times, stays six keys up, comes down with six more leaps, waits on a note that
+ * no piano has, and is home. All that the lessons speak of is in it.
  */
 export const ONE_BREATH: Span = [119.28, 130.14];
 
@@ -32,6 +33,25 @@ export const LAST_STEP = 57.04;
 export const LONG_TAHRIR: Span = [96.15, 106.65];
 export const LAST_WORDS: Span = [84.73, LONG_TAHRIR[1]];
 
+/**
+ * After the words of a couplet Mohammad Motamedi sings one more breath: seventeen seconds, some thirty
+ * leaps, up to six keys above the home note and all the way down to it.
+ */
+export const LONG_BREATH: Span = [59.67, 76.55];
+/** A breath of his that is as long as the one of Dashti, with more than twice as many leaps. */
+export const TWO_BREATHS: readonly Part[] = [
+  {
+    name: ['فرحناز صاحب‌قلم: ۲۰ پرش', 'Farahnaz Sahebghalam: 20 leaps'],
+    of: DASHTI,
+    span: LONG_TAHRIR,
+  },
+  {
+    name: ['محمد معتمدی: ۴۵ پرش', 'Mohammad Motamedi: 45 leaps'],
+    of: PRAYERS.segah,
+    span: [11.7, 22.2],
+  },
+];
+
 /** The same phrase without its last step, and with it. */
 export const HALFWAY: readonly Part[] = [
   { name: ['نصفه', 'Halfway'], of: MAHUR, span: [PHRASE[0], LAST_STEP] },
@@ -42,15 +62,15 @@ export const BOTH_WAYS: readonly Part[] = [
   { name: ['ماهور', 'Mahur'], of: MAHUR, span: [63.4, 67.83] },
   { name: ['شور', 'Shur'], of: SHUR, span: [57.15, 62.26] },
 ];
-/** A run of nine leaps, and with it a held note without any, or one on which the voice sways by 70 cents to either side, six times a second. */
-const NINE_LEAPS: Pick<Part, 'of' | 'span'> = { of: DASHTI, span: [99.35, 101.6] };
+/** A run of ten leaps, and with it a held note without any, or one on which the voice sways by 70 cents to either side, six times a second. */
+const TEN_LEAPS: Pick<Part, 'of' | 'span'> = { of: DASHTI, span: [99.35, 101.6] };
 export const WITH_LEAPS: readonly Part[] = [
   { name: ['بدون تحریر', 'Without tahrir'], of: DASHTI, span: [64.8, 67.6] },
-  { name: ['با تحریر', 'With tahrir'], ...NINE_LEAPS },
+  { name: ['با تحریر', 'With tahrir'], ...TEN_LEAPS },
 ];
 export const SWAY_AND_LEAPS: readonly Part[] = [
   { name: ['صدا تاب می‌خوره', 'The voice swings'], of: SHUR, span: [58.7, 60.25] },
-  { name: ['صدا می‌پره', 'The voice leaps'], ...NINE_LEAPS },
+  { name: ['صدا می‌پره', 'The voice leaps'], ...TEN_LEAPS },
 ];
 /** Three breaths of Segah: the notes on which it stays lie in the middle between the keys of a piano. */
 export const THREE_BREATHS: Span = [87.92, 111.52];
@@ -111,6 +131,40 @@ export const BOTH_HALVES = [
 ] as const;
 /** How much room each of its feet has, counted in short syllables. */
 export const FEET = [6, 6, 6, 2] as const;
+
+// ---- the sounds of two of its words -----------------------------------------------------------
+
+/** The words of a passage by its consonants without a note: where each of those is, and what comes between them. */
+const saidIn = (
+  span: Span,
+  all: readonly [string, from: number, to: number, isAir?: true][],
+): Said[] =>
+  all.map(([text, from, to, isAir = false]) => ({
+    text,
+    from: 1000 * (from - span[0]),
+    to: 1000 * (to - span[0]),
+    isAir,
+  }));
+
+/** “Ayene-i pish-e aftab”: three times the note is gone for an instant. */
+export const MIRROR: Span = [78.36, 84.74];
+export const MIRROR_SAID = saidIn(MIRROR, [
+  ['آینه‌ای', 78.5, 80.87],
+  ['پ', 80.87, 80.97, true],
+  ['ی', 80.97, 81.53],
+  ['ش', 81.53, 81.68, true],
+  ['آ', 81.68, 82.37],
+  ['فت', 82.37, 82.62, true],
+  ['اب', 82.62, 84.36],
+]);
+/** “Ke dar behesht-e barin ast”: a second and a half on one vowel, and a quarter of one for the consonants after it. */
+export const HEAVEN: Span = [69.22, 75.18];
+export const HEAVEN_SAID = saidIn(HEAVEN, [
+  ['که در', 69.22, 69.7],
+  ['بِهِـ', 69.7, 71.46],
+  ['شت', 71.46, 71.72, true],
+  ['بَرینَست', 71.72, 74.96],
+]);
 
 // ---- the end of another poem ------------------------------------------------------------------
 

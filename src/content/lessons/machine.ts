@@ -5,6 +5,154 @@ import type { Lesson } from './types';
 
 export const MACHINE_LESSONS: Lesson[] = [
   {
+    id: 'start',
+    title: 'What happens when you press Start',
+    short: 'Start',
+    gist: 'What is about to fade comes back, something new is added, and you hear why it works.',
+    opening:
+      'Somebody is to teach you music. They cannot see you, they know nothing about you, and they have five minutes a day. Every day they have to decide what you do in these five minutes. That is the job of this app. How would you go about it?',
+    steps: [
+      {
+        title: 'It can only go by what you do',
+        guess: {
+          prompt: 'A program cannot look into your head. What can it find out about you?',
+          options: [
+            'What you answer, and how long you take',
+            'How much talent you have',
+            'What you play when it is not listening',
+          ],
+          answer: 0,
+        },
+        text: [
+          'What it asked, what you did, and how long you took: it never gets more than that. So nearly everything in here is a question that wants an answer. Which note is this? Tap this rhythm. Sing this line.',
+          'And the verdict comes *at once*, while you still know what you did. That is what a book cannot do. A book explains, and then it leaves you alone with your mistake. Read a note wrongly for a week, and what you have practised for a week is the mistake.',
+        ],
+      },
+      {
+        title: 'Some of its ears know, others have to guess',
+        describes: 'setup',
+        text: [
+          'A keyboard that is joined to the app by a cable reports each key: which one, when, and how hard. Nothing is guessed there. A microphone brings nothing but shaken air, and the app has to work out which note that was. With one note at a time this can be done: one key, your voice, one string of a guitar. With several at once it becomes a guess. And if you have neither of the two, you press the keys on the screen, and tap with the space bar or a finger.',
+          'What all of them tell is *which* note and *when*. None of them tells whether it was beautiful, and none of them sees your hands. That part stays with you, or with a teacher beside you.',
+          'What needs something that you do not have with you is simply left out.',
+        ],
+      },
+      {
+        title: 'First what is about to fade, then something new',
+        guess: {
+          prompt:
+            'You have five minutes. A few things that you learned last week are about to slip away, and something new is waiting too. What comes first?',
+          options: ['What is about to slip away', 'What is new', 'Whatever is easiest'],
+          answer: 0,
+        },
+        text: [
+          'What is new will still be new tomorrow, so it can wait. What is about to slip away cannot. Lose it, and you learn it all over again. So a session goes first through what has to come back now. If that leaves room, something new is added, and only a little of it. And somewhere in it is a piece of a lesson, if possible about something that you have just done.',
+          'When does a thing have to come back? That is worked out for each one by itself, from how it has gone so far. The next lesson is about that.',
+        ],
+        demo: 'five-weeks',
+        hint: 'Somebody made up practises five minutes a day for five weeks and gets one answer in twenty wrong. The app plans each of these sessions the way it plans yours. Choose a day. What fills the first sessions, and what fills the later ones?',
+        after: [
+          'On the first day everything is new. In the later weeks most of the time goes to what comes back. And yet no session takes longer than six minutes, although there is more and more to look after. How can that be? What has held for long is asked for less and less often.',
+        ],
+      },
+      {
+        title: 'All of it goes into one list',
+        describes: 'settings',
+        text: [
+          'Every answer is written into a list, one after the other. What you know, what is due today, what seems to be missing: none of that is kept anywhere. It is worked out from the list, each time anew, as the balance of an account is worked out from what went in and out.',
+          'So this list is what there is to look after. In Obsidian it lies in a folder of your vault, and you choose which. On the web page it lies in the browser until you choose a folder on your disk for it, in the settings. The app sends it nowhere.',
+        ],
+      },
+      {
+        title: 'The session is an offer, and nothing is locked',
+        text: [
+          'Every song, every lesson and every game is open at any time, whether the app thinks you are ready for it or not. What you practise on a page of its own goes into the same list, and the next session knows of it.',
+          'And if you stay away for two weeks, no mountain is waiting for you. The session is as long as ever and takes what needs it most. The rest has its turn on the days after.',
+          'This habit has given the app its name, too. In music, a *reprise* is a part that comes back.',
+        ],
+      },
+    ],
+    chain: [
+      'A program cannot look into your head. It has only your answers.',
+      'So it asks, hears what you do, and says at once whether it was right.',
+      'A session goes first through what is about to fade. Something new comes when there is room.',
+      'What has held for long is asked for less often, so the sessions stay short.',
+      'What you know is worked out from the list of your answers, and nothing in the app is locked.',
+    ],
+    say: {
+      prompt:
+        'A friend asks: “What does this do that a good book does not?” Explain how it decides what you practise today.',
+      points: [
+        'It asks, hears what you do, and says at once whether it was right',
+        'It keeps every answer, and works out from them what you know',
+        'What is about to fade comes first, something new when there is room',
+        'What has held for long comes back less and less often, so a session stays short',
+      ],
+    },
+    questions: [
+      {
+        prompt: 'What does a session begin with?',
+        options: ['What is about to fade', 'Something new', 'A piece of a lesson'],
+        answer: 0,
+        explain:
+          'New things can wait for a day without any harm. What is slipping away would have to be learned again.',
+        because: [
+          '',
+          'It comes when what is due has found its place.',
+          'It comes later, if possible right after what it explains.',
+        ],
+      },
+      {
+        prompt: 'You have not practised for two weeks. What does the next session look like?',
+        options: [
+          'As long as ever, with what needs it most',
+          'Longer, until everything has been caught up with',
+          'It begins again with the very first notes',
+        ],
+        answer: 0,
+        explain:
+          'Much has become due in the meantime. The session takes the most urgent of it, and the rest has its turn on the days after.',
+        because: [
+          '',
+          'That would be the mountain that makes people give up.',
+          'What you knew two weeks ago is not gone. The app asks and sees what has held.',
+        ],
+      },
+      {
+        prompt: 'You play three keys at once. Which of its ears has to guess which ones they were?',
+        options: ['The microphone', 'The cable of the keyboard', 'The keys on the screen'],
+        answer: 0,
+        explain:
+          'The air brings all three as one shaking. The cable and the screen report each key by itself.',
+        because: [
+          '',
+          'The keyboard says of each key which one it is.',
+          'There the app itself has drawn the keys, and knows which ones you touched.',
+        ],
+      },
+      {
+        prompt:
+          'Today you would rather play a song than do the session, and so you do. What becomes of the session?',
+        options: [
+          'The next one takes into account what you practised',
+          'It has to be made up for tomorrow',
+          'The song stays locked until the session is done',
+        ],
+        answer: 0,
+        explain:
+          'All practice goes into one list, wherever in the app it was. The next session is worked out from all of it.',
+        because: [
+          '',
+          'Nothing piles up. Tomorrow has a session of the usual length.',
+          'Nothing is locked.',
+        ],
+      },
+    ],
+    limits:
+      'How well it judges a real person has not been measured. It has only been tried on learners that were made up, like the one in the figure. And of what you play while it is not listening it knows nothing: an evening at the piano without it leaves no trace in its list.',
+    builds: [],
+  },
+  {
     id: 'onset',
     title: 'How the app hears a note start',
     short: 'Starts',
@@ -843,7 +991,8 @@ export const MACHINE_LESSONS: Lesson[] = [
       {
         title: 'What was wrong says more than that it was wrong',
         guess: {
-          prompt: 'In the bass clef somebody reads G as E, A as F, and B as G. What is missing?',
+          prompt:
+            'The five lines that notes stand on can be read in two ways. A sign at the front, the clef, says which. Under the bass clef somebody reads G as E, A as F, and B as G. What is missing?',
           options: ['Three notes', 'Care', 'One thing: which clef it is'],
           answer: 2,
         },

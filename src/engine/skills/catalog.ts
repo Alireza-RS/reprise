@@ -9,6 +9,7 @@ import { LESSONS, lessonById } from '../../content/lessons';
 import { nextPart, type LessonPart } from '../../content/lessons/parts';
 import { HANDS_SETS } from '../../content/hands';
 import { RHYTHM_SETS } from '../../content/rhythms';
+import { ALL_SIGNS, isWaySign, signsAt, waySignsIn } from '../../content/signs';
 import { throughByLuck } from '../ear/round';
 import { handsPassage } from '../hands/meet';
 import { handsNeeds } from '../hands/needs';
@@ -471,6 +472,22 @@ function fixedSkills(): SkillDef[] {
     })),
   );
   add(
+    'signs',
+    ALL_SIGNS.map((sign) => ({
+      id: `signs.${sign.id}`,
+      title: sign.name,
+      asks: isWaySign(sign) ? 'Find the way through a page' : 'Read a sign',
+      short: sign.book.split(',')[0]!,
+      drill: isWaySign(sign) ? 'page-way' : 'read-sign',
+      params: { sign: sign.id },
+      prereqs: (sign.rests ?? []).map((id) => `signs.${id}`),
+      why: sign.lesson,
+      options: isWaySign(sign) ? 0 : 4,
+      seconds: isWaySign(sign) ? 20 : 10,
+      needs: 'none' as const,
+    })),
+  );
+  add(
     'rhythm',
     RHYTHM_SETS.map((r) => ({
       id: `rhythm.${r.id}`,
@@ -510,6 +527,8 @@ export interface SongStep {
   chunk: Chunk;
   /** Notes that appear for the first time in this chunk, in order of appearance. */
   newNotes: { read: string; find: string; midi: number }[];
+  /** The signs that stand at its notes, and with the first passage those that lead through the page. */
+  signs: string[];
   /** Wait mode: the right notes in order, no timing. */
   notes: string;
   /** In time with the metronome, stepped up to the song's tempo. */
@@ -631,6 +650,10 @@ export class Catalog {
       steps.push({
         chunk,
         newNotes,
+        signs: [
+          ...(steps.length === 0 ? waySignsIn(song.abc) : []),
+          ...signsAt(notes.map((n) => song.abc.slice(n.startChar, n.endChar)).join('')),
+        ].map((id) => `signs.${id}`),
         notes: `song.${songId}.notes.${chunkId}`,
         time: `song.${songId}.time.${chunkId}`,
         sing: chunk.isSeam ? null : `song.${songId}.sing.${chunkId}`,

@@ -484,6 +484,8 @@ export function playRecorded(
   sounds = buffer.duration,
   /** As loud as this beside a loud one, 0 to 1. */
   share = 1,
+  /** Begins so many seconds into it. */
+  into = 0,
 ): Playing {
   makeWay();
   const ctx = audio();
@@ -492,13 +494,19 @@ export function playRecorded(
   const source = ctx.createBufferSource();
   const level = ctx.createGain();
   source.buffer = buffer;
-  level.gain.value = share * Math.min(MOST_GAIN, 0.7 / Math.max(peak, 1e-4));
+  const loud = share * Math.min(MOST_GAIN, 0.7 / Math.max(peak, 1e-4));
+  level.gain.value = loud;
+  if (into > 0) {
+    // (Begun in the middle of a loud voice it would click.)
+    level.gain.setValueAtTime(0, from);
+    level.gain.linearRampToValueAtTime(loud, from + 0.012);
+  }
   source.connect(level).connect(output());
   source.onended = onEnd;
-  source.start(from);
-  noteOwnSound(null, from, from + sounds, level);
+  source.start(from, into);
+  noteOwnSound(null, from, from + Math.max(0, sounds - into), level);
   return {
-    position: (when = performance.now()) => (audioTimeOf(when) - from) * 1000,
+    position: (when = performance.now()) => (audioTimeOf(when) - from + into) * 1000,
     stop() {
       source.onended = null;
       // (Cut off in the middle of a loud voice it would click.)

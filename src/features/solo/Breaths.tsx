@@ -13,12 +13,13 @@ import {
   silenceIn,
   type Breath,
   type Place,
+  type Stretch,
   type Where,
 } from '../../engine/solo/places';
 import { within } from '../../engine/solo/phrases';
 import { Lines, Named, spoken } from '../../ui/farsi';
 import { ToLesson } from './Course';
-import { Listen, Missing, NowMark } from './Passage';
+import { Drawing, Listen, Missing, NowMark } from './Passage';
 import { SmallLine } from './Picture';
 import { useLatest, useSounding, type Sounding } from './sounding';
 import type { Take } from './takes';
@@ -35,6 +36,8 @@ const tenths = (much: number): number => Number(much.toFixed(1));
 
 export const breathsOfTake = ({ solo, known }: Take): Breath[] => breathsIn(known, solo.seconds);
 
+const IN_IT: Both = ['توی تیکه‌ت', 'in your stretch'];
+
 /** All breaths of a recording in rows, as time runs: from left to right. */
 export function BreathRows(props: {
   take: Take;
@@ -42,13 +45,16 @@ export function BreathRows(props: {
   /** The one that sounds, counted from 0, or -1, and what it sounds through. */
   now: number;
   voice: Sounding;
-  onPress: (k: number) => void;
+  /** Without a place in it, in seconds of the recording, it is heard from its beginning. */
+  onHear: (k: number, from?: number, isHeld?: boolean) => void;
   /** Those that stand out. */
   marked?: (breath: Breath, k: number) => boolean;
   /** What a screen reader says of the ones that stand out. */
   says?: Both;
+  /** Only these of them are meant, from the first to the last: one band, closed at both ends. */
+  stretch?: Stretch;
 }) {
-  const { take, breaths, now, voice, onPress, marked, says } = props;
+  const { take, breaths, now, voice, onHear, marked, says, stretch } = props;
   const box = useRef<HTMLDivElement>(null);
   const { width, unit } = useBoxSize(box);
   const { line, home } = take.known;
@@ -76,7 +82,7 @@ export function BreathRows(props: {
     used += wide;
   }
   return (
-    <div class="breaths" ref={box} dir="ltr" data-testid="breaths">
+    <div class={`breaths${stretch ? ' marking' : ''}`} ref={box} dir="ltr" data-testid="breaths">
       {width > 0 &&
         rows.map((row) => (
           <div class="breath-row" key={row[0]!.k}>
@@ -85,18 +91,33 @@ export function BreathRows(props: {
               const seconds = breath.span[1] - breath.span[0];
               const isMarked = marked?.(breath, k) ?? false;
               const isOn = k === now;
+              const isIn = stretch !== undefined && k >= stretch[0] && k <= stretch[1];
+              const also = isIn ? IN_IT : isMarked ? says : undefined;
+              const looks = [
+                'breath',
+                isOn && 'on',
+                isMarked && 'marked',
+                isIn && 'inside',
+                k === stretch?.[0] && 'begins',
+                k === stretch?.[1] && 'ends',
+              ];
               return (
-                <button
+                <Drawing
                   key={k}
-                  type="button"
-                  class={`breath${isOn ? ' on' : ''}${isMarked ? ' marked' : ''}`}
-                  aria-pressed={isOn}
+                  class={looks.filter(Boolean).join(' ')}
+                  aria-pressed={isOn && voice.isRunning}
                   aria-label={spoken([
-                    `نفس ${digits(k + 1)}، ${digits(tenths(seconds))} ثانیه${isMarked && says ? `، ${says[0]}` : ''}`,
-                    `Breath ${k + 1}, ${tenths(seconds)} seconds${isMarked && says ? `, ${says[1]}` : ''}`,
+                    `نفس ${digits(k + 1)}، ${digits(tenths(seconds))} ثانیه${also ? `، ${also[0]}` : ''}`,
+                    `Breath ${k + 1}, ${tenths(seconds)} seconds${also ? `, ${also[1]}` : ''}`,
                   ])}
-                  style={{ width: `${wide}px`, marginLeft: `${before}px` }}
-                  onClick={() => onPress(k)}
+                  style={{
+                    width: `${wide}px`,
+                    marginLeft: `${before}px`,
+                    ...(isIn ? { '--before': `${before}px` } : {}),
+                  }}
+                  isOn={isOn}
+                  press={() => onHear(k)}
+                  put={(share, isHeld) => onHear(k, breath.span[0] + share * seconds, isHeld)}
                   data-testid={`breath-${k + 1}`}
                 >
                   <span class="breath-number">{digits(k + 1)}</span>
@@ -108,7 +129,7 @@ export function BreathRows(props: {
                     home={home}
                   />
                   {isOn && <NowMark of={voice} from={breath.span[0]} wide={seconds} />}
-                </button>
+                </Drawing>
               );
             })}
           </div>
@@ -180,8 +201,25 @@ export const ENDS_AT_HOME: Both = ['روی نت اصلی تموم می‌شه', 
 
 /** A longer recording is not shown all at once: so many breaths first, and then the rest if somebody wants it. */
 const SOME = 60;
+
+/** The breaths that are shown at first, and the button that brings the others. */
+export function useSome(breaths: readonly Breath[]) {
+  const [isAll, setAll] = useState(false);
+  const shown = useMemo(() => (isAll ? breaths : breaths.slice(0, SOME)), [breaths, isAll]);
+  const more = shown.length < breaths.length && (
+    <button type="button" class="quiet" onClick={() => setAll(true)} data-testid="more-breaths">
+      <Named
+        of={[
+          `بقیه نفس‌ها (روی هم ${digits(breaths.length)} تا)`,
+          `More breaths (${breaths.length} in all)`,
+        ]}
+      />
+    </button>
+  );
+  return { shown, more };
+}
 /** What is heard along the map is taken out of the file at once. For more than this, in seconds, a phone has no room. */
-const AT_ONCE = 300;
+export const AT_ONCE = 300;
 
 const ALL = 'all';
 const nameOf = ({ where }: Place) => `place/${where}`;
@@ -189,15 +227,16 @@ const nameOf = ({ where }: Place) => `place/${where}`;
 /** The whole of it: how much of it is silence, all of its breaths, and the places by which one finds one's way. */
 export function SoloMap({ take, isInLesson = false }: { take: Take; isInLesson?: boolean }) {
   const voice = useSounding();
-  const [isAll, setAll] = useState(false);
   const [breaths, places] = useMemo(() => {
     const all = breathsOfTake(take);
     return [all, placesOf(all, take.known.home)];
   }, [take]);
-  const shown = useMemo(() => (isAll ? breaths : breaths.slice(0, SOME)), [breaths, isAll]);
+  const { shown, more } = useSome(breaths);
   const begins = useMemo(() => breaths.map(({ span }) => span[0]), [breaths]);
   const passed = useLatest(voice, begins);
   const end = breaths.at(-1)?.span[1] ?? 0;
+  /** What comes before a stretch of a recording does not count. */
+  const start = take.solo.placed?.span[0] ?? 0;
   const { on } = voice;
   const place = places.find((one) => nameOf(one) === on);
   const now =
@@ -218,29 +257,22 @@ export function SoloMap({ take, isInLesson = false }: { take: Take; isInLesson?:
         breaths={shown}
         now={now}
         voice={voice}
-        onPress={(k) =>
-          on === `breath/${k}` ? voice.stop() : voice.play(`breath/${k}`, take, breaths[k]!.span)
+        onHear={(k, from, isHeld) =>
+          on === ALL
+            ? voice.play(ALL, take, [start, end], { from: from ?? breaths[k]!.span[0], isHeld })
+            : voice.play(`breath/${k}`, take, breaths[k]!.span, { from, isHeld })
         }
         marked={(one) => endsAt(one, take.known.home)}
         says={ENDS_AT_HOME}
       />
-      {shown.length < breaths.length && (
-        <button type="button" class="quiet" onClick={() => setAll(true)} data-testid="more-breaths">
-          <Named
-            of={[
-              `بقیه نفس‌ها (روی هم ${digits(breaths.length)} تا)`,
-              `More breaths (${breaths.length} in all)`,
-            ]}
-          />
-        </button>
-      )}
-      {end <= AT_ONCE && (
+      {more}
+      {(end - start <= AT_ONCE || on !== null) && (
         <div class="row">
           <Listen
-            isOn={on === ALL}
+            of={voice}
             says={['همه‌ش رو با نقشه گوش کن', 'Hear all of it along the map']}
             isMain={isInLesson}
-            onClick={() => (on === ALL ? voice.stop() : voice.play(ALL, take, [0, end]))}
+            hear={() => voice.play(ALL, take, [start, end])}
           />
         </div>
       )}
@@ -261,7 +293,7 @@ export function SoloMap({ take, isInLesson = false }: { take: Take; isInLesson?:
                 data-testid={`place-${where}`}
               >
                 <Named of={name} />
-                <span class="place-at">{clock(span[0])}</span>
+                <span class="place-at">{clock(span[0] - start)}</span>
               </button>
               <div>
                 <Lines of={says(much)} />

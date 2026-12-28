@@ -17,6 +17,9 @@ interface Written {
   at: number;
   dur: number;
   little?: readonly number[] | undefined;
+  midi?: number;
+  /** One of the little notes is this very note, and is held into it. */
+  isLittleHeld?: boolean | undefined;
 }
 
 export interface LittleNote {
@@ -59,8 +62,21 @@ export function littleNotes(notes: readonly Written[]): {
         const isFirst = room < CHORD;
         const each = Math.min(EACH, ((isFirst ? notes[of]!.dur : room) * MOST) / its.length);
         const from = isFirst ? at : at - each * its.length;
-        its.forEach((midi, n) => little.push({ of, at: from + n * each, dur: each, midi }));
+        const held = new Set<number>();
+        its.forEach((midi, n) => {
+          const at = from + n * each;
+          const same = chord.find((one) => {
+            const { midi: its, isLittleHeld } = notes[one]!;
+            return isLittleHeld && its === midi && !held.has(one);
+          });
+          if (same === undefined) return little.push({ of, at, dur: each, midi });
+          // It is struck where its little one stands, and not again.
+          held.add(same);
+          const { at: written, dur } = notes[same]!;
+          return moved.set(same, { at, dur: written + dur - at });
+        });
         for (const one of isFirst ? chord : before) {
+          if (held.has(one)) continue;
           const note = moved.get(one) ?? notes[one]!;
           const end = note.at + note.dur;
           if (isFirst)

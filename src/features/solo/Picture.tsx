@@ -3,18 +3,21 @@
 // lines across are the heights at which this singer holds notes. Only the one
 // of the home note has its name on it.
 
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useBoxSize } from '../../app/hooks';
 import { viewWindow } from '../../app/host';
 import type { Met } from '../../engine/solo/answer';
 import type { Rung } from '../../engine/solo/heights';
+import { BREATH } from '../../engine/solo/phrases';
 import type { Phrase } from '../../engine/solo/solo';
 import type { VoicePoint } from '../../engine/voice/line';
 import { useFarsi, useSpoken } from '../../ui/farsi';
 import { SIGN } from '../voice/Graph';
-import { aboutPicture, leapsIn, shortOf } from './words';
+import { PictureKey, type Drawn } from './Key';
+import { useScrub } from './scrub';
+import { aboutPicture, leapsIn, secondOf, shortOf } from './words';
 
-/** A silence longer than this breaks a line, in ms. */
+/** A gap longer than this breaks a line, in ms. */
 const BREAK = 60;
 /** The learner's line is stretched where the singer took longer, and must not fall apart there. */
 const STRETCHED = 105;
@@ -24,6 +27,8 @@ const SECOND = 5;
 const SMALL_SECOND = 2.6;
 /** Where the mark for now stands in a picture that is wider than the page, as a share of the page. */
 const NOW_AT = 0.4;
+/** An arrow key goes so far, in ms. */
+const BY_KEY = 500;
 /** Every so many of the points one is drawn. */
 const EVERY = 2;
 /**
@@ -72,6 +77,60 @@ export function pathOf(
   return d;
 }
 
+/** A stretch of a picture in which there is no line, in ms: something is said there that has no note, or a breath is taken. */
+export interface Hole {
+  from: number;
+  to: number;
+  isBreath: boolean;
+}
+
+/** So long a mouth takes to shut or to open at the most, in ms. */
+const SHUTTING = 40;
+/** While it does, the voice slides off its note: so many semitones from one moment to the next. */
+const SLIDES = 0.19;
+
+/**
+ * Where the line is broken. A consonant like “sh” or “p” has no height that could be drawn. Neither has the
+ * instant in which the mouth shuts for it, or opens again: that belongs to the consonant, and not to the note.
+ */
+export function holesOf(points: readonly VoicePoint[]): Hole[] {
+  /** How far in a stretch begins that is sung, from this end of the line in this direction. */
+  const sungFrom = (at: number, way: 1 | -1): number => {
+    let sung = at;
+    for (let i = at; ; i += way) {
+      const [one, next] = [points[i]!, points[i + way]];
+      if (!next || Math.abs(next.ms - points[at]!.ms) > SHUTTING) return points[sung]!.ms;
+      if (Math.abs(next.ms - one.ms) > BREAK) return points[at]!.ms;
+      if (Math.abs(next.midi - one.midi) > SLIDES) sung = i + way;
+    }
+  };
+  return points.flatMap((point, i): Hole[] => {
+    const last = points[i - 1];
+    const long = last ? point.ms - last.ms : 0;
+    if (long <= BREAK) return [];
+    if (long >= BREATH) return [{ from: last!.ms, to: point.ms, isBreath: true }];
+    return [{ from: sungFrom(i - 1, -1), to: sungFrom(i, 1), isBreath: false }];
+  });
+}
+
+/** What of a line is drawn. */
+const besides = (holes: readonly Hole[], points: readonly VoicePoint[]) =>
+  points.filter(({ ms }) => holes.every(({ from, to }) => ms <= from || ms >= to));
+
+/** Bands from the top to the bottom of a picture that is so high. */
+const bandsOf = (holes: readonly Hole[], x: (ms: number) => number, height: number): string =>
+  holes
+    .map(({ from, to }) => `M${x(from).toFixed(1)} 0V${height.toFixed(1)}H${x(to).toFixed(1)}V0Z`)
+    .join('');
+
+/** What is said between two moments of a phrase, in ms: a consonant that has no note, or whatever comes between those. */
+export interface Said {
+  text: string;
+  from: number;
+  to: number;
+  isAir?: boolean;
+}
+
 const OUTCOME = { met: 'right', low: 'low', high: 'high', missing: 'missing' } as const;
 
 export function PhrasePicture(props: {
@@ -83,13 +142,24 @@ export function PhrasePicture(props: {
   marks?: readonly Met[] | undefined;
   /** How far the sound will have come at a moment of the page's clock, in ms of the phrase. */
   at: (when: number) => number | null;
+  /** It sounds, or somebody sings: the picture goes along. */
   isRunning: boolean;
+  /** It was halted, and the mark waits where it is. */
+  isHalted?: boolean;
+  /** The voice is to be heard from this moment on, in ms of the phrase. `isHeld`: the finger is still on it. */
+  onHear?: ((ms: number, isHeld: boolean) => void) | undefined;
+  /** The learner's voice is in it too. */
+  isYours?: boolean;
+  /** Its words, each piece where it is sung. */
+  said?: readonly Said[] | undefined;
   /** It is there to be looked at as a whole, and not to be sung after note by note. */
   isWhole?: boolean;
 }) {
-  const { phrase, rungs, home, marks, isRunning, isWhole = false } = props;
+  const { phrase, rungs, home, marks, isRunning, isHalted = false, onHear } = props;
+  const { isYours = false, isWhole = false, said = [] } = props;
   const isFarsi = useFarsi();
   const spoken = useSpoken();
+  const [lit, light] = useState<Drawn | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const voice = useRef<SVGPathElement>(null);
@@ -99,6 +169,7 @@ export function PhrasePicture(props: {
   const { width, unit } = useBoxSize(box);
 
   const { line, notes, flips, seconds } = phrase;
+  const { at } = props;
   const tops = flips.map(({ ms, up }) => {
     const under = notes.find(({ from, to }) => ms >= from && ms <= to) ?? notes[0];
     return (under?.midi ?? home) + up;
@@ -109,7 +180,8 @@ export function PhrasePicture(props: {
   const high = Math.max(share(0.98), ...notes.map(({ midi }) => midi), ...tops) + 1.2;
   const row = Math.max(0.55 * unit, Math.min(1.3 * unit, (17 * unit) / (high - low)));
   const top = 1.1 * unit;
-  const height = top + (high - low) * row + 0.5 * unit;
+  const under = top + (high - low) * row + 0.5 * unit;
+  const height = under + (said.length > 0 ? 1.7 * unit : 0);
   /** (What goes out of the picture is drawn at its edge.) */
   const y = (midi: number) => top + (high - Math.min(high, Math.max(low, midi))) * row;
   const isHomeIn = home > low && home < high;
@@ -125,6 +197,33 @@ export function PhrasePicture(props: {
     : isHomeIn
       ? [...across, { midi: home }]
       : across;
+
+  const long = seconds * 1000;
+  const scrub = useScrub((share, isHeld) => onHear?.(share * long, isHeld));
+  const byKey = (event: KeyboardEvent) => {
+    const by = { ArrowLeft: -BY_KEY, ArrowRight: BY_KEY }[event.key];
+    if (by === undefined && event.key !== 'Home') return;
+    event.preventDefault();
+    const now = latest.current.at(performance.now()) ?? 0;
+    onHear?.(by === undefined ? 0 : Math.min(long, Math.max(0, now + by)), false);
+  };
+  const { drawn, gaps, breaths } = useMemo(() => {
+    const holes = holesOf(line);
+    return {
+      drawn: besides(holes, line),
+      gaps: holes.filter(({ isBreath }) => !isBreath),
+      breaths: holes.filter(({ isBreath }) => isBreath),
+    };
+  }, [line]);
+  const has: Drawn[] = [
+    'line',
+    ...(isYours ? (['you'] as const) : []),
+    ...(gaps.length > 0 ? (['gap'] as const) : []),
+    ...(breaths.length > 0 ? (['breath'] as const) : []),
+    ...(notes.length > 0 ? (['held'] as const) : []),
+    ...(isHomeIn ? (['home'] as const) : []),
+    ...(lines.length > (isHomeIn ? 1 : 0) ? (['rung'] as const) : []),
+  ];
 
   useLayoutEffect(() => {
     if (width === 0) return;
@@ -149,17 +248,29 @@ export function PhrasePicture(props: {
     // Of a try the first note that was not met is what matters.
     const wrong = marks?.findIndex(({ outcome }) => outcome !== 'met') ?? -1;
     if (marks) show(wrong < 0 ? 0 : x(notes[wrong]!.from));
-    if (isRunning) return withEveryBeat(draw);
-  }, [isRunning, width, unit, phrase, marks]);
+    if (isRunning || isHalted) return withEveryBeat(draw);
+  }, [isRunning, isHalted, width, unit, phrase, marks]);
 
-  return (
+  const now = Math.max(0, Math.min(long, at(performance.now()) ?? 0)) / 1000;
+  const graph = (
     <div
       class="voice-graph solo-graph"
       ref={box}
-      role="img"
+      {...(onHear
+        ? {
+            role: 'slider' as const,
+            tabIndex: 0,
+            onKeyDown: byKey,
+            'aria-valuemin': 0,
+            'aria-valuemax': Number(seconds.toFixed(1)),
+            'aria-valuenow': Number(now.toFixed(1)),
+            'aria-valuetext': spoken(secondOf(now, seconds)),
+          }
+        : { role: 'img' as const })}
       aria-label={spoken(
         aboutPicture(notes.length, isFarsi && leapsIn(flips) > 0, seconds, !!marks),
       )}
+      data-lit={lit ?? undefined}
       data-testid="solo-graph"
       data-notes={notes.length}
       data-flips={flips.length}
@@ -174,7 +285,12 @@ export function PhrasePicture(props: {
             </svg>
           )}
           <div class="voice-scroll" ref={scroller}>
-            <svg width={full} height={height}>
+            <svg
+              width={full}
+              height={height}
+              {...(onHear ? scrub : {})}
+              class={onHear ? (full > room + 1 ? 'is-pressed' : 'is-pressed is-drawn') : ''}
+            >
               {lines.map(({ midi }) => (
                 <line
                   class={Math.abs(midi - home) < 0.05 ? 'sg-home' : 'sg-rung'}
@@ -211,14 +327,33 @@ export function PhrasePicture(props: {
                   </g>
                 );
               })}
-              <path class="sg-line" d={pathOf(line, x, y)} />
+              <path class="sg-gap" d={bandsOf(gaps, x, under)} />
+              <path class="sg-breath" d={bandsOf(breaths, x, under)} />
+              <path class="sg-line" d={pathOf(drawn, x, y)} />
               <path class="vg-voice" ref={voice} />
+              {said.map(({ text, from, to, isAir }) => (
+                <text
+                  key={from}
+                  class={isAir ? 'sg-said is-air' : 'sg-said'}
+                  // (Two letters are about as wide as they are high. None of them is cut off at the edge.)
+                  x={Math.max(0.25 * unit * text.length, x((from + to) / 2))}
+                  y={under + 1.05 * unit}
+                >
+                  {text}
+                </text>
+              ))}
               <line class="vg-now" ref={mark} visibility="hidden" y1={0} y2={height} />
             </svg>
           </div>
         </>
       )}
     </div>
+  );
+  return (
+    <>
+      {graph}
+      <PictureKey of={has} lit={lit} onPick={light} />
+    </>
   );
 }
 
@@ -237,7 +372,8 @@ export function SmallLine(props: {
   const [wide, tall] = [300, 40];
   const y = (midi: number) =>
     3 + ((high - Math.min(high, Math.max(low, midi))) / (high - low)) * (tall - 6);
-  const d = pathOf(points, (ms) => (ms / 1000 / longest) * wide, y, 3);
+  const x = (ms: number) => (ms / 1000 / longest) * wide;
+  const holes = holesOf(points);
   return (
     <svg
       class="solo-small"
@@ -255,7 +391,15 @@ export function SmallLine(props: {
         />
       )}
       <path
-        d={d}
+        class="sg-gap"
+        d={bandsOf(
+          holes.filter(({ isBreath }) => !isBreath),
+          x,
+          tall,
+        )}
+      />
+      <path
+        d={pathOf(besides(holes, points), x, y, 3)}
         style={{ vectorEffect: 'non-scaling-stroke' }}
         data-seconds={seconds.toFixed(1)}
       />

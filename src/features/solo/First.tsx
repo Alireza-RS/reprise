@@ -8,16 +8,16 @@ import { digits, type Both, type Verse } from '../../app/farsi';
 import { plural } from '../../app/format';
 import { href } from '../../app/router';
 import { audioReady } from '../../audio/engine';
-import type { Solo } from '../../engine/solo/solo';
+import { lengthOf, type Solo } from '../../engine/solo/solo';
 import { Beyt, InFarsi, Lines, Named } from '../../ui/farsi';
 import { Fold } from '../../ui/Fold';
 import { FarsiTop } from '../../ui/PageTop';
 import { Unhurt } from '../voice/Unhurt';
 import { ByEar } from './ByEar';
 import { Course, isUnderWay } from './Course';
-import { daramadOf, keptAs, MAHUR, SHUR, type Daramad } from './daramad';
+import { daramadOf, keptAs, MAHUR, SHUR, titleOf, voiceFor, type Daramad } from './daramad';
 import { Coming, useFetching, type Fetching } from './fetching';
-import { avazes, doneOn, goAndPlay, isBegun, openIn, pageOf } from './keep';
+import { avazes, doneOn, goAndPlay, isBegun, openIn, pageOf, type Kept } from './keep';
 import { Moments } from './Moments';
 import { Daramads, Golha, YourOwn } from './More';
 import { aboutOne, inMB, NAME } from './words';
@@ -106,12 +106,12 @@ function Begin({ fetching }: { fetching: Fetching }) {
 const DOTS = 60;
 
 function GoOn({ id, solo, fetching }: { id: string; solo: Solo; fetching: Fetching }) {
-  const { title, phrases } = solo;
+  const { phrases } = solo;
+  const [title, titleEn] = titleOf(solo);
   const open = openIn(id, solo);
   const done = phrases.filter((_, k) => doneOn(id, solo, k)).length;
   const isAll = open < 0;
-  const daramad = daramadOf(solo);
-  const isNextShur = isAll && daramad === MAHUR;
+  const isNextShur = isAll && daramadOf({ id, solo }) === MAHUR;
   const all = phrases.length;
   const [fa, en]: Both =
     done === 0
@@ -181,7 +181,7 @@ function GoOn({ id, solo, fetching }: { id: string; solo: Solo; fetching: Fetchi
       </p>
       <p class="en" lang="en" dir="ltr">
         <strong>
-          <bdi>{daramad ? `Daramad of ${daramad.name[1]}` : title}</bdi>:
+          <bdi>{titleEn}</bdi>:
         </strong>{' '}
         {en}
       </p>
@@ -206,12 +206,20 @@ function GoOn({ id, solo, fetching }: { id: string; solo: Solo; fetching: Fetchi
 
 const WORDS: Both = ['چهار تا کلمه که لازمت می‌شه', 'Four words that you will need'];
 
+/** Of several voices in one dastgah those that somebody has sung from, or else the one that it opens with. A stretch of a recording stands there already as a part of that. */
+function isOfTheirOwn(kept: Kept): boolean {
+  const one = daramadOf(kept);
+  return !one || isBegun(kept.solo) || (!one.isOwn && voiceFor(one) === one);
+}
+
 export function FirstPage() {
   const fetching = useFetching();
   const [last] = avazes();
   // (One that was fetched and never sung from is no beginning yet.)
   const hasBegun = !!last && isBegun(last.solo);
-  const others = avazes().filter(({ id }) => !hasBegun || id !== last?.id);
+  const others = avazes().filter(
+    (kept) => (!hasBegun || kept.id !== last?.id) && isOfTheirOwn(kept),
+  );
   return (
     <InFarsi isPage class="way-in" data-testid="solos">
       <FarsiTop title={NAME[0]} under={NAME[1]} above="" />
@@ -234,10 +242,10 @@ export function FirstPage() {
           <div class="tiles">
             {others.map(({ id, solo }) => (
               <a class="tile" href={href(pageOf(id))} key={id} data-testid="a-solo">
-                <strong dir="auto">{solo.title}</strong>
+                <strong dir="auto">{titleOf(solo)[0]}</strong>
                 <Named
                   of={aboutOne(
-                    solo.seconds,
+                    lengthOf(solo),
                     solo.phrases.length,
                     solo.phrases.filter((_, k) => doneOn(id, solo, k)).length,
                   )}
@@ -271,11 +279,11 @@ export function FirstPage() {
         <Golha />
         <Fold name="cannot-tell" class="fold">
           <summary>
-            <Named of={['چیزهایی که اپ نمی‌فهمه', 'What the app cannot tell']} />
+            <Named of={['چیزهایی که فقط استاد می‌فهمه', 'What only a master can tell']} />
           </summary>
           <Lines
             of={[
-              'اپ می‌فهمه صدات به کدوم نت می‌رسه. ولی نمی‌فهمه به گلوت فشار می‌آری یا نه، شعر رو فهمیدی یا نه، و آوازت حال داره یا نه. این‌ها رو فقط استاد می‌فهمه. شجریان گفته: «آواز آموزش نیست، پرورش است.» اگه می‌تونی بری پیش استاد، حتما برو. این اپ برای تمرین بین دو جلسه‌ست.',
+              'اینجا می‌بینی صدات به کدوم نت می‌رسه. ولی به گلوت فشار می‌آری یا نه، شعر رو فهمیدی یا نه، آوازت حال داره یا نه: این‌ها رو فقط استاد می‌فهمه. شجریان گفته: «آواز آموزش نیست، پرورش است.» اگه می‌تونی بری پیش استاد، حتما برو. این برنامه برای تمرین بین دو جلسه‌ست.',
               'The app can tell which note your voice reaches. It cannot tell whether you are pressing your throat, whether you have understood the poem, or whether your avaz has *hal*, the feeling that moves people. Only a master can. Shajarian said that avaz is not taught, it is nurtured. If you can go to a master, do go. This app is for practising between two lessons.',
             ]}
           />

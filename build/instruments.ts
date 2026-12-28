@@ -17,14 +17,14 @@ export const INSTRUMENTS_FOLDER = 'borrowed/instruments';
 /** The choir and the single singers have folders of their own, because they are shared under licences of their own. */
 const FOLDERS = [INSTRUMENTS_FOLDER, 'borrowed/choir', 'borrowed/singers'];
 /**
- * The app's own beats (see borrowed/beats) are files of the same kind and are fetched and kept
- * the same way. Among the instruments each goes by its name with this before it.
+ * The app's own beats (see borrowed/beats) and what Mohammad Motamedi sings (see borrowed/motamedi)
+ * are files of the same kind and are fetched and kept the same way. Among the instruments each goes
+ * by its name with this before it.
  */
-export const BEATS_FOLDER = 'borrowed/beats';
-const BEAT = 'beat-';
+const NAMED_AFTER = { 'borrowed/beats': 'beat-', 'borrowed/motamedi': 'motamedi-' };
 
-/** Instruments are kept as they were made (FLAC). The beats are whole recordings, and packed (MP3). */
-const endingIn = (folder: string) => (folder === BEATS_FOLDER ? '.mp3' : '.flac');
+/** Instruments are kept as they were made (FLAC). The others are whole recordings, and packed (MP3). */
+const endingIn = (folder: string) => (folder in NAMED_AFTER ? '.mp3' : '.flac');
 
 const filesIn = (folder: string): string[] =>
   readdirSync(folder)
@@ -36,11 +36,13 @@ const filesIn = (folder: string): string[] =>
 const PLACES: ReadonlyMap<string, string> = new Map(
   [
     ...FOLDERS.flatMap((folder) => filesIn(folder).map((one) => [one, folder, one] as const)),
-    ...filesIn(BEATS_FOLDER).map((one) => [BEAT + one, BEATS_FOLDER, one] as const),
+    ...Object.entries(NAMED_AFTER).flatMap(([folder, before]) =>
+      filesIn(folder).map((one) => [before + one, folder, one] as const),
+    ),
   ].map(([name, folder, one]) => [name, `${folder}/${one}${endingIn(folder)}`]),
 );
 
-/** The names of the instruments that have a file, and of the beats. */
+/** The names of the instruments that have a file, and of all that is fetched like them. */
 export const instrumentNames = (): string[] => [...PLACES.keys()];
 
 const placeOf = (name: string) => PLACES.get(name)!;

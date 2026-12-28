@@ -141,6 +141,23 @@ function handOn({ voices }: Line, news: News): News {
 }
 
 /**
+ * Where each time stands on a line that begins `left` on the page and has bars of these lengths, in
+ * whole notes: the left edge of a note that begins then. It holds where no note had to make room.
+ */
+export function timesOn({ lead, perWhole }: Setting, left: number, lengths: readonly number[]) {
+  return (at: number): number => {
+    let [start, from] = [left + lead, 0];
+    for (const [b, length] of lengths.entries()) {
+      const width = length * perWhole;
+      if (at < from + length - 1e-6 || b === lengths.length - 1)
+        return start + TO_FIRST + ((at - from) / length) * (width - TO_FIRST);
+      [start, from] = [start + width, from + length];
+    }
+    return start;
+  };
+}
+
+/**
  * Lays out one line that begins `left` on the page, and gives back what it said about the next. `news`
  * is what the line before said, if this one is not the first. `pack` puts everything as close together
  * as it can stand.

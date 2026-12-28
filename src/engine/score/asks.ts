@@ -7,13 +7,31 @@ import type { SpelledNote } from '../music/notes';
 import { ornamentOf, type AlterOf, type Ornament } from './ornaments';
 import { TICKS_PER_WHOLE } from './ticks';
 
+/**
+ * The sign of a chord whose notes were struck just before it, as little notes or else one after the other,
+ * and are held into it: it does not strike them again. ABC has none for this, and its curves lead only from
+ * one note to the next. This one every reader knows, and nothing is drawn for it.
+ */
+export const HOLDS_ON = '!xstem!';
+/** It goes back no further than this for them: two whole notes. */
+export const HOLDS_FOR = 2 * TICKS_PER_WHOLE;
+
+/**
+ * The signs of notes that are struck together. Each stands once, but every note has a finger of its own:
+ * a "!3!" as ABC writes it, or "f3" as the packed pieces do.
+ */
+export const eachOnce = (signs: readonly string[]): string[] =>
+  signs.filter((sign, i) => /^(f\d|!\d!)$/.test(sign) || signs.indexOf(sign) === i);
+
 export interface Asks {
   /** A curved line leads on to the next note. */
   over?: boolean;
   /** A dot or a small wedge: it is short. */
   isDotted?: boolean;
-  /** A dot and a stroke: it is short, but not by much. */
+  /** A dot and a line: it is short, but not by much. */
   isCarried?: boolean;
+  /** A line alone: it is held for all of its time. */
+  isBroad?: boolean;
   /** A trill, or another figure around it. */
   ornament?: Ornament;
   /** It is struck again and again, once in so many ticks of the page, or seconds where it is played. */
@@ -50,7 +68,7 @@ export function asksOf(signs: readonly string[], shown: Shown): Asks {
   const isDotted = has('staccato', 'wedge');
   return {
     ...(isDotted ? { isDotted } : {}),
-    ...(isDotted && has('tenuto') ? { isCarried: true } : {}),
+    ...(has('tenuto') ? (isDotted ? { isCarried: true } : { isBroad: true }) : {}),
     ...(ornament ? { ornament } : {}),
     ...(strokes && shown.written > 0 ? { every: everyOf(strokes, shown) } : {}),
     ...(has('arpeggio') ? { isRolled: true } : {}),

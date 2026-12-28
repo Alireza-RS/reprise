@@ -9,7 +9,8 @@ import { feedbackSound } from '../../audio/engine';
 import { micState, startMic } from '../../audio/mic';
 import { middle, type VoicePoint } from '../../engine/voice/line';
 import type { Span } from '../../engine/solo/phrases';
-import { Lines, Named } from '../../ui/farsi';
+import { Lines, Named, useSpoken } from '../../ui/farsi';
+import { SignButton } from '../../ui/Sign';
 import { useHearing } from '../voice/hearing';
 import type { Daramad } from './daramad';
 import { Fetched, Listen, Missing } from './Passage';
@@ -72,6 +73,7 @@ export function FinishIt(props: {
   end: number;
 }) {
   const { of, span, end } = props;
+  const spoken = useSpoken();
   const { take } = useTake(of);
   const voice = useSounding();
   const [phase, setPhase] = useState<'rest' | 'asking' | 'singing'>('rest');
@@ -111,22 +113,21 @@ export function FinishIt(props: {
     <div class="finish-it" data-testid="finish-it" data-phase={phase} data-off={String(sung ?? '')}>
       <div class="row">
         {isBusy ? (
-          <button
-            type="button"
+          <SignButton
             onClick={() => {
               voice.stop();
               setPhase('rest');
             }}
+            sign="stop"
+            says={spoken(STOP)}
             data-testid="finish-stop"
-          >
-            <Named of={STOP} />
-          </button>
+          />
         ) : (
           <Listen
-            isOn={false}
+            of={voice}
             isMain={!isRight}
             says={sung === null ? ['گوش کن و تمومش کن', 'Listen, and finish it'] : AGAIN}
-            onClick={() => void begin()}
+            hear={() => void begin()}
           />
         )}
         {!isBusy && (

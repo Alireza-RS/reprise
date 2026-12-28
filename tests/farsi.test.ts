@@ -6,7 +6,7 @@ import { clock, digits, isFarsi, named, signed } from '../src/app/farsi';
 import drawn from '../borrowed/typefaces/nastaliq.json';
 import { FREE_OF_IT, SUNG_LINE } from '../src/features/solo/passages';
 import { IN_FARSI } from '../src/content/lessons/avaz/all';
-import { AVAZES, DASTGAHS } from '../src/features/solo/daramad';
+import { AVAZES, DASTGAHS, voicesIn } from '../src/features/solo/daramad';
 import { MOMENTS } from '../src/features/solo/famous';
 import { apartBy, listening, nameOf } from '../src/features/solo/words';
 
@@ -50,7 +50,7 @@ describe('Nastaliq', () => {
     const named = [
       ...verses,
       ...MOMENTS.map(({ who }) => who[0]),
-      ...[...DASTGAHS, ...AVAZES].map(({ name }) => `درآمد ${name[0]}`),
+      ...[...DASTGAHS, ...AVAZES].flatMap(voicesIn).map(({ title }) => title[0]),
       ...IN_FARSI.map(({ title }) => title[0]),
       'آواز سنتی',
       'نت اصلی',
@@ -90,17 +90,25 @@ describe('what the app says in Farsi', () => {
     expect(found).toEqual([]);
   });
 
-  it('has no small sign over the last ه of a word, nor the two strokes over an ا: nobody writes them outside of books', () => {
+  /** Every line of the app that has something in it. */
+  const linesWith = (what: RegExp): string[] => {
     const files = readdirSync('src', { recursive: true, withFileTypes: true })
       .filter((one) => /\.(tsx?|css|json|html)$/.test(one.name))
       .map((one) => `${one.parentPath}/${one.name}`);
     expect(files.length).toBeGreaterThan(300);
-    const found = [...files, 'index.html', 'README.md'].flatMap((name) =>
+    return [...files, 'index.html', 'README.md'].flatMap((name) =>
       readFileSync(name, 'utf8')
         .split('\n')
-        .filter((line) => /[\u0654\u0655\u06C0\u06C2\u064B]/.test(line))
+        .filter((line) => what.test(line))
         .map((line) => `${name}: ${line.trim()}`),
     );
-    expect(found).toEqual([]);
+  };
+
+  it('has no small sign over the last ه of a word, nor the two strokes over an ا: nobody writes them outside of books', () => {
+    expect(linesWith(/[\u0654\u0655\u06C0\u06C2\u064B]/)).toEqual([]);
+  });
+
+  it('does not call itself an اپ, which nobody says: it is a برنامه, where it has to be named at all', () => {
+    expect(linesWith(/(?<![\u0600-\u06FF\u200c])اپ(?![\u0621-\u06D3\u200c])/)).toEqual([]);
   });
 });

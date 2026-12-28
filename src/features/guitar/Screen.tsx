@@ -14,6 +14,7 @@ import {
   STRUM_PATTERNS,
 } from '../../engine/skills/catalog';
 import { PageTop } from '../../ui/PageTop';
+import { SignButton } from '../../ui/Sign';
 import { CHANGE_GOAL, CHANGE_MARK } from './Change';
 import { strumTempo } from './Strum';
 import { Tuner } from './Tune';
@@ -87,14 +88,13 @@ export function GuitarScreen() {
               <strong>{name}</strong>
               <span class="small muted">{CHORD_SHAPES[name]!.spoken}</span>
               <span class="row">
-                <button
-                  type="button"
+                <SignButton
                   class="small"
                   onClick={() => soundChord(name)}
+                  sign="play"
+                  says={`Hear ${name}`}
                   data-testid={`hear-${name}`}
-                >
-                  Hear
-                </button>
+                />
                 <a
                   class="button small"
                   href={href(`practise/guitar.chord.${name}`)}

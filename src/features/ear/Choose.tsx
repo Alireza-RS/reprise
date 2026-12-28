@@ -10,7 +10,7 @@ import { gameFor, inTurn, type GameId, type Proof, type Question } from '../../e
 import { endOfRound, levelFor, Round } from '../../engine/ear/round';
 import { dice } from '../../engine/random';
 import { BeatLights } from '../time/parts';
-import { Beads, HearButton, LevelLine, LevelPick, OnTheKeys, Told, Waves } from './parts';
+import { Beads, HearAgain, HearButton, LevelLine, LevelPick, OnTheKeys, Told } from './parts';
 import { usePlayer } from './sound';
 import { roundWords, WORDS } from './words';
 
@@ -171,16 +171,11 @@ export function Choose({ def, fresh, inParts, onDone }: DrillProps) {
         <>
           <LevelLine level={round.at} words={words.levels} needed={game.needed} />
           <p class="prompt">{words.ask(round.at)}</p>
-          <button
-            type="button"
-            class={`ear-hear${player.isOn && phase === 'ask' ? ' on' : ''}`}
+          <HearAgain
+            isOn={player.isOn && phase === 'ask'}
             disabled={phase !== 'ask'}
             onClick={() => hear()}
-            data-testid="hear"
-          >
-            <Waves />
-            {player.isOn && phase === 'ask' ? 'Listen' : 'Hear it again'}
-          </button>
+          />
           <div class={`answers${rows(game.answers.length)}`}>
             {game.answers.map((one) => (
               <button

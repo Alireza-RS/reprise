@@ -10,6 +10,7 @@ import type { DrillProps } from '../../drills/types';
 import { lengthOf, type VoicePoint } from '../../engine/voice/line';
 import type { VoiceRange } from '../../engine/voice/range';
 import { Dock } from '../../ui/Dock';
+import { SignButton } from '../../ui/Sign';
 import { VoiceGraph } from './Graph';
 import { useHearing } from './hearing';
 import { MicGate, rangeOf, useResultInView } from './parts';
@@ -153,16 +154,16 @@ function Trying(props: DrillProps & { plan: ExercisePlan }) {
             </p>
           )}
           <div class="row">
-            <button
-              type="button"
+            <SignButton
               class={phase === 'ready' ? 'primary big' : ''}
-              ref={button}
+              at={button}
               disabled={phase === 'sound'}
               onClick={() => void begin()}
+              sign="play"
+              says="Hear it again"
+              words={phase === 'ready' && plan.sounds}
               data-testid="exercise-sound"
-            >
-              {phase === 'ready' ? plan.sounds : 'Hear it again'}
-            </button>
+            />
             {phase === 'sing' && (
               <button type="button" class="quiet" onClick={finish} data-testid="exercise-stop">
                 I am done
@@ -172,14 +173,14 @@ function Trying(props: DrillProps & { plan: ExercisePlan }) {
         </Dock>
       )}
       {isDone && (
-        <button
-          type="button"
+        <SignButton
           class="quiet"
           onClick={() => soundAll(plan.answer ?? plan.asks)}
+          sign="play"
+          says="Hear it again"
+          words={plan.answer && 'Hear how it goes'}
           data-testid="exercise-answer"
-        >
-          {plan.answer ? 'Hear how it goes' : 'Hear it again'}
-        </button>
+        />
       )}
       {isDone && judged && (
         <Outcome

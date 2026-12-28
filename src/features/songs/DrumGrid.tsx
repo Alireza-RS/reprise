@@ -31,6 +31,7 @@ import { timeOfBar } from '../../engine/player/piece';
 import { barIndexAt, tempoOf, ticksToSeconds, type Score } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { PageTop } from '../../ui/PageTop';
+import { PlayButton } from '../../ui/Sign';
 import { SoundsLine } from '../../ui/SoundsLine';
 import { pieceNameOf, pieceOfSong } from './player';
 
@@ -378,20 +379,18 @@ function Grid({ song }: { song: Song }) {
 
       {isBarOn && <SoundsLine />}
       <div class="row">
-        <button
-          type="button"
+        <PlayButton
+          isOn={isBarOn}
+          words="Hear this bar"
           onClick={() => (isBarOn ? stopAll() : hearBar())}
           data-testid="drum-hear-bar"
-        >
-          {isBarOn ? 'Stop' : 'Hear this bar'}
-        </button>
-        <button
-          type="button"
+        />
+        <PlayButton
+          isOn={isOn(name)}
+          words="Hear it from here"
           onClick={() => (isOn(name) ? stop() : hearOn())}
           data-testid="drum-hear-on"
-        >
-          {isOn(name) ? 'Stop' : 'Hear it from here'}
-        </button>
+        />
         <button
           type="button"
           class="quiet"

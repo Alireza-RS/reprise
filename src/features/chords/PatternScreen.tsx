@@ -24,6 +24,7 @@ import {
 import { Fold } from '../../ui/Fold';
 import { More } from '../../ui/More';
 import { PageTop } from '../../ui/PageTop';
+import { PlayButton } from '../../ui/Sign';
 import { addressOf, LONGEST, patternIn, plainName, readAddress, type Asked } from './address';
 import { Others } from './Others';
 import { ChordName, NextRows, spoken } from './parts';
@@ -157,15 +158,13 @@ export function PatternScreen({ args }: { args: string[] }) {
           {pattern.length === 0 && <li class="muted">Choose the first chord below.</li>}
         </ol>
         <div class="row left">
-          <button
-            type="button"
+          <PlayButton
+            isOn={isOn}
             class="primary"
             onClick={hear}
             disabled={pattern.length === 0}
             data-testid="hear-pattern"
-          >
-            {isOn ? 'Stop' : 'Hear it'}
-          </button>
+          />
           <button
             type="button"
             onClick={() => show({ pattern: asked.current.pattern.slice(0, -1) })}

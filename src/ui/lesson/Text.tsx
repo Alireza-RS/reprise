@@ -199,13 +199,16 @@ export function Footing(props: { lesson: Lesson }) {
             <Named of={BUILDS_ON} />
           </h4>
           <ul class="lesson-sources">
-            {builds.map((id) => (
-              <li>
-                <a class="en" href={href(`why/${id}`)} lang="en" dir="ltr">
-                  {lessonById(id)?.title ?? id}
-                </a>
-              </li>
-            ))}
+            {builds.map((id) => {
+              const before = lessonById(id);
+              return (
+                <li>
+                  <a href={href(`why/${id}`)}>
+                    <Named of={before ? asShown(before).title : id} isSentence />
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

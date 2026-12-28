@@ -15,6 +15,16 @@ import { homeOf, rungsOf, type Rung } from './heights';
 import { heldIn, longIn, type Held } from './notes';
 import { cutPlace, within, type Span } from './phrases';
 
+/** What the learner has put in a dastgah or an avaz: a stretch of a recording of theirs. */
+export interface Placed {
+  /** The recording, and from where to where, in seconds of it. Its phrases are counted in those too. */
+  of: string;
+  span: Span;
+  /** The dastgah or the avaz, by the recording for study that opens it. */
+  in: string;
+  by: string;
+}
+
 export interface Solo {
   title: string;
   /** Where the app has fetched it from, if it has. */
@@ -37,7 +47,13 @@ export interface Solo {
   /** The phrase that was worked on last, counted from 0, and when that was. (Of what was begun in an earlier version only the first is known.) */
   at?: number;
   sung?: number;
+  /** It is no recording by itself: its sound and its line are those of another one. */
+  placed?: Placed;
 }
+
+/** So long is what one hears of it, in seconds. */
+export const lengthOf = ({ seconds, placed }: Solo): number =>
+  placed ? placed.span[1] - placed.span[0] : seconds;
 
 /** What is known of a solo from its line. */
 export interface Known {
@@ -101,8 +117,12 @@ export function phraseOf(known: Known, span: Span, k: number): Phrase {
   };
 }
 
-/** A name for a phrase that stays with it when another one is cut or joined: where it begins. */
-export const nameOfPhrase = (id: string, [from]: Span): string => `${id}@${from.toFixed(1)}`;
+/**
+ * What a phrase is called in the record: by the recording it is from, and by where it begins, so that
+ * the others keep their names when one is cut. In a stretch of a recording it is the same phrase as in all of it.
+ */
+export const nameOfPhrase = (id: string, { placed }: Pick<Solo, 'placed'>, [from]: Span): string =>
+  `${placed?.of ?? id}@${from.toFixed(1)}`;
 
 /** The phrases after one of them has been cut in two. The same ones where it is too short for that. */
 export function cutInTwo(phrases: readonly Span[], k: number, line: readonly VoicePoint[]): Span[] {

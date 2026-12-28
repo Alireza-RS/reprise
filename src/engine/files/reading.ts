@@ -39,7 +39,7 @@ import {
 import { standLoud, type Loudness, type Spot } from './loud';
 import { withSingers } from './singers';
 import { speedsMeant, type FiledSpeed } from './speeds';
-import { closeCurves, joinVoices } from './ties';
+import { closeCurves, holdBroken, joinVoices } from './ties';
 import { takeTurns, type Turns } from './tremolo';
 import { tameTuplets } from './tuplets';
 import { sending } from './ways';
@@ -390,6 +390,7 @@ export function putTogether(
     takeTurns(part);
     uncover(part);
     joinVoices(part, frame.lengths);
+    holdBroken(part, starts);
     for (const voice of part.voices.values()) closeCurves(voice, part.held);
     // The same notes as numbers on strings: not needed where they are there as notes.
     const isOnlyTablature = part.tablature.size === part.clefs.size;

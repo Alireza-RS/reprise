@@ -91,7 +91,9 @@ export function BreathPush() {
           ? 'the note it is meant to be.'
           : `${Math.abs(off)} cents ${off > 0 ? 'higher, and louder.' : 'lower, and softer.'}`}
       </Readout>
-      <Play onClick={turn}>{on ? 'Stop' : 'Sound the note'}</Play>
+      <Play isOn={on} onClick={turn}>
+        Sound the note
+      </Play>
     </>
   );
 }

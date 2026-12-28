@@ -105,6 +105,7 @@ const PARTS = [
     tone: 'bronze',
     places: [
       { path: 'why', name: 'Lessons', says: 'What notes, keys and chords are' },
+      { path: 'signs', name: 'Signs', says: 'What each sign on the page means' },
       { path: 'works', name: 'How a piece works', says: 'Follow three violins in “Spring”' },
       { path: 'chords', name: 'Chord patterns', says: 'Which chords follow each other' },
     ],
@@ -166,6 +167,7 @@ export const PAGE_OF: Readonly<Partial<Record<Area, Door>>> = {
   voice: 'voice',
   guitar: 'guitar',
   theory: 'why',
+  signs: 'signs',
 };
 
 /** Behind which door the pages lie that have none of their own, by the first word of their address. */

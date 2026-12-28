@@ -4,6 +4,7 @@
 
 import { useMemo } from 'preact/hooks';
 import { beatOf, type Chart } from '../../engine/charts/chart';
+import { SignButton } from '../../ui/Sign';
 import { ChordKeys } from './ChordKeys';
 import { Bar, type Placed } from './Landscape';
 import type { Runner } from './running';
@@ -115,9 +116,13 @@ function Running({ bars, runner, onBar, sung, pieces }: Props & { pieces: readon
             </>
           )}
         </div>
-        <button type="button" class="primary" onClick={() => runner.stop()} data-testid="dock-stop">
-          Stop
-        </button>
+        <SignButton
+          class="primary"
+          onClick={() => runner.stop()}
+          sign="stop"
+          says="Stop"
+          data-testid="dock-stop"
+        />
       </div>
       <div class="dock-pieces">
         {[piece, following].map((its, i) =>

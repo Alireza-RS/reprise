@@ -25,6 +25,7 @@ import { mountainNow } from '../../screens/skills/now';
 import { Dock } from '../../ui/Dock';
 import { Keyboard, keysFor } from '../../ui/Keyboard';
 import { Notation } from '../../ui/Notation';
+import { SignButton } from '../../ui/Sign';
 import { BeatLights, countInWords, RunReport, RunStatus, TempoRow, lightsOf } from './parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from './run';
 import { ThroughWords } from './ThroughWords';
@@ -454,27 +455,24 @@ function TimedPassage({
               >
                 Start
               </button>
-              <button type="button" onClick={hear} data-testid="hear-run">
-                Hear it
-              </button>
+              <SignButton onClick={hear} sign="play" says="Hear it" data-testid="hear-run" />
             </div>
           )}
           {active && (
             <div class="row">
               <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
               <RunStatus demo={run.demo} phase={run.phase} doing="Play" />
-              <button
-                type="button"
+              <SignButton
                 class="quiet"
                 onClick={() => {
                   player.current?.stop();
                   setDemoKeys([]);
                   run.stop();
                 }}
+                sign="stop"
+                says="Stop"
                 data-testid="stop-run"
-              >
-                Stop
-              </button>
+              />
             </div>
           )}
           {!chords && (

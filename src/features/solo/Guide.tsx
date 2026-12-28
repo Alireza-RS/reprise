@@ -39,11 +39,11 @@ export function Guide(props: {
     voice,
     useMemo(() => notes.map(({ at }) => at), [notes]),
   );
-  const hear = (at: number) =>
-    voice.play(String(at), of, ({ solo }) => [
-      at,
-      span?.[1] ?? breaths.at(-1)?.span[1] ?? solo.seconds,
-    ]);
+  const hear = (from: number, isHeld = false) =>
+    voice.play('it', of, (all) => span ?? [0, breathsOfTake(all).at(-1)!.span[1]], {
+      from,
+      isHeld,
+    });
   return (
     <>
       {take && phrase && (
@@ -54,6 +54,8 @@ export function Guide(props: {
           mine={NONE}
           at={msFrom(voice, begin)}
           isRunning={voice.isRunning}
+          isHalted={voice.isHalted}
+          onHear={(ms, isHeld) => hear(begin + ms / 1000, isHeld)}
           isWhole
         />
       )}
@@ -63,13 +65,10 @@ export function Guide(props: {
           breaths={breaths}
           now={breath}
           voice={voice}
-          onPress={(k) => (k === breath ? voice.stop() : hear(breaths[k]!.span[0]))}
+          onHear={(k, from, isHeld) => hear(from ?? breaths[k]!.span[0], isHeld)}
         />
       )}
-      <Listen
-        isOn={voice.on !== null}
-        onClick={() => (voice.on === null ? hear(begin) : voice.stop())}
-      />
+      <Listen of={voice} hear={() => hear(begin)} />
       {/* (Where the one that holds now stands in the list, there it may be out of sight.) */}
       {note >= 0 && (
         <div class="guide-now" data-testid="guide-now">

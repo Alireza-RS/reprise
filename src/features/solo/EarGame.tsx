@@ -89,11 +89,7 @@ export function EarGame(props: { options: readonly Both[]; rounds: readonly Roun
       <p class="game-place">
         <Named of={roundOf(place + 1, rounds.length)} />
       </p>
-      <Listen
-        isOn={voice.on !== null}
-        onClick={() => (voice.on === null ? hear() : voice.stop())}
-        isMain={picked === null && !hasHeard}
-      />
+      <Listen of={voice} hear={hear} isMain={picked === null && !hasHeard} />
       <div class="row">
         {options.map((option, k) => (
           <button

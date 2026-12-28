@@ -159,6 +159,8 @@ export interface Way {
   crowds?: readonly number[];
   /** Seconds before the last stroke from which on it slows down. None at all where somebody only wants to hear whether the notes are right. */
   slowsOver?: number;
+  /** Every stroke in its place to the thousandth of a second, and as hard as its neighbours: for a lesson that shows what one sign changes. */
+  isExact?: boolean;
 }
 
 /** When something comes that is written at a moment, in a piece with these keys that slows down at its end. */
@@ -200,7 +202,7 @@ function swellOf(
 /** The keys as somebody strikes them, in the order in which they were given. */
 export function played(
   keys: readonly Key[],
-  { hasPedal = false, slowsOver = 0, crowds }: Way,
+  { hasPedal = false, slowsOver = 0, crowds, isExact = false }: Way,
 ): Struck[] {
   const last = keys.reduce((most, { at }) => Math.max(most, at), 0);
   const paced = pacing(keys, slowsOver);
@@ -212,7 +214,7 @@ export function played(
   const moment = ({ at }: Key) => Math.round(at / MOMENT);
   for (const key of keys) together.set(moment(key), (together.get(moment(key)) ?? 0) + 1);
   const roll = dice(11);
-  const either = () => 2 * roll() - 1;
+  const either = () => (isExact ? 0 : 2 * roll() - 1);
   /** The first change of the pedal after a stroke. */
   const nextChange = (at: number): Lift | undefined => {
     let from = 0;

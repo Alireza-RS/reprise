@@ -568,7 +568,9 @@ export function Beating() {
           ? 'No difference, no beating: the strings agree.'
           : `Two seconds of the two together: ${apart} swell${apart === 1 ? '' : 's'} in each second.`}
       </Readout>
-      <Play onClick={turn}>{on ? 'Stop' : 'Sound both and keep them ringing'}</Play>
+      <Play isOn={on} onClick={turn}>
+        Sound both and keep them ringing
+      </Play>
     </>
   );
 }

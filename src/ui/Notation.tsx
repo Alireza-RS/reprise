@@ -33,6 +33,8 @@ export interface NotationProps {
   lit?: { piece: string; charOf: (mark: Mark) => number | null | undefined };
   /** Whoever wrote the text has broken its lines for the room there is. */
   asItStands?: boolean;
+  /** What its words mean is not said under it: that is explained elsewhere, or is just what is asked. */
+  untold?: boolean;
   /** For some bars of a piece: what all of it asks for, so that its notes keep one size wherever it is. */
   need?: Need;
   /** Is told how long the lines are, in the units of the drawing library, before anything is drawn on them. */
@@ -259,7 +261,7 @@ export function Notation(props: NotationProps) {
     <>
       {music}
       {props.more}
-      {said.length > 0 && (
+      {said.length > 0 && !props.untold && (
         <Said
           said={said}
           notes={frame.current}

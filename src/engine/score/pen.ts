@@ -302,6 +302,8 @@ export interface Heard {
   place: Place;
   /** The little notes before it. */
   little?: readonly number[];
+  /** Some of these are these very notes, and are held into them. */
+  isLittleHeld?: true;
   /** A curved line leads on to the next note. */
   over?: boolean;
 }
@@ -312,7 +314,7 @@ export function heard(sheet: Sheet, fromBar = 0): Heard[] {
   for (const note of sounding(someBars(sheet, fromBar, sheet.bars.length - 1))) {
     const place: Place = { voice: note.voice, bar: note.bar + fromBar, event: note.event };
     // The notes of a chord sound as one, but for those that are held for longer.
-    const id = `${note.voice} ${note.start} ${note.dur}`;
+    const id = `${note.voice} ${note.start} ${note.dur} ${note.isLittleHeld ?? ''}`;
     const one = out.get(id);
     if (one) one.midi.push(note.midi);
     else
@@ -322,6 +324,7 @@ export function heard(sheet: Sheet, fromBar = 0): Heard[] {
         midi: [note.midi],
         place,
         ...(note.little ? { little: note.little } : {}),
+        ...(note.isLittleHeld ? { isLittleHeld: true } : {}),
         ...(note.over ? { over: true } : {}),
       });
   }

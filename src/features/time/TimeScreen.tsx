@@ -36,6 +36,7 @@ import { OnsetDetector } from '../../engine/time/onsets';
 import { TEMPO_MAX, TEMPO_MIN, clampTempo } from '../../engine/time/tempo';
 import { taps } from '../../input/hub';
 import { Fold } from '../../ui/Fold';
+import { PlayButton } from '../../ui/Sign';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, KIND_WORDS } from './parts';
 import { rem } from '../../ui/rem';
@@ -159,14 +160,13 @@ function Metronome() {
       />
       <BeatLights beatsPerBar={perBar} beat={beat} countIn={0} phase={running ? 'play' : 'ready'} />
       <div class="row" style={{ justifyContent: 'center' }}>
-        <button
-          type="button"
+        <PlayButton
+          isOn={running}
+          says="Start"
           class="primary big"
           onClick={() => void toggle()}
           data-testid="metro-toggle"
-        >
-          {running ? 'Stop' : 'Start'}
-        </button>
+        />
         <button
           type="button"
           onPointerDown={(e) => {

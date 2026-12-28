@@ -309,6 +309,7 @@ test('the settings are in reach from every page, by the gear or in the menu, and
       'line/no-reason-to-be-fast/1/say',
       'why',
       'why/octave',
+      'signs',
       'practise/keys.treble.60',
     ]) {
       await page.goto(`./#/${path}`);

@@ -5,6 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { audio, click, output } from '../../audio/engine';
 import { RangeInput } from '../RangeInput';
+import { PlayButton } from '../Sign';
 
 export function Slider(props: {
   label: ComponentChildren;
@@ -56,17 +57,19 @@ export function Choice<T extends string | number>(props: {
 export function Play(props: {
   onClick: () => void;
   disabled?: boolean;
-  children: ComponentChildren;
+  /** Whether it plays, where it can be ended with the same button. */
+  isOn?: boolean;
+  /** What is heard, where that has to be said. */
+  children?: ComponentChildren;
 }) {
   return (
-    <button
-      type="button"
+    <PlayButton
+      isOn={!!props.isOn}
       disabled={!!props.disabled}
       onClick={props.onClick}
+      words={props.children}
       data-testid="demo-play"
-    >
-      {props.children}
-    </button>
+    />
   );
 }
 

@@ -8,6 +8,7 @@ import { noteWeights, rankKeys } from '../listen/keyfind';
 import { spelledToMidi, type SpelledNote } from '../music/notes';
 import type { Mode } from '../music/scales';
 import type { AtHand } from '../score/athand';
+import { eachOnce } from '../score/asks';
 import { speedsOf } from '../score/pace';
 import { sungAs } from '../score/names';
 import { kindOf, soundNamed } from '../score/players';
@@ -1540,7 +1541,7 @@ function together(notes: readonly Note[]): Group[] {
     group.end = Math.max(group.end, note.end);
     // (Where several notes of a chord have some, those of the highest are printed: a page has room for one row.)
     if (note.grace) group.grace = note.grace;
-    if (note.signs) group.signs = [...new Set([...(group.signs ?? []), ...note.signs])];
+    if (note.signs) group.signs = eachOnce([...(group.signs ?? []), ...note.signs]);
     if (note.later) group.later = [...(group.later ?? []), ...note.later];
   }
   return out;

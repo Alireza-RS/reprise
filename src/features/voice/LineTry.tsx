@@ -42,6 +42,7 @@ import { dueOnTaps, FEWEST_TAPS, pulseOf } from '../../engine/voice/tapped';
 import { taps, type TapEvent } from '../../input/hub';
 import { Dock } from '../../ui/Dock';
 import { Fold } from '../../ui/Fold';
+import { PlayButton, SignButton } from '../../ui/Sign';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useTimedRun } from '../time/run';
@@ -673,9 +674,13 @@ export function LineTry(props: {
                 phase={run.phase}
               />
               <RunStatus demo={run.demo} phase={run.phase} doing={isSaid ? 'Speak' : 'Sing'} />
-              <button type="button" class="quiet" onClick={stop} data-testid="stop-run">
-                Stop
-              </button>
+              <SignButton
+                class="quiet"
+                onClick={stop}
+                sign="stop"
+                says="Stop"
+                data-testid="stop-run"
+              />
             </div>
           ) : (
             <div class="row">
@@ -695,14 +700,14 @@ export function LineTry(props: {
                       ? 'Listen to me'
                       : sings}
               </button>
-              <button
-                type="button"
+              <SignButton
                 disabled={!!busy}
                 onClick={() => void hear()}
+                sign="play"
+                says="Hear it"
+                words={way === 'late' && (shown ? 'Another way' : 'Hear how it could go')}
                 data-testid="hear-run"
-              >
-                {way === 'late' ? (shown ? 'Another way' : 'Hear how it could go') : 'Hear it'}
-              </button>
+              />
             </div>
           )}
         </Dock>
@@ -733,16 +738,15 @@ export function LineTry(props: {
                 Again
               </button>
             )}
-            <button
-              type="button"
+            <PlayButton
+              isOn={isReplaying}
+              words="Hear yourself"
               onClick={() => {
                 showPicture();
                 hearMe();
               }}
               data-testid="hear-self"
-            >
-              {isReplaying ? 'Stop' : 'Hear yourself'}
-            </button>
+            />
             {tried.verdict.said === 'other-key' && (
               <button
                 type="button"
