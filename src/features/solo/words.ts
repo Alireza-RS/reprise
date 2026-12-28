@@ -55,7 +55,7 @@ const further = (cents: number): Both => {
 export const inMB = (size: number | string): Both => [`${digits(size)}\u00a0MB`, `${size}\u00a0MB`];
 
 /** 100 seconds → 1:40 */
-const minutes = (seconds: number): string => {
+export const minutes = (seconds: number): string => {
   const all = Math.round(seconds);
   return `${Math.floor(all / 60)}:${String(all % 60).padStart(2, '0')}`;
 };

@@ -563,7 +563,8 @@ test('the microphone, the cable and the click work inside Obsidian', async ({ ob
 test('every screen opens in a tab, every link leads somewhere, and nothing is wider than the tab', async ({
   obsidian,
 }) => {
-  test.setTimeout(150_000);
+  // (They are more than six hundred by now.)
+  test.setTimeout(240_000);
   const { page } = obsidian;
   await obsidian.openApp();
   const seen = new Set<string>();

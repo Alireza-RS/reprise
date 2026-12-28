@@ -18,16 +18,17 @@ import { ByEar } from './ByEar';
 import { daramadOf, keptAs, MAHUR, SHUR, type Daramad } from './daramad';
 import { Coming, useFetching, type Fetching } from './fetching';
 import { doneOn, goAndPlay, isBegun, latest, openIn, pageOf } from './keep';
+import { Moments } from './Moments';
 import { Daramads, Golha, WithYourOwn } from './More';
 import { aboutOne, inMB, NAME } from './words';
 
 /** ganjoor.net, Ferdowsi, Shahnameh, the reign of Khosrow Parviz, part 70. */
 const FERDOWSI: Verse = {
-  halves: ['سرودی به آواز خوش برکشید', 'که اکنون تو خوانیش داد آفرید'],
-  en: 'With a lovely voice he struck up a song, the one that you now call Dad-Afarid.',
+  halves: ['بماندند یک مجلس اندر شگفت', 'همی هرکسی رای دیگر گرفت'],
+  en: 'All who sat there were left in wonder, and each of them guessed at something else.',
   by: [
-    'فردوسی، شاهنامه: باربد توی درخت سرو قایم شده و برای شاه می‌خونه',
-    'Ferdowsi, Shahnameh: Barbad, hidden in a cypress, sings to the king',
+    'فردوسی، شاهنامه: باربد توی درخت سرو قایم شده و می‌خونه',
+    'Ferdowsi, Shahnameh: Barbad sings, hidden in a cypress',
   ],
 };
 
@@ -67,15 +68,15 @@ function Begin({ fetching }: { fetching: Fetching }) {
   return (
     <section class="card">
       <h2>
-        <Named of={['از اینجا شروع کن', 'Begin here']} />
+        <Named of={['حالا خودت بخون', 'Now sing yourself']} />
       </h2>
       <Start fetching={fetching} one={MAHUR}>
         <Named of={['جمله اول رو گوش کن', 'Hear the first phrase']} />
       </Start>
       <Lines
         of={[
-          'آواز سنتی همون چیزیه که شجریان می‌خوند: یه نفر شعر حافظ یا سعدی رو به آواز می‌خونه، آروم و بدون ضرب. از قدیم جمله‌به‌جمله یادش می‌گیرن، از روی صدای استاد. یه جمله یعنی هر چی خواننده با یه نفس می‌خونه.',
-          'Traditional avaz is what Shajarian sang: one person sings a poem by Hafez or Saadi, calmly and without a beat. It has always been learned phrase by phrase, from the voice of a master. A phrase is what the singer sings in one breath.',
+          'آواز یعنی یه نفر یه شعر رو بدون ضرب می‌خونه، مثلا از حافظ یا سعدی. اولش پایین و آرومه، و کم‌کم بالا می‌ره تا به اوجش برسه. به اون اول می‌گن «درآمد»، و تو هم از همون‌جا شروع می‌کنی: یه نفر تنها می‌خونه، بدون ساز، و تو جمله‌به‌جمله ازش یاد می‌گیری. یه جمله یعنی هر چی خواننده با یه نفس می‌خونه.',
+          'Avaz is one person singing a poem without a beat, by Hafez or Saadi for example. It begins low and calm, and climbs little by little to its height. That beginning is called daramad, and that is where you begin too: one person sings alone, without an instrument, and you learn it phrase by phrase. A phrase is what the singer sings in one breath.',
         ]}
       />
       <ol class="first-steps">
@@ -88,8 +89,8 @@ function Begin({ fetching }: { fetching: Fetching }) {
       <Lines
         class="small muted"
         of={[
-          `به این می‌گن «درآمد ماهور»، اینجا با صدای ${MAHUR.by[0]}. این دو تا کلمه یعنی چی؟ پایین‌تر هم می‌خونی، هم می‌شنوی.${keptAs(MAHUR) ? '' : ` بار اول دانلود می‌شه (${inMB(MAHUR.size)[0]}).`}`,
-          `This is called the daramad of ${MAHUR.name[1]}, here in the voice of ${MAHUR.by[1]}. What do these two words mean? Further down you can read it and hear it.${keptAs(MAHUR) ? '' : ` The first time it is downloaded (${inMB(MAHUR.size)[1]}).`}`,
+          `این درآمد ماهوره، با صدای ${MAHUR.by[0]}. ماهور یعنی چی؟ پایین‌تر هم می‌خونی، هم می‌شنوی.${keptAs(MAHUR) ? '' : ` بار اول دانلود می‌شه (${inMB(MAHUR.size)[0]}).`}`,
+          `This is the daramad of ${MAHUR.name[1]}, in the voice of ${MAHUR.by[1]}. What does ${MAHUR.name[1]} mean? Further down you can read it and hear it.${keptAs(MAHUR) ? '' : ` The first time it is downloaded (${inMB(MAHUR.size)[1]}).`}`,
         ]}
       />
     </section>
@@ -212,6 +213,7 @@ export function FirstPage() {
     <InFarsi isPage class="way-in" data-testid="solos">
       <FarsiTop title={NAME[0]} under={NAME[1]} above="voice" />
       <Beyt of={FERDOWSI} />
+      <Moments />
       {hasBegun ? <GoOn {...last} fetching={fetching} /> : <Begin fetching={fetching} />}
       {others.length > 0 && (
         <section class="voice-parts">

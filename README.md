@@ -575,6 +575,11 @@ ways, each once, when a piece or the page "Instruments" first needs it, and so a
 recordings of the drums, when a song with drums is first played, and those of the four
 beats, when each is first heard. A site that is asked for something sees the address of your
 device, but not from which page it was asked: the app tells no other site where it lies.
+There is one exception. Whoever presses a film on the page of traditional avaz opens YouTube's own
+player there, from `www.youtube-nocookie.com`, and YouTube learns what it learns from any of its
+films on another website. It is also told which website that is, though not which page of it, because
+it shows no film otherwise. Inside Obsidian the film comes by way of `releases.obsidian.md`, the page
+that Obsidian has for the films in notes.
 
 A site may refuse a web page and still let a browser save the file. Then the page
 says so and gives the link, and the file can be dropped on it. Of Mutopia this is
@@ -997,8 +1002,20 @@ is learned by ear: a master sings a phrase, and the pupil gives it back. The pag
 (traditional avaz), which opens from the page "Voice", does that with a recording. It works for
 anybody who sings alone.
 
-- **One thing at a time.** Whoever begins finds one button. It fetches the opening of Mahur and
-  plays its first phrase, which lasts 5 seconds. Then there is one thing to do after the other:
+- **What on earth was that?** The page begins with a famous singer on a dark screen: Mohammad-Reza
+  Shajarian, singing beside a desk in the office of the radio station NPR. One press plays the
+  film there, from the second that listeners write about. Seven more stand below it, by him, his
+  son Homayoun, Homeyra, Hayedeh and Sohrab Pournazeri. A program cannot hear that a singer is
+  astonishing, so the page says who finds so: a radio station, an archive, a singing teacher,
+  people who wrote down the second, or that no other part of the film is played again as often.
+  Nothing of these films is in the app. YouTube plays them in its own player, and is asked for
+  nothing before the press. A film, a song in the bar and an example on the page are never heard
+  together.
+- **The radio of old.** Homeyra, Iraj, Hayedeh and Shajarian also sang avaz itself, in the radio
+  programmes called Golha. The page names the programme and the minutes and leads to them on the
+  website of their archive, which holds the rights.
+- **One thing at a time.** Whoever wants to sing finds one button. It fetches the opening of Mahur
+  and plays its first phrase, which lasts 5 seconds. Then there is one thing to do after the other:
   listen, sing the same, see how it went, and on to the next phrase. Further down four words are
   explained that one needs, the home note, dastgah, daramad and tahrir, each with something to
   hear. All the rest is folded away until you want it, and stays open once you have opened it.

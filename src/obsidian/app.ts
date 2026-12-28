@@ -265,6 +265,13 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       return { status: answer.status, data: answer.arrayBuffer };
     },
     instrument,
+    // YouTube shows a film only to a page that says where it lies, and one that lies inside a
+    // program cannot. For the films in notes Obsidian has a page of its own on the web, which can,
+    // and which answers whoever says that it is Obsidian. (Anywhere else it is as on the web.)
+    ...(/obsidian/i.test(navigator.userAgent) && {
+      film: (name: string, from: number) =>
+        `https://releases.obsidian.md/youtube?v=${name}&start=${from}`,
+    }),
     piano: pianoFrom({
       files,
       path: normalizePath(`${beside}/piano.mp3`),

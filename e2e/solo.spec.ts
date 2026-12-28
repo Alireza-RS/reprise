@@ -5,6 +5,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fineLine } from '../src/engine/solo/fine';
 import { middle } from '../src/engine/voice/line';
+import { MOMENTS } from '../src/features/solo/famous';
 import { DARAMAD, solo, tonesOf } from '../tests/helpers/avaz';
 import type { SungTone } from '../tests/helpers/voice';
 import { openFresh, storedDocs, storedEvents } from './helpers';
@@ -188,29 +189,106 @@ test('the mark in the picture is where the voice is, at every speed', async ({ p
 test('the two halves of a line of verse are equally wide, side by side or one under the other', async ({
   page,
 }) => {
+  await installWeb(page, () => 'A film.');
   await openFresh(page);
   await page.goto('./#/avaz');
-  const halves = page.locator('.beyt blockquote span');
-  await expect(halves).toHaveCount(2);
+  // The one at the top, and the one that belongs to the film that is chosen.
+  const verses = page.locator('.beyt blockquote');
   for (const [width, isBeside] of [
     [1280, true],
     [390, false],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
-    const [first, second] = await halves.evaluateAll((all) =>
-      all.map((half) => {
-        const letters = document.createRange();
-        letters.selectNodeContents(half);
-        const { left, right, top } = letters.getBoundingClientRect();
-        return { left, top, width: right - left };
-      }),
-    );
-    expect(first!.width).toBeGreaterThan(150);
-    expect(Math.abs(first!.width - second!.width)).toBeLessThan(1);
-    // Farsi begins at the right.
-    if (isBeside) expect(first!.left - (second!.left + second!.width)).toBeGreaterThan(80);
-    else expect(second!.top).toBeGreaterThan(first!.top);
+    for (const [which, { poem }] of MOMENTS.entries()) {
+      if (!poem) continue;
+      await page.getByTestId(`moment-${which + 1}`).click();
+      await expect(verses.last()).toContainText(poem.halves[1]);
+      const drawn = await verses.evaluateAll((all) =>
+        all.map((verse) =>
+          [...verse.querySelectorAll('span')].map((half) => {
+            const letters = document.createRange();
+            letters.selectNodeContents(half);
+            const { left, right, top } = letters.getBoundingClientRect();
+            return { left, top, width: right - left };
+          }),
+        ),
+      );
+      expect(drawn).toHaveLength(2);
+      for (const [first, second] of drawn) {
+        expect(first!.width).toBeGreaterThan(150);
+        expect(Math.abs(first!.width - second!.width)).toBeLessThan(1);
+        // Farsi begins at the right.
+        if (isBeside) expect(first!.left - (second!.left + second!.width)).toBeGreaterThan(80);
+        else expect(second!.top).toBeGreaterThan(first!.top);
+      }
+    }
   }
+});
+
+test('the page begins with a famous singer: one press plays the film from its moment, and one thing sounds at a time', async ({
+  page,
+}) => {
+  await installRoom(page);
+  const told: (string | undefined)[] = [];
+  const asked = await installWeb(page, (_, { headers }) => {
+    told.push(headers.referer);
+    return 'A film.';
+  });
+  await openFresh(page);
+  // A song plays in the bar, and goes on while one reads.
+  await page.goto('./#/song/stepping-stones');
+  await page.getByTestId('play-song').click();
+  const pause = page.getByTestId('now-pause');
+  await expect(pause).toHaveAccessibleName('Pause');
+  await page.goto('./#/avaz');
+  // (On a phone, with the bars of its browser, and on a low one too: the button is there without scrolling.)
+  for (const [width, height] of [
+    [390, 664],
+    [360, 560],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByText('Play it from 11:20')).toBeInViewport({ ratio: 1 });
+  }
+  const [first, second, third] = MOMENTS.map(
+    ({ film, from }) =>
+      `https://www.youtube-nocookie.com/embed/${film}?start=${from}&autoplay=1&rel=0&playsinline=1`,
+  );
+  const film = page.getByTestId('film');
+  const cover = page.getByTestId('show');
+  // Nobody is asked for anything before the press.
+  expect(asked).toEqual([]);
+  await cover.click();
+  await expect(film).toHaveAttribute('src', first!);
+  await expect.poll(() => asked).toEqual([first]);
+  // YouTube is told which site shows it, and not which page. Without that it shows nothing.
+  expect(told).toEqual([new URL('/', page.url()).href]);
+  await expect(pause).toHaveAccessibleName('Go on');
+
+  // Another one, further down the page, takes its place.
+  await page.getByTestId('moment-3').click();
+  await expect(film).toHaveAttribute('src', third!);
+  await expect(film).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByTestId('moment-3')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('own-page')).toHaveAttribute(
+    'href',
+    `https://www.youtube.com/watch?v=${MOMENTS[2]!.film}&t=${MOMENTS[2]!.from}s`,
+  );
+
+  // It ends when the song goes on, when a word is heard, and when one leaves.
+  await pause.click();
+  await expect(film).toHaveCount(0);
+  await page.getByTestId('moment-2').click();
+  await expect(film).toHaveAttribute('src', second!);
+  await expect(pause).toHaveAccessibleName('Go on');
+  await page.getByTestId('hear-word').first().click();
+  await expect(film).toHaveCount(0);
+  await cover.click();
+  await expect(film).toHaveAttribute('src', second!);
+  await page.goto('./#/voice');
+  await page.goBack();
+  await expect(cover).toContainText(MOMENTS[1]!.what[1]);
+  await expect(film).toHaveCount(0);
+  expect(asked).toEqual([first, third, second, second]);
 });
 
 test('a record that is heard through the microphone leaves its line, and a plain tone follows it', async ({
@@ -246,13 +324,8 @@ test('somebody who begins presses one button: the first opening comes from its a
   const sung = wavOf(solo(DARAMAD.slice(0, second), { home: HOME }).sound, 48_000);
   let isThere = false;
   const asked = await installWeb(page, () => (isThere ? sung : 'silence'));
-  // (On a phone, with the bars of its browser, and on a low one too: the button is there without scrolling.)
-  await page.setViewportSize({ width: 390, height: 664 });
   await openFresh(page);
   await page.goto('./#/avaz');
-  await expect(page.getByTestId('begin')).toBeInViewport({ ratio: 1 });
-  await page.setViewportSize({ width: 360, height: 560 });
-  await expect(page.getByTestId('begin')).toBeInViewport({ ratio: 1 });
   await page.getByTestId('begin').click();
   await expect(page.getByTestId('daramad-said')).toContainText('The download did not work');
   isThere = true;

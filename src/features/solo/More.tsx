@@ -1,6 +1,8 @@
 // Where there is more to learn from, once somebody has begun: the openings of
-// all the dastgahs, Shajarian on the radio, and music of the learner's own.
+// all the dastgahs, the great singers on the radio, and music of the learner's
+// own.
 
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { digits, type Both } from '../../app/farsi';
 import { go } from '../../app/router';
@@ -17,8 +19,63 @@ import { DONE, listening, roomHears } from './words';
 
 // ---- on the radio --------------------------------------------------------------------------
 
+const archive = (id: number): string => `https://www.golha.co.uk/fa/programme/${id}`;
+
+/** Avaz by the great singers of the Golha programmes, with the instrument that answers them, as the archive has it. */
+const WITH_ANSWERS: readonly {
+  who: Both;
+  /** The dastgah, and who plays. */
+  with: Both;
+  programme: Both;
+  /** What the archive keeps the programme under. */
+  id: number;
+  from: string;
+  to: string;
+}[] = [
+  {
+    who: ['حمیرا', 'Homeyra'],
+    with: ['شور، با ویولن پرویز یاحقی', 'Shur, with the violin of Parviz Yahaqqi'],
+    programme: ['گلهای رنگارنگ ۵۷۰', 'Golha-ye Rangarang 570'],
+    id: 1507,
+    from: '13:18',
+    to: '18:04',
+  },
+  {
+    who: ['حمیرا', 'Homeyra'],
+    with: ['همایون، با ویولن پرویز یاحقی', 'Homayoun, with the violin of Parviz Yahaqqi'],
+    programme: ['گلهای رنگارنگ ۵۰۰', 'Golha-ye Rangarang 500'],
+    id: 1437,
+    from: '13:45',
+    to: '16:32',
+  },
+  {
+    who: ['ایرج', 'Iraj'],
+    with: ['چهارگاه، با تار فرهنگ شریف', 'Chahargah, with the tar of Farhang Sharif'],
+    programme: ['گلهای رنگارنگ ۵۴۹', 'Golha-ye Rangarang 549'],
+    id: 1486,
+    from: '11:35',
+    to: '14:22',
+  },
+  {
+    who: ['ایرج', 'Iraj'],
+    with: ['همایون، با تار فرهنگ شریف', 'Homayoun, with the tar of Farhang Sharif'],
+    programme: ['یک شاخه گل ۴۱۹', 'Yek Shakheh Gol 419'],
+    id: 926,
+    from: '35:56',
+    to: '44:05',
+  },
+  {
+    who: ['هایده', 'Hayedeh'],
+    with: ['سه‌گاه، با ویولن علی تجویدی', 'Segah, with the violin of Ali Tajvidi'],
+    programme: ['گلهای رنگارنگ ۴۷۰', 'Golha-ye Rangarang 470'],
+    id: 1407,
+    from: '15:06',
+    to: '18:26',
+  },
+];
+
 /** Moments of the programme Golha-ye Tazeh in which Shajarian sings and no instrument answers him. */
-const MOMENTS: readonly {
+const ALONE: readonly {
   mode: Both;
   /** How the poem begins, and whose it is. */
   poem: string;
@@ -76,44 +133,88 @@ const MOMENTS: readonly {
   },
 ];
 
+/** One part of a programme: it opens on the website of its archive. */
+function Part(props: {
+  id: number;
+  name: string;
+  about: ComponentChildren;
+  from: string;
+  to: string;
+  en: string;
+}) {
+  const { id, name, about, from, to, en } = props;
+  return (
+    <li>
+      <a href={archive(id)} target="_blank" rel="noopener noreferrer">
+        <b>{name}</b>
+        <span class="fa">{about}</span>
+        <time>
+          {digits(from)} تا {digits(to)}
+        </time>
+        <span class="cap" lang="en" dir="ltr">
+          {en}
+        </span>
+      </a>
+    </li>
+  );
+}
+
 export function Golha() {
   return (
     <Fold name="golha" class="fold" data-testid="golha">
       <summary>
-        <Named of={['شجریان، تنها و بدون ساز', 'Shajarian, alone and without an instrument']} />
+        <Named
+          of={[
+            'رادیوی قدیم: حمیرا، ایرج، هایده، شجریان',
+            'The radio of old: Homeyra, Iraj, Hayedeh, Shajarian',
+          ]}
+        />
       </summary>
       <Lines
         of={[
-          'شجریان جوون که بود، توی روستای رادکان معلم بود. شب‌ها تا دیروقت بیدار می‌موند تا رادیو برنامه «گلها» رو پخش کنه، و همون آوازها رو تمرین می‌کرد. چند سال بعد، خودش توی همون برنامه خوند.',
+          'این آوازها از برنامه «گلها» مونده، از رادیو ایران قبل از انقلاب. خواننده یه غزل می‌خونه و ساز جوابش رو می‌ده. یکی رو بزن تا سایت گلها باز بشه. اونجا کنار هر تیکه یه بلندگوی کوچیک هست: بلندگوی همون دقیقه‌ای رو بزن که اینجا نوشته.',
+          'These are from the programme Golha, on Iranian radio before the revolution. The singer sings a ghazal, and an instrument answers. Press one, and the website of Golha opens. There is a small loudspeaker beside each part there: press the one at the minute that is written here.',
+        ]}
+      />
+      <ul class="moments">
+        {WITH_ANSWERS.map((one) => (
+          <Part
+            key={one.id}
+            {...one}
+            name={one.who[0]}
+            about={one.with[0]}
+            en={`${one.who[1]}: ${one.with[1]}, ${one.programme[1]}`}
+          />
+        ))}
+      </ul>
+      <h4>
+        <Named of={['شجریان، تنها و بدون ساز', 'Shajarian, alone and without an instrument']} />
+      </h4>
+      <Lines
+        of={[
+          'شجریان جوون که بود، توی روستای رادکان معلم بود. شب‌ها تا دیروقت بیدار می‌موند تا رادیو برنامه گلها رو پخش کنه، و همون آوازها رو تمرین می‌کرد. چند سال بعد، خودش توی همون برنامه خوند.',
           'When Shajarian was young he was a teacher in the village of Radkan. At night he stayed up late for the programme Golha on the radio, and practised the avaz he heard there. A few years later he sang in that programme himself.',
         ]}
       />
       <Lines
         of={[
-          'این‌ها جاهاییه که تنها می‌خونه. یکی رو بزن: سایت گلها باز می‌شه. همون‌جا پخشش کن و برو سر دقیقه‌ای که اینجا نوشته. اگه می‌خوای جمله‌هاش رو تمرین کنی، پایین‌تر توی «با آهنگ خودت» میکروفن رو روشن کن و بعد پخشش کن.',
-          'These are places where he sings alone. Press one: the website of Golha opens. Play it there, and go to the minute that is written here. If you want to practise his phrases, switch the microphone on under “With music of your own” further down, and then play it.',
+          'اینجاها تنها می‌خونه، پس برای تمرین هم خوبه. پایین‌تر توی «با آهنگ خودت» میکروفن رو روشن کن و بعد پخشش کن.',
+          'In these places he sings alone, so they are good to practise with as well. Switch the microphone on under “With music of your own” further down, and then play it.',
         ]}
       />
       <ul class="moments">
-        {MOMENTS.map(({ mode, poem, poet, number, id, from, to }) => (
-          <li key={id}>
-            <a
-              href={`https://www.golha.co.uk/fa/programme/${id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <b>{mode[0]}</b>
-              <span class="fa">
-                «{poem}» <span class="muted">{poet[0]}</span>
-              </span>
-              <time>
-                {digits(from)} تا {digits(to)}
-              </time>
-              <span class="cap" lang="en" dir="ltr">
-                {mode[1]}, {poet[1]}, Golha-ye Tazeh {number}
-              </span>
-            </a>
-          </li>
+        {ALONE.map((one) => (
+          <Part
+            key={one.id}
+            {...one}
+            name={one.mode[0]}
+            about={
+              <>
+                «{one.poem}» <span class="muted">{one.poet[0]}</span>
+              </>
+            }
+            en={`${one.mode[1]}, ${one.poet[1]}, Golha-ye Tazeh ${one.number}`}
+          />
         ))}
       </ul>
     </Fold>

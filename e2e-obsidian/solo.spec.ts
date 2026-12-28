@@ -1,9 +1,11 @@
 // A solo voice inside Obsidian: the recording is kept as a file in the
 // owner's vault, and is all there again when Obsidian has forgotten the rest.
+// And the films of the singers one begins with.
 
 import { rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { wavOf } from '../e2e/records';
+import { MOMENTS } from '../src/features/solo/famous';
 import { DARAMAD, solo } from '../tests/helpers/avaz';
 import { expect, test } from './obsidian';
 
@@ -47,4 +49,23 @@ test('a recording of a solo voice is kept in the vault, with where it was moved 
   await page.getByTestId('remove-solo').click();
   await page.getByTestId('confirm-remove').click();
   await expect.poll(sounds).toEqual([]);
+});
+
+test('a film is shown by the page that Obsidian has for the films in notes, from the same moment', async ({
+  obsidian,
+}) => {
+  await obsidian.openApp();
+  await obsidian.show('avaz');
+  const { page } = obsidian;
+  const asked: string[] = [];
+  await page.context().route(/^https:/, (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ body: 'A film.' });
+  });
+  await page.getByTestId('show').click();
+  const [{ film, from }] = MOMENTS;
+  await expect
+    .poll(() => asked)
+    .toEqual([`https://releases.obsidian.md/youtube?v=${film}&start=${from}`]);
+  await expect(page.frameLocator('[data-testid=film]').locator('body')).toHaveText('A film.');
 });

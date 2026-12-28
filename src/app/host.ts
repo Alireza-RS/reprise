@@ -75,6 +75,8 @@ interface Setup {
    * where they cannot be had.
    */
   instrument: (name: string, mayAsk: boolean) => Promise<ArrayBuffer>;
+  /** The page that shows a film of YouTube in a frame, from so many seconds on. */
+  film: (name: string, from: number) => string;
 }
 
 /** What goes to another site along with a question, beside its address. */
@@ -130,6 +132,9 @@ const setup: Setup = {
   // Each host says where it keeps them: the file itself is no part of the code they share.
   piano: () => Promise.reject(new Error('No piano')),
   instrument: () => Promise.reject(new Error('No instruments')),
+  // (The press on the page that opens the frame is the press that starts the film.)
+  film: (name, from) =>
+    `https://www.youtube-nocookie.com/embed/${name}?start=${from}&autoplay=1&rel=0&playsinline=1`,
 };
 
 /** Tells the app about the place it runs in. Called by the host before the app starts. */
@@ -143,6 +148,9 @@ export const pianoFile = (mayAsk: boolean): Promise<ArrayBuffer> => setup.piano(
 /** The file of another instrument's recordings. */
 export const instrumentFile = (name: string, mayAsk: boolean): Promise<ArrayBuffer> =>
   setup.instrument(name, mayAsk);
+
+/** The page that shows a film of YouTube in a frame, from so many seconds on. */
+export const filmPage = (name: string, from: number): string => setup.film(name, from);
 
 /** The element that carries the look and does the scrolling: the app's own box, or the whole page. */
 export function appRoot(): HTMLElement {

@@ -32,7 +32,7 @@ describe('numbers in Farsi', () => {
 });
 
 describe('what the app says in Farsi', () => {
-  it('is written the way it is spoken, all but the lines of the poets and what Shajarian said', () => {
+  it('is written the way it is spoken, all but the lines of the poets, what Shajarian said, and the names of programmes', () => {
     const solo = readdirSync('src/features/solo').map((name) => `features/solo/${name}`);
     const others = ['app/micwords.ts', 'content/lessons/avaz.ts', 'ui/demos/solo.tsx'];
     const shared = ['features/voice/parts.tsx', 'features/voice/Unhurt.tsx', 'ui/lesson/words.ts'];
@@ -42,7 +42,10 @@ describe('what the app says in Farsi', () => {
       readFileSync(`src/${name}`, 'utf8')
         .replaceAll('آواز آموزش نیست، پرورش است.', '')
         .split('\n')
-        .filter((line) => bookish.test(line) && !/^\s*(\/\/|\/?\*|halves:|poem:|farsi:)/.test(line))
+        .filter(
+          (line) =>
+            bookish.test(line) && !/^\s*(\/\/|\/?\*|halves:|poem:|farsi:|programme:)/.test(line),
+        )
         .map((line) => `${name}: ${line.trim()}`),
     );
     expect(found).toEqual([]);

@@ -3842,3 +3842,35 @@ and it draws the mark where the voice will be when it is seen.
 | The drawn line against the changes of note in the sound | -1.4 to +2.8 ms |
 
 Not proven here: a real screen, and headphones that do not tell the browser how late they are.
+
+## What on earth was that? (28 December 2026)
+
+Version 1.22.8, after somebody had looked at the Persian pages and found their recordings low-key. The
+twelve openings are study recordings: good to learn from, and nobody stops for them. The page of
+traditional avaz now begins with eight moments of famous singers, each played from its second by
+YouTube's own player. For Homeyra, Iraj and Hayedeh it leads to the minutes of the Golha programmes
+in which they sing avaz itself, and no longer only a song.
+
+No program and nobody who has not listened can say which moments are astonishing. So each one was
+taken because of what others wrote or did, and the page says what: seconds that listeners wrote
+down under a film, the part of a film that is played again most, the words of the radio station
+that filmed it, of the archive or of a singing teacher. A summit in the curve of what is played
+again was only believed where the curve climbs to it over several points.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,971 of 1,971, and the ones that count days in four time zones |
+| Browser tests of avaz, the looks, the colours and every page, with letters as GitHub's machine draws them | 37 of 37 |
+| Inside Obsidian 1.15.1: avaz, the plugin itself | 18 of 18 |
+| The eight films in the frame that the page makes, on the web page that is live, in a real browser and over a real line | all eight show their first picture and no error |
+| Before the press | no other site is asked for anything |
+| The two halves of the three verses, at 1280 and 390 pixels | equally wide to within a pixel |
+
+Found by the tests: small letters under the pointer were too faint on the names of the singers, two
+files had names that Windows takes for the same, and on most phones the first button stood below the
+edge of the screen. There the verse now comes after it.
+
+Not proven here: how any of it sounds. Inside Obsidian the film comes by way of a page of Obsidian's
+own that answers only Obsidian, and that page could not be reached from here. Its address was
+compared with the one in Obsidian's own code.
