@@ -54,6 +54,8 @@
   position: absolute;
   inset: 0;
   max-height: none;
+  /* (The desk is as large as the screen, and its page can only be moved in here.) */
+  overflow-y: auto;
 }
 /* Room beside the last note for the mark of the next one, and under the last line for a note's
    handle. (Above, it is a margin: the marks are placed from the corner that the drawing begins at.) */
@@ -663,77 +665,160 @@ button.tile {
   cursor: pointer;
 }
 
+/* ---- All the notes of something, in a window of their own ---- */
+.reading {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 'main' minmax(0, 1fr) 'player' auto / minmax(0, 1fr);
+  gap: 0.6rem 1.4rem;
+}
+.reading-notes,
+.reading-beside {
+  grid-area: main;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* (A verse measures the room for its notes itself.) */
+.reading-notes > .written {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.reading-player {
+  grid-area: player;
+}
+.reading-player > button {
+  margin-bottom: 0.5rem;
+}
+/* (Its rows leave room for the notes over them.) */
+.reading-player > .now-playing .rows-box {
+  max-height: min(24cqh, 20rem);
+}
+.reading-player > .now-playing {
+  position: relative;
+  bottom: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  box-shadow: none;
+}
+/* The only thing in it that a wheel moves. */
+.notation.fills {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 0.5rem 0.6rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--edge) transparent;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+/* (However long the names of the parts are, the choice of one and the button beside it stay on one row where they can.) */
+.reading .whose-notes {
+  flex: none;
+  gap: 0.5rem 0.7rem;
+  margin-block: 0 0.5rem;
+}
+.reading .whose-notes label {
+  flex: 1 1 17rem;
+}
+.reading .whose-notes select {
+  flex: 1 1 9rem;
+  width: 0;
+}
+/* What stands beside them moves only where it is longer than the window. */
+.reading-what {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.reading-foot {
+  flex: none;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.reading-foot > :last-child {
+  margin-bottom: 0;
+}
+/* Where there is no room for both, they are two pages. (The one that is not seen stays as it was left.) */
+.reading-pages {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.reading.shows-other > .reading-notes,
+.reading.has-two:not(.shows-other) > .reading-beside {
+  visibility: hidden;
+}
+@container (min-width: 66em) {
+  .reading-pages {
+    display: none;
+  }
+  .reading.has-two {
+    grid-template:
+      'notes other' minmax(0, 1fr) 'player other' auto /
+      minmax(0, 1fr) 23rem;
+  }
+  .reading.has-two > .reading-notes {
+    grid-area: notes;
+  }
+  .reading.has-two > .reading-beside {
+    grid-area: other;
+  }
+  .reading.has-two > .reading-notes,
+  .reading.has-two:not(.shows-other) > .reading-beside {
+    visibility: visible;
+  }
+}
+
 /* ---- What was understood of a file, before it is added ---- */
 .offer {
   container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: 0.7rem;
 }
 .offer p,
 .offer h3,
 .offer .note-box {
   margin-bottom: 0;
 }
-.offer select {
+.offer :is(select, input) {
   width: 100%;
 }
-.offer-names {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
-  gap: 0.8rem;
+.offer summary ~ * {
+  margin-top: 0.6rem;
 }
-.offer-names input {
-  width: 100%;
-}
-.offer-parts,
 .offer-lines {
   display: grid;
   gap: 0.4rem;
   padding-top: 1rem;
   border-top: 1px solid var(--line);
 }
-.offer-parts ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.offer-add {
+  gap: 0.5rem;
 }
-.offer-parts li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.2rem 0.9rem;
-  padding: 0.35rem 0.6rem;
-  border-left: 4px solid transparent;
-}
-.offer-parts li.is-tune {
-  background: var(--soft);
-  border-left-color: var(--accent);
-}
-.offer-parts .pill {
-  justify-self: start;
-}
-.offer-parts label {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 2.6rem;
-  cursor: pointer;
-}
-@container (max-width: 34em) {
-  .offer-parts li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .offer-parts .part-name {
-    grid-column: 1 / -1;
-  }
+.offer-add > button {
+  flex: 1 1 auto;
 }
 
 /* ---- The page as text ---- */
 /* The drawing has a height of its own, so that the text under it does not move while it is typed. */
 .typed-page {
-  position: relative;
-  height: 13rem;
+  min-height: 13rem;
   margin: 0.6rem 0;
   border: 1px solid var(--line);
 }
@@ -741,9 +826,7 @@ button.tile {
   padding: 1rem;
 }
 .typed-page .notation.follow {
-  position: absolute;
-  inset: 0;
-  max-height: none;
+  max-height: 13rem;
 }
 .typed-remarks {
   margin: 0.6rem 0;
@@ -809,9 +892,16 @@ button.tile {
   bottom: 0.7rem;
 }
 /* In a sheet that lies over the page. */
-[role='dialog'] .now-playing {
+:is(.sheet, .menu-sheet) > .now-playing {
   width: auto;
   margin: 1rem 0 0;
+}
+/* At the end of the page, or of the sheet, it has a place of its own, or it would lie there on the last thing to press. */
+.now-playing:has(> .to-music) {
+  margin-top: 0;
+}
+:is(.sheet, .menu-sheet) > .now-playing:has(> .to-music) {
+  margin-top: 4.4rem;
 }
 .now-line {
   display: flex;
@@ -886,12 +976,10 @@ button.tile {
 .part-rows.many {
   --high: max(1.4rem, 24px);
 }
-.rows-box {
-  max-height: 24rem;
-  overflow-y: auto;
-}
+/* The bar lies over the page, so there the rows of a whole orchestra have a box of their own. */
 .now-playing .rows-box {
   max-height: min(32vh, 20rem);
+  overflow-y: auto;
 }
 /* The longest word of all the names says how much room they have at the least. */
 .rows-in {
@@ -1265,13 +1353,6 @@ button.tile {
 .drum-bars > .row {
   flex-wrap: nowrap;
   align-items: center;
-}
-.drum-bars > .row > button {
-  flex: none;
-  min-width: 2.6rem;
-  padding-inline: 0.5rem;
-  font-size: 1.15rem;
-  line-height: 1;
 }
 /* Every bar of the song as a small block: filled where it has drums. After every fourth one there
    is a little more room, so that they can be counted. */

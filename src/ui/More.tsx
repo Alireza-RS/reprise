@@ -9,13 +9,15 @@ export function More(props: {
   children: ComponentChildren;
   /** Everything is shown, and a press makes it short again. */
   isLess?: boolean;
+  /** All of it is shown in a window of its own. */
+  isWindow?: boolean;
   isBusy?: boolean;
   testId?: string;
 }) {
   return (
     <button
       type="button"
-      class={`more ${props.isLess ? 'less' : ''}`}
+      class={`more ${props.isLess ? 'less' : props.isWindow ? 'apart' : ''}`}
       disabled={props.isBusy}
       onClick={props.onMore}
       data-testid={props.testId}

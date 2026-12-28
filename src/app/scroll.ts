@@ -16,6 +16,8 @@ export interface Place {
 interface Way {
   at: Place;
   to: Place;
+  /** Where it had been sent before that, and may go on to for another moment. */
+  before?: Place;
   /** When it has got there for certain. */
   until: number;
 }
@@ -39,10 +41,11 @@ export function isOnItsWay(box: Element): boolean {
   const way = ways.get(box);
   if (!way) return false;
   const now = placeOf(box);
+  const isTowards = (to: Place) =>
+    isBetween(now.top, way.at.top, to.top) && isBetween(now.left, way.at.left, to.left);
   const isOn =
     performance.now() < way.until &&
-    isBetween(now.top, way.at.top, way.to.top) &&
-    isBetween(now.left, way.at.left, way.to.left);
+    (isTowards(way.to) || (way.before !== undefined && isTowards(way.before)));
   way.at = now;
   if (!isOn || isSamePlace(now, way.to)) ways.delete(box);
   return isOn;
@@ -56,7 +59,42 @@ const goingTo = (box: Element): Place => {
 /** How far everything in a box is still going to move up. */
 export const stillToGo = (box: Element): number => goingTo(box).top - box.scrollTop;
 
-const isCalm = () =>
+const fixed = new Map<Element, number>();
+/**
+ * Where something becomes longer or shorter, a browser moves the page by itself, so that what it takes to be
+ * looked at stays in its place. That is not always the right thing, and here it is told to leave it. Returns how
+ * to end that.
+ */
+export function moveOnlyByApp(box: Element): () => void {
+  const { style } = box as HTMLElement;
+  const count = (by: number) => {
+    const left = (fixed.get(box) ?? 0) + by;
+    fixed.set(box, left);
+    if (left > 0) style.setProperty('overflow-anchor', 'none');
+    else style.removeProperty('overflow-anchor');
+  };
+  count(1);
+  return () => count(-1);
+}
+
+/**
+ * Holds the page where it is while something lies over it, whoever turns a wheel or presses a key. It does not become
+ * wider for that where it has a scroll bar. Returns how to let it go.
+ */
+export function holdPage(): () => void {
+  const page = pageBox() as HTMLElement;
+  const isWindow = page === document.scrollingElement;
+  const wide = isWindow ? viewWindow().innerWidth : page.offsetWidth;
+  const { style } = page;
+  if (wide > page.clientWidth) style.setProperty('scrollbar-gutter', 'stable');
+  style.setProperty('overflow-y', 'hidden');
+  return () => {
+    style.removeProperty('scrollbar-gutter');
+    style.removeProperty('overflow-y');
+  };
+}
+
+export const isCalm = () =>
   appRoot().dataset.calm === 'yes' ||
   viewWindow().matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -65,8 +103,10 @@ export function moveTo(box: Element, place: Partial<Place>, isAtOnce = false): v
   const from = placeOf(box);
   const { top = from.top, left = from.left } = place;
   const to = { top: Math.max(0, Math.min(box.scrollHeight - box.clientHeight, top)), left };
-  if (isSamePlace(from, to) && !ways.has(box)) return;
-  ways.set(box, { at: from, to, until: performance.now() + LONGEST });
+  const last = ways.get(box);
+  if (isSamePlace(from, to) && !last) return;
+  const before = last && performance.now() < last.until ? { before: last.to } : {};
+  ways.set(box, { at: from, to, ...before, until: performance.now() + LONGEST });
   box.scrollTo({ ...to, behavior: isAtOnce || isCalm() ? 'instant' : 'smooth' });
 }
 

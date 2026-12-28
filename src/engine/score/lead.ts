@@ -64,9 +64,6 @@ function leansOf(sheet: Sheet, spans: Parameters<typeof playersOf>[1]): number[]
 }
 
 export interface Eyes {
-  /** Voices that are seen already, and how much more than theirs somebody else has to offer. */
-  stays?: readonly number[];
-  more?: number;
   /** What it costs to look at somebody else. */
   hops?: number;
   /** Voices that are switched off. */
@@ -74,10 +71,7 @@ export interface Eyes {
 }
 
 /** For each bar of a page the voice that has the tune, or that the eyes should follow. */
-export function leadersOf(
-  sheet: Sheet,
-  { stays = [], more = 0, hops = HOPS, silent = [] }: Eyes = {},
-): number[] {
+export function leadersOf(sheet: Sheet, { hops = HOPS, silent = [] }: Eyes = {}): number[] {
   const { voices, bars } = sheet;
   const starts: number[] = [];
   const end = bars.reduce((at, bar, b) => (starts[b] = at) + barLength(bar), 0);
@@ -113,7 +107,6 @@ export function leadersOf(
     line.forEach(({ midi, bar }, i) => {
       if (i > 0 && line[i - 1]!.midi !== midi) moves[bar]! += 1;
     });
-    const lean = leans[v]! + (stays.includes(v) ? more : 0);
     if (silent.includes(v)) return bars.map(() => SILENT);
     return bars.map((bar, b) => {
       const from = Math.ceil(starts[b]! / step - 0.25);
@@ -130,7 +123,7 @@ export function leadersOf(
         near += Math.max(0, 1 - (top[k]! - high) / OCTAVE);
       }
       if (sounds + moves[b]! === 0) return SILENT;
-      return lean + MOVES * Math.min(1, moves[b]! / OFTEN) + (HIGHEST * near) / (to - from);
+      return leans[v]! + MOVES * Math.min(1, moves[b]! / OFTEN) + (HIGHEST * near) / (to - from);
     });
   });
 

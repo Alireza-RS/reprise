@@ -1,7 +1,7 @@
 // Plays what the ear games are made of.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { audio, audioReady, playSequence, type Sequence } from '../../audio/engine';
+import { audio, audioReady, Later, playSequence, type Sequence } from '../../audio/engine';
 import { endOf, type Piece } from '../../engine/ear/games';
 import { midiToHz } from '../../engine/music/pitch';
 
@@ -26,13 +26,12 @@ export function usePlayer(): Player {
   const [isOn, setOn] = useState(false);
   const [player] = useState(() => {
     let current: Sequence | null = null;
-    let timers: number[] = [];
+    const later = new Later();
     /** Counts the pieces, so that one which was still waking the sound card does not start after a later one. */
     let turn = 0;
     const stop = () => {
       turn += 1;
-      timers.forEach((id) => window.clearTimeout(id));
-      timers = [];
+      later.callOff();
       current?.stop();
       current = null;
       setOn(false);
@@ -62,19 +61,12 @@ export function usePlayer(): Player {
         ),
         { startAt: start },
       );
-      const wait = (moment: number) => Math.max(0, (start + moment - audio().currentTime) * 1000);
-      timers = [
-        ...(along.moments ?? []).map((moment, i) =>
-          window.setTimeout(() => along.onMoment?.(i), wait(moment)),
-        ),
-        window.setTimeout(
-          () => {
-            setOn(false);
-            along.onEnd?.();
-          },
-          wait(endOf(piece)) + 80,
-        ),
-      ];
+      const wait = (moment: number) => start + moment - audio().currentTime;
+      along.moments?.forEach((moment, i) => later.in(wait(moment), () => along.onMoment?.(i)));
+      later.in(wait(endOf(piece)) + 0.08, () => {
+        setOn(false);
+        along.onEnd?.();
+      });
       return start;
     };
     return { play, stop };

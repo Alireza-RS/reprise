@@ -3,6 +3,7 @@
 // beside them asks here how far the voice has come.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useSpace } from '../../app/space';
 import { audio, audioReady, playRecorded, type Playing } from '../../audio/engine';
 import { within, type Span } from '../../engine/solo/phrases';
 import type { Known } from '../../engine/solo/solo';
@@ -189,6 +190,7 @@ export function useSounding(): Sounding {
     else stop();
   };
   const goOn = () => more({ from: at(performance.now()) ?? undefined });
+  useSpace(now.on === null ? null : now.isHalted ? 'waits' : 'plays', halt, goOn);
   return {
     ...now,
     isRunning: now.on !== null && !now.isHalted,

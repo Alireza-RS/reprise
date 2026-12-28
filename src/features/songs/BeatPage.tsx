@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
 import { useBoxSize } from '../../app/hooks';
-import { isOn, play, stop } from '../../app/player';
+import { resumeOf, isOn, pageBarNow, play, stop } from '../../app/player';
 import { goBackTo, href } from '../../app/router';
 import { changeSong, prefs, removeSong, songOf, verses } from '../../app/state';
 import {
@@ -19,16 +19,18 @@ import {
 import { inHalves } from '../../engine/beats/flows';
 import { plainTerms, siteName } from '../../engine/beats/source';
 import type { Mark, Piece } from '../../engine/player/piece';
-import { excerpt, wholeTune } from '../../engine/score/excerpt';
+import { beginOf, cutOut, linesWith, wholeTune } from '../../engine/score/excerpt';
 import type { Song } from '../../engine/songs/library';
 import { More } from '../../ui/More';
 import { Notation } from '../../ui/Notation';
+import { NotesWindow } from '../../ui/NotesWindow';
 import { PageTop } from '../../ui/PageTop';
 import { PartRows } from '../../ui/PartRows';
 import { PlayButton } from '../../ui/Sign';
 import { WordsPicture } from '../../ui/WordsPicture';
 import { ToFreestyle } from '../freestyle/way';
 import { allBeats, beatNamed, beatUnder, pieceOfBeat, pieceOfVerse } from './beats';
+import { useFewLines, type Text } from './lines';
 import { dropBeat, keepBeat } from './ownbeat';
 import { CARRIED, LEFT_BEHIND } from './soundfiles';
 
@@ -41,6 +43,7 @@ export function Play({ piece }: { piece: Piece }) {
   return (
     <PlayButton
       isOn={isPlaying}
+      onGoOn={resumeOf(piece.name)}
       class="primary"
       onClick={() => (isPlaying ? stop() : play(piece))}
       data-testid="play-round"
@@ -245,46 +248,64 @@ function Under({ song }: { song: Song }) {
   );
 }
 
-/** A verse longer than this shows so many bars of its notes at first. */
-const SOME_BARS = 16;
+/** Of a longer verse so many lines are shown at first. A bar full of words fills one, and on a narrow page two. */
+const SOME_LINES = 8;
 /** Narrower than this, in pixels, a bar full of words does not fit on one line. */
 const ONE_BAR = 620;
 
-/** A verse on a staff. On a narrow page each bar has two lines. */
-function Written({ song, piece }: { song: Song; piece: string }) {
-  const { score, title } = song;
+/** A verse on a staff: a few lines of it, or all in a window that they fill. Where it is narrow each bar has two lines. */
+function Written(props: { song: Song; piece: string; fills?: boolean; onMore?: () => void }) {
+  const { piece, fills = false, onMore } = props;
+  const { score, title } = props.song;
   const { bars } = score;
   const box = useRef<HTMLDivElement>(null);
   const { width } = useBoxSize(box);
-  const [showsAll, setShowsAll] = useState(false);
-  const isLong = bars.length > SOME_BARS;
-  const isCut = isLong && !showsAll && !isOn(piece);
   const isNarrow = width < ONE_BAR * (prefs.value.notationSize / 100);
+  const some = isNarrow ? SOME_LINES / 2 : SOME_LINES;
+  const isCut = !fills && bars.length > some;
+  const text = useMemo<Text>(
+    () => ({ score, voices: score.voices.map((_, v) => v), before: 0 }),
+    [score],
+  );
+  const rest = useMemo(
+    () => (isCut ? linesWith(score, bars[0]!.number, bars[some - 1]!.number) : null),
+    [score, isCut, some],
+  );
+  const { at, plays, isLater, need, onLong } = useFewLines(text, rest, piece);
+  // (There a few bars are longer than the screen, and are turned like a page.)
+  const from = isNarrow && plays ? Math.floor(pageBarNow.value / some) * some : 0;
   const halves = useMemo(
-    () => (isNarrow ? inHalves(score, isCut ? SOME_BARS : undefined) : null),
-    [score, isNarrow, isCut],
+    () => (isNarrow ? inHalves(score, isCut ? { from, many: some } : {}) : null),
+    [score, isNarrow, isCut, from, some],
   );
-  const whole = useMemo(
-    () => (isCut ? excerpt(score, bars[0]!.number, bars[SOME_BARS - 1]!.number) : wholeTune(score)),
-    [score, isCut],
+  const lines = useMemo(
+    () => (at ? cutOut(score, at, text.voices) : wholeTune(score)),
+    [text, at?.from, at?.to],
   );
-  const cut = halves ?? whole;
-  const charOf = useMemo(
-    () => (mark: Mark) => (typeof mark === 'number' ? cut.charAt(mark) : null),
-    [cut],
-  );
+  const cut = halves ?? lines;
+  const lit = useMemo(() => {
+    const charOf = (mark: Mark) => (typeof mark === 'number' ? cut.charAt(mark) : null);
+    const charOfBar = (bar: number) => {
+      const begins = beginOf(score, 0, bar);
+      return begins === null ? null : cut.charAt(begins);
+    };
+    return { piece, charOf, ...(fills ? { charOfBar } : {}) };
+  }, [cut, piece, fills]);
   return (
-    <div ref={box}>
+    <div class="written" ref={box}>
       <Notation
         abc={cut.abc}
-        need={whole.need}
-        lit={{ piece, charOf }}
+        need={need}
+        onLong={onLong}
+        isLater={halves ? from > 0 : isLater}
+        fills={fills}
+        lit={lit}
         label={`The rhythm of ${title}`}
         asItStands={halves !== null}
-        follow={isLong && !isCut}
         more={
-          isCut && (
-            <More onMore={() => setShowsAll(true)} testId="show-all">
+          isCut &&
+          onMore && (
+            <More isWindow onMore={onMore} testId="show-all">
               Show all {bars.length} bars
             </More>
           )
@@ -298,6 +319,7 @@ function Written({ song, piece }: { song: Song; piece: string }) {
 export function VersePage({ song }: { song: Song }) {
   const { id, title, source, score, origin } = song;
   const piece = useMemo(() => pieceOfVerse(song), [song]);
+  const [showsAll, setShowsAll] = useState(false);
   return (
     <main class="page" data-testid="verse">
       <PageTop title={title} label="Song" above="songs" />
@@ -315,7 +337,7 @@ export function VersePage({ song }: { song: Song }) {
       </section>
       <section class="card">
         <h2>As notes</h2>
-        <Written song={song} piece={piece.name} />
+        <Written song={song} piece={piece.name} onMore={() => setShowsAll(true)} />
         <p class="small muted">
           Only where a syllable begins is written down. How long it is held hardly matters here, so
           each note lasts until the next one, or until its beat is over.{' '}
@@ -335,6 +357,17 @@ export function VersePage({ song }: { song: Song }) {
             onRemove={() => removeSong(id)}
           />
         </section>
+      )}
+      {showsAll && (
+        <NotesWindow
+          id="notes"
+          tone="rust"
+          label="Song"
+          title={title}
+          onClose={() => setShowsAll(false)}
+          piece={piece}
+          notes={<Written song={song} piece={piece.name} fills />}
+        />
       )}
     </main>
   );

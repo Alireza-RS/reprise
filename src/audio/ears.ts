@@ -5,7 +5,6 @@
 // such programs, the page does the work itself, piece by piece, and draws in
 // between: slower, with the same result.
 
-import { inflate } from '../engine/files/zip';
 import { Ear, type Work, type Works } from '../engine/transcribe/ear';
 import type { Asked, Told } from '../engine/transcribe/worker';
 
@@ -40,15 +39,12 @@ const PATIENCE = 8000;
 
 let numbers: Promise<Float32Array> | null = null;
 
-/** The numbers of the network, unpacked when the first recording is there. */
+/** The numbers of the network, read when the first recording is there. */
 function theNumbers(): Promise<Float32Array> {
   numbers ??= import('../../borrowed/basic-pitch/numbers.f32?packed').then(
-    async ({ default: packed }) => {
-      const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
-      return new Float32Array((await inflate(bytes, 'deflate-raw', 'numbers')).slice().buffer);
-    },
+    async ({ default: bytes }) => new Float32Array((await bytes()).slice().buffer),
   );
-  // (A web page fetches them from its own site, which can fail.)
+  // (They may have to be fetched, which can fail.)
   return numbers.catch(() => {
     numbers = null;
     throw new NoEars();

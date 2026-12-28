@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { useDocs } from '../../app/hooks';
 import { uncover } from '../../app/scroll';
 import { plural } from '../../app/format';
-import { isOn, position, stop, useLights } from '../../app/player';
+import { resumeOf, isOn, position, stop, useLights } from '../../app/player';
 import { href } from '../../app/router';
 import { inTracks, songs } from '../../app/state';
 import { HITS, nameOf, type Door } from '../../content/places';
@@ -14,7 +14,7 @@ import { PageTop } from '../../ui/PageTop';
 import { PlayButton } from '../../ui/Sign';
 import { NotHere } from '../songs/BeatPage';
 import { allBeats } from '../songs/beats';
-import { begin, change, deskOf, isPlayingOn, KIND, type Desk } from './desk';
+import { begin, change, deskOf, isPlayingOn, KIND, nameOn, type Desk } from './desk';
 import { useInto, type Into } from './into';
 import { Keys } from './Keys';
 import { Strip } from './Strip';
@@ -83,6 +83,7 @@ function Turn({ desk }: { desk: Desk }) {
     <div class="free-turn">
       <PlayButton
         isOn={plays}
+        onGoOn={resumeOf(nameOn(desk))}
         says="Play"
         class="primary"
         onClick={() => {

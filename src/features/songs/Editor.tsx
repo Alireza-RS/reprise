@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { listenToKeys } from '../../app/host';
 import { showWhole } from '../../app/scroll';
 import { isTaken, take } from '../../app/along';
-import { barNow, isOn, play as playPiece, stop } from '../../app/player';
+import { barNow, resumeOf, isOn, play as playPiece, stop } from '../../app/player';
 import { whenLeaving } from '../../app/vault';
 import { playNote } from '../../audio/engine';
 import { readAbc, writeSheet } from '../../engine/score/abc';
@@ -183,6 +183,8 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
   const [headOpen, setHeadOpen] = useState(isNew && !hasNotes(sheet));
   const [isFinishing, setFinishing] = useState(false);
   const isPlaying = isOn(CALLED);
+  const goOn = resumeOf(CALLED);
+  const hears = goOn ? 'Go on' : isPlaying ? 'Stop' : 'Hear it';
 
   const put = (next: History) => {
     live.current = next;
@@ -462,13 +464,14 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
                 <button
                   type="button"
                   class="corner"
-                  onClick={play}
+                  onClick={goOn ?? play}
                   disabled={!hasNotes(sheet)}
-                  aria-label={isPlaying ? 'Stop' : 'Hear it'}
-                  title={isPlaying ? 'Stop' : 'Hear it'}
+                  aria-label={hears}
+                  title={hears}
+                  data-sign={isPlaying && !goOn ? 'stop' : 'play'}
                   data-testid="hear"
                 >
-                  <Icon name={isPlaying ? 'stop' : 'play'} />
+                  <Icon name={isPlaying && !goOn ? 'stop' : 'play'} />
                 </button>
                 <Beats count={count} />
                 <button

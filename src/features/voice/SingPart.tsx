@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { dayPhrase } from '../../app/format';
 import { catalog, learner, prefs } from '../../app/state';
 import {
+  after,
   audioTimeOf,
   feedbackSound,
   perfTimeOf,
@@ -136,7 +137,7 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
   const startedAt = useRef(performance.now());
   /** The line in the passage's own time, as it is drawn while it is sung. */
   const drawn = useRef<VoicePoint[]>([]);
-  const taking = useRef<{ timer: number; take: Taking | null }>({ timer: 0, take: null });
+  const taking = useRef({ callOff: () => undefined as void, take: null as Taking | null });
   const mine = useRef<{ sound: Promise<Blob | null>; lead: number } | null>(null);
   const isHere = useRef(true);
   const besides = prefs.value.singWith === 'tune';
@@ -145,7 +146,7 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
   const late = prefs.value.timing.mic?.offset ?? 0;
 
   const dropTake = () => {
-    window.clearTimeout(taking.current.timer);
+    taking.current.callOff();
     void taking.current.take?.stop();
     taking.current.take = null;
   };
@@ -272,9 +273,9 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
         });
         if (withTune)
           player.current = playSequence(tune, { startAt: origin, voice: 'hum', gain: ALONG });
-        taking.current.timer = window.setTimeout(
+        taking.current.callOff = after(
+          (perfTimeOf(origin) - performance.now() - RUN_UP) / 1000,
           () => (taking.current.take = startTake()),
-          Math.max(0, perfTimeOf(origin) - performance.now() - RUN_UP),
         );
       },
     });
@@ -386,13 +387,7 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
             <div class="row">
               <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
               <RunStatus demo={run.demo} phase={run.phase} doing="Sing" />
-              <SignButton
-                class="quiet"
-                onClick={stop}
-                sign="stop"
-                says="Stop"
-                data-testid="stop-run"
-              />
+              <PlayButton isOn class="quiet" onClick={stop} data-testid="stop-run" />
             </div>
           ) : (
             <div class="row">

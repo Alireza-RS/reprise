@@ -117,7 +117,7 @@ export function Throat() {
           <svg
             viewBox={`0 0 ${WIDE} ${TALL}`}
             role="img"
-            aria-label={spoken(['شکل صدای تو', 'The shape of your voice'])}
+            aria-label={spoken(['نمودار صدای تو', 'The graph of your voice'])}
           >
             <path class="sg-gap" ref={bands} />
             <path class="sg-line" ref={line} />

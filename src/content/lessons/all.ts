@@ -1,7 +1,7 @@
 // The texts of all lessons, as the files here hold them: data, and nothing
-// else. The plugin carries them packed (build/lessons.ts), because they are
-// long. So whoever wants one asks index.ts, which is the only file that reads
-// this one.
+// else. The plugin reads them from a file beside its code (build/parts.ts),
+// because they are long. So whoever wants one asks index.ts, which is the only
+// file that reads this one. After a change: npm run lessons.
 
 import { IN_FARSI } from './avaz/all';
 import { HARMONY_LESSONS } from './harmony';

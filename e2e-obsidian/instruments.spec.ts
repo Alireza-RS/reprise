@@ -63,7 +63,8 @@ test('a piece for a flute, a singer and a choir fetches the recordings of all th
   await page
     .getByTestId('song-file')
     .setInputFiles({ name: 'four.abc', mimeType: 'text/plain', buffer: Buffer.from(FOUR) });
-  const button = page.getByTestId('offer-hear');
+  const button = page.getByTestId('now-pause');
+  const stop = page.getByTestId('now-stop');
   await expect(button).toBeVisible();
   const asked = () => web.asked.filter((url) => url.endsWith('.flac'));
   // Looking at a piece fetches nothing.
@@ -93,9 +94,9 @@ test('a piece for a flute, a singer and a choir fetches the recordings of all th
   };
   await sounded(page);
   await button.click();
-  await expect(button).toHaveAccessibleName('Stop');
+  await expect(button).toHaveAccessibleName('Pause');
   await allSound();
-  await button.click();
+  await stop.click();
   expect(asked()).toHaveLength(3);
   for (const url of asked()) expect(url).toMatch(KEPT_AT);
   for (const name of ['flute', 'choir', 'basso'])
@@ -111,7 +112,7 @@ test('a piece for a flute, a singer and a choir fetches the recordings of all th
   // From then on they are read from there.
   await button.click();
   await allSound();
-  await button.click();
+  await stop.click();
   expect(asked()).toHaveLength(3);
 
   // The same flute under a key of the screen: it is blown for as long as the key is down.
@@ -156,7 +157,8 @@ test('the drums of a song are fetched like an instrument: without a connection t
   await page
     .getByTestId('song-file')
     .setInputFiles({ name: 'beaten.abc', mimeType: 'text/plain', buffer: Buffer.from(BEATEN) });
-  const button = page.getByTestId('offer-hear');
+  const button = page.getByTestId('now-pause');
+  const stop = page.getByTestId('now-stop');
   await expect(page.getByTestId('offer-players')).toContainText('the piano and the drums');
   const asked = () => web.asked.filter((url) => url.includes('/instruments/'));
   const kept = () => obsidian.list(SOUNDS).filter((name) => name.includes('drums'));
@@ -172,12 +174,12 @@ test('the drums of a song are fetched like an instrument: without a connection t
     };
     await sounded(page);
     await button.click();
-    await expect(button).toHaveAccessibleName('Stop');
+    await expect(button).toHaveAccessibleName('Pause');
     await expect.poll(take, { timeout: 15_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(400);
     await take();
-    await button.click();
-    await expect(button).not.toHaveAccessibleName('Stop');
+    await stop.click();
+    await expect(button).toHaveAccessibleName('Hear it');
     return all;
   };
 
@@ -284,7 +286,7 @@ test('what an older version left beside the code is brought over, no old file go
   await obsidian.openApp();
 
   // Without a connection: what is the same today is in the new folder, what the app has no more is gone, the rest waits.
-  const code = ['main.js', 'manifest.json', 'sounds', 'styles.css'];
+  const code = ['main.js', 'manifest.json', 'parts', 'sounds', 'styles.css'];
   await expect
     .poll(() => obsidian.list(BESIDE))
     .toEqual([...code, ...old, ...own, own4, 'piano.mp3'].sort());

@@ -182,8 +182,8 @@ describe('the looks', () => {
     // a section of a song has, by its box; how many bars a line of a hit has, how wide each of them
     // is and how high its chords stand, by the line; how many steps a bar of drums has, by its grid;
     // how many short syllables a foot of a poem is long, by the foot; how much silence comes before
-    // a breath of a recording, by the breath;
-    // the text of a card whose colour is the learner's own; and one that Obsidian sets on a phone.
+    // a breath of a recording, by the breath; the text of a card whose colour is the learner's own;
+    // and one that Obsidian sets on a phone.
     // Each rule that uses one has something to fall back on.
     const added = ADDED_NAMES.map((name) => `--${name}`);
     const boxes = [
@@ -444,10 +444,8 @@ describe('the typefaces that come with the app', () => {
     for (const face of faces) {
       const urls = [...face.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/['"]/g, ''));
       expect(urls.length).toBe(1);
-      // A path in a package or in this repository, which the build turns into a file of the app. Never an address.
-      expect(urls[0]).toMatch(
-        /^(@fontsource(-variable)?\/[a-z-]+\/files|\.\.\/\.\.\/borrowed\/typefaces)\/[a-z0-9-]+\.woff2$/,
-      );
+      // A path in this repository, which the build turns into a file of the app. Never an address.
+      expect(urls[0]).toMatch(/^\.\.\/\.\.\/borrowed\/typefaces\/[a-z0-9-]+\.woff2$/);
       // The page is shown at once in a fallback and redrawn when the typeface arrives.
       expect(face).toContain('font-display: swap');
     }

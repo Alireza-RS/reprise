@@ -83,7 +83,8 @@ export function pageView(pen: Pen, from: number): PageView {
   const isOpen = writes && to === whole.bars.length;
   // (The tempo stands in the line above the page, and here it would only take room.)
   const { tempo: _tempo, ...shown } = withRoom(someBars(whole, from, to - 1));
-  const { abc, places } = writeSheet(shown, { bare: true, open: isOpen });
+  const goesOn = to < whole.bars.length;
+  const { abc, places } = writeSheet(shown, { bare: true, open: isOpen, goesOn });
   const notes: PageView['notes'] = [];
   places.forEach((voice, v) =>
     voice.forEach((bar, b) =>

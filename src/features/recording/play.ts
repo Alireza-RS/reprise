@@ -3,7 +3,14 @@
 // from the same moment on the same clock, and each can be switched on and off
 // while they play.
 
-import { audio, audioTimeOf, output, playSequence, type Sequence } from '../../audio/engine';
+import {
+  audio,
+  audioTimeOf,
+  goesOn,
+  output,
+  playSequence,
+  type Sequence,
+} from '../../audio/engine';
 import { RATE } from '../../engine/transcribe/picture';
 import type { HeardNote } from '../../engine/transcribe/notes';
 
@@ -86,6 +93,7 @@ export function playTake(
     onEnd();
   };
   source.start(start, from);
+  const isOver = goesOn(loud);
 
   const sequences: Sequence[] = [
     playSequence(
@@ -112,6 +120,7 @@ export function playTake(
   ];
   const stop = () => {
     source.onended = null;
+    isOver();
     try {
       source.stop();
     } catch {

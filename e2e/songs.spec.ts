@@ -149,12 +149,13 @@ test('an easy one is looked at more closely, given another name, and practised a
   const first = page.getByTestId(nameOf(aloha!));
   await expect(first.getByTestId('find-about')).toContainText('You can begin with it now');
   await first.getByTestId('look').click();
-  const offer = page.getByTestId('offer');
+  const offer = page.getByTestId('sheet-offer');
   await expect(offer.getByTestId('offer-about')).toHaveText(
     'G major, 3/4, 8 bars, 90 beats a minute. It goes from F♯4 to D5. You can begin with it now, a few bars at a time.',
   );
-  await expect(offer.locator('.offer-page .abcjs-note')).toHaveCount(15);
+  await expect(offer.locator('.notation .abcjs-note')).toHaveCount(15);
   await expect(offer.getByTestId('terms')).toContainText('From OpenEWLD');
+  await offer.getByText('Change its name').click();
   await expect(offer.getByTestId('offer-title')).toHaveValue('Aloha Oe');
   await offer.getByTestId('offer-title').fill('For the Ukulele');
   await offer.getByTestId('add-practise').click();
@@ -227,7 +228,7 @@ test('of a find that holds several pieces, the learner says which one is meant',
   const sliceOfThe = (n: number) => sliceOf(all[n]!.id!);
   expect([...new Set(slices)].sort()).toEqual([0, 1, 2].map(sliceOfThe).sort());
   await page.getByTestId(nameOf(fourth!)).getByRole('button', { name: 'Show its notes' }).click();
-  await expect(page.getByTestId('offer')).toBeVisible();
+  await expect(page.getByTestId('sheet-offer')).toBeVisible();
   expect(slices).toContain(sliceOfThe(3));
   await page.getByTestId('sheet-close').click();
   // Their library, which lets no web page read its files, was not asked for any of them.
@@ -236,7 +237,7 @@ test('of a find that holds several pieces, the learner says which one is meant',
   // Adding it does not take the first one unasked.
   await expect(found.getByTestId('find-add')).toHaveText('Choose and learn it');
   await found.getByTestId('find-add').click();
-  await expect(page.getByTestId('offer')).toContainText('There are 2 pieces in it');
+  await expect(page.getByTestId('sheet-offer')).toContainText('There are 2 pieces in it');
   await expect(page.getByTestId('offer-which')).toContainText('2. Made to be Hard');
   expect(await songsKept(page)).toHaveLength(0);
   await page.getByTestId('offer-which').selectOption({ index: 1 });
@@ -313,7 +314,7 @@ test('Search also asks where folk tunes and printed pages are, and hands over fo
   // Its notes come when they are asked for. There are two ways of playing it, so the learner chooses.
   await tune.getByRole('button', { name: 'Show its notes' }).click();
   await expect(page.getByTestId('offer-which').locator('option')).toHaveCount(2);
-  await expect(page.getByTestId('offer')).toContainText('There are 2 of it to choose from');
+  await expect(page.getByTestId('sheet-offer')).toContainText('There are 2 of it to choose from');
   await page.getByTestId('offer-which').selectOption({ index: 1 });
   await expect(page.getByTestId('terms')).toContainText('shared under the Open Database Licence');
   await page.getByTestId('add-practise').click();
@@ -438,27 +439,30 @@ test('a file with several instruments asks which one is the tune', async ({ page
     'three_of_them.mid',
     midi(BAND, { programs: [14, 52, 32], names: ['Bells', 'Singer', 'Bass'] }),
   );
-  const offer = page.getByTestId('offer');
-  await expect(offer.getByTestId('offer-parts')).toContainText('Which part do you want to learn?');
-  for (const [i, name] of ['Glockenspiel', 'Voice', 'bass'].entries())
-    await expect(offer.getByTestId(`part-${i}`)).toContainText(name);
-  await expect(offer.getByTestId('part-1')).toContainText('11 notes, C4 to A4');
+  const offer = page.getByTestId('sheet-offer');
+  const part = offer.getByTestId('offer-part');
+  await expect(part.locator('option')).toContainText([
+    'Glockenspiel',
+    'Voice (11 notes, C4 to A4)',
+    'bass',
+  ]);
 
   // Another one is chosen: it is what the page shows, and what the sentence speaks of.
-  await offer.getByTestId('tune-2').check();
+  await part.selectOption({ index: 2 });
   await expect(offer.getByTestId('offer-about')).toContainText('It goes from G2 to D3');
-  await offer.getByTestId('tune-1').check();
-  await expect(offer.getByTestId('offer-about')).toContainText('It goes from C4 to A4');
-  await expect(offer.locator('.offer-page .abcjs-staff')).toHaveCount(1);
+  await expect(offer.locator('.notation .abcjs-staff')).toHaveCount(1);
 
   // Each part can be heard by itself.
-  await offer.getByTestId('hear-0').click();
+  await part.selectOption({ index: 0 });
+  await offer.getByTestId('hear-part').click();
+  await expect(offer.getByTestId('hear-part')).toHaveText('Hear everybody');
   await recordStart(page);
-  await expect(offer.getByTestId('hear-0')).toHaveAccessibleName('Stop');
-  await expect
-    .poll(async () => (await recordedSound(page, [hz(84)])).levels[0])
-    .toBeGreaterThan(0.005);
-  await offer.getByTestId('hear-0').click();
+  const [bells, singer] = [hz(84), hz(64)];
+  const levels = async () => (await recordedSound(page, [bells, singer])).levels;
+  await expect.poll(async () => (await levels())[0]).toBeGreaterThan(0.005);
+  expect((await levels())[1]).toBeLessThan((await levels())[0]! / 10);
+  await part.selectOption({ index: 1 });
+  await expect(offer.getByTestId('offer-about')).toContainText('It goes from C4 to A4');
 
   await offer.getByTestId('add-practise').click();
   await expect(page.getByRole('heading', { name: 'Three of Them' })).toBeVisible();
@@ -480,15 +484,19 @@ test('what one player has on two staves stands on one page', async ({ page }) =>
   const voices = 'V:1 name="Voice"\nV:2 name="Piano"\nV:3 clef=bass\n';
   const notes = '[V:1] C D E F | G4 |]\n[V:2] c e g e | c4 |]\n[V:3] C,4 | C,4 |]\n';
   await give(page, 'with a piano.abc', head + voices + notes);
-  const offer = page.getByTestId('offer');
-  for (const [i, name] of ['Voice', 'Piano, right hand', 'Piano, left hand'].entries())
-    await expect(offer.getByTestId(`part-${i}`)).toContainText(name);
+  const offer = page.getByTestId('sheet-offer');
+  const part = offer.getByTestId('offer-part');
+  await expect(part.locator('option')).toContainText([
+    'Voice',
+    'Piano, right hand',
+    'Piano, left hand',
+  ]);
   // The singer comes alone.
-  await expect(offer.getByTestId('tune-0')).toBeChecked();
-  await expect(offer.locator('.offer-page .abcjs-staff')).toHaveCount(1);
-  await offer.getByTestId('tune-1').check();
-  await expect(offer.locator('.offer-page .abcjs-staff')).toHaveCount(2);
-  await expect(offer.locator('.offer-page .abcjs-brace')).toHaveCount(1);
+  await expect(part).toHaveValue('0');
+  await expect(offer.locator('.notation .abcjs-staff')).toHaveCount(1);
+  await part.selectOption('1');
+  await expect(offer.locator('.notation .abcjs-staff')).toHaveCount(2);
+  await expect(offer.locator('.notation .abcjs-brace')).toHaveCount(1);
 });
 
 test('a file that has no bar lines: they are moved until the strong beats are right', async ({
@@ -500,8 +508,8 @@ test('a file that has no bar lines: they are moved until the strong beats are ri
   await give(page, 'some_tune.mid', midi(abc, { pickup: 'unsaid', key: 'unsaid' }));
   const lines = page.getByTestId('offer-lines');
   const places = () =>
-    page.getByTestId('offer').evaluate((offer) => {
-      const [first] = [...offer.querySelectorAll('.offer-page .abcjs-staff-wrapper')];
+    page.getByTestId('sheet-offer').evaluate((offer) => {
+      const [first] = [...offer.querySelectorAll('.notation .abcjs-staff-wrapper')];
       const all = [...first!.querySelectorAll('.abcjs-note, .abcjs-bar')];
       return all
         .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
@@ -573,13 +581,13 @@ test('files of every kind are read, a zip with several gives a choice, and what 
     'several.zip',
     zipOf({ 'a/first.abc': EASY, 'b/second.mid': midi(HARD), 'read me.html': '<p>hello' }),
   );
-  await expect(page.getByTestId('offer')).toContainText('There are 2 pieces in it');
+  await expect(page.getByTestId('sheet-offer')).toContainText('There are 2 pieces in it');
   await page.getByTestId('offer-which').selectOption({ index: 1 });
   await expect(page.getByTestId('offer-about')).toContainText('D♭ major');
   await expect(page.getByTestId('offer-title')).toHaveValue(readAbc(HARD).title);
   await expect(page.getByTestId('add-later')).toHaveClass(/primary/);
   await page.getByTestId('sheet-close').click();
-  await expect(page.getByTestId('offer')).toHaveCount(0);
+  await expect(page.getByTestId('sheet-offer')).toHaveCount(0);
 
   const says = page.getByTestId('import-message');
   for (const [name, contents, reason] of [
@@ -594,7 +602,7 @@ test('files of every kind are read, a zip with several gives a choice, and what 
     await expect(says, name).toContainText(reason);
     // A mistake of the app would be said to be one. These are not.
     await expect(says, name).not.toContainText('mistake in Reprise');
-    await expect(page.getByTestId('offer'), name).toHaveCount(0);
+    await expect(page.getByTestId('sheet-offer'), name).toHaveCount(0);
   }
   expect(await songsKept(page)).toHaveLength(1);
 

@@ -3,7 +3,17 @@
 // (Why it is done this way is explained in engine/time/beatclock.)
 
 import { BeatClock, type Beat } from '../engine/time/beatclock';
-import { audio, audioTimeOf, click, output, perfTimeOf } from './engine';
+import {
+  audio,
+  audioTimeOf,
+  click,
+  every,
+  goesOn,
+  isHeld,
+  Later,
+  output,
+  perfTimeOf,
+} from './engine';
 
 /** How far ahead beats are handed to the sound card, in seconds, and how often the page looks, in ms. */
 const LOOK_AHEAD = 0.12;
@@ -62,7 +72,7 @@ export function startTransport(options: TransportOptions): Transport {
   const clock = new BeatClock(start, options.bpm, options.beatsPerBar, options.beats ?? Infinity);
   const gain = ctx.createGain();
   gain.connect(output());
-  const timers = new Set<number>();
+  const later = new Later();
   const history: { index: number; perf: number; audio: number }[] = [];
   const { accent = true, clickUntil = Infinity, clicksPerBeat = 1 } = options;
   let volume = options.volume ?? 0.5;
@@ -77,19 +87,8 @@ export function startTransport(options: TransportOptions): Transport {
     window.setTimeout(() => gain.disconnect(), 400);
   };
 
-  const later = (fn: () => void, ms: number) => {
-    const id = window.setTimeout(
-      () => {
-        timers.delete(id);
-        if (running) fn();
-      },
-      Math.max(0, ms),
-    );
-    timers.add(id);
-  };
-
   const pump = () => {
-    if (!running) return;
+    if (!running || isHeld.peek()) return;
     const now = ctx.currentTime;
     for (const beat of clock.due(now, document.hidden ? LOOK_AHEAD_HIDDEN : LOOK_AHEAD)) {
       // A beat asked for too late (the page froze) sounds at once instead of being dropped.
@@ -100,24 +99,25 @@ export function startTransport(options: TransportOptions): Transport {
       lastTime = when;
       history.push({ index: beat.index, perf, audio: when });
       if (history.length > 512) history.shift();
-      if (options.onBeat) later(() => options.onBeat!(beat, perf), perf - performance.now());
+      if (options.onBeat)
+        later.in((perf - performance.now()) / 1000, () => options.onBeat!(beat, perf));
     }
     if (clock.done) {
-      window.clearInterval(interval);
+      rest();
       document.removeEventListener('visibilitychange', pump);
       // The last beat lasts one beat: the run is over when that beat has passed.
       const end = lastTime + 60 / clock.bpm;
-      later(
-        () => {
-          running = false;
-          silence();
-          options.onEnd?.();
-        },
-        perfTimeOf(end) - performance.now() + (options.tailMs ?? 0),
-      );
+      const left = perfTimeOf(end) - performance.now() + (options.tailMs ?? 0);
+      later.in(left / 1000, () => {
+        running = false;
+        isOver();
+        silence();
+        options.onEnd?.();
+      });
     }
   };
-  const interval = window.setInterval(pump, LOOK_EVERY_MS);
+  const isOver = goesOn(gain);
+  const rest = every(LOOK_EVERY_MS, pump);
   // When the tab is hidden, look far ahead at once, before the timers slow down.
   document.addEventListener('visibilitychange', pump);
   pump();
@@ -147,12 +147,12 @@ export function startTransport(options: TransportOptions): Transport {
       return history;
     },
     stop() {
-      if (!running && timers.size === 0) return;
+      if (!running) return;
       running = false;
-      window.clearInterval(interval);
+      rest();
+      isOver();
       document.removeEventListener('visibilitychange', pump);
-      for (const id of timers) window.clearTimeout(id);
-      timers.clear();
+      later.callOff();
       silence();
     },
   };

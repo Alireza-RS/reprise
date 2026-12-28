@@ -1,7 +1,7 @@
 // The piano inside Obsidian. Its recordings are a file beside the plugin's
 // code, which is light enough for Obsidian's own sync that way. Obsidian's
 // installer carries three files only, and a sync may do the same: on a device
-// that got the plugin without the fourth, the recordings are fetched once,
+// that got the plugin without them, the recordings are fetched once,
 // when a note is first to be heard, and never played from a file that is not
 // the very one the code was built with.
 
@@ -46,7 +46,13 @@ test('the piano lies beside the plugin’s code, which is light enough for Obsid
   const { page, web } = obsidian;
   // What Obsidian's sync carries on its smaller plan is 5 MB a file. The build refuses more than 4.5.
   expect(statSync('dist-obsidian/main.js').size).toBeLessThan(4_500_000);
-  expect(obsidian.list(BESIDE)).toEqual(['main.js', 'manifest.json', 'sounds', 'styles.css']);
+  expect(obsidian.list(BESIDE)).toEqual([
+    'main.js',
+    'manifest.json',
+    'parts',
+    'sounds',
+    'styles.css',
+  ]);
   expect(obsidian.list(`${BESIDE}/sounds`)).toEqual(['piano.flac']);
   expect(readFileSync(besideThePlugin(obsidian)).equals(THE_FILE)).toBe(true);
 
@@ -58,7 +64,7 @@ test('the piano lies beside the plugin’s code, which is light enough for Obsid
   await expect(page.locator('.notice')).toHaveCount(0);
 });
 
-test('where only the plugin’s three files arrived, the piano is fetched once, when a note is first to be heard, and kept beside the plugin', async ({
+test('where the piano’s file did not arrive with the plugin, it is fetched once, when a note is first to be heard, and kept beside the plugin', async ({
   obsidian,
 }) => {
   const { page, web } = obsidian;

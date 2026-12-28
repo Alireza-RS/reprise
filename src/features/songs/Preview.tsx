@@ -1,24 +1,19 @@
 // What was understood of a song, before it is added: its notes, its key and
 // its time, which part of it is the tune, and what it asks for.
 
-import { useMemo, useState } from 'preact/hooks';
+import { useSignal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
+import { useCallback, useMemo, useState } from 'preact/hooks';
 import { plural, speedPhrase } from '../../app/format';
-import { isOn, play, stop } from '../../app/player';
+import { isOn, play, resumeOf, setSilent, silent, stop } from '../../app/player';
 import { prefs } from '../../app/state';
 import type { Piece } from '../../engine/player/piece';
 import { namesOf, type FileSong } from '../../engine/files/filesong';
 import { namesIn } from '../../engine/music/notes';
 import { mainPace } from '../../engine/score/pace';
 import { isVoice } from '../../engine/score/players';
-import {
-  hasPickup,
-  inTime,
-  onlyVoices,
-  signatureOf,
-  sounding,
-  type Sheet,
-} from '../../engine/score/sheet';
-import { playersOfSheet, sungIn } from '../../engine/score/who';
+import { hasPickup, inTime, signatureOf, sounding, type Sheet } from '../../engine/score/sheet';
+import { playersOfSheet } from '../../engine/score/who';
 import { saysOf } from '../../engine/songs/demands';
 import type { SongTerms } from '../../engine/songs/library';
 import {
@@ -30,16 +25,12 @@ import {
   wholeOf,
   type Picked,
 } from '../../engine/songs/offer';
-import { playersIn } from '../../engine/songs/views';
-import { More } from '../../ui/More';
-import { Sheet as Overlay } from '../../ui/Sheet';
-import { PlayButton } from '../../ui/Sign';
+import { Fold } from '../../ui/Fold';
+import { NotesWindow } from '../../ui/NotesWindow';
 import { Terms } from '../../ui/Terms';
-import { WordsPicture } from '../../ui/WordsPicture';
-import { Bars } from './Bars';
 import { keyName } from './Head';
-import { hasDrumsIn, heardIn, pieceOfSheet, sayHeard } from './player';
-import { Whose } from './Whose';
+import { hasDrumsIn, partOfVoice, pieceOfSheet, sayHeard } from './player';
+import { WholeSheet } from './WholeSheet';
 
 /** Something found or opened that can be added. */
 export interface Offer {
@@ -62,82 +53,49 @@ export function aboutPage(sheet: Sheet): string {
   ].join(', ');
 }
 
-/** How many lines of notes are seen at first. */
-const SOME = 4;
-/** As many parts are listed before "all of them" is asked for. */
-const FEW = 5;
-
-function Parts(props: {
+/** Whose notes are seen. That is the part that is going to be learned, too. */
+function WhichPart(props: {
   song: FileSong;
-  pick: Picked;
-  /** For each voice: who plays it, in words, where it is not the piano. */
-  cast: readonly string[];
-  /** What each part is called while it plays by itself. */
-  called: (voice: number) => string;
+  tune: number;
   onTune: (voice: number) => void;
-  onPlay: (voice: number) => void;
+  /** Whether nobody else is heard just now, and how to change that. Null where nobody else plays. */
+  alone: { isIt: boolean; turn: () => void } | null;
 }) {
-  const { song, pick, called } = props;
-  const [showsAll, setShowsAll] = useState(false);
+  const { song, alone } = props;
+  const { sheet } = song;
   const names = useMemo(() => namesOf(song), [song]);
   const about = useMemo(() => {
-    const all = sounding(song.sheet);
-    return song.sheet.voices.map((_, v) => {
+    const all = sounding(sheet);
+    const nameOf = namesIn(signatureOf(sheet.key));
+    return sheet.voices.map((_, v) => {
       const midis = all.filter((n) => n.voice === v).map((n) => n.midi);
       if (midis.length === 0) return 'no notes';
       const [low, high] = [Math.min(...midis), Math.max(...midis)];
-      const nameOf = namesIn(signatureOf(song.sheet.key));
       return `${plural(midis.length, 'note')}, ${nameOf(low)} to ${nameOf(high)}`;
     });
   }, [song]);
-  const many = song.sheet.voices.length;
-  const shown = song.sheet.voices
-    .map((_, v) => v)
-    .filter((v) => showsAll || many <= FEW + 1 || v === pick.tune || v < FEW);
   return (
-    <section class="offer-parts" data-testid="offer-parts">
-      <h3>Which part do you want to learn?</h3>
-      <p class="small muted">
-        Your sessions work on that one. All the others are kept with it: they play along when you
-        play the song, and each has a switch.
-      </p>
-      <ul>
-        {shown.map((v) => {
-          const isTune = v === pick.tune;
-          return (
-            <li class={isTune ? 'is-tune' : ''} data-testid={`part-${v}`}>
-              <label class="part-name">
-                <input
-                  type="radio"
-                  name="tune"
-                  checked={isTune}
-                  onChange={() => props.onTune(v)}
-                  data-testid={`tune-${v}`}
-                />
-                <span>
-                  <strong>{names[v]}</strong>{' '}
-                  <span class="small muted">
-                    {about[v]}
-                    {props.cast[v] && <span data-testid={`cast-${v}`}>, {props.cast[v]}</span>}
-                  </span>
-                </span>
-              </label>
-              <PlayButton
-                isOn={isOn(called(v))}
-                says={`Hear ${names[v]}`}
-                onClick={() => props.onPlay(v)}
-                data-testid={`hear-${v}`}
-              />
-            </li>
-          );
-        })}
-      </ul>
-      {shown.length < many && (
-        <More onMore={() => setShowsAll(true)} testId="all-parts">
-          Show all {many} parts
-        </More>
+    <div class="row whose-notes">
+      <label>
+        The part to learn:{' '}
+        <select
+          value={props.tune}
+          onChange={(event) => props.onTune(Number(event.currentTarget.value))}
+          data-testid="offer-part"
+        >
+          {names.map((name, v) => (
+            <option value={v}>
+              {name} ({about[v]})
+            </option>
+          ))}
+        </select>
+      </label>
+      {alone && (
+        <button type="button" onClick={alone.turn} data-testid="hear-part">
+          {alone.isIt ? 'Hear everybody' : 'Hear only this one'}
+        </button>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -225,10 +183,8 @@ export function Preview(props: {
   const [at, setAt] = useState(0);
   const song = songs[at]!;
   const [pick, setPick] = useState<Picked>(() => usualPick(song));
-  /** What it is called while it plays, all of it or one part. */
+  /** What it is called while it plays. */
   const name = (at === 0 && called) || `offer ${at}`;
-  const partCalled = (voice: number) => `offer ${at} part ${voice}`;
-  const [showsAll, setShowsAll] = useState(isOn(name));
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState('');
   // Who plays each part, where the learner has not asked for the piano throughout.
@@ -237,55 +193,42 @@ export function Preview(props: {
     () => (ownSounds ? playersOfSheet(song.sheet) : song.sheet.voices.map(() => null)),
     [song, ownSounds],
   );
-  const sung = useMemo(() => sungIn(song.sheet), [song]);
   const hasDrums = useMemo(() => hasDrumsIn(song.sheet), [song]);
-  const isSung = players.some(isVoice);
+  const isPlayed = players.some(Boolean) || hasDrums;
 
   const page = useMemo(() => pageOf(song, pick), [song, pick]);
   const nameOf = namesIn(signatureOf(song.sheet.key));
   const { lost, demands } = useMemo(() => readyToAdd(page), [page]);
   const whole = useMemo(() => wholeOf(song), [song]);
   const order = useMemo(() => orderOf(song), [song]);
-  const everybody = useMemo(() => playersIn(whole.voices), [whole]);
   const mine = useMemo(() => voicesOnPage(song, pick), [song, pick.tune]);
-  const playerOf = (voice: number) =>
-    everybody.findIndex(({ voices }) => voices.includes(order.indexOf(voice)));
-  const learned = playerOf(pick.tune);
-  /** Whose notes are looked at. Null: those of whoever is learned. */
-  const [looked, setLooked] = useState<number | null>(null);
-  const seen = looked ?? learned;
-  /** The part that was heard by itself last. */
-  const [solo, setSolo] = useState(-1);
-  const alone = useMemo(() => {
-    if (solo < 0) return null;
-    return { sheet: onlyVoices(song.sheet, [solo]), own: [0], piece: partCalled(solo) };
-  }, [song, solo]);
-  const isAlone = alone !== null && isOn(alone.piece) && playerOf(solo) === seen;
   const title = [pick.title, pick.composer].filter(Boolean).join(', ');
-  /** All of it as it plays, for the picture of its words. */
-  const spoken = useMemo(() => {
-    const hasWords = song.sheet.bars.some(({ voices }) =>
-      voices.some((voice) => voice.some(({ word }) => word)),
-    );
-    return hasWords ? pieceOfSheet(whole, { name, title: '' }) : null;
-  }, [whole, ownSounds]);
-  /** Plays something of it, or stops that when it is playing. */
-  const hear = (piece: Piece) => {
-    if (isOn(piece.name)) return stop();
-    setShowsAll(true);
-    play(piece);
+  const made = useMemo(() => pieceOfSheet(whole, { name, title: '' }), [whole, name, ownSounds]);
+  const piece = useMemo((): Piece => ({ ...made, title }), [made, title]);
+  /** Everybody in the player but the one who plays a voice of the file. */
+  const othersOf = (voice: number): string[] => {
+    const own = partOfVoice(whole, order.indexOf(voice));
+    return piece.parts.flatMap(({ id, isUnheard }) => (isUnheard || id === own ? [] : [id]));
   };
+  const others = useMemo(() => othersOf(pick.tune), [piece, order, pick.tune]);
+  const isAlone = isOn(name) && others.length > 0 && others.every((id) => silent.value.has(id));
+  const turnAlone = () => {
+    if (!isOn(name)) return play({ ...piece, silent: () => others });
+    setSilent(isAlone ? (piece.silent?.() ?? []) : others);
+    resumeOf(name)?.();
+  };
+  /** What its words mean: that stands beside the notes, which are too long to look for it at their end. */
+  const said = useSignal<ComponentChildren>(null);
+  const saidIn = useCallback((list: ComponentChildren) => void (said.value = list), []);
   const learn = (tune: number) => {
     setPick({ ...pick, tune });
-    setLooked(null);
+    if (isAlone) setSilent(othersOf(tune));
   };
 
   const choose = (next: number) => {
+    if (isOn(name)) stop();
     setAt(next);
     setPick(usualPick(songs[next]!));
-    setLooked(null);
-    setSolo(-1);
-    setShowsAll(false);
   };
   const move = async (before: number) => {
     stop();
@@ -332,132 +275,111 @@ export function Preview(props: {
     </button>
   );
 
+  const beside = (
+    <div class="offer">
+      {songs.length > 1 && <Which songs={songs} at={at} onChoose={choose} />}
+      <p data-testid="offer-about">
+        <strong>{aboutPage(page)}.</strong> It goes from {nameOf(demands.low)} to{' '}
+        {nameOf(demands.high)}. {saysOf(demands)}
+      </p>
+      {[...song.remarks, ...(lost ? [LOST(lost)] : [])].map((remark) => (
+        <p class="note-box" data-testid="offer-remark">
+          {remark}
+        </p>
+      ))}
+      {offer.again && <BarLines song={song} onMove={(before) => void move(before)} />}
+      <Fold name="offer names">
+        <summary>Change its name, or who wrote it</summary>
+        <label class="stacked">
+          <span>Its name</span>
+          <input
+            type="text"
+            value={pick.title}
+            onInput={(event) => setPick({ ...pick, title: event.currentTarget.value })}
+            data-testid="offer-title"
+          />
+        </label>
+        <label class="stacked">
+          <span>Who wrote it</span>
+          <input
+            type="text"
+            value={pick.composer}
+            onInput={(event) => setPick({ ...pick, composer: event.currentTarget.value })}
+            data-testid="offer-composer"
+          />
+        </label>
+      </Fold>
+      {said.value && (
+        <Fold name="offer words">
+          <summary>What the words over the notes mean</summary>
+          {said}
+        </Fold>
+      )}
+      {(isPlayed || offer.terms) && (
+        <Fold name="offer source">
+          <summary>
+            {!isPlayed
+              ? 'Where it is from'
+              : `Who plays in it${offer.terms ? ', and where it is from' : ''}`}
+          </summary>
+          {isPlayed && (
+            <p class="small muted" data-testid="offer-players">
+              {sayHeard(players, hasDrums)}
+              {players.some(isVoice) && ' Whoever sings does so on an “ah”, without the words.'}
+            </p>
+          )}
+          {offer.terms && <Terms terms={offer.terms} />}
+        </Fold>
+      )}
+      <p class="small muted">
+        {song.sheet.voices.length > 1 && 'The other parts are kept with it, and play along. '}
+        Whatever is not right can be changed afterwards, note by note.
+      </p>
+    </div>
+  );
   return (
-    <Overlay
+    <NotesWindow
       id="offer"
       tone="rust"
       label="Before it is added"
       title={pick.title || 'A song without a name'}
       onClose={props.onClose}
-    >
-      <div class="offer" data-testid="offer">
-        {songs.length > 1 && <Which songs={songs} at={at} onChoose={choose} />}
-        <p data-testid="offer-about">
-          <strong>{aboutPage(page)}.</strong> It goes from {nameOf(demands.low)} to{' '}
-          {nameOf(demands.high)}. {saysOf(demands)}
-        </p>
-        <div class="row">
-          <PlayButton
-            isOn={isOn(name)}
-            onClick={() => hear(pieceOfSheet(whole, { name, title }))}
-            data-testid="offer-hear"
-          />
-        </div>
-        <div class="offer-page">
-          <Bars
-            {...(isAlone
-              ? alone
-              : {
-                  sheet: whole,
-                  own: seen === learned ? mine : everybody[seen]!.voices,
-                  piece: name,
-                })}
-            lines={showsAll ? Infinity : SOME}
-            isLookedAt
-            label={`The notes of ${pick.title || 'the song'}`}
-            follow={showsAll}
-            more={
-              <More onMore={() => setShowsAll(true)} testId="offer-more">
-                Show all {demands.bars} bars
-              </More>
-            }
-            choice={
-              everybody.length > 1 && (
-                <Whose players={everybody} seen={seen} onSee={setLooked}>
-                  {seen === learned ? (
-                    <span class="small muted">the part you would learn</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => learn(order[everybody[seen]!.voices[0]!]!)}
-                      data-testid="learn-this"
-                    >
-                      Learn this part instead
-                    </button>
-                  )}
-                </Whose>
-              )
-            }
-          />
-        </div>
-        {spoken?.words?.length ? <WordsPicture piece={spoken} /> : null}
-        {(players.some(Boolean) || hasDrums) && (
-          <p class="small muted" data-testid="offer-players">
-            {sayHeard(players, hasDrums)}
-            {isSung && ' Whoever sings does so on an “ah”, without the words.'}
-          </p>
-        )}
-        {[...song.remarks, ...(lost ? [LOST(lost)] : [])].map((remark) => (
-          <p class="note-box" data-testid="offer-remark">
-            {remark}
-          </p>
-        ))}
-        {song.sheet.voices.length > 1 && (
-          <Parts
+      piece={piece}
+      choice={
+        song.sheet.voices.length > 1 && (
+          <WhichPart
             song={song}
-            pick={pick}
-            cast={players.map((one, v) =>
-              one ? `${sung[v] ? 'sung' : 'played'} by ${heardIn([one])}` : '',
-            )}
-            called={partCalled}
+            tune={pick.tune}
             onTune={learn}
-            onPlay={(voice) => {
-              setSolo(voice);
-              setLooked(playerOf(voice));
-              hear(
-                pieceOfSheet(
-                  onlyVoices(song.sheet, [voice]),
-                  { name: partCalled(voice), title: `${namesOf(song)[voice]}, ${title}` },
-                  { cast: [players[voice] ?? null] },
-                ),
-              );
-            }}
+            alone={others.length > 0 ? { isIt: isAlone, turn: turnAlone } : null}
           />
-        )}
-        {offer.again && <BarLines song={song} onMove={(before) => void move(before)} />}
-        <div class="offer-names">
-          <label class="stacked">
-            <span>Its name</span>
-            <input
-              type="text"
-              value={pick.title}
-              onInput={(event) => setPick({ ...pick, title: event.currentTarget.value })}
-              data-testid="offer-title"
-            />
-          </label>
-          <label class="stacked">
-            <span>Who wrote it</span>
-            <input
-              type="text"
-              value={pick.composer}
-              onInput={(event) => setPick({ ...pick, composer: event.currentTarget.value })}
-              data-testid="offer-composer"
-            />
-          </label>
-        </div>
-        {offer.terms && <Terms terms={offer.terms} />}
-        {problem && (
-          <p class="note-box bad" data-testid="offer-problem">
-            {problem}
-          </p>
-        )}
-        <div class="row offer-add">{demands.isForLater ? [later, now] : [now, later]}</div>
-        <p class="small muted">
-          Anything that is not as it should be can be changed afterwards, note by note. The page as
-          it arrived is kept beside your own.
-        </p>
-      </div>
-    </Overlay>
+        )
+      }
+      notes={
+        <WholeSheet
+          key={at}
+          sheet={whole}
+          own={mine}
+          piece={name}
+          label={`The notes of ${pick.title || 'the song'}`}
+          saidIn={saidIn}
+        />
+      }
+      beside={{
+        name: 'Add it',
+        what: beside,
+        foot: (
+          <>
+            {problem && (
+              <p class="note-box bad" data-testid="offer-problem">
+                {problem}
+              </p>
+            )}
+            <div class="row offer-add">{demands.isForLater ? [later, now] : [now, later]}</div>
+          </>
+        ),
+      }}
+    />
   );
 }
 

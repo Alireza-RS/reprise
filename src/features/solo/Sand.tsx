@@ -93,8 +93,8 @@ export function Sand({ of, span, reach }: { of: Daramad; span: Span; reach: Span
           <Figure
             height={2 * EDGE + (high - low) * KEY}
             label={spoken([
-              'سمت چپ شکل صداست، و سمت راست اینکه روی هر نت چقدر مونده.',
-              'On the left the shape of the voice, on the right how long it stayed on each note.',
+              'سمت چپ نمودار صداست، و سمت راست اینکه روی هر نت چقدر مونده.',
+              'On the left the graph of the voice, on the right how long it stayed on each note.',
             ])}
           >
             <clipPath id="sung-so-far">

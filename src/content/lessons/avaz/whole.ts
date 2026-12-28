@@ -76,8 +76,8 @@ export const WHOLE: LessonInFarsi = {
       title: ['حالا بدون کمک', 'Now without help'],
       text: [
         [
-          'این نقشه شوره. قبل از گوش کردن، فقط از روی شکل این ۳ تا رو پیدا کن: اوج، فرود، و تحریر. (تحریر جاییه که خط تند و پشت سر هم بالا و پایین می‌پره.) انگشتت رو بذار روشون، و بعد گوش کن.',
-          'This is the map of Shur. Before you listen, find these 3 from the drawing alone: the peak, the way back, and tahrir. (Tahrir is where the line leaps up and down quickly, again and again.) Put your finger on them, and then listen.',
+          'این نقشه شوره. قبل از گوش کردن، فقط از روی نمودار این ۳ تا رو پیدا کن: اوج، فرود، و تحریر. (تحریر جاییه که خط تند و پشت سر هم بالا و پایین می‌پره.) انگشتت رو بذار روشون، و بعد گوش کن.',
+          'This is the map of Shur. Before you listen, find these 3 from the graph alone: the peak, the way back, and tahrir. (Tahrir is where the line leaps up and down quickly, again and again.) Put your finger on them, and then listen.',
         ],
       ],
       demo: 'avaz-map',

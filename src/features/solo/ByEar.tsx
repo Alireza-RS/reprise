@@ -20,8 +20,8 @@ const WORDS: readonly {
   {
     name: ['نت اصلی', 'The home note'],
     says: [
-      'همون نتی که خواننده آخرش بهش برمی‌گرده. توی شکل با خط‌چین کشیده شده. تا بهش نرسیده، انگار جمله نصفه مونده.',
-      'The note to which the singer comes back in the end. In the drawing it is the dashed line. Until then it sounds as if the phrase had stopped halfway.',
+      'همون نتی که خواننده آخرش بهش برمی‌گرده. توی نمودار با خط‌چین کشیده شده. تا بهش نرسیده، انگار جمله نصفه مونده.',
+      'The note to which the singer comes back in the end. In the graph it is the dashed line. Until then it sounds as if the phrase had stopped halfway.',
     ],
     parts: HALFWAY,
     lesson: 'avaz-home',

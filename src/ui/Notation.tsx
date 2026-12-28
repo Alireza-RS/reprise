@@ -1,12 +1,15 @@
 import { effect } from '@preact/signals';
 import type { ComponentChildren, RefObject } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { keepAlong, keepInBox, keepSeen } from '../app/along';
-import { allLights, isOn, useLights } from '../app/player';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { canScroll, depthOf, keepAlong, keepInBox, keepSeen, rise } from '../app/along';
+import { allLights, barSeen, isOn, sought, useLights } from '../app/player';
 import { prefs } from '../app/state';
 import type { Mark } from '../engine/player/piece';
 import type { Need } from '../engine/score/room';
 import { draw, type Drawing } from './drawing';
+import { More } from './More';
+import { NotesWindow } from './NotesWindow';
+import { Over } from './Over';
 import { rem } from './rem';
 import { Said, type Telling } from './Said';
 
@@ -25,16 +28,30 @@ export interface NotationProps {
   scale?: number;
   /** Size of the drawing against its usual one. Default: what the learner has chosen. */
   size?: number;
-  /** For a long piece: a box of limited height that scrolls to keep the current note in view. */
+  /**
+   * For a long piece: a box of limited height, in which the app keeps the current note in view. Nobody else can
+   * scroll it, so that it does not catch the wheel of whoever goes on down the page, and a button shows all of it.
+   */
   follow?: boolean;
+  /** Its notes go by in time just now, and take the box along. Nobody asks for all of them meanwhile. */
+  isTimed?: boolean;
+  /** For all the notes in a window of their own (see NotesWindow): a box that fills it, and that the reader scrolls. */
+  fills?: boolean;
   /** Stands right under the notes, where they end: the button that shows more of them. */
   more?: ComponentChildren;
-  /** The piece that lights up here while it plays: its name, and where in this text a place of it stands. */
-  lit?: { piece: string; charOf: (mark: Mark) => number | null | undefined };
+  /**
+   * The piece that lights up here while it plays: its name, and where in this text a place of it stands. Where all
+   * of it is seen, also where each of its bars begins.
+   */
+  lit?: { piece: string; charOf: CharOf; charOfBar?: (bar: number) => number | null | undefined };
   /** Whoever wrote the text has broken its lines for the room there is. */
   asItStands?: boolean;
+  /** These are bars from the middle of a piece, and its time signature stands at its beginning. */
+  isLater?: boolean;
   /** What its words mean is not said under it: that is explained elsewhere, or is just what is asked. */
   untold?: boolean;
+  /** Takes the list of what they mean, where it is to stand somewhere else than under the notes. */
+  saidIn?: (said: ComponentChildren) => void;
   /** For some bars of a piece: what all of it asks for, so that its notes keep one size wherever it is. */
   need?: Need;
   /** Is told how long the lines are, in the units of the drawing library, before anything is drawn on them. */
@@ -110,44 +127,83 @@ function drawCues(host: HTMLElement, current: Element[][], wrong: Element[][]): 
   }
 }
 
+type Lit = NonNullable<NotationProps['lit']>;
+type CharOf = (mark: Mark) => number | null | undefined;
+
+/**
+ * How soon a note is brought into sight, in ms. It may be about to stand elsewhere: where only a few lines of a
+ * piece are seen they are drawn anew when it comes to the next one.
+ */
+const SOON = 60;
+
 /** Lights up what sounds of a piece, in all voices, note by note. It touches the drawing itself, so that nothing is laid out anew. */
 function Sounding(props: {
-  charOf: (mark: Mark) => number | null | undefined;
+  /** For the text that the drawing was made of. */
+  lit: RefObject<Lit | undefined>;
   drawing: RefObject<Drawing | null>;
   box: HTMLElement | null;
   /** Counts the drawings. */
   drawn: number;
   telling: Telling;
 }) {
-  const { drawing, charOf, box, drawn, telling } = props;
+  const { drawing, lit, box, drawn, telling } = props;
   useLights();
   /** What began to sound last. */
   const last = useRef<Element | null>(null);
+  /** The same by its place in the piece, and how far down its line stood. */
+  const stood = useRef<{ mark: Mark; depth: number } | null>(null);
   useEffect(() => (box ? keepAlong({ box, last: () => last.current }) : undefined), [box]);
   useEffect(() => {
     let on = new Set<Element>();
+    const nodesAt = (char: number | null | undefined): Element[] =>
+      typeof char === 'number' ? (drawing.current?.at(char) ?? []) : [];
+    const nodesOf = (mark: Mark) => nodesAt(lit.current?.charOf(mark));
+    const view = box?.ownerDocument.defaultView ?? window;
+    let soon = 0;
+    const show = () => {
+      soon = 0;
+      if (box && last.current?.isConnected) keepSeen(box, last.current);
+    };
+    const before = stood.current;
+    let isFirst = true;
     const end = effect(() => {
-      const next = new Set<Element>();
+      const next = new Map<Element, Mark>();
       for (const light of allLights())
-        for (const { mark } of light.value) {
-          const char = mark === undefined ? null : charOf(mark);
-          if (char !== null && char !== undefined)
-            for (const node of drawing.current?.at(char) ?? []) next.add(node);
-        }
+        for (const { mark } of light.value)
+          if (mark !== undefined) for (const node of nodesOf(mark)) next.set(node, mark);
       for (const node of on) if (!next.has(node)) node.classList.remove('n-lit');
-      const fresh = [...next].filter((node) => !on.has(node));
+      const fresh = [...next.keys()].filter((node) => !on.has(node));
       for (const node of fresh) node.classList.add('n-lit');
-      on = next;
+      on = new Set(next.keys());
       if (!fresh[0]) return;
+      telling.current?.(on);
+      // (Somebody is looking for another place just now.)
+      if (sought.peek() !== null) return;
       last.current = fresh[0];
-      telling.current?.(next);
-      if (box) keepSeen(box, fresh[0]);
+      if (!box) return;
+      stood.current = { mark: next.get(fresh[0])!, depth: depthOf(box, fresh[0]) };
+      if (isFirst) show();
+      else if (!soon) soon = view.setTimeout(show, SOON);
     });
+    isFirst = false;
+    // Where all of it is seen it goes by the bars as well: through a long rest, and to where somebody moves the knob
+    // of the player.
+    const endBars = effect(() => {
+      const [first] = nodesAt(lit.current?.charOfBar?.(barSeen.value));
+      if (!box || !first) return;
+      last.current = first;
+      show();
+    });
+    // Where the lines above it have gone since, it rises to its new place.
+    const [again] = before ? nodesOf(before.mark) : [];
+    if (box && again) rise(box, before!.depth - depthOf(box, again));
     return () => {
       end();
+      endBars();
+      view.clearTimeout(soon);
       for (const node of on) node.classList.remove('n-lit');
     };
-  }, [charOf, box, drawn]);
+  }, [box, drawn]);
   return null;
 }
 
@@ -171,6 +227,12 @@ export function Notation(props: NotationProps) {
   const [drawn, setDrawn] = useState(0);
   const scale = props.scale ?? (props.single ? 1.5 : 1.15);
   const isCovered = props.over !== undefined;
+  /** Whether only a part of the notes may be seen. (A page that is being written fills the desk, and scrolls in it.) */
+  const isCut = !!props.follow && !isCovered;
+  /** Whether there is more of them than the box shows. */
+  const [isLonger, setIsLonger] = useState(false);
+  /** Whether all of them are seen, in a window of their own. */
+  const [showsAll, setShowsAll] = useState(false);
   const isLit = props.lit !== undefined && isOn(props.lit.piece);
 
   useEffect(() => {
@@ -179,6 +241,7 @@ export function Notation(props: NotationProps) {
     const measure = () => {
       const wide = Math.round(box.clientWidth / 40) * 40;
       setWidth(wide);
+      if (isCut) setIsLonger(canScroll(box));
       if (wide > 0) props.onLong?.(staffWidthFor(wide, scale, size));
       // The drawing grows and shrinks with its box, and what lies over it has to follow.
       if (isCovered) setDrawn((n) => n + 1);
@@ -188,12 +251,15 @@ export function Notation(props: NotationProps) {
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [isCovered, scale, size]);
+  }, [isCovered, scale, size, isCut]);
 
   useEffect(() => {
     const el = host.current;
     if (!el || width === 0) return;
     const hadWords = !!drawing.current?.said.length;
+    // (For a moment nothing is there. The page may not come together meanwhile.)
+    const { style } = sheet.current!;
+    style.minHeight = `${sheet.current!.offsetHeight}px`;
     drawing.current = draw(el, props.abc, {
       staffWidth: props.single ? 130 : staffWidthFor(width, scale, size),
       scale,
@@ -204,9 +270,18 @@ export function Notation(props: NotationProps) {
       ...(props.need ? { need: props.need } : {}),
     });
     const { wider, said } = drawing.current;
-    sheet.current!.style.minWidth = wider > 1 ? `${100 * wider}%` : '';
+    style.minHeight = '';
+    style.minWidth = wider > 1 ? `${100 * wider}%` : '';
+    if (isCut) setIsLonger(canScroll(frame.current!));
     if (isCovered || props.lit || hadWords || said.length > 0) setDrawn((n) => n + 1);
   }, [props.abc, props.transpose, props.single, scale, props.need, size, width, isCovered]);
+  // (Not before the drawing is there that it is about.)
+  const lit = useRef<Lit>(undefined);
+  useEffect(() => void (lit.current = props.lit), [props.lit]);
+
+  // As soon as somebody plays, they look at the page again.
+  const [playedNow] = props.current ?? [];
+  useEffect(() => setShowsAll(false), [playedNow, props.isTimed]);
 
   useEffect(() => {
     const el = host.current;
@@ -228,17 +303,22 @@ export function Notation(props: NotationProps) {
     const wrong = apply(props.wrong, 'n-wrong');
     drawCues(el, current, wrong);
     const box = frame.current;
-    const mark = props.follow && box ? el.querySelector('.n-current') : null;
+    const mark = (props.follow || props.fills) && box ? el.querySelector('.n-current') : null;
     if (box && mark) keepInBox(box, mark);
   });
 
   const { said = [] } = drawing.current ?? {};
+  const kinds = [
+    ...['notation', props.single && 'single', props.follow && 'follow'],
+    ...[props.fills && 'fills', props.isLater && 'is-later'],
+  ];
   // The drawing library restyles the element it draws into, so it gets a plain inner element of its own.
   const music = (
     <div
       ref={frame}
-      class={`notation${props.single ? ' single' : ''}${props.follow ? ' follow' : ''}`}
+      class={kinds.filter(Boolean).join(' ')}
       {...(isCovered ? {} : { role: 'img', 'aria-label': props.label ?? 'Music notation' })}
+      {...(props.fills ? { tabIndex: 0 } : {})}
       // One note is drawn to the width of its box, so there the box takes the size.
       {...(props.single && size !== 1 ? { style: { width: rem(15 * size) } } : {})}
     >
@@ -247,28 +327,42 @@ export function Notation(props: NotationProps) {
         {isCovered && drawing.current && props.over!(drawing.current)}
       </div>
       {isLit && (
-        <Sounding
-          charOf={props.lit!.charOf}
-          drawing={drawing}
-          box={frame.current}
-          drawn={drawn}
-          telling={telling}
-        />
+        <Sounding lit={lit} drawing={drawing} box={frame.current} drawn={drawn} telling={telling} />
       )}
     </div>
   );
+  const list = said.length > 0 && !props.untold && (
+    <Said
+      said={said}
+      notes={frame.current}
+      isListed={!isCovered && !props.asItStands}
+      isLit={isLit}
+      telling={telling}
+    />
+  );
+  const { saidIn } = props;
+  useLayoutEffect(() => saidIn?.(list), [saidIn, drawn, isLit]);
   return (
     <>
       {music}
       {props.more}
-      {said.length > 0 && !props.untold && (
-        <Said
-          said={said}
-          notes={frame.current}
-          isListed={!isCovered && !props.asItStands}
-          isLit={isLit}
-          telling={telling}
-        />
+      {isCut && !props.isTimed && isLonger && (
+        <More isWindow onMore={() => setShowsAll(true)} testId="all-notes">
+          Show all the notes
+        </More>
+      )}
+      {!saidIn && list}
+      {isCut && showsAll && (
+        <Over>
+          <NotesWindow
+            id="notes"
+            tone="main"
+            label="To look at"
+            title="All the notes"
+            onClose={() => setShowsAll(false)}
+            notes={<Notation {...props} follow={false} fills />}
+          />
+        </Over>
       )}
     </>
   );

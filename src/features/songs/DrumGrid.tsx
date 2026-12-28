@@ -31,7 +31,7 @@ import { timeOfBar } from '../../engine/player/piece';
 import { barIndexAt, tempoOf, ticksToSeconds, type Score } from '../../engine/score/score';
 import type { Song } from '../../engine/songs/library';
 import { PageTop } from '../../ui/PageTop';
-import { PlayButton } from '../../ui/Sign';
+import { PlayButton, SignButton } from '../../ui/Sign';
 import { SoundsLine } from '../../ui/SoundsLine';
 import { pieceNameOf, pieceOfSong } from './player';
 
@@ -225,27 +225,23 @@ function Grid({ song }: { song: Song }) {
 
       <div class="drum-bars" data-testid="drum-bars">
         <div class="row">
-          <button
-            type="button"
+          <SignButton
+            sign="before"
+            says="The bar before"
             disabled={at === 0}
             onClick={() => setAt(at - 1)}
-            aria-label="The bar before"
             data-testid="drum-bar-before"
-          >
-            ‹
-          </button>
+          />
           <strong data-testid="drum-bar-name">
             {barName(at).replace(/^./, (first) => first.toUpperCase())} of {score.barCount}
           </strong>
-          <button
-            type="button"
+          <SignButton
+            sign="after"
+            says="The next bar"
             disabled={at === bars.length - 1}
             onClick={() => setAt(at + 1)}
-            aria-label="The next bar"
             data-testid="drum-bar-next"
-          >
-            ›
-          </button>
+          />
         </div>
         <div class="drum-strip" role="group" aria-label="All bars of the song">
           {bars.map((other, b) => (

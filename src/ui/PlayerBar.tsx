@@ -4,11 +4,26 @@
 // where it can always be held or ended.
 
 import { signal, useComputed } from '@preact/signals';
-import { useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect } from 'preact/hooks';
 import { backToMusic, isAway } from '../app/along';
-import { goOn, isBarSeen, jump, now, pause, position, stop } from '../app/player';
+import {
+  forget,
+  goOn,
+  isBarSeen,
+  jump,
+  now,
+  pause,
+  play,
+  position,
+  seek,
+  sought,
+  stop,
+  wait,
+} from '../app/player';
 import { href } from '../app/router';
+import { useSpace } from '../app/space';
 import { prefs, savePrefs } from '../app/state';
+import type { Piece } from '../engine/player/piece';
 import { PartRows } from './PartRows';
 import { RangeInput } from './RangeInput';
 import { SignButton } from './Sign';
@@ -33,11 +48,9 @@ export function useCover(): void {
 export const PageBar = () => (sheets.value > 0 || !isBarSeen() ? null : <PlayerBar />);
 
 /** How far the piece has come: a slider to move it by, and the clock. */
-function Far({ of }: { of: number }) {
-  const at = useComputed(() => Math.floor(position.value)).value;
-  /** Where the knob is held while it is being moved. The piece plays on until it is let go. */
-  const [held, setHeld] = useState<number | null>(null);
-  const shown = Math.min(held ?? at, of);
+function Far({ of, onTake }: { of: number; onTake: () => void }) {
+  const at = useComputed(() => (now.value ? Math.floor(sought.value ?? position.value) : 0)).value;
+  const shown = Math.min(at, of);
   const valueOf = (event: Event) => Number((event.currentTarget as HTMLInputElement).value);
   return (
     <div class="now-far">
@@ -49,11 +62,11 @@ function Far({ of }: { of: number }) {
         aria-label="How far the piece has come"
         aria-valuetext={`${clock(shown)} of ${clock(of)}`}
         data-testid="now-where"
-        onInput={(event) => setHeld(valueOf(event))}
-        onChange={(event) => {
-          jump(valueOf(event));
-          setHeld(null);
+        onInput={(event) => {
+          onTake();
+          seek(valueOf(event));
         }}
+        onChange={(event) => jump(valueOf(event))}
       />
       <span class="now-clock" data-testid="now-clock">
         {clock(shown)} / {clock(of)}
@@ -74,14 +87,29 @@ export const ToMusic = ({ onSheet = false }: { onSheet?: boolean }) =>
 const opened = signal<string | null>(null);
 
 /** The bar with what plays, on the page or on the sheet that lies over it. */
-export function PlayerBar({ onSheet = false }: { onSheet?: boolean }) {
-  const plays = now.value;
+export function PlayerBar(props: {
+  onSheet?: boolean;
+  /** It is always there, and while nothing plays this piece waits in it. Who plays is shown only when it is asked for. */
+  waits?: Piece;
+}) {
+  const { onSheet = false, waits } = props;
+  const isAtRest = !now.value;
+  const plays = now.value ?? (waits && { piece: waits, isPaused: true });
+  /** Whatever is done with a piece that only waits here, it has to be in the player for it. */
+  const take = () => {
+    if (waits && !now.peek()) wait(waits);
+  };
+  const begin = () => (waits && !now.peek() ? play(waits) : goOn());
+  useSpace(waits && isAtRest ? 'waits' : null, pause, begin);
+  useEffect(() => (waits ? forget : undefined), []);
   if (!plays) return null;
   const { piece, isPaused } = plays;
   const hasParts = piece.parts.filter(({ isUnheard }) => !isUnheard).length > 1;
-  const isOpen = hasParts && (piece.isAlong ? opened.value === piece.name : prefs.value.partsOpen);
+  const isAsked = !!waits || piece.isAlong;
+  const isOpen = hasParts && (isAsked ? opened.value === piece.name : prefs.value.partsOpen);
   const turnRows = () => {
-    if (piece.isAlong) opened.value = isOpen ? null : piece.name;
+    take();
+    if (isAsked) opened.value = isOpen ? null : piece.name;
     else void savePrefs({ partsOpen: !isOpen });
   };
   return (
@@ -97,13 +125,14 @@ export function PlayerBar({ onSheet = false }: { onSheet?: boolean }) {
       <div class="now-line">
         <SignButton
           class="now-button primary"
-          onClick={isPaused ? goOn : pause}
+          onClick={isPaused ? begin : pause}
           sign={isPaused ? 'play' : 'pause'}
-          says={isPaused ? 'Go on' : 'Pause'}
+          says={isAtRest ? 'Hear it' : isPaused ? 'Go on' : 'Pause'}
           data-testid="now-pause"
         />
         <SignButton
           class="now-button"
+          disabled={isAtRest}
           onClick={stop}
           sign="stop"
           says="Stop"
@@ -113,7 +142,7 @@ export function PlayerBar({ onSheet = false }: { onSheet?: boolean }) {
           <strong class="now-title" data-testid="now-title">
             {piece.home ? <a href={href(piece.home)}>{piece.title}</a> : piece.title}
           </strong>
-          <Far of={piece.seconds} />
+          <Far of={piece.seconds} onTake={take} />
         </div>
         {hasParts && (
           <button

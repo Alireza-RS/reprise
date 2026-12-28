@@ -2,7 +2,7 @@
 // that is asked to grow, on an instrument that can do it and on one that cannot.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { audio, playNote } from '../../audio/engine';
+import { audio, isHeld, playNote } from '../../audio/engine';
 import { fetchInstrument } from '../../audio/instruments';
 import { fetchPiano } from '../../audio/piano';
 import { LETTERS_OF_LOUDNESS, timesOf } from '../../engine/score/loudness';
@@ -124,6 +124,8 @@ export function OneNote() {
     const look = () => {
       const t = ctx.currentTime - start;
       if (turn.current !== mine || t > HELD) return;
+      window.requestAnimationFrame(look);
+      if (isHeld.peek()) return;
       ear.getFloatTimeDomainData(samples);
       const power = samples.reduce((sum, x) => sum + x * x, 0) / samples.length;
       if (t > 0 && power > 0) {
@@ -131,7 +133,6 @@ export function OneNote() {
         points.push([(t / HELD) * FIGURE_WIDTH, 34 + (96 * (TOP - level)) / (TOP - BOTTOM)]);
         setHeard([...points]);
       }
-      window.requestAnimationFrame(look);
     };
     look();
   };

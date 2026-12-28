@@ -4212,3 +4212,49 @@ beam or a dot (377, 422, 2002). A note that is held from one voice into another 
 voice has room for it, and so are broken chords of which only some notes stay down.
 
 Not proven here: nobody has listened to the instruments.
+
+## The plugin in parts, and small things put right (28 December 2026)
+
+Version 1.27.0. Obsidian goes through the whole of a plugin's code whenever it starts, whether the app is opened or
+not. So what is not code has moved out of `main.js` into 21 files beside it: the texts of the lessons, the lists of
+free pieces, hits and words, the sounds of the small band, the net that hears notes, the typefaces. None of them is
+looked for before the icon is clicked. One that a sync has left behind is fetched when it is wanted, and is only taken
+if its length and its fingerprint are right.
+
+The space bar ended whatever played, and the place was lost with it. Now it holds what sounds, wherever in the app
+that is, and goes on from the same spot. Typing a space and pressing a button that has the focus work as before.
+
+Notes that one looked at more closely caught the wheel, and whoever wanted the buttons under them had to get past the
+whole piece. Now a page shows a few lines, which go along with the music, and a window shows all of them. It keeps its
+size, the notes scroll in a box of their own, and the button that closes it, the player and what else there is to do
+stay in sight. It is the same window for a find, a song, a verse and an exercise. The longest page among the free
+pieces, a piano part of 780 bars, is drawn whole in a second.
+
+Where some bars of a longer piece were shown, the last of them had no line at its end, as if the piece broke off there:
+it has one now. And the lesson on bars has one more step, about the short note before the first bar line and what
+becomes of the lines after it.
+
+The arrow of every list stood nearer to the edge than its text, and the arrows of the buttons beside it were tiny. The
+drawn line of a voice is called a graph, and lines that only told what one had just done oneself are gone.
+
+| Measured | Before | Now |
+| --- | --- | --- |
+| The plugin's main file | 4.465 MB | 3.033 MB, and 2.5 MB in 21 files beside it |
+| What it adds to Obsidian's own start, the middle of 6 | 56 ms | 39 ms |
+| From the first click on the icon to the first page | 190 ms | 172 ms |
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,126, all pass |
+| Browser tests, those that the change touches | 285 of 366, all pass |
+| Inside Obsidian 1.15.1, those that the change touches | 46 of 65, all pass |
+| The space bar on every button that plays something, on every page | about 150, held and gone on with |
+
+Found by these tests and mended: Chrome puts a part of the sound to sleep that nothing goes through, and what had been
+held there stayed silent when it went on. Under the window the page grew shorter, and came back at another place. Once
+a button was gone that had been pressed last, no key scrolled the notes or closed the window. On a phone held sideways
+the window was cut off.
+
+Not proven here: whether Obsidian's own Sync brings the folder `parts` to a second device. If it does not, the files
+are fetched there. And nobody has listened to the tune in the lesson, or to how a sound is held.

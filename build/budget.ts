@@ -17,6 +17,6 @@ export function overBudget(bytes: number, budget = MAIN_BUDGET): string | null {
   return (
     `main.js weighs ${megabytes(bytes)} MB, and the most it may weigh is ${megabytes(budget)} MB. ` +
     'Obsidian’s own sync carries no file over 5 MB on its smaller plan. ' +
-    'Put what is big and is not code into a file beside it (see build/piano.ts), or fetch it when it is wanted.'
+    'Put what is big and is not code into a file beside it (see build/parts.ts), or fetch it when it is wanted.'
   );
 }

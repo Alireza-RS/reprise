@@ -39,8 +39,8 @@ export const COMING_HOME: LessonInFarsi = {
       ],
       after: [
         [
-          'بار اول یه چیزی کم بود. هیچ‌کس نگفته بود چی، ولی گوش‌هات می‌دونستن. به اون نتی که جمله باهاش تموم شد می‌گیم *نت اصلی*. توی شکل‌ها همون خط‌چینه.',
-          'The first time something was missing. Nobody had said what, but your ears knew. The note with which the phrase was over we call the *home note*. In the drawings it is the dashed line.',
+          'بار اول یه چیزی کم بود. هیچ‌کس نگفته بود چی، ولی گوش‌هات می‌دونستن. به اون نتی که جمله باهاش تموم شد می‌گیم *نت اصلی*. توی نمودارها همون خط‌چینه.',
+          'The first time something was missing. Nobody had said what, but your ears knew. The note with which the phrase was over we call the *home note*. In the graphs it is the dashed line.',
         ],
       ],
     },

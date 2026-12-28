@@ -6,7 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useSettled } from '../../app/hooks';
 import { NoAnswer, viewWindow } from '../../app/host';
-import { isOn, play, stop } from '../../app/player';
+import { resumeOf, isOn, play, stop } from '../../app/player';
 import { go, href } from '../../app/router';
 import { chooseSong, songs } from '../../app/state';
 import { SONG_FILES } from '../../engine/files/read';
@@ -200,6 +200,7 @@ function Find(props: FindProps) {
         <div class="row">
           <PlayButton
             isOn={plays}
+            onGoOn={resumeOf(called)}
             disabled={isBusy && !plays}
             onClick={() => void hear()}
             data-testid="find-hear"

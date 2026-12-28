@@ -31,6 +31,7 @@ import { Logo } from '../ui/Logo';
 import { backTo } from '../ui/back';
 import { useDrop } from '../ui/drop';
 import { isBeside, isMenuOpen, MenuSheet, SideMenu } from '../ui/Menu';
+import { Hung } from '../ui/Over';
 import { PageBar } from '../ui/PlayerBar';
 import { Title } from '../ui/Title';
 import { APP_NAME } from './brand';
@@ -39,6 +40,7 @@ import { HOST, recordPlace } from './host';
 import { followPages, stop } from './player';
 import { styledBox } from './paint';
 import { followLinksIn, route, STAYS } from './router';
+import { followSpace } from './space';
 import { boot, bootError, booted, prefs, store, verses } from './state';
 import { isDarkAround, watchLook } from './theme';
 import { endVault, flushFolder, initVault, saveSoon } from './vault';
@@ -191,6 +193,7 @@ function App({ notices }: { notices?: ComponentChildren }) {
     <>
       <Frame />
       {isMenuOpen.value && <MenuSheet />}
+      <Hung />
       <PageBar />
       {notices}
     </>
@@ -281,6 +284,7 @@ export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => v
   const takeOut = draw(<App notices={notices} />, box);
   const stopLook = watchLook();
   const stopFollowing = followPages();
+  const stopSpace = followSpace();
   // Everything that has to be there at once is on its way by then.
   // (Only from where the app itself lies. Another site is asked when somebody wants to hear a note.)
   const piano = window.setTimeout(
@@ -297,6 +301,7 @@ export function mountApp(box: HTMLElement, notices?: ComponentChildren): () => v
     stopMidi();
     stopLook();
     stopFollowing();
+    stopSpace();
     stopLinks?.();
     takeOut();
   };

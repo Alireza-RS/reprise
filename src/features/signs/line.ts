@@ -9,7 +9,7 @@ import { readPlaced } from '../../engine/score/abc';
 import type { Place } from '../../engine/score/edit';
 import type { Instrument } from '../../engine/score/players';
 import { needOfLine, type Need } from '../../engine/score/room';
-import { barLength, eventTicks } from '../../engine/score/sheet';
+import { barLength, eventTicks, hasPickup, meterTicks } from '../../engine/score/sheet';
 import { beatTicksFor, TICKS_PER_WHOLE } from '../../engine/score/ticks';
 import type { Stage } from '../../ui/demos/kit';
 import { asPlayed } from '../songs/player';
@@ -77,8 +77,10 @@ export function lineOf(abc: string, who: Instrument | null = null, tempo = TEMPO
       at += dur;
     });
     const length = barLength(bar);
+    // (A short bar at the beginning has the last beats of a whole one.)
+    const missing = b === 0 && hasPickup(sheet) ? meterTicks(sheet.meter) - length : 0;
     for (let n = 0; n * beatTicks < length - 1; n += 1)
-      beats.push({ at: now + n * beatTicks * tick, name: String(n + 1) });
+      beats.push({ at: now + n * beatTicks * tick, name: String(missing / beatTicks + n + 1) });
     now += length * tick;
   });
   const { events, marks } = asPlayed(sheet, false, [who], true);

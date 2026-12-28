@@ -14,7 +14,7 @@ import { CHORD_SHAPES, soundingOf } from '../../engine/guitar/chords';
 import { strumRhythm, swingsOf } from '../../engine/guitar/strum';
 import { patternTimeline } from '../../engine/time/timeline';
 import { Dock } from '../../ui/Dock';
-import { SignButton } from '../../ui/Sign';
+import { PlayButton, SignButton } from '../../ui/Sign';
 import { BeatLights, countInWords, RunReport, RunStatus, lightsOf } from '../time/parts';
 import { useTimedRun, type RunOutcome, type TimedRun } from '../time/run';
 import { useStrums } from './listen';
@@ -156,14 +156,13 @@ export function StrumDrill({ def, fresh, onDone }: DrillProps) {
                 <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
                 <RunStatus demo={run.demo} phase={run.phase} doing="Strum" />
                 {run.demo && (
-                  <SignButton
+                  <PlayButton
+                    isOn
                     class="quiet"
                     onClick={() => {
                       player.current?.stop();
                       run.stop();
                     }}
-                    sign="stop"
-                    says="Stop"
                   />
                 )}
               </div>

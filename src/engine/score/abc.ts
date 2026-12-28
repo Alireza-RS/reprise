@@ -262,12 +262,19 @@ export function signTable(sheet: Sheet, holds: readonly { key: SheetKey }[]): Si
 
 const isRest = (event: SheetEvent) => event.pitches.length === 0;
 
-/** What stands between two bars, or after the last. The signs with which a new line begins stand on that line. */
-function lineAfter(bar: SheetBar, next: SheetBar | undefined, sameLine: boolean): string {
+/**
+ * What stands between two bars, or after the last. The signs with which a new line begins stand on that line.
+ * Where the bars are only some of a piece that `goesOn`, no final line stands after them.
+ */
+function lineAfter(
+  bar: SheetBar,
+  next: SheetBar | undefined,
+  { sameLine, goesOn }: { sameLine: boolean; goesOn: boolean },
+): string {
   const opens = sameLine && next?.opens;
   const ending = sameLine && next?.ending ? `[${next.ending}` : '';
   if (bar.closes) return `${opens ? '::' : ':|'}${ending}`;
-  if (!next) return '|]';
+  if (!next && !goesOn) return '|]';
   if (opens) return `|:${ending}`;
   if (bar.double) return `||${ending}`;
   return `|${ending}`;
@@ -349,8 +356,13 @@ const partsLine = (voices: readonly SheetVoice[]): string[] =>
       ]
     : [];
 
+/** Some bars of a piece say so in a line of the same kind: what stands after their last one is not the end. */
+const GOES_ON = '% reprise-goes-on';
+/** Whether a text holds only some bars of a piece that goes on behind them. */
+export const isPartOfMore = (abc: string): boolean => abc.split('\n').includes(GOES_ON);
+
 /** The lines above the notes: title, time signature, key, and one line for each voice. */
-function header(sheet: Sheet, isBare: boolean): string {
+function header(sheet: Sheet, { bare: isBare = false, goesOn }: WriteOptions): string {
   const many = isNamed(sheet);
   let beats = beatTicksFor(sheet.meter) / TICKS_PER_WHOLE;
   let den = 1;
@@ -372,6 +384,7 @@ function header(sheet: Sheet, isBare: boolean): string {
           handLine(takenIn(sheet)),
           waysLine(sheet),
         ].filter((line) => line !== null)),
+    ...(goesOn ? [GOES_ON] : []),
     `M:${sheet.meter.num}/${sheet.meter.den}`,
     'L:1/8',
     ...(sheet.tempo || sheet.mood
@@ -412,6 +425,8 @@ export interface WriteOptions {
   bare?: boolean;
   /** The last bar is still being written: the line that closes it is not printed, but has its room. */
   open?: boolean;
+  /** These are some bars of a piece that goes on behind them, and the line after the last is not the final one. */
+  goesOn?: boolean;
 }
 
 /** Writes a sheet as ABC text. */
@@ -443,7 +458,8 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
   const places: number[][][] = sheet.voices.map(() => []);
   const inParts = restsInParts(sheet);
   const moves = sheet.voices.map((_, v) => sheet.bars.some((bar) => bar.clefs?.[v]));
-  let text = header(sheet, options.bare ?? false);
+  const { goesOn = false } = options;
+  let text = header(sheet, options);
 
   /** From where the beats of each bar are counted: only one that is not full may begin elsewhere. */
   const lengths = sheet.bars.map(barLength);
@@ -527,8 +543,12 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
         writeBar(b, v);
         words.push(wordsUnder(sheet.bars[b]!.voices[v]!, (event) => inParts(event, b)));
         const next = sheet.bars[b + 1];
-        text += next || !options.open ? ` ${lineAfter(sheet.bars[b]!, next, b + 1 < to)}` : ' [|]';
-        if (b + 1 < to) text += ` ${changes(next!, v)}`;
+        const sameLine = b + 1 < to;
+        text +=
+          next || !options.open
+            ? ` ${lineAfter(sheet.bars[b]!, next, { sameLine, goesOn })}`
+            : ' [|]';
+        if (sameLine) text += ` ${changes(next!, v)}`;
         // A new key or time is announced at the end of the line before, as in print.
         else if (next?.key || next?.meter) text += ` ${changes(next, many ? -1 : v)}`;
       }
@@ -904,8 +924,8 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
   const own = said.length === read.length ? said : [];
   for (const voice of read) {
     if (voice.now.events.length > 0) endBar(voice);
-    // Whatever stands after the last bar, it is the end.
-    delete voice.bars.at(-1)?.double;
+    // Whatever stands after the last bar, it is the end, unless the text says that the piece goes on.
+    if (!isPartOfMore(abc)) delete voice.bars.at(-1)?.double;
   }
   if (!read.some((voice) => voice.bars.some((bar) => bar.events.some((e) => e.pitches.length))))
     throw new ScoreError('The text holds no notes.');

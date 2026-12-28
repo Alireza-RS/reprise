@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dice } from '../src/engine/random';
 import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { lineStartsAsWritten, relining } from '../src/engine/score/lines';
-import { sounding } from '../src/engine/score/sheet';
+import { someBars, sounding } from '../src/engine/score/sheet';
 import { madeUpSheet } from './helpers/sheets';
 
 // A page is as wide as the screen it is shown on. Its lines are broken for
@@ -61,5 +61,17 @@ describe('breaking a text anew', () => {
     const { abc } = relining('X:1\nM:4/4\nL:1/4\nK:C\nC D E F | G2 [|]\n').set([0, 1]);
     expect(abc).not.toMatch(/^T:/m);
     expect(abc.trimEnd().endsWith('[|]')).toBe(true);
+  });
+
+  it('ends some bars of a piece that goes on with the line that stands there', () => {
+    const sheet = readAbc('X:1\nM:4/4\nL:1/4\nK:C\nC D E F | G4 || c4 :| E4 | C4 |]\n');
+    const endOf = (bars: number, starts: readonly number[]) => {
+      const some = someBars(sheet, 0, bars - 1);
+      const written = writeSheet(some, { bare: true, goesOn: bars < sheet.bars.length });
+      const { abc } = relining(written.abc).set(starts);
+      return /\S+$/.exec(abc.trimEnd())![0];
+    };
+    expect([1, 2, 3, 4, 5].map((bars) => endOf(bars, [0]))).toEqual(['|', '||', ':|', '|', '|]']);
+    expect(endOf(4, [0, 2])).toBe('|');
   });
 });

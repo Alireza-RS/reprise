@@ -171,7 +171,7 @@ export function sayHeard(players: readonly (Instrument | null)[], hasDrums = fal
 }
 
 /** Who is heard when a piece plays, in words: "the flute, the cello, the piano and the drums". */
-export function heardIn(players: readonly (Instrument | null)[], hasDrums = false): string {
+function heardIn(players: readonly (Instrument | null)[], hasDrums = false): string {
   const names = instrumentsOf(players).map((one) => `the ${CALLED[one]}`);
   return listed([
     ...names,
@@ -1078,6 +1078,13 @@ export const pieceOfSheet = (
   about: About,
   how: { isWhole?: boolean; cast?: readonly (Instrument | null)[] } = {},
 ): Piece => pieceOf(asPlayed(sheet, how.isWhole, how.cast), about);
+
+/** The part of that piece to which a voice of the page belongs, by its name in the player. */
+export function partOfVoice(sheet: Sheet, voice: number): string {
+  const players = prefs.value.ownSounds ? playersOfSheet(sheet) : sheet.voices.map(() => null);
+  const { heads, lanes } = partsAmong(sheet.voices, players);
+  return String(heads[lanes[voice]!]);
+}
 
 /**
  * Who rests in a song, as the learner left it (see `resting` among the preferences): the names of

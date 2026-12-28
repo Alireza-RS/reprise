@@ -73,11 +73,15 @@ export function unreadable(box: Locator, parts = PRESSABLE): Promise<string[]> {
     const COLOURS = /(?:rgba?|hsla?|color|oklab|oklch|lab|lch)\([^()]*\)/g;
     /** The colours an element puts behind what is on it: one, or those a shading runs through. */
     const grounds = (el: Element): Colour[] => {
-      const { backgroundColor, backgroundImage } = getComputedStyle(el);
+      const { backgroundColor, backgroundImage, backgroundRepeat, backgroundSize } =
+        getComputedStyle(el);
       const own = read(backgroundColor);
-      const shades = backgroundImage.includes('gradient(')
-        ? [...backgroundImage.matchAll(COLOURS)].map(([colour]) => over(read(colour), own))
-        : [];
+      // (A small sign that is drawn once, as the arrow of a list is, stands beside the text and not behind it.)
+      const isSign = backgroundRepeat.startsWith('no-repeat') && /^[\d.]+px/.test(backgroundSize);
+      const shades =
+        backgroundImage.includes('gradient(') && !isSign
+          ? [...backgroundImage.matchAll(COLOURS)].map(([colour]) => over(read(colour), own))
+          : [];
       return shades.length ? shades : [own];
     };
     /** What is seen at an element, with a colour drawn on it or without: everything above it in the page counts. */

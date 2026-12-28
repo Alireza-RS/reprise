@@ -1,22 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { configureHost, followKeys, listenToKeys, momentOf } from '../src/app/host';
+import {
+  configureHost,
+  followKeys,
+  isLeftByPointer,
+  listenToKeys,
+  momentOf,
+} from '../src/app/host';
 
 // The app runs as a web page and as a tab inside Obsidian. These are the few
 // places where the two differ and a mistake would be hard to see: whose keys
 // are answered, on whose clock an event is timed, and who owns the address.
 
-/** A window that only knows about its listeners. */
+/** A window that only knows about its listeners, each named by what it listens for. */
 class PretendWindow extends EventTarget {
-  readonly listeners = new Set<unknown>();
+  listeners: string[] = [];
   override addEventListener(type: string, handler: EventListener): void {
-    this.listeners.add(handler);
+    this.listeners.push(type);
     super.addEventListener(type, handler);
   }
   override removeEventListener(type: string, handler: EventListener): void {
-    this.listeners.delete(handler);
+    this.listeners.splice(this.listeners.indexOf(type), 1);
     super.removeEventListener(type, handler);
   }
 }
+const ALL = ['keydown', 'keyup', 'pointerdown'];
 
 const boxIn = (win: PretendWindow) =>
   ({ ownerDocument: { defaultView: win } }) as unknown as HTMLElement;
@@ -30,13 +37,17 @@ function press(
     ctrlKey?: boolean;
     metaKey?: boolean;
     altKey?: boolean;
+    repeat?: boolean;
     view?: PretendWindow;
+    /** What happens to it. Default: it goes down. */
+    does?: 'keydown' | 'keyup' | 'pointerdown';
   } = {},
-): void {
-  const { in: inside = { tagName: 'DIV' }, ...held } = more;
-  const event = Object.assign(new Event('keydown'), { key, ...held });
+): Event {
+  const { in: inside = { tagName: 'DIV' }, does = 'keydown', ...held } = more;
+  const event = Object.assign(new Event(does, { cancelable: true }), { key, ...held });
   Object.defineProperty(event, 'composedPath', { value: () => [inside, { tagName: 'DIV' }, win] });
   win.dispatchEvent(event);
+  return event;
 }
 
 describe('the computer’s keys', () => {
@@ -64,7 +75,7 @@ describe('the computer’s keys', () => {
     stop();
     press(win, 'd');
     expect(heard).toEqual(['c']);
-    expect(win.listeners.size).toBe(0);
+    expect(win.listeners).toEqual([]);
   });
 
   it('are left alone when they are a shortcut of the program around the app', () => {
@@ -106,18 +117,49 @@ describe('the computer’s keys', () => {
     press(win, 'c');
     press(second, 'd');
     expect(heard).toEqual(['d']);
-    expect(win.listeners.size).toBe(0);
-    expect(second.listeners.size).toBe(1);
+    expect(win.listeners).toEqual([]);
+    expect(second.listeners).toEqual(ALL);
   });
 
   it('are listened for once, however many parts of a screen want them', () => {
     const also: string[] = [];
     const stopAlso = listenToKeys((event) => also.push(event.key));
-    expect(win.listeners.size).toBe(1);
+    expect(win.listeners).toEqual(ALL);
     press(win, 'e');
     stopAlso();
     press(win, 'f');
     expect([heard, also]).toEqual([['e', 'f'], ['e']]);
+  });
+
+  it('are left to whoever asks last where nobody else had a use for them, once for each press', () => {
+    const left: string[] = [];
+    const take = (event: KeyboardEvent) => {
+      if (event.key === 'c') event.preventDefault();
+    };
+    const stops = [
+      listenToKeys(take),
+      listenToKeys((event) => {
+        left.push(event.key);
+        event.preventDefault();
+      }, 'left over'),
+    ];
+    press(win, 'c');
+    press(win, ' ', { in: { tagName: 'INPUT' } });
+    // Held down it comes again, and going up it would press a button in some browsers.
+    expect(press(win, ' ', { repeat: true }).defaultPrevented).toBe(true);
+    expect(press(win, ' ', { does: 'keyup' }).defaultPrevented).toBe(true);
+    expect(press(win, ' ', { does: 'keyup' }).defaultPrevented).toBe(false);
+    expect(left).toEqual([' ']);
+    for (const one of stops) one();
+  });
+
+  it('go by where the pointer was, until the learner moves on with the Tab key', () => {
+    const inside = {};
+    const button = { contains: (one: unknown) => one === inside } as unknown as Element;
+    press(win, '', { does: 'pointerdown', in: inside });
+    expect(isLeftByPointer(button)).toBe(true);
+    press(win, 'Tab');
+    expect(isLeftByPointer(button)).toBe(false);
   });
 });
 

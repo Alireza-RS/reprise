@@ -36,6 +36,7 @@ import type ReprisePlugin from './main';
 import { asSpelled, foldersWithRecord, tidyPath, whyNot } from './paths';
 import { readOwn, readOwnText } from './ownfiles';
 import { bringOver, oldFileOf } from './oldfiles';
+import { openParts, part, tidyParts, type PartFacts, type PartsPlace } from './parts';
 import { pianoFrom, type FileFrom, type PianoFacts, type Shelf } from './pianofile';
 import { RepriseView, VIEW_TYPE } from './view';
 
@@ -54,11 +55,34 @@ interface TabHistory {
   back?: () => void;
 }
 
-/** What the build knows of the piano's file (build/piano.ts), and of the other instruments' (build/instruments.ts). */
+/** What the build knows of the piano's file (build/piano.ts), of the other instruments' (build/instruments.ts), and of everything else that is not code (build/parts.ts). */
 declare const __PIANO__: PianoFacts;
 declare const __INSTRUMENTS__: Record<string, PianoFacts>;
+declare const __PARTS__: Record<string, PartFacts>;
 
 const FONTS_ID = 'reprise-typefaces';
+/** A typeface as its stylesheet has it here, with the name of its file where the address belongs. */
+const FACE = /@font-face\s*\{[^{}]*part:\/\/([\w-]+)[^{}]*\}/g;
+/** The files that were read, by name, each written as an address: Obsidian lets a page take typefaces from nowhere else. */
+const faces = new Map<string, string>();
+
+const asAddress = (file: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+/** Reads the typefaces. */
+async function readTypefaces(): Promise<void> {
+  const names = Array.from(fontsCss.matchAll(FACE), ([, name]) => name!);
+  await Promise.allSettled(
+    names.map(async (name) => {
+      faces.set(name, await asAddress(new Blob([await part(name)], { type: 'font/woff2' })));
+    }),
+  );
+}
 
 /**
  * Every window has a list of the element names its pages have invented, and an
@@ -78,7 +102,10 @@ function addTypefaces(): void {
   if (document.getElementById(FONTS_ID)) return;
   const style = document.createElement('style');
   style.id = FONTS_ID;
-  style.textContent = fontsCss;
+  // (One that could not be had is left out: the device has something like it.)
+  style.textContent = fontsCss.replace(FACE, (face, name: string) =>
+    faces.has(name) ? face.replace(`part://${name}`, faces.get(name)!) : '',
+  );
   document.head.append(style);
 }
 
@@ -154,10 +181,35 @@ function placeIn(plugin: ReprisePlugin, inUse: string): RecordPlace {
   };
 }
 
-/** The folder of the recordings, inside the plugin's own. */
+/** The folders of the recordings and of everything else that is not code, inside the plugin's own. */
 const SOUNDS = 'sounds';
+const PARTS = 'parts';
 /** What the file of the piano is called beside those of the other instruments. */
 const PIANO = 'piano';
+
+/** Tells what came of fetching parts. A device that got the code alone fetches many at once: they are told in one notice. */
+function tellerOfParts(isOpen: () => boolean): PartsPlace['say'] {
+  const news = new Set<'fetched' | 'missing'>();
+  let soon = 0;
+  return (what) => {
+    news.add(what);
+    window.clearTimeout(soon);
+    soon = window.setTimeout(() => {
+      if (news.has('fetched'))
+        new Notice(
+          `${APP_NAME} has fetched what this device was missing of it, and keeps it beside the plugin.`,
+          8000,
+        );
+      // (Where the app could not open for want of it, its tab says so.)
+      if (news.has('missing') && isOpen())
+        new Notice(
+          `${APP_NAME} could not fetch a part of itself. Some of its pages are not whole until there is a connection.`,
+          8000,
+        );
+      news.clear();
+    }, 1200);
+  };
+}
 
 type Start = typeof import('../app/start');
 
@@ -184,25 +236,51 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       'this copy of Obsidian runs on an engine that is too old. Download the newest installer from obsidian.md and run it over the old one. Your notes and settings stay as they are.',
     );
   const { app } = plugin;
-  const { opensIn, folder } = await plugin.remembered();
+  const { adapter } = app.vault;
+  const beside = plugin.manifest.dir ?? `${app.vault.configDir}/plugins/${plugin.manifest.id}`;
+  /** Makes a folder of the plugin's own where there is none. One question after the other: of two that come at once the second would find it made. */
+  let making = Promise.resolve();
+  const folderMade = (path: string) =>
+    (making = making
+      .catch(() => undefined)
+      .then(async () => {
+        if (!(await adapter.exists(path))) await adapter.mkdir(path);
+      }));
+  const files: Shelf = {
+    readBinary: (path) => readOwn(adapter, path),
+    writeBinary: async (path, data) => {
+      await folderMade(path.slice(0, path.lastIndexOf('/')));
+      await adapter.writeBinary(path, data);
+    },
+    remove: async (path) => {
+      if (await adapter.exists(path)) await adapter.remove(path);
+    },
+  };
+  const ask = async (url: string) => (await requestUrl({ url, throw: false })).arrayBuffer;
+  let isOpen = false;
+  const partsFolder = normalizePath(`${beside}/${PARTS}`);
+  const parts: PartsPlace = {
+    folder: partsFolder,
+    facts: __PARTS__,
+    files,
+    list: async () =>
+      (await adapter.list(partsFolder)).files.map((path) => path.split('/').at(-1)!),
+    ask,
+    say: tellerOfParts(() => isOpen),
+  };
+  const [{ opensIn, folder }] = await Promise.all([
+    plugin.remembered(),
+    openParts(parts).catch(() => {
+      throw new Error(
+        'a part of it is not on this device yet and could not be fetched. Connect this device to the internet and open it again.',
+      );
+    }),
+    readTypefaces(),
+  ]);
   let opens = opensIn;
   const place = placeIn(plugin, folder);
   captureUrl ||= URL.createObjectURL(new Blob([captureCode], { type: 'text/javascript' }));
-  const beside = plugin.manifest.dir ?? `${app.vault.configDir}/plugins/${plugin.manifest.id}`;
   const sounds = normalizePath(`${beside}/${SOUNDS}`);
-  const soundsFolder = async () => {
-    if (!(await app.vault.adapter.exists(sounds))) await app.vault.adapter.mkdir(sounds);
-  };
-  const files: Shelf = {
-    readBinary: (path) => readOwn(app.vault.adapter, path),
-    writeBinary: async (path, data) => {
-      await soundsFolder();
-      await app.vault.adapter.writeBinary(path, data);
-    },
-    remove: async (path) => {
-      if (await app.vault.adapter.exists(path)) await app.vault.adapter.remove(path);
-    },
-  };
   /** Each instrument's file is looked for beside the plugin and fetched there once, as the piano's is. */
   const instruments = new Map<string, FileFrom>();
   /** (The beats and what is sung are packed as MP3, everything else without loss.) */
@@ -264,7 +342,7 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
         path: fileOf(name),
         older: olderOf(name),
         facts,
-        ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
+        ask,
         say: (what) => tell(what, name),
       });
       instruments.set(name, from);
@@ -276,7 +354,7 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
     path: fileOf(PIANO),
     older: olderOf(PIANO),
     facts: __PIANO__,
-    ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
+    ask,
     say: (what) =>
       new Notice(
         what === 'fetched'
@@ -288,8 +366,8 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   const facts = { [PIANO]: __PIANO__, ...__INSTRUMENTS__ };
   const all = Object.entries(facts).map(([name, { bytes }]) => ({ name, bytes }));
   // What an older version left beside the code. Nobody waits for that.
-  void soundsFolder()
-    .then(() => bringOver(app.vault.adapter, beside, facts, fileOf))
+  void folderMade(sounds)
+    .then(() => bringOver(adapter, beside, facts, fileOf))
     .catch(() => undefined);
   configureHost({
     // Every vault on this device shares one storage area, so the database carries the vault's own id.
@@ -316,7 +394,7 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       // (Its length tells a file well enough here. Before it is played its fingerprint is looked at too.)
       missing: async () => {
         const there = await Promise.all(
-          all.map(({ name }) => app.vault.adapter.stat(fileOf(name)).catch(() => null)),
+          all.map(({ name }) => adapter.stat(fileOf(name)).catch(() => null)),
         );
         return all.filter(({ bytes }, i) => there[i]?.size !== bytes);
       },
@@ -362,6 +440,9 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   );
   // Obsidian went from light to dark or back, or took on another theme.
   plugin.registerEvent(app.workspace.on('css-change', lookAround));
+  isOpen = true;
+  // Nobody waits for the rest of the parts, or for what an older version had of them.
+  void tidyParts(parts).catch(() => undefined);
   return code;
 }
 

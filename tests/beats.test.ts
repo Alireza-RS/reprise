@@ -101,7 +101,14 @@ describe('a verse that an earlier version kept', () => {
     expect(abc.split('\n').filter((line) => /\|\]?$/.test(line))).toHaveLength(4);
     const places = score.notes.map(({ startChar }) => charAt(startChar)!);
     expect(places.every((at, i) => abc[at] === 'B' && at > (places[i - 1] ?? 0))).toBe(true);
-    expect(inHalves(verse(madeUpFlow(40)).score, 16)!.abc.match(/\|/g)).toHaveLength(16);
+    const long = verse(madeUpFlow(40)).score;
+    const some = inHalves(long, { from: 16, many: 16 })!;
+    expect(some.abc.match(/\|/g)).toHaveLength(16);
+    expect(some.abc).not.toContain('|]');
+    const inSome = long.notes.filter(({ startChar }) => some.charAt(startChar) !== null);
+    expect([...new Set(inSome.map(({ bar }) => bar))]).toEqual(
+      long.bars.slice(16, 32).map(({ number }) => number),
+    );
     // What lies on no such place stays as it is written.
     expect(inHalves(loadSong(builtInSongs()[0]!).score)).toBeNull();
   });

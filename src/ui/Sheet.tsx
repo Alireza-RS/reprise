@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { holdPage } from '../app/scroll';
 import type { Tone } from './PageTop';
 import { PlayerBar, useCover } from './PlayerBar';
 import { Title } from './Title';
@@ -13,15 +14,20 @@ export function Sheet(props: {
   onClose: () => void;
   /** What the button that closes it says. */
   closing?: string;
+  /** It is as large as there is room and stays so, and does not scroll itself: that is left to what is in it. */
+  isFixed?: boolean;
   children: ComponentChildren;
 }) {
+  const { isFixed = false } = props;
   const panel = useRef<HTMLDivElement>(null);
   useCover();
+  // (Whoever turns a wheel beside what scrolls in it would otherwise move the page behind it.)
+  useLayoutEffect(() => (isFixed ? holdPage() : undefined), [isFixed]);
   // At once, not after the next frame: until then Escape would reach nothing.
   useLayoutEffect(() => panel.current?.focus({ preventScroll: true }), []);
   return (
     <div
-      class="sheet-over"
+      class={`sheet-over${isFixed ? ' is-fixed' : ''}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) props.onClose();
       }}
@@ -55,7 +61,7 @@ export function Sheet(props: {
           </button>
         </header>
         {props.children}
-        <PlayerBar onSheet />
+        {!isFixed && <PlayerBar onSheet />}
       </div>
     </div>
   );

@@ -237,7 +237,7 @@ G2 B/G/ | B2 A | G3- | G2 |]
 w: door swings_ wide, and I__
 `;
 
-test('the words of a sung song light up as they come, before it is added and after', async ({
+test('the words of a sung song light up as they come: under the notes before it is added, and in a picture of their own after', async ({
   page,
 }) => {
   await openFresh(page);
@@ -247,15 +247,18 @@ test('the words of a sung song light up as they come, before it is added and aft
     mimeType: 'text/plain',
     buffer: Buffer.from(SUNG),
   });
+  const notes = page.getByTestId('sheet-offer').locator('.notation');
+  await expect(notes).toContainText('stone');
+  await page.getByTestId('now-pause').click();
+  await expect(notes.locator('.n-lit').first()).toHaveText(/\w/);
+  await page.getByTestId('add-practise').click();
   const words = page.getByTestId('words');
   await expect(words).toContainText('stone');
-  await page.getByTestId('offer-hear').click();
-  await expect(words.getByTestId('word-now')).toHaveText(/\w/);
-  await expect(words).toHaveAttribute('data-row', '1', { timeout: 10_000 });
-  await page.getByTestId('add-practise').click();
-  // A line of it that is pressed is where it goes on.
   await page.getByTestId('play-song').click();
   await expect(words).toHaveAttribute('data-live', 'yes');
+  await expect(words.getByTestId('word-now')).toHaveText(/\w/);
+  await expect(words).toHaveAttribute('data-row', '1', { timeout: 10_000 });
+  // A line of it that is pressed is where it goes on.
   await words.getByTestId('words-row').last().click();
   await expect(words).toHaveAttribute('data-row', '2');
 });

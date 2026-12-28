@@ -3,6 +3,7 @@
 // in which a tone itself is the subject, for singers, and for as long as the piano
 // is not there yet.
 
+import { signal } from '@preact/signals';
 import { hzToMidi, midiToHz } from '../engine/music/pitch';
 import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
 import type { Instrument } from '../engine/score/players';
@@ -17,6 +18,8 @@ let context: AudioContext | null = null;
 let master: GainNode | null = null;
 /** After it, the loudness the learner has chosen. */
 let loudness: GainNode | null = null;
+/** And last a door, which is shut while the sound is held. */
+let door: GainNode | null = null;
 
 /** The app's own full loudness: a little under the most the sound card takes, so that several notes at once do not crackle. */
 const FULL = 0.9;
@@ -89,6 +92,40 @@ export function soundingOwn(audioSeconds: number, pc?: number, tail = OWN_SOUND_
   );
 }
 
+/** What goes on for longer than one note, through its rests too: a row of notes, a metronome, a tone that is held. */
+const going = new Set<{ into: AudioNode; until: number }>();
+
+/** Notes down that something goes on through here, to its end or until it is ended. Returns how to say that it is over. */
+export function goesOn(into: AudioNode, until = Infinity): () => void {
+  const now = soundTime();
+  for (const one of going) if (one.until < now) going.delete(one);
+  const one = { into, until };
+  going.add(one);
+  return () => void going.delete(one);
+}
+
+/** Where a way that something sounds through leads, and those that were shut for good. */
+const leadsTo = new WeakMap<AudioNode, AudioNode>();
+const shut = new WeakSet<AudioNode>();
+const isOpen = (way: AudioNode | undefined): boolean =>
+  !way || (!shut.has(way) && isOpen(leadsTo.get(way)));
+
+/** Ends whatever goes through here, now and later. */
+export function shutWay(way: GainNode): void {
+  shut.add(way);
+  way.gain.setTargetAtTime(0, soundTime(), 0.01);
+  window.setTimeout(() => way.disconnect(), 120);
+}
+
+/** What is over so soon is not worth holding, in seconds. */
+const NEARLY_OVER = 0.3;
+
+/** Whether anything plays that could be held. */
+export function isSounding(): boolean {
+  const soon = soundTime() + NEARLY_OVER;
+  return [...going, ...ownSounds].some(({ into, until }) => until > soon && isOpen(into));
+}
+
 /** Up to this share of the most a sound card takes, sound passes untouched. */
 export const UNBENT = 0.8;
 /** The loudest that may come in, as a multiple of the most a sound card takes. */
@@ -132,16 +169,30 @@ export function audio(): AudioContext {
     bend.curve = bent();
     const whole = context.createGain();
     whole.gain.value = REACH;
+    door = context.createGain();
     master.connect(halved).connect(bend).connect(whole).connect(loudness);
-    loudness.connect(context.destination);
+    loudness.connect(door).connect(context.destination);
+    // (Chrome passes over whatever nothing goes through, and what the door was told to do in that time would
+    // be lost: it would stay shut. A silence that never ends keeps it awake.)
+    const silence = context.createConstantSource();
+    silence.offset.value = 0;
+    silence.connect(door);
+    silence.start();
   }
-  if (context.state === 'suspended') void context.resume();
+  // (Whoever asks for it wants something to be heard. What is held then is over, or goes on beside it.)
+  if (isHeld.peek()) letGo(true);
+  else if (context.state === 'suspended') void context.resume();
   return context;
 }
 
+/** What the sound card's clock says, in seconds. Asking wakes nothing. */
+export const soundTime = (): number => context?.currentTime ?? 0;
+
 /** Lets the sound card rest while the app is out of sight. The next sound wakes it. */
 export function restAudio(): void {
-  if (context?.state === 'running') void context.suspend();
+  // (Whatever was held has been ended by now.)
+  letGo();
+  void context?.suspend();
 }
 
 /** Gives the sound card back for good. */
@@ -150,7 +201,15 @@ export function endAudio(): void {
   context = null;
   master = null;
   loudness = null;
+  door = null;
   ownSounds.length = 0;
+  going.clear();
+  for (const { timer } of dues) window.clearTimeout(timer);
+  dues.clear();
+  window.clearTimeout(stopping);
+  stops.length = 0;
+  goingSince = 0;
+  isHeld.value = false;
 }
 
 export function output(): AudioNode {
@@ -195,25 +254,153 @@ export function heardAfter(): number {
   return context ? outputDelay(context) : 0;
 }
 
+/** A moment as both clocks tell it: the audio clock in seconds, the page's in ms. */
+interface Moment {
+  audio: number;
+  perf: number;
+}
+
+/** Where the audio clock was stopped (see `hold`), and since when it has been going again, by the page's clock. */
+const stops: Moment[] = [];
+let goingSince = 0;
+
+function thisMoment(): Moment {
+  const ctx = context ?? audio();
+  const perf = performance.now();
+  if (goingSince === Infinity) return { audio: stops.at(-1)!.audio, perf };
+  const pair = ctx.getOutputTimestamp?.();
+  // (For an instant after a stop the browser still reports the pair from before it.)
+  if (pair?.contextTime && pair.performanceTime && pair.performanceTime > goingSince)
+    return { audio: pair.contextTime, perf: pair.performanceTime };
+  // No pair yet (the first instants of a context): work it out from the reported delay.
+  return { audio: ctx.currentTime - outputDelay(ctx), perf };
+}
+
 /** Seconds on the audio clock for a moment given on the page's clock (performance.now, in ms). */
 export function audioTimeOf(perfMs: number): number {
-  const ctx = audio();
-  const stamp = ctx.getOutputTimestamp?.();
-  if (stamp && stamp.performanceTime && stamp.contextTime) {
-    return stamp.contextTime + (perfMs - stamp.performanceTime) / 1000;
+  const now = thisMoment();
+  let at = now.audio + (perfMs - now.perf) / 1000;
+  // What was before a stop is as far from it on both clocks.
+  for (const stop of stops.toReversed()) {
+    if (at >= stop.audio) break;
+    at = Math.min(stop.audio, stop.audio + (perfMs - stop.perf) / 1000);
   }
-  // No pair yet (the first instants of a context): work it out from the reported delay.
-  return ctx.currentTime - outputDelay(ctx) + (perfMs - performance.now()) / 1000;
+  return at;
 }
 
 /** The page-clock time (ms) at which a moment on the audio clock is heard. */
 export function perfTimeOf(audioSeconds: number): number {
-  const ctx = audio();
-  const stamp = ctx.getOutputTimestamp?.();
-  if (stamp && stamp.performanceTime && stamp.contextTime) {
-    return stamp.performanceTime + (audioSeconds - stamp.contextTime) * 1000;
+  const now = thisMoment();
+  const from = stops.find(({ audio: stopped }) => audioSeconds < stopped) ?? now;
+  return from.perf + (audioSeconds - from.audio) * 1000;
+}
+
+// All that sounds has been handed to the sound card together with the moments at which it begins
+// and ends, and those are moments of the audio clock. So everything is held by stopping that one
+// clock, and it goes on from the very spot when the clock goes on. What the page does along with
+// the sound, such as lighting up a note, has to wait for the same clock.
+
+/** Whether what plays is held at its spot. */
+export const isHeld = signal(false);
+
+/** What is to be done at some moment of the audio clock. */
+interface Due {
+  at: number;
+  then: () => void;
+  timer: number;
+}
+const dues = new Set<Due>();
+
+function waitFor(due: Due): void {
+  window.clearTimeout(due.timer);
+  due.timer = window.setTimeout(
+    () => {
+      dues.delete(due);
+      due.then();
+    },
+    Math.max(0, (due.at - soundTime()) * 1000),
+  );
+}
+
+/** Does something so many seconds from now, counted by the audio clock. Returns how to call it off. */
+export function after(seconds: number, then: () => void): () => void {
+  const due: Due = { at: soundTime() + seconds, then, timer: 0 };
+  dues.add(due);
+  if (!isHeld.peek()) waitFor(due);
+  return () => {
+    dues.delete(due);
+    window.clearTimeout(due.timer);
+  };
+}
+
+/** What is to be done later by one who may have to call all of it off. */
+export class Later {
+  private readonly all = new Set<() => void>();
+
+  in(seconds: number, then: () => void): void {
+    const callOff = after(seconds, () => {
+      this.all.delete(callOff);
+      then();
+    });
+    this.all.add(callOff);
   }
-  return performance.now() + (audioSeconds - ctx.currentTime + outputDelay(ctx)) * 1000;
+
+  callOff(): void {
+    for (const one of this.all) one();
+    this.all.clear();
+  }
+}
+
+/** Does something every so many ms, except while all is held. Returns how to end it. */
+export function every(ms: number, then: () => void): () => void {
+  const timer = window.setInterval(() => {
+    if (!isHeld.peek()) then();
+  }, ms);
+  return () => window.clearInterval(timer);
+}
+
+/** The door shuts and opens in so many seconds: a wave that is cut off in its middle is heard as a crack. */
+const SHUTS_IN = 0.012;
+/** So much later it opens for something new. By then what is ended for it has died away. */
+const MAKES_WAY = 0.04;
+let stopping = 0;
+
+/** Holds everything that plays at its spot, until it is let go on or something else is to be heard. */
+export function hold(): void {
+  if (!context || !door || isHeld.peek()) return;
+  isHeld.value = true;
+  for (const { timer } of dues) window.clearTimeout(timer);
+  const t = context.currentTime;
+  door.gain.cancelScheduledValues(t);
+  door.gain.setValueAtTime(door.gain.value, t);
+  door.gain.linearRampToValueAtTime(0, t + SHUTS_IN);
+  stopping = window.setTimeout(
+    () => {
+      const perf = performance.now();
+      stops.push({ audio: audioTimeOf(perf), perf });
+      goingSince = Infinity;
+      void context?.suspend();
+    },
+    1000 * SHUTS_IN + 10,
+  );
+}
+
+/** Lets everything go on from the spot where it was held. */
+export function letGo(isForNew = false): void {
+  if (!context || !door || !isHeld.peek()) return;
+  isHeld.value = false;
+  window.clearTimeout(stopping);
+  if (goingSince === Infinity) goingSince = performance.now();
+  const t = context.currentTime;
+  const opens = t + (isForNew ? MAKES_WAY : 0);
+  door.gain.cancelScheduledValues(t);
+  door.gain.setValueAtTime(isForNew ? 0 : door.gain.value, t);
+  if (isForNew) door.gain.setValueAtTime(0, opens);
+  door.gain.linearRampToValueAtTime(1, opens + SHUTS_IN);
+  void context.resume().then(() => {
+    // (It may be held again already.)
+    if (!isHeld.peek()) dues.forEach(waitFor);
+  });
 }
 
 export type Voice = 'keys' | 'pluck' | 'sine' | 'hum' | 'bright';
@@ -455,6 +642,7 @@ export function playSamples(
   level.gain.value = options.gain ?? 0.6;
   source.connect(level).connect(options.target ?? output());
   source.start(when);
+  goesOn(options.target ?? output(), when + samples.length / sampleRate);
   return when + samples.length / sampleRate;
 }
 
@@ -553,6 +741,7 @@ export function click(
   osc.connect(env).connect(target);
   osc.start(t);
   osc.stop(t + CLICK_SECONDS + 0.01);
+  goesOn(target, t);
   return t;
 }
 
@@ -634,6 +823,7 @@ export function wayInto(target: AudioNode, isOn: boolean): Way {
   const [open, hand] = [ctx.createGain(), ctx.createGain()];
   open.gain.value = isOn ? 1 : 0;
   open.connect(hand).connect(target);
+  leadsTo.set(open, target);
   /** From what it is now, without a crack. */
   const hold = ({ gain }: GainNode, t: number) => {
     gain.cancelScheduledValues(t);
@@ -684,21 +874,13 @@ export function playSequence(
   if (!options.isPiece) makeWay();
   const ctx = audio();
   const start = options.startAt ?? ctx.currentTime + (options.startIn ?? 0.08);
-  const timers = new Set<number>();
-  const later = (fn: () => void, seconds: number) => {
-    const id = window.setTimeout(
-      () => {
-        timers.delete(id);
-        fn();
-      },
-      Math.max(0, seconds * 1000),
-    );
-    timers.add(id);
-  };
+  const later = new Later();
   // Notes given to the audio clock cannot be called back one by one. So they all go through one
   // tap, which is closed when the tune is stopped, and nothing else that sounds is touched by it.
   const tap = ctx.createGain();
-  tap.connect(options.target ?? output());
+  const target = options.target ?? output();
+  tap.connect(target);
+  leadsTo.set(tap, target);
   /** The ways of the lanes into that tap, and which of them are closed. */
   const lanes = new Map<number, Way>();
   const closed = new Set(options.without);
@@ -742,16 +924,17 @@ export function playSequence(
     while (next < inOrder.length) {
       if (waiting >= WAITING && startOf(next) > ctx.currentTime + LOOK_AHEAD) return;
       const index = inOrder[next]!;
-      if (options.onNote) later(() => options.onNote!(index), startOf(next) - ctx.currentTime);
+      if (options.onNote) later.in(startOf(next) - ctx.currentTime, () => options.onNote!(index));
       sound(index);
       waiting += workOf(events[index]!);
       next += 1;
     }
-    window.clearInterval(interval);
-    if (options.onEnd) later(options.onEnd, end - ctx.currentTime + 0.06);
+    rest();
+    if (options.onEnd) later.in(end - ctx.currentTime + 0.06, options.onEnd);
   };
-  const interval = window.setInterval(pump, LOOK_EVERY_MS);
+  const rest = every(LOOK_EVERY_MS, pump);
   pump();
+  const isOver = goesOn(tap, end);
   let stopped = false;
   return {
     start,
@@ -769,8 +952,9 @@ export function playSequence(
     stop() {
       if (stopped) return;
       stopped = true;
-      window.clearInterval(interval);
-      timers.forEach((id) => window.clearTimeout(id));
+      rest();
+      later.callOff();
+      isOver();
       const t = ctx.currentTime;
       tap.gain.setValueAtTime(1, t);
       tap.gain.linearRampToValueAtTime(0, t + 0.03);

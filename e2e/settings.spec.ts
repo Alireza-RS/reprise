@@ -927,12 +927,12 @@ const DOES: Record<OnThePage, Check> = {
           .getByTestId('song-file')
           .setInputFiles({ name: 'duo.abc', mimeType: 'text/plain', buffer: Buffer.from(duo) });
         await sounded(page);
-        await page.getByTestId('offer-hear').click();
-        await expect(page.getByTestId('offer-hear')).toHaveAccessibleName('Stop');
+        await page.getByTestId('now-pause').click();
+        await expect(page.getByTestId('now-pause')).toHaveAccessibleName('Pause');
         // The last note is handed over two seconds before it sounds.
         await page.waitForTimeout(4500);
         const all = await sounded(page);
-        await page.getByTestId('offer-hear').click();
+        await page.getByTestId('now-stop').click();
         return all;
       };
       /** The keys that came from the violin's file, by where in it each lies and how fast it ran. A tone may run round in its middle, and the last one ends as it was recorded. */
@@ -994,12 +994,12 @@ const DOES: Record<OnThePage, Check> = {
         await page
           .getByTestId('song-file')
           .setInputFiles({ name: 'swell.abc', mimeType: 'text/plain', buffer: Buffer.from(swell) });
-        await page.getByTestId('offer-hear').click();
-        await expect(page.getByTestId('offer-hear')).toHaveAccessibleName('Stop');
+        await page.getByTestId('now-pause').click();
+        await expect(page.getByTestId('now-pause')).toHaveAccessibleName('Pause');
         await recordStart(page);
         await page.waitForTimeout(5000);
         const recording = await recordedSamples(page);
-        await page.getByTestId('offer-hear').click();
+        await page.getByTestId('now-stop').click();
         const zero = begins(recording);
         const at = (second: number) => loudAt(recording, zero + second, 0.5);
         return at(3) / at(0.4);
@@ -1041,8 +1041,8 @@ const DOES: Record<OnThePage, Check> = {
         await page
           .getByTestId('song-file')
           .setInputFiles({ name: 'hall.abc', mimeType: 'text/plain', buffer: Buffer.from(chord) });
-        await page.getByTestId('offer-hear').click();
-        await expect(page.getByTestId('offer-hear')).toHaveAccessibleName('Stop');
+        await page.getByTestId('now-pause').click();
+        await expect(page.getByTestId('now-pause')).toHaveAccessibleName('Pause');
         await recordStart(page);
         await page.waitForTimeout(2600);
         const recording = await recordedSamples(page);

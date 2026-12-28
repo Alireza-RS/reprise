@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { dayPhrase, plural, timePhrase } from '../../app/format';
 import { useDocs } from '../../app/hooks';
-import { stop } from '../../app/player';
+import { resumeOf, stop } from '../../app/player';
 import { go } from '../../app/router';
 import { docsVersion, store } from '../../app/state';
 import { partnersOf, songOf } from '../../engine/files/filesong';
@@ -19,7 +19,7 @@ import { More } from '../../ui/More';
 import { PlayButton } from '../../ui/Sign';
 import { playableOf, type Playable } from '../instruments/families';
 import { keepDraft, newDraftId } from '../songs/drafts';
-import { begin, change, isPlayingOn, keep, KIND, type Desk, type Take } from './desk';
+import { begin, change, isPlayingOn, keep, KIND, nameOn, type Desk, type Take } from './desk';
 import { ChooseInstrument } from './Keys';
 import { placeCalled } from './words';
 
@@ -97,6 +97,7 @@ function One(props: { desk: Desk; take: Take; called: string; isKept: boolean })
       <span class="row left">
         <PlayButton
           isOn={isHeard}
+          onGoOn={resumeOf(nameOn(desk))}
           class={isHeard ? '' : 'primary'}
           onClick={() => (isHeard ? stop() : hear(false))}
           data-testid="take-hear"

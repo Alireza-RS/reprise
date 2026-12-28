@@ -5,7 +5,7 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { viewWindow } from '../../app/host';
-import { audio, audioReady, playSequence } from '../../audio/engine';
+import { audio, audioReady, audioTimeOf, playSequence } from '../../audio/engine';
 import { stage } from '../../audio/stage';
 import { TO_PRACTISE_ON } from '../../content/tunes';
 import { builtInSongs } from '../../engine/songs/library';
@@ -181,7 +181,7 @@ function LineDemo(props: {
         playBehind(band, origin, bar, end),
       );
       const step = () => {
-        const at = audio().currentTime - (audio().outputLatency || 0) - origin;
+        const at = audioTimeOf(performance.now()) - origin;
         if (at > end) return off();
         position.value = at;
         frame = view.requestAnimationFrame(step);

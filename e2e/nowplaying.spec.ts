@@ -88,7 +88,7 @@ test('what plays is held, taken up where it was, moved to another place, and end
   expect((await recordedSound(page)).peak).toBeLessThan(0.0005);
   await expect(clock).toHaveText(stood);
   await expect(bar).toBeVisible();
-  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Stop');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Go on');
   const before = (await sounded(page)).tones;
   const begun = before.filter(({ at }) => at < heldAt);
   expect(begun.length).toBeGreaterThanOrEqual(4);
@@ -142,8 +142,8 @@ test('a find is looked at more closely while it plays: the music goes on without
   const lit = first.locator('.notation .n-lit').first();
   await expect(lit).toBeVisible();
   await first.getByRole('button', { name: 'Look closer' }).click();
-  const offer = page.getByTestId('offer');
-  await expect(offer.getByTestId('offer-hear')).toHaveAccessibleName('Stop');
+  const offer = page.getByTestId('sheet-offer');
+  await expect(offer.getByTestId('now-pause')).toHaveAccessibleName('Pause');
   await expect(offer.locator('.notation .n-lit').first()).toBeVisible();
   await page.waitForTimeout(2000);
   await page.getByTestId('sheet-close').click();
@@ -347,7 +347,7 @@ test('the way to a newer song stands under the box, and what is found comes befo
     mimeType: 'application/vnd.recordare.musicxml',
     buffer: Buffer.from(mxl(EASY)),
   });
-  await expect(page.getByTestId('offer')).toContainText('G major, 3/4, 8 bars');
+  await expect(page.getByTestId('sheet-offer')).toContainText('G major, 3/4, 8 bars');
   await expect(page.getByTestId('offer-title')).toHaveValue('A Made-up Tune');
 });
 
@@ -430,12 +430,12 @@ test('the steps to a newer song keep the width they need: at every width of the 
   expect(lines).toBe(1);
 });
 
-test('the page goes along with the music, the line that plays at its top, leaves it to whoever scrolls, and comes back when it is asked to', async ({
+test('long notes stay short on their page while they play. A window that keeps its size has all of them: they go along with the music until somebody scrolls, and come back when they are asked to', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await openFresh(page);
-  // A bar in a second, on more lines than the screen has room for.
+  // A bar in a second, on more lines than the window has room for.
   const abc = WALK.replace('Q:1/4=120', 'Q:1/4=240').replace('A Long Walk', 'A Quick Walk');
   const data = {
     id: 'walk',
@@ -448,42 +448,71 @@ test('the page goes along with the music, the line that plays at its top, leaves
   await withDocs(page, [{ kind: 'song', id: 'walk', data }]);
   await page.reload();
   await page.goto('./#/song/walk');
-  await page.getByTestId('show-all').click();
-  await page.getByTestId('play-song').click();
-  /** How far the line that sounds stands under the top of the box that the notes are scrolled in, and how far that and the page are scrolled. */
+  /** Of the notes in the window, or else on the page: how many lines there are, which of them sounds, how far under the top of its box it stands, and how far that is scrolled. */
   const places = () =>
     page.evaluate(() => {
-      const box = document.querySelector('.notation')!;
-      const line = box.querySelector('.n-lit')?.closest('.abcjs-staff-wrapper');
-      const under = line ? line.getBoundingClientRect().top - box.getBoundingClientRect().top : NaN;
-      return { under, scrolled: `${Math.round(box.scrollTop)} ${Math.round(window.scrollY)}` };
+      const box =
+        document.querySelector('.sheet .notation') ?? document.querySelector('.notation')!;
+      const lines = [...box.querySelectorAll('.abcjs-staff-wrapper')];
+      const at = lines.findIndex((line) => line.querySelector('.n-lit'));
+      const { top = NaN } = lines[at]?.getBoundingClientRect() ?? {};
+      const under = top - box.getBoundingClientRect().top;
+      return { many: lines.length, at, under, scrolled: Math.round(box.scrollTop) };
     });
+  await expect(page.locator('.notation svg').first()).toBeVisible();
+  const { many } = await places();
+  const knob = page.getByTestId('now-where');
+  await page.getByTestId('play-song').click();
+  for (const second of ['10', '30']) {
+    await knob.fill(second);
+    await expect.poll(places).toMatchObject({ many, at: 0 });
+  }
+  await page.getByTestId('now-stop').click();
+
+  await page.getByTestId('show-all').click();
+  const pageAt = await page.evaluate(() => window.scrollY);
+  const sheet = page.getByTestId('sheet-notes');
+  const play = page.getByTestId('now-pause');
+  /** Where everything stands that is not to move: the window, its button to close it and the player's. */
+  const fixed = () =>
+    Promise.all([sheet, page.getByTestId('sheet-close'), play].map((it) => it.boundingBox()));
+  const atRest = await fixed();
   const isAtTheTop = () =>
     expect
       .poll(async () => {
-        const { under } = await places();
-        return under >= 0 && under < 40;
+        const { at, under } = await places();
+        return at > many && under >= 0 && under < 40;
       })
       .toBe(true);
+  // The knob finds a place before anything plays.
+  await knob.fill('20');
+  await isAtTheTop();
+  await play.click();
+  await expect(play).toHaveAccessibleName('Pause');
+  await knob.fill('30');
+  await isAtTheTop();
   const back = page.getByTestId('to-music');
-  for (const second of ['20', '30', '40']) {
-    await page.getByTestId('now-where').fill(second);
-    await isAtTheTop();
-  }
   await expect(back).toHaveCount(0);
+  expect(await fixed()).toEqual(atRest);
 
-  await page.locator('.notation').hover();
-  await page.mouse.wheel(0, -900);
+  const { scrolled: before } = await places();
+  await sheet.locator('.notation').hover();
+  await page.mouse.wheel(0, -300);
   await expect(back).toBeVisible();
-  await page.waitForTimeout(500);
-  const { scrolled } = await places();
+  await expect.poll(async () => (await places()).scrolled).toBe(before - 300);
   // Long enough for the music to come to another line.
   await page.waitForTimeout(5000);
-  expect((await places()).scrolled).toBe(scrolled);
+  expect((await places()).scrolled).toBe(before - 300);
   await back.click();
   await isAtTheTop();
-  expect((await places()).scrolled).not.toBe(scrolled);
   await expect(back).toHaveCount(0);
+
+  // Closed, it plays on, and the page is where it was.
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(pageAt);
+  await expect.poll(places).toMatchObject({ many, at: 0 });
+  await expect(play).toHaveAccessibleName('Pause');
 });
 
 test('on a phone a song keeps the note that sounds in sight, and no sign of its notes is cut off', async ({
@@ -561,14 +590,17 @@ test('the words over the notes say what they mean, and while a piece plays its b
     mimeType: 'text/plain',
     buffer: Buffer.from(abc),
   });
-  const offer = page.getByTestId('offer');
+  const offer = page.getByTestId('sheet-offer');
 
+  await page.getByTestId('to-other').click();
+  await offer.getByText('What the words over the notes mean').click();
   const said = offer.getByTestId('said');
   await expect(said).toContainText('Andante At a walking pace.', { useInnerText: true });
   await expect(said).toContainText('Sweetly.');
   // (What is English already needs no explanation.)
   await expect(said).not.toContainText('asleep');
   // A finger on the word itself.
+  await page.getByTestId('to-notes').click();
   const dolce = offer.locator('.notation text', { hasText: 'dolce' }).first();
   await dolce.scrollIntoViewIfNeeded();
   await dolce.click();
@@ -590,7 +622,7 @@ test('the words over the notes say what they mean, and while a piece plays its b
     }, `[data-testid="${box}"]`);
   const everywhere = async (box: string) => {
     const all = new Set([await sizes(box)]);
-    await page.getByTestId(box === 'offer' ? 'offer-hear' : 'play-song').click();
+    await page.getByTestId(box === 'song' ? 'play-song' : 'now-pause').click();
     for (const seconds of ['0', '5', '9', '14', '20']) {
       await page.getByTestId('now-where').fill(seconds);
       await expect(page.locator(`[data-testid="${box}"] .n-lit`).first()).toBeVisible();
@@ -599,7 +631,8 @@ test('the words over the notes say what they mean, and while a piece plays its b
     await page.getByTestId('now-stop').click();
     return [...all];
   };
-  expect(await everywhere('offer')).toHaveLength(1);
+  expect(await everywhere('sheet-offer')).toHaveLength(1);
+  await page.getByTestId('to-other').click();
   await page.getByTestId('add-later').click();
   await page.getByRole('link', { name: /words/i }).first().click();
   await expect(page.getByTestId('song').getByTestId('said')).toContainText(

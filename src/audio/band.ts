@@ -4,8 +4,8 @@
 
 import { PLAYERS, type Player, type Stroke } from '../engine/charts/band';
 import { readKit, speedFor, type SoundName } from '../engine/charts/kit';
-import { inflate } from '../engine/files/zip';
 import {
+  after,
   audio,
   endOwnSounds,
   noteOwnSound,
@@ -41,20 +41,18 @@ const LOUD = 0.74;
 
 let buffers: Promise<ReadonlyMap<SoundName, AudioBuffer>> | null = null;
 
-/** The recordings, unpacked when the band is first wanted. */
+/** The recordings, read when the band is first wanted. */
 function theBuffers(): Promise<ReadonlyMap<SoundName, AudioBuffer>> {
-  buffers ??= import('../../borrowed/drums/sounds.bin?packed').then(async ({ default: packed }) => {
-    const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
-    const kit = readKit(await inflate(bytes, 'deflate-raw', 'sounds'));
+  buffers ??= import('../../borrowed/drums/sounds.bin?packed').then(async ({ default: bytes }) => {
     return new Map(
-      Array.from(kit, ([name, { rate, samples }]) => {
+      Array.from(readKit(await bytes()), ([name, { rate, samples }]) => {
         const buffer = audio().createBuffer(1, samples.length, rate);
         buffer.getChannelData(0).set(samples);
         return [name, buffer];
       }),
     );
   });
-  // (A web page fetches them from its own site, which can fail. Then the next time tries again.)
+  // (They may have to be fetched, which can fail. Then the next time tries again.)
   buffers.catch(() => (buffers = null));
   return buffers;
 }
@@ -178,7 +176,7 @@ export async function playBand(
     { startAt: start, target: into },
   );
   noteOwnSound(null, start, start + (to - from) * eighth, all);
-  const timer = window.setTimeout(how.onEnd, (startIn + (to - from) * eighth) * 1000 + 80);
+  const callOff = after(startIn + (to - from) * eighth + 0.08, how.onEnd);
   let isOn = true;
   return {
     start,
@@ -186,7 +184,7 @@ export async function playBand(
     stop() {
       if (!isOn) return;
       isOn = false;
-      window.clearTimeout(timer);
+      callOff();
       playing.stop();
       endOwnSounds(all, ctx.currentTime + 0.03);
       window.setTimeout(() => all.disconnect(), 150);

@@ -694,7 +694,8 @@ button.big::after {
 }
 /*
  * Something has been cut short here: a button of its whole width, in the colour of the look, with an
- * arrow to where the rest comes. (Down for what is added, up for what goes away, on to another page.)
+ * arrow to where the rest comes. (Down for what is added, up for what goes away, on to another page, and
+ * two of them away from each other for a window.)
  */
 button.more,
 .button.more {
@@ -720,6 +721,9 @@ button.more,
 }
 a.more::after {
   rotate: -90deg;
+}
+.more.apart::after {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M9.5 2H14v4.5M14 2 9 7M6.5 14H2V9.5M2 14l5-5'/%3E%3C/svg%3E");
 }
 @media (forced-colors: active) {
   .more::after {
@@ -756,6 +760,9 @@ button.corner {
   width: 1.8rem;
   height: 1.8rem;
   fill: currentColor;
+}
+.play-sign.points {
+  transform: scaleX(var(--onward, 1));
 }
 button.play-button.big {
   place-content: center;
@@ -906,6 +913,46 @@ textarea {
   border-radius: var(--radius-ctl);
   padding: 0.5rem 0.6rem;
   max-width: 100%;
+}
+/* Where a line ends, and which way "on" is: both go by the way one reads. */
+[dir='rtl'] {
+  --end: left;
+  --onward: -1;
+}
+[dir='ltr'] {
+  --end: right;
+  --onward: 1;
+}
+/* The browser's own arrow sticks to the edge of a list, whatever room its text has. This one, two short
+   strokes that meet, is as far from its edge as the text is from the other. */
+select {
+  /* A stroke goes by so far from the lower corner of its half, and is soft at its edges. */
+  --at: 0.343rem;
+  --half: 0.06rem;
+  --stroke:
+    transparent calc(var(--at) - var(--half) - 0.5px),
+    currentColor calc(var(--at) - var(--half) + 0.5px) calc(var(--at) + var(--half) - 0.5px),
+    transparent calc(var(--at) + var(--half) + 0.5px);
+  appearance: none;
+  padding-inline-end: 2.1rem;
+  background-image:
+    linear-gradient(calc(45deg * var(--onward, 1)), var(--stroke)),
+    linear-gradient(calc(-45deg * var(--onward, 1)), var(--stroke));
+  /* (Each half is a little higher than wide, so that the strokes meet in a point. And they overlap: a
+     browser puts both on whole pixels, which could leave a gap.) */
+  background-size: 0.4rem 0.485rem;
+  background-repeat: no-repeat;
+  background-position:
+    var(--end, right) calc(0.6rem + 0.4rem - 0.7px) center,
+    var(--end, right) 0.6rem center;
+  text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    padding-inline-end: 0.6rem;
+    background-image: none;
+  }
 }
 input[type='text']:focus,
 input[type='number']:focus,
@@ -1162,11 +1209,14 @@ td {
   margin-top: 0.5rem;
 }
 
-/* Notation */
+/*
+ * Notation. A bar that is wider than the page can be moved sideways. Up and down nothing moves in it by
+ * itself: a wheel or a finger over the notes moves the page, as it does everywhere else.
+ */
 .notation {
   color: var(--ink);
   max-width: 100%;
-  overflow-x: auto;
+  overflow: auto hidden;
 }
 /* The music itself, and what lies over it. */
 .notation .drawn {
@@ -1177,10 +1227,18 @@ td {
   max-width: 100%;
   margin: 0 auto;
 }
-/* A long passage scrolls inside its box, which leaves room on the screen for the keys below. */
+/* A long passage has a box that leaves room on the screen for the keys below. The app moves the notes in
+   it, to the one that is played, and a button under it opens it. */
 .notation.follow {
-  max-height: max(46vh, calc(100vh - 14.8rem - var(--view-bottom-spacing, 0px)));
-  overflow-y: auto;
+  --others: 14.8rem;
+  max-height: max(46vh, calc(100vh - var(--others) - var(--view-bottom-spacing, 0px)));
+}
+.notation.follow:has(+ .more) {
+  --others: 18.6rem;
+}
+/* A line that is the first only for a while begins as it does in print. Its notes stand where they stood. */
+.notation.is-later .abcjs-time-signature.abcjs-l0.abcjs-m0 {
+  visibility: hidden;
 }
 .notation svg path,
 .notation svg text,

@@ -10,7 +10,7 @@ import {
   staffOf,
   viewAt,
   whoIsSeen,
-  type Paging,
+  type Laying,
   type View,
 } from '../src/engine/songs/views';
 
@@ -37,7 +37,7 @@ function pageOf(players: Record<string, readonly string[]>): Sheet {
 const times = (count: number, bar: string) => Array.from({ length: count }, () => bar);
 
 /** A piece in which every line holds two bars. */
-const twosOf = (bars: number, lines: number): Paging => ({
+const twosOf = (bars: number, lines: number): Laying => ({
   linesFrom: (_, from) =>
     Array.from({ length: Math.ceil((bars - from) / 2) }, (__, line) => from + 2 * line),
   linesOf: () => lines,
@@ -64,23 +64,23 @@ describe('what is seen', () => {
     Piano: [...times(4, TUNE), ...times(4, 'C4'), ...times(8, TUNE), ...times(4, 'C4')],
   });
 
-  const paging = twosOf(20, 2);
+  const laying = twosOf(20, 2);
 
   it('begins where the part has its first note, and ends with a full line', () => {
-    expect(firstView(song, [0], paging)).toEqual({ from: 4, to: 7, voices: [0] });
-    expect(firstView(song, [1], paging)).toEqual({ from: 0, to: 3, voices: [1] });
+    expect(firstView(song, [0], laying)).toEqual({ from: 4, to: 7, voices: [0] });
+    expect(firstView(song, [1], laying)).toEqual({ from: 0, to: 3, voices: [1] });
     const all = twosOf(20, Infinity);
     expect(firstView(song, [0], all)).toEqual({ from: 4, to: 19, voices: [0] });
   });
 
   it('is whoever plays while the singer waits, and the singer who comes in', () => {
-    const rest = firstView(song, staffOf(song, 0), paging);
+    const rest = firstView(song, staffOf(song, 0), laying);
     const seen = seenOf(song, rest.voices);
-    const at = (bar: number) => viewAt(seen, rest, bar, paging);
+    const at = (bar: number) => viewAt(seen, rest, bar, laying);
     expect(at(0)).toEqual({ from: 0, to: 3, voices: [1] });
-    expect(at(5)).toBe(rest);
+    expect(at(5)).toEqual(rest);
     expect(at(8)).toEqual({ from: 8, to: 11, voices: [1] });
-    expect(at(15)).toEqual({ from: 12, to: 15, voices: [1] });
+    expect(at(15)).toEqual({ from: 14, to: 17, voices: [1] });
     expect(at(19)).toEqual({ from: 16, to: 19, voices: [0] });
   });
 
@@ -92,45 +92,37 @@ describe('what is seen', () => {
     expect(leadersOf(sheet, { hops: 5 })).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
-  it('stays with the part that somebody looks at closely while it plays', () => {
-    const sheet = pageOf({
-      Violin: times(8, TUNE),
-      Cello: [...times(4, 'C2 E2'), ...times(4, REST)],
-    });
-    expect(seenOf(sheet, [1]).at(0)).toEqual([0]);
-    const looked = seenOf(sheet, [1], { isLookedAt: true });
-    expect(looked.slice(0, 4)).toEqual(times(4, '').map(() => [1]));
-    expect(looked.at(-1)).toEqual([0]);
-  });
-
-  it('turns pages that are full, whatever the length, the last one too', () => {
-    for (let long = 1; long <= 40; long += 1)
-      for (const lines of [2, 3, 4]) {
+  it('has the line that sounds at its top, until the last lines are reached, and is always full', () => {
+    for (let long = 1; long <= 24; long += 1)
+      for (const lines of [1, 2, 3, 4]) {
         const mine = [0];
-        const rest: View = { from: 0, to: 1, voices: [1] };
-        const seen = [rest.voices, rest.voices, ...Array.from({ length: long }, () => mine)];
-        const paging = twosOf(seen.length, lines);
-        let last: View = { from: 0, to: 1, voices: mine };
-        for (let bar = 2; bar < seen.length; bar += 1) {
-          const view = viewAt(seen, rest, bar, paging);
-          expect(view.from <= bar && bar <= view.to, `${long} bars, bar ${bar}`).toBe(true);
-          // As many lines as there are on a page, or all that there are.
-          expect(Math.ceil((view.to + 1 - view.from) / 2)).toBe(
-            Math.min(lines, Math.ceil(long / 2)),
-          );
-          if (view.from !== last.from) expect(view.from).toBeLessThanOrEqual(last.to + 1);
-          last = view;
-        }
-        expect(last.to).toBe(long + 1);
+        // Two bars of somebody else, and then one's own: all of them, or only the first ones at rest.
+        const others: View = { from: 0, to: 1, voices: [1] };
+        const own: View = { from: 2, to: Math.min(long, 2 * lines) + 1, voices: mine };
+        const seen = [others.voices, others.voices, ...Array.from({ length: long }, () => mine)];
+        const all = Math.ceil(long / 2);
+        for (const rest of [others, own])
+          for (let bar = 2; bar < seen.length; bar += 1) {
+            const view = viewAt(seen, rest, bar, twosOf(seen.length, lines));
+            const line = Math.min((bar - 2) >> 1, Math.max(0, all - lines));
+            const from = 2 + 2 * line;
+            const to = Math.min(long + 1, from + 2 * lines - 1);
+            expect(view, `${long} bars, bar ${bar}`).toEqual({ from, to, voices: mine });
+          }
       }
   });
 
-  it('is a full page also where somebody leads for a moment only', () => {
+  it('stays as it is where all lines are seen, and goes away from them only for somebody else', () => {
     const [mine, others] = [[0], [1]];
-    const rest: View = { from: 0, to: 3, voices: mine };
+    const all = twosOf(20, Infinity);
+    const rest: View = { from: 2, to: 19, voices: mine };
     const seen = Array.from({ length: 20 }, (_, b) => (b === 6 || b === 7 ? others : mine));
-    expect(viewAt(seen, rest, 6, paging)).toEqual({ from: 6, to: 9, voices: others });
-    expect(viewAt(seen, rest, 8, paging)).toEqual({ from: 8, to: 11, voices: mine });
+    for (const bar of [2, 5, 8, 19]) expect(viewAt(seen, rest, bar, all)).toEqual(rest);
+    expect(viewAt(seen, rest, 6, all)).toEqual({ from: 6, to: 19, voices: others });
+    // For a moment only, and still as many lines.
+    const few: View = { from: 0, to: 3, voices: mine };
+    expect(viewAt(seen, few, 7, laying)).toEqual({ from: 6, to: 9, voices: others });
+    expect(viewAt(seen, few, 8, laying)).toEqual({ from: 8, to: 11, voices: mine });
   });
 
   it('says whose notes they are', () => {

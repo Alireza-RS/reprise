@@ -10,6 +10,7 @@ import { DRUM_KIT, hitDrum } from '../../audio/drums';
 import {
   audio,
   audioTimeOf,
+  every,
   playSequence,
   type Sequence,
   type SequenceEvent,
@@ -316,7 +317,7 @@ export function roundOfPiece(
       }
       if (!isRound && currentTime > clock + long + 0.05) onEnd();
     };
-    const timer = window.setInterval(look, LOOK_EVERY);
+    const rest = every(LOOK_EVERY, look);
 
     if (extras.some(({ lane }) => lane === DRUMMER)) void DRUM_KIT.fetch().catch(() => undefined);
     if (next.round === 0) {
@@ -338,7 +339,7 @@ export function roundOfPiece(
         if (isOver) return;
         isOver = true;
         changed = () => undefined;
-        window.clearInterval(timer);
+        rest();
         const heard = heardNow();
         for (const round of [...rounds.keys()].sort((a, b) => a - b))
           close(round, heard && heard.round === round ? heard.second : long, isCutAt(heard, round));

@@ -2,7 +2,7 @@
 // those that are just being looked at, and the way into the editor.
 
 import { useMemo, useState } from 'preact/hooks';
-import { isOn, play, stop } from '../../app/player';
+import { resumeOf, isOn, play, stop } from '../../app/player';
 import { go } from '../../app/router';
 import type { Mark } from '../../engine/player/piece';
 import { signatureOf, someBars, type Sheet } from '../../engine/score/sheet';
@@ -54,7 +54,7 @@ export function PageCard(props: {
   const to = Math.min(page.bars.length, from + SHOWN) - 1;
   const shown = useMemo(() => someBars(page, from, to), [page, from, to]);
   const [abc, charOf] = useMemo(() => {
-    const written = writeSheet(shown, { bare: true, open: to < page.bars.length - 1 });
+    const written = writeSheet(shown, { bare: true, goesOn: to < page.bars.length - 1 });
     const char = charIn(written);
     return [written.abc, (mark: Mark) => (typeof mark === 'number' ? null : char(mark))] as const;
   }, [shown]);
@@ -102,6 +102,7 @@ export function PageCard(props: {
       <div class="row">
         <PlayButton
           isOn={isPlaying}
+          onGoOn={resumeOf(CALLED)}
           words="Hear these bars as they are written"
           onClick={() => {
             props.onQuiet();

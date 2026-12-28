@@ -178,6 +178,16 @@ export const TIME_LESSONS: Lesson[] = [
         hint: 'Switch between three and four in a bar. Count aloud, and say ONE where the higher click falls.',
       },
       {
+        title: 'A tune can begin before its first bar',
+        text: [
+          'Say “the sun is up”. The weight falls on *sun*, and “the” only leads up to it. Many tunes start the same way, with a note or two before the first heavy beat. That is a *pickup*. A bar begins on its heavy beat, so there has to be a line right before it, and the pickup is left standing in front of that line.',
+          'The next row has no line at its start, because nothing stands there that would have to be kept apart from the bar. The line between the last bar of one row and the first bar of the next is drawn once, at the end of the upper row.',
+          'Nor does the line between two equal bars stand in the middle of the row. The row does not begin with a bar. First come the clef, the sharps or flats if there are any, the time signature, and here the pickup. The bars share what is left, and the line is in the middle of that.',
+        ],
+        demo: 'pickup',
+        hint: 'Count along with the numbers. The click is higher on every 1. Then take the pickup away and see which line goes with it.',
+      },
+      {
         title: 'The other beats are not all alike either',
         guess: {
           prompt: 'In a bar of four, which beat is the second heaviest?',
@@ -201,6 +211,7 @@ export const TIME_LESSONS: Lesson[] = [
       'Even identical sounds are heard in groups. Grouping is something the mind does.',
       'Music steers it by marking the first beat of every group. The group is a bar.',
       'The top number says how many beats a bar has, the bottom one which note is one beat.',
+      'A bar begins on its heavy beat. What leads up to the first one stands in front of the first line.',
       'Within a bar beats have different weights, and music can go with them or against them.',
     ],
     say: {

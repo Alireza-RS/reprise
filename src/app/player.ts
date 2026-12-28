@@ -14,7 +14,7 @@ import {
   type Spot,
   type SungSpot,
 } from '../engine/player/piece';
-import { goAlong } from './along';
+import { backToMusic, goAlong } from './along';
 import { viewWindow } from './host';
 import { route } from './router';
 
@@ -38,6 +38,15 @@ export const barNow = computed(() => {
 export const pageBarNow = computed(() => {
   const bar = now.value?.piece.bars[barNow.value];
   return bar?.page ?? barNow.value;
+});
+/** The moment to which somebody is moving the knob of the player just now, in seconds. The piece plays on until it is let go. */
+export const sought = signal<number | null>(null);
+/** The bar of its page that is looked for with the knob, and otherwise the one that is heard. */
+export const barSeen = computed(() => {
+  const { piece } = now.value ?? {};
+  if (!piece || sought.value === null) return pageBarNow.value;
+  const at = barAt(piece.bars, sought.value);
+  return piece.bars[at]?.page ?? at;
 });
 /** How much of that bar is over, in eighths of it: a picture need not be drawn more often than that. */
 export const shareNow = computed(() => {
@@ -146,6 +155,7 @@ export function useLights(): void {
 function begin(piece: Piece, from: number): void {
   turn += 1;
   const mine = turn;
+  unheard = null;
   // A note that began before this moment is not struck any more, and does not light up.
   const left = <T extends Spot>(spots: readonly T[]) =>
     alight(from > 0 && !piece.isRecorded ? spots.filter(({ at }) => at >= from) : spots);
@@ -176,8 +186,11 @@ const LEAD = 0.05;
 /** So much before its end is the last place to go on from, in seconds. */
 const LAST = 0.5;
 
-/** Plays a piece, from the first note on that is heard, or from another moment. Whatever played before is over. */
-export function play(piece: Piece, from?: number): void {
+/**
+ * Puts a piece into the player, at one of its moments, or where the first note of it is heard, and returns
+ * which moment that is. Whatever played before is over.
+ */
+function put(piece: Piece, isPaused: boolean, from?: number): number {
   const quiet = new Set(piece.silent?.() ?? []);
   const heard = piece.parts.filter(({ id }) => !quiet.has(id));
   const first = Math.min(...heard.map(({ spots }) => spots[0]?.at ?? Infinity));
@@ -193,9 +206,24 @@ export function play(piece: Piece, from?: number): void {
     }));
     syllable.value = [];
     position.value = place;
-    now.value = { piece, isPaused: false };
+    now.value = { piece, isPaused };
   });
-  begin(piece, place);
+  return place;
+}
+
+/** Plays a piece, from the first note on that is heard, or from another moment. */
+export const play = (piece: Piece, from?: number): void => begin(piece, put(piece, false, from));
+
+/** The piece that waits in the player and has not been heard yet. */
+let unheard: Piece | null = null;
+/** Has a piece wait in the player until somebody lets it go on. */
+export function wait(piece: Piece): void {
+  put(piece, true);
+  unheard = piece;
+}
+/** Takes such a piece out again, where nobody has let it go on. */
+export function forget(): void {
+  if (unheard && now.peek()?.piece === unheard) stop();
 }
 
 export function stop(): void {
@@ -204,6 +232,7 @@ export function stop(): void {
     halt();
     lights = [];
     syllable.value = [];
+    sought.value = null;
     now.value = null;
   });
 }
@@ -226,16 +255,38 @@ export function goOn(): void {
   begin(before.piece, position.peek());
 }
 
-/** Goes on from another place, in seconds from the beginning. */
+/** How the button of a page goes on with the page's own piece, where that is paused. */
+export const resumeOf = (name: string): (() => void) | undefined =>
+  isOn(name) && now.value!.isPaused ? goOn : undefined;
+
+/** Goes on from another place, in seconds from the beginning. A piece that is held is held there, and what is going to sound is seen. */
 export function jump(to: number): void {
   const at = now.peek();
   if (!at) return;
-  const place = Math.min(Math.max(0, to), Math.max(0, at.piece.seconds - LAST));
-  position.value = place;
+  const { piece, isPaused } = at;
+  const place = Math.min(Math.max(0, to), Math.max(0, piece.seconds - LAST));
+  batch(() => {
+    position.value = place;
+    sought.value = null;
+  });
   goAlong();
-  if (at.isPaused) return;
-  halt();
-  begin(at.piece, place);
+  if (!isPaused) {
+    halt();
+    return begin(piece, place);
+  }
+  const quiet = silent.peek();
+  batch(() => {
+    for (const [i, { id, light }] of lights.entries())
+      light.value = quiet.has(id) ? NOTHING.peek() : alight(piece.parts[i]!.spots)(place);
+    syllable.value = alight(piece.words ?? [])(place);
+  });
+  backToMusic();
+}
+
+/** Moves the knob of the player, for as long as it is held: whole pages of notes go along with it. */
+export function seek(to: number): void {
+  if (sought.peek() === null) goAlong();
+  sought.value = to;
 }
 
 /** Lets some parts be silent and all others be heard. What plays goes on. */

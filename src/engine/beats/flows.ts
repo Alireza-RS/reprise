@@ -73,8 +73,16 @@ interface Placed {
   word: string;
 }
 
-/** The lines of a page: so many beats on each, and under them their words. Only where a bar is over a bar line stands. */
-function linesOf(placed: readonly Placed[], cut: Cut, bars: number, many: 2 | 4): string {
+/**
+ * The lines of a page: so many beats on each, and under them their words. Only where a bar is over a bar line
+ * stands, and the final one only where the verse does not go on.
+ */
+function linesOf(
+  placed: readonly Placed[],
+  cut: Cut,
+  bars: number,
+  { many, goesOn = false }: { many: 2 | 4; goesOn?: boolean },
+): string {
   const on = new Set(placed.map(({ slot }) => slot));
   const hasWords = placed.some(({ word }) => plain(word) !== '');
   return Array.from({ length: (bars * BEATS) / many }, (_, line) => {
@@ -82,7 +90,7 @@ function linesOf(placed: readonly Placed[], cut: Cut, bars: number, many: 2 | 4)
       beatAbc(Array.from({ length: cut }, (_, i) => on.has((line * many + beat) * cut + i))),
     );
     const isOver = ((line + 1) * many) % BEATS === 0;
-    const isLast = (line + 1) * many === bars * BEATS;
+    const isLast = !goesOn && (line + 1) * many === bars * BEATS;
     const notes = `${beats.join(' ')}${isOver ? ` |${isLast ? ']' : ''}` : ''}`;
     const its = placed.filter(({ slot }) => Math.floor(slot / (many * cut)) === line);
     if (!hasWords || its.length === 0) return notes;
@@ -99,36 +107,38 @@ export function abcOfFlow({ title, bpm, cut, bars, syllables, words }: Flow): st
   const said = syllablesOf(words);
   const placed = syllables.map(({ slot }, i) => ({ slot, word: said[i] ?? '' }));
   const name = title.replace(/\s+/g, ' ').trim();
-  return `X:1\nT:${name}\nM:4/4\nL:1/4\nQ:1/4=${bpm}\nK:C\n${linesOf(placed, cut, bars, 4)}\n`;
+  return `X:1\nT:${name}\nM:4/4\nL:1/4\nQ:1/4=${bpm}\nK:C\n${linesOf(placed, cut, bars, { many: 4 })}\n`;
 }
 
 /**
  * A verse written for a narrow page: half a bar on a line, and the bar goes on
  * in the next one. `charAt` says where a note of the song's own text stands in
  * this one. Null where there is more to it than a rhythm that is cut as a flow is.
- * Only the first bars are written where there are more of them than `some`.
+ * Only some of its bars are written where it is told so: as `many` of them, `from` one on.
  */
 export function inHalves(
   score: Score,
-  some = Infinity,
+  { from = 0, many = Infinity }: { from?: number; many?: number } = {},
 ): { abc: string; charAt: (char: number) => number | null } | null {
   const { num, den } = score.meter;
   const beat = score.barTicks / BEATS;
-  const bars = Math.min(some, score.bars.length);
-  const notes = score.notes.filter(({ startTick }) => startTick < bars * score.barTicks);
+  const bars = Math.min(many, score.bars.length - from);
+  const [begins, ends] = [from, from + bars].map((bar) => bar * score.barTicks) as [number, number];
   const cut = ([4, 3] as const).find((one) =>
-    notes.every(({ startTick }) => startTick % (beat / one) === 0),
+    score.notes.every(({ startTick }) => startTick % (beat / one) === 0),
   );
   if (num !== 4 || den !== 4 || cut === undefined || score.pickupTicks > 0) return null;
   // (Somebody may have given it a tune since.)
-  if (notes.some(({ midi }) => midi !== RHYTHM)) return null;
+  if (score.notes.some(({ midi }) => midi !== RHYTHM)) return null;
+  const notes = score.notes.filter(({ startTick }) => startTick >= begins && startTick < ends);
   const placed = notes.map(({ startTick, lyric = '', lyricContinues }) => ({
-    slot: (startTick / beat) * cut,
+    slot: ((startTick - begins) / beat) * cut,
     word: `${lyric}${lyricContinues ? '-' : ''}`,
   }));
   if (new Set(placed.map(({ slot }) => slot)).size < placed.length) return null;
   const head = `X:1\n%%stretchlast 1\nM:4/4\nL:1/4\nK:C\n`;
-  const abc = `${head}${linesOf(placed, cut, bars, 2)}\n`;
+  const goesOn = from + bars < score.bars.length;
+  const abc = `${head}${linesOf(placed, cut, bars, { many: 2, goesOn })}\n`;
   const chars: number[] = [];
   let at = head.length;
   for (const line of abc.slice(head.length).split('\n')) {

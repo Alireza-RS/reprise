@@ -56,6 +56,7 @@ class Card {
   }
   createGain = () => new Part();
   createWaveShaper = () => new Part();
+  createConstantSource = () => Object.assign(new Part(), { offset: new Knob(), start: () => {} });
   createOscillator = () =>
     Object.assign(new Part(), {
       stop: () => {},

@@ -164,8 +164,8 @@ export const aboutPicture = (
   seconds: number,
   hasYours: boolean,
 ): Both => [
-  `شکل صدای خواننده: ${digits(notes)} نت کشیده${hasTahrir ? ' و تحریر' : ''} توی ${digits(seconds.toFixed(1))} ثانیه${hasYours ? '، و صدای تو روی اون' : ''}.`,
-  `The shape of the singer’s voice: ${plural(notes, 'held note')}${hasTahrir ? ' and tahrir' : ''} in ${seconds.toFixed(1)} seconds${hasYours ? ', and your voice over it' : ''}.`,
+  `نمودار صدای خواننده: ${digits(notes)} نت کشیده${hasTahrir ? ' و تحریر' : ''} توی ${digits(seconds.toFixed(1))} ثانیه${hasYours ? '، و صدای تو روی اون' : ''}.`,
+  `The graph of the singer’s voice: ${plural(notes, 'held note')}${hasTahrir ? ' and tahrir' : ''} in ${seconds.toFixed(1)} seconds${hasYours ? ', and your voice over it' : ''}.`,
 ];
 
 /** How far the voice is in it. */

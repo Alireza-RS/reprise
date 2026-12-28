@@ -3,7 +3,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { audio, click, output } from '../../audio/engine';
+import { audio, click, goesOn, Later, output, shutWay, soundTime } from '../../audio/engine';
 import { RangeInput } from '../RangeInput';
 import { PlayButton } from '../Sign';
 
@@ -131,16 +131,12 @@ export function useStage(): Stage {
   const [at, setAt] = useState(-1);
   const [stage] = useState(() => {
     let node: GainNode | null = null;
-    let timers: number[] = [];
+    const later = new Later();
     const stop = () => {
-      timers.forEach((id) => window.clearTimeout(id));
-      timers = [];
+      later.callOff();
       setAt(-1);
-      const old = node;
-      if (!old) return;
+      if (node) shutWay(node);
       node = null;
-      old.gain.setTargetAtTime(0, old.context.currentTime, 0.01);
-      window.setTimeout(() => old.disconnect(), 120);
     };
     const open = () => {
       stop();
@@ -150,12 +146,10 @@ export function useStage(): Stage {
       return node;
     };
     const light = (start: number, moments: readonly number[], end: number) => {
-      const wait = (moment: number) =>
-        Math.max(0, (start + moment - audio().currentTime + audio().baseLatency) * 1000);
-      timers = [
-        ...moments.map((moment, i) => window.setTimeout(() => setAt(i), wait(moment))),
-        window.setTimeout(() => setAt(-1), wait(end)),
-      ];
+      const { currentTime, baseLatency } = audio();
+      const wait = (moment: number) => start + moment - currentTime + baseLatency;
+      moments.forEach((moment, i) => later.in(wait(moment), () => setAt(i)));
+      later.in(wait(end), () => setAt(-1));
     };
     return { open, light, stop };
   });
@@ -216,7 +210,9 @@ export function useHeldTone(
     osc.connect(gain).connect(output());
     osc.start();
     parts.current = { osc, gain };
+    const isOver = goesOn(gain);
     return () => {
+      isOver();
       gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
       osc.stop(ctx.currentTime + 0.15);
       parts.current = null;
@@ -225,7 +221,7 @@ export function useHeldTone(
   useEffect(() => {
     const now = parts.current;
     if (!now) return;
-    const t = audio().currentTime;
+    const t = soundTime();
     now.osc.frequency.setTargetAtTime(hz, t, 0.01);
     now.gain.gain.setTargetAtTime(0.2 * level, t, 0.02);
   }, [hz, level]);

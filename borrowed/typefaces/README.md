@@ -1,4 +1,15 @@
-# The typefaces of the pages in Farsi
+# The typefaces that come with the app
+
+`src/styles/fonts.css` names all of them.
+
+## The Folio and Nocturne looks
+
+`cormorant-garamond-*`, `playfair-display-*` and `dm-mono-*` are Cormorant Garamond, Playfair
+Display and DM Mono as Google Fonts gives them away, unchanged, taken from the packages of
+[Fontsource](https://fontsource.org) in version 5.3.1. All three are under the SIL Open Font
+License 1.1, and the texts are in `public/licences/`.
+
+## The pages in Farsi
 
 `avaz-nastaliq.woff2` is for titles and poems, and `avaz-zar.woff2` with its bold for
 everything that is read or pressed. `src/styles/farsi.css` sets them.

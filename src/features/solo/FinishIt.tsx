@@ -16,7 +16,7 @@ import type { Daramad } from './daramad';
 import { Fetched, Listen, Missing } from './Passage';
 import { useSounding } from './sounding';
 import { useTake } from './takes';
-import { AGAIN, apartBy, STOP } from './words';
+import { AGAIN, apartBy, GO_ON, STOP } from './words';
 
 /** A note has been held once the voice has stayed within so many semitones for so long, in ms. */
 const STEADY = 0.35;
@@ -113,15 +113,27 @@ export function FinishIt(props: {
     <div class="finish-it" data-testid="finish-it" data-phase={phase} data-off={String(sung ?? '')}>
       <div class="row">
         {isBusy ? (
-          <SignButton
-            onClick={() => {
-              voice.stop();
-              setPhase('rest');
-            }}
-            sign="stop"
-            says={spoken(STOP)}
-            data-testid="finish-stop"
-          />
+          <>
+            {voice.isHalted && (
+              <SignButton
+                class="primary"
+                onClick={voice.goOn}
+                sign="play"
+                says={spoken(GO_ON)}
+                data-testid="finish-go-on"
+              />
+            )}
+            <SignButton
+              key="stop"
+              onClick={() => {
+                voice.stop();
+                setPhase('rest');
+              }}
+              sign="stop"
+              says={spoken(STOP)}
+              data-testid="finish-stop"
+            />
+          </>
         ) : (
           <Listen
             of={voice}

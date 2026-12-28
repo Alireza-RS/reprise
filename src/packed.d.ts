@@ -1,5 +1,5 @@
-/** A long text, packed by the build (build/packed.ts). */
+/** The bytes of a long file, fetched and unpacked when they are asked for (build/packed.ts, build/parts.ts). Rejects where they cannot be had. */
 declare module '*?packed' {
-  const packed: string;
-  export default packed;
+  const bytes: () => Promise<Uint8Array>;
+  export default bytes;
 }

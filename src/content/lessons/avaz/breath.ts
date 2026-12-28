@@ -87,8 +87,8 @@ export const ONE_PHRASE: LessonInFarsi = {
       title: ['یه نت، و همین کافیه', 'One note, and that is enough'],
       text: [
         [
-          'حالا به یه نفس از نزدیک نگاه کن. توی شکل، هر جا خط صافه، خواننده روی یه نت مونده. هر جا خط بالا یا پایین می‌ره، صدا داره می‌ره سراغ نت بعدی.',
-          'Now look at one breath from close by. In the drawing, wherever the line is level, the singer is staying on one note. Wherever it goes up or down, the voice is on its way to the next note.',
+          'حالا به یه نفس از نزدیک نگاه کن. توی نمودار، هر جا خط صافه، خواننده روی یه نت مونده. هر جا خط بالا یا پایین می‌ره، صدا داره می‌ره سراغ نت بعدی.',
+          'Now look at one breath from close by. In the graph, wherever the line is level, the singer is staying on one note. Wherever it goes up or down, the voice is on its way to the next note.',
         ],
       ],
       demo: 'avaz-first',

@@ -28,6 +28,7 @@ import { readAbc } from '../src/engine/score/abc';
 import {
   askedIn,
   BARS,
+  BEGINNINGS,
   CURVES,
   gapsIn,
   harderBy,
@@ -130,6 +131,18 @@ describe('what the lessons say of the player', () => {
     ]);
     for (const { abc } of BARS)
       for (const { named } of askedIn(abc)) expect(SAYS_WHY[named.why]).toBeDefined();
+  });
+
+  it('counts a pickup as the last beat of a bar, as the numbers under the notes do', () => {
+    const [led, whole] = BEGINNINGS.map(({ abc }) => {
+      const { beats, notes } = lineOf(abc);
+      const counted = notes.map(({ at }) => beats.find((beat) => Math.abs(beat.at - at) < 0.01)!);
+      const printed = readAbc(abc).bars.flatMap(({ voices }) => voices[0]!.map(({ word }) => word));
+      expect(counted.map(({ name }) => name)).toEqual(printed);
+      return beats.map(({ name }) => name).join('');
+    });
+    expect(whole).toBe('123'.repeat(4));
+    expect(led).toBe(`3${whole}`);
   });
 });
 

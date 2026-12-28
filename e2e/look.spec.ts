@@ -710,9 +710,11 @@ V:3 clef=bass
       mimeType: 'audio/midi',
       buffer: Buffer.from(midiOf(many, { names })),
     });
-    await expect(page.getByTestId('offer-parts')).toBeVisible();
-    await expect(page.locator('.offer-page svg')).toBeVisible();
-    await check('the preview');
+    await expect(page.getByTestId('offer-part')).toBeVisible();
+    await expect(page.locator('.sheet .notation svg')).toBeVisible();
+    await check('the notes before it is added');
+    await page.getByTestId('to-other').click();
+    await check('what is said beside them');
     await page.getByTestId('add-practise').click();
     await expect(page.getByTestId('song')).toBeVisible();
     const song = new URL(page.url()).hash;

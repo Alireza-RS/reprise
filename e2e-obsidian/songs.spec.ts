@@ -63,9 +63,12 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   await expect(page.getByTestId('now-clock')).toHaveText(/^0:0\d \/ \d:\d\d$/);
   await page.getByTestId('now-pause').click();
   await expect(page.getByTestId('now-pause')).toHaveAccessibleName('Go on');
-  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Stop');
-  await page.getByTestId('now-pause').click();
-  await expect(page.getByTestId('now-pause')).toHaveAccessibleName('Pause');
+  await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Go on');
+  // The space bar is the music's in here, too.
+  for (const says of ['Pause', 'Go on', 'Pause']) {
+    await page.keyboard.press(' ');
+    await expect(page.getByTestId('now-pause')).toHaveAccessibleName(says);
+  }
   await page.getByTestId('now-stop').click();
   await expect(bar).toHaveCount(0);
   await expect(first.getByTestId('find-hear')).toHaveAccessibleName('Hear it');
@@ -131,8 +134,12 @@ test('what belongs to another site opens in the browser, and the tab stays where
   await follow(page.getByTestId('elsewhere').getByRole('link', { name: 'Pretend Pieces' }));
   // And the page of the library a piece is from.
   await page.getByTestId('free-pieces').getByTestId('look').first().click();
-  await follow(page.getByTestId('sheet-offer').getByTestId('terms').getByRole('link'));
-  await expect(page.getByTestId('sheet-offer')).toBeVisible();
+  const offer = page.getByTestId('sheet-offer');
+  const other = offer.getByTestId('to-other');
+  if (await other.isVisible()) await other.click();
+  await offer.getByText('where it is from').click();
+  await follow(offer.getByTestId('terms').getByRole('link'));
+  await expect(offer).toBeVisible();
   expect(page.context().pages()).toHaveLength(1);
 });
 

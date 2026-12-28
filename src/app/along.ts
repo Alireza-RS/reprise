@@ -5,7 +5,17 @@
 
 import { signal } from '@preact/signals';
 import { appRoot, pageBox, viewWindow } from './host';
-import { isOnItsWay, isSamePlace, moveTo, placeOf, stillToGo, viewOf, type Place } from './scroll';
+import {
+  isCalm,
+  isOnItsWay,
+  isSamePlace,
+  moveOnlyByApp,
+  moveTo,
+  placeOf,
+  stillToGo,
+  viewOf,
+  type Place,
+} from './scroll';
 
 /** The drawing of a piece that plays: its box, and the note in it that has sounded last. */
 interface Picture {
@@ -56,18 +66,20 @@ const SCROLLS: ReadonlySet<string> = new Set([
   'PageDown',
   'Home',
   'End',
-  ' ',
 ]);
 const TYPED_IN = 'input, select, textarea, [contenteditable]';
+/** Whether a key moves a box up or down. (The space bar does not: it halts what plays.) */
+export const isToScroll = (event: KeyboardEvent): boolean => {
+  const at = event.composedPath()[0] as Partial<Element> | undefined;
+  return SCROLLS.has(event.key) && !at?.closest?.(TYPED_IN);
+};
 
 const signs = {
   wheel: ({ ctrlKey }: WheelEvent) => {
     if (!ctrlKey) byHand();
   },
-  keydown: ({ key, target }: KeyboardEvent) => {
-    const at = target as Element;
-    // (On a button the space bar presses it.)
-    if (SCROLLS.has(key) && !at.closest?.(key === ' ' ? `button, ${TYPED_IN}` : TYPED_IN)) byHand();
+  keydown: (event: KeyboardEvent) => {
+    if (isToScroll(event)) byHand();
   },
   touchstart: byFinger,
   touchmove: () => {
@@ -121,9 +133,11 @@ export function keepAlong(picture: Picture): () => void {
     for (const [sign, on] of all) view.addEventListener(sign, on, { capture: true, passive: true });
   }
   pictures.add(picture);
+  const letMove = moveOnlyByApp(around(picture.box));
   // (Whoever begins it is shown the notes before the first of them sounds.)
   keepSeen(picture.box, picture.box);
   return () => {
+    letMove();
     pictures.delete(picture);
     if (pictures.size === 0) for (const [sign, on] of all) view.removeEventListener(sign, on, true);
     const left = [...pictures].flatMap(({ box }) => [box, around(box)]);
@@ -151,6 +165,13 @@ const OVER = 48;
 /** Farther than so many times what is seen, a box does not glide. */
 const FAR = 1.5;
 
+/** A picture and, where there is one, the button right under it that shows more of it. */
+function wholeOf(box: Element, up: number): Span {
+  const { top, bottom } = spanOf(box, up);
+  const button = box.nextElementSibling;
+  return { top, bottom: button?.matches('.more') ? spanOf(button, up).bottom : bottom };
+}
+
 /** The line of music that a note stands in. */
 const lineOf = (mark: Element): Element => mark.closest('.abcjs-staff-wrapper') ?? mark;
 
@@ -172,7 +193,8 @@ function send(box: Element, by: number, room: number): void {
   moveTo(box, { top: box.scrollTop + stillToGo(box) + by }, Math.abs(by) > FAR * room);
 }
 
-const canScroll = (box: Element) => box.scrollHeight > box.clientHeight + 1;
+/** Whether there is more in a box than it shows. (Whether a wheel can move it or not: the app can.) */
+export const canScroll = (box: Element) => box.scrollHeight > box.clientHeight + 1;
 
 /** How near to the edges a note may come in a picture that is wider than its box, in pixels. */
 const BESIDE = 48;
@@ -207,9 +229,28 @@ export function keepInBox(box: Element, mark: Element): void {
   if (canScroll(box)) send(box, wayToLine(line, seen), highOf(seen));
 }
 
+/** How long a line takes to become the first, in ms, and the boxes in which one is on its way there. */
+const RISES = 280;
+const rising = new WeakSet<Element>();
+
+/** Where a note stands in its box: how far down its line begins. */
+export const depthOf = (box: Element, note: Element): number =>
+  spanOf(lineOf(note)).top - spanOf(box).top;
+
+/** Lets a picture that has been drawn anew, with fewer lines above the one that sounds, rise to its place from so far below. */
+export function rise(box: Element, by: number): void {
+  const drawn = box.firstElementChild;
+  if (isCalm() || by < 1 || by > box.clientHeight || !drawn?.animate) return;
+  rising.add(box);
+  const end = () => void rising.delete(box);
+  const from = { transform: `translateY(${by}px)` };
+  const way = drawn.animate([from, { transform: 'none' }], { duration: RISES, easing: 'ease-out' });
+  way.finished.then(end, end);
+}
+
 /** Keeps in sight what sounds, as far as the reader has left that to the app. */
 export function keepSeen(box: HTMLElement, mark: Element): void {
-  if (isCovered(box)) return;
+  if (isCovered(box) || rising.has(box)) return;
   const page = around(box);
   look(box);
   look(page);
@@ -220,7 +261,7 @@ export function keepSeen(box: HTMLElement, mark: Element): void {
   const isInBox = canScroll(box);
   if (!isTaken(page)) {
     const up = stillToGo(page);
-    const whole = spanOf(box, up);
+    const whole = wholeOf(box, up);
     const isWhole = isInBox || highOf(whole) <= highOf(view) - AIR;
     const by = isWhole ? wayToWhole(whole, view) : wayToLine(spanOf(line, up), view);
     send(page, by, highOf(view));

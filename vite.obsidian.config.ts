@@ -1,5 +1,6 @@
 // Builds the Obsidian plugin: the three files Obsidian reads from a plugin's
-// folder, and beside them the piano's recordings, which the plugin reads.
+// folder, and beside them what the plugin reads by itself, the piano's recordings
+// and everything else that is not code (build/parts.ts).
 //
 //   npm run build:obsidian   writes them to dist-obsidian/
 //   npm run build:vault      writes them into the plugin folder of your own vault
@@ -16,10 +17,9 @@ import { defineConfig, type Plugin } from 'vite';
 import { overBudget } from './build/budget.ts';
 import { drawingOnly } from './build/drawing.ts';
 import { facts, version } from './build/facts.ts';
-import { packedLessons } from './build/lessons.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
-import { packedText } from './build/packed.ts';
 import { instrumentsOfThePlugin } from './build/instruments.ts';
+import { partFacts, partFiles, PARTS_FOLDER, partsBeside } from './build/parts.ts';
 import { builtFrom, PIANO_FILE, PIANO_NAME, pianoFacts } from './build/piano.ts';
 import { pluginDirFrom, refusal } from './build/vaultdir.ts';
 import manifest from './manifest.json' with { type: 'json' };
@@ -27,7 +27,9 @@ import manifest from './manifest.json' with { type: 'json' };
 /** Stands in the app's code where the licence list belongs, until the finished bundle says what is in it. */
 const LIST_GOES_HERE = '%%THIRD-PARTY-LICENCES%%';
 
-/** Writes manifest.json, styles.css and the piano beside main.js, and the licence list into it. */
+const PARTS = partFacts();
+
+/** Writes manifest.json, styles.css, the piano and the parts beside main.js, and the licence list into it. */
 function pluginFiles(isVault: boolean): Plugin {
   return {
     name: 'reprise-obsidian-files',
@@ -42,11 +44,15 @@ function pluginFiles(isVault: boolean): Plugin {
         fileName: 'styles.css',
         source: readFileSync('src/obsidian/styles.css', 'utf8'),
       });
-      // (A sync program carries what is written. The piano is written where it has changed, and not with every build.)
-      const piano = readFileSync(PIANO_FILE);
-      const there = isVault ? join(vaultFolder(), PIANO_NAME) : '';
-      if (!existsSync(there) || !readFileSync(there).equals(piano))
-        this.emitFile({ type: 'asset', fileName: PIANO_NAME, source: piano });
+      // (A sync program carries what is written. These are written where they have changed, and not with every build.)
+      const beside = new Map([[PIANO_NAME, PIANO_FILE]]);
+      for (const [name, file] of Object.entries(partFiles()))
+        beside.set(`${PARTS_FOLDER}/${PARTS[name]!.called}`, file);
+      for (const [fileName, file] of beside) {
+        const there = isVault ? join(vaultFolder(), fileName) : '';
+        if (!existsSync(there) || !readFileSync(there).equals(readFileSync(file)))
+          this.emitFile({ type: 'asset', fileName, source: readFileSync(file) });
+      }
       const chunks = Object.values(bundle).filter((file) => file.type === 'chunk');
       // Obsidian reads one file of code. A second one would never arrive in the learner's vault.
       if (chunks.length !== 1) this.error(`The plugin came out as ${chunks.length} files of code`);
@@ -85,15 +91,16 @@ export default defineConfig(({ mode }) => ({
     __BUILD_COMMIT__: JSON.stringify(builtFrom()),
     __PIANO__: JSON.stringify(pianoFacts()),
     __INSTRUMENTS__: JSON.stringify(instrumentsOfThePlugin()),
+    __PARTS__: JSON.stringify(PARTS),
   },
   publicDir: false,
   build: {
     target: 'es2022',
     outDir: mode === 'vault' ? vaultFolder() : 'dist-obsidian',
-    // The plugin's folder also holds its settings (data.json): only our own four files are replaced.
+    // The plugin's folder also holds its settings (data.json): only our own files are replaced.
     emptyOutDir: mode !== 'vault',
     sourcemap: false,
-    // Everything else travels in main.js, the typefaces too.
+    // Everything else travels in main.js.
     assetsInlineLimit: () => true,
     chunkSizeWarningLimit: 4000,
     lib: { entry: 'src/obsidian/main.ts', formats: ['cjs'], fileName: () => 'main.js' },
@@ -102,5 +109,5 @@ export default defineConfig(({ mode }) => ({
       output: { exports: 'named', codeSplitting: false },
     },
   },
-  plugins: [drawingOnly(), packedText(), packedLessons(), pluginFiles(mode === 'vault')],
+  plugins: [drawingOnly(), partsBeside(), pluginFiles(mode === 'vault')],
 }));

@@ -165,7 +165,10 @@ async function change(page: Page, abc = PLAIN): Promise<void> {
     mimeType: 'text/plain',
     buffer: Buffer.from(abc),
   });
-  await expect(page.getByTestId('offer')).toBeVisible();
+  await expect(page.getByTestId('sheet-offer')).toBeVisible();
+  // (On a phone that is behind the notes.)
+  const other = page.getByTestId('to-other');
+  if (await other.isVisible()) await other.click();
   await page.getByTestId('add-practise').click();
   await page.getByTestId('change-notes').click();
   await expect(page.getByTestId('editor')).toBeVisible();

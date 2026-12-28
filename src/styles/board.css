@@ -611,6 +611,50 @@
     box-shadow: 0 18px 60px color-mix(in srgb, #000 35%, transparent);
   }
 }
+/* One that keeps its size, whatever goes on in it, and has nothing under its lower edge. */
+.sheet-over.is-fixed {
+  overflow: hidden;
+  container-type: size;
+}
+.is-fixed > .sheet {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  height: 100%;
+  margin: 0;
+  padding: 0.6rem 0.8rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
+}
+.is-fixed > .sheet > header {
+  flex: none;
+  flex-wrap: nowrap;
+  margin-bottom: 0.6rem;
+}
+.is-fixed > .sheet h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.45rem;
+}
+/* (Very large letters on a small phone leave room for the name alone.) */
+@container (max-width: 18em) {
+  .is-fixed > .sheet h1 {
+    -webkit-line-clamp: 1;
+  }
+  .is-fixed .page-name > .label {
+    display: none;
+  }
+}
+@container (min-width: 46em) and (min-height: 30em) {
+  .is-fixed > .sheet {
+    width: min(100% - 3rem, 84rem);
+    height: calc(100% - 2.4rem);
+    margin: 1.2rem auto;
+    padding: 1rem 1.4rem 1.1rem;
+  }
+}
 .sheet > header {
   display: flex;
   /* Where a long word leaves no room beside it, the button stands above the name. */

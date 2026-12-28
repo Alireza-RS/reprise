@@ -4,12 +4,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   audio,
+  goesOn,
   output,
   playChord,
   playHarmonics,
   playHz,
   playNote,
   playSequence,
+  soundTime,
 } from '../../audio/engine';
 import { families, meetings, rubs } from '../../engine/music/harmonics';
 import { intervalFor } from '../../engine/music/intervals';
@@ -532,14 +534,16 @@ export function Beating() {
       return osc;
     });
     parts.current = tones[1]!;
+    const isOver = goesOn(env);
     return () => {
+      isOver();
       env.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       tones.forEach((osc) => osc.stop(ctx.currentTime + 0.2));
       parts.current = null;
     };
   }, [on]);
   useEffect(() => {
-    parts.current?.frequency.setTargetAtTime(base + apart, audio().currentTime, 0.02);
+    parts.current?.frequency.setTargetAtTime(base + apart, soundTime(), 0.02);
   }, [apart]);
   const swell = (i: number) => 34 * Math.abs(Math.cos(Math.PI * apart * (i / 360) * 2));
   const top = Array.from({ length: 361 }, (_, i): [number, number] => [i, 40 - swell(i)]);

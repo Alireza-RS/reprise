@@ -3,6 +3,7 @@
 // practice has done, and nothing shows it better than hearing both.
 
 import { docsVersion, store } from '../../app/state';
+import { isHeld } from '../../audio/engine';
 import { micStream } from '../../audio/mic';
 import type { VoicePoint } from '../../engine/voice/line';
 import type { Sung, SungOutcome, SungTarget } from '../../engine/voice/sung';
@@ -61,9 +62,14 @@ export function startTake(): Taking | null {
         done(parts.length ? new Blob(parts, { type: recorder.mimeType }) : null);
       recorder.onerror = () => done(null);
     });
+    // (What nobody sings to is not recorded either.)
+    const letBe = isHeld.subscribe((is) => {
+      if (recorder.state === (is ? 'recording' : 'paused')) recorder[is ? 'pause' : 'resume']();
+    });
     const taking: Taking = {
       from: performance.now(),
       stop() {
+        letBe();
         if (recorder.state !== 'inactive') recorder.stop();
         return over;
       },

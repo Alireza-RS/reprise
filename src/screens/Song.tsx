@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
 import { dayPhrase, speedPhrase } from '../app/format';
 import { showWhole } from '../app/scroll';
-import { barNow, isOn, play, shareNow, stop } from '../app/player';
+import { barNow, isOn, play, resumeOf, shareNow, stop } from '../app/player';
 import { goBackTo, href } from '../app/router';
 import {
   catalog,
@@ -32,6 +32,7 @@ import {
   playersOfSong,
 } from '../features/songs/player';
 import { More } from '../ui/More';
+import { NotesWindow } from '../ui/NotesWindow';
 import { PartRows } from '../ui/PartRows';
 import { Gauge } from './board/parts';
 import { ToFreestyle } from '../features/freestyle/way';
@@ -108,8 +109,12 @@ export function SongScreen(props: { songId: string }) {
   const song = catalog.value.song(props.songId);
   const path = catalog.value.path(props.songId);
   const isPlaying = isOn(pieceNameOf(props.songId));
+  /** How it goes on, where it is paused. */
+  const goOn = resumeOf(pieceNameOf(props.songId));
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [showsAll, setShowsAll] = useState(isPlaying);
+  /** Whether all of its notes are seen, in a window of their own, and whose they are there and on the page. */
+  const [showsAll, setShowsAll] = useState(false);
+  const [seen, setSeen] = useState(0);
   const [showsParts, setShowsParts] = useState(false);
   /** The section that is looked at. */
   const [picked, setPicked] = useState<number | null>(null);
@@ -137,7 +142,6 @@ export function SongScreen(props: { songId: string }) {
   const model = learner();
   const { bars } = song.score;
   const isLong = bars.length > LONG;
-  const isCut = isLong && !showsAll;
   const section = picked === null ? null : sections[picked]!;
   const chosen = prefs.value.songId === song.id;
   // Who is heard when it plays, where it is not the piano alone.
@@ -171,7 +175,6 @@ export function SongScreen(props: { songId: string }) {
 
   /** Plays all of it from a bar on, or from the beginning. */
   const hear = (from?: number) => {
-    if (isLong) setShowsAll(true);
     setStarts((n) => n + 1);
     play(piece, from === undefined ? undefined : timeOfBar(piece.bars, from));
   };
@@ -194,13 +197,14 @@ export function SongScreen(props: { songId: string }) {
         <button
           type="button"
           class="song-way"
-          onClick={() => (isPlaying ? stop() : hear(section?.fromBar))}
+          onClick={goOn ?? (() => (isPlaying ? stop() : hear(section?.fromBar)))}
+          data-sign={isPlaying && !goOn ? 'stop' : 'play'}
           data-testid="play-song"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            {isPlaying ? <path d="M6 6h12v12H6Z" /> : <path d="M7 4.5v15l12.5-7.5Z" />}
+            {isPlaying && !goOn ? <path d="M6 6h12v12H6Z" /> : <path d="M7 4.5v15l12.5-7.5Z" />}
           </svg>
-          <strong>{isPlaying ? 'Stop' : 'Hear it'}</strong>
+          <strong>{goOn ? 'Go on' : isPlaying ? 'Stop' : 'Hear it'}</strong>
           <span>
             {section ? `The app plays it from bar ${section.fromBar}.` : 'The app plays it to you.'}
           </span>
@@ -260,13 +264,9 @@ export function SongScreen(props: { songId: string }) {
           sections={sections}
           picked={picked}
           at={at}
-          onPick={(next) => {
-            setPicked(next);
-            // Of a long song only the bars that were chosen are shown.
-            if (next !== null && !isPlaying) setShowsAll(false);
-          }}
+          onPick={setPicked}
           onHear={hear}
-          onStop={isPlaying ? stop : null}
+          onStop={isPlaying && !goOn ? stop : null}
         />
       )}
       <div class="card">
@@ -303,17 +303,18 @@ export function SongScreen(props: { songId: string }) {
             song={song}
             known={known}
             piece={piece}
+            seen={seen}
+            onSee={setSeen}
             some={
-              !isCut
+              !isLong
                 ? null
                 : section
                   ? [section.fromBar, section.toBar]
                   : [bars[0]!.number, SOME_BARS]
             }
-            follow={isLong && showsAll}
             more={
-              isCut && (
-                <More onMore={() => setShowsAll(true)} testId="show-all">
+              isLong && (
+                <More isWindow onMore={() => setShowsAll(true)} testId="show-all">
                   Show all {song.score.barCount} bars
                 </More>
               )
@@ -496,6 +497,27 @@ export function SongScreen(props: { songId: string }) {
             </div>
           )}
         </section>
+      )}
+      {showsAll && (
+        <NotesWindow
+          id="notes"
+          tone="rust"
+          label="Song"
+          title={song.title}
+          onClose={() => setShowsAll(false)}
+          piece={piece}
+          notes={
+            <Notes
+              song={song}
+              known={known}
+              piece={piece}
+              seen={seen}
+              onSee={setSeen}
+              some={null}
+              fills
+            />
+          }
+        />
       )}
     </main>
   );

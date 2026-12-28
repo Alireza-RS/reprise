@@ -79,8 +79,8 @@ export const TAHRIR: LessonInFarsi = {
       ],
       demo: 'tahrir-beside',
       hint: [
-        'یه خواننده، دو بار. یه بار صداش روی نت نرم تاب می‌خوره، که بهش می‌گن *ویبراتو*. یه بار می‌پره. اول شکلشون رو ببین، بعد آهسته‌شون کن و گوش کن.',
-        'One singer, twice. Once the voice swings softly on a note, which is called *vibrato*. Once it leaps. Look at their shapes first, and then slow them down and listen.',
+        'یه خواننده، دو بار. یه بار صداش روی نت نرم تاب می‌خوره، که بهش می‌گن *ویبراتو*. یه بار می‌پره. اول نمودارشون رو ببین، بعد آهسته‌شون کن و گوش کن.',
+        'One singer, twice. Once the voice swings softly on a note, which is called *vibrato*. Once it leaps. Look at their graphs first, and then slow them down and listen.',
       ],
       after: [
         [

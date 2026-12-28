@@ -4,7 +4,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { audio, audioReady, feedbackSound, perfTimeOf, playSung } from '../../audio/engine';
+import { after, audio, audioReady, feedbackSound, perfTimeOf, playSung } from '../../audio/engine';
 import { Outcome } from '../../drills/common';
 import type { DrillProps } from '../../drills/types';
 import { lengthOf, type VoicePoint } from '../../engine/voice/line';
@@ -42,7 +42,14 @@ function Trying(props: DrillProps & { plan: ExercisePlan }) {
   const [seen, setSeen] = useState<Seen>({ say: '' });
   const [judged, setJudged] = useState<(Judged & { ms: number }) | null>(null);
   const [line, setLine] = useState<readonly VoicePoint[]>([]);
-  const live = useRef({ phase, since: 0, looked: 0, timer: 0, isLeft: false });
+  const live = useRef({
+    phase,
+    since: 0,
+    looked: 0,
+    timer: 0,
+    callOff: () => undefined as void,
+    isLeft: false,
+  });
   live.current.phase = phase;
   const button = useRef<HTMLButtonElement>(null);
   const startedAt = useRef(performance.now());
@@ -79,20 +86,18 @@ function Trying(props: DrillProps & { plan: ExercisePlan }) {
   /** Sounds what is asked for. Then it is the learner's turn, with a clean page. */
   const begin = async () => {
     window.clearTimeout(live.current.timer);
+    live.current.callOff();
     await audioReady();
     if (live.current.isLeft) return;
     setPhase('sound');
     const until = perfTimeOf(soundAll(plan.asks));
-    live.current.timer = window.setTimeout(
-      () => {
-        const t = performance.now();
-        live.current = { ...live.current, since: t, looked: 0 };
-        hearing.clear(plan.about);
-        setSeen(plan.watch([], t));
-        setPhase('sing');
-      },
-      Math.max(0, until - performance.now()) + 60,
-    );
+    live.current.callOff = after((until - performance.now() + 60) / 1000, () => {
+      const t = performance.now();
+      live.current = { ...live.current, since: t, looked: 0 };
+      hearing.clear(plan.about);
+      setSeen(plan.watch([], t));
+      setPhase('sing');
+    });
   };
 
   useEffect(() => {
@@ -101,6 +106,7 @@ function Trying(props: DrillProps & { plan: ExercisePlan }) {
     if (!fresh) live.current.timer = window.setTimeout(() => void begin(), 500);
     return () => {
       live.current.isLeft = true;
+      live.current.callOff();
       window.clearTimeout(live.current.timer);
     };
   }, []);
@@ -118,7 +124,7 @@ function Trying(props: DrillProps & { plan: ExercisePlan }) {
         </div>
       )}
       <VoiceGraph
-        label={`${plan.bands.map((b) => b.label).join(', ')}. Your voice is a line across the picture.`}
+        label={`${plan.bands.map((b) => b.label).join(', ')}. Your voice is a line across the graph.`}
         bands={isDone ? (plan.bandsAfter ?? plan.bands) : plan.bands}
         low={plan.low}
         high={plan.high}

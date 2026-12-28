@@ -268,8 +268,8 @@ export const HEIGHT: LessonInFarsi = {
     },
   ],
   limits: [
-    'این شکل مال همین شوره، و قانون نیست. توی ۱۱ تا ضبط همین خواننده، بالاترین نت فقط توی ۵ تاش توی نصف دوم آوازه، و توی بقیه زودتر می‌آد. ولی توی یه برنامه کامل، که چند تا گوشه پشت سر هم خونده می‌شن، گوشه‌ها هم معمولا همین‌طور کم‌کم بالا می‌رن و بعد زودتر برمی‌گردن پایین.',
-    'This shape belongs to this Shur, and is no law. In 11 recordings of the same singer the highest note lies in the second half of the avaz in only 5, and in the others it comes sooner. But in a whole programme, in which several gushehs are sung one after the other, the gushehs too usually climb little by little like this, and then come down more quickly.',
+    'این ترتیب مال همین شوره، و قانون نیست. توی ۱۱ تا ضبط همین خواننده، بالاترین نت فقط توی ۵ تاش توی نصف دوم آوازه، و توی بقیه زودتر می‌آد. ولی توی یه برنامه کامل، که چند تا گوشه پشت سر هم خونده می‌شن، گوشه‌ها هم معمولا همین‌طور کم‌کم بالا می‌رن و بعد زودتر برمی‌گردن پایین.',
+    'This order belongs to this Shur, and is no law. In 11 recordings of the same singer the highest note lies in the second half of the avaz in only 5, and in the others it comes sooner. But in a whole programme, in which several gushehs are sung one after the other, the gushehs too usually climb little by little like this, and then come down more quickly.',
   ],
   sources: [
     {

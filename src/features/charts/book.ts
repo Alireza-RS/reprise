@@ -1,7 +1,6 @@
-// The book of hits: unpacked when it is first opened, and looked through in
+// The book of hits: read when it is first opened, and looked through in
 // slices, so that nothing on the page has to wait for all of it.
 
-import { inflate } from '../../engine/files/zip';
 import { asksOf, type Asks } from '../../engine/charts/able';
 import { chartOf, readBook, type Entry } from '../../engine/charts/book';
 import { barsOf, spansOf, type Chart } from '../../engine/charts/chart';
@@ -12,12 +11,9 @@ let book: Promise<Entry[]> | null = null;
 
 export function theBook(): Promise<Entry[]> {
   book ??= import('../../../borrowed/billboard/charts.txt?packed').then(
-    async ({ default: packed }) => {
-      const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
-      return readBook(new TextDecoder().decode(await inflate(bytes, 'deflate-raw', 'charts')));
-    },
+    async ({ default: bytes }) => readBook(new TextDecoder().decode(await bytes())),
   );
-  // (A web page fetches it from its own site, which can fail. Then the next one who asks tries again.)
+  // (It may have to be fetched, which can fail. Then the next one who asks tries again.)
   book.catch(() => (book = null));
   return book;
 }

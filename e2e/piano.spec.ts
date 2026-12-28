@@ -29,17 +29,18 @@ async function hear(page: Page, text: string, seconds: number): Promise<Recordin
   await page
     .getByTestId('song-file')
     .setInputFiles({ name: 'a.abc', mimeType: 'text/plain', buffer: Buffer.from(text) });
-  const button = page.getByTestId('offer-hear');
+  const button = page.getByTestId('now-pause');
+  const stop = page.getByTestId('now-stop');
   // Once for nothing: a recorder can only be put on something that sounds.
   await button.click();
-  await expect(button).toHaveAccessibleName('Stop');
-  await button.click();
+  await expect(button).toHaveAccessibleName('Pause');
+  await stop.click();
   await page.waitForTimeout(1600);
   await recordStart(page);
   await button.click();
   await page.waitForTimeout(seconds * 1000);
   const recording = await recordedSamples(page);
-  await button.click();
+  await stop.click();
   return recording;
 }
 

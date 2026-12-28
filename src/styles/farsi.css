@@ -1089,15 +1089,15 @@ h2.nastaliq {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
 }
-.in-farsi .line-picker .chip {
-  min-width: 3.4rem;
-}
 @container (max-width: 16em) {
   .in-farsi .line-picker {
     grid-template-columns: 1fr 1fr;
   }
   .in-farsi .line-picker select {
     grid-column: 1 / -1;
+  }
+  .in-farsi .line-picker .play-button {
+    width: auto;
   }
 }
 .in-farsi :is(.solo-graph, .figure, input[type='range']) {

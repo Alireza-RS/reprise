@@ -287,17 +287,45 @@ function intoAField(event: KeyboardEvent): boolean {
 }
 
 type KeyHandler = (event: KeyboardEvent) => void;
-/** Who hears the plain keys, and who the ones pressed together with Ctrl or Cmd. */
-const keyHandlers = new Map<KeyHandler, 'plain' | 'with Ctrl'>();
+/** Plain keys, those pressed together with Ctrl or Cmd, or the plain ones that nobody else had a use for, wherever the focus is. */
+type KeyKind = 'plain' | 'with Ctrl' | 'left over';
+const keyHandlers = new Map<KeyHandler, KeyKind>();
 let listeningOn: Window | null = null;
+/** The key that goes down has been used: whatever has the focus is not to be pressed by it as well. */
+let used: string | null = null;
+/** What the pointer was put on last, until the learner moves on from there with the keys. */
+let pointedAt: Element | null = null;
+
+/** Whether something has the focus only because it was clicked. */
+export const isLeftByPointer = (control: Element): boolean =>
+  !!pointedAt &&
+  [control, ...((control as HTMLInputElement).labels ?? [])].some((one) => one.contains(pointedAt));
+
+const notePointer = (event: Event) => void (pointedAt = event.composedPath()[0] as Element);
 
 function relayKey(event: KeyboardEvent): void {
   // Obsidian hands its first window a copy of every key pressed in its other ones, such as the
   // one with its settings. A copy says nothing of where the key went, so it is never an answer.
   if (event.view && event.view !== listeningOn) return;
-  if (event.altKey || intoAField(event) || !setup.hasTheKeys()) return;
+  if (event.key === 'Tab') pointedAt = null;
+  if (event.altKey || !setup.hasTheKeys()) return;
+  const tell = (kind: KeyKind) => {
+    for (const [handler, wanted] of [...keyHandlers]) if (wanted === kind) handler(event);
+  };
   const kind = event.ctrlKey || event.metaKey ? 'with Ctrl' : 'plain';
-  for (const [handler, wanted] of [...keyHandlers]) if (wanted === kind) handler(event);
+  if (!intoAField(event)) tell(kind);
+  if (kind === 'plain' && !event.defaultPrevented) {
+    // (A key that is held down comes again and again.)
+    if (!event.repeat) tell('left over');
+    else if (event.key === used) event.preventDefault();
+  }
+  used = event.defaultPrevented ? event.key : null;
+}
+
+/** Some browsers press a button only when the key comes up again. */
+function relayUp(event: KeyboardEvent): void {
+  if (event.key === used) event.preventDefault();
+  used = null;
 }
 
 /** Moves the listening to the window the app is shown in now, or ends it when nothing listens. */
@@ -305,20 +333,22 @@ export function followKeys(): void {
   const wanted = keyHandlers.size > 0 ? viewWindow() : null;
   if (wanted === listeningOn) return;
   listeningOn?.removeEventListener('keydown', relayKey);
+  listeningOn?.removeEventListener('keyup', relayUp);
+  listeningOn?.removeEventListener('pointerdown', notePointer, true);
   wanted?.addEventListener('keydown', relayKey);
+  wanted?.addEventListener('keyup', relayUp);
+  wanted?.addEventListener('pointerdown', notePointer, true);
   listeningOn = wanted;
 }
 
 /**
  * Hears the computer's keys while a drill wants them: plain keys only, or
  * only those pressed together with Ctrl or Cmd. Never one that is being typed
- * into a field or into another part of the program the app runs in. Returns
- * the function that stops it.
+ * into a field or into another part of the program the app runs in. Whoever
+ * takes what is left over has to look for fields itself. Returns the function
+ * that stops it.
  */
-export function listenToKeys(
-  handler: KeyHandler,
-  kind: 'plain' | 'with Ctrl' = 'plain',
-): () => void {
+export function listenToKeys(handler: KeyHandler, kind: KeyKind = 'plain'): () => void {
   keyHandlers.set(handler, kind);
   followKeys();
   return () => {

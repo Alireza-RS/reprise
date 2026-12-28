@@ -5,7 +5,7 @@
 import { signal, type Signal } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { viewWindow } from '../../app/host';
-import { audioReady, click, endOwnSounds, output, perfTimeOf, audio } from '../../audio/engine';
+import { audio, audioReady, audioTimeOf, click, endOwnSounds, output } from '../../audio/engine';
 import { playBand, type Band } from '../../audio/band';
 import { bandPlays, type Player } from '../../engine/charts/band';
 import { beatOf, type BarSpan } from '../../engine/charts/chart';
@@ -163,9 +163,8 @@ export class Runner {
       endOwnSounds(tap, audio().currentTime);
       tap.disconnect();
     };
-    const begun = perfTimeOf(band.start);
     this.follow(() => {
-      const gone = (performance.now() - begun) / 1000 / eighth;
+      const gone = (audioTimeOf(performance.now()) - band.start) / eighth;
       const beats = Math.floor(gone / beat) + count + 1;
       this.counted.value = gone < 0 && beats >= 1 ? beats : null;
       // Where nothing is counted it is about to begin, and the light is there already.

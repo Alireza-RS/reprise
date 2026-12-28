@@ -8,6 +8,7 @@ import { noteName } from '../../engine/music/notes';
 import { readPlaced } from '../../engine/score/abc';
 import { namedIn, type Named, type Reason } from '../../engine/score/accidental';
 import type { Instrument } from '../../engine/score/players';
+import { needOf, type Need } from '../../engine/score/room';
 import { LineOfNotes } from '../../features/signs/Blocks';
 import { lineOf, useLine, type Played } from '../../features/signs/line';
 import { Walk } from '../../features/signs/Walk';
@@ -289,6 +290,70 @@ export function StoppedClock() {
           }}
         />
       )}
+      <Play onClick={() => void play(line)}>Play it, with a click on every beat</Play>
+    </>
+  );
+}
+
+// ---- before the first bar line ----------------------------------------------------------
+
+/** A tune in 3/4, with the numbers that count its beats under the notes. */
+const countedRow = (notes: string, beats: string): string => `${rowOf(notes, '3/4')}w: ${beats}\n`;
+
+export const BEGINNINGS = [
+  {
+    value: 'led',
+    label: 'With the pickup',
+    abc: countedRow('G | c d c | e d c | d B G | c3', '3 | 1 2 3 | 1 2 3 | 1 2 3 | 1'),
+    shows: 'The first one begins with a single note and a bar line behind it.',
+    says: 'The pickup is beat three. Behind it stands a line, and behind the line comes ONE.',
+  },
+  {
+    value: 'whole',
+    label: 'Without it',
+    abc: countedRow('c d c | e d c | d B G | c3', '1 2 3 | 1 2 3 | 1 2 3 | 1'),
+    shows: 'Both begin with a whole bar.',
+    says: 'The tune begins on ONE. The line behind the pickup has gone with it, and all others are where they were.',
+  },
+] as const;
+
+/** Two bars go on each row, whatever room there is. */
+const inTwos = (need: Need, long: number): Need => ({
+  ...need,
+  wide: Math.max(need.wide, (long - need.lead - need.short) / 2),
+});
+
+export function Pickup() {
+  const [which, setWhich] = useState<(typeof BEGINNINGS)[number]['value']>('led');
+  const [long, setLong] = useState(300);
+  const stage = useStage();
+  const { play, stop } = useLine(stage);
+  const { abc, shows, says } = BEGINNINGS.find(({ value }) => value === which)!;
+  const line = useMemo(() => clicked(lineOf(abc)), [abc]);
+  // Its place is kept free when it is not there, so that nothing else moves.
+  const need = useMemo(() => inTwos(needOf(readPlaced(BEGINNINGS[0].abc).sheet), long), [long]);
+  const sounding = line.blocks[stage.at];
+  return (
+    <>
+      <Choice
+        label="How the tune begins"
+        options={BEGINNINGS}
+        value={which}
+        onPick={(next) => {
+          stop();
+          setWhich(next);
+        }}
+      />
+      <div class="sign-line">
+        <Notation
+          abc={abc}
+          label={`A short tune on two rows, with its beats counted under the notes. ${shows}`}
+          current={sounding ? [line.notes[sounding.of]!.char] : []}
+          need={need}
+          onLong={setLong}
+        />
+      </div>
+      <Readout>{says}</Readout>
       <Play onClick={() => void play(line)}>Play it, with a click on every beat</Play>
     </>
   );

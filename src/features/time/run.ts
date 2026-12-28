@@ -13,7 +13,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { viewWindow } from '../../app/host';
 import { pause } from '../../app/player';
 import { prefs } from '../../app/state';
-import { audioReady, audioTimeOf, perfTimeOf } from '../../audio/engine';
+import { audioReady, audioTimeOf, isHeld, perfTimeOf } from '../../audio/engine';
 import { micState, setMicTaps } from '../../audio/mic';
 import { startTransport, type Transport } from '../../audio/transport';
 import { calKind } from '../../engine/time/calibrate';
@@ -116,9 +116,11 @@ export function useTimedRun(options: TimedRunOptions) {
   useLayoutEffect(() => {
     mounted.current = true;
     const at = (run: LiveRun, t: number) => (audioTimeOf(t) - run.origin) * 1000;
+    /** The run that listens to the learner. While it is held it listens to nobody. */
+    const listening = () => (live.current?.demo || isHeld.peek() ? null : live.current);
     const offTaps = taps.subscribe((event) => {
-      const run = live.current;
-      if (!run || run.demo || latest.current.accept !== 'taps') return;
+      const run = listening();
+      if (!run || latest.current.accept !== 'taps') return;
       run.played.push({
         ms: at(run, event.t),
         source: event.source,
@@ -126,8 +128,8 @@ export function useTimedRun(options: TimedRunOptions) {
       });
     });
     const offNotes = notes.subscribe((event) => {
-      const run = live.current;
-      if (!run || run.demo || latest.current.accept !== 'notes') return;
+      const run = listening();
+      if (!run || latest.current.accept !== 'notes') return;
       if (event.source !== 'mic') {
         run.played.push({ ms: at(run, event.t), source: event.source, midi: event.midi });
         return;
@@ -147,8 +149,8 @@ export function useTimedRun(options: TimedRunOptions) {
       });
     });
     const offKeys = midiKeys.subscribe((event) => {
-      const run = live.current;
-      if (!run || run.demo) return;
+      const run = listening();
+      if (!run) return;
       run.keys.push({ ms: at(run, event.t), midi: event.midi, channel: event.channel });
     });
     return () => {

@@ -8,7 +8,7 @@
 import { headOfWave } from '../engine/dsp/wave';
 import type { Cue, Running } from '../engine/player/piece';
 import { STRETCH, type Cut } from '../engine/tracks/cut';
-import { audio, endOwnSounds, noteOwnSound, output, wayInto } from './engine';
+import { after, audio, endOwnSounds, every, noteOwnSound, output, wayInto } from './engine';
 import { lacking } from './instruments';
 
 /** Gives a stretch of a sound, unpacked: null where it is silent, or over. */
@@ -171,7 +171,8 @@ export function playTracks(
   let next = Math.min(count - 1, Math.floor(into / each));
   let isOver = false;
   let isFilling = false;
-  let timer = 0;
+  /** Ends what is looked after again and again, or what is still to come. */
+  let rest = () => undefined as void;
 
   const at = () =>
     zero === null ? from : Math.min(ends, Math.max(from, ctx.currentTime - zero / hz));
@@ -256,8 +257,8 @@ export function playTracks(
     }
     isFilling = false;
     if (next < count) return;
-    window.clearInterval(timer);
-    timer = window.setTimeout(onEnd, (ends - at()) * 1000 + 50);
+    rest();
+    rest = after(ends - at() + 0.05, onEnd);
   };
 
   const fail = (why: string) => {
@@ -280,7 +281,7 @@ export function playTracks(
       if (isSlow) say();
     }
     if (isOver) return;
-    timer = window.setInterval(() => void fill().catch(() => fail(UNREADABLE)), LOOK);
+    rest = every(LOOK, () => void fill().catch(() => fail(UNREADABLE)));
     await fill();
   };
   begin().catch(() => fail(UNREADABLE));
@@ -296,8 +297,7 @@ export function playTracks(
     stop() {
       if (isOver) return;
       isOver = true;
-      window.clearTimeout(timer);
-      window.clearInterval(timer);
+      rest();
       sayNothing();
       window.clearTimeout(dropping);
       dropping = window.setTimeout(dropTracks, KEPT_FOR);

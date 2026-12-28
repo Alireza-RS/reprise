@@ -95,8 +95,8 @@ export const NOTE: LessonInFarsi = {
       ],
       demo: 'avaz-letters',
       hint: [
-        '«آینه‌ای پیش آفتاب…». زمان از چپ به راست می‌ره. هر جای شکل رو بزنی از همون‌جا می‌شنوی، و هر وقت خواستی نگهش دار. هر ۳ تا نوار عمودی رو پیدا کن.',
-        '“Ayene-i pish-e aftab…”, a mirror before the sun. Time runs from left to right. Press anywhere in the picture to hear it from there, and pause it whenever you like. Find all 3 upright bands.',
+        '«آینه‌ای پیش آفتاب…». این نمودار صداشه: زمان از چپ به راست می‌ره، و هر چی خط بالاتر، نت هم بالاتر. هر جاش رو بزنی از همون‌جا می‌شنوی، و هر وقت خواستی نگهش دار. هر ۳ تا نوار عمودی رو پیدا کن.',
+        '“Ayene-i pish-e aftab…”, a mirror before the sun. This is the graph of the voice: time runs from left to right, and the higher the line, the higher the note. Press anywhere in it to hear it from there, and pause it whenever you like. Find all 3 upright bands.',
       ],
       after: [
         [
@@ -147,17 +147,17 @@ export const NOTE: LessonInFarsi = {
       ],
     },
     {
-      title: ['بقیه شکل', 'The rest of the picture'],
+      title: ['بقیه نمودار', 'The rest of the graph'],
       text: [
         [
-          'زیر هر شکل نوشته چی به چیه. روی هر اسم بزن تا همون توی شکل روشن بشه و بگه چیه.',
-          'Under every picture it says what is what. Press a name: that very thing lights up in the picture, and you are told what it is.',
+          'زیر هر نمودار نوشته چی به چیه. روی هر اسم بزن تا همون توی نمودار روشن بشه و بگه چیه.',
+          'Under every graph it says what is what. Press a name: that very thing lights up in the graph, and you are told what it is.',
         ],
       ],
       demo: 'avaz-parts',
       hint: [
-        'اسم‌های زیر شکل رو یکی‌یکی بزن. بعد گوش کن و ببین نوار افقی کجا شروع می‌شه.',
-        'Press the names under the picture one by one. Then listen, and see where a level band begins.',
+        'اسم‌های زیر نمودار رو یکی‌یکی بزن. بعد گوش کن و ببین نوار افقی کجا شروع می‌شه.',
+        'Press the names under the graph one by one. Then listen, and see where a level band begins.',
       ],
       after: [
         [
@@ -247,8 +247,8 @@ export const NOTE: LessonInFarsi = {
     },
     {
       prompt: [
-        'توی شکل یه نفس، خط یه‌پنجم ثانیه قطع می‌شه و یه نوار عمودی جاشه، بعد ادامه پیدا می‌کنه. چه اتفاقی افتاده؟',
-        'In the picture of a breath the line stops for a fifth of a second, with an upright band in its place, and then goes on. What has happened?',
+        'توی نمودار یه نفس، خط یه‌پنجم ثانیه قطع می‌شه و یه نوار عمودی جاشه، بعد ادامه پیدا می‌کنه. چه اتفاقی افتاده؟',
+        'In the graph of a breath the line stops for a fifth of a second, with an upright band in its place, and then goes on. What has happened?',
       ],
       options: [
         ['خواننده نفس گرفته', 'The singer has taken a breath'],

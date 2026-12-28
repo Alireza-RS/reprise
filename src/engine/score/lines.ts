@@ -3,7 +3,7 @@
 // anew for the width at hand, and every line says again which clef and which
 // key it is in.
 
-import { readPlaced, writeSheet } from './abc';
+import { isPartOfMore, readPlaced, writeSheet } from './abc';
 import { eventTicks, type Sheet } from './sheet';
 
 /**
@@ -67,12 +67,13 @@ export function relining(abc: string): {
   const { sheet, places } = readPlaced(abc);
   const bare = !/^T:/m.test(abc);
   const open = /\[\|\]\s*$/m.test(abc);
+  const goesOn = isPartOfMore(abc);
   const all = places.flatMap((voice, v) =>
     voice.flatMap((bar, b) => bar.map((char, e) => ({ char, v, b, e }))),
   );
   all.sort((x, y) => x.char - y.char);
   const set = (starts: readonly number[], as = sheet) => {
-    const text = writeSheet(as, { starts, bare, open });
+    const text = writeSheet(as, { starts, bare, open, goesOn });
     return {
       abc: text.abc,
       charAt(char: number) {

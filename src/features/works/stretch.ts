@@ -4,7 +4,7 @@
 // and to move about in.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { audio, audioReady, heardAfter } from '../../audio/engine';
+import { audio, audioReady, heardAfter, Later } from '../../audio/engine';
 import type { Running } from '../../engine/player/piece';
 import type { Excerpt, Span } from '../../engine/works/excerpt';
 
@@ -90,13 +90,12 @@ export function useStretchPlayer(): StretchPlayer {
   const [isOn, setOn] = useState(false);
   const [player] = useState(() => {
     let running: Running | null = null;
-    let timers: number[] = [];
+    const later = new Later();
     /** Counts what was begun, so that nothing that was stopped comes to life again. */
     let turn = 0;
     const stop = () => {
       turn += 1;
-      timers.forEach((id) => window.clearTimeout(id));
-      timers = [];
+      later.callOff();
       running?.stop();
       running = null;
       setOn(false);
@@ -117,10 +116,10 @@ export function useStretchPlayer(): StretchPlayer {
         onFail: over(along.onFail),
         onDue(due) {
           if (mine !== turn || along.tells === undefined) return;
-          const wait = (due + along.tells + heardAfter() - audio().currentTime) * 1000;
-          timers.push(
-            window.setTimeout(() => mine === turn && along.onTell?.(), Math.max(0, wait)),
-          );
+          const wait = due + along.tells + heardAfter() - audio().currentTime;
+          later.in(wait, () => {
+            if (mine === turn) along.onTell?.();
+          });
         },
       });
     };

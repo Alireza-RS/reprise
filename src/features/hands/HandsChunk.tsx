@@ -33,7 +33,7 @@ import { Notation } from '../../ui/Notation';
 import { BeatLights, countInWords, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
 import { Braid, BraidKey } from '../../ui/Braid';
-import { SignButton } from '../../ui/Sign';
+import { PlayButton } from '../../ui/Sign';
 import { struckInRun, useKeyEar, type KeyEar } from './ear';
 import { HandsReport } from './Report';
 
@@ -301,13 +301,7 @@ function Waiting({ def, fresh, onDone, song, ways }: WayProps) {
               </button>
             ))}
             {shown !== null && (
-              <SignButton
-                class="quiet"
-                onClick={stop}
-                sign="stop"
-                says="Stop"
-                data-testid="hear-stop"
-              />
+              <PlayButton isOn class="quiet" onClick={stop} data-testid="hear-stop" />
             )}
             {(slip !== null || (ear.state === 'on' && down.length > 0)) && (
               <span
@@ -446,6 +440,7 @@ function InTime({ def, fresh, onDone, song, ways }: WayProps) {
           current={isAt ? charsOf(moments.slice(current, current + 1)) : []}
           label={`${def.title}, at ${bpm} beats a minute`}
           follow
+          isTimed={active}
         />
       </div>
       {isReading && (
@@ -494,14 +489,13 @@ function InTime({ def, fresh, onDone, song, ways }: WayProps) {
               <div class="row">
                 <BeatLights {...lightsOf(timeline)} beat={run.beat} phase={run.phase} />
                 <RunStatus demo={run.demo} phase={run.phase} doing="Play" />
-                <SignButton
+                <PlayButton
+                  isOn
                   class="quiet"
                   onClick={() => {
                     stop();
                     run.stop();
                   }}
-                  sign="stop"
-                  says="Stop"
                   data-testid="stop-run"
                 />
               </div>

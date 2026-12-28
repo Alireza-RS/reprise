@@ -66,10 +66,11 @@ computer.
    npm run build:vault
    ```
 
-   This writes four files into that folder and touches nothing else: the
-   plugin's code (`main.js`), its description, its style sheet and the
-   recordings of the piano (`sounds/piano.flac`). It stops, and writes
-   nothing, if the folder belongs to another plugin.
+   This writes the plugin into that folder and touches nothing else: its
+   code (`main.js`), its description, its style sheet, the recordings of the
+   piano (`sounds/piano.flac`), and in the folder `parts` everything that
+   the app needs and that is not code. It stops, and writes nothing, if the
+   folder belongs to another plugin.
 
 4. **Switch it on.** In Obsidian open Settings, Community plugins, press the
    button that reads the list again, and switch on Reprise. Its icon, three
@@ -78,19 +79,20 @@ computer.
 To update, run `git pull`, `npm ci` and `npm run build:vault`, then switch the
 plugin off and on again. A phone gets the plugin the way it gets the rest of
 the vault: if your sync copies the `.obsidian` folder it is there already, and
-otherwise the four files can be copied by hand.
+otherwise the plugin's folder can be copied by hand.
 
-A sync may bring a plugin's three usual files and leave the fourth behind.
-(Whether Obsidian's own Sync does is not said in its documentation, and we
-could not try it.) The app is ready for that. Where `sounds/piano.flac` does
-not lie in the plugin's folder, it is fetched from this repository the first
-time a note is wanted, once, and kept there from then on. A line on the
-screen says so. Only the very file this version was built with is taken: the
-build writes the file's length and its fingerprint (SHA-256) into the code,
-and whatever comes with another length or fingerprint is thrown away, be it a
-file cut short on the way or the page of a network that wants a sign-in
-first. Until the piano is there the app's own plain tones play. A piece that
-is begun waits for it, three seconds at most.
+A sync may bring a plugin's three usual files and leave the two folders
+behind. (Whether Obsidian's own Sync does is not said in its documentation,
+and we could not try it.) The app is ready for that. What does not lie in
+the plugin's folder is fetched from this repository, once, and kept there
+from then on: the parts when the icon is first clicked, and the piano the
+first time a note is wanted. A line on the screen says so. Only the very
+files this version was built with are taken: the build writes the length and
+the fingerprint (SHA-256) of each into the code, and whatever comes with
+another length or fingerprint is thrown away, be it a file cut short on the
+way or the page of a network that wants a sign-in first. Until the piano is
+there the app's own plain tones play. A piece that is begun waits for it,
+three seconds at most.
 
 The other instruments never travel with the plugin. Each is fetched in the same
 way, with the same check of length and fingerprint, when a piece or the page
@@ -115,8 +117,8 @@ had put there are touched, by the names it had given them
 (`src/obsidian/oldfiles.ts`).
 
 Until the icon is clicked the plugin does nothing but show it and read its own
-small file of settings. On the computer the tests run on, that adds about 0.05
-seconds to Obsidian's own start, and the first click takes about 0.13 seconds
+small file of settings. On the computer the tests run on, that adds about 0.04
+seconds to Obsidian's own start, and the first click takes about 0.2 seconds
 to show the app. Obsidian will tell you your own figures: Settings, General,
 the timer button beside the line about slow start-ups.
 `e2e-obsidian/measure.ts` is how ours were taken.
@@ -131,14 +133,24 @@ a test with the queue held up for nine seconds the tab stood in under half a
 second and the first page in under four. There is only ever one tab: further
 clicks bring it to the front.
 
-The plugin's code is one file of about 4.2 MB, and the build refuses to write
-it once it weighs more than 4.5 MB (`build/budget.ts`). The limit behind this
-is not ours: on its Standard plan
+Obsidian goes through the whole of a plugin's code whenever it starts, whether
+the app is opened or not. So the code is one file of 3.0 MB, and what is not
+code lies beside it in `parts`: the texts of the lessons, the lists of free
+pieces, hits and words, which notes of each instrument are recorded, the
+sounds of the small band, the numbers of the net that hears notes, and the
+typefaces, 21 files of 2.5 MB in all (`build/parts.ts`). None of them is
+looked for before the icon is clicked. Then the lessons and the list of
+recordings are read, for no page can be drawn without them, and each of the
+others when a page wants it. The name of a file carries the beginning of its
+fingerprint, so a new version lies beside the old one until nothing is missing,
+and then the old files go (`src/obsidian/parts.ts`). Up to version 1.26.0 all of
+this was inside the code, which weighed 4.5 MB. Taking it out made Obsidian's
+start quicker by about 0.02 seconds, and the first click by as much.
+
+The build refuses to write a `main.js` of more than 4.5 MB (`build/budget.ts`).
+The limit behind this is not ours: on its Standard plan
 [Obsidian's own Sync](https://obsidian.md/help/sync/plans) carries no file of
-more than 5 MB, so a heavier `main.js` would not arrive on a second device.
-Up to version 1.6.3 the piano's recordings travelled inside the code and
-brought it to 5.07 MB. Whatever is not code (recordings, long lists) is a
-file beside the code or is fetched when it is wanted.
+more than 5 MB, so a heavier one would not arrive on a second device.
 
 The icon opens the app in a tab. In its settings it can be told to use a window
 of its own instead, and there is a command for each, so either can have a
@@ -295,15 +307,25 @@ the notes of scholars on eleven symphony movements by Mozart and Beethoven (Le, 
 Levé, Maccarini 2022, https://doi.org/10.1145/3543882.3543884) that is right in 80 of 100
 bars. The picture is calmer than that and does not follow every short answer: 77 of 100.
 
-**Or whom you choose.** Over the notes stands whose they are. In "Look closer" and on a song's own
-page that is a list of all players: whoever is chosen there is seen and lights up from then on, and
-what is heard stays as it is. "Look closer" can be opened and closed while a piece plays. It plays
-on, and the notes light up in both places.
+**Or whom you choose.** Over the notes stands whose they are. On a song's own page that is a list
+of all players: whoever is chosen there is seen and lights up from then on, and what is heard stays
+as it is. "Look closer" shows the part that you want to learn, and a button lets you hear that one
+alone.
 
-**The page goes along with the music.** The line that sounds stands at the top, what comes next
-stands under it, and the page glides on from line to line. Whoever scrolls takes over, with a wheel,
-a finger, a key or the scroll bar: from then on nothing moves by itself, and the button "Back to
-the music" leads back to the place that sounds (`src/app/along.ts`).
+**A page shows a few lines, and a window all of them.** While a piece plays its few lines on the
+page go on with it, and the one that sounds is always the first. "Look closer" at something you have
+found, and "Show all" under the notes of a song, a verse or an exercise, open the whole sheet
+(`src/ui/NotesWindow.tsx`). It scrolls in a box of its own, and nothing stands under it that you
+would have to scroll to: the window keeps its size, and the button that closes it, the player and
+whatever there is to do with the piece keep their places. The player is there before anything
+plays, and its slider turns the pages. Where there is no room for the notes and the rest beside each
+other, as on a phone, they are two pages to turn between. The window can be opened and closed while
+a piece plays. It plays on, and the page behind is where it was.
+
+**The notes go along with the music.** In the window the line that sounds stands at the top, what
+comes next stands under it, and the notes glide on from line to line. Whoever scrolls takes over,
+with a wheel, a finger, a key or the scroll bar: from then on nothing moves by itself, and the
+button "Back to the music" leads back to the place that sounds (`src/app/along.ts`).
 
 **Bars and notes keep one size, from the first bar to the last.** The same length of time is the
 same width on the page, whatever stands in it, so a quarter looks like a quarter all the way
@@ -313,8 +335,9 @@ and holds whole bars, and notes that lead into the first bar hang before it. A p
 that is far more crowded than all others takes twice the width of its time, or three times.
 
 **The words over the notes are said in plain English.** "Poco a poco animato" is no help to
-somebody who knows no Italian. So under the notes stands every such word with what it means and
-what the player does, and a word that is pressed in the notes says it right there. While the piece
+somebody who knows no Italian. So under the notes (in the window beside them) stands every such word
+with what it means and what the player does, and a word that is pressed in the notes says it right
+there. While the piece
 plays, the line of the words that have just come is marked. The list (`src/content/words.txt`,
 Italian, German, French and some more) knows words and how they are put together: in the 4,317
 pages of the free pieces it covers 99 of 100. What it does not know, it says it does not know.
@@ -324,6 +347,13 @@ The signs are something else, and not explained there.
 slider that shows how far it has come and moves it to another place. A piece goes
 on while you look at other pages. It pauses when something else is played, and ends
 when a drill begins.
+
+**The space bar holds whatever sounds,** a piece, a phrase of a singer or an example in a
+lesson, and pressed again it goes on from the same spot, with the notes that light up. For
+that the sound card's clock is stopped, and everything that goes by it waits
+(`hold` in `src/audio/engine.ts`, `src/app/space.ts`). In a field the space bar writes a
+space, a button that you went to with the Tab key is still pressed by it, and in a drill in
+which you tap it is your tap.
 
 **Every instrument has a row and a switch.** The same bar opens to a row for each of
 them, in which its notes light up as they sound. Switch one off and it is silent at once,
@@ -1192,16 +1222,16 @@ famous singers: a recording that is opened there keeps its pages in English.
   the recording; touch a key and the piano plays it. The app proposes the home note, and you can
   choose another.
 - **Hear it, sing it.** At full speed or slower, always at the same height, or moved to where it
-  suits your voice. A drone can hold the home note. A mark goes through the picture with the
+  suits your voice. A drone can hold the home note. A mark goes through the graph with the
   voice, drawn for the moment at which the screen shows it. Then your line is drawn over the
   singer's.
-- **A picture to look into.** Every line of a voice, here and in the lessons, can be paused and
+- **A graph to look into.** Every line of a voice, here and in the lessons, can be paused and
   gone on with. Press anywhere in it and it is heard from there; draw a finger or the mouse along
   it, and it is heard from where you let go. With the keyboard the arrow keys go half a second to
   either side. Where a sound without a note is said, such as “sh”, “p” or “ft”, the line stops, and
-  an upright band stands in its place. Under each picture stands what is what in it: the voice, a
+  an upright band stands in its place. Under each graph stands what is what in it: the voice, a
   sound without a note, a held note, the home note, the other notes. Press a name, and it lights up
-  in the picture and is explained in one sentence.
+  in the graph and is explained in one sentence.
 - **What counts** is every note that the singer holds: did you come to it, as near as you want
   to be? The steps from one to the next count too, so one single note hummed all the way through
   is no tune. Where a rung lies between two keys, the key beside it is not near enough. Your own

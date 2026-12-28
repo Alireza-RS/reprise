@@ -225,7 +225,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  align-items: center;
+}
+/* As tall as the list beside them. */
+.line-picker .play-button {
+  height: auto;
+  min-height: 2.75rem;
 }
 .line-picker select {
   flex: 1 1 13rem;

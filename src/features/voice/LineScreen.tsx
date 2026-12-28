@@ -19,6 +19,7 @@ import { linesOf, nameOfLine, type SungLine } from '../../engine/voice/lines';
 import { WAYS, type Way } from '../../engine/voice/phrasing';
 import type { VoiceRange } from '../../engine/voice/range';
 import { PageTop } from '../../ui/PageTop';
+import { SignButton } from '../../ui/Sign';
 import { WithRange } from './Exercise';
 import { useChosenKey } from './key';
 import { LineTry } from './LineTry';
@@ -76,26 +77,20 @@ function Lines(props: { song: Song; place: number; way: Way; chosen: number | nu
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          class="chip"
+        <SignButton
+          sign="before"
+          says="The line before"
           disabled={place === 1}
-          aria-label="The line before"
           onClick={() => go(pathOf(place - 1, way))}
           data-testid="line-before"
-        >
-          ‹
-        </button>
-        <button
-          type="button"
-          class="chip"
+        />
+        <SignButton
+          sign="after"
+          says="The line after"
           disabled={place === lines.length}
-          aria-label="The line after"
           onClick={() => go(pathOf(place + 1, way))}
           data-testid="line-after"
-        >
-          ›
-        </button>
+        />
       </div>
       <div class="row" role="group" aria-label="What to do with it">
         {WAYS.map((one) => (

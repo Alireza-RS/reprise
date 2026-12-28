@@ -10,7 +10,6 @@
 
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
-import { inflate } from '../engine/files/zip';
 
 interface Drawn {
   /** So many units are as long as the letters are large. */
@@ -26,16 +25,14 @@ interface Drawn {
 const drawn = signal<Drawn | null>(null);
 let asked: Promise<void> | null = null;
 
-/** Unpacks the shapes. Until they are there, and where they cannot be had, the typeface stands in for them. */
-function unpack(): Promise<void> {
+/** Reads the shapes. Until they are there, and where they cannot be had, the typeface stands in for them. */
+function read(): Promise<void> {
   asked ??= import('../../borrowed/typefaces/nastaliq.json?packed').then(
-    async ({ default: packed }) => {
-      const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
-      const text = new TextDecoder().decode(await inflate(bytes, 'deflate-raw', 'nastaliq'));
-      drawn.value = JSON.parse(text) as Drawn;
+    async ({ default: bytes }) => {
+      drawn.value = JSON.parse(new TextDecoder().decode(await bytes())) as Drawn;
     },
   );
-  // (A web page fetches them from its own site, which can fail. Then the next one who asks tries again.)
+  // (They may have to be fetched, which can fail. Then the next one who asks tries again.)
   asked.catch(() => (asked = null));
   return asked;
 }
@@ -74,7 +71,7 @@ export function heightOf(text: string): number | null {
 
 /** `now`: which of its words is being sung, counted from 0. */
 export function Nastaliq({ text, now = -1 }: { text: string; now?: number }) {
-  useEffect(() => void unpack().catch(() => {}), []);
+  useEffect(() => void read().catch(() => {}), []);
   const all = drawn.value;
   const words = wordsOf(text);
   if (!all || widthOf(text) === null) return <span class="penned">{text}</span>;

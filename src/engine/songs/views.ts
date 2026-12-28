@@ -15,8 +15,6 @@ export interface View {
 
 /** The picture does not hop about: somebody has to lead for a while to be shown. */
 const HOPS = 5;
-/** A part that somebody looks at closely stays in sight while it plays: another one hardly ever offers so much more. */
-const LOOKED_AT = 4;
 
 /** The voices on the staff of one of them. */
 export const staffOf = ({ voices }: Pick<Sheet, 'voices'>, v: number): number[] =>
@@ -55,70 +53,59 @@ export function playersIn(
   return all.every(({ name }) => name) ? all : [];
 }
 
-/**
- * Who is seen in each bar while a page plays: the staff of whoever leads. A
- * part that somebody looks at closely stays in sight for as long as it has
- * something to play that is worth looking at.
- */
+/** Who is seen in each bar while a page plays: the staff of whoever leads, among those who are not switched off. */
 export function seenOf(
   sheet: Sheet,
   own: readonly number[],
-  { isLookedAt = false, silent = [] }: { isLookedAt?: boolean; silent?: readonly number[] } = {},
+  silent: readonly number[] = [],
 ): (readonly number[])[] {
-  const stays = isLookedAt ? own : [];
-  const staves = sheet.voices.map((_, v) =>
-    own.includes(v) && (isLookedAt || staffOf(sheet, v).length === own.length)
-      ? own
-      : staffOf(sheet, v),
-  );
+  const staves = sheet.voices.map((_, v) => {
+    const staff = staffOf(sheet, v);
+    return own.includes(v) && staff.length === own.length ? own : staff;
+  });
   // (One array for each staff, so that the same one is known again.)
   const first = staves.map((its) => staves.find((other) => other[0] === its[0])!);
-  return leadersOf(sheet, {
-    ...{ stays, more: isLookedAt ? LOOKED_AT : 0, hops: HOPS },
-    silent: silent.filter((v) => !stays.includes(v)),
-  }).map((v) => first[v]!);
+  return leadersOf(sheet, { hops: HOPS, silent }).map((v) => first[v]!);
 }
 
-/** How the bars of a piece are laid on pages. */
-export interface Paging {
+/** How the bars of a piece are laid on lines. */
+export interface Laying {
   /** The bars that begin a line where some voices are shown from a bar on to the end of the piece. */
   linesFrom(voices: readonly number[], from: number): readonly number[];
-  /** How many lines of them there are on a page. */
+  /** How many lines of them are seen together. */
   linesOf(voices: readonly number[]): number;
 }
 
-/** What is seen while nothing plays: the first page of some voices, from their first note on. */
-export function firstView({ bars }: Sheet, voices: readonly number[], paging: Paging): View {
+/** What is seen while nothing plays: the first lines of some voices, from their first note on. */
+export function firstView({ bars }: Sheet, voices: readonly number[], laying: Laying): View {
   const begins = bars.findIndex((bar) =>
     voices.some((v) => bar.voices[v]?.some(({ pitches }) => pitches.length > 0)),
   );
   const from = Math.max(0, begins);
-  const next = paging.linesFrom(voices, from)[paging.linesOf(voices)] ?? bars.length;
+  const next = laying.linesFrom(voices, from)[laying.linesOf(voices)] ?? bars.length;
   return { voices, from, to: next - 1 };
 }
 
 /**
- * The bars that are looked at while one of them sounds: those that are seen at
- * rest, as long as it is one of them and nobody else leads, and then one page
- * after the other, each with one player's bars alone. Every page is full, also
- * where somebody leads only for a moment, and the last one.
+ * The bars that are looked at while one of them sounds. The line that it stands in is the first, and
+ * what comes next stands under it, as many lines of it as are seen at rest, until the last ones are
+ * reached. Somebody else who leads for a while is seen in the same way, from where that begins.
  */
 export function viewAt(
   seen: readonly (readonly number[])[],
   rest: View,
   bar: number,
-  paging: Paging,
+  laying: Laying,
 ): View {
   const voices = seen[bar];
   if (!voices) return rest;
-  const isSame = voices === rest.voices;
-  if (isSame && bar >= rest.from && bar <= rest.to) return rest;
-  let from = bar;
-  const isFree = (b: number) => seen[b] === voices && !(isSame && b >= rest.from && b <= rest.to);
-  while (isFree(from - 1)) from -= 1;
-  const starts = paging.linesFrom(voices, from);
-  const lines = paging.linesOf(voices);
+  // (The lines of what is seen at rest stay as they are, all through the piece.)
+  const isOwn = voices === rest.voices && bar >= rest.from;
+  let from = isOwn ? rest.from : bar;
+  if (!isOwn) while (seen[from - 1] === voices) from -= 1;
+  const starts = laying.linesFrom(voices, from);
+  const lines = laying.linesOf(voices);
   const line = starts.findLastIndex((start) => start <= bar);
-  const first = Math.max(0, Math.min(line - (line % lines), starts.length - lines));
-  return { voices, from: starts[first]!, to: (starts[first + lines] ?? seen.length) - 1 };
+  const top = Math.max(0, Math.min(line, starts.length - lines));
+  return { voices, from: starts[top]!, to: (starts[top + lines] ?? seen.length) - 1 };
 }

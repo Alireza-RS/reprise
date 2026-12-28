@@ -177,7 +177,7 @@ export function deskOf(into: Into): Desk {
   return desk;
 }
 
-const nameOn = (desk: Desk): string => pageOf(desk.into.peek().home);
+export const nameOn = (desk: Desk): string => pageOf(desk.into.peek().home);
 export const isPlayingOn = (desk: Desk): boolean => isOn(nameOn(desk));
 
 /** Changes what is chosen. What plays goes on with it at once: from the beginning of the new round, or from where it is. */

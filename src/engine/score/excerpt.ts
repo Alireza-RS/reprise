@@ -6,7 +6,7 @@
 import { readPlaced, writeSheet } from './abc';
 import { needOf, type Need } from './room';
 import type { Score, ScoreNote } from './score';
-import { hasPickup, onlyVoices, someBars } from './sheet';
+import { hasPickup, onlyVoices, someBars, type Sheet } from './sheet';
 
 export interface Excerpt {
   abc: string;
@@ -30,16 +30,21 @@ function pageOf(score: Score): ReturnType<typeof readPlaced> {
   pages.set(score, page);
   return page;
 }
+/** The page that a tune is written on. */
+export const sheetOf = (score: Score): Sheet => pageOf(score).sheet;
+/** Where in the text of a tune a bar of one of its voices begins, or null where it has nothing there. */
+export const beginOf = (score: Score, voice: number, bar: number): number | null =>
+  pageOf(score).places[voice]?.[bar]?.[0] ?? null;
 
-/** The lines of a tune that hold bars `fromBar` to `toBar`: of all its voices, or only of some, such as the tune itself. */
-export function excerpt(
-  score: Score,
-  fromBar: number,
-  toBar: number,
-  { voices: some }: { voices?: readonly number[] } = {},
-): Excerpt {
-  const { sheet, places } = pageOf(score);
-  const voices = some ?? sheet.voices.map((_, v) => v);
+/** Some bars of a page, from the first to the last of them, by their places on it. */
+export interface Stretch {
+  from: number;
+  to: number;
+}
+
+/** The whole lines of a tune that hold bars `fromBar` to `toBar`, which are given by their numbers. */
+export function linesWith(score: Score, fromBar: number, toBar: number): Stretch {
+  const sheet = sheetOf(score);
   // (The short bar at the beginning stands before the first line, and is not counted.)
   const short = hasPickup(sheet) ? 1 : 0;
   const lineOf = (number: number) => {
@@ -47,11 +52,23 @@ export function excerpt(
     return Math.floor(Math.max(0, at) / PER_LINE);
   };
   const [first, last] = [lineOf(fromBar), lineOf(toBar)];
-  const from = first === 0 ? 0 : first * PER_LINE + short;
-  const to = Math.min(sheet.bars.length, (last + 1) * PER_LINE + short) - 1;
+  return {
+    from: first === 0 ? 0 : first * PER_LINE + short,
+    to: Math.min(sheet.bars.length, (last + 1) * PER_LINE + short) - 1,
+  };
+}
+
+/** Some bars of a tune as a text of their own, with some of its voices, and where its notes stand in that. */
+export function cutOut(
+  score: Score,
+  { from, to }: Stretch,
+  voices: readonly number[],
+): Pick<Excerpt, 'abc' | 'charAt'> {
+  const { sheet, places } = pageOf(score);
   const cut = writeSheet(onlyVoices(someBars(sheet, from, to), voices), {
     perLine: PER_LINE,
     bare: true,
+    goesOn: to < sheet.bars.length - 1,
   });
   const moved = new Map<number, number>();
   voices.forEach((voice, v) =>
@@ -62,12 +79,24 @@ export function excerpt(
       }),
     ),
   );
+  return { abc: cut.abc, charAt: (startChar) => moved.get(startChar) ?? null };
+}
+
+/** The lines of a tune that hold bars `fromBar` to `toBar`: of all its voices, or only of some, such as the tune itself. */
+export function excerpt(
+  score: Score,
+  fromBar: number,
+  toBar: number,
+  { voices: some }: { voices?: readonly number[] } = {},
+): Excerpt {
+  const sheet = sheetOf(score);
+  const voices = some ?? sheet.voices.map((_, v) => v);
+  const cut = cutOut(score, linesWith(score, fromBar, toBar), voices);
   const isIn = ({ bar }: ScoreNote) => bar >= fromBar && bar <= toBar;
   return {
-    abc: cut.abc,
+    ...cut,
     notes: score.notes.filter((note) => isIn(note) && voices.includes(note.voice)),
-    outside: score.notes.flatMap((note) => (isIn(note) ? [] : (moved.get(note.startChar) ?? []))),
-    charAt: (startChar) => moved.get(startChar) ?? null,
+    outside: score.notes.flatMap((note) => (isIn(note) ? [] : (cut.charAt(note.startChar) ?? []))),
     need: needOf(onlyVoices(sheet, voices)),
   };
 }
@@ -98,6 +127,6 @@ export function wholeTune(score: Score): Excerpt {
       const line = shifts.find((l) => startChar >= l.from && startChar < l.to);
       return line ? startChar - line.by : null;
     },
-    need: needOf(pageOf(score).sheet),
+    need: needOf(sheetOf(score)),
   };
 }

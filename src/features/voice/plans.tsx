@@ -117,7 +117,7 @@ export function matchPlan(target: number, holdSeconds: number): ExercisePlan {
         <p>
           Your voice can stand at any height, also between two keys, so there is nothing to press
           and nothing to hit. You find a note by listening: hum, compare, and let the voice glide
-          until the two agree. The band in the picture is the note, and the dark line is you. Inside
+          until the two agree. The band in the graph is the note, and the dark line is you. Inside
           the band is on the note.
         </p>
         <Unhurt />
@@ -294,7 +294,7 @@ export function slidePlan(low: number, high: number): ExercisePlan {
         On a piano there is nothing between two keys. A voice passes through everything between
         them, and to slide is to hear that way. What matters is the end of it: arrive at the note
         and stop there, not a little below it and not beyond. Between two keys lie 100 cents, and
-        the picture shows you every one of them.
+        the graph shows you every one of them.
       </p>
     ),
     bands: [
@@ -377,7 +377,7 @@ export function joinPlan(midis: readonly number[]): ExercisePlan {
       <p>
         Singers call it <em>legato</em>, Italian for tied together. The air never stops: only the
         height changes, and it changes quickly, in between the notes. Sing one “ah” and move it, as
-        if the three were a single note that bends. In the picture the line then has no hole in it.
+        if the three were a single note that bends. In the graph the line then has no hole in it.
       </p>
     ),
     bands: [...new Set(midis)].map((midi) => ({ midi, label: noteName(midi) })),

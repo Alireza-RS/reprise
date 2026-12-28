@@ -8,6 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Both } from '../../app/farsi';
 import { micTrouble } from '../../app/micwords';
+import { useSpace, type PlayerState } from '../../app/space';
 import { learner, prefs } from '../../app/state';
 import { audio, audioReady, feedbackSound, playRecorded, type Playing } from '../../audio/engine';
 import { micSampleRate, micState, onMicFrame, startMic } from '../../audio/mic';
@@ -24,7 +25,7 @@ import { takeOver } from '../../ui/demos/kit';
 import { Dock } from '../../ui/Dock';
 import { Lines, Named, useFarsi, useSpoken } from '../../ui/farsi';
 import { Fold } from '../../ui/Fold';
-import { SignButton } from '../../ui/Sign';
+import { PlayButton, SignButton } from '../../ui/Sign';
 import { isOwn, useHearing } from '../voice/hearing';
 import { hearsItself } from '../voice/itself';
 import { useResultInView } from '../voice/parts';
@@ -79,8 +80,8 @@ const HEAR_IT: Both = ['اول فقط گوش کن.', 'First just listen.'];
 const SING_IT: Both = ['حالا همون رو بخون، فقط با «آ».', 'Now sing the same, just on “ah”.'];
 /** What somebody has to know who is new to this. */
 const THE_LINE: Both = [
-  'این خط شکل صداست: هر چی بالاتر می‌ره، صدا هم بالاتر می‌ره. جاهایی که پهنه، خواننده نت رو می‌کشه. موج‌های ریز لرزش صداست، لازم نیست تقلیدش کنی.',
-  'This line is the shape of the voice: the higher it goes, the higher the voice. Where it is wide, the singer holds the note. The small waves are the trembling of the voice: there is no need to imitate them.',
+  'این نمودار صداست: هر چی خط بالاتر می‌ره، صدا هم بالاتر می‌ره. جاهایی که پهنه، خواننده نت رو می‌کشه. موج‌های ریز لرزش صداست، لازم نیست تقلیدش کنی.',
+  'This is the graph of the voice: the higher the line goes, the higher the voice. Where it is wide, the singer holds the note. The small waves are the trembling of the voice: there is no need to imitate them.',
 ];
 /** (That is an octave, and nobody has to know the word for it here.) */
 const ANY_OCTAVE: Both = [
@@ -101,8 +102,8 @@ const GOES_ON = {
   ready: ONE_MOMENT,
   playing: LISTEN,
   halted: [
-    'نگهش داشتی. هر جای شکل رو بزنی، از همون‌جا می‌شنوی.',
-    'You paused it. Press anywhere in the picture to hear it from there.',
+    'هر جای نمودار رو بزنی، از همون‌جا می‌شنوی.',
+    'Press anywhere in the graph to hear it from there.',
   ],
   asking: [
     'میکروفن داره روشن می‌شه… اگه پرسید، اجازه بده.',
@@ -114,6 +115,17 @@ const GOES_ON = {
   ],
   looking: ['ببینیم چطور خوندی…', 'Let us see how you sang it…'],
 } satisfies Record<string, Both>;
+
+/** What the space bar finds. */
+const TO_THE_SPACE_BAR: Record<'rest' | keyof typeof GOES_ON, PlayerState> = {
+  rest: null,
+  ready: 'plays',
+  playing: 'plays',
+  halted: 'waits',
+  asking: 'busy',
+  singing: 'busy',
+  looking: 'busy',
+};
 
 const oneAfterAnother = (all: readonly Both[]): Both => [
   all.map(([fa]) => fa).join(' '),
@@ -273,6 +285,9 @@ export function PhraseTry(props: {
     else now.held = place;
     setPhase('halted');
   };
+  /** From where it was halted. */
+  const goOn = () => void sound(live.current.then, placeAt(performance.now()));
+  useSpace(TO_THE_SPACE_BAR[phase], halt, goOn);
   /** A finger on the picture. What was to come after the phrase is off then: somebody wants to look at a place in it. */
   const put = (ms: number, isHeld: boolean) => {
     if (phase === 'asking' || phase === 'singing' || phase === 'looking') return;
@@ -498,6 +513,7 @@ export function PhraseTry(props: {
           {isResting ? (
             <div class="row">
               <SignButton
+                key="turn"
                 class="primary big"
                 at={button}
                 onClick={() => void (hasHeard ? listen() : sound(rest))}
@@ -524,7 +540,13 @@ export function PhraseTry(props: {
           ) : (
             <div class="row">
               {phase === 'singing' && (
-                <button type="button" class="primary" onClick={judge} data-testid="sung-it">
+                <button
+                  key="done"
+                  type="button"
+                  class="primary"
+                  onClick={judge}
+                  data-testid="sung-it"
+                >
                   <Named of={FINISHED} />
                 </button>
               )}
@@ -541,13 +563,14 @@ export function PhraseTry(props: {
                 <SignButton
                   key="turn"
                   class="primary"
-                  onClick={() => void sound(live.current.then, placeAt(performance.now()))}
+                  onClick={goOn}
                   sign="play"
                   says={spoken(GO_ON)}
                   data-testid="go-on-solo"
                 />
               )}
               <SignButton
+                key="stop"
                 class="quiet"
                 onClick={stop}
                 sign="stop"
@@ -629,14 +652,15 @@ export function PhraseTry(props: {
                 <Named of={['آهسته‌تر گوش کن', 'Listen to it slower']} />
               </button>
             )}
-            <SignButton
+            <PlayButton
+              isOn={isReplaying}
               onClick={() => {
                 showPicture();
                 hearMe();
               }}
-              sign="stop"
-              says={spoken(STOP)}
-              words={!isReplaying && <Named of={['صدای خودت رو گوش کن', 'Listen to yourself']} />}
+              stops={spoken(STOP)}
+              goesOn={spoken(GO_ON)}
+              words={<Named of={['صدای خودت رو گوش کن', 'Listen to yourself']} />}
               data-testid="hear-self"
             />
             {told && !told.isRight && onSkip && (

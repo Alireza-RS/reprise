@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { digits, type Both, type Verse } from '../../app/farsi';
-import { isOn, play, stop } from '../../app/player';
+import { resumeOf, isOn, play, stop } from '../../app/player';
 import { go, goBackTo, goBackToTop, href } from '../../app/router';
 import { now, solos } from '../../app/state';
 import { nameOf } from '../../content/places';
@@ -25,7 +25,7 @@ import {
 import { Beyt, InFarsi, Lines, Named, ReadIn, spoken } from '../../ui/farsi';
 import { Fold, useLeft } from '../../ui/Fold';
 import { FarsiTop, PageTop } from '../../ui/PageTop';
-import { SignButton } from '../../ui/Sign';
+import { PlayButton, SignButton } from '../../ui/Sign';
 import { CARRIED } from '../songs/soundfiles';
 import { MicGate, rangeOf } from '../voice/parts';
 import { Unhurt } from '../voice/Unhurt';
@@ -68,6 +68,7 @@ import {
   aboutLadder,
   aboutPhrase,
   aboutRecording,
+  GO_ON,
   goOnWith,
   inMB,
   leapsIn,
@@ -239,13 +240,15 @@ function SoloScreen({ id }: { id: string }) {
                 <Named of={goOnWith(next + 1)} />
               </button>
               {file && (
-                <SignButton
+                <PlayButton
+                  isOn={isOn(pageOf(id))}
+                  onGoOn={resumeOf(pageOf(id))}
                   onClick={() =>
                     isOn(pageOf(id)) ? stop() : play(pieceOfSolo(id, { ...solo, file }, known.line))
                   }
-                  sign="stop"
-                  says={inEnglish ? STOP[1] : spoken(STOP)}
-                  words={!isOn(pageOf(id)) && <Named of={['همه‌ش رو پخش کن', 'Play all of it']} />}
+                  stops={inEnglish ? STOP[1] : spoken(STOP)}
+                  goesOn={inEnglish ? GO_ON[1] : spoken(GO_ON)}
+                  words={<Named of={['همه‌ش رو پخش کن', 'Play all of it']} />}
                   data-testid="play-solo"
                 />
               )}
@@ -330,17 +333,14 @@ function SoloScreen({ id }: { id: string }) {
               sing={(rung) => sungOn(id, solo, known, rung)}
               onHome={(home) => save({ home })}
             />
-            <Lines
-              of={
-                solo.home === undefined
-                  ? [
-                      'نت اصلی اینجا یه حدسه. اگه به نظرت یه نت دیگه‌ست، روی همون بزن و بگو.',
-                      'The app has guessed which one is the home note. If you think it is another one, touch that one and say so.',
-                    ]
-                  : ['نت اصلی رو خودت انتخاب کردی.', 'You have chosen the home note yourself.']
-              }
-            />
-            {solo.home !== undefined && (
+            {solo.home === undefined ? (
+              <Lines
+                of={[
+                  'نت اصلی اینجا یه حدسه. اگه به نظرت یه نت دیگه‌ست، روی همون بزن و بگو.',
+                  'The app has guessed which one is the home note. If you think it is another one, touch that one and say so.',
+                ]}
+              />
+            ) : (
               <button
                 type="button"
                 onClick={() => {
@@ -579,26 +579,20 @@ function PhraseScreen(props: { id: string; place: number }) {
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            class="chip"
+          <SignButton
+            sign="before"
+            says={said(['جمله قبلی', 'The phrase before'])}
             disabled={place === 1}
-            aria-label={said(['جمله قبلی', 'The phrase before'])}
             onClick={() => go(path(place - 1))}
             data-testid="phrase-before"
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            class="chip"
+          />
+          <SignButton
+            sign="after"
+            says={said(['جمله بعدی', 'The next phrase'])}
             disabled={isLast}
-            aria-label={said(['جمله بعدی', 'The next phrase'])}
             onClick={() => go(path(place + 1))}
             data-testid="phrase-after"
-          >
-            ›
-          </button>
+          />
         </div>
       </section>
       {!inEnglish && <Beyt of={HAFEZ} />}

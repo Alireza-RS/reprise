@@ -15,7 +15,7 @@ import { numeral } from '../../engine/music/degrees';
 import { degreeAt, mostRepeated } from '../../engine/songs/walks';
 import { PageTop } from '../../ui/PageTop';
 import { RangeInput } from '../../ui/RangeInput';
-import { SignButton } from '../../ui/Sign';
+import { PlayButton } from '../../ui/Sign';
 import { addressOf } from '../chords/address';
 import { nameOfKey, patternName } from '../chords/words';
 import { ToFreestyle } from '../freestyle/way';
@@ -399,11 +399,10 @@ function PlayButtons(props: {
   if (running)
     return (
       <>
-        <SignButton
+        <PlayButton
+          isOn
           class="primary"
           onClick={() => props.runner.stop()}
-          sign="stop"
-          says="Stop"
           data-testid="chart-stop"
         />
         {props.children}

@@ -674,13 +674,7 @@ export function LineTry(props: {
                 phase={run.phase}
               />
               <RunStatus demo={run.demo} phase={run.phase} doing={isSaid ? 'Speak' : 'Sing'} />
-              <SignButton
-                class="quiet"
-                onClick={stop}
-                sign="stop"
-                says="Stop"
-                data-testid="stop-run"
-              />
+              <PlayButton isOn class="quiet" onClick={stop} data-testid="stop-run" />
             </div>
           ) : (
             <div class="row">

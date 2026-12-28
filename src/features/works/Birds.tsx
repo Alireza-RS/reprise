@@ -12,7 +12,7 @@ import { excerptOf, type Excerpt, type Span } from '../../engine/works/excerpt';
 import { PageTop } from '../../ui/PageTop';
 import { PartRows } from '../../ui/PartRows';
 import { Rich } from '../../ui/Rich';
-import { SignButton } from '../../ui/Sign';
+import { PlayButton } from '../../ui/Sign';
 import { Terms } from '../../ui/Terms';
 import type { Birdsong } from './birdsong';
 import { useBirdsong } from './use';
@@ -116,15 +116,7 @@ function Step(props: {
             Hear the birdsong once more
           </button>
         )}
-        {isPlaying && (
-          <SignButton
-            class="quiet"
-            onClick={stop}
-            sign="stop"
-            says="Stop"
-            data-testid="walk-stop"
-          />
-        )}
+        {isPlaying && <PlayButton isOn class="quiet" onClick={stop} data-testid="walk-stop" />}
       </div>
       {step.canLean && (
         <div class="row left walk-front" role="group" aria-label="Who is brought forward">

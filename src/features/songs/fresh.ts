@@ -11,7 +11,6 @@ import { signal } from '@preact/signals';
 import Dexie, { type Table } from 'dexie';
 import { SOURCE_URL } from '../../app/brand';
 import { askFor, NoAnswer } from '../../app/host';
-import { inflate } from '../../engine/files/zip';
 import {
   listNow,
   lookForNewer,
@@ -58,13 +57,12 @@ let inHand: KeptList | null | undefined;
 let lookedInHand: number | null = null;
 
 let ownText: Promise<string> | null = null;
-/** The list the app was built with. It is unpacked when it is first wanted. */
+/** The list the app was built with. It is read when it is first wanted. */
 function own(): Promise<string> {
-  ownText ??= import('../../content/catalogue.txt?packed').then(async ({ default: packed }) => {
-    const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
-    return new TextDecoder().decode(await inflate(bytes, 'deflate-raw', 'catalogue'));
-  });
-  // (A web page fetches it from its own site, which can fail. Then the next call tries again.)
+  ownText ??= import('../../content/catalogue.txt?packed').then(async ({ default: bytes }) =>
+    new TextDecoder().decode(await bytes()),
+  );
+  // (It may have to be fetched, which can fail. Then the next call tries again.)
   ownText.catch(() => (ownText = null));
   return ownText;
 }
