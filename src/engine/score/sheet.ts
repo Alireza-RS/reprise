@@ -81,6 +81,8 @@ export interface SheetVoice {
   clef: SheetClef;
   /** What the file calls it: "Voice", "Piano". */
   name: string;
+  /** What the app calls whoever plays it, once and for all: "Violin 2", "Piano, left hand". */
+  called?: string;
   /** The sound that the file gives it, where it gives one: a number in General MIDI's list, counted from 0. */
   program?: number;
   /** Staves with the same number here are one instrument's, and a brace holds them together: the two of a piano. */
@@ -419,6 +421,16 @@ export function freshId(sheet: Pick<Sheet, 'bars'>): number {
   return sheet.bars.reduce((most, bar) => Math.max(most, bar.id), -1) + 1;
 }
 
+/** Some voices of a page, staff by staff: the staff of the first one stands on top. */
+export function staffByStaff(
+  { voices }: Pick<Sheet, 'voices'>,
+  given: readonly number[],
+): number[] {
+  const staves = [...new Set(given.map((v) => voices[v]!.staff))];
+  const staffOf = (v: number) => staves.indexOf(voices[v]!.staff);
+  return [...given].sort((a, b) => staffOf(a) - staffOf(b));
+}
+
 /**
  * A sheet with only some of the voices. The first of those given is the tune
  * and comes first; the others follow staff by staff, those on the tune's own
@@ -427,7 +439,7 @@ export function freshId(sheet: Pick<Sheet, 'bars'>): number {
 export function onlyVoices(sheet: Sheet, given: readonly number[]): Sheet {
   const staves = [...new Set(given.map((v) => sheet.voices[v]!.staff))];
   const staffOf = (v: number) => staves.indexOf(sheet.voices[v]!.staff);
-  const chosen = [...given].sort((a, b) => staffOf(a) - staffOf(b));
+  const chosen = staffByStaff(sheet, given);
   const bars = sheet.bars.map((bar) => ({
     ...bar,
     voices: chosen.map((v) => bar.voices[v] ?? []),

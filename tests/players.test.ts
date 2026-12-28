@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  hasHands,
-  INSTRUMENTS,
-  middleOf,
-  playerOf,
-  playersOf,
-  spanOf,
-} from '../src/engine/score/players';
+import { INSTRUMENTS, middleOf, playerOf, playersOf, spanOf } from '../src/engine/score/players';
 import { PLAYABLE } from '../src/features/instruments/families';
 import { gainOf, makeHands } from '../src/features/instruments/hands';
 
@@ -187,18 +180,6 @@ describe('the notes under somebody’s hands', () => {
 
   it('every instrument can be chosen, each once', () => {
     expect([...PLAYABLE].sort()).toEqual(['piano', ...INSTRUMENTS].sort());
-  });
-});
-
-describe('a part on two staves', () => {
-  it('has two hands on a keyboard or a harp, and an upper and a lower staff on anything else', () => {
-    expect(hasHands({ name: 'Piano' })).toBe(true);
-    expect(hasHands({ program: 0 })).toBe(true);
-    expect(hasHands({ name: 'Harpsichord', program: 6 })).toBe(true);
-    expect(hasHands({ name: 'Harfe' })).toBe(true);
-    expect(hasHands({ name: 'Viola', program: 41 })).toBe(false);
-    expect(hasHands({ name: 'Violoncello' })).toBe(false);
-    expect(hasHands({ name: 'Strings', program: 48 })).toBe(false);
   });
 });
 

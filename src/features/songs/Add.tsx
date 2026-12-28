@@ -14,15 +14,7 @@ import { FileTrouble } from '../../engine/files/filesong';
 import { isRecording, readSongFile, SONG_FILES } from '../../engine/files/read';
 import { saysOf } from '../../engine/songs/demands';
 import { vinylKey } from '../../engine/songs/library';
-import {
-  firstBars,
-  pageOf,
-  placesOn,
-  readyToAdd,
-  toKeep,
-  usualPick,
-  wholeOf,
-} from '../../engine/songs/offer';
+import { pageOf, readyToAdd, toKeep, usualPick, wholeOf } from '../../engine/songs/offer';
 import {
   find,
   KINDS,
@@ -32,6 +24,7 @@ import {
   type Kind,
   type Piece,
 } from '../../engine/songs/pieces';
+import { firstView, staffOf } from '../../engine/songs/views';
 import { PageTop } from '../../ui/PageTop';
 import { findHits } from '../charts/book';
 import { HitList } from '../charts/HitsScreen';
@@ -151,10 +144,10 @@ function Find(props: FindProps) {
   const usual = useMemo(() => {
     if (!offer) return null;
     const [song] = offer.songs as [Offer['songs'][number]];
-    const pick = usualPick(song);
-    const page = pageOf(song, pick);
-    const first = firstBars(page, TASTE, true);
-    return { page, first, find: placesOn(song, pick), ...readyToAdd(page) };
+    const page = pageOf(song, usualPick(song));
+    const whole = wholeOf(song);
+    const rest = firstView(whole, staffOf(whole, 0), TASTE);
+    return { page, whole, rest, ...readyToAdd(page) };
   }, [offer]);
   // Who plays is said once: some libraries say it in the detail as well.
   const forWhat = props.forWhat ?? '';
@@ -213,12 +206,10 @@ function Find(props: FindProps) {
       {usual && (
         <div class="find-notes">
           <Bars
-            page={usual.page}
-            first={usual.first}
+            sheet={usual.whole}
+            rest={usual.rest}
             turns={TASTE}
             piece={called}
-            find={usual.find}
-            isTune
             label={`The first bars of ${title}`}
             size={0.8}
           />

@@ -195,7 +195,7 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   const keys = key ? bars.map(() => key) : keysOf(file, scale, players, bars, remarks);
 
   const alone = players.map((player, i) => linesOf(player, grids[i]!));
-  const known = players.findIndex((p) => p.words.length > 0 || p.notes.some((n) => n.isTune));
+  const known = players.findIndex((p) => p.notes.some((n) => n.isTune));
   const guessed = () => {
     const first = pageOf(file, players, alone, bars, keys);
     return alone.flat()[likelyTune(first.sheet, first.parts)]!;

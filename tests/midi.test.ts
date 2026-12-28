@@ -575,12 +575,12 @@ describe('who plays what', () => {
     };
     expect(namesOf(read(twice, { programs: [19, 19, 19] }))).toHaveLength(2);
     expect(namesOf(read(twice, { programs: [40, 40, 40] }))).toHaveLength(3);
-    // Two that play something else, or have names of their own, are two.
-    // A sound that is one instrument's gives the part its name, and number words are no names.
-    expect(called(['', ''], [73, 40])).toEqual(['Flute', 'Violin']);
-    expect(called(['five:', 'seven:'], [69, 47])).toEqual(['English horn', 'Kettledrums']);
-    expect(called(['', ''], [48, 61])).toEqual(['Voices and strings', 'Brass']);
-    expect(called(['Flute', 'Cembalo'])).toEqual(['Flute', 'Cembalo']);
+    // Two that play something else, or have names of their own, are two. Each is called after
+    // whoever plays it: notes too low for a violin are a cello's.
+    expect(called(['', ''], [73, 40])).toEqual(['Flute', 'Cello']);
+    expect(called(['five:', 'seven:'], [69, 47])).toEqual(['English horn (oboe)', 'Kettledrums']);
+    expect(called(['', ''], [48, 61])).toEqual(['Violin', 'Trombone']);
+    expect(called(['Flute', 'Cembalo'])).toEqual(['Flute', 'Harpsichord']);
     // The lower one first is no pair of hands that anybody would write.
     expect(read(pages.hands, { names: ['left', 'right'] }).parts).toHaveLength(2);
   });

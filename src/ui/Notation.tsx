@@ -103,13 +103,21 @@ function drawCues(host: HTMLElement, current: Element[][], wrong: Element[][]): 
 /** How far from its edges a note may come before the box is scrolled, in pixels. */
 const MARGIN = 48;
 
-/** Brings a note into the middle of its box where it has come too near to an edge, or gone out of it. */
+/**
+ * Brings a note into the middle of its box where it has come too near to an edge, or gone out of it.
+ * A box glides, and every note begins the gliding anew: quick notes would run away from it. So what is out
+ * of sight is there at once.
+ */
 function keepInView(box: HTMLElement, mark: Element): void {
   const seen = box.getBoundingClientRect();
   const at = mark.getBoundingClientRect();
   const margin = Math.min(MARGIN, seen.height / 4);
-  if (at.top < seen.top + margin || at.bottom > seen.bottom - margin)
-    box.scrollTop += at.top + at.height / 2 - (seen.top + seen.height / 2);
+  if (at.top >= seen.top + margin && at.bottom <= seen.bottom - margin) return;
+  const isOut = at.top < seen.top || at.bottom > seen.bottom;
+  box.scrollBy({
+    top: at.top + at.height / 2 - (seen.top + seen.height / 2),
+    ...(isOut ? { behavior: 'instant' } : {}),
+  });
 }
 
 /** Lights up what sounds of a piece, in all voices, note by note. It touches the drawing itself, so that nothing is laid out anew. */

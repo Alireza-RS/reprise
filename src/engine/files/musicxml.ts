@@ -38,6 +38,7 @@ import {
   setMeter,
   SHAPES,
   soundingFifths,
+  sungAs,
   syllable,
   type Frame,
   type PartReading,
@@ -121,6 +122,7 @@ export function readMusicXml(document: Xml): FileSong {
     const isDrums = numberAt(about, 'midi-instrument', 'midi-channel') === 10;
     if (sound !== undefined && Number.isInteger(sound) && sound >= 1 && sound <= 128 && !isDrums)
       reading.program = sound - 1;
+    Object.assign(reading, sungAs(textAt(about, 'score-instrument', 'instrument-sound')));
     return reading;
   });
   return putTogether(readings, frame, namesIn(root));

@@ -3,7 +3,7 @@
 // however large the orchestra is. The other parts stand beside it, in a text
 // with every bar of the piece, and come in when the song is played.
 
-import { partsIn } from '../score/abc';
+import { partsIn, type PartSaid } from '../score/abc';
 import { paceAt, type Pace } from '../score/pace';
 import type { Score, ScoreNote, ScoreVoice } from '../score/score';
 
@@ -16,7 +16,7 @@ export interface Others {
 }
 
 /** What the text of a song says of its voices: one entry for each, empty where it says nothing. */
-export function saidOf(score: Score): { name: string; program?: number }[] {
+export function saidOf(score: Score): PartSaid[] {
   const said = partsIn(score.abc);
   return said.length === score.voices.length ? said : score.voices.map(() => ({ name: '' }));
 }

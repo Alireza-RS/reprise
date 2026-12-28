@@ -5,6 +5,7 @@
 import { readAbc, tunesIn, writeSheet } from '../score/abc';
 import { ScoreError } from '../score/score';
 import { eventTicks, sounding, type Sheet, type SheetBar, type Sounding } from '../score/sheet';
+import { withNames } from '../score/who';
 import { PackError, readPack, type PrivatePack } from '../songs/library';
 import { FileTrouble, fitMeters, type FileSong, type Mark, type Part } from './filesong';
 import { readMidi, type MidiHints } from './midi';
@@ -250,7 +251,7 @@ function finished(song: FileSong, fileName: string): FileSong {
   }));
   return {
     ...song,
-    sheet: { ...sheet, title: sheet.title || titleFromName(fileName) },
+    sheet: withNames({ ...sheet, title: sheet.title || titleFromName(fileName) }),
     parts,
     remarks: [...song.remarks, ...remarks],
   };

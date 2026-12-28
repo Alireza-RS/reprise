@@ -220,23 +220,6 @@ const SOUNDS: Readonly<Record<number, string>> = {
 export const soundNamed = (program: number): string | null => SOUNDS[program] ?? null;
 
 /**
- * Whether a part's notes are played with two hands, so that its two staves
- * are the right hand's and the left one's. A viola whose notes were set on
- * two staves, because they reach so far, has an upper and a lower staff.
- */
-export function hasHands(part: PartSays): boolean {
-  if (part.program !== undefined && part.program in SOUNDS)
-    return [6, 7, 8, 11, 12, 13, 15, 21, 23, 46].includes(part.program);
-  const kind = kindOf(part);
-  return (
-    kind === null ||
-    ['organ', 'harpsichord', 'harp', 'marimba', 'xylophone', 'vibraphone', 'glockenspiel'].includes(
-      kind,
-    )
-  );
-}
-
-/**
  * Names, in the order in which they are tried: "bass clarinet" is a clarinet
  * and "violoncello" is no violin, so the longer word is looked for first.
  * English, German, French, Italian and Spanish, and the short forms that stand

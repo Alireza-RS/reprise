@@ -17,7 +17,7 @@ import {
   type Listening,
   type TrackVerdicts,
 } from '../../engine/listen/verdicts';
-import { searchAt, SERVICES } from '../../engine/listen/services';
+import { searchAt } from '../../engine/listen/services';
 import { leastNoted, type Tip } from '../../engine/next/tips';
 import type { PackVinylTrack } from '../../engine/songs/library';
 import { notes } from '../../input/hub';
@@ -224,7 +224,7 @@ export function Track(props: { trackKey: string; title: string; artist: string; 
                 rel="noreferrer"
                 data-testid="find-song"
               >
-                Find it on {SERVICES[prefs.value.service].name}
+                Find it in your streaming app
               </a>
             </p>
             <button type="button" class="primary big" onClick={start} data-testid="listen-start">

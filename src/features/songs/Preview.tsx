@@ -17,23 +17,24 @@ import {
   sounding,
   type Sheet,
 } from '../../engine/score/sheet';
+import { playersOfSheet, sungIn } from '../../engine/score/who';
 import { saysOf } from '../../engine/songs/demands';
 import type { SongTerms } from '../../engine/songs/library';
 import {
-  firstBars,
   pageOf,
-  placesOn,
   readyToAdd,
   usualPick,
+  voicesOnPage,
   wholeOf,
   type Picked,
 } from '../../engine/songs/offer';
+import { firstView } from '../../engine/songs/views';
 import { Sheet as Overlay } from '../../ui/Sheet';
 import { Terms } from '../../ui/Terms';
 import { WordsPicture } from '../../ui/WordsPicture';
 import { Bars } from './Bars';
 import { keyName } from './Head';
-import { hasDrumsIn, heardIn, pieceOfSheet, playersOfSheet, sungIn } from './player';
+import { hasDrumsIn, heardIn, pieceOfSheet } from './player';
 
 /** Something found or opened that can be added. */
 export interface Offer {
@@ -245,18 +246,27 @@ export function Preview(props: {
   const nameOf = namesIn(signatureOf(song.sheet.key));
   const { lost, demands } = useMemo(() => readyToAdd(page), [page]);
   const total = demands.bars;
-  const first = useMemo(() => firstBars(page, bars), [page, bars]);
+  const whole = useMemo(() => wholeOf(song, pick.tune), [song, pick.tune]);
+  const rest = useMemo(
+    () => firstView(whole, voicesOnPage(song, pick), bars),
+    [whole, song, pick.tune, bars],
+  );
   /** What was played last: the piece, and which voices of the file it is made of, unless it is all of it. */
   const [begun, setBegun] = useState<{ name: string; voices?: readonly number[] }>({ name: WHOLE });
-  const find = useMemo(() => placesOn(song, pick, begun.voices), [song, pick, begun]);
+  /** What one part looks like that is played by itself. */
+  const alone = useMemo(() => {
+    if (!begun.voices) return null;
+    const sheet = onlyVoices(song.sheet, begun.voices);
+    return { sheet, rest: firstView(sheet, [0], SOME) };
+  }, [song, begun]);
   const title = [pick.title, pick.composer].filter(Boolean).join(', ');
   /** All of it as it plays, for the picture of its words. */
   const spoken = useMemo(() => {
     const hasWords = song.sheet.bars.some(({ voices }) =>
       voices.some((voice) => voice.some(({ word }) => word)),
     );
-    return hasWords ? pieceOfSheet(wholeOf(song, pick.tune), { name: WHOLE, title: '' }) : null;
-  }, [song, pick.tune, ownSounds]);
+    return hasWords ? pieceOfSheet(whole, { name: WHOLE, title: '' }) : null;
+  }, [whole, ownSounds]);
   /** Plays something of it, or stops that when it is playing. */
   const hear = (piece: Piece, voices?: readonly number[]) => {
     if (isOn(piece.name)) return stop();
@@ -330,11 +340,10 @@ export function Preview(props: {
         </p>
         <div class="offer-page">
           <Bars
-            page={page}
-            first={first}
+            {...(alone && isOn(begun.name) ? alone : { sheet: whole, rest })}
             turns={SOME}
             piece={begun.name}
-            find={find}
+            isLookedAt
             label={`The first bars of ${pick.title || 'the song'}`}
             follow
           />
@@ -342,7 +351,7 @@ export function Preview(props: {
         <div class="row">
           <button
             type="button"
-            onClick={() => hear(pieceOfSheet(wholeOf(song, pick.tune), { name: WHOLE, title }))}
+            onClick={() => hear(pieceOfSheet(whole, { name: WHOLE, title }))}
             data-testid="offer-hear"
           >
             {isOn(WHOLE) ? 'Stop' : 'Hear it'}

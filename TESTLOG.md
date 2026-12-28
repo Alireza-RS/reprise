@@ -3793,3 +3793,27 @@ button, the poem stands below the card one begins with.
 | Inside Obsidian 1.15.1: avaz, the plugin itself | 17 of 17 |
 | The ink of 27 titles against the ink of the line below, at 390, 360 and 320 pixels | 3 to 42 pixels apart |
 | The button at 390 by 664, 375 by 553, 360 by 640 and 320 by 568 pixels | seen without scrolling |
+
+## Whoever has the tune, and plain names (28 December 2026)
+
+Version 1.22.6. The picture in the search followed one part, also while that part had nothing but
+rests. It shows whoever has the tune now, a few bars at a time, with the player's name above the staff.
+In the art songs of OpenScore the singer's line was played by an oboe, because the app read only the
+number for the sound card and not the line beside it that says "voice": it is sung now. Everybody has
+one plain name, the same one everywhere.
+
+Found on the way, in pictures: "Look closer" glides to the line that sounds, and every note began the
+gliding anew. Quick notes ran away from it, and the line that was played stood cut off at the top.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,967 of 1,967, and the ones that count days in four time zones |
+| Browser tests of the search, the songs, the player, the settings, the looks and the phone, with letters as GitHub's machine draws them | 173 of 173 |
+| Inside Obsidian 1.15.1: songs, piano, instruments, settings, what to hear next | 14 of 14 |
+| Who has the tune, against scholars' notes on 2,890 bars of eleven symphony movements | right in 80 of 100 bars, first violins alone 64; as calm as the picture is, 77 of 100 |
+| The part a piece begins with, on 4,658 pages, held against the version before | 146 changed: sopranos for tenors in part songs, the right hand for the feet at the organ, violins for a flute that rests |
+| The names in the list of parts against those in the player, all pieces | no difference left (59 before) |
+
+Not proven here: who has the tune was only held against symphonies. In music for one keyboard the
+picture stays with the staff that looks most like a tune. The choir sings also where one person should.

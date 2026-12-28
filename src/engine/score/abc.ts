@@ -291,19 +291,23 @@ const isNamed = (sheet: Sheet) => sheet.voices.length > 1 || sheet.bars.some((ba
  */
 const PARTS = /^% reprise-parts (\[.*\])[ \t]*$/m;
 
+/** What a text says of a voice: what its file called it, the sound it gave it, and what the app calls it. */
+export type PartSaid = Pick<SheetVoice, 'name' | 'program' | 'called'>;
+
 /** What a text says of its voices, in their order: nothing for a text that does not say. */
-export function partsIn(abc: string): { name: string; program?: number }[] {
+export function partsIn(abc: string): PartSaid[] {
   const found = PARTS.exec(abc);
   if (!found) return [];
   try {
     const list: unknown = JSON.parse(found[1]!);
     if (!Array.isArray(list)) return [];
     return list.map((one: unknown) => {
-      const [name, program] = Array.isArray(one) ? (one as unknown[]) : [];
+      const [name, program, called] = Array.isArray(one) ? (one as unknown[]) : [];
       const isSound = typeof program === 'number' && Number.isInteger(program);
       return {
         name: typeof name === 'string' ? name : '',
         ...(isSound && program >= 0 && program < 128 ? { program } : {}),
+        ...(typeof called === 'string' && called ? { called } : {}),
       };
     });
   } catch {
@@ -315,7 +319,13 @@ const partsLine = (voices: readonly SheetVoice[]): string[] =>
   voices.some(({ name, program }) => name || program !== undefined)
     ? [
         `% reprise-parts ${JSON.stringify(
-          voices.map(({ name, program }) => (program === undefined ? [name] : [name, program])),
+          voices.map(({ name, program, called }) =>
+            called
+              ? [name, program ?? null, called]
+              : program === undefined
+                ? [name]
+                : [name, program],
+          ),
         )}`,
       ]
     : [];
@@ -854,11 +864,7 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
   const read = [...voices.values()];
   // What the text itself says of its voices counts where it names them all.
   const said = partsIn(abc);
-  const sounds = said.length === read.length ? said.map(({ program }) => program) : [];
-  if (said.length === read.length)
-    read.forEach((voice, v) => {
-      voice.name ||= said[v]!.name;
-    });
+  const own = said.length === read.length ? said : [];
   for (const voice of read) {
     if (voice.now.events.length > 0) endBar(voice);
     // Whatever stands after the last bar, it is the end.
@@ -904,8 +910,8 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
     voices: read.map(({ staff, clef, name, brace }, v) => ({
       staff,
       clef,
-      name,
-      ...(sounds[v] === undefined ? {} : { program: sounds[v] }),
+      ...own[v],
+      name: name || (own[v]?.name ?? ''),
       ...(brace === undefined ? {} : { brace }),
     })),
     bars,

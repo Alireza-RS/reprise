@@ -275,7 +275,7 @@ function Legend(props: {
     return (
       <p class="small muted free-legend" data-testid="free-legend">
         The app cannot tell the key of this song. Choose it above, and the keys that fit are marked.
-        Tidal shows it beside many songs.
+        Some streaming apps show it beside a song.
       </p>
     );
   if (isBlack)

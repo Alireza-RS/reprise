@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import { listed, plural, readFileText } from '../../app/format';
 import { href } from '../../app/router';
 import { docsVersion, now, prefs, store, today } from '../../app/state';
-import { searchAt, SERVICES } from '../../engine/listen/services';
+import { searchAt } from '../../engine/listen/services';
 import type { TrackVerdicts } from '../../engine/listen/verdicts';
 import {
   goneQuiet,
@@ -75,9 +75,9 @@ function TakeIn({ had }: { had: readonly PlayList[] }) {
     <details open={isFirst && text !== ''} data-testid="take-in-plays">
       <summary>{isFirst ? 'Give the app such a list' : 'Another list'}</summary>
       <p class="small muted">
-        Tidal keeps lists of what you play most on its Home page, under “Your History”: for each
-        month, for each year and for all time. Other services have something like it. Copy the songs
-        from there, type them, one a line, or open a file with a table in it.
+        Most streaming apps keep lists of what you play most, often under a name such as “Your
+        history” or “Top songs”: for a month, for a year or for all time. Copy the songs from there,
+        type them, one a line, or open a file with a table in it.
       </p>
       <textarea
         rows={5}
@@ -220,8 +220,8 @@ function Songs({ songs, says }: { songs: readonly PlayedSong[]; says?: (i: numbe
           </button>
         )}
         <span class="small muted">
-          A press looks for the song at {SERVICES[service].name}.{' '}
-          <a href={href('settings/listening')}>Somewhere else</a>
+          A press looks for the song in your streaming app.{' '}
+          <a href={href('settings/listening')}>Choose which one</a>
         </span>
       </div>
     </>

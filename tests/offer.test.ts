@@ -9,10 +9,10 @@ import { demandsOf, saysOf } from '../src/engine/songs/demands';
 import { loadSong } from '../src/engine/songs/library';
 import {
   pageOf,
-  placesOn,
   readyToAdd,
   toKeep,
   usualPick,
+  voicesOnPage,
   wholeOf,
 } from '../src/engine/songs/offer';
 import { midiOf } from './helpers/midi';
@@ -143,28 +143,18 @@ describe('what is taken of a file', () => {
     expect(pageOf(silent, usualPick(silent)).bars).toHaveLength(2);
   });
 
-  it('finds a note that sounds on the page that was picked, and says so where it is not on it', async () => {
+  it('knows the voices of the page that was picked among all that sound', async () => {
     const song = await songIn(bytes(LIED));
-    const pick = usualPick(song);
-    const page = pageOf(song, pick);
-    const whole = wholeOf(song);
-    const find = placesOn(song, pick);
-    let count = 0;
-    whole.bars.forEach((bar, b) =>
-      bar.voices.forEach((events, voice) =>
-        events.forEach((event, e) => {
-          const at = find({ voice, bar: b, event: e });
-          if (voice >= page.voices.length) return expect(at).toBeNull();
-          if (!at || event.pitches.length === 0) return;
-          count += 1;
-          expect(page.bars[at.bar]!.voices[at.voice]![at.event]!.pitches).toEqual(event.pitches);
-        }),
-      ),
-    );
-    expect(count).toBe(5);
-    // A part by itself is its own first voice.
-    const [other] = song.sheet.voices.flatMap((_, v) => (v === pick.tune ? [] : [v]));
-    expect(placesOn(song, pick, [other!])({ voice: 0, bar: 0, event: 0 })).toBeNull();
+    for (const tune of song.sheet.voices.map((_, v) => v)) {
+      const pick = { ...usualPick(song), tune };
+      const page = pageOf(song, pick);
+      const whole = wholeOf(song, tune);
+      const voices = voicesOnPage(song, pick);
+      expect(voices).toHaveLength(page.voices.length);
+      const notes = (sheet: Sheet, v: number) =>
+        sheet.bars.flatMap((bar) => bar.voices[v]!.flatMap((event) => event.pitches));
+      voices.forEach((v, at) => expect(notes(whole, v)).toEqual(notes(page, at)));
+    }
   });
 
   it('gives the ear everything that is in the file, from its first bar on, the tune in front', async () => {

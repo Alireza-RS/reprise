@@ -439,7 +439,7 @@ test('a file with several instruments asks which one is the tune', async ({ page
   );
   const offer = page.getByTestId('offer');
   await expect(offer.getByTestId('offer-parts')).toContainText('Which part do you want to learn?');
-  for (const [i, name] of ['Bells', 'Singer', 'Bass'].entries())
+  for (const [i, name] of ['Glockenspiel', 'Voice', 'bass'].entries())
     await expect(offer.getByTestId(`part-${i}`)).toContainText(name);
   await expect(offer.getByTestId('part-1')).toContainText('11 notes, C4 to A4');
 

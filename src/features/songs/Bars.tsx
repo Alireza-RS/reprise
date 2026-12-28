@@ -1,53 +1,81 @@
-// Some bars of a page, drawn as notes. While the piece plays that they belong
-// to, they are the bars that sound, turned like the pages of a book, and what
-// sounds in them is lit.
+// Some bars of a piece, drawn as notes. While it plays they are the bars that
+// sound, turned like the pages of a book, of whoever has the tune in them. What
+// sounds is lit, and above the staff stands whose notes they are.
 
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { barNow, isOn } from '../../app/player';
+import { barNow, isOn, silent } from '../../app/player';
 import type { Mark } from '../../engine/player/piece';
 import { charIn, writeSheet } from '../../engine/score/abc';
+import { partsAmong } from '../../engine/score/names';
 import { onlyVoices, someBars, type Sheet } from '../../engine/score/sheet';
-import { barsAround, type Few, type Finder } from '../../engine/songs/offer';
+import { playersOfSheet } from '../../engine/score/who';
+import { seenOf, viewAt, whoIsSeen, type View } from '../../engine/songs/views';
 import { Notation } from '../../ui/Notation';
 
+/** The voices of a page whose parts have been switched off in the player. */
+function voicesOff(sheet: Sheet, off: ReadonlySet<string>): number[] {
+  if (off.size === 0) return [];
+  const { heads, lanes } = partsAmong(sheet.voices, playersOfSheet(sheet));
+  return lanes.flatMap((lane, v) => (off.has(String(heads[lane])) ? [v] : []));
+}
+
 export function Bars(props: {
-  page: Sheet;
-  /** The bars that are seen while nothing plays. */
-  first: Few;
-  /** How many are seen together once the piece has come beyond those. */
+  /** Everything that is played. */
+  sheet: Sheet;
+  /** What is seen of it while nothing plays. */
+  rest: View;
+  /** How many bars are seen together once the piece has come beyond those. */
   turns: number;
-  /** The piece, by its name, and where a place of it stands on this page. */
+  /** The piece, by its name. */
   piece: string;
-  find: Finder;
-  /** Only the tune is drawn. */
-  isTune?: boolean;
+  /** Somebody looks at just these voices: others are only seen where they have far more to show. */
+  isLookedAt?: boolean;
   label: string;
   size?: number;
   follow?: boolean;
 }) {
-  const { page, first, turns, piece, find, isTune = false } = props;
+  const { sheet, rest, turns, piece, isLookedAt = false } = props;
   const plays = isOn(piece);
-  const bar = plays ? find({ voice: 0, bar: barNow.value, event: 0 })?.bar : undefined;
-  const [from, to] = bar === undefined ? first : barsAround(page, first, bar, turns);
+  const off = plays ? silent.value : null;
+  const seen = useMemo(
+    () => off && seenOf(sheet, rest, { isLookedAt, silent: voicesOff(sheet, off) }),
+    [sheet, rest, isLookedAt, off],
+  );
+  const { from, to, voices } = seen ? viewAt(seen, rest, barNow.value, turns) : rest;
   const written = useMemo(() => {
-    const seen = isTune ? onlyVoices(page, [0]) : page;
-    return writeSheet(someBars(seen, from, to), { bare: true, open: to < page.bars.length - 1 });
-  }, [page, isTune, from, to]);
+    // (How fast it goes stands at its beginning, and not on every page that is turned.)
+    const { tempo, ...some } = onlyVoices(someBars(sheet, from, to), voices);
+    return writeSheet(from === rest.from && tempo ? { ...some, tempo } : some, {
+      bare: true,
+      open: to < sheet.bars.length - 1,
+    });
+  }, [sheet, rest, from, to, voices]);
   const charOf = useMemo(() => {
     const char = charIn(written);
     return (mark: Mark) => {
-      const at = typeof mark === 'number' ? null : find(mark);
-      return at && char({ ...at, bar: at.bar - from });
+      if (typeof mark === 'number') return null;
+      const voice = voices.indexOf(mark.voice);
+      return voice < 0 ? null : char({ voice, bar: mark.bar - from, event: mark.event });
     };
-  }, [written, find, from]);
+  }, [written, voices, from]);
   // The next bars may need less room than these. What stands below is not to jump up and down for that.
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const { style, offsetHeight } = box.current!;
     style.minHeight = plays ? `${offsetHeight}px` : '';
   }, [plays, written]);
+  // A page that is turned is seen from its top.
+  useLayoutEffect(() => {
+    box.current!.querySelector('.follow')?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [from]);
+  const who = whoIsSeen(sheet, voices);
   return (
-    <div ref={box}>
+    <div class="bars" ref={box}>
+      {who && (
+        <p class="whose small" data-testid="who-is-seen">
+          {who}
+        </p>
+      )}
       <Notation
         abc={written.abc}
         label={props.label}

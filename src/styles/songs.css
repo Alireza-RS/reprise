@@ -622,6 +622,11 @@ button.find-title {
 .find-notes .notation {
   max-width: 40rem;
 }
+/* Whose notes are seen in a few bars of a piece. */
+.whose {
+  margin: 0 0 0.15rem;
+  font-weight: 600;
+}
 .results .button + p,
 .results .row + p {
   margin-top: 1.4rem;

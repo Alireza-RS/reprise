@@ -4,12 +4,13 @@ import { asText, readSongFile } from '../src/engine/files/read';
 import { inflate } from '../src/engine/files/zip';
 import { barLength, sounding, type Sheet } from '../src/engine/score/sheet';
 import { TICKS_PER_QUARTER as QUARTER } from '../src/engine/score/ticks';
+import { playersOfSheet } from '../src/engine/score/who';
 import { loadSong } from '../src/engine/songs/library';
 import { toKeep, usualPick, wholeOf } from '../src/engine/songs/offer';
 import { fromSlice, SLICES, sliceOf } from '../src/engine/songs/pack';
 import { readCatalogue, type Piece } from '../src/engine/songs/pieces';
 import { hintsOf, namesOfParts } from '../src/features/songs/libraries';
-import { asPlayed, knownOf, playersOfSheet, songAsPlayed } from '../src/features/songs/player';
+import { asPlayed, knownOf, songAsPlayed } from '../src/features/songs/player';
 
 // The free pieces that come with the app: that each lies where it is looked for,
 // may be passed on, and can be read. Those whose makers ask that a changed version

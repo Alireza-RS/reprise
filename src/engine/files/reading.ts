@@ -14,6 +14,7 @@ import {
   type Base,
   type Meter,
   type Shape,
+  type Sheet,
   type SheetBar,
   type SheetClef,
   type SheetEvent,
@@ -93,6 +94,16 @@ export interface PartReading {
   /** Its signs for loud and soft. */
   loud: Loudness;
 }
+
+/** The number of a choir in the shared list of sounds: whoever has it sings. */
+const SINGING = 52;
+
+/**
+ * The sound of a part that its file calls a voice ("voice.vocals", "voice.soprano"). Files give their
+ * singers an oboe's or a flute's number, for the voices of old sound cards were not nice to hear.
+ */
+export const sungAs = (sound: string): { program: number } | null =>
+  sound.startsWith('voice.') ? { program: SINGING } : null;
 
 export const newPart = (name: string): PartReading => ({
   name,
@@ -293,6 +304,25 @@ export const titleOf = (text: string) => {
   return NOBODY.test(line) ? '' : line;
 };
 
+/**
+ * A line with words under it is sung, whatever sound its file asks for. (A tune by itself, with the
+ * names of chords above it, stays with whoever its file gives it to.)
+ */
+function withSingers(sheet: Sheet, parts: readonly Part[]): Sheet {
+  const isSung = ({ voices }: Part) => {
+    const notes = voices
+      .flatMap((v) => sheet.bars.flatMap((bar) => bar.voices[v]!))
+      .filter((event) => event.pitches.length > 0);
+    const isLine = new Set(voices.map((v) => sheet.voices[v]!.staff)).size === 1;
+    return isLine && notes.filter((event) => event.word).length * 4 > notes.length;
+  };
+  const sung = new Set(parts.length > 1 ? parts.filter(isSung).flatMap((part) => part.voices) : []);
+  return {
+    ...sheet,
+    voices: sheet.voices.map((voice, v) => (sung.has(v) ? { ...voice, program: SINGING } : voice)),
+  };
+}
+
 /** Makes one song out of all parts. */
 export function putTogether(
   readings: readonly PartReading[],
@@ -395,11 +425,12 @@ export function putTogether(
   const shown = parts
     .map((p) => ({ ...p, voices: p.voices.map((v) => kept.indexOf(v)).filter((v) => v >= 0) }))
     .filter((p) => p.voices.length > 0);
+  const cast = withSingers(sheet, shown);
   return {
-    sheet: { ...sheet, voices: withBraces(sheet.voices, shown) },
+    sheet: { ...cast, voices: withBraces(cast.voices, shown) },
     parts: shown,
     marks: frame.marks,
-    tune: likelyTune(sheet, shown),
+    tune: likelyTune(cast, shown),
     remarks,
   };
 }

@@ -24,6 +24,7 @@ import {
   type Level,
   type Standing,
 } from '../../engine/score/loudness';
+import type { PartSaid } from '../../engine/score/abc';
 import { littleNotes } from '../../engine/score/little';
 import { clockOf, type Timed } from '../../engine/score/pace';
 import { pacing, played, type Key, type Part } from '../../engine/score/playing';
@@ -36,6 +37,7 @@ import {
   type Instrument,
   type Span,
 } from '../../engine/score/players';
+import { namesOfStaves, partsAmong } from '../../engine/score/names';
 import { lengthOf } from '../../engine/score/resume';
 import { desksOf, strokesOf } from '../../engine/score/seats';
 import {
@@ -56,6 +58,7 @@ import {
   loudnessOf,
   type Sheet,
 } from '../../engine/score/sheet';
+import { playersOfSheet, sungIn } from '../../engine/score/who';
 import type { Song } from '../../engine/songs/library';
 import { saidOf, together, UNPRINTED } from '../../engine/songs/whole';
 
@@ -89,9 +92,14 @@ const LIT = 0.12;
 export interface VoiceSeen {
   staff: number;
   clef: string;
-  /** What its file calls it, and whether that is somebody who sings. */
+  /** What its file calls it, the sound that it gives it, and whether that is somebody who sings. */
   name?: string;
+  program?: number;
   isSung?: boolean;
+  /** The staves of one player have the same number. */
+  brace?: number;
+  /** What the app has called it since the file was read. */
+  called?: string;
 }
 
 interface Beaten {
@@ -125,23 +133,6 @@ function drumEvents(strokes: readonly Beaten[], lane: number, isMany: boolean): 
 
 /** Whether each part is to sound as its own instrument: the learner may want everything on the piano. */
 const asWritten = () => prefs.value.ownSounds;
-
-/** Where the notes of each voice of a page lie. */
-function spansOf(sheet: Sheet): Span[] {
-  const keys: number[][] = sheet.voices.map(() => []);
-  for (const { midi, place } of heard(sheet, 0)) keys[place.voice]?.push(...midi);
-  return keys.map(spanOf);
-}
-
-/** Who plays each voice of a page, by what its file said of it and how high it lies. */
-export function playersOfSheet(sheet: Sheet): (Instrument | null)[] {
-  if (!sheet.voices.some(({ name, program }) => name || program !== undefined))
-    return sheet.voices.map(() => null);
-  return playersOf(sheet.voices, spansOf(sheet), sheet.title);
-}
-
-/** Which voices of a page are sung. */
-export const sungIn = (sheet: Sheet): boolean[] => sungAmong(sheet.voices, spansOf(sheet));
 
 /** The instruments among them, each once. */
 export const instrumentsOf = (players: readonly (Instrument | null)[]): Instrument[] => [
@@ -306,18 +297,10 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
   ]);
   const struck = played(keys, { hasPedal: hasPedal && !isAlone, slowsOver });
   const paced = pacing(keys, slowsOver);
-  // Two voices on one staff that the same player plays are one part: nobody switches off half a hand.
-  const heads: number[] = [];
-  const lanes = voices.map(({ staff }, v) => {
-    const lane = heads.findIndex(
-      (head) => voices[head]!.staff === staff && players[head] === players[v],
-    );
-    return lane >= 0 ? lane : heads.push(v) - 1;
-  });
+  const { heads, lanes } = partsAmong(voices, players);
   const cast = heads.map((head) => players[head] ?? null);
-  const names = namesFor(
-    heads.map((head) => voices[head]!),
-    cast,
+  const names = namesOfStaves(
+    heads.map((head, lane) => ({ ...voices[head]!, plays: cast[lane]! })),
   );
   /** The chords under a tune have a lane behind those, and the drums the last one. */
   const chords = heads.length;
@@ -500,7 +483,7 @@ const spansIn = (score: Score): Span[] =>
 export interface Known {
   title?: string;
   score: Score;
-  said: readonly { name: string; program?: number }[];
+  said: readonly PartSaid[];
   isGuitar: boolean;
   /** The song has other bars than the parts that were kept with it, so that those cannot play. */
   isAlone?: boolean;
@@ -529,40 +512,6 @@ export function playersOfSong({ title, score, said, isGuitar }: Known): (Instrum
   const parts = said.map((one, v) => ({ ...one, staff: score.voices[v]!.staff }));
   const named = isSaid ? playersOf(parts, spansIn(score), title) : score.voices.map(() => null);
   return named.map((one) => one ?? (isGuitar ? 'guitar' : null));
-}
-
-/**
- * What each part is called, where somebody chooses who plays. Files name their
- * parts in the language of whoever typed them, "fagotti" or "corni_first", so
- * where it is known who plays the app says it in its own word, unless the name
- * has that word in it, "Violin II", or is a singer's. Who plays for a saxophone
- * is said beside its name. Two staves of one instrument are told apart by where
- * they lie.
- */
-function namesFor(voices: readonly VoiceSeen[], players: readonly (Instrument | null)[]): string[] {
-  const plain = voices.map(({ name, isSung: sings }, v) => {
-    // ("ViolinI", "TenorStaff": a file's names are often written for a program.)
-    const own = (name ?? '')
-      .replaceAll('_', ' ')
-      .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
-      .replace(/ ?staff$/i, '')
-      .trim();
-    const sound = players[v] ? CALLED[players[v]] : 'piano';
-    const word = players[v] === 'violins' ? 'violin' : sound;
-    const isKept = own && (!players[v] || sings || own.toLowerCase().includes(word));
-    const called = players[v] && /sax/i.test(own) ? `${own} (${sound})` : isKept ? own : sound;
-    return called.charAt(0).toUpperCase() + called.slice(1);
-  });
-  return plain.map((name, v) => {
-    const same = plain.flatMap((other, at) => (other === name ? [at] : []));
-    if (same.length === 1) return name;
-    if (same.length > 2) return `${name} ${same.indexOf(v) + 1}`;
-    const low = same.filter((at) => voices[at]!.clef === 'bass');
-    // (Of two guitars, which both stand in the treble, neither is the upper one.)
-    if (low.length !== 1 && players[v]) return `${name} ${same.indexOf(v) + 1}`;
-    const isLower = low.length === 1 ? low[0] === v : same[1] === v;
-    return `${name}, ${isLower ? 'lower' : 'upper'} staff`;
-  });
 }
 
 /** The same performance so many times as fast. What swells takes as much longer, or shorter. */
@@ -644,11 +593,12 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
     under,
     strokes,
     bars,
-    voices: score.voices.map(({ clef, staff }, v) => ({
+    voices: score.voices.map(({ clef, staff, brace }, v) => ({
       clef,
       staff,
-      name: said[v]!.name,
+      ...said[v]!,
       isSung: sung[v]!,
+      ...(brace === undefined ? {} : { brace }),
     })),
     players,
     hasPedal: !isGuitar,

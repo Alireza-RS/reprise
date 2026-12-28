@@ -2,13 +2,13 @@
 // or a whole orchestra. All of it is read into one sheet; then somebody says
 // which voice is the tune and what else comes along.
 
-import { hasHands } from '../score/players';
 import { HAIR, TICKS_PER_WHOLE } from '../score/score';
 import {
   barLength,
   eventTicks,
   inForce,
   meterTicks,
+  octaveOf,
   onlyVoices,
   sameMeter,
   type Meter,
@@ -17,6 +17,9 @@ import {
   type SheetVoice,
   type Tuplet,
 } from '../score/sheet';
+import { leadersOf } from '../score/lead';
+import type { Instrument } from '../score/players';
+import { namesIn, playersOfSheet, sungIn } from '../score/who';
 import { cutAt, shapeOf, shapesFor } from '../score/spell';
 
 /** One instrument or singer of the file. */
@@ -58,35 +61,12 @@ export class FileTrouble extends Error {
 }
 
 /** What each voice is called for the learner: "Piano, left hand". No two have the same name. */
-export function namesOf({ sheet, parts }: FileSong): string[] {
-  const out: string[] = sheet.voices.map(() => '');
-  for (const { name, voices } of parts) {
-    const staves = [...new Set(voices.map((v) => sheet.voices[v]!.staff))].sort((a, b) => a - b);
-    const program = sheet.voices[voices[0]!]?.program;
-    // A part on two staves is played on a keyboard, unless it is known to be another instrument's.
-    const sides = hasHands({ name, ...(program === undefined ? {} : { program }) })
-      ? ['right hand', 'left hand']
-      : ['upper staff', 'lower staff'];
-    for (const v of voices) {
-      const { staff } = sheet.voices[v]!;
-      const which = staves.indexOf(staff);
-      const there = voices.filter((other) => sheet.voices[other]!.staff === staff);
-      out[v] = [
-        name,
-        staves.length === 2 ? sides[which] : '',
-        staves.length > 2 ? `staff ${which + 1}` : '',
-        there.length > 1 ? (['first line', 'second line'][there.indexOf(v)] ?? 'another line') : '',
-      ]
-        .filter(Boolean)
-        .join(', ');
-    }
-  }
-  const met = new Map<string, number>();
-  return out.map((name) => {
-    const plain = name ? name.charAt(0).toUpperCase() + name.slice(1) : 'The notes';
-    const times = (met.get(plain) ?? 0) + 1;
-    met.set(plain, times);
-    return times > 1 ? `${plain} (${times})` : plain;
+export function namesOf({ sheet }: FileSong): string[] {
+  const names = namesIn(sheet);
+  return names.map((name, v) => {
+    const lines = names.flatMap((other, at) => (other === name ? [at] : []));
+    if (lines.length === 1) return name;
+    return `${name}, ${['first line', 'second line'][lines.indexOf(v)] ?? 'another line'}`;
   });
 }
 
@@ -173,48 +153,100 @@ export function groupTuplets(events: readonly SheetEvent[]): SheetEvent[] {
 
 const TUNE =
   /melod|vocal|voice|voix|stimme|gesang|canto|sing|soprano|tenor|alto|lead|solo|tune|air|chant/i;
-const NOT_TUNE = /bass(?!oon)|drum|perc|pad\b|string|chord|rhythm|accomp|organ|left/i;
+const NOT_TUNE = /bass(?!oon)|drum|perc|pad\b|string|chord|rhythm|accomp|left|pedal|feet/i;
 
-/** How much a voice looks like a tune: sung, high, one note at a time, and there most of the time. */
-export function tuneScore(sheet: Sheet, v: number, name = sheet.voices[v]!.name): number {
-  let notes = 0;
-  let chords = 0;
-  let words = 0;
-  let height = 0;
-  let bars = 0;
+/** What there is to say of a voice before it is asked whether it is the tune. */
+function tellOf(sheet: Sheet, v: number) {
+  const out = { notes: 0, struck: 0, chords: 0, words: 0, height: 0, bars: 0 };
+  let isHeld = false;
   for (const bar of sheet.bars) {
     const sounds = (bar.voices[v] ?? []).filter((e) => e.pitches.length > 0);
-    if (sounds.length) bars += 1;
+    if (sounds.length) out.bars += 1;
     for (const event of sounds) {
-      notes += 1;
-      if (event.pitches.length > 1) chords += 1;
-      if (event.word) words += 1;
-      height += event.pitches.at(-1)!.octave * 7 + 'CDEFGAB'.indexOf(event.pitches.at(-1)!.letter);
+      const top = event.pitches.at(-1)!;
+      out.notes += 1;
+      if (!isHeld) out.struck += 1;
+      if (event.pitches.length > 1) out.chords += 1;
+      if (event.word) out.words += 1;
+      out.height += top.octave * 7 + 'CDEFGAB'.indexOf(top.letter);
+      isHeld = event.pitches.every(({ tie }) => tie);
     }
   }
-  if (notes < 4) return -100;
+  return out;
+}
+
+type Tells = ReturnType<typeof tellOf>;
+
+/** How much a voice looks like a tune: high, one note at a time, and there most of the time. */
+function tuneScore(sheet: Sheet, v: number, tells: Tells, name: string): number {
+  const { notes, struck, chords, height, bars } = tells;
+  if (struck < 4) return -100;
   const named = TUNE.test(name) ? 2 : NOT_TUNE.test(name) ? -2 : 0;
+  const sounds = height / notes + (octaveOf(sheet.voices[v]!.clef) / 12) * 7;
   return (
     named +
-    (words > notes / 4 ? 4 : 0) +
     2 * (bars / Math.max(1, sheet.bars.length)) -
     2 * (chords / notes) +
     // An octave higher counts as much as half of the other signs.
-    Math.min(2, Math.max(-2, (height / notes - 30) / 7)) -
+    Math.min(2, Math.max(-2, (sounds - 30) / 7)) -
     // Of two that are alike the upper one.
     v / 100
   );
 }
 
+/** So much more of a piece somebody has to lead to be taken in place of who looks most like a tune. */
+const MORE = 0.2;
+const KEYED: readonly (Instrument | null)[] = [null, 'harpsichord', 'organ'];
+/** Whether keyboards play all of it. */
+const isKeyed = (sheet: Sheet) => playersOfSheet(sheet).every((one) => KEYED.includes(one));
+
+/**
+ * Those who sing: by what the file says of them, and where it says nothing by
+ * the words under more than a few of their notes. (Words that stand under the
+ * left hand of a hymn for the piano do not make it the tune.)
+ */
+function singersAmong(sheet: Sheet, parts: readonly Part[], tells: readonly Tells[]): number[] {
+  const sung = sungIn(sheet);
+  // Four who sing from two staves, as in a hymn book, have the tune on top. Whoever stands above them goes with it.
+  const book = parts.find(
+    ({ voices }) =>
+      voices.every((v) => sung[v]) && new Set(voices.map((v) => sheet.voices[v]!.staff)).size === 2,
+  );
+  if (book) return book.voices;
+  const isOne = isKeyed(sheet) && new Set(sheet.voices.map(({ staff }) => staff)).size < 3;
+  const hasWords = ({ words, notes }: Tells) => !isOne && words > notes / 4;
+  return sheet.voices.flatMap((_, v) =>
+    (sung.includes(true) ? sung[v] : hasWords(tells[v]!)) ? [v] : [],
+  );
+}
+
+/**
+ * The voice that a learner most likely looks for. Where somebody sings, it is
+ * the singer who leads in most of the bars. Else it is what looks most like a
+ * tune, unless somebody else leads in far more of them.
+ */
 export function likelyTune(sheet: Sheet, parts: readonly Part[]): number {
+  const tells = sheet.voices.map((_, v) => tellOf(sheet, v));
+  const singers = singersAmong(sheet, parts, tells);
+  const mostOf = (those: readonly number[]): [voice: number, counts: number[]] => {
+    const silent = sheet.voices.flatMap((_, v) => (those.includes(v) ? [] : [v]));
+    const leads = leadersOf(sheet, { silent });
+    const counts = sheet.voices.map((_, v) => leads.filter((one) => one === v).length);
+    return [counts.indexOf(Math.max(...counts)), counts];
+  };
+  if (singers.length > 0) return singers.length === 1 ? singers[0]! : mostOf(singers)[0];
+
   let best = 0;
-  let most = -Infinity;
-  for (const part of parts)
-    for (const v of part.voices) {
-      const score = tuneScore(sheet, v, `${part.name} ${sheet.voices[v]!.name}`);
-      if (score > most) [best, most] = [v, score];
+  let highest = -Infinity;
+  for (const { name, voices } of parts)
+    for (const v of voices) {
+      const score = tuneScore(sheet, v, tells[v]!, `${name} ${sheet.voices[v]!.name}`);
+      if (score > highest) [best, highest] = [v, score];
     }
-  return best;
+  // (Of a page for one keyboard its staves say best who has the tune: what moves most may go with it.)
+  if (isKeyed(sheet)) return best;
+  const [first, counts] = mostOf(sheet.voices.map((_, v) => v));
+  return counts[first]! - counts[best]! > MORE * sheet.bars.length ? first : best;
 }
 
 // ---- from a file to a song ----------------------------------------------------

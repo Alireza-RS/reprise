@@ -269,6 +269,16 @@ a piece. If it is far too hard for now it is kept as a goal for later, which
 sessions leave alone until you choose it. Under them stand the hits whose chords
 the app knows (see "Hits to play along with").
 
+**While a piece plays you see whoever has the tune**, a few bars at a time, with the name of
+the player above the staff. In an orchestra the tune goes from the violins to an oboe and on
+to the horns, and the picture goes with it. When a singer waits, it is the piano that is
+seen, and the singer again once the voice comes in. "Look closer" stays with the part you
+have picked for as long as that has something to play. Who has the tune is worked out from
+the notes (`src/engine/score/lead.ts`): it moves, and it mostly lies on top. Held against
+the notes of scholars on eleven symphony movements by Mozart and Beethoven (Le, Giraud,
+Levé, Maccarini 2022, https://doi.org/10.1145/3543882.3543884) that is right in 80 of 100
+bars. The picture is calmer than that and does not follow every short answer: 77 of 100.
+
 **What plays is held at the bottom, on every page:** its name, a pause, a stop, and a
 slider that shows how far it has come and moves it to another place. A piece goes
 on while you look at other pages. It pauses when something else is played, and ends
@@ -617,11 +627,18 @@ and a violin has nothing below the G under middle C. A second voice on somebody'
 played by the same somebody, also where it goes lower than that: Bach wrote two voices for one
 violin. What is sung, the choir sings. A part
 that is only called "bass" is a singer's where others sing beside it, and an instrument's
-beside a mandolin. One sung line by itself stays with the piano: it is
+beside a mandolin. In MusicXML and MuseScore files a singer is one who is called so there, or a
+part on a single staff with words under it. One sung line by itself stays with the piano: it is
 a tune to learn, and there is nothing beside it that it would have to stand out from. A
 song keeps what its file said in a line of its text (`% reprise-parts`). Songs that were
 added before version 1.7.0 have no such line and stay with the piano until they are brought
 up to date.
+
+**What a part is called** is one plain English name for each player: "Violin 1" and "Violin 2",
+"Solo violin" for a violino principale, "Piano, left hand" (`src/engine/score/names.ts`). It
+is given once, when the file is read, and is the same in the list of parts, in the player and
+above the notes. Names that say more, such as "Pamina", stay. An instrument that the app does
+not have says which one plays for it: "Mandolin (guitar)".
 
 For the free pieces the library is believed before the file. It says beside the title what
 a piece is for: "2 Guitars", "Voice (SATB)". Whoever typed the piece in often let the
@@ -951,7 +968,7 @@ of the rise in there. On short recordings of people, 287 spoken syllables and 60
 notes, about 8 in 10 were found where a listener had put them. In very fast talk it was 6
 in 10. So a line counts as said in time when seven in ten of its syllables were.
 
-**With a record.** The app cannot hear what plays on Tidal, or on a record player. Put
+**With a record.** The app cannot hear what your streaming app or a record player plays. Put
 the record on your headphones and tap its beat while you sing. The app evens the taps out,
 finds in which of the tapped bars your line began, and measures against that. Without
 headphones the microphone hears the record as well, and then nothing can be told.

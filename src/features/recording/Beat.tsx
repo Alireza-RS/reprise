@@ -115,7 +115,7 @@ export function BeatCard(props: {
         <button type="submit" disabled={!isPace} data-testid="use-pace">
           Use it
         </button>
-        <span class="small muted">Tidal and other services show them beside a song.</span>
+        <span class="small muted">Some streaming apps show them beside a song.</span>
       </form>
       <fieldset class="beat-choice">
         <legend>Beats in a bar</legend>
