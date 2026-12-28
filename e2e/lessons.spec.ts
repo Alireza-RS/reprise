@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CHAPTERS, LESSONS, lessonById } from '../src/content/lessons';
 import { nextPart } from '../src/content/lessons/parts';
 import { installClock, openFresh, playSession, storedEvents, travelDays, wear } from './helpers';
+import { fetchOpenings } from './openings';
 
 /** Puts an ear at the speakers. Call before the page loads. */
 async function installEar(page: Page): Promise<void> {
@@ -73,10 +74,14 @@ function exercise(page: Page): Promise<string[]> {
             if (/NaN|undefined|Infinity/.test(value))
               problems.push(`${name} after ${after} draws ${part.tagName} ${key}=${value}`);
         const box = demo.getBoundingClientRect();
-        for (const part of demo.querySelectorAll('button, p, svg, input')) {
+        for (const part of demo.querySelectorAll('button, p, svg, input, .voice-scroll')) {
+          // (A long picture is moved to and fro in a box of its own. The box has to fit.)
+          if (part.parentElement?.closest('.voice-scroll')) continue;
           const r = part.getBoundingClientRect();
           if (r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1))
-            problems.push(`${name} after ${after} spills out: ${part.tagName}`);
+            problems.push(
+              `${name} after ${after} spills out: ${part.tagName} ${part.parentElement?.className}`,
+            );
         }
       };
       check('opening');
@@ -96,8 +101,10 @@ function exercise(page: Page): Promise<string[]> {
         for (let t = 0; t < 40 && loud() > 0.0005; t += 1) await wait(10);
         plays.click();
         let heard = 0;
-        // (A button that fetches the instruments first cannot be pressed until they are there.)
-        for (let t = 0; t < (plays.disabled ? 400 : 40) && heard < 0.005; t += 1) {
+        // (A button that fetches the instruments first cannot be pressed until they are there. And a
+        // recording of a singer has to be opened, before a passage of it can sound.)
+        const isLate = plays.disabled || !!demo.closest('.in-farsi');
+        for (let t = 0; t < (isLate ? 400 : 40) && heard < 0.005; t += 1) {
           await wait(25);
           heard = Math.max(heard, loud());
         }
@@ -132,6 +139,7 @@ for (const chapter of CHAPTERS) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await installEar(page);
+    if (chapter.id === 'avaz') await fetchOpenings(page);
     for (const lesson of chapter.lessons) {
       await page.goto(`./#/why/${lesson.id}`);
       await expect(page.getByTestId('lesson')).toHaveAttribute('data-lesson', lesson.id);

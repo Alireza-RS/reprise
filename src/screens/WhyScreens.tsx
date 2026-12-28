@@ -120,6 +120,8 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
   /** The try being written into the log. */
   const kept = useRef<Promise<void>>(Promise.resolve());
   const after = LESSONS[LESSONS.indexOf(lesson) + 1];
+  /** (The lessons on avaz stand on its own page, in their order.) */
+  const above = farsi ? 'avaz' : 'why';
 
   const show = (next: typeof view) => {
     setView(next);
@@ -203,7 +205,7 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
             <button type="button" class="quiet" onClick={() => show('whole')}>
               <Named of={AGAIN} />
             </button>
-            <a class="button quiet" href={href('why')}>
+            <a class="button quiet" href={href(above)}>
               <Named of={ALL} />
             </a>
           </div>
@@ -213,7 +215,7 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
   );
   return farsi ? (
     <InFarsi isPage data-testid="why-screen" data-view={view}>
-      <FarsiTop title={farsi.title[0]} under={farsi.title[1]} above="why" />
+      <FarsiTop title={farsi.title[0]} under={farsi.title[1]} above={above} />
       <Beyt of={farsi.beyt} />
       {shown}
     </InFarsi>

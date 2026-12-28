@@ -20,6 +20,8 @@ const BREAK = 60;
 const STRETCHED = 105;
 /** So many letters wide is a second at the least, or a flip could not be seen. */
 const SECOND = 5;
+/** And so many where a whole breath is to be seen at once, if there is room for it. */
+const SMALL_SECOND = 2.6;
 /** Where the mark for now stands in a picture that is wider than the page, as a share of the page. */
 const NOW_AT = 0.4;
 /** Every so many of the points one is drawn. */
@@ -31,6 +33,22 @@ const EVERY = 2;
  */
 const BEATS_AHEAD = 2;
 const BEAT = [4, 25] as const;
+
+/** Draws with every beat of the screen, and says at which moment of the page's clock that will be seen. Gives back what ends it. */
+export function withEveryBeat(draw: (seen: number) => void): () => void {
+  const shown = viewWindow();
+  let frame = 0;
+  let last = 0;
+  const step = (time: number) => {
+    const beat = Math.min(BEAT[1], Math.max(BEAT[0], time - last));
+    last = time;
+    // (A window of its own has a clock of its own, and the sound does not go by that one.)
+    draw(performance.now() + BEATS_AHEAD * beat);
+    frame = shown.requestAnimationFrame(step);
+  };
+  frame = shown.requestAnimationFrame(step);
+  return () => shown.cancelAnimationFrame(frame);
+}
 
 /** A line as the path of a pen. */
 export function pathOf(
@@ -66,8 +84,10 @@ export function PhrasePicture(props: {
   /** How far the sound will have come at a moment of the page's clock, in ms of the phrase. */
   at: (when: number) => number | null;
   isRunning: boolean;
+  /** It is there to be looked at as a whole, and not to be sung after note by note. */
+  isWhole?: boolean;
 }) {
-  const { phrase, rungs, home, marks, isRunning } = props;
+  const { phrase, rungs, home, marks, isRunning, isWhole = false } = props;
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const voice = useRef<SVGPathElement>(null);
@@ -93,7 +113,8 @@ export function PhrasePicture(props: {
   const isHomeIn = home > low && home < high;
   const names = isHomeIn ? 3.6 * unit : 0;
   const room = Math.max(0, width - names);
-  const perMs = Math.max(room / (seconds * 1000), (SECOND * unit) / 1000);
+  const least = isWhole ? SMALL_SECOND : SECOND;
+  const perMs = Math.max(room / (seconds * 1000), (least * unit) / 1000);
   const full = seconds * 1000 * perMs;
   const x = (ms: number) => ms * perMs;
   const across = rungs.filter(({ midi }) => midi > low && midi < high);
@@ -126,19 +147,7 @@ export function PhrasePicture(props: {
     // Of a try the first note that was not met is what matters.
     const wrong = marks?.findIndex(({ outcome }) => outcome !== 'met') ?? -1;
     if (marks) show(wrong < 0 ? 0 : x(notes[wrong]!.from));
-    if (!isRunning) return;
-    const shown = viewWindow();
-    let frame = 0;
-    let last = 0;
-    const step = (time: number) => {
-      const beat = Math.min(BEAT[1], Math.max(BEAT[0], time - last));
-      last = time;
-      // (A window of its own has a clock of its own, and the sound does not go by that one.)
-      draw(performance.now() + BEATS_AHEAD * beat);
-      frame = shown.requestAnimationFrame(step);
-    };
-    frame = shown.requestAnimationFrame(step);
-    return () => shown.cancelAnimationFrame(frame);
+    if (isRunning) return withEveryBeat(draw);
   }, [isRunning, width, unit, phrase, marks]);
 
   return (

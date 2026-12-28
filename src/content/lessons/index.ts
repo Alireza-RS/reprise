@@ -5,14 +5,8 @@
 // after the ones it builds on. tests/lessons.test.ts checks the shape of all
 // of them and works out every number they quote.
 
-import { AVAZ_LESSONS } from './avaz';
-import { HARMONY_LESSONS } from './harmony';
-import { INSTRUMENT_LESSONS } from './instruments';
-import { MACHINE_LESSONS } from './machine';
-import { NOTATION_LESSONS } from './notation';
-import { PIECE_LESSONS } from './piece';
-import { PITCH_LESSONS } from './pitch';
-import { TIME_LESSONS } from './time';
+import { TEXTS } from './all';
+import { inEnglish } from './farsi';
 import type { Lesson } from './types';
 
 export { asShown } from './types';
@@ -26,18 +20,9 @@ export interface Chapter {
   lessons: readonly Lesson[];
 }
 
-const ALL = new Map(
-  [
-    ...PITCH_LESSONS,
-    ...NOTATION_LESSONS,
-    ...TIME_LESSONS,
-    ...HARMONY_LESSONS,
-    ...INSTRUMENT_LESSONS,
-    ...PIECE_LESSONS,
-    ...AVAZ_LESSONS,
-    ...MACHINE_LESSONS,
-  ].map((lesson) => [lesson.id, lesson]),
-);
+/** The lessons on avaz, in the order in which they build on each other. */
+const AVAZ = TEXTS.inFarsi.map(inEnglish);
+const ALL = new Map([...TEXTS.inEnglish, ...AVAZ].map((lesson) => [lesson.id, lesson]));
 
 const chapter = (id: string, title: string, about: string, ids: readonly string[]): Chapter => ({
   id,
@@ -79,24 +64,19 @@ export const CHAPTERS: readonly Chapter[] = [
     'instruments',
     'Voice, colour and strings',
     'What makes a sound, and what gives it its character.',
-    [
-      'voice',
-      'steady',
-      'sung-start',
-      'one-breath',
-      'late',
-      'between-keys',
-      'tahrir',
-      'brightness',
-      'string',
-      'tuning',
-    ],
+    ['voice', 'steady', 'sung-start', 'one-breath', 'late', 'brightness', 'string', 'tuning'],
   ),
   chapter(
     'piece',
     'How a piece works',
     'What a piece does with its notes: several tunes at once, the sentences of a tune, and what comes back.',
     ['streams', 'following', 'counterpoint', 'sentences', 'returns'],
+  ),
+  chapter(
+    'avaz',
+    'Avaz, the singing of Iran',
+    'From one breath to a whole avaz: how to listen to it, and how to sing its first phrases.',
+    AVAZ.map(({ id }) => id),
   ),
   chapter('app', 'How this app works', 'What it hears, what it guesses, and when it asks again.', [
     'onset',

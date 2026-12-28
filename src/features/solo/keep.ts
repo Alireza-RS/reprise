@@ -162,7 +162,7 @@ export async function takeSolo(
   const unreadable = (error: unknown): never => {
     if (error instanceof NotTaken) throw error;
     throw new NotTaken([
-      'این فایل صوتی نیست، یا اینجا باز نمی‌شه. فایل‌های MP3، M4A، WAV، OGG و FLAC تقریباً همه‌جا باز می‌شن.',
+      'این فایل صوتی نیست، یا اینجا باز نمی‌شه. فایل‌های MP3، M4A، WAV، OGG و FLAC تقریبا همه‌جا باز می‌شن.',
       'This is not a sound file, or it does not open here. MP3, M4A, WAV, OGG and FLAC files open nearly everywhere.',
     ]);
   };

@@ -16,6 +16,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { overBudget } from './build/budget.ts';
 import { drawingOnly } from './build/drawing.ts';
 import { facts, version } from './build/facts.ts';
+import { packedLessons } from './build/lessons.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
 import { packedText } from './build/packed.ts';
 import { instrumentsOfThePlugin } from './build/instruments.ts';
@@ -101,5 +102,5 @@ export default defineConfig(({ mode }) => ({
       output: { exports: 'named', codeSplitting: false },
     },
   },
-  plugins: [drawingOnly(), packedText(), pluginFiles(mode === 'vault')],
+  plugins: [drawingOnly(), packedText(), packedLessons(), pluginFiles(mode === 'vault')],
 }));

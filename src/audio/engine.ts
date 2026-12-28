@@ -482,6 +482,8 @@ export function playRecorded(
   onEnd: () => void,
   /** After so many seconds nothing is heard in it any more. */
   sounds = buffer.duration,
+  /** As loud as this beside a loud one, 0 to 1. */
+  share = 1,
 ): Playing {
   makeWay();
   const ctx = audio();
@@ -490,7 +492,7 @@ export function playRecorded(
   const source = ctx.createBufferSource();
   const level = ctx.createGain();
   source.buffer = buffer;
-  level.gain.value = Math.min(MOST_GAIN, 0.7 / Math.max(peak, 1e-4));
+  level.gain.value = share * Math.min(MOST_GAIN, 0.7 / Math.max(peak, 1e-4));
   source.connect(level).connect(output());
   source.onended = onEnd;
   source.start(from);
@@ -499,7 +501,9 @@ export function playRecorded(
     position: (when = performance.now()) => (audioTimeOf(when) - from) * 1000,
     stop() {
       source.onended = null;
-      source.stop();
+      // (Cut off in the middle of a loud voice it would click.)
+      level.gain.setTargetAtTime(0, ctx.currentTime, 0.008);
+      source.stop(ctx.currentTime + 0.05);
       endOwnSounds(level, ctx.currentTime);
     },
   };

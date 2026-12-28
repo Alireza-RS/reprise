@@ -24,12 +24,19 @@ export const DOOR: Both = [
 export const ONE_MOMENT: Both = ['یه لحظه…', 'One moment…'];
 export const DONE: Both = ['تموم شد', 'Done'];
 export const STOP: Both = ['قطعش کن', 'Stop'];
+export const LISTEN: Both = ['گوش کن', 'Listen'];
+export const AGAIN: Both = ['دوباره', 'Again'];
 /** Moves all of it to where the learner sings. */
 export const TO_MY_VOICE: Both = ['با صدای من جورش کن', 'Fit it to my voice'];
 /** The recording itself is on another device. */
 export const NOT_HERE: Both = [
   'فایل صوتی این آواز اینجا نیست، پس نمی‌شه بازش کرد. فایل‌های بزرگ گاهی از کامپیوتر به گوشی منتقل نمی‌شن.',
   'The sound file of this one is not here, so it cannot be opened. Large files sometimes do not make it from a computer to a phone.',
+];
+
+export const NOT_SAVED: Both = [
+  'ذخیره نشد. دوباره امتحان کن.',
+  'It could not be saved. Try again.',
 ];
 
 /** From so many cents on a height lies between two keys of a piano. (The same as where an answer is judged.) */

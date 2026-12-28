@@ -20,6 +20,7 @@ import { heldIn } from '../../engine/solo/notes';
 import { sungIn } from '../../engine/solo/phrases';
 import { nameOfPhrase, phraseOf, type Known, type Solo } from '../../engine/solo/solo';
 import { middle, type VoicePoint } from '../../engine/voice/line';
+import { takeOver } from '../../ui/demos/kit';
 import { Dock } from '../../ui/Dock';
 import { Lines, Named, spoken } from '../../ui/farsi';
 import { Fold } from '../../ui/Fold';
@@ -31,7 +32,9 @@ import { doneOn, fineOf, heardAt, isAsked, pageOf } from './keep';
 import { PhrasePicture } from './Picture';
 import {
   aboutLeaps,
+  AGAIN,
   DONE as FINISHED,
+  LISTEN,
   NOT_HERE,
   ONE_MOMENT,
   STOP,
@@ -65,10 +68,8 @@ const POINT = 10.7;
 /** After so many phrases that went well. */
 const KNOWS_THE_PICTURE = 3;
 
-const AGAIN: Both = ['دوباره', 'Again'];
 /** Beside the button that says that it was sung to the end: this one leaves it, and nothing is judged. */
 const LEAVE_IT: Both = ['ولش کن', 'Never mind'];
-const LISTEN: Both = ['گوش کن', 'Listen'];
 /** What there is to do: before the phrase was heard, and after. */
 const HEAR_IT: Both = ['اول فقط گوش کن.', 'First just listen.'];
 const SING_IT: Both = ['حالا همون رو بخون، فقط با «آ».', 'Now sing the same, just on “ah”.'];
@@ -177,6 +178,12 @@ export function PhraseTry(props: {
     drone.rest(false);
     rest();
   };
+  // In a lesson something else may be sounding, or may want to sound while this does.
+  const latestStop = useRef(stop);
+  latestStop.current = stop;
+  const [makeWay] = useState(() => () => {
+    if (live.current.isHere) latestStop.current();
+  });
   useEffect(
     () => () => {
       live.current.isHere = false;
@@ -204,6 +211,7 @@ export function PhraseTry(props: {
 
   /** Plays the phrase, and then goes on with something. */
   const sound = async (then: () => void, how = speed.value) => {
+    takeOver(makeWay);
     quiet();
     showPicture();
     setTried(null);
@@ -258,6 +266,7 @@ export function PhraseTry(props: {
   );
 
   const listen = async () => {
+    takeOver(makeWay);
     quiet();
     showPicture();
     setTried(null);
@@ -343,6 +352,7 @@ export function PhraseTry(props: {
   const hearMe = () => {
     if (!tried) return;
     if (isReplaying) return stop();
+    takeOver(makeWay);
     quiet();
     const { sound: samples, rate } = tried;
     const buffer = new AudioBuffer({ length: Math.max(1, samples.length), sampleRate: rate });
@@ -560,7 +570,7 @@ export function PhraseTry(props: {
             </button>
             {told && !told.isRight && onSkip && (
               <button type="button" class="quiet" onClick={onSkip} data-testid="skip-solo">
-                <Named of={['فعلاً برو جمله بعدی', 'On to the next one for now']} />
+                <Named of={['فعلا برو جمله بعدی', 'On to the next one for now']} />
               </button>
             )}
           </div>

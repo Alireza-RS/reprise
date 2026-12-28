@@ -5,7 +5,7 @@ import type { Both } from '../../app/farsi';
 import { Lines } from '../../ui/farsi';
 import { NotTaken } from '../songs/soundfiles';
 import { takeDaramad, type Daramad } from './daramad';
-import { inMB, listening } from './words';
+import { inMB, listening, NOT_SAVED } from './words';
 
 /** Where on the page it was asked for: what is said of it stands there. */
 type Place = 'begin' | 'list';
@@ -42,10 +42,7 @@ export function useFetching(): Fetching {
       } catch (error) {
         setSaid({
           place,
-          what:
-            error instanceof NotTaken
-              ? error.said
-              : ['ذخیره نشد. دوباره امتحان کن.', 'It could not be saved. Try again.'],
+          what: error instanceof NotTaken ? error.said : NOT_SAVED,
         });
       }
       setComing(null);
@@ -53,31 +50,38 @@ export function useFetching(): Fetching {
   };
 }
 
+/** What is said while an opening is on its way, and then while its notes are worked out. */
+export function OnItsWay({ one, share }: { one: Daramad; share: number | null }) {
+  const [fa, en] = inMB(one.size);
+  return (
+    <div role="status" data-testid="daramad-coming">
+      <Lines
+        of={
+          share === null
+            ? [
+                `درآمد ${one.name[0]} داره دانلود می‌شه (${fa})… چند ثانیه طول می‌کشه.`,
+                `Downloading the daramad of ${one.name[1]} (${en})… This takes a few seconds.`,
+              ]
+            : [`دانلود شد. حالا ${listening(share)[0]}`, `Downloaded. ${listening(share)[1]}`]
+        }
+      />
+    </div>
+  );
+}
+
+export function DidNotWork({ said }: { said: string | Both }) {
+  return (
+    <div class="note-box bad" role="alert" data-testid="daramad-said">
+      <Lines of={said} />
+    </div>
+  );
+}
+
 export function Coming({ of: { coming, said }, place }: { of: Fetching; place: Place }) {
   return (
     <>
-      {coming?.place === place && (
-        <div role="status" data-testid="daramad-coming">
-          <Lines
-            of={
-              coming.share === null
-                ? [
-                    `درآمد ${coming.one.name[0]} داره دانلود می‌شه (${inMB(coming.one.size)[0]})… چند ثانیه طول می‌کشه.`,
-                    `Downloading the daramad of ${coming.one.name[1]} (${inMB(coming.one.size)[1]})… This takes a few seconds.`,
-                  ]
-                : [
-                    `دانلود شد. حالا ${listening(coming.share)[0]}`,
-                    `Downloaded. ${listening(coming.share)[1]}`,
-                  ]
-            }
-          />
-        </div>
-      )}
-      {said?.place === place && (
-        <div class="note-box bad" role="alert" data-testid="daramad-said">
-          <Lines of={said.what} />
-        </div>
-      )}
+      {coming?.place === place && <OnItsWay one={coming.one} share={coming.share} />}
+      {said?.place === place && <DidNotWork said={said.what} />}
     </>
   );
 }

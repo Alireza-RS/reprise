@@ -3984,3 +3984,32 @@ The drawing library's own way of spacing by time knows no bars, so the app has i
 
 Not proven here: a real phone. The meanings are written by the app's makers after the usual music
 dictionaries' sense, and nobody who teaches music has read them through.
+
+## Ten lessons on avaz, with real voices (28 December 2026)
+
+Version 1.24.0. The page of traditional avaz had two lessons whose sounds the app made itself, and four
+words explained with the same sounds. Now ten lessons lead from one breath to a whole avaz. All of them
+are built on studio recordings of one singer, which the app fetches to the learner's device: a passage
+is heard first, its line is drawn while it sounds, and only then is it explained. The four words are
+sung by the same singer. Each of the eight famous moments has a question to listen with, and leads to
+the lesson that answers it. Every recording gets a map of its breaths, a file of one's own too, and
+that has a card of its own on the page now.
+
+| Measured | |
+| --- | --- |
+| Lessons, and how long they take to read | 10, of 5 to 9 minutes |
+| What the lessons say of the recordings | measured in them by the app's own ear. In Mahur, for one: 15 breaths, 11 of which end on the home note |
+| A file of ten minutes, opened as one's own | its 104 phrases and the map of its 50 breaths are there after 8 seconds |
+| The texts of all 53 lessons in the plugin | packed now, and unpacked in 9 ms |
+| The plugin's main file | 4.372 MB of the 4.5 that it may have, 0.073 MB less than before |
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,059, all pass |
+| 77 of the browser tests, all that touch these pages | all pass. In the lessons a made-up singer stands in for the real one, and no test asks the archive |
+
+Not proven here: nobody has sung into the lessons yet. The lines and numbers are the app's own
+measurements, and no musician has listened to the passages with the texts beside them. A recording
+with much echo misleads the ear: in ten minutes of one the drawn line fell far below the voice 156
+times, for about 70 thousandths of a second each. That is mended next.

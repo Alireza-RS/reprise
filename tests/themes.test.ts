@@ -180,10 +180,21 @@ describe('the looks', () => {
     // And some that are set from outside: how far along a slider stands, by the slider; how many bars
     // a section of a song has, by its box; how many bars a line of a hit has, how wide each of them
     // is and how high its chords stand, by the line; how many steps a bar of drums has, by its grid;
+    // how many short syllables a foot of a poem is long, by the foot;
     // the text of a card whose colour is the learner's own; and one that Obsidian sets on a phone.
     // Each rule that uses one has something to fall back on.
     const added = ADDED_NAMES.map((name) => `--${name}`);
-    const boxes = ['--long', '--share', '--bars', '--rows', '--wide', '--far', '--need', '--steps'];
+    const boxes = [
+      '--long',
+      '--share',
+      '--bars',
+      '--rows',
+      '--wide',
+      '--far',
+      '--need',
+      '--steps',
+      '--room',
+    ];
     expect(rest.sort()).toEqual([...added, ...boxes, '--view-bottom-spacing'].sort());
     for (const name of rest)
       expect(

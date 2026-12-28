@@ -198,8 +198,8 @@ export function Golha() {
       />
       <Lines
         of={[
-          'اینجاها تنها می‌خونه، پس برای تمرین هم خوبه. پایین‌تر توی «با آهنگ خودت» میکروفن رو روشن کن و بعد پخشش کن.',
-          'In these places he sings alone, so they are good to practise with as well. Switch the microphone on under “With music of your own” further down, and then play it.',
+          'اینجاها تنها می‌خونه، پس برای تمرین هم خوبه. بالاتر، زیر «آواز خودت رو بیار»، میکروفن رو روشن کن و بعد پخشش کن.',
+          'In these places he sings alone, so they are good to practise with as well. Switch the microphone on under “Bring an avaz of your own” further up, and then play it.',
         ]}
       />
       <ul class="moments">
@@ -250,8 +250,8 @@ export function Daramads({ fetching }: { fetching: Fetching }) {
       </summary>
       <Lines
         of={[
-          'اینجا درآمد هر دستگاه رو یه نفر تنها می‌خونه، بدون ساز. یکی رو بزن تا دانلود بشه (هر کدوم ۲ تا ۸ MB) و جمله‌به‌جمله باز بشه. بعد از ماهور، شور رو امتحان کن.',
-          'Here one person sings the daramad of each dastgah alone, without an instrument. Press one: it is downloaded (2 to 8 MB each) and opens phrase by phrase. After Mahur, try Shur.',
+          'اینجا درآمد هر دستگاه رو یه نفر تنها می‌خونه، بدون ساز. یکی رو بزن تا دانلود بشه (هر کدوم ۲ تا ۸ MB) و جمله‌به‌جمله باز بشه. بعد از ماهور، شور رو امتحان کن. راست‌پنج‌گاه رو خواننده خودش با گوشی ضبط کرده، بقیه توی استودیو ضبط شدن.',
+          'Here one person sings the daramad of each dastgah alone, without an instrument. Press one: it is downloaded (2 to 8 MB each) and opens phrase by phrase. After Mahur, try Shur. The singer of Rast-Panjgah recorded it himself on a phone; all the others were recorded in a studio.',
         ]}
       />
       {group(DASTGAHS, ['۷ دستگاه', '7 dastgah'])}
@@ -272,71 +272,78 @@ export function Daramads({ fetching }: { fetching: Fetching }) {
 
 // ---- music of the learner's own ------------------------------------------------------------
 
-export function WithYourOwn() {
+/** It stands on the page itself, and is not folded away: whoever has a recording wants to open it. */
+export function YourOwn() {
   const files = useSoundFiles(takeSolo, { testId: 'solo' });
   const [isOpen, setOpen] = useState(false);
   return (
-    <Fold name="your-own" class="fold" data-testid="your-own">
-      <summary>
-        <Named of={['با آهنگ خودت', 'With music of your own']} />
-      </summary>
+    <section class="card" data-testid="your-own">
+      <h2>
+        <Named of={['آواز خودت رو بیار', 'Bring an avaz of your own']} />
+      </h2>
       <Lines
         of={[
-          'اگه فایل صوتی یه آواز رو داری، انتخابش کن تا جمله‌به‌جمله باز بشه. باید جایی باشه که خواننده تنهاست، چون اپ فقط یه صدا رو می‌تونه دنبال کنه.',
-          'If you have a sound file of an avaz, choose it, and it opens phrase by phrase. It has to be a part where the singer is alone, because the app can only follow one voice.',
+          'فایل هر آوازی که داری رو باز کن. اپ هر جا که خواننده نفس گرفته می‌بُردش، پس جمله‌به‌جمله یادش می‌گیری. نقشه‌ش رو هم می‌کشه: نفس‌ها، اوج، تحریر، و کنار هر کدوم درسی که توضیحش می‌ده. فایلت پیش خودت می‌مونه: اپ هیچ‌جا نمی‌فرستدش.',
+          'Open any recording that you have. The app cuts it wherever the singer takes a breath, so you learn it phrase by phrase. It also draws a map of it: the breaths, the peak, the tahrir, and beside each of them the lesson that explains it. Your file stays with you: the app sends it nowhere.',
+        ]}
+      />
+      <Lines
+        class="small muted"
+        of={[
+          'MP3، M4A، FLAC یا WAV. فعلا باید جایی باشه که خواننده تنهاست: اگه هم‌زمان ساز بزنه، اپ صداها رو با هم قاطی می‌کنه.',
+          'MP3, M4A, FLAC or WAV. For now it has to be a part where the singer is alone: if an instrument plays at the same time, the app mixes the two up.',
         ]}
       />
       <div class="row">
         <button
           type="button"
+          class="big"
           disabled={files.isBusy}
           onClick={files.choose}
           data-testid="open-solo"
         >
           <Named
-            of={
-              files.isBusy
-                ? listening(files.share)
-                : ['یه فایل صوتی انتخاب کن', 'Choose a sound file']
-            }
+            of={files.isBusy ? listening(files.share) : ['یه فایل باز کن', 'Open a sound file']}
           />
         </button>
       </div>
       {files.beside}
-      <h4>
-        <Named of={['از گرامافون یا اپ موسیقیت', 'From a record, or from your streaming app']} />
-      </h4>
-      <Lines
-        of={[
-          'آهنگ رو از بلندگو پخش کن تا Reprise با میکروفن گوش کنه. خود صدا ضبط نمی‌شه، فقط نت‌هاش ذخیره می‌شه. بعد همون جمله‌ها رو با یه صدای ساده می‌شنوی و می‌خونی.',
-          'Play the music out loud, and Reprise listens through the microphone. The sound itself is not recorded, only its notes are saved. Then you hear the same phrases in a plain tone, and sing them.',
-        ]}
-      />
-      <Lines
-        of={[
-          'دنبال این‌ها بگرد: «بیداد»، «نوا» و «آستان جانان» از محمدرضا شجریان، «نسیم وصل» و «شوق دوست» از همایون شجریان. توی بیشتر آلبوم‌ها سه‌تار یا نی جواب خواننده رو می‌ده، پس جایی رو پخش کن که خواننده تنهاست.',
-          'Look for Bidad, Nava and Astan-e Janan by Mohammad-Reza Shajarian, or Nasim-e Vasl and Shogh-e Doust by Homayoun Shajarian. On most albums the setar or the ney answers the singer, so play a part where the singer is alone.',
-        ]}
-      />
-      {isOpen ? (
-        <MicGate>
-          <Room onClose={() => setOpen(false)} />
-        </MicGate>
-      ) : (
-        <div class="row">
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(true);
-              void startMic();
-            }}
-            data-testid="listen-to-room"
-          >
-            <Named of={SWITCH_ON} />
-          </button>
-        </div>
-      )}
-    </Fold>
+      <Fold name="from-a-record" class="fold" data-testid="from-a-record">
+        <summary>
+          <Named of={['فایلش رو نداری؟ از بلندگو پخشش کن', 'No file? Play it out loud']} />
+        </summary>
+        <Lines
+          of={[
+            'از گرامافون یا اپ موسیقیت پخشش کن تا Reprise با میکروفن گوش کنه. خود صدا ضبط نمی‌شه، فقط نت‌هاش ذخیره می‌شه. بعد همون جمله‌ها رو با یه صدای ساده می‌شنوی و می‌خونی.',
+            'Play it from a record or from your streaming app, and Reprise listens through the microphone. The sound itself is not recorded, only its notes are saved. Then you hear the same phrases in a plain tone, and sing them.',
+          ]}
+        />
+        <Lines
+          of={[
+            'دنبال این‌ها بگرد: «بیداد»، «نوا» و «آستان جانان» از محمدرضا شجریان، «نسیم وصل» و «شوق دوست» از همایون شجریان. توی بیشتر آلبوم‌ها سه‌تار یا نی جواب خواننده رو می‌ده، پس جایی رو پخش کن که خواننده تنهاست.',
+            'Look for Bidad, Nava and Astan-e Janan by Mohammad-Reza Shajarian, or Nasim-e Vasl and Shogh-e Doust by Homayoun Shajarian. On most albums the setar or the ney answers the singer, so play a part where the singer is alone.',
+          ]}
+        />
+        {isOpen ? (
+          <MicGate>
+            <Room onClose={() => setOpen(false)} />
+          </MicGate>
+        ) : (
+          <div class="row">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(true);
+                void startMic();
+              }}
+              data-testid="listen-to-room"
+            >
+              <Named of={SWITCH_ON} />
+            </button>
+          </div>
+        )}
+      </Fold>
+    </section>
   );
 }
 

@@ -72,8 +72,25 @@ export const keptAs = ({ from }: Daramad): string | undefined =>
 /** Several megabytes may take a while, in ms. */
 const PATIENCE = 180_000;
 
+/** What is on its way, and everybody who wants to know how far it has come: nothing is fetched twice at once. */
+const onTheWay = new Map<string, { page: Promise<string>; tell: Set<(share: number) => void> }>();
+
 /** Fetches one, if it is not among the learner's own already, and says which page it has. */
-export async function takeDaramad(one: Daramad, onFar: (share: number) => void): Promise<string> {
+export function takeDaramad(one: Daramad, onFar: (share: number) => void): Promise<string> {
+  const before = onTheWay.get(one.from);
+  if (before) {
+    before.tell.add(onFar);
+    return before.page;
+  }
+  const tell = new Set([onFar]);
+  const page = fetched(one, (share) => tell.forEach((one) => one(share))).finally(() =>
+    onTheWay.delete(one.from),
+  );
+  onTheWay.set(one.from, { page, tell });
+  return page;
+}
+
+async function fetched(one: Daramad, onFar: (share: number) => void): Promise<string> {
   const id = keptAs(one);
   if (id) {
     await cutShort(id, onFar);

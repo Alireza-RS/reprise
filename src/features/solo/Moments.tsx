@@ -11,8 +11,9 @@ import { useSwitch } from '../../ui/demos/kit';
 import { Beyt, Lines, Named, spoken } from '../../ui/farsi';
 import { useLeft } from '../../ui/Fold';
 import { Nastaliq } from '../../ui/Nastaliq';
-import { minutes } from './words';
+import { ToLesson } from './Course';
 import { MOMENTS, ownPage, type Moment } from './famous';
+import { minutes } from './words';
 
 /** What a frame of Obsidian's own may do for a film in a note, and no more: it cannot take the whole page away. */
 const MAY =
@@ -83,6 +84,13 @@ export function Moments() {
       </div>
       <Lines of={one.says} />
       {one.poem && <Beyt of={one.poem} />}
+      <div class="asks" data-testid="asks">
+        <h3>
+          <Named of={['با این سؤال گوش کن', 'Listen with this question']} />
+        </h3>
+        <Lines of={one.asks} />
+        <ToLesson id={one.lesson} />
+      </div>
       <ul class="singers">
         {MOMENTS.map((it, k) => (
           <li key={it.film}>

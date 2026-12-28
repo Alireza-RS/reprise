@@ -4,6 +4,7 @@
 import type { ComponentType } from 'preact';
 import type { Both } from '../../app/farsi';
 import { Lines } from '../farsi';
+import { AVAZ_DEMOS } from './avaz';
 import { Belief } from './belief';
 import {
   AddHertz,
@@ -52,17 +53,16 @@ import {
   Values,
 } from './rhythm';
 import { BreathPush, EarLoop, VowelBeat } from './singing';
-import { BesideKeys, FlipsDemo, Heaps } from './solo';
 import { DealAgain, SoFar, TwentyLooks } from './taste';
 import { Brightness, ClickTrain, Formants, Partials, PitchSlider, Recipes, Wave } from './tone';
 
 const DEMOS: Record<string, ComponentType> = {
+  ...AVAZ_DEMOS,
   'add-hertz': AddHertz,
   'add-or-multiply': AddOrMultiply,
   'beat-gap': BeatGap,
   beating: Beating,
   belief: Belief,
-  'beside-keys': BesideKeys,
   'breath-push': BreathPush,
   'breath-room': BreathRoom,
   brightness: Brightness,
@@ -78,7 +78,6 @@ const DEMOS: Record<string, ComponentType> = {
   'ear-loop': EarLoop,
   'early-part': EarlyPart,
   fifths: Fifths,
-  flips: FlipsDemo,
   flux: Flux,
   forgetting: Forgetting,
   formants: Formants,
@@ -86,7 +85,6 @@ const DEMOS: Record<string, ComponentType> = {
   gallop: Gallop,
   grid16: Grid16,
   groups: Groups,
-  heaps: Heaps,
   'hidden-test': HiddenTest,
   interval: IntervalDemo,
   'key-bars': KeyBars,

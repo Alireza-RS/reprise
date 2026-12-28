@@ -1,5 +1,5 @@
 import { isFarsi } from '../app/farsi';
-import { Nastaliq } from './Nastaliq';
+import { heightOf, Nastaliq } from './Nastaliq';
 
 /** The last word is the stressed one: what stands before it, and it. */
 function parted(title: string): [before: string, last: string] {
@@ -30,8 +30,9 @@ export function Stressed(props: { text: string }) {
 export function Title(props: { text: string }) {
   if (isFarsi(props.text)) {
     const [before, last] = parted(props.text);
+    const high = heightOf(props.text);
     return (
-      <h1 class="nastaliq" lang="fa">
+      <h1 class="nastaliq" lang="fa" style={high ? { '--high': high.toFixed(2) } : {}}>
         <span dir="rtl">
           {before && <Nastaliq text={before} />}
           {before && ' '}
@@ -42,9 +43,12 @@ export function Title(props: { text: string }) {
       </h1>
     );
   }
+  // (On a page that runs from right to left its words still run from left to right.)
   return (
     <h1>
-      <Stressed text={props.text} />
+      <bdi>
+        <Stressed text={props.text} />
+      </bdi>
     </h1>
   );
 }

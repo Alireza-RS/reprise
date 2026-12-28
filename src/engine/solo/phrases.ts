@@ -9,7 +9,7 @@
 
 import { lengthOf, stretches, type VoicePoint } from '../voice/line';
 
-/** A stretch of a recording, in seconds. */
+/** A stretch of a recording, in seconds where nothing else is said. */
 export type Span = [from: number, to: number];
 
 /** So long nothing is sung where somebody breathes, in ms. */
@@ -38,9 +38,9 @@ function sungOf(line: readonly VoicePoint[]): VoicePoint[] {
   });
 }
 
-/** The phrases of a recording that is `seconds` long, with a little room around each. */
-export function phrasesOf(line: readonly VoicePoint[], seconds: number): Span[] {
-  const found: [from: number, to: number][] = [];
+/** Everything that is sung on one breath, from its first sound to its last, in ms. */
+export function breathsOf(line: readonly VoicePoint[]): Span[] {
+  const found: Span[] = [];
   for (const points of stretches(sungOf(line), BREATH)) {
     const [from, to] = [points[0]!.ms, points.at(-1)!.ms];
     const last = found.at(-1);
@@ -48,6 +48,12 @@ export function phrasesOf(line: readonly VoicePoint[], seconds: number): Span[] 
     if (last && isShort && from - last[1] < BESIDE) last[1] = to;
     else if (to - from >= NOTHING) found.push([from, to]);
   }
+  return found;
+}
+
+/** The phrases of a recording that is `seconds` long, with a little room around each. */
+export function phrasesOf(line: readonly VoicePoint[], seconds: number): Span[] {
+  const found = breathsOf(line);
   return found.map(([from, to], i) => {
     const before = i > 0 ? (found[i - 1]![1] + from) / 2 : 0;
     const after = i < found.length - 1 ? (to + found[i + 1]![0]) / 2 : seconds * 1000;

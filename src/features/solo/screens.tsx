@@ -3,49 +3,46 @@
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { digits, type Both, type Verse } from '../../app/farsi';
-import { elsewhere, leaveOut } from '../../app/plan';
 import { isOn, play, stop } from '../../app/player';
 import { go, goBackTo, goBackToTop, href } from '../../app/router';
-import { catalog, now, solos } from '../../app/state';
+import { now, solos } from '../../app/state';
 import { audioReady } from '../../audio/engine';
 import { ResultShown } from '../../drills/common';
-import { keepResult } from '../../drills/keep';
-import type { DrillProps, DrillResult } from '../../drills/types';
-import { SOLO_SKILL } from '../../engine/skills/catalog';
+import type { DrillProps } from '../../drills/types';
 import {
   cutInTwo,
   joined,
-  knownOf,
   movedInto,
   phraseOf,
   type Known,
   type Solo,
 } from '../../engine/solo/solo';
-import type { VoicePoint } from '../../engine/voice/line';
 import { Beyt, InFarsi, Lines, Named, spoken } from '../../ui/farsi';
 import { Fold, useLeft } from '../../ui/Fold';
 import { FarsiTop } from '../../ui/PageTop';
 import { CARRIED } from '../songs/soundfiles';
 import { MicGate, rangeOf } from '../voice/parts';
 import { Unhurt } from '../voice/Unhurt';
+import { SoloMap } from './Breaths';
 import { daramadOf, LICENCE, siteOf } from './daramad';
 import { FirstPage } from './First';
 import {
-  closeSolo,
   doneOn,
   dropSolo,
   goAndPlay,
   keepSolo,
   latest,
-  lineOf,
   openIn,
   pageOf,
   pieceOfSolo,
   sungOn,
 } from './keep';
+import { useKnown, Waiting } from './known';
 import { Ladder } from './Ladder';
 import { SmallLine } from './Picture';
 import { PhraseTry } from './PhraseTry';
+import { POEMS } from './poems';
+import { triesOn } from './tries';
 import {
   aboutLadder,
   aboutPhrase,
@@ -53,11 +50,9 @@ import {
   goOnWith,
   inMB,
   leapsIn,
-  listening,
   movedBy,
   NAME,
   NOT_HERE,
-  ONE_MOMENT,
   phraseIn,
   phraseOfAll,
   STOP,
@@ -79,47 +74,6 @@ const HAFEZ: Verse = {
 };
 
 // ---- one of them --------------------------------------------------------------------------
-
-type Read = (Known & { home: number }) | 'missing' | null;
-
-/** What is known of a solo, once its line is there: how far that has come, meanwhile. */
-function useKnown(id: string, solo: Solo | undefined): { known: Read; share: number } {
-  const [line, setLine] = useState<readonly VoicePoint[] | 'missing' | null>(null);
-  const [share, setShare] = useState(0);
-  const file = solo?.file ?? solo?.line;
-  useEffect(() => {
-    if (!solo) return;
-    let isHere = true;
-    lineOf(id, solo, (far) => isHere && setShare(far))
-      .then((found) => isHere && setLine(found ?? 'missing'))
-      .catch(() => isHere && setLine('missing'));
-    return () => {
-      isHere = false;
-      closeSolo();
-    };
-  }, [id, file]);
-  const cuts = JSON.stringify([solo?.phrases, solo?.home]);
-  const known = useMemo((): Read => {
-    if (!solo || !line) return null;
-    if (line === 'missing') return line;
-    const all = knownOf(line, solo);
-    // (Where no note is held anywhere there is still something to count from.)
-    return { ...all, home: all.home ?? all.melody[0]?.midi ?? 60 };
-  }, [line, cuts]);
-  return { known, share };
-}
-
-function Waiting({ known, share }: { known: Read; share: number }) {
-  return known === 'missing' ? (
-    <div class="note-box bad" data-testid="solo-missing">
-      <Lines of={NOT_HERE} />
-    </div>
-  ) : (
-    <div role="status">
-      <Lines of={share > 0 ? listening(share) : ONE_MOMENT} />
-    </div>
-  );
-}
 
 const NotThere = () => (
   <InFarsi isPage data-testid="no-solo">
@@ -153,10 +107,15 @@ function SoloScreen({ id }: { id: string }) {
       longest: Math.max(...(solo?.phrases ?? []).map(([from, to]) => to - from)),
     };
   }, [known]);
+  const take = useMemo(
+    () => (solo && known && known !== 'missing' ? { id, solo, known } : null),
+    [known],
+  );
   if (!solo) return <NotThere />;
   const save = (change: Partial<Solo>) => void keepSolo(id, { ...solo, ...change });
   const { file, bytes = 0, phrases, moved = 0 } = solo;
   const daramad = daramadOf(solo);
+  const poem = daramad && POEMS[daramad.from];
   const isReady = known !== null && known !== 'missing';
   const next = Math.max(0, openIn(id, solo));
   const isLarge = bytes > CARRIED;
@@ -164,6 +123,7 @@ function SoloScreen({ id }: { id: string }) {
   return (
     <InFarsi isPage data-testid="solo" data-ready={isReady ? 'yes' : 'no'}>
       <FarsiTop title={solo.title} under={aboutSinger(solo)} above="avaz" />
+      {poem && <Beyt of={poem} />}
       {!isReady || !scale ? (
         <Waiting known={known} share={share} />
       ) : (
@@ -201,6 +161,12 @@ function SoloScreen({ id }: { id: string }) {
                 </button>
               )}
             </div>
+          </section>
+          <section class="card" data-testid="map">
+            <h2>
+              <Named of={['نقشه این آواز', 'The map of this avaz']} />
+            </h2>
+            {take && <SoloMap take={take} />}
           </section>
           <section class="card" data-testid="phrases">
             <h2>
@@ -418,9 +384,6 @@ function Moving(props: {
   );
 }
 
-/** Nothing is moved further than this, in cents. */
-const FURTHEST = 1200;
-
 function PhraseScreen(props: { id: string; place: number }) {
   const { id } = props;
   const solo = solos.value.find((one) => one.id === id)?.solo;
@@ -433,18 +396,7 @@ function PhraseScreen(props: { id: string; place: number }) {
   const k = place - 1;
   const isLast = place === phrases.length;
   const path = (to: number) => `${pageOf(id)}/${to}`;
-  const save = (change: Partial<Solo>) => void keepSolo(id, { ...solo, ...change });
-  const here = () => ({ at: k, sung: now().getTime() });
-  const def = catalog.value.get(SOLO_SKILL)!;
-  const keep = (result: DrillResult) => {
-    // Somebody who sings of their own accord can sing where they are.
-    const out = elsewhere(def);
-    if (out) void leaveOut(out, false);
-    if (solo.at !== k || latest()?.id !== id) save(here());
-    void keepResult(def, result);
-  };
-  const move = (cents: number) =>
-    save({ ...here(), moved: Math.max(-FURTHEST, Math.min(FURTHEST, Math.round(cents))) });
+  const { save, keep, move } = triesOn(id, solo, k);
   const onward = () => goAndPlay(pageOf(id), place);
   return (
     <InFarsi isPage data-testid="solo-phrase">

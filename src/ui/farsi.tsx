@@ -80,30 +80,40 @@ export function Named(props: { of: Both | string; isSentence?: boolean }) {
 export const spoken = ([fa, en]: Both): string => `${fa} / ${en}`;
 
 /** A line of a poet, as large as there is room for it. */
-export function Beyt(props: { of: Verse }) {
+export function Beyt(props: {
+  of: Verse;
+  /** Which of its words is being sung, counted from 0. */
+  now?: number;
+  /** It was said elsewhere on the page what it means, and whose it is. */
+  isBare?: boolean;
+}) {
+  const { now = -1, isBare = false } = props;
   const { halves, en, by } = props.of;
   const wide = halves.map(widthOf);
+  const before = halves[0].split(' ').length;
   return (
-    <figure class="beyt" lang="fa" dir="rtl">
+    <figure class={now < 0 ? 'beyt' : 'beyt sings'} lang="fa" dir="rtl">
       <blockquote style={wide.includes(null) ? {} : { '--half': Math.max(...wide.map(Number)) }}>
         <span>
-          <Nastaliq text={halves[0]} />
+          <Nastaliq text={halves[0]} now={now} />
         </span>{' '}
         <span>
-          <Nastaliq text={halves[1]} />
+          <Nastaliq text={halves[1]} now={now - before} />
         </span>
       </blockquote>
-      <figcaption>
-        <p class="en" {...ENGLISH}>
-          {en}
-        </p>
-        <p class="by">
-          <span class="fa">{by[0]}</span>{' '}
-          <span class="cap" {...ENGLISH}>
-            {by[1]}
-          </span>
-        </p>
-      </figcaption>
+      {!isBare && (
+        <figcaption>
+          <p class="en" {...ENGLISH}>
+            {en}
+          </p>
+          <p class="by">
+            <span class="fa">{by[0]}</span>{' '}
+            <span class="cap" {...ENGLISH}>
+              {by[1]}
+            </span>
+          </p>
+        </figcaption>
+      )}
     </figure>
   );
 }

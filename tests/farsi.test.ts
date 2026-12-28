@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clock, digits, isFarsi, named, signed } from '../src/app/farsi';
 import drawn from '../borrowed/typefaces/nastaliq.json';
-import { AVAZ_LESSONS } from '../src/content/lessons/avaz';
+import { FREE_OF_IT, SUNG_LINE } from '../src/features/solo/passages';
+import { IN_FARSI } from '../src/content/lessons/avaz/all';
 import { AVAZES, DASTGAHS } from '../src/features/solo/daramad';
 import { MOMENTS } from '../src/features/solo/famous';
 import { apartBy, listening, nameOf } from '../src/features/solo/words';
@@ -45,12 +46,12 @@ describe('Nastaliq', () => {
       a!,
       b!,
     ]);
-    expect(verses.length).toBeGreaterThanOrEqual(14);
+    expect(verses.length).toBeGreaterThanOrEqual(32);
     const named = [
       ...verses,
       ...MOMENTS.map(({ who }) => who[0]),
       ...[...DASTGAHS, ...AVAZES].map(({ name }) => `درآمد ${name[0]}`),
-      ...AVAZ_LESSONS.map(({ farsi }) => farsi!.title[0]),
+      ...IN_FARSI.map(({ title }) => title[0]),
       'آواز سنتی',
       'نت اصلی',
       'دستگاه',
@@ -62,15 +63,23 @@ describe('Nastaliq', () => {
 });
 
 describe('what the app says in Farsi', () => {
+  const SUNG = [SUNG_LINE, FREE_OF_IT].flatMap(({ verse }) => verse.halves);
   it('is written the way it is spoken, all but the lines of the poets, what Shajarian said, and the names of programmes', () => {
     const solo = readdirSync('src/features/solo').map((name) => `features/solo/${name}`);
-    const others = ['app/micwords.ts', 'content/lessons/avaz.ts', 'ui/demos/solo.tsx'];
+    const lessons = readdirSync('src/content/lessons/avaz').map(
+      (name) => `content/lessons/avaz/${name}`,
+    );
+    const others = [...lessons, 'app/micwords.ts', 'ui/demos/avaz.tsx'];
     const shared = ['features/voice/parts.tsx', 'features/voice/Unhurt.tsx', 'ui/lesson/words.ts'];
     const bookish =
       /(?<![\u0600-\u06FF\u200c])(است|هستند|نیستند|را|یک|آن|همان|اگر|دیگر|دیگری|کمی|چیست|می‌شود|می‌کند|می‌گوید)(?![\u0600-\u06FF\u200c])|‌اند(?![\u0600-\u06FF])/;
     const found = [...solo, ...others, ...shared].flatMap((name) =>
       readFileSync(`src/${name}`, 'utf8')
         .replaceAll('آواز آموزش نیست، پرورش است.', '')
+        // (Nor the words of a poem that a lesson takes apart, with their vowels on them.)
+        .replace(/«…?([^»…]*)…?»/g, (quote, words: string) =>
+          SUNG.some((half) => half.includes(words.replace(/[\u064B-\u0652]/g, ''))) ? '' : quote,
+        )
         .split('\n')
         .filter(
           (line) =>
@@ -81,7 +90,7 @@ describe('what the app says in Farsi', () => {
     expect(found).toEqual([]);
   });
 
-  it('has no small sign over the last ه of a word: nobody writes it outside of books', () => {
+  it('has no small sign over the last ه of a word, nor the two strokes over an ا: nobody writes them outside of books', () => {
     const files = readdirSync('src', { recursive: true, withFileTypes: true })
       .filter((one) => /\.(tsx?|css|json|html)$/.test(one.name))
       .map((one) => `${one.parentPath}/${one.name}`);
@@ -89,7 +98,7 @@ describe('what the app says in Farsi', () => {
     const found = [...files, 'index.html', 'README.md'].flatMap((name) =>
       readFileSync(name, 'utf8')
         .split('\n')
-        .filter((line) => /[\u0654\u0655\u06C0\u06C2]/.test(line))
+        .filter((line) => /[\u0654\u0655\u06C0\u06C2\u064B]/.test(line))
         .map((line) => `${name}: ${line.trim()}`),
     );
     expect(found).toEqual([]);

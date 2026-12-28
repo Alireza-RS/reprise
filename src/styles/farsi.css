@@ -114,6 +114,9 @@
   will-change: transform;
 }
 h1.nastaliq {
+  /* So many times its own size the highest stroke of it reaches up. What goes higher than most gets the room for it. */
+  --high: 1.3;
+  padding-top: calc(max(0, var(--high) - 1.35) * 1em);
   padding-inline: 0.22em 0.1em;
   font-size: calc(1.62 * var(--bar-title-size));
   line-height: 1.86;
@@ -149,15 +152,15 @@ h2.nastaliq {
 .card .beyt {
   margin-top: 0.9rem;
 }
-/* (So large that both halves, the room between their words and 2.4 letters between the two fill the line.) */
+/* (So large that both halves, the room between their words and 2.4 letters between the two fill the line. The last stroke reaches out of its box a little.) */
 .beyt blockquote {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 2.4em;
   width: max-content;
   margin: 0 auto;
-  padding: 0.5em 0 0.26em;
-  font-size: min(2.9rem, calc(100cqi / (2 * var(--half) + 3.8)));
+  padding: 0.5em 0 0.42em;
+  font-size: min(2.9rem, calc(100cqi / (2 * var(--half) + 4.6)));
   line-height: 1.75;
   word-spacing: 0.1em;
   white-space: nowrap;
@@ -615,7 +618,125 @@ h2.nastaliq {
   }
 }
 
+/* What to listen for in it. The question stands out from what is told of the singer. */
+.asks {
+  margin: 1.4rem 0 0;
+  padding: 1rem 1.2rem 1.1rem;
+  background: var(--card);
+  border-inline-start: 4px solid var(--accent);
+}
+.asks > h3 {
+  margin: 0 0 0.6rem;
+}
+.asks > h3 .fa {
+  font-size: 1.24rem;
+  font-weight: 700;
+}
+.asks > .fa {
+  font-size: 1.24rem;
+}
+.in-farsi .asks .to-lesson {
+  margin-top: 0;
+}
+
 /* ---- The first page: what there is to do, and what the words mean ---- */
+/* The lessons as a way: a line runs through their numbers, and as far as it has been walked it is gold. */
+.way {
+  container-type: inline-size;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.way li {
+  position: relative;
+}
+/* (Each of them has the half of the line that comes to its number, and the half that leads on.) */
+.way li + li::before,
+.way li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(1.3rem - 1px);
+  height: 50%;
+  border-inline-start: 2px solid var(--edge);
+}
+.way li + li::before {
+  top: 0;
+}
+.way li:not(:last-child)::after {
+  bottom: 0;
+}
+.way .read + li::before,
+.way li.read:not(:last-child)::after {
+  border-color: var(--accent);
+}
+.in-farsi .way a {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  gap: 0 1rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+.in-farsi .way a:is(:hover, :focus-visible) > .named .fa {
+  color: var(--link);
+}
+.way .stop {
+  /* (Over the line that leads on from it.) */
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  font-family: 'Avaz Zar', var(--number-font);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--card);
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+}
+.way .here .stop {
+  border-color: var(--accent);
+}
+.way .read .stop {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.in-farsi .way a > .named .fa {
+  font-size: 1.24rem;
+  font-weight: 700;
+}
+.in-farsi .way .cap {
+  text-align: right;
+}
+.in-farsi .way .long .named {
+  justify-items: end;
+}
+.in-farsi .way .long .fa {
+  font-size: var(--fa-small);
+  font-weight: 400;
+  color: var(--muted);
+}
+@container (max-width: 24em) {
+  .in-farsi .way a {
+    grid-template-columns: 2.6rem minmax(0, 1fr);
+  }
+  .way .stop {
+    grid-row: 1 / 3;
+  }
+  .in-farsi .way .long .named {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.6rem;
+    align-items: baseline;
+    white-space: nowrap;
+  }
+}
+
 .first-steps {
   display: grid;
   gap: 0.7rem;
@@ -743,30 +864,34 @@ h2.nastaliq {
 .hear.on .solo-small :is(path, line) {
   stroke: currentColor;
 }
-/* The mark that runs along with the sound. */
-.hear.on .hear-shape::after {
-  content: '';
+/* The mark that runs along with the voice. */
+.now-mark {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  left: 0;
   width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+.hear.on .now-mark {
   background: currentColor;
-  animation: runs-along calc(var(--long, 1) * 1s) linear both;
 }
-@keyframes runs-along {
-  to {
-    left: calc(100% * var(--share, 1));
-  }
+/* (How long a passage is, until its line can be drawn.) */
+.no-shape {
+  display: grid;
+  place-items: center;
+  height: 2.6rem;
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: var(--fa-small);
+  font-weight: 400;
+  direction: rtl;
 }
-@media (prefers-reduced-motion: reduce) {
-  .hear.on .hear-shape::after {
-    content: none;
-  }
-}
-.in-farsi .more-of-it {
+.in-farsi .to-lesson {
   display: inline-block;
   margin-top: 0.8rem;
 }
-.in-farsi .more-of-it .fa {
+.in-farsi .to-lesson .fa {
   font-size: var(--fa-name);
 }
 @container (max-width: 34em) {
@@ -1075,7 +1200,7 @@ h2.nastaliq {
   text-align: center;
 }
 .in-farsi :is(.prompt, .demo, .mic-gate, .dock) .en,
-.in-farsi .drill > p.en {
+.in-farsi .drill > p:is(.fa, .en) {
   text-align: center;
 }
 .in-farsi .demo p {
@@ -1084,4 +1209,341 @@ h2.nastaliq {
 .in-farsi .demo :is(.demo-slider, .demo-readout) .fa {
   font-size: var(--fa-name);
   font-weight: 700;
+}
+
+/*
+ * ---- What is heard in a lesson ----
+ * A passage in the voice of the singer, and what there is to do with it. What is drawn runs from left
+ * to right, and takes all the room there is.
+ */
+.demo > :is(.solo-graph, .breaths, .tops, .metre, .syllables, .places, .guide, .beyt, .ladder-box),
+.demo > :is(.ear-game, .finish-it) {
+  justify-self: stretch;
+  min-width: 0;
+}
+.in-farsi .demo {
+  container-type: inline-size;
+  gap: 0.8rem;
+}
+.demo .hears {
+  width: 100%;
+}
+/* (A single passage is not drawn half as wide as the page.) */
+.hears > :only-child {
+  grid-column: 1 / -1;
+}
+.demo .solo-graph {
+  background: var(--card);
+}
+/* (The button to sing with keeps its place among the rest of the lesson.) */
+.demo .dock {
+  position: static;
+  background: none;
+}
+.demo .dock::before {
+  content: none;
+}
+/* A voice in thin gold, and the sand that falls from it. */
+.sand .f-curve {
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+.sand .f-bar {
+  fill: color-mix(in srgb, var(--accent) 60%, var(--card));
+}
+.demo .beyt {
+  margin: 0;
+}
+.demo .beyt blockquote {
+  font-size: min(2.2rem, calc(100cqi / (2 * var(--half) + 4.6)));
+}
+/* The word that is being sung is written in full ink. */
+.sings .pen {
+  opacity: 0.38;
+  transition: opacity 0.12s;
+}
+.sings .pen.now {
+  opacity: 1;
+}
+@container (max-width: 42em) {
+  .demo .beyt blockquote {
+    font-size: min(1.9rem, 8.2cqi);
+    line-height: 2;
+  }
+}
+
+/* A whole avaz: a piece of line for each breath, and as much room between them as there is silence. */
+.breaths {
+  overflow: hidden;
+}
+.breath-row {
+  display: flex;
+  padding: 0.25rem 0;
+}
+.in-farsi .breath {
+  position: relative;
+  flex: none;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  height: 4.1rem;
+  margin: 0;
+  padding: 1.35rem 0 0.3rem;
+  background: color-mix(in srgb, var(--accent) 13%, var(--card));
+  border: 0;
+  border-radius: var(--radius-ctl);
+  box-shadow: none;
+}
+.in-farsi .breath:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--accent) 24%, var(--card));
+}
+.in-farsi .breath.on {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 38%, var(--card));
+}
+.breath .solo-small {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+.breath-number {
+  position: absolute;
+  top: 0.1rem;
+  left: 0.35rem;
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: 0.92rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--ink);
+}
+/* (A dot on one that ends on the home note.) */
+.breath.marked::after {
+  content: '';
+  position: absolute;
+  top: 0.42rem;
+  right: 0.35rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--link);
+  border-radius: 50%;
+}
+
+/* The places by which one finds one's way, and what is said while a whole avaz sounds. */
+.places,
+.guide {
+  container-type: inline-size;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+.places li,
+.guide li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0 1.1rem;
+  align-items: start;
+  padding: 0.7rem 0.5rem;
+  border-top: 1px solid var(--line);
+}
+.places li > div {
+  padding-top: 0.2rem;
+}
+.card > .breaths {
+  margin: 0.4rem 0 0.9rem;
+}
+.card > .places {
+  margin-top: 1.2rem;
+}
+.in-farsi .places .to-lesson {
+  margin-top: 0;
+}
+.in-farsi .place {
+  display: grid;
+  justify-items: stretch;
+  padding: 0.35rem 0.6rem 0.45rem;
+}
+.place-at,
+.in-farsi .guide button {
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: var(--fa-small);
+  font-weight: 400;
+  line-height: 1.4;
+}
+.guide li {
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+}
+.guide .now {
+  background: color-mix(in srgb, var(--accent) 22%, var(--card));
+}
+/* (What is said of this moment changes, and what stands under it is to keep its place.) */
+.guide-now {
+  display: grid;
+  align-content: center;
+  justify-self: stretch;
+  min-height: 8.6rem;
+  padding: 0.7rem 0.9rem;
+  background: color-mix(in srgb, var(--accent) 22%, var(--card));
+}
+.in-farsi :is(.places, .guide) .en {
+  text-align: left;
+}
+@container (max-width: 26em) {
+  :is(.places, .guide) li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  .in-farsi .guide button {
+    justify-self: start;
+    min-width: 4.6rem;
+  }
+}
+
+/* How high each breath climbs. */
+.tops {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  height: 13rem;
+}
+.in-farsi .top {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 0.15rem;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.top i {
+  height: calc(3px + 9.6rem * var(--high, 0));
+  background: color-mix(in srgb, var(--accent) 45%, var(--card));
+  border-radius: 0.2rem 0.2rem 0 0;
+}
+.top:is(:hover, :focus-visible) i {
+  background: color-mix(in srgb, var(--accent) 70%, var(--card));
+}
+.top.on i {
+  background: var(--link);
+}
+.top :is(.top-keys, .top-number),
+.top.on :is(.top-keys, .top-number) {
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: min(0.98rem, 4.2cqi);
+  line-height: 1.4;
+  text-align: center;
+}
+.top .top-number {
+  padding-top: 0.1rem;
+  color: var(--muted);
+  border-top: 1px solid var(--edge);
+}
+
+/* A line of a poem in its syllables: both halves over each other, and between them what is short and what is long. */
+.metre {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem 0.9rem;
+}
+.foot {
+  display: grid;
+  grid-template-columns: repeat(var(--room, 1), 1.5rem);
+  gap: 0.25rem 0;
+  align-items: center;
+}
+.syllable {
+  font-family: 'Avaz Zar', var(--font-read);
+  font-size: 1.3rem;
+  line-height: 1.7;
+  text-align: center;
+  color: var(--ink);
+}
+.foot i {
+  justify-self: center;
+  height: 0.5rem;
+  background: var(--link);
+  border-radius: 0.25rem;
+}
+.foot .short {
+  width: 0.5rem;
+}
+.foot .long {
+  width: 2.1rem;
+}
+
+/* The same as it is sung: each syllable as long as it lasts. */
+.syllables {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.syllables li {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr) 2.6rem;
+  gap: 0 0.6rem;
+  align-items: center;
+}
+.syllables .syllable {
+  line-height: 1.5;
+}
+.syllables i {
+  width: max(0.5rem, 100% * var(--share, 0));
+  height: 0.7rem;
+  background: color-mix(in srgb, var(--accent) 45%, var(--card));
+  border-radius: 0.35rem;
+}
+.syllables .short i {
+  background: var(--edge);
+}
+.syllables .now {
+  background: color-mix(in srgb, var(--accent) 22%, var(--card));
+  border-radius: var(--radius-ctl);
+}
+.syllables .now i {
+  background: var(--link);
+}
+.syllables .long-for {
+  font-family: 'Avaz Zar', var(--font-label);
+  font-size: var(--fa-small);
+  color: var(--muted);
+}
+
+/* A question to the ear, and the phrase that the learner ends. */
+.ear-game,
+.finish-it {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: center;
+}
+.in-farsi .game-place .fa {
+  font-size: var(--fa-small);
+  color: var(--muted);
+}
+.in-farsi .big-chip {
+  min-width: 7rem;
+  padding: 0.55rem 1.1rem 0.65rem;
+}
+.game-shape {
+  display: block;
+  width: min(100%, 22rem);
+}
+.game-shape .solo-small {
+  width: 100%;
+  height: 3.4rem;
+}
+/* A note of the singer that has not been heard before. */
+.ladder .ladder-rung.new {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 55%, transparent);
 }

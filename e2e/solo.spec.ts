@@ -3,6 +3,7 @@
 // the singer's own heights. The pages are in Farsi, with the English under it.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { CHAPTERS } from '../src/content/lessons';
 import { fineLine } from '../src/engine/solo/fine';
 import { middle } from '../src/engine/voice/line';
 import { MOMENTS } from '../src/features/solo/famous';
@@ -23,6 +24,8 @@ import { installWeb } from './web';
 
 /** Between two keys of a piano, as a singer's home note is. */
 const HOME = 51.3;
+/** Where the first opening comes from. */
+const MAHUR = 'https://phaidra.kug.ac.at/api/object/o:127122/download';
 
 const inPhase = (page: Page, phase: string) =>
   expect(page.getByTestId('solo-try')).toHaveAttribute('data-phase', phase, { timeout: 20_000 });
@@ -51,6 +54,15 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
   const heights = await rungs(page);
   for (const cents of [210, 347, 498])
     expect(Math.min(...heights.map((one) => Math.abs(one - cents))), `${cents}`).toBeLessThan(15);
+
+  // It has a map: each breath can be heard, and from each place there is a way to the lesson about it.
+  const map = page.getByTestId('map');
+  await expect(map.locator('[data-testid^="breath-"]')).toHaveCount(5);
+  await map.getByTestId('breath-3').click();
+  await expect(map.getByTestId('breath-3')).toHaveAttribute('aria-pressed', 'true');
+  const places = map.getByTestId('places').getByRole('listitem');
+  expect(await places.count()).toBeGreaterThan(3);
+  await expect(places.locator('a[href^="#/why/"]')).toHaveCount(await places.count());
 
   // Its notes sound as the singer sang them, and the keys beside them as a piano: nothing is made by the app.
   await page.getByTestId('its-notes').click();
@@ -285,13 +297,48 @@ test('the page begins with a famous singer: one press plays the film from its mo
   await expect(pause).toHaveAccessibleName('Go on');
   await page.getByTestId('hear-word').first().click();
   await expect(film).toHaveCount(0);
+  // (The words are sung by a singer, who has to be fetched. What comes here is no recording, and that is said.)
+  await expect(page.getByTestId('by-ear')).toBeVisible();
   await cover.click();
   await expect(film).toHaveAttribute('src', second!);
   await page.goto('./#/voice');
   await page.goBack();
   await expect(cover).toContainText(MOMENTS[1]!.what[1]);
   await expect(film).toHaveCount(0);
-  expect(asked).toEqual([first, third, second, second]);
+  expect(asked).toEqual([first, third, second, MAHUR, second]);
+});
+
+test('the lessons are a way on the first page, which goes on from where one is, and each great moment leads to one of them', async ({
+  page,
+}) => {
+  await installWeb(page, () => 'silence');
+  await openFresh(page);
+  await page.goto('./#/avaz');
+  const { lessons } = CHAPTERS.find(({ id }) => id === 'avaz')!;
+  const way = page.locator('[data-testid^="way-"]');
+  await expect(way).toHaveCount(lessons.length);
+  const goOn = page.getByTestId('to-lesson');
+  await expect(goOn).toContainText('Begin the first lesson');
+  await goOn.click();
+  await expect(page.getByTestId('lesson')).toHaveAttribute('data-lesson', lessons[0]!.id);
+  // (The singer cannot be fetched here. One can read all the same.)
+  for (const { guess } of lessons[0]!.steps) {
+    if (guess) await page.getByTestId(`guess-${guess.answer}`).click();
+    await page.getByTestId('go-on').click();
+  }
+  await page.goto('./#/avaz');
+  await expect(way.first()).toContainText('read');
+  await expect(goOn).toContainText('On to lesson 2');
+  await expect(goOn).toHaveAttribute('href', `#/why/${lessons[1]!.id}`);
+
+  for (const [k, { asks, lesson }] of MOMENTS.entries()) {
+    await page.getByTestId(`moment-${k + 1}`).click();
+    await expect(page.getByTestId('asks')).toContainText(asks[1]);
+    await expect(page.getByTestId('asks').getByRole('link')).toHaveAttribute(
+      'href',
+      `#/why/${lesson}`,
+    );
+  }
 });
 
 test('a record that is heard through the microphone leaves its line, and a plain tone follows it', async ({
@@ -300,7 +347,7 @@ test('a record that is heard through the microphone leaves its line, and a plain
   await installRoom(page);
   await openFresh(page);
   await page.goto('./#/avaz');
-  await page.getByTestId('your-own').locator('summary').click();
+  await page.getByTestId('from-a-record').locator('summary').click();
   await page.getByTestId('listen-to-room').click();
   await expect(page.getByTestId('room')).toBeVisible();
   await page.getByTestId('room-title').fill('Night bus');
@@ -335,8 +382,7 @@ test('somebody who begins presses one button: the first opening comes from its a
   await page.getByTestId('begin').click();
   await inPhase(page, 'playing');
   await expect(page.locator('h1')).toHaveText('درآمد ماهور');
-  const address = 'https://phaidra.kug.ac.at/api/object/o:127122/download';
-  expect(asked).toEqual([address, address]);
+  expect(asked).toEqual([MAHUR, MAHUR]);
 
   // From now on it is one of the learner's own, and is not fetched again.
   await page.goto('./#/avaz');

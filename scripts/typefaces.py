@@ -74,6 +74,24 @@ DRAWN = """
 در پس آینه طوطی‌صفتم داشـته‌اند آن چه استاد ازل گفت بگو، می‌گویم
 چه راه می‌زند این مطرب مقام شناس که در میان غـزل قول آشنا آورد
 بلبل ز شاخ سرو به گلبانگ پهلوی می‌خواند دوش درس مقامات معنوی
+یه جمله، یه نفس برگشتن به نت اصلی درآمد چیه ضرب آواز توی شعره دستگاه چیه تحریر رو چطور یاد می‌گیرن اوج و فرود از اول تا آخر
+غزل گفتی و در سفتی بیا و خوش بخوان حافظ که بر نظـم تو افشاند فلـک عقد ثریا را
+آتش است این بانگ نای و نیست باد هر که این آتـش ندارد نیست بـاد
+ما به فلک بوده‌ایم یار ملک بوده‌ایم باز همان جا رویم جمله که آن شهر ماست
+بشنو این نی چون شکایت می‌کند از جدایی‌ها حکـایت می‌کند
+بخت جوان دارد آن که با تو قرین است پیر نگردد که در بهشت بـرین است
+گر دشمنم ایذا کند و دوست ملامت من فارغم از هر چه بگویند که هستم
+مطرب عشق عجب ساز و نوایی دارد نقـش هر نغمه که زد راه به جایی دارد
+ما ز بالاییم و بالا می‌رویم ما ز دریاییم و دریا می‌رویم
+ماجرای من و معشوق مرا پایان نیست هر چه آغـاز ندارد نپذیرد انجـام
+بگذار تا مقابل روی تو بگذریم دزدیده در شمایل خوب تو بنگریم
+فاش می‌گویم و از گفته خود دلشادم بنده عشقم و از هر دو جهان آزادم
+صلاح کار کجا و من خـراب کجا ببین تفاوت ره کز کجاست تا به کجا
+اگر ز کوی تو بویی به من رسـاند باد به مژده جان و جهان را به باد خواهم داد
+شب فراق که داند که تا سحر چندست مگر کسی که به زندان عشق در بندست
+آن نه روی است که من وصف جمالش دانم این حدیث از دگری پرس که من حیـرانم
+گو خلق بدانند که من عاشق و مستـم آوازه درست است که من توبه شکستم
+تو همچو صبحی و من شـمع خلوت سحرم تبسمی کن و جان بین که چون همی‌سپرم
 """
 # So many units of a drawing are as long as the letters are large.
 FINE = 1024
@@ -173,10 +191,10 @@ def outline(sign, among):
 
 
 def drawn(data, font):
-    """Every word of DRAWN: how wide it is, and which outlines stand where in it."""
+    """Every word of DRAWN: how wide it is, how far it reaches up, and which outlines stand where in it."""
     face = hb.Face(data)
     pen, among, order = hb.Font(face), font.getGlyphSet(), font.getGlyphOrder()
-    shapes, places, words = [], {}, {}
+    shapes, tops, places, words = [], [], {}, {}
     for line in DRAWN.strip().splitlines():
         letters = [place for word in reversed(line.split()) for place in [*written(data, word), None]]
         whole = [place for place in written(data, line)]
@@ -189,17 +207,20 @@ def drawn(data, font):
             text.add_str(word)
             text.guess_segment_properties()
             hb.shape(pen, text)
-            across, up, own = 0, 0, []
+            across, up, high, own = 0, 0, 0, []
             for sign, place in zip(text.glyph_infos, text.glyph_positions):
                 name = order[sign.codepoint]
                 if name not in places:
                     places[name] = len(shapes)
                     shapes.append(outline(name, among))
+                    shape = pen.get_glyph_extents(sign.codepoint)
+                    tops.append(shape.y_bearing if shape else 0)
                 if shapes[places[name]]:
                     x, y = across + place.x_offset, up + place.y_offset
                     own += [places[name], round(x * FINE / 2048), round(-y * FINE / 2048)]
+                    high = max(high, y + tops[places[name]])
                 across, up = across + place.x_advance, up + place.y_advance
-            words[word] = [round(across * FINE / 2048), *own]
+            words[word] = [round(across * FINE / 2048), round(high * FINE / 2048), *own]
     return {"fine": FINE, "gap": round(gap * FINE / 2048), "shapes": shapes, "words": words}
 
 

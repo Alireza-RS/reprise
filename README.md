@@ -1100,18 +1100,27 @@ anybody who sings alone.
   son Homayoun, Homeyra, Hayedeh and Sohrab Pournazeri. A program cannot hear that a singer is
   astonishing, so the page says who finds so: a radio station, an archive, a singing teacher,
   people who wrote down the second, or that no other part of the film is played again as often.
-  Nothing of these films is in the app. YouTube plays them in its own player, and is asked for
-  nothing before the press. A film, a song in the bar and an example on the page are never heard
-  together.
+  Beside each stands a question to listen with, and the lesson that answers it. Nothing of these
+  films is in the app. YouTube plays them in its own player, and is asked for nothing before the
+  press. A film, a song in the bar and an example on the page are never heard together.
+- **Ten lessons, one way.** They lead from one breath to a whole avaz: the breath, the home note,
+  what an opening does, how a poem is sung, how one tells one dastgah from another, the notes that a
+  piano does not have, tahrir, how to sing it, the climb and the way back, and all of it together.
+  The page shows how far you have come, and one button goes on from there. Every lesson is built on
+  passages of studio recordings. You hear one first, with its line drawn while it sounds, and then
+  you read what happened in it. You answer questions by ear, and sing the passage yourself. What is
+  said of a recording was measured in it, and what is said of the music names its source. No sound in
+  these lessons is made by the app. Where notes were measured in a recording that nobody may pass
+  on, a cello plays them, recorded note by note.
 - **The radio of old.** Homeyra, Iraj, Hayedeh and Shajarian also sang avaz itself, in the radio
   programmes called Golha. The page names the programme and the minutes and leads to them on the
   website of their archive, which holds the rights.
 - **One thing at a time.** Whoever wants to sing finds one button. It fetches the opening of Mahur
   and plays its first phrase, which lasts 5 seconds. Then there is one thing to do after the other:
   listen, sing the same, see how it went, and on to the next phrase. Further down four words are
-  explained that one needs, the home note, dastgah, daramad and tahrir, each with something to
+  explained that one needs, the home note, dastgah, daramad and tahrir, each with a singer to
   hear. All the rest is folded away until you want it, and stays open once you have opened it.
-- **In Farsi.** This page, those behind it and the two lessons that go with it are written in
+- **In Farsi.** This page, those behind it and the ten lessons that go with it are written in
   Farsi, with the English under every line, and run from right to left. Titles and poems are in
   Nastaliq, and the two halves of a line of verse are equally wide. The app draws its own titles
   and verses as shapes, so that their edges are as sharp as a reed cuts them on every screen: the
@@ -1120,11 +1129,17 @@ anybody who sings alone.
   studied the music.
 - **A recording.** The openings of the seven dastgah and the five avaz open when their names are
   touched. Farahnaz Sahebghalam and Reza Zalpour sing them without an instrument, and the app
-  fetches them from the archive of the music university in Graz (KUG, CC BY-NC-ND 4.0). A file of
-  yours is opened and kept with your record. MP3 and WAV can last 40 minutes, other kinds 12. What
-  sounds in the room, a record, your streaming app or one of the moments in the Golha radio
-  programmes that the page leads to, can be heard through the microphone instead. Then the app keeps
-  the line of the voice and not the sound, and a plain tone sings it to you.
+  fetches them from the archive of the music university in Graz (KUG, CC BY-NC-ND 4.0).
+- **An avaz of your own.** The page has a card for a recording that you bring. It is opened on your
+  device, kept with your record, and sent nowhere. MP3 and WAV can last 40 minutes, other kinds 12.
+  It gets its phrases and its map like all the others. What sounds in the room, a record, your
+  streaming app or one of the moments in the Golha radio programmes that the page leads to, can be
+  heard through the microphone instead. Then the app keeps the line of the voice and not the sound,
+  and a plain tone sings it to you.
+- **Its map.** Every recording is shown at one look: a piece of line for each breath, room between
+  them for each silence, and a dot on those that end on the home note. Under it stand the places by
+  which one finds one's way: the beginning, the longest note, the first return to the home note, the
+  most tahrir, the peak, the way back and the end. Each can be heard, and leads to the lesson about it.
 - **Its phrases.** The app cuts where the singer breathes, and once more where a phrase lasts
   longer than 8 seconds. You can cut a phrase in two as well, or join it to the next one.
 - **The singer's own ladder.** A piano has twelve heights in an octave, once and for all. A voice
@@ -1147,8 +1162,7 @@ anybody who sings alone.
   slowed sound, clear enough to follow. How many you sang stands beside how many there were. They
   are not marked as right or wrong.
 
-One phrase at a time also comes up in your sessions. Two lessons go with it, "The notes a piano does
-not have" and "What tahrir is", and they name the studies they rest on.
+One phrase at a time also comes up in your sessions.
 
 **A finer ear.** A flip lasts between 25 and 80 thousandths of a second, and the ear that follows
 you while you sing looks at 43 thousandths at a time. So a recording is read a second way, from
@@ -1167,8 +1181,10 @@ twenty after 19. The hundredth phrase began a tenth of a second after the press.
 **Not proven.** All of this was tried on made-up singers and on five recordings of real ones. Three
 of these are avaz, and the steps the app found in them are those that the books give for their
 dastgah. But nobody has yet sung avaz into it. It follows one voice: where an instrument answers the
-singer, the line jumps from one to the other. And it cannot hear whether a throat is tight, what
-a poem means, or whether a phrase is beautiful.
+singer, the line jumps from one to the other. Where a room rings on after a note, the line can fall
+far below the voice for a moment: that happened 156 times in ten minutes of one recording with much
+echo. And it cannot hear whether a throat is tight, what a poem means, or whether a phrase is
+beautiful.
 
 The code is in `src/engine/solo/` and `src/features/solo/`.
 

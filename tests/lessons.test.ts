@@ -47,22 +47,14 @@ import {
   syllable,
   underPush,
 } from '../src/ui/demos/singing';
-import {
-  BETWEEN_KEYS,
-  comingBack,
-  FLIPS,
-  heldSoFar,
-  heldWith,
-  MASTERS,
-  SWAY,
-} from '../src/ui/demos/solo';
+import { KARIMI } from '../src/ui/demos/avaz';
 import { marginOf } from '../src/engine/solo/answer';
-import { apart } from '../src/engine/solo/flips';
 import { besidePiano } from '../src/engine/solo/heights';
 import { pickStarts, spectralFlux } from '../src/engine/dsp/flux';
 import { SoundMeter } from '../src/engine/listen/sound';
 import { DEALS, gapBetween } from '../src/engine/taste/chance';
-import { keysIn } from '../src/features/solo/words';
+import { FEET, HALVES } from '../src/features/solo/passages';
+import { BETWEEN, keysIn } from '../src/features/solo/words';
 import { weightOf } from '../src/features/taste/words';
 import { makePiece, PIECE } from '../src/ui/demos/piece';
 import { bandOf, dealt, LISTS, lookAtAll, THINGS } from '../src/ui/demos/taste';
@@ -99,9 +91,9 @@ function answerTo(id: string, start: string): string {
 }
 
 describe('the shape of every lesson', () => {
-  it('there are forty-two, each in one chapter, each after the ones it builds on', () => {
-    expect(LESSONS).toHaveLength(45);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(45);
+  it('there are fifty-three, each in one chapter, each after the ones it builds on', () => {
+    expect(LESSONS).toHaveLength(53);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(53);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual([...LESSONS]);
     const seen = new Set<string>();
     for (const lesson of LESSONS) {
@@ -698,9 +690,10 @@ describe('the numbers the lessons quote', () => {
 
   it('a note between two keys, and the leaps of tahrir', () => {
     const step = 137;
-    expect(MASTERS).toEqual([-210, 0, step, 288, 486]);
-    expect(BETWEEN_KEYS).toEqual([step]);
-    expect(MASTERS.filter((c) => Math.abs(besidePiano(c).off) <= 15)).toHaveLength(4);
+    expect(KARIMI).toEqual([-210, 0, step, 288, 486]);
+    const isBetween = (cents: number) => Math.abs(besidePiano(cents).off) >= BETWEEN;
+    expect(KARIMI.filter(isBetween)).toEqual([step]);
+    expect(KARIMI.filter((c) => Math.abs(besidePiano(c).off) <= 15)).toHaveLength(4);
     expect(marginOf(step, DEFAULT_PREFS.singWithin, 0)).toBe(27);
     expect(DEFAULT_PREFS.singWithin).toBe(50);
     says(
@@ -710,23 +703,32 @@ describe('the numbers the lessons quote', () => {
       'To begin with you may be up to 0.5 of a key away',
       `for ${keysIn(step)} it is only 0.3 of a key`,
     );
-    // In the demonstration the heaps stand where the text says, and the longer it is heard the more there are.
-    const tune = comingBack();
-    expect(heldSoFar(tune, 1)).toHaveLength(1);
-    const found = heldSoFar(tune, 99);
-    expect(found).toHaveLength(4);
-    found.forEach((cents, i) => expect(Math.abs(cents - MASTERS[i]!)).toBeLessThan(8));
+    says('tahrir', 'only 25 to 80 milliseconds');
+    says('tahrir-sung', 'takes at least 100 milliseconds');
+    says('tahrir-sung', `4 times as slow, 40 milliseconds become ${40 * 4}`);
+    expect(answerTo('tahrir-sung', 'The high note of a leap lasts 40')).toBe('160 milliseconds');
+  });
 
-    says('tahrir', 'only 25 to 80 milliseconds', 'takes at least 100 milliseconds');
-    says('tahrir', `40 milliseconds become ${FLIPS.lengthMs / 0.25}`);
-    says(
-      'tahrir',
-      `they went ${keysIn(SWAY.cents)} of a piano key to either side on average, ${SWAY.rate} times a second`,
+  it('the two halves of the line that is taken apart have one metre', () => {
+    const [first, second] = HALVES.map((half) =>
+      half.flatMap(({ weight }) => (weight === 'both' ? ['long', 'short'] : [weight])),
     );
-    expect(answerTo('tahrir', 'The high note of a leap lasts 40')).toBe('160 milliseconds');
-    // The app's own ear hears the difference.
-    expect(apart(heldWith('flips')).flips).toHaveLength(FLIPS.count);
-    expect(apart(heldWith('sway')).flips).toEqual([]);
+    expect(second).toEqual(first);
+    // A long syllable takes as much room as two short ones, and the four feet hold them all.
+    const room = first!.reduce((sum, weight) => sum + (weight === 'long' ? 2 : 1), 0);
+    expect(FEET.reduce((sum, foot) => sum + foot, 0)).toBe(room);
+    // What the lesson says of how long they are sung.
+    const over = HALVES.map((half) => half.filter(({ seconds }) => seconds > 1).length);
+    says(
+      'avaz-poem',
+      `In the first half ${over[0]} syllables are drawn out for more than 1 second`,
+      `In the second half there are ${over[1]}.`,
+    );
+    const all = HALVES.flat();
+    const most = Math.max(...all.map(({ seconds }) => seconds));
+    says('avaz-poem', `from 0.2 to ${most.toFixed(1)} seconds`);
+    const short = all.filter(({ weight, text }) => weight === 'short' && text !== 'کِ');
+    expect(short.every(({ seconds }) => seconds < 0.3)).toBe(true);
   });
 
   it('what is told in Farsi has the same numbers as the English under it', () => {

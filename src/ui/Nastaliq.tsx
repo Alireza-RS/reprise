@@ -19,7 +19,7 @@ interface Drawn {
   gap: number;
   /** The outlines of the letters. Of every line in them: where it begins, and how it goes on. */
   shapes: readonly (readonly (number | string)[])[];
-  /** How wide a word is. After that, three by three, which outline stands in it, and where. */
+  /** How wide a word is, and how far it reaches up. After that, three by three, which outline stands in it, and where. */
   words: Readonly<Record<string, readonly number[]>>;
 }
 
@@ -43,7 +43,7 @@ function unpack(): Promise<void> {
 const wordsOf = (text: string): string[] => text.split(' ').filter(Boolean);
 
 /** All letters of a word as one path. */
-function pathOf({ shapes }: Drawn, [, ...places]: readonly number[]): string {
+function pathOf({ shapes }: Drawn, [, , ...places]: readonly number[]): string {
   let d = '';
   for (let at = 0; at < places.length; at += 3) {
     const [which, x, y] = places.slice(at, at + 3) as [number, number, number];
@@ -64,7 +64,16 @@ export function widthOf(text: string): number | null {
     : null;
 }
 
-export function Nastaliq({ text }: { text: string }) {
+/** How far a line reaches up from where it stands, measured by the size of its letters. Null where it is not drawn. */
+export function heightOf(text: string): number | null {
+  const all = drawn.value;
+  const words = all && wordsOf(text).map((word) => all.words[word]?.[1] ?? Infinity);
+  const high = words ? Math.max(...words) / all.fine : Infinity;
+  return Number.isFinite(high) ? high : null;
+}
+
+/** `now`: which of its words is being sung, counted from 0. */
+export function Nastaliq({ text, now = -1 }: { text: string; now?: number }) {
   useEffect(() => void unpack().catch(() => {}), []);
   const all = drawn.value;
   const words = wordsOf(text);
@@ -79,7 +88,7 @@ export function Nastaliq({ text }: { text: string }) {
           <>
             {k > 0 && ' '}
             <svg
-              class="pen"
+              class={k === now ? 'pen now' : 'pen'}
               viewBox={`0 ${-all.fine} ${wide} ${all.fine}`}
               style={{ width: `${wide / all.fine}em` }}
               aria-hidden="true"

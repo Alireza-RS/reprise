@@ -39,12 +39,16 @@ export function Ladder(props: {
   moved: number;
   /** What there is to know before anything is touched. */
   says: Both;
+  /** From which key to which the piano reaches, in cents from the home note. As far as the notes do, where nothing is said. */
+  reach?: readonly [low: number, high: number];
+  /** Which of the rungs stand out. */
+  marked?: (rung: Rung) => boolean;
   /** A rung in the voice of its singer. Null, or left out, where that cannot be heard. */
   sing?: (rung: Rung) => Promise<AudioBuffer | null>;
   /** Takes a rung for the home note. Without it the ladder is only looked at, and nothing is said of how long each is sung. */
   onHome?: (midi: number) => void;
 }) {
-  const { rungs, home, moved, sing, onHome } = props;
+  const { rungs, home, moved, sing, onHome, marked } = props;
   const [chosen, setChosen] = useState<number | null>(null);
   const [isComing, setComing] = useState(false);
   const stage = useStage();
@@ -52,8 +56,7 @@ export function Ladder(props: {
   const touched = useRef(0);
   useEffect(() => () => void (touched.current += 1), []);
   const all = rungs.map(({ midi }) => centsFrom(home, midi));
-  const low = Math.min(0, ...all);
-  const high = Math.max(0, ...all);
+  const [low, high] = props.reach ?? [Math.min(0, ...all), Math.max(0, ...all)];
   const keys: number[] = [];
   for (let key = 100 * Math.floor(low / 100); key <= 100 * Math.ceil(high / 100); key += 100)
     keys.push(key);
@@ -131,7 +134,7 @@ export function Ladder(props: {
             return (
               <button
                 type="button"
-                class={`ladder-rung${isBetween ? ' between' : ''}${cents === 0 ? ' home' : ''}`}
+                class={`ladder-rung${isBetween ? ' between' : ''}${cents === 0 ? ' home' : ''}${marked?.(one) ? ' new' : ''}`}
                 aria-pressed={at === i}
                 style={{
                   top: place(cents),

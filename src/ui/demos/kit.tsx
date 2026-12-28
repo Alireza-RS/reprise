@@ -104,7 +104,7 @@ export function line(points: Iterable<readonly [number, number]>): string {
 
 /** Only one demonstration sounds at a time: what starts one stops the one before it. */
 let stopLast: (() => void) | null = null;
-function takeOver(stop: () => void): void {
+export function takeOver(stop: () => void): void {
   if (stopLast !== stop) stopLast?.();
   stopLast = stop;
 }

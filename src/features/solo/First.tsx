@@ -15,11 +15,12 @@ import { Fold } from '../../ui/Fold';
 import { FarsiTop } from '../../ui/PageTop';
 import { Unhurt } from '../voice/Unhurt';
 import { ByEar } from './ByEar';
+import { Course, isUnderWay } from './Course';
 import { daramadOf, keptAs, MAHUR, SHUR, type Daramad } from './daramad';
 import { Coming, useFetching, type Fetching } from './fetching';
 import { doneOn, goAndPlay, isBegun, latest, openIn, pageOf } from './keep';
 import { Moments } from './Moments';
-import { Daramads, Golha, WithYourOwn } from './More';
+import { Daramads, Golha, YourOwn } from './More';
 import { aboutOne, inMB, NAME } from './words';
 
 /** ganjoor.net, Ferdowsi, Shahnameh, the reign of Khosrow Parviz, part 70. */
@@ -32,7 +33,10 @@ const FERDOWSI: Verse = {
   ],
 };
 
-/** The one large button of the page: it fetches an opening, if it is not here yet, and plays its first phrase. */
+/** There is one large button on the page. Until all lessons are read it is that of the lessons, and then the one here. */
+const large = () => (isUnderWay() ? '' : 'primary big');
+
+/** Fetches an opening, if it is not here yet, and plays its first phrase. */
 function Start(props: { fetching: Fetching; one: Daramad; children: ComponentChildren }) {
   const { fetching, one, children } = props;
   return (
@@ -40,7 +44,7 @@ function Start(props: { fetching: Fetching; one: Daramad; children: ComponentChi
       <div class="row">
         <button
           type="button"
-          class="primary big"
+          class={large()}
           disabled={fetching.isBusy}
           onClick={() => {
             void audioReady();
@@ -128,7 +132,7 @@ function GoOn({ id, solo, fetching }: { id: string; solo: Solo; fetching: Fetchi
   const hear = (
     <button
       type="button"
-      class={isNextShur ? '' : 'primary big'}
+      class={isNextShur ? '' : large()}
       onClick={() => {
         void audioReady();
         goAndPlay(pageOf(id), Math.max(0, open));
@@ -214,7 +218,9 @@ export function FirstPage() {
       <FarsiTop title={NAME[0]} under={NAME[1]} above="voice" />
       <Beyt of={FERDOWSI} />
       <Moments />
+      <Course />
       {hasBegun ? <GoOn {...last} fetching={fetching} /> : <Begin fetching={fetching} />}
+      <YourOwn />
       {others.length > 0 && (
         <section class="voice-parts">
           <h2>
@@ -264,14 +270,13 @@ export function FirstPage() {
         )}
         <Daramads fetching={fetching} />
         <Golha />
-        <WithYourOwn />
         <Fold name="cannot-tell" class="fold">
           <summary>
             <Named of={['چیزهایی که اپ نمی‌فهمه', 'What the app cannot tell']} />
           </summary>
           <Lines
             of={[
-              'اپ می‌فهمه صدات به کدوم نت می‌رسه. ولی نمی‌فهمه به گلوت فشار می‌آری یا نه، شعر رو فهمیدی یا نه، و آوازت حال داره یا نه. این‌ها رو فقط استاد می‌فهمه. شجریان گفته: «آواز آموزش نیست، پرورش است.» اگه می‌تونی بری پیش استاد، حتماً برو. این اپ برای تمرین بین دو جلسه‌ست.',
+              'اپ می‌فهمه صدات به کدوم نت می‌رسه. ولی نمی‌فهمه به گلوت فشار می‌آری یا نه، شعر رو فهمیدی یا نه، و آوازت حال داره یا نه. این‌ها رو فقط استاد می‌فهمه. شجریان گفته: «آواز آموزش نیست، پرورش است.» اگه می‌تونی بری پیش استاد، حتما برو. این اپ برای تمرین بین دو جلسه‌ست.',
               'The app can tell which note your voice reaches. It cannot tell whether you are pressing your throat, whether you have understood the poem, or whether your avaz has *hal*, the feeling that moves people. Only a master can. Shajarian said that avaz is not taught, it is nurtured. If you can go to a master, do go. This app is for practising between two lessons.',
             ]}
           />
