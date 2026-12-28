@@ -11,6 +11,7 @@ import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/
 import type { Place } from './edit';
 import { handIn, handLine } from './athand';
 import { pacesIn, pacesLine } from './pace';
+import { waysIn, waysLine } from './repeats';
 import {
   type AbcSlurs,
   beatTicksFor,
@@ -27,8 +28,10 @@ import {
   barLength,
   eventTicks,
   inForce,
+  isHidden,
   keyWith,
   meterTicks,
+  restsInParts,
   sameKey,
   sameMeter,
   signatureOf,
@@ -258,8 +261,6 @@ export function signTable(sheet: Sheet, holds: readonly { key: SheetKey }[]): Si
 }
 
 const isRest = (event: SheetEvent) => event.pitches.length === 0;
-/** A rest that only keeps the time. (The bracket of a triplet is drawn from what stands in it, so there every rest is printed.) */
-const isHidden = (event: SheetEvent) => !!event.unseen && !event.tuplet;
 
 /** What stands between two bars, or after the last. The signs with which a new line begins stand on that line. */
 function lineAfter(bar: SheetBar, next: SheetBar | undefined, sameLine: boolean): string {
@@ -369,6 +370,7 @@ function header(sheet: Sheet, isBare: boolean): string {
           drumsLine(sheet.bars.map(({ drums }) => drums)),
           pacesLine(sheet.bars.map(({ paces }) => paces)),
           handLine(takenIn(sheet)),
+          waysLine(sheet),
         ].filter((line) => line !== null)),
     `M:${sheet.meter.num}/${sheet.meter.den}`,
     'L:1/8',
@@ -439,19 +441,7 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
     byBar(slursOf(sheet.bars.flatMap((bar) => bar.voices[v]!)), v),
   );
   const places: number[][][] = sheet.voices.map(() => []);
-  // Some rests are too much for the drawing library, and are written as several. Where a tune
-  // opens with bars shorter than a whole note, it takes every whole rest for a rest of one bar.
-  // And one longer than a whole note it can draw only where that is the whole bar.
-  const longest = meterTicks(sheet.meter) < TICKS_PER_WHOLE ? 4 : 8;
-  const inParts = (event: SheetEvent, b: number): string[] => {
-    const { base, dots } = event.shape;
-    const isBar = Math.abs(eventTicks(event) - meterTicks(holds[b]!.meter)) <= HAIR;
-    const isTooMuch = base < 1 ? !isBar || !!event.tuplet : base === 1 && !dots && longest < 8;
-    if (!isRest(event) || isHidden(event) || !isTooMuch) return [];
-    const eighths = (8 / base) * (2 - 2 ** -dots);
-    const parts = Array.from({ length: Math.floor(eighths / longest) }, () => `z${longest}`);
-    return eighths % longest ? [...parts, `z${eighths % longest}`] : parts;
-  };
+  const inParts = restsInParts(sheet);
   const moves = sheet.voices.map((_, v) => sheet.bars.some((bar) => bar.clefs?.[v]));
   let text = header(sheet, options.bare ?? false);
 
@@ -496,12 +486,17 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
       if (slur === 'begins') text += '(';
       if (event.chord) text += `"${event.chord.replace(/["\n]/g, '')}"`;
       if (event.says) text += `"^${quoted(event.says)}"`;
-      text += event.signs ?? '';
+      const parts = inParts(event, b);
+      const above = event.signs ?? '';
+      // (On a rest that is written as several everybody waits at its end.)
+      const eye = (parts.length > 1 && /!(inverted)?fermata!/.exec(above)?.[0]) || '';
+      text += eye ? above.replace(eye, '') : above;
       const { grace: small, notes } = signs[b]![v]![e] ?? NO_SIGNS;
       if (event.grace?.length) text += graceText(event.grace, small);
       const place = text.length;
-      text +=
-        inParts(event, b).join(' ') || eventText(event, settings[v]![b]![e] ?? NO_SETTING, notes);
+      text += parts.length
+        ? parts.map((n, i) => `${i === parts.length - 1 ? eye : ''}z${n}`).join(' ')
+        : eventText(event, settings[v]![b]![e] ?? NO_SETTING, notes);
       if (slur === 'ends') text += ')';
       const from = Math.floor((position + HAIR) / beat);
       position += eventTicks(event);
@@ -614,7 +609,7 @@ function changes(bar: SheetBar, voice: number): string {
  */
 function wordsUnder(
   events: readonly SheetEvent[],
-  inParts: (event: SheetEvent) => string[],
+  inParts: (event: SheetEvent) => number[],
 ): string {
   let text = '';
   /** Stars for the notes passed over, needed only if another word follows. */
@@ -944,6 +939,7 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
   });
   const tempo = tempoIn(tune.metaText?.tempo, firstMeter);
   const mood = tune.metaText?.tempo?.preString?.trim();
+  const ways = waysIn(abc);
   const sheet: Sheet = {
     title: tune.metaText?.title?.trim() ?? '',
     composer: tune.metaText?.composer?.trim() ?? '',
@@ -959,6 +955,7 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
       ...(brace === undefined ? {} : { brace }),
     })),
     bars,
+    ...(ways ? { ways } : {}),
   };
   return {
     sheet: withTaken(sheet, handIn(abc)),
@@ -1009,6 +1006,9 @@ function readBarLine(voice: Reading, el: AbcElement): void {
   if (ended) endBar(voice);
   const before = voice.bars.at(-1);
   if (before) {
+    // (Some typists put "Fine" or "D.C." at the line behind the last note.)
+    const last = ended ? before.events.pop() : undefined;
+    if (last) before.events.push(withSigns(last, el));
     if (type === 'bar_right_repeat' || type === 'bar_dbl_repeat') before.closes = true;
     const bracketEnds = el.endEnding && el.startEnding === undefined && type !== 'bar_left_repeat';
     if ((ended && type === 'bar_thin_thin') || (bracketEnds && !before.closes))
@@ -1016,6 +1016,17 @@ function readBarLine(voice: Reading, el: AbcElement): void {
   }
   if (type === 'bar_left_repeat' || type === 'bar_dbl_repeat') voice.now.opens = true;
   if (el.startEnding !== undefined) voice.now.ending = String(el.startEnding);
+}
+
+/** A note with what stands at the bar line behind it and sends whoever plays elsewhere. */
+function withSigns(event: SheetEvent, { decoration = [], chord }: AbcElement): SheetEvent {
+  const signs = decoration.filter((name) => /^(fine|D\.[CS]\.|dacapo|dacoda)/.test(name));
+  const says = saysAt(chord);
+  return {
+    ...event,
+    ...(signs.length ? { signs: `${event.signs ?? ''}${signs.map(signText).join('')}` } : {}),
+    ...(says ? { says: event.says ? `${event.says}, ${says}` : says } : {}),
+  };
 }
 
 /** Where a note stands, counted in white keys from middle C, as the drawing library counts. */

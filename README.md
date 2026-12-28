@@ -450,12 +450,18 @@ begins, how it ends and how it goes on to the next one. They are printed and the
 - A trill runs at 12 to 15 notes a second, in the scale of the piece, and ends on the written note.
   The notes of a mordent or a turn take seven hundredths of a second each
   (`src/engine/score/ornaments.ts`).
-- A note with strokes through its stem is struck again and again, a chord behind a wavy line comes
-  one key after the other, and everybody waits on a note with an eye above it
+- A note with strokes through its stem is struck again and again. Two notes with strokes between them
+  are struck in turn, and each stroke stands on the page (`src/engine/files/tremolo.ts`). A chord behind a wavy line comes one key
+  after the other, and everybody waits on a note or a rest with an eye above it
   (`src/engine/score/figures.ts`, `src/engine/score/pace.ts`).
 - Two dots at a bar line send whoever plays back, and the bars under a "1" are left out the second
-  time (`src/engine/score/repeats.ts`). "Da capo" and "Dal segno" are printed, but the way back
-  that they ask for is not taken yet.
+  time. "D.C." (da capo) sends them to the beginning and "D.S." (dal segno) to a sign. From there it
+  goes on to "Fine", the end, or by way of another sign to a last part of its own, the coda. On this
+  last way everything comes once, and of two brackets the last (`src/engine/score/repeats.ts`).
+- Printers said this in many ways, and left out half of it where everybody knew the custom: a minuet
+  is over at the double line in front of its trio. So the app works the way out when it reads a page
+  (`src/engine/score/ways.ts`), and for 32 pages it is set by hand (`src/content/ways.ts`). Eight
+  pieces send whoever plays to another page of a book: there the music ends where the page does.
 
 **Little notes.** What is printed small before a big note has no time of its own. Whoever plays
 takes it from the note before, so that the big one still comes on its beat, and lets the little

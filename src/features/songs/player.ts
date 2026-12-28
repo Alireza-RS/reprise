@@ -27,7 +27,7 @@ import {
 } from '../../engine/score/loudness';
 import type { PartSaid } from '../../engine/score/abc';
 import { littleNotes } from '../../engine/score/little';
-import { clockOf, waiting, type Timed } from '../../engine/score/pace';
+import { clockOf, waiting, type Eye, type Timed } from '../../engine/score/pace';
 import { pacing, played, type Key, type Part } from '../../engine/score/playing';
 import {
   CALLED,
@@ -64,6 +64,7 @@ import {
   parseScore,
   performAllNotes,
   performDrums,
+  performEyes,
   TICKS_PER_QUARTER,
   ticksToSeconds,
   type Score,
@@ -71,6 +72,7 @@ import {
 import {
   barNumber,
   eventTicks,
+  eyesOf,
   inForce,
   inTime,
   loudnessOf,
@@ -656,6 +658,8 @@ interface Stands<M> extends Omit<Line<M>, 'at' | 'dur' | 'loud' | 'isAlone'> {
   asks: Asks;
 }
 
+const isOrgan = (one: Instrument | null) => one === 'organ';
+
 /** What there is to know of a page besides, before its notes are played. */
 interface Standards {
   voices: readonly Standing[];
@@ -663,19 +667,21 @@ interface Standards {
   said: readonly (readonly Said[])[];
   /** When each place comes, if nobody waits anywhere. */
   steady: (place: number) => number;
-  /** The places at which something else is struck than its notes. Nothing where nobody is to wait. */
-  moves: readonly number[] | null;
+  /** Where an eye stands as it is played. */
+  eyes: readonly Eye[];
+  /** The places at which something else is struck than its notes. */
+  moves: readonly number[];
+  /** All of it is played on an organ. */
+  isOrgan: boolean;
 }
 
 /** A breath takes this much of the note before it, and no more than so many seconds. */
 const BREATH = { share: 0.3, most: 0.25 };
 
 /** When the notes of a page sound, and how loud, and the clock that they go by. */
-function inSeconds<M>(notes: readonly Stands<M>[], { voices, said, steady, moves }: Standards) {
-  const held = notes.map(({ from, to, at, asks }) => {
-    return { from: at, to: at + to - from, isHeld: asks.isHeld };
-  });
-  const clock = moves ? waiting(steady, held, moves) : steady;
+function inSeconds<M>(notes: readonly Stands<M>[], page: Standards) {
+  const { voices, said, steady, eyes, moves, isOrgan } = page;
+  const clock = waiting(steady, eyes, [...notes.map(({ at }) => at), ...moves], isOrgan);
   const signs = levelsOf(
     voices.map(({ loud }) => loud),
     said,
@@ -720,7 +726,8 @@ export function asPlayed(
   const timed = inTime(sheet);
   const steady = clockOf(timed, order, secondsPerQuarter(sheet) / TICKS_PER_QUARTER);
   const under = sheet.voices.length > 1 ? [] : accompanySheet(sheet, order);
-  const players = asWritten() ? [...(cast ?? playersOfSheet(sheet))] : sheet.voices.map(() => null);
+  const named = cast ?? playersOfSheet(sheet);
+  const players = asWritten() ? [...named] : sheet.voices.map(() => null);
   const sung = sungIn(sheet);
   const signs = loudnessOf(sheet);
   const holds = inForce(sheet);
@@ -732,9 +739,12 @@ export function asPlayed(
   const notes: Stands<Place>[] = [];
   const beaten: { at: number; hit: DrumHit }[] = [];
   const bars: { at: number; bar: number }[] = [];
+  const waits = eyesOf(sheet);
+  const eyes: Eye[] = [];
   let now = 0;
   for (const b of order) {
     bars.push({ at: now, bar: b });
+    eyes.push(...waits[b]!.map(({ from, to }) => ({ from: now + from, to: now + to })));
     for (const { at, dur, over = false, midi, place, little } of written[b]!) {
       const from = at * TICKS_PER_QUARTER;
       const top = Math.max(...midi);
@@ -758,7 +768,9 @@ export function asPlayed(
     voices: sheet.voices.map((voice, v) => ({ ...voice, loud: signs[v]! })),
     said: saidIn(sheet),
     steady,
-    moves: isWhole ? [...under, ...beaten].map(({ at }) => at) : null,
+    eyes: isWhole ? eyes : [],
+    moves: [...under, ...beaten].map(({ at }) => at),
+    isOrgan: named.every(isOrgan),
   });
   return performed({
     lines,
@@ -875,7 +887,8 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
     ? score.bars.map(({ lengthTicks: length }) => ({ length }))
     : barsInTime(score);
   const steady = clockOf(timed, score.playOrder, ticksToSeconds(score, 1));
-  const players = asWritten() ? playersOfSong(known) : score.voices.map(() => null);
+  const named = playersOfSong(known);
+  const players = asWritten() ? named : score.voices.map(() => null);
   const all = score.voices.flatMap((_, voice) =>
     performAllNotes(score, voice).map((one) => ({ ...one, voice })),
   );
@@ -906,9 +919,9 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
       voices: score.voices.map((voice, v) => ({ ...voice, name: said[v]!.name })),
       said: score.voices.map(({ says }) => says),
       steady,
-      moves: isSteady
-        ? null
-        : [...touches, ...beaten.map(({ startTick: at }) => ({ at }))].map(({ at }) => at),
+      eyes: isSteady ? [] : performEyes(score),
+      moves: [...touches.map(({ at }) => at), ...beaten.map(({ startTick }) => startTick)],
+      isOrgan: named.every(isOrgan),
     },
   );
   // (The chords under a tune for the guitar are the same guitar's.)

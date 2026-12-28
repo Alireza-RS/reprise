@@ -78,8 +78,10 @@ export function seatOrchestra(players: Player[], words: string): string[] {
     );
   if (isOne()) nameViolins(players, words);
   let isMoved = isOne() && findKeys(players);
+  // (Studies and duets for horns are played from what is printed: there is nobody else to be in tune with.)
+  const isAmongOthers = !players.every((player) => isCalled(player, 'horn'));
   for (const player of players) {
-    if (isCalled(player, 'horn')) isMoved = seatHorn(player) || isMoved;
+    if (isCalled(player, 'horn')) isMoved = (isAmongOthers && seatHorn(player)) || isMoved;
     else if (isCalled(player, 'trumpet') && isOne() && !lacksHorns(players, words))
       isMoved = raiseTrumpet(player) || isMoved;
   }

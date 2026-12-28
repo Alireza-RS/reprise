@@ -29,7 +29,7 @@ export interface Part {
   voices: number[];
 }
 
-/** Something that stands above the notes and belongs to no voice: a chord letter, or a sign such as "fine". */
+/** Something that stands above the notes and belongs to no voice: a chord letter, a sign, or words such as "D.C. al Fine". */
 export interface Mark {
   /** The bar, as its place in the sheet. */
   bar: number;
@@ -37,6 +37,7 @@ export interface Mark {
   at: number;
   chord?: string;
   signs?: string;
+  says?: string;
 }
 
 export interface FileSong {
@@ -296,10 +297,11 @@ export function withMarks(sheet: Sheet, marks: readonly Mark[]): Sheet {
             ...e,
             ...(mark.chord && !e.chord ? { chord: mark.chord } : {}),
             ...(mark.signs ? { signs: `${e.signs ?? ''}${mark.signs}` } : {}),
+            ...(mark.says ? { says: e.says ? `${e.says}, ${mark.says}` : mark.says } : {}),
           });
           if (done || mark.at >= end - HAIR) {
             // Behind the last note there is nothing to stand on: then it is said over that note.
-            if (!done && isLast && mark.signs) next.push(put(event));
+            if (!done && isLast && !mark.chord) next.push(put(event));
             else next.push(event);
           } else if (mark.at <= at + HAIR) {
             next.push(put(event));
@@ -361,8 +363,21 @@ function seen(
   meter: Meter,
   isFirst: boolean,
 ): SheetEvent[] {
+  // A bar of silence is one rest, with all that stands above it.
   const all = events.some((e) => e.pitches.length > 0) ? null : shapeOf(length);
-  if (all) return [{ pitches: [], shape: all }];
+  if (all) {
+    const signs = events.map((e) => e.signs ?? '').join('');
+    const says = events.flatMap((e) => e.says ?? []).join(', ');
+    const chord = events.find((e) => e.chord)?.chord;
+    return [
+      {
+        ...{ pitches: [], shape: all },
+        ...(chord ? { chord } : {}),
+        ...(signs ? { signs } : {}),
+        ...(says ? { says } : {}),
+      },
+    ];
+  }
   // The notes before the first full bar are counted from the bar line they lead up to.
   const shift = isFirst ? Math.max(0, meterTicks(meter) - length) : 0;
   const out: SheetEvent[] = [];
@@ -376,7 +391,8 @@ function seen(
   };
   for (const event of events) {
     const { unseen, ...plain } = event;
-    if (unseen && !event.tuplet && !event.chord && !event.signs) silent += eventTicks(event);
+    const isBare = !event.chord && !event.signs && !event.says;
+    if (unseen && !event.tuplet && isBare) silent += eventTicks(event);
     else {
       say();
       out.push(plain);

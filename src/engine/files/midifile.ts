@@ -55,6 +55,8 @@ export interface MidiFile {
   keys: { at: number; fifths: number; isMinor: boolean }[];
   /** What the typist said for everybody: bar lines, repeats, speeds in words, chords. */
   said: Remark[];
+  /** LilyPond wrote it, which has every note exactly where the page has it. */
+  isExact?: boolean;
 }
 
 export class MidiError extends Error {
@@ -256,8 +258,11 @@ function readTrack(
   function about(type: number, inside: Uint8Array): void {
     if (type === NAME && !track.name) track.name = decodeText(inside).trim();
     else if (type === LYRIC) track.words.push({ at: time, text: decodeText(inside) });
-    else if (type === TEXT) texts.push({ at: time, text: decodeText(inside) });
-    else if (type === OWN && inside[0] === OURS) {
+    else if (type === TEXT) {
+      const text = decodeText(inside);
+      texts.push({ at: time, text });
+      if (/^(GNU )?LilyPond \d/.test(text)) file.isExact = true;
+    } else if (type === OWN && inside[0] === OURS) {
       const text = decodeText(inside.subarray(1));
       if (HAND.test(text)) taken.push({ at: time, text });
       else if (text === 'typed') isTyped = true;

@@ -7,7 +7,7 @@ import { TICKS_PER_QUARTER as QUARTER } from '../src/engine/score/score';
 // Orchestras as they are typed in: horns that are called English horns, parts in the wrong octave
 // or the wrong key, and double basses that share the cello's line.
 
-const [VIOLIN, VIOLA, CELLO, BASS, TIMPANI] = [40, 41, 42, 43, 47];
+const [PIANO, VIOLIN, VIOLA, CELLO, BASS, TIMPANI] = [0, 40, 41, 42, 43, 47];
 const [TRUMPET, HORN, OBOE, ENGLISH, FLUTE] = [56, 60, 68, 69, 73];
 
 /** A part with one note on each beat. */
@@ -45,15 +45,20 @@ describe('an orchestra', () => {
   });
 
   it('has horns where a horn can play, and leaves their lowest notes where they are', () => {
+    const seat = (horn: Player) => seatOrchestra([horn, part(PIANO, 48, 52, 55)], 'Horn, Piano');
     const high = part(HORN, 67, 72, 76, 84);
-    seatOrchestra([high], 'Horn');
+    seat(high);
     expect(keysOf(high)).toEqual([55, 60, 64, 72]);
     const both = part(HORN, 39, 51, 58, 63, 67, 70, 75, 79);
-    seatOrchestra([both], 'Horn');
+    seat(both);
     expect(keysOf(both)).toEqual([39, 51, 46, 51, 55, 58, 63, 67]);
     const right = part(HORN, 48, 60, 77);
-    expect(seatOrchestra([right], 'Horn')).toEqual([]);
+    expect(seat(right)).toEqual([]);
     expect(keysOf(right)).toEqual([48, 60, 77]);
+    // (A study for a horn alone keeps the keys that it was given.)
+    const study = part(HORN, 67, 72, 76, 84);
+    expect(seatOrchestra([study], 'Horn')).toEqual([]);
+    expect(keysOf(study)).toEqual([67, 72, 76, 84]);
   });
 
   it('moves a part that was typed in the wrong key to where the others meet it', () => {

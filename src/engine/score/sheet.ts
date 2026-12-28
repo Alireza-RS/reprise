@@ -10,8 +10,10 @@
 import { LETTERS, spelledToMidi, type Letter, type SpelledNote } from '../music/notes';
 import type { DrumHit } from '../drums/kit';
 import { takeFor, type AtHand, type Taken } from './athand';
-import { paceAt, type Pace, type Timed } from './pace';
+import { namesOfSigns } from './asks';
+import { isEye, paceAt, type Eye, type Pace, type Timed } from './pace';
 import { loudIn, type LoudSign } from './loudness';
+import type { Way } from './repeats';
 import { beatTicksFor, HAIR, TICKS_PER_WHOLE } from './score';
 
 /** The shape of a note as printed: 1 is a whole note, 2 a half, 4 a quarter, and so on. 0.5 is two whole notes. */
@@ -126,6 +128,8 @@ export interface Sheet {
   mood?: string;
   voices: readonly SheetVoice[];
   bars: readonly SheetBar[];
+  /** Where words such as "D.C. al Fine" send whoever plays. Present where the page has some, if only to say that they change nothing. */
+  ways?: readonly Way[];
 }
 
 // ---- lengths ----------------------------------------------------------------
@@ -400,6 +404,54 @@ export function loudnessOf(sheet: Sheet): LoudSign[][] {
     barStart += barLength(bar);
   }
   return out;
+}
+
+const hasEye = ({ signs }: SheetEvent) => namesOfSigns(signs).some(isEye);
+
+/**
+ * A rest that only keeps the time. (Not one on which everybody waits: the sign needs something to stand
+ * over. And the bracket of a triplet is drawn from what stands in it, so there every rest is printed.)
+ */
+export const isHidden = (event: SheetEvent): boolean =>
+  event.pitches.length === 0 && !!event.unseen && !event.tuplet && !hasEye(event);
+
+const EIGHTH = TICKS_PER_WHOLE / 8;
+
+/**
+ * Some rests are too much for the drawing library, and are written as several: of so many eighths each, or
+ * none for one that is written as it is. Where a tune opens with bars shorter than a whole note, the library
+ * takes every whole rest for a rest of one bar. And one longer than a whole note it can draw only where that
+ * is the whole bar.
+ */
+export function restsInParts(sheet: Sheet): (event: SheetEvent, b: number) => number[] {
+  const holds = inForce(sheet);
+  const longest = meterTicks(sheet.meter) < TICKS_PER_WHOLE ? 4 : 8;
+  return (event, b) => {
+    const { base, dots } = event.shape;
+    const isBar = Math.abs(eventTicks(event) - meterTicks(holds[b]!.meter)) <= HAIR;
+    const isTooMuch = base < 1 ? !isBar || !!event.tuplet : base === 1 && !dots && longest < 8;
+    if (event.pitches.length > 0 || isHidden(event) || !isTooMuch) return [];
+    const eighths = (8 / base) * (2 - 2 ** -dots);
+    const parts = Array.from({ length: Math.floor(eighths / longest) }, () => longest);
+    return eighths % longest ? [...parts, eighths % longest] : parts;
+  };
+}
+
+/** The notes and rests on which everybody waits, bar by bar: of a rest in several parts it is the last one. */
+export function eyesOf(sheet: Sheet): Eye[][] {
+  const inParts = restsInParts(sheet);
+  return sheet.bars.map(({ voices }, b) =>
+    voices.flatMap((events) => {
+      let to = 0;
+      return events.flatMap((event) => {
+        const from = to;
+        to += eventTicks(event);
+        if (!hasEye(event)) return [];
+        const part = inParts(event, b).at(-1);
+        return [{ from: part ? Math.max(from, to - part * EIGHTH) : from, to }];
+      });
+    }),
+  );
 }
 
 /** How many semitones a note sounds away from where its clef writes it. */

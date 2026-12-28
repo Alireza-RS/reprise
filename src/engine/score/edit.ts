@@ -3,6 +3,7 @@
 // is only a matter of going back to it.
 
 import { LETTERS, spelledToMidi, type SpelledNote } from '../music/notes';
+import { waysMoved } from './repeats';
 import { HAIR, TICKS_PER_WHOLE } from './score';
 import {
   barLength,
@@ -606,7 +607,15 @@ export function putBarLine(sheet: Sheet, at: Place): Edited {
     const grown = withNewBar(sheet, at.bar + 1);
     return { sheet: grown, at: { ...at, bar: at.bar + 1, event: -1 } };
   }
-  const { meter } = inForce(sheet)[at.bar]!;
+  return { sheet: cutBar(sheet, at.bar, time), at };
+}
+
+const same = (id: number) => id;
+
+/** A page with one more bar line: a bar becomes two at a time inside it. */
+export function cutBar(sheet: Sheet, index: number, time: number): Sheet {
+  const bar = sheet.bars[index]!;
+  const { meter } = inForce(sheet)[index]!;
   const parts = bar.voices.map((voice) => cutVoice(voice, time, meter));
   const { closes, double, drums: _drums, paces: _paces, ...opening } = bar;
   const [before, behind] = unprintedIn([bar], [0], [0, time]);
@@ -619,11 +628,9 @@ export function putBarLine(sheet: Sheet, at: Place): Edited {
     ...(double ? { double } : {}),
   };
   return {
-    sheet: {
-      ...sheet,
-      bars: [...sheet.bars.slice(0, at.bar), first, second, ...sheet.bars.slice(at.bar + 1)],
-    },
-    at,
+    ...sheet,
+    bars: [...sheet.bars.slice(0, index), first, second, ...sheet.bars.slice(index + 1)],
+    ...waysMoved(sheet, same, (id) => (id === bar.id ? second.id : id)),
   };
 }
 
@@ -654,9 +661,11 @@ export function takeBarLine(sheet: Sheet, index: number): Sheet | null {
     ...(next.closes ? { closes: true } : {}),
     ...(next.double ? { double: true } : {}),
   };
+  const now = (id: number) => (id === next.id ? bar.id : id);
   return {
     ...sheet,
     bars: [...sheet.bars.slice(0, index), joined, ...sheet.bars.slice(index + 2)],
+    ...waysMoved(sheet, now, now),
   };
 }
 
@@ -740,10 +749,14 @@ export function barsAnew(sheet: Sheet, pickup: number): Sheet {
   const nearest = (at: number, list: readonly number[]) =>
     list.reduce((best, x, i) => (Math.abs(x - at) < Math.abs(list[best]! - at) ? i : best), 0);
   const ends = [...lines.slice(1), total];
+  const firsts = new Map<number, number>();
+  const lasts = new Map<number, number>();
   sheet.bars.forEach((bar, b) => {
     const { opens, closes, ending, double, key, clefs } = bar;
     const first = nearest(starts[b]!, lines);
     const last = nearest(starts[b]! + barLength(bar), ends);
+    firsts.set(bar.id, id + first);
+    lasts.set(bar.id, id + last);
     bars[first] = {
       ...bars[first]!,
       ...(opens ? { opens } : {}),
@@ -753,7 +766,12 @@ export function barsAnew(sheet: Sheet, pickup: number): Sheet {
     };
     bars[last] = { ...bars[last]!, ...(closes ? { closes } : {}), ...(double ? { double } : {}) };
   });
-  return { ...sheet, bars };
+  const moved = waysMoved(
+    sheet,
+    (one) => firsts.get(one) ?? one,
+    (one) => lasts.get(one) ?? one,
+  );
+  return { ...sheet, bars, ...moved };
 }
 
 /** Another key. What sounds stays, and gets the names that the new key gives it. */

@@ -4,7 +4,15 @@
 
 import { readAbc, tunesIn, writeSheet } from '../score/abc';
 import { ScoreError } from '../score/score';
-import { eventTicks, sounding, type Sheet, type SheetBar, type Sounding } from '../score/sheet';
+import {
+  eventTicks,
+  sounding,
+  type Sheet,
+  type SheetBar,
+  type SheetEvent,
+  type Sounding,
+} from '../score/sheet';
+import { NAMED, type SetTurn } from '../score/ways';
 import { withNames } from '../score/who';
 import { PackError, readPack, type PrivatePack } from '../songs/library';
 import { FileTrouble, fitMeters, type FileSong, type Mark, type Part } from './filesong';
@@ -13,6 +21,7 @@ import { MidiError, isMidi } from './midifile';
 import { isMuseScore, readMuseScore } from './musescore';
 import { isMusicXml, readMusicXml } from './musicxml';
 import { withRoles } from './singers';
+import { sending, withItsWays } from './ways';
 import { XmlError, decodeText, parseXml } from './xml';
 import { ZipError, isZip, openZip } from './zip';
 
@@ -38,7 +47,11 @@ export async function readSongFile(
   try {
     const contents = await open(data, hints);
     if (contents.kind === 'pack') return contents;
-    return { kind: 'songs', songs: contents.songs.map((song) => finished(song, fileName)) };
+    const { ways = {} } = hints;
+    return {
+      kind: 'songs',
+      songs: contents.songs.map((song, page) => finished(song, fileName, ways[page])),
+    };
   } catch (error) {
     if (error instanceof FileTrouble) throw error;
     const isOurs = [ZipError, XmlError, MidiError, ScoreError, PackError].some(
@@ -214,14 +227,38 @@ function fromAbc(text: string): FileContents {
 export function songFromAbc(abc: string): FileSong {
   const read = readAbc(abc);
   const marks: Mark[] = [];
-  // Chord letters belong to the whole page, whichever voice becomes the tune.
+  // Chord letters belong to the whole page, whichever voice becomes the tune. So does what sends whoever plays elsewhere.
+  const lifted = (
+    { chord, signs = '', says = '', ...plain }: SheetEvent,
+    bar: number,
+    at: number,
+  ) => {
+    // (Some typists write such words where a chord letter stands.)
+    const word = chord && sending(chord);
+    if (chord) marks.push({ bar, at, ...(word || { chord }) });
+    const own = signs.replace(/!([^!]+)!/g, (sign, name: string) => {
+      const isSign = name === 'segno' || name === 'coda';
+      if (!isSign && !NAMED[name]) return sign;
+      marks.push({ bar, at, ...(isSign ? { signs: sign } : { says: NAMED[name]! }) });
+      return '';
+    });
+    const left = says.split(', ').filter((one) => {
+      const its = sending(one);
+      if (its) marks.push({ bar, at, ...its });
+      return !its;
+    });
+    return {
+      ...plain,
+      ...(own ? { signs: own } : {}),
+      ...(left.join() ? { says: left.join(', ') } : {}),
+    };
+  };
   const bars = read.bars.map((bar, b): SheetBar => ({
     ...bar,
     voices: bar.voices.map((events) => {
       let at = 0;
       return events.map((event) => {
-        const { chord, ...plain } = event;
-        if (chord) marks.push({ bar: b, at, chord });
+        const plain = lifted(event, b, at);
         at += eventTicks(event);
         return plain;
       });
@@ -244,8 +281,10 @@ export function songFromAbc(abc: string): FileSong {
 
 // ---- what every song goes through --------------------------------------------------
 
-function finished(song: FileSong, fileName: string): FileSong {
-  const { sheet, remarks } = fitMeters(song.sheet);
+function finished(read: FileSong, fileName: string, turns?: readonly SetTurn[]): FileSong {
+  const fitted = fitMeters(read.sheet);
+  const song = withItsWays({ ...read, sheet: fitted.sheet }, turns);
+  const { sheet } = song;
   const parts = song.parts.map((part, i) => ({
     ...part,
     name: part.name.trim() || (song.parts.length > 1 ? `Part ${i + 1}` : ''),
@@ -254,7 +293,7 @@ function finished(song: FileSong, fileName: string): FileSong {
     ...song,
     sheet: withNames({ ...sheet, title: sheet.title || titleFromName(fileName) }),
     parts,
-    remarks: [...song.remarks, ...remarks],
+    remarks: [...song.remarks, ...fitted.remarks],
   };
 }
 

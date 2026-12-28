@@ -20,7 +20,7 @@ import {
   type Tuplet,
 } from '../score/sheet';
 import { spellOne } from '../score/spell';
-import type { FileSong } from './filesong';
+import type { FileSong, Mark } from './filesong';
 import { lettersIn, type Loudness, type Spot } from './loud';
 import {
   barAt,
@@ -46,6 +46,8 @@ import {
   sungAs,
   syllable,
 } from './reading';
+import { rollOf, type Turning } from './tremolo';
+import { sending } from './ways';
 import { isSpeed, meaning } from './words';
 import { child, childrenOf, numberAt, textAt, type Xml } from './xml';
 
@@ -223,6 +225,8 @@ function readPart(
   /** Wedges and curved lines that have begun, by the numbers that the file gives them. */
   const growing = new Map<string, Loudness['wedges'][number]>();
   const curving = new Map<string, Slur>();
+  /** Notes that are to take turns with the next one, by their voices. */
+  const turning = new Map<string, Turning>();
 
   let own: Meter | undefined;
 
@@ -280,18 +284,18 @@ function readPart(
     };
     ratio = ratioIn(measure);
 
-    /** Words at a place. What sends the player back to an earlier one is a sign already (see `direction`). */
+    /** Words at a place. */
     const words = (el: Xml, kind: Xml, spot: Spot) => {
       const said = childrenOf(kind, 'words');
       const sound = child(el, 'sound');
-      if (said.length === 0 || JUMPS.some(([name]) => sound?.attrs[name])) return;
+      if (said.length === 0) return;
       // (A change of letters in the middle of a line makes several of it.)
       const text = said.map((one) => one.text).join('');
       const isFast = sound?.attrs.tempo !== undefined || isSpeed(text);
       if (isFast && isFirst && b === 0 && spot[1] <= HAIR && !frame.mood)
         frame.mood = meaning(text).says ?? '';
       else {
-        hear(out, numberAt(el, 'staff') ?? 1, spot, text);
+        hear(out, frame, numberAt(el, 'staff') ?? 1, spot, text);
         if (isFast && b === 0 && spot[1] <= HAIR) frame.moodOfOthers ??= text;
       }
     };
@@ -358,12 +362,16 @@ function readPart(
       const ticks = read ? eventTicks(read) : ratio ? (given * ratio.of) / ratio.n : given;
       const start = at;
       move(ticks);
-      // A stroke on a drum. One that a curve leads onto is the same stroke still.
+      // A stroke on a drum. One that a curve leads onto is the same stroke still, or the same roll.
       for (const one of els) {
         if (!child(one, 'unpitched') || child(one, 'cue')) continue;
-        if (childrenOf(one, 'tie').some((t) => t.attrs.type === 'stop')) continue;
+        const strokes = rollOf(start, ticks, shapeIn(el), signsOf(el).join(''));
+        if (strokes.length < 2 && childrenOf(one, 'tie').some((t) => t.attrs.type === 'stop'))
+          continue;
         const key = drumOf(one, drums);
-        if (key !== undefined) beat(out, b, { at: Math.round(start), key, loud: strokeOf(one) });
+        if (key === undefined) continue;
+        for (const place of strokes)
+          beat(out, b, { at: Math.round(place), key, loud: strokeOf(one) });
       }
       if (ticks <= HAIR || (!isRest && !pitches.length)) return;
       for (const one of els) loudness(one, [b, start]);
@@ -380,6 +388,14 @@ function readPart(
       };
       // Mostly one shape. A length no shape has becomes several that are tied.
       place(out, placesOf(out, staff, voice, b), start, whole, read ? [read] : plainShapes(ticks));
+      const before = turning.get(voice);
+      turning.delete(voice);
+      if (before && strokesBetween(els, 'stop'))
+        out.turns.push({ ...before, other: { voice: id, spot: [b, start] } });
+      const strokes = strokesBetween(els, 'start');
+      const shape = shapeIn(el);
+      if (strokes && shape)
+        turning.set(voice, { voice: id, spot: [b, start], printed: shape, strokes });
       const lines = els.flatMap((one) =>
         childrenOf(one, 'notations').flatMap((kind) => childrenOf(kind, 'slur')),
       );
@@ -416,7 +432,7 @@ function readPart(
         if (letter)
           frame.marks.push({ bar: b, at: Math.max(0, at + ticksOf(el, 'offset')), chord: letter });
       } else if (el.name === 'direction' || el.name === 'sound') {
-        direction(el, frame, b, at, isFirst);
+        direction(el, frame, b, at);
         loudness(el, [b, at]);
         for (const kind of childrenOf(el, 'direction-type')) words(el, kind, [b, at]);
       } else if (el.name === 'barline' && isFirst) barLine(el, bar);
@@ -499,15 +515,20 @@ function readPitch(el: Xml, shift: Shift): SpelledNote {
   return Math.abs(moved.alter) <= 2 ? moved : spellOne(midi, keyWith(0, 'major'));
 }
 
-/** The shape of a note as the page has it, where that agrees with how long it lasts. */
-function readShape(el: Xml, ticks: number): { shape: Shape; tuplet?: Tuplet } | null {
+/** The shape of a note as the page has it. */
+function shapeIn(el: Xml): Shape | null {
   const base = SHAPES[textAt(el, 'type')];
-  if (!base) return null;
   const dots = Math.min(2, childrenOf(el, 'dot').length) as 0 | 1 | 2;
+  return base ? { base, dots } : null;
+}
+
+/** The same, where it agrees with how long the note lasts. */
+function readShape(el: Xml, ticks: number): { shape: Shape; tuplet?: Tuplet } | null {
+  const shape = shapeIn(el);
+  if (!shape) return null;
   const change = child(el, 'time-modification');
   const n = numberAt(change, 'actual-notes') ?? 1;
   const of = numberAt(change, 'normal-notes') ?? 1;
-  const shape: Shape = { base, dots };
   const read = n === of ? { shape } : { shape, tuplet: { n, of } };
   const lasts = eventTicks(read);
   // Some programs round the length of a third: the shape is right then. Others
@@ -540,6 +561,16 @@ function wordOf(els: readonly Xml[]): { word?: string; joined?: boolean } {
   return { word, ...(goesOn ? { joined: true } : {}) };
 }
 
+/** The strokes between two notes that take turns: they are given at the first one, and again at the second. */
+function strokesBetween(els: readonly Xml[], which: 'start' | 'stop'): number {
+  const found = els
+    .flatMap((el) => childrenOf(el, 'notations'))
+    .flatMap((el) => childrenOf(el, 'ornaments'))
+    .flatMap((el) => childrenOf(el, 'tremolo'))
+    .find((el) => el.attrs.type === which);
+  return Number(found?.text.trim()) || 0;
+}
+
 function signsOf(el: Xml): string[] {
   const out: string[] = [];
   for (const notations of childrenOf(el, 'notations'))
@@ -547,7 +578,7 @@ function signsOf(el: Xml): string[] {
       if (SIGNS[group.name]) out.push(SIGNS[group.name]!);
       for (const sign of group.children) {
         if (SIGNS[sign.name]) out.push(SIGNS[sign.name]!);
-        // (Strokes through a stem. Those between two notes are another thing.)
+        // (Strokes through a stem. Those between two notes are another thing: tremolo.ts.)
         if (sign.name === 'tremolo' && /^[1-4]$/.test(sign.text.trim()))
           if (!/^(start|stop)$/.test(sign.attrs.type ?? ''))
             out.push(`!${'/'.repeat(Number(sign.text))}!`);
@@ -596,14 +627,16 @@ function readPitchClass(step: string, alter = 0, shift: Shift): SpelledNote {
   return spellOne(midi, keyWith(0, 'major'));
 }
 
-const JUMPS: readonly [string, string][] = [
-  ['dacapo', '!D.C.!'],
-  ['dalsegno', '!D.S.!'],
-  ['fine', '!fine!'],
+/** What a program is told besides the words, so that it can play the page. */
+const TOLD: readonly [string, Pick<Mark, 'says' | 'signs'>][] = [
+  ['dacapo', { says: 'D.C.' }],
+  ['dalsegno', { says: 'D.S.' }],
+  ['fine', { says: 'Fine' }],
+  ['tocoda', { signs: '!coda!' }],
 ];
 
-/** Words and signs that stand above the bar. Only those that say where to go on, and how fast. */
-function direction(el: Xml, frame: Frame, bar: number, at: number, isFirst: boolean): void {
+/** Signs that stand above the bar and say where to go on, and how fast it goes. */
+function direction(el: Xml, frame: Frame, bar: number, at: number): void {
   const sound = el.name === 'sound' ? el : child(el, 'sound');
   const kinds = childrenOf(el, 'direction-type').flatMap((kind) => kind.children);
   const mark = kinds.find((k) => k.name === 'metronome');
@@ -619,15 +652,11 @@ function direction(el: Xml, frame: Frame, bar: number, at: number, isFirst: bool
     const words = kinds.flatMap((k) => (k.name === 'words' ? [k.text] : [])).join(' ');
     frame.speeds.push({ bar, at, quarters, isPrinted: quarters === marked, words });
   }
-  if (!isFirst) return;
-  const put = (signs: string) => frame.marks.push({ bar, at, signs });
-  if (kinds.some((k) => k.name === 'segno')) put('!segno!');
-  if (kinds.some((k) => k.name === 'coda')) put('!coda!');
-  for (const [name, sign] of JUMPS)
-    if (sound?.attrs[name]) {
-      put(sign);
-      if (name !== 'fine') frame.jumps = true;
-    }
+  for (const name of ['segno', 'coda'])
+    if (kinds.some((k) => k.name === name)) frame.marks.push({ bar, at, signs: `!${name}!` });
+  // (Where the page has words for it, these count.)
+  if (kinds.some((k) => k.name === 'words' && sending(k.text))) return;
+  for (const [name, its] of TOLD) if (sound?.attrs[name]) frame.marks.push({ bar, at, ...its });
 }
 
 function barLine(el: Xml, bar: Omit<SheetBar, 'voices'>): void {

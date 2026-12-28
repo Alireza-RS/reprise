@@ -12,6 +12,7 @@ import { speedsOf } from '../score/pace';
 import { sungAs } from '../score/names';
 import { kindOf, soundNamed } from '../score/players';
 import { HAIR, TICKS_PER_QUARTER, beatTicksFor } from '../score/score';
+import type { SetTurn } from '../score/ways';
 import {
   eventTicks,
   fifthsOf,
@@ -42,7 +43,14 @@ import {
 } from '../score/spell';
 import { NOISES, drumsOf } from './beaten';
 import { castBy, isAsPrinted } from './cast';
-import { FileTrouble, likelyTune, withBraces, type FileSong, type Part } from './filesong';
+import {
+  FileTrouble,
+  likelyTune,
+  withBraces,
+  type FileSong,
+  type Mark,
+  type Part,
+} from './filesong';
 import { DRUM_CHANNEL, parseMidi, type MidiFile, type Remark } from './midifile';
 import { seatOrchestra } from './orchestra';
 import { syllable, titleOf } from './reading';
@@ -54,6 +62,10 @@ import {
   chordsIn,
   isShaken,
   moodIn,
+  restsIn,
+  sendingIn,
+  shakenEvery,
+  signsSending,
   signText,
   trillsOn,
   turnsIn,
@@ -165,6 +177,10 @@ export interface MidiHints {
   key?: SheetKey;
   /** Who plays, in the words of the library that the file is from: "2 Guitars". */
   forWhat?: string;
+  /** Where words such as "D.C." send whoever plays, page by page, where that was set by hand. */
+  ways?: Readonly<Record<number, readonly SetTurn[]>>;
+  /** What the file has not, in words for the learner. */
+  lacks?: string;
 }
 
 const QUARTER = TICKS_PER_QUARTER;
@@ -176,7 +192,7 @@ export const readMidi = (data: Uint8Array, hints: MidiHints = {}): FileSong =>
 
 /** Notes that are only known by their times become a page. */
 export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
-  const remarks: string[] = [];
+  const remarks: string[] = hints.lacks ? [hints.lacks] : [];
   const scale = QUARTER / file.perQuarter;
   const { forWhat = '' } = hints;
   const { players, drums, kit } = playersOf(file, scale, forWhat);
@@ -209,7 +225,7 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
     remarks.push(
       'The file does not say where its first full bar begins. Reprise worked it out from the long notes and the bass.',
     );
-  const slack = keepsTime(startsOf(players), near) ? near : 0;
+  const slack = file.isExact || keepsTime(startsOf(players), near) ? near : 0;
   if (slack) straighten(file, everybody, slack, scale);
   const turns = turnsIn(file.said).map((turn) => ({ ...turn, at: turn.at * scale }));
   const early = inPlace(turned(barsOf(file, scale, last, pickup), turns), startsOf(players));
@@ -303,18 +319,46 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   return {
     sheet,
     parts,
-    marks: chordsIn(file.said).flatMap(({ at, name }) => {
-      const place = Math.round(at * scale);
-      const bar = used.findLastIndex(({ start }) => start <= place + HAIR);
-      const inBar = place - (used[bar]?.start ?? 0);
-      return bar < 0 || inBar >= used[bar]!.length - HAIR
-        ? []
-        : [{ bar, at: Math.max(0, inBar), chord: name }];
-    }),
+    marks: marksOf(file, players, used),
     tune: lines.flat().indexOf(tune),
     remarks,
     lines: barLines,
   };
+}
+
+/** What stands above everybody's notes: chords, and what sends whoever plays elsewhere. */
+function marksOf(file: MidiFile, players: readonly Player[], bars: readonly Bar[]): Mark[] {
+  const scale = QUARTER / file.perQuarter;
+  const place = (moment: number, isBehind: boolean): Pick<Mark, 'bar' | 'at'> | null => {
+    const at = Math.round(moment);
+    const bar = bars.findLastIndex(({ start }) => start <= at + (isBehind ? -HAIR : HAIR));
+    if (bar < 0) return null;
+    const { start, length } = bars[bar]!;
+    const isIn = isBehind || at < start + length - HAIR;
+    return isIn ? { bar, at: Math.min(length, Math.max(0, at - start)) } : null;
+  };
+  const chords = chordsIn(file.said).flatMap(({ at, name }) => {
+    const its = place(at * scale, false);
+    return its ? [{ ...its, chord: name }] : [];
+  });
+  const sent = [
+    ...sendingIn(file.said).map((one) => ({ ...one, at: one.at * scale })),
+    ...players.flatMap(({ said = [] }) => sendingIn(said)),
+    ...players.flatMap(({ notes }) =>
+      notes.flatMap(({ start, signs }) => {
+        const its = signsSending(signs);
+        return its ? [{ at: start, signs: its, isBehind: false }] : [];
+      }),
+    ),
+  ];
+  return [
+    ...chords,
+    ...sent.flatMap(({ at, isBehind, ...its }): Mark[] => {
+      // (Behind the last note there is no bar that begins then.)
+      const there = place(at, isBehind) ?? place(at, true);
+      return there ? [{ ...there, ...its }] : [];
+    }),
+  ];
 }
 
 /** The whole page: every line of every player, bar by bar. */
@@ -333,8 +377,10 @@ function pageOf(
   const calls = players.map(({ said }) => (said ? typedNames(said) : () => null));
   const named = namesOf(lines, bars, keys, calls);
   let staves = 0;
-  players.forEach(({ name, words, hand, program, notes }, i) => {
+  players.forEach(({ name, words, hand, program, notes, said: typed }, i) => {
     const own = lines[i]!;
+    const rests = restsIn(typed ?? []).flatMap(({ at, ticks }) => [at, at + ticks]);
+    const alone = rests.sort((a, b) => a - b);
     if (hand !== 'left') parts.push({ name, voices: [] });
     // Each sign stands once: under the first voice that begins a note there.
     const signs = new Map(said[i]);
@@ -350,7 +396,7 @@ function pageOf(
         ...(program === undefined ? {} : { program }),
       });
       const its = l === 0 ? words : [];
-      pages.push(onPaper(line, bars, keys, named, its, signs, hands, calls[i]!));
+      pages.push(onPaper(line, bars, keys, named, its, signs, hands, calls[i]!, alone));
     });
     staves += Math.max(...own.map((l) => l.staff)) + 1;
   });
@@ -471,20 +517,27 @@ function playersOf(
     }
     const own = channels.filter((c) => !beaten.has(c) && programOf(c) < NOISES);
     drums ||= own.length < channels.length;
-    for (const { channel, midi, start, force } of track.notes) {
+    for (const { channel, midi, start, end, force, signs } of track.notes) {
       const drum = beaten.get(channel)?.(midi);
       if (drum === undefined) continue;
       // (Two staves of a score may have the same drum.)
       const stroke = `${channel === DRUMS} ${start} ${drum}`;
       if (channel !== DRUMS && struckOn.has(stroke)) continue;
       struckOn.add(stroke);
-      struck.push({
-        midi: drum,
-        start: start * scale,
-        // (Long enough for a last stroke, on the first beat of a bar after everything else, to have its bar.)
-        end: start * scale + 2 * BREATH,
-        ...(force === undefined ? {} : { force }),
-      });
+      // A roll is one long note on the page, with strokes through its stem.
+      const every = shakenEvery(signs) ?? Infinity;
+      for (
+        let at = start * scale;
+        at < Math.max(end * scale - HAIR, start * scale + 1);
+        at += every
+      )
+        struck.push({
+          midi: drum,
+          start: at,
+          // (Long enough for a last stroke, on the first beat of a bar after everything else, to have its bar.)
+          end: at + 2 * BREATH,
+          ...(force === undefined ? {} : { force }),
+        });
     }
     const words = track.words.map((w) => ({ ...w, at: w.at * scale }));
     if (own.length !== 1 && words.length) alone.push({ words, by: track.sungBy });
@@ -1428,7 +1481,9 @@ function linesOf(player: Player, grid: Grid): Line[] {
   /** Up to two voices on one staff. The one that counts is the highest, in the left hand the lowest. */
   const onStaff = (some: readonly Note[], staff: number, isLeft = false): Line[] => {
     const clef = clefFor(some);
-    const { first, rest } = isOneLine(some) ? { first: some, rest: [] } : outerLine(some, isLeft);
+    const { first, rest } = isOneLine(some)
+      ? { first: some, rest: [] }
+      : outerLine(some, isLeft, grid.isExact);
     const lines = (isGuitar ? stringsOf(some, grid.isExact) : [first, rest]).filter(
       (line) => line.length > 0,
     );
@@ -1597,8 +1652,14 @@ function closed(
 }
 
 /** The highest notes, or the lowest, as long as no other sounds beyond them, and everything else. */
-function outerLine(notes: readonly Note[], isLow: boolean): { first: Note[]; rest: Note[] } {
+function outerLine(
+  notes: readonly Note[],
+  isLow: boolean,
+  isExact: boolean,
+): { first: Note[]; rest: Note[] } {
   const height = (n: Note) => (isLow ? -n.midi : n.midi);
+  /** By so much two notes of one line may overlap: a player's hand is not exact. */
+  const slack = isExact ? BREATH / 2 : QUARTER / 4;
   const first: Note[] = [];
   const rest: Note[] = [];
   for (const note of [...notes].sort((a, b) => a.start - b.start || height(b) - height(a))) {
@@ -1606,7 +1667,7 @@ function outerLine(notes: readonly Note[], isLow: boolean): { first: Note[]; res
     const isInside =
       outer &&
       height(outer) >= height(note) &&
-      (outer.start >= note.start - HAIR || outer.end > note.start + QUARTER / 4);
+      (outer.start >= note.start - HAIR || outer.end > note.start + slack);
     (isInside ? rest : first).push(note);
   }
   return { first, rest };
@@ -1930,6 +1991,8 @@ function onPaper(
   said: Said,
   hands: ReadonlyMap<string, AtHand>,
   call: Calls,
+  /** Where a rest with a sign above it begins and ends: it stands by itself. */
+  alone: readonly number[],
 ): SheetEvent[][] {
   const { groups } = line;
   const up = line.clef === 'treble-8' ? 12 : 0;
@@ -1947,7 +2010,12 @@ function onPaper(
     /** How long the gaps are that a run has here because another voice strikes in them. */
     let gap = gapOf(groups[g - 1]);
     const silent = (to: number) => {
-      if (to > at + HAIR) stretches.push({ start: at - bar.start, ticks: to - at, pitches: [] });
+      if (to <= at + HAIR) return;
+      for (const next of [...alone.filter((cut) => cut > at + HAIR && cut < to - HAIR), to]) {
+        if (next > at + HAIR)
+          stretches.push({ start: at - bar.start, ticks: next - at, pitches: [] });
+        at = next;
+      }
     };
     for (; g < groups.length && groups[g]!.start < end - HAIR; g += 1) {
       const group = groups[g]!;

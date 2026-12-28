@@ -54,6 +54,7 @@ export function together(
         name,
       })),
       says: voice.says.map(({ at, says }) => ({ at: at + shift, says })),
+      eyes: voice.eyes.map(({ from, to }) => ({ from: from + shift, to: to + shift })),
     })),
     ...others.voices.map((voice) => ({
       ...voice,

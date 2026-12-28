@@ -5,6 +5,7 @@
 import type { FileSong } from '../files/filesong';
 import { partnersOf, songOf } from '../files/filesong';
 import { asText } from '../files/read';
+import { waysWithin } from '../score/repeats';
 import { someBars, staffByStaff, type Sheet, type SheetBar } from '../score/sheet';
 import { demandsOf, type Demands } from './demands';
 
@@ -112,7 +113,7 @@ function withoutWaiting(sheet: Sheet): Sheet {
   // A repeat that began or ended in one of them begins and ends with what is left.
   if (before.some((bar) => bar.opens)) bars[0] = { ...bars[0]!, opens: true };
   if (after.some((bar) => bar.closes)) bars.push({ ...bars.pop()!, closes: true });
-  return { ...cut, bars };
+  return { ...cut, bars, ...waysWithin(sheet, from, { ...cut, bars }) };
 }
 
 export interface Ready {

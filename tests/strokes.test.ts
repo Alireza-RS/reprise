@@ -10,10 +10,12 @@ import { ornamentOf, stepsOf } from '../src/engine/score/ornaments';
 import { waiting } from '../src/engine/score/pace';
 import { orderOf } from '../src/engine/score/repeats';
 import { aloneIn, levelsOf, saidIn } from '../src/engine/score/says';
-import { readAbc } from '../src/engine/score/abc';
+import { readAbc, writeSheet } from '../src/engine/score/abc';
 import { crowdsOf, placesOfFew } from '../src/engine/score/seats';
+import { parseScore } from '../src/engine/score/score';
 import { loudnessOf } from '../src/engine/score/sheet';
 import { TICKS_PER_QUARTER as QUARTER } from '../src/engine/score/ticks';
+import { asPlayed, songAsPlayed } from '../src/features/songs/player';
 
 const natural = () => 0;
 const G = { letter: 'G', alter: 0, octave: 4 } as const;
@@ -54,7 +56,7 @@ describe('the signs at a note', () => {
     expect(asksOf([], shown)).toEqual({});
     expect(asksOf(['staccato'], shown)).toEqual({ isDotted: true });
     expect(asksOf(['staccato', 'tenuto'], shown)).toEqual({ isDotted: true, isCarried: true });
-    expect(asksOf(['fermata', 'arpeggio'], shown)).toEqual({ isHeld: true, isRolled: true });
+    expect(asksOf(['fermata', 'arpeggio'], shown)).toEqual({ isRolled: true });
     // Two strokes through a quarter note: sixteenths. Through an eighth, which has a flag already, one makes them.
     expect(asksOf(['//'], shown).every).toBe(QUARTER / 4);
     const eighth = { ...shown, written: QUARTER / 2, ticks: QUARTER / 2 };
@@ -98,14 +100,43 @@ describe('the signs at a note', () => {
     expect(rolledBy(notes.map((note) => ({ ...note, isRolled: false })))).toEqual([0, 0, 0]);
   });
 
-  it('let everybody wait under an eye, but not where somebody goes on', () => {
+  it('let everybody wait under an eye, on the last thing that is struck there', () => {
     const clock = (place: number) => place / QUARTER;
-    const held = { from: QUARTER, to: 2 * QUARTER, isHeld: true };
-    const next = { from: 2 * QUARTER, to: 3 * QUARTER };
-    const waits = waiting(clock, [held, next]);
+    const eyes = [{ from: QUARTER, to: 2 * QUARTER }];
+    const waits = waiting(clock, eyes, [QUARTER, 2 * QUARTER]);
     expect([waits(QUARTER), waits(2 * QUARTER)]).toEqual([1, 2.5]);
-    const others = { from: 1.5 * QUARTER, to: 2 * QUARTER };
-    expect(waiting(clock, [held, others, next])(2 * QUARTER)).toBe(2);
+    const moves = [QUARTER, 1.75 * QUARTER, 2 * QUARTER];
+    const later = waiting(clock, eyes, moves);
+    expect(moves.map(later)).toEqual([1, 1.75, 2.5]);
+    // The other voices of an organ go around a tune whose lines end with such a sign.
+    expect(moves.map(waiting(clock, eyes, moves, true))).toEqual([1, 1.75, 2]);
+  });
+
+  it('let them wait on a rest too, and on what is held over, on a page and in a song', () => {
+    const abc =
+      'X:1\nL:1/4\nM:4/4\nQ:1/4=60\nK:C\nCDE!fermata!z|C4-|C2!fermata!z2|C4-|!fermata!C4|C4|C4|C4|]\n';
+    const at = ({ bars }: { bars: readonly { at: number }[] }) => bars.map((bar) => bar.at);
+    const page = at(asPlayed(readAbc(abc)));
+    const lasts = page.slice(1, 6).map((next, b) => (next - page[b]!).toFixed(1));
+    expect(lasts).toEqual(['4.5', '4.0', '5.0', '4.0', '5.2']);
+    const song = { score: parseScore(abc), said: [{ name: '' }], isGuitar: false };
+    expect(at(songAsPlayed(song)).map((one) => one.toFixed(4))).toEqual(
+      page.map((one) => one.toFixed(4)),
+    );
+  });
+
+  it('let them wait as long in the song as on its page, over a rest nobody sees and over a very long one', () => {
+    const sheet = readAbc(
+      'X:1\nL:1/4\nM:4/4\nQ:1/4=60\nK:C\nV:1\nV:2\n[V:1] C4|C4|C4|C4|]\n[V:2] E2 z2|E4|!fermata!z14|E4|]\n',
+    );
+    const waits = structuredClone(sheet);
+    Object.assign(waits.bars[0]!.voices[1]![1]!, { signs: '!fermata!', unseen: true });
+    const text = writeSheet(waits).abc;
+    expect(text).toContain('E4 !fermata!z4 | E8 | z8 z8 z8 !fermata!z4 | E8 |]');
+    const at = ({ bars }: { bars: readonly { at: number }[] }) =>
+      bars.map((bar) => bar.at.toFixed(3));
+    const song = { score: parseScore(text), said: [{ name: '' }, { name: '' }], isGuitar: false };
+    expect(at(songAsPlayed(song))).toEqual(at(asPlayed(waits)));
   });
 });
 

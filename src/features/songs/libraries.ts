@@ -3,6 +3,7 @@
 // needs to be added is fetched from its library when it is wanted.
 
 import { askFor, HOST, NoAnswer } from '../../app/host';
+import { waysByHand } from '../../content/ways';
 import { FileTrouble, type FileSong } from '../../engine/files/filesong';
 import type { MidiHints } from '../../engine/files/midi';
 import { readSongFile } from '../../engine/files/read';
@@ -95,11 +96,22 @@ export function fetchPiece(piece: Piece): Promise<FileSong[]> {
   return got;
 }
 
-/** What the list knows of a piece and its file does not say. */
-export const hintsOf = ({ pickup, forWhat }: Piece): MidiHints => ({
-  ...(pickup === undefined ? {} : { pickup }),
-  ...(forWhat ? { forWhat } : {}),
-});
+/** What was never typed, by the number of the piece in its library. */
+const LACKING: Readonly<Record<string, string>> = {
+  1635: 'Whoever typed this concerto left out the clarinet that plays the solo. This is the orchestra without it.',
+};
+
+/** What is known of a piece and its file does not say. */
+export const hintsOf = ({ id, terms, pickup, forWhat }: Piece): MidiHints => {
+  const ways = waysByHand(terms.url ?? '');
+  const lacks = LACKING[id ?? ''];
+  return {
+    ...(pickup === undefined ? {} : { pickup }),
+    ...(forWhat ? { forWhat } : {}),
+    ...(ways ? { ways } : {}),
+    ...(lacks ? { lacks } : {}),
+  };
+};
 
 async function take(piece: Piece): Promise<FileSong[]> {
   const own = isPacked(piece.id) ? await fetchPacked(piece.id) : null;

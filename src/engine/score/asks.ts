@@ -1,8 +1,7 @@
 // What the signs at a note ask of whoever plays it. Its place says how high it
 // is, and its shape how long. How it begins, how it ends and how it goes on to
 // the next one stands around it: a dot, a curved line, a trill, strokes through
-// its stem, a wavy line before a chord, or an eye above it, on which everybody
-// waits.
+// its stem, or a wavy line before a chord. (An eye above it is for everybody: see pace.ts.)
 
 import type { SpelledNote } from '../music/notes';
 import { ornamentOf, type AlterOf, type Ornament } from './ornaments';
@@ -21,8 +20,6 @@ export interface Asks {
   every?: number;
   /** The notes of its chord come one after the other, from the lowest up. */
   isRolled?: boolean;
-  /** Everybody waits on it. */
-  isHeld?: boolean;
   /** There is a breath after it. */
   isBreathed?: boolean;
 }
@@ -57,7 +54,6 @@ export function asksOf(signs: readonly string[], shown: Shown): Asks {
     ...(ornament ? { ornament } : {}),
     ...(strokes && shown.written > 0 ? { every: everyOf(strokes, shown) } : {}),
     ...(has('arpeggio') ? { isRolled: true } : {}),
-    ...(has('fermata', 'invertedfermata') ? { isHeld: true } : {}),
     ...(has('breath') ? { isBreathed: true } : {}),
   };
 }

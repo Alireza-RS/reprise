@@ -144,39 +144,48 @@ export function clockOf(
   };
 }
 
-/** An eye over a note says that everybody waits on it: for half as long again as it is written, but no less than this and no more. */
+/** An eye over a note or a rest, from its beginning to its end. */
+export interface Eye {
+  from: number;
+  to: number;
+}
+
+/** What the drawing library calls it, above a note and below one. */
+export const isEye = (name: string): boolean => name === 'fermata' || name === 'invertedfermata';
+
+/** It says that everybody waits there: for half as long again as it is written, but no less than this and no more. */
 const WAITS = { share: 0.5, least: 0.3, most: 1.2 };
 
 /**
  * The same clock with those waits in it. Where several voices have the sign over notes of other lengths,
- * they wait on what they hold together. And where somebody moves on under the sign, nobody waits: it
- * marks the end of a line in a tune that others play around. `moves` has the places at which something
- * is struck, those of the notes among them.
+ * they wait on what they hold together. And where somebody moves on under it, they wait on the last thing
+ * that is struck there: `struck` has the places. But an organist plays on (`isOrgan`), for there the sign
+ * marks the end of a line in a tune that the other voices go around.
  */
 export function waiting(
   clock: (place: number) => number,
-  notes: readonly { from: number; to: number; isHeld?: boolean | undefined }[],
-  moves: readonly number[] = [],
+  eyes: readonly Eye[],
+  struck: readonly number[],
+  isOrgan = false,
 ): (place: number) => number {
-  const held: { from: number; to: number }[] = [];
-  const inOrder = notes.filter(({ isHeld }) => isHeld).sort((a, b) => a.from - b.from);
-  for (const { from, to } of inOrder) {
+  const held: Eye[] = [];
+  for (const { from, to } of [...eyes].sort((a, b) => a.from - b.from)) {
     const last = held.at(-1);
     if (last && from < last.to - HAIR) held[held.length - 1] = { from, to: Math.min(last.to, to) };
     else held.push({ from, to });
   }
   if (held.length === 0) return clock;
-  const struck = [...notes.map(({ from }) => from), ...moves].sort((a, b) => a - b);
+  const moves = [...struck].sort((a, b) => a - b);
   /** Up to `before` all waits are over that lie ahead of this one, and it takes `by` seconds more itself. */
   const waits: { from: number; to: number; before: number; by: number }[] = [];
   let next = 0;
   let before = 0;
   for (const { from, to } of held) {
-    while (next < struck.length && struck[next]! <= from + HAIR) next += 1;
-    if (next < struck.length && struck[next]! < to - HAIR) continue;
-    const lasts = clock(to) - clock(from);
-    const by = Math.min(WAITS.most, Math.max(WAITS.least, WAITS.share * lasts));
-    waits.push({ from, to, before, by });
+    let last = from;
+    while (next < moves.length && moves[next]! < to - HAIR) last = Math.max(last, moves[next++]!);
+    if (isOrgan && last > from + HAIR) continue;
+    const by = Math.min(WAITS.most, Math.max(WAITS.least, WAITS.share * (clock(to) - clock(from))));
+    waits.push({ from: last, to, before, by });
     before += by;
   }
   return (place) => {

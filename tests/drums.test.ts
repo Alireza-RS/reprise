@@ -193,6 +193,8 @@ describe('the drums of a file', () => {
     const placed = (step: string, octave: number, more = '') =>
       `<note><unpitched><display-step>${step}</display-step><display-octave>${octave}</display-octave></unpitched><duration>12</duration>${more}</note>`;
     const accent = '<notations><articulations><accent/></articulations></notations>';
+    const roll =
+      '<type>quarter</type><notations><ornaments><tremolo type="single">1</tremolo></ornaments></notations>';
     const head =
       '<attributes><divisions>12</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>';
     const tune = `<note><pitch><step>C</step><octave>4</octave></pitch><duration>48</duration></note>`;
@@ -201,14 +203,20 @@ describe('the drums of a file', () => {
       <score-part id="P2"><part-name>Drumset</part-name>${drum('K', 36)}${drum('S', 38)}</score-part>
       </part-list>
       <part id="P1"><measure number="1">${head}${tune}</measure><measure number="2">${tune}</measure></part>
-      <part id="P2"><measure number="1">${head}${stroke('K')}${stroke('S', accent)}${stroke('K')}${stroke('S')}</measure>
+      <part id="P2"><measure number="1">${head}${stroke('K')}${stroke('S', accent)}${stroke('K')}${stroke('S', roll)}</measure>
       <measure number="2">${placed('F', 4)}${placed('C', 5, '<notehead parentheses="yes">normal</notehead>')}${placed('G', 5)}${placed('G', 5, '<notehead>circle-x</notehead>')}</measure></part>
       </score-partwise>`;
     const song = readMusicXml(parseXml(xml));
     expect(song.parts.map(({ name }) => name)).toEqual(['Piano']);
     expect(song.remarks.join(' ')).not.toMatch(/drum/i);
     expect(song.sheet.bars.map(({ drums }) => drums)).toEqual([
-      [hit(0, 36), hit(QUARTER, 38, ACCENT), hit(2 * QUARTER, 36), hit(3 * QUARTER, 38)],
+      [
+        hit(0, 36),
+        hit(QUARTER, 38, ACCENT),
+        hit(2 * QUARTER, 36),
+        hit(3 * QUARTER, 38),
+        hit(3.5 * QUARTER, 38),
+      ],
       [hit(0, 36), hit(QUARTER, 38, GHOST), hit(2 * QUARTER, 42), hit(3 * QUARTER, 46)],
     ]);
   });
@@ -219,18 +227,25 @@ describe('the drums of a file', () => {
     const note = (pitch: number) => `<Note><pitch>${pitch}</pitch><tpc>14</tpc></Note>`;
     const time = '<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>';
     const accent = '<Articulation><subtype>articAccentAbove</subtype></Articulation>';
+    const roll = '<Tremolo><subtype>r8</subtype></Tremolo>';
     const xml = `<museScore version="4.40"><Score>
       <Part><Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff><trackName>Piano</trackName><Instrument><longName>Piano</longName></Instrument></Part>
       <Part><Staff id="2"><StaffType group="percussion"><name>perc5Line</name></StaffType></Staff><trackName>Drumset</trackName><Instrument><longName>Drumset</longName><useDrumset>1</useDrumset></Instrument></Part>
       <Staff id="1"><Measure><voice>${time}<Chord><durationType>whole</durationType>${note(60)}</Chord></voice></Measure></Staff>
-      <Staff id="2"><Measure><voice>${time}${chord(note(36) + note(42))}${chord(note(38), accent)}<Rest><durationType>quarter</durationType></Rest>${chord(note(49))}</voice></Measure></Staff>
+      <Staff id="2"><Measure><voice>${time}${chord(note(36) + note(42))}${chord(note(38), accent)}<Rest><durationType>quarter</durationType></Rest>${chord(note(49), roll)}</voice></Measure></Staff>
       </Score></museScore>`;
     const song = readMuseScore(parseXml(xml));
     expect(song.parts.map(({ name }) => name)).toEqual(['Piano']);
     expect(song.sheet.voices).toHaveLength(1);
     expect(song.remarks.join(' ')).not.toMatch(/drum/i);
     expect(song.sheet.bars.map(({ drums }) => drums)).toEqual([
-      [hit(0, 36), hit(0, 42), hit(QUARTER, 38, ACCENT), hit(3 * QUARTER, 49)],
+      [
+        hit(0, 36),
+        hit(0, 42),
+        hit(QUARTER, 38, ACCENT),
+        hit(3 * QUARTER, 49),
+        hit(3.5 * QUARTER, 49),
+      ],
     ]);
   });
 });

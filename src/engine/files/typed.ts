@@ -8,10 +8,11 @@ import type { Letter } from '../music/notes';
 import { FADES, GROWS } from '../score/loudness';
 import { eventTicks, type Sheet, type SheetEvent } from '../score/sheet';
 import { HAIR, TICKS_PER_WHOLE } from '../score/ticks';
-import type { Placed } from './filesong';
+import type { Mark, Placed } from './filesong';
 import { standLoud, type Loudness, type Spot } from './loud';
 import type { Remark } from './midifile';
 import type { Reading } from './reading';
+import { sending } from './ways';
 import { meaning, standWords, tidy, type Worded } from './words';
 
 const SWELLS = [...GROWS, ...FADES].map((name) => `!${name}!`).join('');
@@ -50,8 +51,6 @@ const SIGNS: Readonly<Record<string, string>> = {
   upbow: '!upbow!',
   stopped: '!+!',
   open: '!open!',
-  segno: '!segno!',
-  coda: '!coda!',
 };
 /** The order in which they stand at a note: what is nearest to its head comes first. */
 const RANK = Object.keys(SIGNS);
@@ -59,14 +58,22 @@ const RANK = Object.keys(SIGNS);
 /** Strokes through a stem say that the note is struck again and again: in sixteenths where the word is "x16". */
 const STROKES = /^x(\d+)$/;
 
+/** After how long a note is struck again that has strokes through its stem. */
+export function shakenEvery(names: readonly string[] = []): number | undefined {
+  const [each] = names.flatMap((name) => STROKES.exec(name)?.[1] ?? []);
+  return each ? TICKS_PER_WHOLE / Number(each) : undefined;
+}
+
 /** The signs of a note, as they stand at one of the shapes in which it is written. */
 export function signText(names: readonly string[], { shape }: Pick<SheetEvent, 'shape'>): string {
   const known = [...new Set(names)].filter((name) => name in SIGNS);
   const signs = known.sort((a, b) => RANK.indexOf(a) - RANK.indexOf(b)).map((one) => SIGNS[one]!);
-  const each = Number(STROKES.exec(names.find((one) => STROKES.test(one)) ?? '')?.[1] ?? 0);
+  const every = shakenEvery(names);
   // (A note with flags has as many strokes less.)
   const flags = Math.max(0, Math.log2(shape.base / 4));
-  const strokes = each ? Math.min(4, Math.round(Math.log2(each / 4)) - flags) : 0;
+  const strokes = every
+    ? Math.min(4, Math.round(Math.log2(TICKS_PER_WHOLE / 4 / every)) - flags)
+    : 0;
   return [...new Set(signs), ...(strokes > 0 ? [`!${'/'.repeat(strokes)}!`] : [])].join('');
 }
 
@@ -79,8 +86,20 @@ interface Name {
 interface Beside {
   loud: Loudness;
   words: Worded[];
-  signs: { spot: Spot; name: string }[];
+  /** (One that stands above a rest goes for whatever is there.) */
+  signs: { spot: Spot; name: string; isAtRest?: boolean }[];
 }
+
+/** Rests with a sign above them: where each one begins, how long it is in print, and the signs. */
+export const restsIn = (
+  said: readonly Remark[],
+): { at: number; ticks: number; names: string[] }[] =>
+  said.flatMap(({ at, text }) => {
+    const [, above, below = 1, names] = /^rest (\d+)(?:\/(\d+))? (.*)$/.exec(text) ?? [];
+    return names
+      ? [{ at, ticks: (TICKS_PER_WHOLE * +above!) / +below, names: names.split(' ') }]
+      : [];
+  });
 
 /** Takes the remarks of a staff apart. `spotOf` says in which bar a moment lies, and where in it. */
 export function besideOf(said: readonly Remark[], spotOf: (at: number) => Spot): Beside {
@@ -90,6 +109,7 @@ export function besideOf(said: readonly Remark[], spotOf: (at: number) => Spot):
   /** Letters that the typist kept off the page count only where the page has none at all. */
   const isBare = !said.some(({ text }) => /^(seen )?loud /.test(text));
   const say = (spot: Spot, text: string) => {
+    if (sending(text)) return;
     const { names, grows, sign, says } = meaning(text);
     if (names?.length) letters.push({ staff, spot, names });
     if (grows !== undefined) wedges.push({ staff, grows, from: spot });
@@ -111,10 +131,32 @@ export function besideOf(said: readonly Remark[], spotOf: (at: number) => Spot):
       else if (open) open.to = spot;
     } else if (what === 'breath') out.signs.push({ spot, name: 'breath' });
   }
+  for (const { at, ticks, names } of restsIn(said))
+    for (const name of names.filter((one) => SIGNS[one] === '!fermata!' && ticks > HAIR))
+      out.signs.push({ spot: spotOf(at), name, isAtRest: true });
   return out;
 }
 
-/** What stands above the top staff and goes for everybody: names of sections, changes of the speed, "Fine". */
+/** The words and signs that send whoever plays elsewhere, wherever they were typed. Over a bar line they go for the notes before it. */
+export const sendingIn = (
+  said: readonly Remark[],
+): (Omit<Mark, 'bar'> & { isBehind: boolean })[] => [
+  ...said.flatMap(({ at, text }) => {
+    const [, isAbove, words] = /^(?:words|(all ad-hoc)) (.*)$/.exec(text) ?? [];
+    const its = words && sending(words);
+    return its ? [{ at, ...its, isBehind: !!isAbove && !its.signs }] : [];
+  }),
+  ...restsIn(said).flatMap(({ at, names }) => {
+    const signs = signsSending(names);
+    return signs ? [{ at, signs, isBehind: false }] : [];
+  }),
+];
+
+/** The same signs at a note. */
+export const signsSending = (names: readonly string[] | undefined): string =>
+  (names ?? []).map((name) => (/^(segno|coda)$/.test(name) ? `!${name}!` : '')).join('');
+
+/** What stands above the top staff and goes for everybody: names of sections, changes of the speed. */
 export const aboveOf = (said: readonly Remark[], spotOf: (at: number) => Spot): Beside =>
   besideOf(
     said.flatMap(({ at, text }) => {
@@ -239,12 +281,27 @@ export function withBeside(
     .filter(({ placed }) => !placed.event.unseen)
     .sort((a, b) => a.from - b.from);
   const momentOf = ([bar, at]: Spot) => (starts[bar] ?? 0) + at;
-  for (const { spot, name } of signs) {
+  /** What begins at a moment, a rest before a note, or else whatever goes on there. */
+  const atRest = (moment: number) => {
+    const there = all.filter(({ from }) => Math.abs(from - moment) <= HAIR);
+    return (
+      there.find(({ placed }) => !placed.event.pitches[0]) ??
+      there[0] ??
+      all.findLast(
+        ({ placed, from }) => from < moment && from + eventTicks(placed.event) > moment + HAIR,
+      )
+    );
+  };
+  for (const { spot, name, isAtRest } of signs) {
     const moment = momentOf(spot);
     const isBreath = name === 'breath';
     const its = isBreath
       ? all.findLast(({ placed, from }) => from < moment - HAIR && placed.event.pitches.length > 0)
-      : all.find(({ placed, from }) => Math.abs(from - moment) <= HAIR && placed.event.pitches[0]);
+      : isAtRest
+        ? atRest(moment)
+        : all.find(
+            ({ placed, from }) => Math.abs(from - moment) <= HAIR && placed.event.pitches[0],
+          );
     if (!its) continue;
     const { event } = its.placed;
     const text = isBreath ? '!breath!' : signText([name], event);

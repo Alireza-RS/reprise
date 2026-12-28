@@ -40,7 +40,9 @@ import { standLoud, type Loudness, type Spot } from './loud';
 import { withSingers } from './singers';
 import { speedsMeant, type FiledSpeed } from './speeds';
 import { closeCurves, joinVoices } from './ties';
+import { takeTurns, type Turns } from './tremolo';
 import { tameTuplets } from './tuplets';
+import { sending } from './ways';
 import { meaning, standWords, type Worded } from './words';
 
 /** The names that notation programs give to the shapes of notes. */
@@ -99,6 +101,8 @@ export interface PartReading {
   words: Worded[];
   /** Its curved lines, each over notes of the voice in which it begins. */
   slurs: Slur[];
+  /** Its notes that take turns two by two. */
+  turns: Turns[];
 }
 
 /** A curved line that joins notes to one bow, or one breath: from a note to another one. */
@@ -130,10 +134,22 @@ export const newPart = (name: string): PartReading => ({
   loud: { letters: [], wedges: [] },
   words: [],
   slurs: [],
+  turns: [],
 });
 
-/** Takes in some words of a part: what they stand for, or the words themselves. */
-export function hear(part: PartReading, staff: number, spot: Spot, words: string): void {
+/** Takes in some words of a part: what they stand for, or the words themselves. What sends whoever plays elsewhere goes for all parts. */
+export function hear(
+  part: PartReading,
+  { marks }: Pick<Frame, 'marks'>,
+  staff: number,
+  spot: Spot,
+  words: string,
+): void {
+  const sent = sending(words);
+  if (sent) {
+    marks.push({ bar: spot[0], at: spot[1], ...sent });
+    return;
+  }
   const { names, grows, says } = meaning(words);
   if (names?.length) part.loud.letters.push({ staff, spot, names });
   if (grows !== undefined) part.loud.wedges.push({ staff, grows, from: spot });
@@ -175,8 +191,6 @@ export interface Frame {
   mood?: string;
   /** The same, where it stands at the staff of another part than the first. */
   moodOfOthers?: string;
-  /** A sign sends the player back to an earlier place. */
-  jumps: boolean;
 }
 
 export const newFrame = (): Frame => ({
@@ -184,7 +198,6 @@ export const newFrame = (): Frame => ({
   lengths: [],
   speeds: [],
   marks: [],
-  jumps: false,
 });
 
 export const barAt = (frame: Frame, b: number) => (frame.bars[b] ??= { id: b });
@@ -365,10 +378,6 @@ export function putTogether(
     remarks.push(
       `${drums.left} ${drums.left === 1 ? 'stroke is' : 'strokes are'} of noises that the drum kit has not, and left out.`,
     );
-  if (frame.jumps)
-    remarks.push(
-      'The page sends you back to an earlier place (D.C. or D.S.). Reprise shows the sign but plays straight on.',
-    );
 
   const starts: number[] = [0];
   for (const length of frame.lengths) starts.push(starts.at(-1)! + (length ?? 0));
@@ -378,6 +387,7 @@ export function putTogether(
   let staves = 0;
   for (const part of readings) {
     joinSlurs(part);
+    takeTurns(part);
     uncover(part);
     joinVoices(part, frame.lengths);
     for (const voice of part.voices.values()) closeCurves(voice, part.held);

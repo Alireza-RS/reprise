@@ -444,6 +444,33 @@ describe('little notes', () => {
         ...Array(6).fill('C1 D1 E1 F1'),
       ]);
     });
+
+    it('are no hand that plays freely, however many there are, and a sign may stand above a rest', () => {
+      const words = (text: string) => [...new TextEncoder().encode(text)];
+      const beats = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      const notes = beats.flatMap((beat) => [
+        ...row(beat - LITTLE, LITTLE, beat > 0 ? [62] : []),
+        ...row(beat, 1 - LITTLE, [60]),
+      ]);
+      const own = [
+        { at: 0, bytes: meta(1, words('LilyPond 2.24.3')) },
+        { at: 0, bytes: meta(0x7f, [0x7d, ...words('typed')]) },
+        { at: 11 * 480, bytes: meta(0x7f, [0x7d, ...words('rest 1/4 fermata')]) },
+      ];
+      const { sheet, remarks } = readMidi(midiFile([track([...notes, ...own])]), {
+        lacks: 'The solo.',
+      });
+      expect(shapes(sheet)).toEqual([
+        'C1 {D}C1 {D}C1 {D}C1',
+        '{D}C1 {D}C1 {D}C1 {D}C1',
+        '{D}C1 {D}C1 {D}C1 z1',
+      ]);
+      expect(sheet.bars[2]!.voices[0]!.map(({ signs }) => signs)).toEqual([
+        ...Array(3).fill(undefined),
+        '!fermata!',
+      ]);
+      expect(remarks).toEqual(['The solo.', expect.stringContaining('does not say its key')]);
+    });
   });
 });
 

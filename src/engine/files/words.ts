@@ -46,6 +46,17 @@ const FILLERS = /(?<=^| )(sempre|sub(ito|\.)?|molto|assai|ma|pi[uù])(?= |$)/gi;
 /** The letters for loud and soft as a font for music has them, from this sign on. All its other signs are no words. */
 const SHAPED = { from: 0xe520, letters: 'pmfrsz' };
 
+/**
+ * Two signs have names and letters of their own in other programs, and are called here as LilyPond
+ * calls them. And what else such a program writes among its words, for a font or a size, goes.
+ */
+const withNames = (words: string) =>
+  words
+    .replace(/<sym>(segno|coda)\w*<\/sym>/g, ' scripts.$1 ')
+    .replace(/[\ue047\ue04a\u{1d10b}]/gu, ' scripts.segno ')
+    .replace(/[\ue048\ue049\u{1d10c}]/gu, ' scripts.coda ')
+    .replace(/<\/?[a-z][^<>]*>/gi, '');
+
 /** What stands in the way of reading words: brackets, pictures, and spaces. */
 export const tidy = (words: string) =>
   words
@@ -54,6 +65,7 @@ export const tidy = (words: string) =>
     // (A word that is drawn out under the notes it goes for, and the dashes behind one.)
     .replace(/\bcre[\s–-]+scen[\s–-]+do/gi, 'crescendo')
     .replace(/\b(di[\s–-]*mi|dim)[\s–-]+(nu|in)[\s–-]*u?en[\s–-]+do/gi, 'diminuendo')
+    .replace(/\b(d\. ?[cs]\.) ?al ?(?=coda|fine|segno)/gi, '$1 al ')
     .replace(/([\s–_-]*[–_-])+$/, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -75,10 +87,15 @@ export function meaning(words: string): {
 } {
   // ("D.C. al" and then the sign itself, drawn. Any other one behind words says what they say already.)
   const plain = tidy(
-    words.replace(/(\S\s+)scripts\.(segno|coda)/g, '$1$2').replace(/(\S\s+)scripts\.\w+/g, '$1'),
-  );
-  const drawn = /^scripts\.(\w+)/.exec(plain);
-  if (drawn) return DRAWN[drawn[1]!] ? { sign: DRAWN[drawn[1]!]! } : {};
+    withNames(words)
+      .replace(/([^\s[(]\s+)scripts\.(segno|coda)/g, '$1$2')
+      .replace(/([^\s[(]\s+)scripts\.\w+/g, '$1'),
+  ).replace(/\b(segno|coda) \1\b/gi, '$1');
+  const [, drawn, more = ''] = /^scripts\.(\w+) ?(.*)$/.exec(plain) ?? [];
+  if (drawn) {
+    const sign = DRAWN[drawn];
+    return sign ? { sign, ...(more && /segno|coda/.test(sign) ? { says: more } : {}) } : {};
+  }
   if (isNoWord(plain)) return {};
   const whole = plain.toLowerCase().replace(/[.:;,]+$/, '');
   const grows = growsBy(plain);
@@ -107,9 +124,6 @@ const SPEED =
   /^((un |poco |molto |assai |sehr |ziemlich |nicht |etwas |très |assez |pas |trop |moins |plus |very |not |too |rather |tempo |più |meno |zu )*)(allegr|andant|adagi|larg|lent|prest|viva|vivo|vite|moder|grave|maesto|sosten|slow|quick|lively|[li]angsam|m(ä|ae)(ß|ss)ig|massig|geschwind|schnell|rasch|lebhaft|bewegt|ruhig|feierlich|innig|einfach|gemächlich|munter|di |vif|anim|modér|valse|walzer|marcia|marsch|menuett?o|allemande|scherz)/i;
 export const isSpeed = (words: string): boolean => SPEED.test(words);
 
-/** Words that stand at the end of a bar, and not above what comes next. */
-const BEHIND = /^(m\. ?)?(fine?\b|d\. ?[cs]\.|da ?capo|dal ?segno)/i;
-
 /** Puts each of the words above the nearest thing that is printed on its staff. `starts` says where each bar begins. */
 export function standWords(
   words: readonly Worded[],
@@ -131,13 +145,10 @@ export function standWords(
     const moment = (starts[spot[0]] ?? 0) + spot[1];
     const isNearer = (a: { from: number }, b: { from: number }) =>
       Math.abs(a.from - moment) < Math.abs(b.from - moment) - HAIR;
-    const nearest = () =>
-      all.reduce<(typeof all)[number] | undefined>(
-        (best, one) => (!best || isNearer(one, best) ? one : best),
-        undefined,
-      );
-    const last = BEHIND.test(text) && all.findLast(({ from }) => from < moment - HAIR);
-    const its = (last || nearest())?.placed;
+    const its = all.reduce<(typeof all)[number] | undefined>(
+      (best, one) => (!best || isNearer(one, best) ? one : best),
+      undefined,
+    )?.placed;
     if (!its) continue;
     const { says } = its.event;
     if (says?.split(', ').includes(text)) continue;

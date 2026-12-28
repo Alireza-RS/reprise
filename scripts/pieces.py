@@ -22,6 +22,7 @@ import collections
 import fractions
 import functools
 import glob
+import itertools
 import json
 import os
 import re
@@ -138,8 +139,21 @@ MENDED = {
         (r"\\transposition f'( \\partcombine \\cornif)", r"\\transposition f\1"),
         (r"\\transposition f' (?=\\timpanida)", ""),
     ],
-    "1553": [(r"\\transpose sib mib (?=\\notePartTympani)", "")],
+    "1553": [
+        (r"\\transpose sib mib (?=\\notePartTympani)", ""),
+        # Both violins and the viola on one line for the sound, and the cello with the double bass.
+        (r"\\new Staff \{ (\\SILENCE << )\\noteViolinoA \\noteViolinoB \\noteViola (\\dynMidiViolino >> \})",
+         r"\\new Staff { \1\\noteViolinoA \2 \\new Staff { \1\\noteViolinoB \2 \\new Staff { \1\\noteViola \2"),
+        (r"\\new Staff \{ (\\SILENCE << )\\noteCello \\noteContra (\\dynMidiCello >> \})",
+         r"\\new Staff { \1\\noteCello \2 \\new Staff { \1\\noteContra \2"),
+    ],
     "1634": [
+        # Two violins on one line, where one cut off what the other held. And two drums, both typed as "c".
+        (r"(\\set Staff\.midiInstrument = \"violin\"\s*)\\partcombine\s*(\\relative[^\n]*V1\.ily\"\})\s*(\\relative[^\n]*V2\.ily\"\})",
+         r"\1\2 } \\new Staff { \1\3"),
+        (r"\\new DrumStaff \{\s*\\partcombine\s*([^\n]*Tamb\.ily\")\s*([^\n]*GC\.ily\")",
+         r'\\new Staff = "Tambour" { \\set Staff.instrumentName = "Tambour" \1 } '
+         r'\\new Staff = "Grosse caisse" { \\set Staff.instrumentName = "Grosse caisse" \2'),
         (r"\\transpose c a (?=\{[^\n]*Mus/(?:Cl|Tp))", r"\\transpose c a, "),
         (r"\\transpose c d (?=\{[^\n]*Mus/C\d)", r"\\transpose c d, "),
         # Half way through, the trumpets change from A to D.
@@ -189,6 +203,77 @@ MENDED = {
     # A stop of four feet sounds an octave higher than it is written, not two. And one tune that nobody wants higher.
     "925": [(r"\\transpose do do''(?=\s+\\pieds)", r"\\transpose do do'")],
     "1274": [(r"\\new Staff\s*\{\s*\\set Staff\.midiInstrument = \"recorder\"\s*\\transpose c c' \\sopran\s*\}", "")],
+    # "Which score is this?" is sung as a word in a part of its own (AS_PLAYED), and these two let no word sound.
+    "1": [(r'\\remove "Lyric_performer"', "")],
+    "1012": [(r"\\remove Lyric_performer", "")],
+    # The version for the page has the signs. But where that for the sound holds everybody together, or has the
+    # piece as a whole, it is taken, with the bars of the page wherever it writes out a trill.
+    "1546": [(r"\\((?:pri|sec)(?:Haut|Bas)[A-Z]+)M\b", r"\\\1P")],
+    "1547": [(r"\\((?:pri|sec)(?:Haut|Bas)[A-Z]+)M\b", r"\\\1P")],
+    "1554": [
+        (r"\\(clarinette|chant)Midi([AB])\b", r"\\\1Part\2"),
+        (r"\\clarinetteMidiC\b", r"\\clarinettePartC"),
+        # Small notes that were laid over a long one, to stand where they stand in print. Nobody sings two at once.
+        (r"<< \{ mib2\. s2 \}  \{ s2 s16 .*?fab32\^\(\[ mib reb16 mib\].*?fab2\) \\stemNeutral \} >> mib4",
+         r"mib2. \\grace { fab32([ mib reb16 mib]) } fab2 mib4"),
+        (r"<<\s+\{ \\stemDown [^\n]*sol2\.\\trill\^\( \}\s+\{ s2 [^\n]*\}\s+>> \\set fontSize = #0\s+"
+         r"\\grace \{ \\times 2/3 \{ fad16\(\[ sol la\]\) \\TUPNO \} \}",
+         r"sol2.\\trill \\grace { fad16([ sol] \\times 2/3 { si16[ la sol] } \\times 2/3 { fad16[ sol la]) } }"),
+    ],
+    # A tune in the pedal, over a page in nine eighths: the page has it in three quarters, and only the version for
+    # the sound in the time of the hands. That one gets the trills, and loses the bars in which it waits for the end.
+    "726": [
+        (r"\\context Voice = pedal \\pedal\b", r"\\context Voice = pedal \\transpose d d' \\pedalMidi"),
+        (r"(%% Takt 15 =+\s+)fis4\.~ fis4 e8 d4\.", r"\1fis4.~\\trill fis4 e8 d4."),
+        (r"fis2\.~ fis4\.", r"fis2.~\\trill fis4."),
+        (r"a2\.~ a4\.(\s+g4\. r r\s+)R4\.\*30.*?r2\. r4\s+\}", r"a2.~\\trill a4.\1}"),
+    ],
+    # A hidden head in the middle of a triplet stands for a note that is held.
+    "2168": [(r"af8 \\invisibleNote af \\revert NoteName\.no-ledgers ef", r"af4 ef8")],
+    # The fifth variation was forgotten where all of them are put in a row. (Each stands by itself as well, for
+    # the page. And what goes back is not written out: the app does that itself, by the signs.)
+    "2000": [
+        (r"\\varIV\n(\s*)\\varVI\n", r"\\varIV\n\1\\varV\n\1\\varVI\n"),
+        (r"\\unfoldRepeats \\articulate\s+\\new Staff", r"\\new Staff"),
+    ],
+    # The coda stands on a line of its own, and only the rest was to be heard.
+    "603": [
+        (r"mainsection = \\relative \\new Staff", r"mainsection = \\relative"),
+        (r'codasection = \\relative \\new Staff \{\s+\\set Staff\.instrument = "CODA\."', r"codasection = \\relative {"),
+        (r"(\\score\s*\{\s*)\\mainsection", r"\1\\new Staff { \\mainsection \\codasection }"),
+        (r"\\score\s*\{\s*\\codasection\s*\\layout \{ \}\s*\}", ""),
+    ],
+    # Where a minuet ends and where its trio begins, counted out in bars of silence that nobody repeats. In the
+    # music everything is repeated, so the words stood in the middle of it. Now they stand at the notes.
+    "261": [
+        (r's2_\\markup \{ \\bold \\italic (?:Fine|\\column \{ Menuetto "da Capo" \}) \}', "s2"),
+        (r's2\.\^"TRIO"', "s2."),
+        (r"(bassoonMenuettoOne =.*?bes'4 f bes,)", r"\1_\\markup { \\bold \\italic Fine }"),
+        (r"(bassoonMenuettoOne =.*?\\key es \\major\s+\\repeat volta 2 \{\s+\\paddingDynamics \\paddingSlur es4-\.)",
+         r'\1^"TRIO"'),
+        (r'(bassoonMenuettoOne =.*?\{ es r)( \\bar "\|\|")', r'\1_\\markup { \\bold \\italic "Menuetto da Capo" }\2'),
+        (r"(bassoonMenuettoTwo =.*?bes, bes' r)(\s+\}\s+\\break)", r"\1_\\markup { \\bold \\italic Fine }\2"),
+        (r"(bassoonMenuettoTwo =.*?\\key f \\major\s+\\repeat volta 2 \{\s+\\paddingSlur f4\\p-\.)", r'\1^"TRIO"'),
+        (r"(bassoonMenuettoTwo =.*?f,4 f' r)( \\key bes \\major)", r'\1_\\markup { \\bold \\italic "Menuetto da Capo" }\2'),
+    ],
+    # The same notes on a staff and as tablature: two guitars, one of them an octave too high.
+    "695": [
+        (r"\\transpose c c' (\\partGtrA[ab])", r"\1"),
+        (r'"pad 2 \(warm\)"', '"acoustic guitar (nylon)"'),
+        (r"\\context TabStaff <<.*?\\partGtrAb\s*\}\s*>>", ""),
+    ],
+    # Forty-eight of these studies say that they are written for a horn in F, which sounds a fifth lower, and twelve forgot it.
+    "1186": [
+        (rf"(kopp{name} = \\relative c'+\s*\{{)", r"\1 \\transposition f")
+        for name in ("Five", "Six", "Seven", "Nine", "Ten", "Eleven", "Twelve", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen")
+    ],
+    # The last movement: eight bars later the same again, but an octave higher, where no horn can follow.
+    "25": [
+        (r"r4 r8 r4 c'8(\s+b4\( c8\) b4\( c8\)\s+bes4\. ~ bes4 g8\s+a4 c8 [^|]*?R2\.\*9  \|\s+\\lipbreaker\s+)c,,8", r"r4 r8 r4 c8\1c,8"),
+    ],
+    # Who plays stands only in the title.
+    "1842": [(r"\\new Staff \{", r'\g<0> \\set Staff.midiInstrument = "trumpet" \\set Staff.instrumentName = "Cornet"')],
+    "1527": [(r"(\\score \{\s+\\new Staff)\b", r'\1 \\with { midiInstrument = "alto sax" instrumentName = "Alto Saxophone" }')],
     # A flute and a guitar, each on a page of its own, and nowhere together.
     "255": [
         (r"\\score \{\s+\{(\s+\\time 4/4\s+\\key g \\major\s+\\clef violin\s+\\relative.*?)\\midi[^\n]*\n\s*\\layout \{\}\n\}",
@@ -249,8 +334,16 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
 #(define (in-words text)
    (string-map (lambda (c) (if (char-whitespace? c) #\space c))
                (if (string? text) text (if (markup? text) (markup->string text) ""))))
+% Some typists order the signs of a repeat by hand, and then no music is repeated: a word for each
+% sign, and for a bracket the numbers above it as they are printed ("1.2.3.", "1-3").
+#(define (times-in text)
+   (append-map
+    (lambda (part)
+      (let ((ends (map string->number (string-tokenize part char-set:digit))))
+        (if (= 2 (length ends)) (iota (- (cadr ends) (car ends) -1) (car ends)) ends)))
+    (string-tokenize (in-words text) (char-set-adjoin char-set:digit #\-))))
 #(define ((bar-lines number) context)
-   (let ((then #f) (stood 0) (was-counted #t))
+   (let ((then #f) (stood 0) (was-counted #t) (open '()))
      (define (say what . rest)
        (display (format #f "~a ~a ~a ~a\n" what number (ly:moment-main (ly:context-current-moment context))
                         (string-join (map (lambda (one) (format #f "~a" one)) rest) " "))
@@ -261,6 +354,17 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
      (define (ending performer event)
        (say "ending" (if (eqv? START (ly:event-property event 'span-direction)) "begins" "ends")
             (string-join (map number->string (ly:event-property event 'volta-numbers '())) ",")))
+     (define (by-hand orders)
+       (let* ((brackets (filter (lambda (one) (and (pair? one) (eq? 'volta (car one)))) orders))
+              (begun (append-map (lambda (one) (if (and (pair? (cdr one)) (markup? (cadr one))) (times-in (cadr one)) '()))
+                                 brackets))
+              (before open))
+         (define (numbers some) (string-join (map number->string some) ","))
+         (define (is-ordered name) (any (lambda (one) (eq? name (if (pair? one) (car one) one))) orders))
+         (if (and (pair? brackets) (pair? open)) (begin (say "ending" "ends" (numbers open)) (set! open '())))
+         (if (is-ordered 'end-repeat) (say "again" "ends" (max 1 (length before))))
+         (if (is-ordered 'start-repeat) (say "again" "begins"))
+         (if (pair? begun) (begin (say "ending" "begins" (numbers begun)) (set! open begun)))))
      (make-performer
       ;; (Not all of this is read by the app yet: where a piece goes back.)
       (listeners
@@ -282,6 +386,12 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
                (if (ly:duration? unit) (ly:moment-main (ly:duration-length unit)) "-"))
              (in-words (ly:event-property event 'text "")))))
       ((stop-translation-timestep performer)
+       (let ((orders (ly:context-property context 'repeatCommands '())))
+         (if (pair? orders)
+             (begin
+               (by-hand orders)
+               ;; (On a page they are taken back when the bar line is drawn. Here nobody draws one.)
+               (ly:context-set-property! (ly:context-property-where-defined context 'repeatCommands) 'repeatCommands '()))))
        (let ((sign (ly:context-property context 'whichBar)))
          (if (and (string? sign) (not (member sign '("" "|" "-")))) (say "bar sign" sign)))
        (let ((now (ly:moment-main (ly:context-current-moment context)))
@@ -326,7 +436,7 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
 % What else stands at the notes makes a player join them, or cut them short, or play them louder. A
 % note file knows of it only by what came of it, and of a slur or an "fp" nothing at all. So this is
 % written down as well: for each note whether it is slurred on to the next, and the signs at it; and
-% for each staff its name on the page, and the letters, wedges and words that stand there. Of each
+% for each staff its name on the page, and the signs at its rests, letters, wedges and words. Of each
 % staff the first notes say which track of the file it became. A note that is held on under a tie is
 % written down as well, for its slur is the one that counts then. And a note file has no names for its
 % keys: whether a black one was typed as C sharp or as D flat is told where it changes within a staff.
@@ -350,7 +460,7 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
 #(define slurs 0)
 #(define ((signs number) context)
    (let ((keys '()) (marks '()) (open #f) (starts #f) (stops #f) (told 0)
-         (strokes #f) (tied '()) (ties #f) (own '()) (clef #f))
+         (strokes #f) (tied '()) (ties #f) (own '()) (clef #f) (silence "-"))
      (define (now) (ly:moment-main (ly:context-current-moment context)))
      (define (is-little) (not (zero? (ly:moment-grace (ly:context-current-moment context)))))
      (define is-cue (eq? 'CueVoice (ly:context-name context)))
@@ -371,6 +481,9 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
                (say "name" (in-words (ly:context-property context 'instrumentName "")) "|"
                     (in-words (ly:context-property context 'shortInstrumentName "")))))))
      (define (finger digit) (format #f "f~a" digit))
+     ;; (A skip that takes no time has no length at all.)
+     (define (is-silent event)
+       (let ((its (ly:event-property event 'length #f))) (if (ly:moment? its) (set! silence (ly:moment-main its)))))
      (define (signs-of event kind property)
        (filter-map (lambda (one) (and (memq kind (ly:event-property one 'class)) (ly:event-property one property #f)))
                    (ly:event-property event 'articulations)))
@@ -385,7 +498,9 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
                 (set! keys (cons (cons key (append (signs-of event 'articulation-event 'articulation-type)
                                                    (map finger (signs-of event 'fingering-event 'digit))))
                                  keys))
-                (if (is-little) (say "little" key (ly:moment-main (ly:event-property event 'length))))
+                (if (is-little)
+                    (begin (say "little" key (ly:moment-main (ly:event-property event 'length)))
+                           (say "early" key (ly:moment-grace (ly:context-current-moment context)))))
                 (if (integer? key)
                     (let ((its (+ (* 12 (staff-of number context)) (modulo key 12)))
                           (letter (letter-of (if (ly:pitch? moved) (ly:pitch-transpose pitch moved) pitch))))
@@ -400,6 +515,15 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
        ((articulation-event performer event)
         (let ((name (ly:event-property event 'articulation-type #f)))
           (if name (set! marks (cons name marks)))))
+       ((rest-event performer event) (is-silent event))
+       ((skip-event performer event) (is-silent event))
+       ((multi-measure-rest-event performer event) (is-silent event))
+       ;; (Over a rest of whole bars a sign is an event of its own, and a fermata was a text there once.)
+       ((multi-measure-articulation-event performer event)
+        (let ((name (ly:event-property event 'articulation-type #f)))
+          (if name (set! marks (cons name marks)))))
+       ((multi-measure-text-event performer event)
+        (if (string-contains (in-words (ly:event-property event 'text)) "fermata") (set! marks (cons 'fermata marks))))
        ((slur-event performer event)
         (if (eqv? START (ly:event-property event 'span-direction)) (set! starts #t) (set! stops #t)))
        ((phrasing-slur-event performer event)
@@ -425,6 +549,8 @@ breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length
        (if (and stops open)
            (begin (display (format #f "joined ~a\n" open) (current-error-port)) (set! open #f)))
        (if (and starts (not open)) (begin (set! slurs (1+ slurs)) (set! open slurs)))
+       ;; (What stands at a rest, or by itself in a voice that says nothing else.)
+       (if (and (null? keys) (pair? marks) (not (is-little))) (apply say "rest" silence (delete-duplicates marks)))
        (if (and (pair? keys) (not (is-little)))
            (let ((before tied)
                  (its (list (ly:context-property context 'clefGlyph "-") (ly:context-property context 'clefPosition 0)
@@ -685,7 +811,7 @@ SPEEDS = {
     "236": {0: 126, 115.5: 56, 128.5: 80, 176.5: 126, 288.5: 56, 304.5: 80, 348.5: 138, 640.5: 84,
         1084.5: 126, 1174.5: 100, 1346.5: 66}, "244": 74, "246": 42, "247": 42, "249": [80, 64, 124], "252": 36,
     "254": 84, "256": 60, "257": 66, "259": 51, "260": 86, "266": 132, "268": 92, "276": [54, 168, 160],
-    "284": 44, "288": 48, "295": 30, "301": [97, 41, 130], "302": 60, "303": {0: 54, 40: 104, 92: 58},
+    "284": 44, "288": 48, "295": 30, "298": [{0: 100, 24: 50}, 130, {0: 30, 32: 130, 84: 30}, 170, 240, 75], "301": [97, 41, 130], "302": 60, "303": {0: 54, 40: 104, 92: 58},
     "309": 94, "310": [None, None, 64], "314": 38, "316": 100,
     "336": [{0: 42, 45: 104, 129: 54, 186: 88, 216: 48, 225: 44, 283.5: 90}, {0: 33, 10: 120, 16: 33,
         30: 120, 36: 33, 60: 120, 66: 33, 76: 120, 82: 33}, 134], "337": [None, 40, 112, 132],
@@ -790,9 +916,10 @@ GOES_BACK = {"2157"}
 WRITTEN_OUT = set("571 613 650 681 692 1001 1545 1546 1547 1552 1555 1558 1560 1581 1589".split())
 # Of these the library has a source for each player and one for the whole, and whoever wants to hear
 # such a piece wants it whole. (Of Dvořák's Seventh only the players' sources ask for notes. In the
-# others the parts of a clarinet or a horn are written in another key, and are not found in the whole.)
+# others the parts of a clarinet or a horn are written in another key, and are not found in the whole. Of the
+# Christmas concerto by Corelli the source for the sound stops behind the first violin of the second movement.)
 WHOLE = {
-    "459": "combined-score.ly", "1643": "JPSFotFConductorTransposed.ly", "1901": "DvorakSYMPH7_conductor.ly",
+    "298": "score.ly", "459": "combined-score.ly", "1643": "JPSFotFConductorTransposed.ly", "1901": "DvorakSYMPH7_conductor.ly",
     "2157": "TenthRegScore.ly",
 }  # fmt: skip
 
@@ -820,11 +947,13 @@ LEFT_OUT = {"2219"}
 # LilyPond's files play no trill. So the typists of these wrote them out in small notes, in a version of
 # the piece that is only heard. The app plays trills itself: here it takes the version for the page.
 # (Not of 1553 and 1554, where a clarinet or a horn has the notes on the page that it reads and not those
-# that it sounds, and not of 726 and 2234, whose pages say "dal Segno": that the app does not play yet.)
+# that it sounds, and not of 1546 and 1547, whose two players have a page each: what is odd there is in MENDED.)
+# And of some the version for the sound lacks what the page has: singers (442), two verses of four (1578), the
+# bass (1642), the time (1685).
 PRINTED = set(
-    "451 475 536 549 639 729 755 756 774 775 849 850 900 908 932 977 1135 1189 1192 1193 1194 1195 1196 "
-    "1210 1328 1378 1550 1556 1557 1579 1580 1582 1584 1586 1588 1688 1959 2016 2020 2045 2168 2176 2191 "
-    "2195 2220 2227".split()
+    "442 451 475 536 549 639 726 729 755 756 774 775 849 850 900 908 932 977 1135 1189 1192 1193 1194 1195 "
+    "1196 1210 1328 1378 1550 1556 1557 1578 1579 1580 1582 1584 1586 1588 1642 1685 1688 1959 2016 2020 "
+    "2045 2168 2176 2191 2195 2220 2227 2234".split()
 )
 # Who reads other notes than those that sound, where the source says nothing of it: by how many half steps,
 # and which sound he has, by what is printed in front of his staff.
@@ -842,6 +971,7 @@ STAVES = {
     "1": {1: -12, 2: -12, 3: -12, 4: -12},
     "198": {"alt": -12, "tenor": 12},
     "251": {"monostatos": -12},
+    "298": {0: "Violin 1", 1: "Violin 2", 2: "Viola", 3: "Cello"},
     "581": {"basseI": "Viola da gamba 1", "basseII": "Viola da gamba 2", "bassec": "Basso continuo"},
     "758": {"left": "Right hand", "right": "Left hand"},
     "940": {0: "Choir"},
@@ -1167,6 +1297,20 @@ def at_hand(log):
     return said
 
 
+def early_in(log):
+    """When each little note begins, and when the note it leads to, score by score and key by key (AS_PLAYED).
+
+    Only for a log that says that time went back: elsewhere they stand in the file where they belong.
+    """
+    early = collections.defaultdict(lambda: collections.defaultdict(list))
+    if "Going back in MIDI time" in log:
+        for score, when, key, before in re.findall(r"^early (\d+) \d+ (\S+) (\d+) (\S+)$", log, re.MULTILINE):
+            when = fractions.Fraction(when)
+            # (They last for this part of what their shapes say.)
+            early[score][int(key)].append((when + fractions.Fraction(9, 40) * fractions.Fraction(before), when))
+    return early
+
+
 class Staff:
     """A staff as it stands in the source: its notes with the signs at them, and what is written beside them."""
 
@@ -1243,7 +1387,7 @@ def staves_in(log):
 
 
 # What is written down of each staff besides its bar lines, as far as the pack takes it.
-BESIDE = {"note", "name", "clef", "loud", "wedge", "words", "trill", "breath", "little", "letter"}
+BESIDE = {"note", "rest", "name", "clef", "loud", "wedge", "words", "trill", "breath", "little", "letter"}
 # The commonest signs at a note stand where a note file says how fast its key was let go: no version
 # of this app has asked for that, and other programs make next to nothing of it. The rest are remarks.
 LET_GO = {"on": 1, "staccato": 2, "staccatissimo": 4, "tenuto": 8, "accent": 16, "marcato": 32, "portato": 64}
@@ -1252,23 +1396,67 @@ LET_GO = {"on": 1, "staccato": 2, "staccatissimo": 4, "tenuto": 8, "accent": 16,
 class Track:
     """A track of a file, taken apart to be written anew: what happens when, and each note with what lets it go."""
 
-    def __init__(self, data, at, end):
-        self.happens, self.struck, self.more = [], collections.defaultdict(list), []
-        sounding = collections.defaultdict(list)
+    def __init__(self, data, at, end, early=None, said=None):
+        self.happens, self.struck, self.more, self.first = [], collections.defaultdict(list), [], b""
         for time, kind, start, stop in events(data, at, end):
             what = data[start:stop]
-            if kind >= 0xFF00:
-                self.happens.append([time, bytes([0xFF, kind & 0xFF]) + written(len(what)) + what])
-                continue
-            self.happens.append([time, bytes([kind]) + what])
-            if kind >> 4 == 9 and what[1] > 0:
+            of_kind = bytes([0xFF, kind & 0xFF]) + written(len(what)) if kind >= 0xFF00 else bytes([kind])
+            self.happens.append([time, of_kind + what])
+        if early:
+            self.in_time(early, said)
+        sounding = collections.defaultdict(list)
+        for i, (time, what) in enumerate(self.happens):
+            if what[0] >> 4 == 9 and what[2] > 0:
                 # (When it is struck, which event lets it go and when, the signs at it, and which event strikes it.)
-                note = [time, None, time, set(), len(self.happens) - 1]
-                self.struck[what[0]].append(note)
-                sounding[kind & 15, what[0]].append(note)
-            elif kind >> 4 in (8, 9) and sounding[kind & 15, what[0]]:
-                note = sounding[kind & 15, what[0]].pop(0)
-                note[1], note[2] = len(self.happens) - 1, time
+                note = [time, None, time, set(), i]
+                self.struck[what[1]].append(note)
+                sounding[what[0] & 15, what[1]].append(note)
+            elif what[0] >> 4 in (8, 9) and sounding[what[0] & 15, what[1]]:
+                note = sounding[what[0] & 15, what[1]].pop(0)
+                note[1], note[2] = i, time
+
+    def in_time(self, early, said):
+        """Puts back what LilyPond writes too late. `early`: when each little note begins and when the note it leads to, key by key.
+
+        They take their time from what stands in front of them. Where that is not long enough, the first of them would
+        begin before it: time would have to go back in the file. So the two begin together there, and everything behind
+        them comes later by as much, to the end. The note in front, whose end came before its beginning, gets its time back.
+        `said`: when notes of each key begin, as far as that is known. By them it shows whether all comes later from there on.
+        """
+        struck = [(one[0], one[1][1]) for one in self.happens if one[1][0] >> 4 == 9 and one[1][2] > 0]
+        down, cut, late, passed, beat = collections.defaultdict(list), [], 0, 0, 0
+
+        def met(by, first):
+            """How many of the next notes begin where a note of their key does, if everything comes so much too late."""
+            return sum(any(abs(time - by - at) <= 1 for at in said.get(key, ())) for time, key in struck[first : first + 40])
+
+        for _, some in itertools.groupby(self.happens, key=lambda one: one[0]):
+            some, over = list(some), {}
+            keys = [what[1] if what[0] >> 4 == 9 and what[2] > 0 else None for _, what in some]
+            for i, (one, key) in enumerate(zip(some, keys, strict=True)):
+                one[0] -= late
+                if key is None:
+                    if one[1][0] >> 4 in (8, 9):
+                        if not down[one[1][1]]:
+                            over[one[1][1]] = one
+                        elif down[one[1][1]].pop(0)[0] >= one[0]:
+                            one[0] = max(one[0], beat)
+                    continue
+                # (Where a key is struck twice at once, the little note is the one behind.)
+                for at, to in early.get(key, ()) if key not in keys[i + 1 :] else ():
+                    by = one[0] - at
+                    # (That it is met itself then says nothing yet, but with a note that ended before it began it does.)
+                    if 0 < by < 200 and met(late + by, passed) > met(late, passed) + (0 if cut else 1):
+                        one[0], late, beat = at, late + by, to
+                        for end in cut:
+                            end[0] = to
+                        cut = []
+                if key in over:
+                    cut.append(over.pop(key))
+                else:
+                    down[key].append(one)
+                passed += 1
+        self.happens.sort(key=lambda one: one[0])
 
     def near(self, key, time, room):
         """The note of a key that is struck nearest to a moment, and no further from it than so much."""
@@ -1301,6 +1489,10 @@ class Track:
                 one[1] = bytes([kind, rest[0] + by, rest[1]])
             elif kind >> 4 == 12 and sound is not None:
                 one[1] = bytes([kind, sound])
+        # (Where the source names no instrument the file does not either, and a piano would play: so it is said before all else.)
+        if sound is not None and not any(what[0] >> 4 == 12 for _, what in self.happens):
+            channel = next(what[0] & 15 for _, what in self.happens if what[0] >> 4 == 9)
+            self.first = bytes([0xC0 | channel, sound])
         self.struck = collections.defaultdict(list, {key + by: notes for key, notes in self.struck.items()})
         of_key = re.compile(r"(held|little) (\d+) ")
         # (What its keys are called is not said any more: they are others.)
@@ -1340,6 +1532,7 @@ class Track:
                 if others:
                     self.more.append((time, " ".join(["note", str(key), *others])))
         remarks = [[time, remark(text)] for time, text in dict.fromkeys(self.more)]
+        remarks += [[0, self.first]] if self.first else []
         everything = [*((time, 0, what) for time, what in remarks), *((time, 1, what) for time, what in self.happens if what)]
         out, now = b"", 0
         for time, _, what in sorted(everything, key=lambda one: one[:2]):
@@ -1476,26 +1669,31 @@ def struck_in(data):
     return found
 
 
-def with_bars(data, lines, said, typed):
+def with_bars(data, lines, said, typed, early):
     """The file with its bar lines where LilyPond saw them, and when its first bar begins.
 
     What the typist said of how a note is played stands where that note is struck, and so do the signs.
 
     The word that says which score it is (AS_PLAYED) is taken out.
     """
-    tracks, word = [], None
+    chunks, word = [], None
     for at, end in tracks_of(data):
         sung = [(time, data[start:stop]) for time, kind, start, stop in events(data, at, end) if kind == SUNG]
         if sung and sung[0][1].startswith(b"score "):
             word = sung[0]
         else:
-            tracks.append(Track(data, at, end))
+            chunks.append((at, end))
     if not word:
         return data, 0
     # (Little notes before the first big one begin the file, and the first bar begins after them.)
     begin, whole = word[0], 4 * struct.unpack(">H", data[12:14])[0]
     score = word[1].decode("ascii").split(" ")[1]
     staves, over_all = typed
+    little = {key: [(begin + int(whole * at), begin + round(whole * to)) for at, to in some] for key, some in early[score].items()}
+    begun = collections.defaultdict(set, {key: {at for at, _ in some} for key, some in little.items()})
+    for when, key in [note for staff in staves[score].values() if little for note in staff.notes]:
+        begun[key].add(begin + round(whole * when))
+    tracks = [Track(data, at, end, little, begun) for at, end in chunks]
     with_signs([track for track in tracks if track.struck], list(staves[score].values()), begin, whole)
     with_singers(tracks, list(staves[score].values()), begin, whole)
     for staff in staves[score].values():
@@ -1647,7 +1845,7 @@ def files_of(piece):
         room = os.path.join(WORK, piece["id"], str(k))
         names = glob.glob(os.path.join(room, "*.mid*"))
         log = open(os.path.join(room, "log"), encoding="utf8", errors="replace").read() if names else ""
-        lines, said, typed = bar_lines(log), at_hand(log), staves_in(log)
+        lines, said, typed, early = bar_lines(log), at_hand(log), staves_in(log), early_in(log)
         # A version for the page beside one for the sound: one of them is taken, and the other is only looked at.
         # (What is only printed beside pieces that are played is an example in a book, or a riddle to be solved.)
         kinds = dict(re.findall(r"^kind (\d+) (\w+)$", log, re.M)) | AS_HEARD.get(piece["id"], {})
@@ -1664,7 +1862,7 @@ def files_of(piece):
                 if (best := max(met, key=met.get)) and met[best] >= 0.5 * len(keys):
                     with_other(staves, rest[best], is_page)
         for name in sorted(names, key=lambda n: natural(re.sub(r"\.midi?$", "", os.path.basename(n)))):
-            data, begin = with_bars(open(name, "rb").read(), lines, said, typed)
+            data, begin = with_bars(open(name, "rb").read(), lines, said, typed, early)
             struck, speeds = notes(data, begin)
             if struck.total() >= 8:
                 got.append((data, struck, speeds))

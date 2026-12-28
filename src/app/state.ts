@@ -17,6 +17,7 @@ import { Catalog } from '../engine/skills/catalog';
 import { Learner } from '../engine/skills/learner';
 import type { AttemptData, SkillDef } from '../engine/skills/types';
 import { EXAMPLE, EXAMPLE_ID } from '../content/verses';
+import { waysByHand } from '../content/ways';
 import { changeOf } from '../engine/songs/changed';
 import {
   builtInSongs,
@@ -28,6 +29,7 @@ import {
   type Song,
   type SongRecord,
 } from '../engine/songs/library';
+import { withItsTurns } from '../engine/songs/turns';
 import { midiInputs, setMidiChannel } from '../midi/midi';
 import { RepriseDb } from '../store/db';
 import { Store } from '../store/store';
@@ -115,7 +117,9 @@ export function learner(): Learner {
 export const isLearned = (skill: string): boolean => inHand(skill, learner(), catalog.value);
 
 /** A song from its record. One that is loaded already, with the same notes in the same pieces, is not read again. */
-function songFrom(record: SongRecord): Song {
+function songFrom(kept: SongRecord): Song {
+  // (Where only its library knows the way through it, it waits to be read again.)
+  const record = waysByHand(kept.terms?.url ?? '') ? kept : withItsTurns(kept);
   const have = [...songs.peek(), ...verses.peek()].find((song) => song.id === record.id);
   const pieces = (it: SongRecord) => `${it.cuts ?? ''}/${it.sections ?? ''}/${it.first ?? ''}`;
   const isSame = have?.abc === record.abc && pieces(have) === pieces(record);

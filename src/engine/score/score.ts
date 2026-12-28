@@ -27,8 +27,8 @@ import { parseChord, type Chord } from '../music/chords';
 import { asksOf, type Asks } from './asks';
 import { isLoudSign, type LoudSign } from './loudness';
 import { handIn, takeFor, type AtHand } from './athand';
-import { mainPace, pacesHeld, pacesIn, type Paces, type Timed } from './pace';
-import { parseEndings, unrollRepeats } from './repeats';
+import { isEye, mainPace, pacesHeld, pacesIn, type Eye, type Paces, type Timed } from './pace';
+import { parseEndings, unrollRepeats, waysIn } from './repeats';
 import type { Said } from './says';
 import { beatTicksFor, HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE } from './ticks';
 import { usualTempo } from './usual';
@@ -122,6 +122,8 @@ export interface ScoreVoice {
   loud: LoudSign[];
   /** The words above it that are not sung. */
   says: Said[];
+  /** The notes and rests in it on which everybody waits. */
+  eyes: Eye[];
 }
 
 /** One sounding of a note in playing order, with repeats unrolled. */
@@ -256,6 +258,7 @@ interface VoiceState {
   rests: ScoreRest[];
   loud: LoudSign[];
   says: Said[];
+  eyes: Eye[];
   /** How many curved lines are on their way. */
   slurs: number;
   /** Notes and rests carry the ordinal of their bar until numbering is known. */
@@ -463,6 +466,7 @@ export function parseScore(abc: string): Score {
             rests: [],
             loud: [],
             says: [],
+            eyes: [],
             slurs: 0,
             barOrdinals: new Map(),
           };
@@ -532,9 +536,11 @@ export function parseScore(abc: string): Score {
                 state.tupletLeft -= 1;
               }
               const durTicks = toTicks(duration);
-              for (const name of el.decoration ?? [])
-                if (isLoudSign(name))
-                  state.loud.push({ at: state.tick, until: state.tick + durTicks, name });
+              const until = state.tick + durTicks;
+              for (const name of el.decoration ?? []) {
+                if (isLoudSign(name)) state.loud.push({ at: state.tick, until, name });
+                if (isEye(name)) state.eyes.push({ from: state.tick, to: until });
+              }
               const says = saysAt(el.chord);
               if (says) state.says.push({ at: state.tick, says });
               state.slurs = slursBehind(state.slurs, el);
@@ -714,6 +720,7 @@ export function parseScore(abc: string): Score {
       rests: state.rests,
       loud: state.loud,
       says: state.says,
+      eyes: state.eyes,
     };
   });
   for (const symbol of chordSymbols) symbol.bar = numberOf(chordOrdinals.get(symbol) ?? 0);
@@ -764,7 +771,7 @@ export function parseScore(abc: string): Score {
     bars,
     barCount: bars.filter((b) => b.number > 0).length,
     totalTicks,
-    playOrder: unrollRepeats(bars),
+    playOrder: unrollRepeats(bars, waysIn(abc)),
     hasLyrics: notes.some((n) => n.lyric !== undefined),
     warnings,
     ...(drums.some((bar) => bar?.length) ? { drums } : {}),
@@ -808,6 +815,20 @@ export function performNotes(score: Score, source: readonly ScoreNote[]): Perfor
     clock += bar.lengthTicks;
   }
   return out;
+}
+
+/** The places on which everybody waits, in playing order. */
+export function performEyes({ voices, bars, playOrder }: Score): Eye[] {
+  const all = voices.flatMap(({ eyes }) => eyes);
+  let clock = 0;
+  return playOrder.flatMap((b) => {
+    const { startTick, lengthTicks } = bars[b]!;
+    const later = clock - startTick;
+    clock += lengthTicks;
+    return all
+      .filter(({ from }) => from >= startTick && from < startTick + lengthTicks)
+      .map(({ from, to }) => ({ from: from + later, to: to + later }));
+  });
 }
 
 /** A stroke on a drum where it falls as the song is played. */

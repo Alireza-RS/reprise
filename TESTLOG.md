@@ -4039,3 +4039,36 @@ to see, many a button looked like a link, and "Add a song" opened without the cu
 | The plugin's main file | 4.380 MB of the 4.5 that it may have |
 
 Not proven here: a real phone, and a touch screen under a real finger.
+
+## Pieces go back where they say, and everybody waits at a fermata (28 December 2026)
+
+Version 1.24.2. A check of everything had found faults that were mended for most pieces and not for all of
+them. Five are finished here, in every kind of piece: the free ones, the art songs, the old popular songs and
+files of one's own. "D.C.", "D.S.", "Fine" and "Coda" were printed and not followed, so that a minuet stopped
+after its trio. Everybody waits at a fermata now, over a rest too. Two notes with strokes between them are
+struck in turn. Turns and trills in files of MuseScore 4 are read. And the last free pieces that were not what
+their sources say are made anew.
+
+| Measured on all 4,321 pages | |
+| --- | --- |
+| Pages with words or signs that send whoever plays back | 259, each looked at. 168 of them go back now, and that is 3 hours and 11 minutes of music that nobody heard before. In the others all of it is written out, or the words lead to another page |
+| Bars with a fermata | 3,842, and everybody waits in each |
+| Two notes in turn | 2,419 pairs in 95 art songs, up to now two long notes |
+| Turns and trills of MuseScore 4 against the same songs in MusicXML | 715 of 717 the same |
+| Free pieces made anew | 274, the other 1,716 are the same as before to the last byte |
+| Notes that ended too early, against the free pieces' own note files | 16,559 of 2.5 million, before 28,979 |
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,081, all pass |
+| 85 of the browser tests, all that show or play notes | all pass. One of them, keys struck at once through a cable, failed while four ran side by side, and passed three times alone |
+| The plugin's main file | 4.399 MB of the 4.5 that it may have |
+
+Left as they are, each for a reason. Eight pieces send whoever plays to another page of a book, or to another
+piece in it (Mutopia's 408, 409, 462, 518, 520, 1422, 1507 and 2224), and the app plays page by page. On two pages
+(1855 and 1860) no end is printed. In one concerto (1635) nobody ever typed the solo clarinet, and the app says so. The text
+in which songs are kept has no sign for two notes in turn, so each stroke stands on the page as a note of its
+own. A song with three verses or more on one tune is still sung with its first.
+
+Not proven here: nobody has listened to it.

@@ -19,7 +19,7 @@ import {
   type Tuplet,
 } from '../score/sheet';
 import { spellOne } from '../score/spell';
-import { FileTrouble, type FileSong, type Placed } from './filesong';
+import { FileTrouble, type FileSong, type Mark, type Placed } from './filesong';
 import { lettersIn, type Loudness } from './loud';
 import {
   barAt,
@@ -45,6 +45,8 @@ import {
   sungAs,
   syllable,
 } from './reading';
+import { rollOf, type Turning } from './tremolo';
+import { sending } from './ways';
 import { isSpeed, meaning } from './words';
 import { child, childrenOf, numberAt, textAt, type Xml } from './xml';
 
@@ -62,8 +64,8 @@ const SIGNS: readonly [RegExp, string][] = [
   [/^marcato/i, '!marcato!'],
   [/^fermata/i, '!fermata!'],
   [/^trill$/i, '!trill!'],
-  [/^mordent$/i, '!lowermordent!'],
-  [/^(prall|shorttrill)$/i, '!uppermordent!'],
+  [/^(up|down)?mordent$/i, '!lowermordent!'],
+  [/prall|^shorttrill$/i, '!uppermordent!'],
   [/^turn$/i, '!turn!'],
   [/^(reverseturn|turninverted)$/i, '!invertedturn!'],
   [/^upbow$/i, '!upbow!'],
@@ -198,10 +200,12 @@ export function readMuseScore(root: Xml, forWhat = ''): FileSong {
       for (const [b, list] of bars)
         for (const { at, event } of list)
           for (const pitch of event.pitches) {
-            // A note that a curve leads onto is the same stroke still.
-            if (kit.held.has(pitch)) continue;
+            const strokes = rollOf(at, eventTicks(event), event.shape, event.signs);
+            // A note that a curve leads onto is the same stroke still, or the same roll.
+            if (kit.held.has(pitch) && strokes.length < 2) continue;
             const loud = /!accent!|!marcato!/.test(event.signs ?? '') ? ACCENT : FIRM;
-            beat(part, b, { at: Math.round(at), key: spelledToMidi(pitch), loud });
+            for (const one of strokes)
+              beat(part, b, { at: Math.round(one), key: spelledToMidi(pitch), loud });
           }
   return putTogether(parts, frame, namesIn(score), forWhat);
 }
@@ -225,6 +229,13 @@ function namesIn(score: Xml): { title: string; composer: string } {
   };
 }
 
+/** The bow that joins two syllables, and two signs that send whoever plays elsewhere. */
+const SPOKEN = [
+  [/elision/i, '\u203f'],
+  [/^segno/, '\ue047'],
+  [/^coda/, '\ue048'],
+] as const;
+
 /** All words inside an element, those of its children at their places. */
 function wordsIn(node: Xml | undefined): string {
   if (!node) return '';
@@ -232,8 +243,9 @@ function wordsIn(node: Xml | undefined): string {
   let from = 0;
   for (const inner of node.children) {
     out += node.text.slice(from, inner.at);
-    // A sign by its name. Only the bow that joins two syllables means something in words.
-    out += inner.name === 'sym' ? (/elision/i.test(inner.text) ? '\u203f' : '') : wordsIn(inner);
+    // A sign by its name. Few of them mean something in words.
+    const sign = SPOKEN.find(([name]) => name.test(inner.text));
+    out += inner.name === 'sym' ? (sign?.[1] ?? '') : wordsIn(inner);
     from = inner.at;
   }
   return (out + node.text.slice(from)).trim();
@@ -308,20 +320,27 @@ function readFrame(music: readonly (readonly Xml[])[], frame: Frame): Count[] {
     start += given || (meterTicks(meter) * stretch.of) / stretch.n;
     if (child(first, 'startRepeat')) bar.opens = true;
     if (child(first, 'endRepeat')) bar.closes = true;
-    for (const jump of childrenOf(first, 'Jump')) {
-      frame.jumps = true;
-      const signs = textAt(jump, 'jumpTo') === 'start' ? '!D.C.!' : '!D.S.!';
-      frame.marks.push({ bar: b, at: frame.lengths[b]!, signs });
-    }
-    for (const marker of childrenOf(first, 'Marker')) {
-      const label = textAt(marker, 'label');
-      if (/segno/i.test(label)) frame.marks.push({ bar: b, at: 0, signs: '!segno!' });
-      else if (label === 'fine')
-        frame.marks.push({ bar: b, at: frame.lengths[b]!, signs: '!fine!' });
-      else if (/coda/i.test(label)) frame.marks.push({ bar: b, at: 0, signs: '!coda!' });
+    for (const el of [...childrenOf(first, 'Marker'), ...childrenOf(first, 'Jump')]) {
+      const label = textAt(el, 'label');
+      const says = wordsIn(child(el, 'text'));
+      const its = sending(says) ?? { ...meantBy(el, label), ...(says ? { says } : {}) };
+      // (What the program calls "coda" is where one leaves for it. It is itself its "codab".)
+      const isEnd = el.name === 'Jump' || label === 'fine' || label === 'coda';
+      frame.marks.push({ bar: b, at: isEnd ? frame.lengths[b]! : 0, ...its });
     }
   }
   return counts;
+}
+
+/** What a sign, or an order to go elsewhere, means to the program, whatever words somebody gave it. */
+function meantBy(el: Xml, label: string): Pick<Mark, 'says' | 'signs'> {
+  if (el.name === 'Jump') {
+    const until = { fine: ' al Fine', coda: ' al Coda' }[textAt(el, 'playUntil')] ?? '';
+    return { says: `${textAt(el, 'jumpTo') === 'start' ? 'D.C.' : 'D.S.'}${until}` };
+  }
+  if (label === 'fine') return { says: 'Fine' };
+  const [sign] = /segno|coda/i.exec(label) ?? [];
+  return sign ? { signs: `!${sign.toLowerCase()}!` } : {};
 }
 
 function clefOf(name: string): SheetClef {
@@ -358,6 +377,8 @@ function readLine(elements: readonly Xml[], where: Where): void {
   /** Small notes that are played after their note. In the file they stand before it, the last one first. */
   let after: SpelledNote[] = [];
   const before = new Map<number, Placed>();
+  /** Notes that are to take turns with the next one, by their voices. */
+  const turning = new Map<number, Turning>();
   let above = '';
 
   const together = (ratios: readonly Tuplet[]): Tuplet | undefined => {
@@ -387,8 +408,9 @@ function readLine(elements: readonly Xml[], where: Where): void {
     }
     const tuplet = tupletOf(el);
     const length = lengthIn(child(el, 'duration'));
-    const given = length && Math.round((length * ratio.of) / ratio.n);
-    // Two notes that alternate quickly are both printed as long as they last together.
+    const { n, of } = tuplet ?? { n: 1, of: 1 };
+    const given = length && Math.round((length * of) / n);
+    // Two notes that take turns are both printed as long as they last together.
     const read = shape && { shape, ...(tuplet ? { tuplet } : {}) };
     const ticks = given ?? (read ? eventTicks(read) : 0);
     const isAsPrinted = read && Math.abs(eventTicks(read) - ticks) <= HAIR;
@@ -417,6 +439,12 @@ function readLine(elements: readonly Xml[], where: Where): void {
     place(part, list, start, whole, shapes);
     before.set(voice, list.at(-1)!);
     const id = `${Math.max(1, number)}/${staff.number}.${voice + 1}`;
+    const first = turning.get(voice);
+    turning.delete(voice);
+    if (first) part.turns.push({ ...first, other: { voice: id, spot: [b, start] } });
+    const strokes = strokesOf(el, 'c');
+    if (strokes && shape)
+      turning.set(voice, { voice: id, spot: [b, start], printed: shape, strokes });
     for (const line of childrenOf(el, 'Spanner')) {
       const far = line.attrs.type === 'Slur' && child(child(line, 'next'), 'location');
       if (!far) continue;
@@ -443,7 +471,7 @@ function readLine(elements: readonly Xml[], where: Where): void {
     if (isFast && isFirst && b === 0 && at <= HAIR && !frame.mood) {
       const { says } = meaning(text);
       if (says) frame.mood = says;
-    } else hear(part, staff.number, [b, at], text);
+    } else hear(part, frame, staff.number, [b, at], text);
   };
 
   for (const el of elements) {
@@ -686,20 +714,26 @@ function wordOf(el: Xml): { word?: string; joined?: boolean } {
   return { word: syllable(wordsIn(child(first, 'text'))), ...(goesOn ? { joined: true } : {}) };
 }
 
+/** Strokes through a stem ("r8" is one of them, "r16" are two), or between it and the next one ("c8"). */
+function strokesOf(el: Xml, kind: 'r' | 'c'): number {
+  const names = ['Tremolo', 'TremoloSingleChord', 'TremoloTwoChord'];
+  const said = names.map((name) => textAt(child(el, name), 'subtype')).join('');
+  const [, one, many] = /^([rc])(8|16|32|64)$/.exec(said) ?? [];
+  return one === kind ? Math.log2(Number(many)) - 2 : 0;
+}
+
 function signsOf(el: Xml): string {
   const out: string[] = [];
-  for (const sign of childrenOf(el, 'Articulation')) {
+  // (Ornaments have an element of their own since version 4.)
+  for (const sign of [...childrenOf(el, 'Articulation'), ...childrenOf(el, 'Ornament')]) {
     const name = textAt(sign, 'subtype')
       .replace(/^(artic|ornament|strings)/, '')
       .replace(/(Above|Below)$/, '');
     for (const [test, written] of SIGNS) if (test.test(name)) out.push(written);
   }
   if (child(el, 'Arpeggio')) out.push('!arpeggio!');
-  // Strokes through the stem: "r8" is one of them, "r16" are two.
-  const strokes = /^r(8|16|32|64)$/.exec(
-    textAt(child(el, 'Tremolo') ?? child(el, 'TremoloSingleChord'), 'subtype'),
-  );
-  if (strokes) out.push(`!${'/'.repeat(Math.log2(Number(strokes[1])) - 2)}!`);
+  const strokes = strokesOf(el, 'r');
+  if (strokes) out.push(`!${'/'.repeat(strokes)}!`);
   for (const note of childrenOf(el, 'Note'))
     for (const finger of childrenOf(note, 'Fingering')) {
       const text = wordsIn(child(finger, 'text'));

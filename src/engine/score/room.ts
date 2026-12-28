@@ -12,6 +12,7 @@ import {
   barLength,
   eventTicks,
   inForce,
+  isHidden,
   onlyVoices,
   signatureOf,
   type Sheet,
@@ -164,7 +165,7 @@ function itemOf(
 ): Item {
   const { base, dots } = event.shape;
   const isRest = event.pitches.length === 0;
-  if (isRest && event.unseen && !event.tuplet) return { at, left: 0, right: 0 };
+  if (isHidden(event)) return { at, left: 0, right: 0 };
   const head = isRest ? (RESTS[base] ?? REST) : (HEADS[base] ?? HEAD);
   let left = 0;
   let right = head;

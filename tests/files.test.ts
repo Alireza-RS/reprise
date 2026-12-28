@@ -165,17 +165,6 @@ describe('MusicXML from the wild', () => {
     expect(song.sheet.bars[0]!.drums).toBeUndefined();
   });
 
-  it('says when the page sends the reader back', () => {
-    const song = page([
-      [
-        note('C4', 48),
-        `${note('D4', 48)}<direction><direction-type><words>D.C.</words></direction-type><sound dacapo="yes"/></direction>`,
-      ],
-    ]);
-    expect(song.remarks.join()).toContain('plays straight on');
-    expect(whole(song).bars[1]!.voices[0]![0]!.signs).toBe('!D.C.!');
-  });
-
   it('trusts the length where a dot is missing, and the shape where a third is rounded', () => {
     const third =
       '<type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
@@ -193,6 +182,27 @@ describe('MusicXML from the wild', () => {
       (2 * Q) / 3,
       Q,
     ]);
+  });
+
+  it('writes out two notes that take turns, and waits at the last of them', () => {
+    const turn = (pitch: string, type: string, more = '') =>
+      note(
+        pitch,
+        12,
+        `<type>half</type><time-modification><actual-notes>2</actual-notes><normal-notes>1</normal-notes></time-modification><notations><ornaments><tremolo type="${type}">1</tremolo></ornaments>${more}</notations>`,
+      );
+    const song = page([
+      [`${turn('C4', 'start', '<fermata/>')}${turn('E4', 'stop')}${note('G4', 24)}`],
+    ]);
+    expect(heard(song)).toEqual([
+      '0:60 0+0.5',
+      '0:64 0.5+0.5',
+      '0:60 1+0.5',
+      '0:64 1.5+0.5',
+      '0:67 2+2',
+    ]);
+    const [events] = song.sheet.bars[0]!.voices;
+    expect(events!.map((e) => e.signs ?? '')).toEqual(['', '', '', '!fermata!', '']);
   });
 
   it('goes back and forth in a bar as far as it is told, and no further', () => {
@@ -447,6 +457,16 @@ describe('MuseScore from the wild', () => {
       ],
     ]);
     expect(heard(both)).toEqual(['0:60 0+2', '0:64 2+2']);
+    // With strokes between them every turn is written out.
+    const strokes = '<TremoloTwoChord><subtype>c16</subtype></TremoloTwoChord>';
+    const turns = museScore([
+      [
+        `<voice>${common}${chord('whole', head(60), `<duration>1/2</duration>${strokes}`)}${chord('whole', head(64, 18), '<duration>1/2</duration>')}</voice>`,
+      ],
+    ]);
+    expect(heard(turns)).toEqual(
+      Array.from({ length: 16 }, (_, i) => `0:${i % 2 ? 64 : 60} ${i / 4}+0.25`),
+    );
   });
 
   it('passes over a staff that repeats another one as numbers on strings', () => {
