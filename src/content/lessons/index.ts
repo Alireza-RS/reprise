@@ -10,6 +10,7 @@ import { HARMONY_LESSONS } from './harmony';
 import { INSTRUMENT_LESSONS } from './instruments';
 import { MACHINE_LESSONS } from './machine';
 import { NOTATION_LESSONS } from './notation';
+import { PIECE_LESSONS } from './piece';
 import { PITCH_LESSONS } from './pitch';
 import { TIME_LESSONS } from './time';
 import type { Lesson } from './types';
@@ -32,6 +33,7 @@ const ALL = new Map(
     ...TIME_LESSONS,
     ...HARMONY_LESSONS,
     ...INSTRUMENT_LESSONS,
+    ...PIECE_LESSONS,
     ...AVAZ_LESSONS,
     ...MACHINE_LESSONS,
   ].map((lesson) => [lesson.id, lesson]),
@@ -89,6 +91,12 @@ export const CHAPTERS: readonly Chapter[] = [
       'string',
       'tuning',
     ],
+  ),
+  chapter(
+    'piece',
+    'How a piece works',
+    'What a piece does with its notes: several tunes at once, the sentences of a tune, and what comes back.',
+    ['streams', 'following', 'counterpoint', 'sentences', 'returns'],
   ),
   chapter('app', 'How this app works', 'What it hears, what it guesses, and when it asks again.', [
     'onset',

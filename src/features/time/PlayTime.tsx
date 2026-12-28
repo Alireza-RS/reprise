@@ -271,7 +271,7 @@ function TimedPassage({
   const { drumsKeepTime } = prefs.value;
   const drumsWanted =
     beaten.length > 0 &&
-    !restingIn(song.id).includes(DRUMS) &&
+    !restingIn(song.id)?.includes(DRUMS) &&
     (drumsKeepTime === 'always' || (drumsKeepTime === 'cable' && micState.value !== 'on'));
   useEffect(() => {
     if (drumsWanted) void fetchDrums().catch(() => undefined);

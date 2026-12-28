@@ -10,6 +10,7 @@ import {
 } from '../engine/session/planner';
 import { SOLO_SKILL } from '../engine/skills/catalog';
 import { isHeard, isStrummed, isSung, type SkillDef } from '../engine/skills/types';
+import { LINES_SKILL } from '../engine/works/which';
 import { shapeFrom, type Prefs } from './prefs';
 import { canRun, catalog, learner, now, prefs, savePrefs, solos } from './state';
 
@@ -51,6 +52,8 @@ export const leftOut = (): { what: Elsewhere; until: number }[] =>
 export function sessionCan(def: SkillDef, by: Prefs = prefs.value): boolean {
   if (isSung(def) && by.areasOff.includes('voice')) return false;
   if (def.id === SOLO_SKILL && solos.value.length === 0) return false;
+  // Three violins of a real piece: first met on its own pages, where they are fetched and shown.
+  if (def.id === LINES_SKILL && !learner().introduced(def.id)) return false;
   const place = elsewhere(def);
   if (place && isOut(place, by)) return false;
   return hasDrill(def.drill) && canRun(def) && !by.areasOff.includes(def.area);

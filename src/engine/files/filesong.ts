@@ -257,7 +257,7 @@ function cutEvent(event: SheetEvent, start: number, at: number, meter: Meter): S
   const isRest = event.pitches.length === 0;
   const first = cutAt(start, at - start, meter, isRest);
   const second = cutAt(at, start + eventTicks(event) - at, meter, isRest);
-  const { chord: _c, word: _w, joined: _j, grace: _g, signs: _s, ...bare } = event;
+  const { chord: _c, word: _w, joined: _j, grace: _g, signs: _s, says: _t, ...bare } = event;
   const all = [...first, ...second];
   return all.map((shape, i) => ({
     ...(i === 0 ? event : bare),

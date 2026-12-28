@@ -9,6 +9,7 @@ import { fetchInstrument, hasInstrument, isHeld, reachOf } from '../../audio/ins
 import { fetchPiano, hasPiano } from '../../audio/piano';
 import type { Manner } from '../../engine/freestyle/takes';
 import { midiToHz } from '../../engine/music/pitch';
+import { isSinger } from '../../engine/score/players';
 import { lifts, notes, pedal } from '../../input/hub';
 import { FAMILIES, type Playable } from './families';
 import { gainOf, growing, makeHands, type Growth, type Hands } from './hands';
@@ -26,7 +27,7 @@ const BLOWN: ReadonlySet<Playable> = new Set(
   FAMILIES.flatMap(({ name, of }) => (name.startsWith('Blown') ? of : [])),
 );
 /** Whether its player has one breath for all notes. */
-export const hasOneBreath = (name: Playable): boolean => BLOWN.has(name);
+export const hasOneBreath = (name: Playable): boolean => BLOWN.has(name) || isSinger(name);
 
 /** Whether a note of it lasts for as long as its key is down, so that it can grow and sway. */
 export const canGrow = (name: Playable): boolean => name !== 'piano' && isHeld(name);

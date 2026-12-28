@@ -26,13 +26,15 @@ import hostCss from '../styles/host.css?inline';
 import skillsCss from '../styles/skills.css?inline';
 import songsCss from '../styles/songs.css?inline';
 import voiceCss from '../styles/voice.css?inline';
+import worksCss from '../styles/works.css?inline';
 import tasteCss from '../styles/taste.css?inline';
 import { fitToBox } from './css';
 import { folderInVault } from './folder';
 import type ReprisePlugin from './main';
 import { asSpelled, foldersWithRecord, tidyPath, whyNot } from './paths';
 import { readOwn, readOwnText } from './ownfiles';
-import { pianoFrom, type PianoFacts, type Shelf } from './pianofile';
+import { bringOver, oldFileOf } from './oldfiles';
+import { pianoFrom, type FileFrom, type PianoFacts, type Shelf } from './pianofile';
 import { RepriseView, VIEW_TYPE } from './view';
 
 /** The app while it is open in a view. */
@@ -150,6 +152,11 @@ function placeIn(plugin: ReprisePlugin, inUse: string): RecordPlace {
   };
 }
 
+/** The folder of the recordings, inside the plugin's own. */
+const SOUNDS = 'sounds';
+/** What the file of the piano is called beside those of the other instruments. */
+const PIANO = 'piano';
+
 type Start = typeof import('../app/start');
 
 let captureUrl = '';
@@ -180,12 +187,26 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
   const place = placeIn(plugin, folder);
   captureUrl ||= URL.createObjectURL(new Blob([captureCode], { type: 'text/javascript' }));
   const beside = plugin.manifest.dir ?? `${app.vault.configDir}/plugins/${plugin.manifest.id}`;
+  const sounds = normalizePath(`${beside}/${SOUNDS}`);
+  const soundsFolder = async () => {
+    if (!(await app.vault.adapter.exists(sounds))) await app.vault.adapter.mkdir(sounds);
+  };
   const files: Shelf = {
     readBinary: (path) => readOwn(app.vault.adapter, path),
-    writeBinary: (path, data) => app.vault.adapter.writeBinary(path, data),
+    writeBinary: async (path, data) => {
+      await soundsFolder();
+      await app.vault.adapter.writeBinary(path, data);
+    },
+    remove: async (path) => {
+      if (await app.vault.adapter.exists(path)) await app.vault.adapter.remove(path);
+    },
   };
   /** Each instrument's file is looked for beside the plugin and fetched there once, as the piano's is. */
-  const instruments = new Map<string, (mayAsk: boolean) => Promise<ArrayBuffer>>();
+  const instruments = new Map<string, FileFrom>();
+  /** (The beats are packed as MP3, everything else without loss.) */
+  const fileOf = (name: string) =>
+    normalizePath(`${sounds}/${name}.${beatOfFile(name) ? 'mp3' : 'flac'}`);
+  const olderOf = (name: string) => normalizePath(`${beside}/${oldFileOf(name)}`);
   /** A quartet fetches three at once: they are told in one notice, not in three. */
   const told = { fetched: [] as string[], missing: [] as string[], soon: 0 };
   const listed = (names: readonly string[]) =>
@@ -230,22 +251,43 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       }
     }, 1200);
   };
-  const instrument = (name: string, mayAsk: boolean): Promise<ArrayBuffer> => {
+  const instrument = (name: string, ...how: Parameters<FileFrom>): Promise<ArrayBuffer> => {
     const facts = __INSTRUMENTS__[name];
     if (!facts) return Promise.reject(new Error(`There are no recordings of the ${name}`));
     let from = instruments.get(name);
     if (!from) {
       from = pianoFrom({
         files,
-        path: normalizePath(`${beside}/instrument-${name}.mp3`),
+        path: fileOf(name),
+        older: olderOf(name),
         facts,
         ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
         say: (what) => tell(what, name),
       });
       instruments.set(name, from);
     }
-    return from(mayAsk);
+    return from(...how);
   };
+  const piano = pianoFrom({
+    files,
+    path: fileOf(PIANO),
+    older: olderOf(PIANO),
+    facts: __PIANO__,
+    ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
+    say: (what) =>
+      new Notice(
+        what === 'fetched'
+          ? `${APP_NAME} has fetched the recordings of its piano and keeps them beside the plugin.`
+          : `${APP_NAME} could not fetch the recordings of its piano. Its own plain tones play until there is a connection.`,
+        8000,
+      ),
+  });
+  const facts = { [PIANO]: __PIANO__, ...__INSTRUMENTS__ };
+  const all = Object.entries(facts).map(([name, { bytes }]) => ({ name, bytes }));
+  // What an older version left beside the code. Nobody waits for that.
+  void soundsFolder()
+    .then(() => bringOver(app.vault.adapter, beside, facts, fileOf))
+    .catch(() => undefined);
   configureHost({
     // Every vault on this device shares one storage area, so the database carries the vault's own id.
     database: `reprise-practice-v1-${(app as unknown as { appId?: string }).appId ?? app.vault.getName()}`,
@@ -265,25 +307,26 @@ async function start(plugin: ReprisePlugin): Promise<Start> {
       return { status: answer.status, data: answer.arrayBuffer };
     },
     instrument,
+    piano,
+    sounds: {
+      all,
+      // (Its length tells a file well enough here. Before it is played its fingerprint is looked at too.)
+      missing: async () => {
+        const there = await Promise.all(
+          all.map(({ name }) => app.vault.adapter.stat(fileOf(name)).catch(() => null)),
+        );
+        return all.filter(({ bytes }, i) => there[i]?.size !== bytes);
+      },
+      keep: async (name) => {
+        await (name === PIANO ? piano(true, true) : instrument(name, true, true));
+      },
+    },
     // YouTube shows a film only to a page that says where it lies, and one that lies inside a
     // program cannot. For the films in notes Obsidian has a page of its own on the web, which can,
     // and which answers whoever says that it is Obsidian. (Anywhere else it is as on the web.)
     ...(/obsidian/i.test(navigator.userAgent) && {
       film: (name: string, from: number) =>
         `https://releases.obsidian.md/youtube?v=${name}&start=${from}`,
-    }),
-    piano: pianoFrom({
-      files,
-      path: normalizePath(`${beside}/piano.mp3`),
-      facts: __PIANO__,
-      ask: async (url) => (await requestUrl({ url, throw: false })).arrayBuffer,
-      say: (what) =>
-        new Notice(
-          what === 'fetched'
-            ? `${APP_NAME} has fetched the recordings of its piano and keeps them beside the plugin.`
-            : `${APP_NAME} could not fetch the recordings of its piano. Its own plain tones play until there is a connection.`,
-          8000,
-        ),
     }),
     opening: Platform.isDesktop
       ? {
@@ -354,7 +397,7 @@ export async function openApp(
   into.empty();
   const { frame, root } = boxIn(
     into,
-    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${chordsCss}\n${chartsCss}\n${recordingCss}\n${guitarCss}\n${freestyleCss}\n${handsCss}\n${farsiCss}`,
+    `${boxCss}\n${baseCss}\n${boardCss}\n${songsCss}\n${voiceCss}\n${skillsCss}\n${tasteCss}\n${earCss}\n${chordsCss}\n${chartsCss}\n${recordingCss}\n${guitarCss}\n${freestyleCss}\n${handsCss}\n${farsiCss}\n${worksCss}`,
   );
   frame.style.height = '100%';
   root.dataset.testid = 'reprise-app';

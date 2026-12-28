@@ -326,6 +326,9 @@ export function ListenCard() {
         <a class="card-aside" href={href('ear')} data-testid="to-ear">
           Ear games
         </a>
+        <a class="card-aside" href={href('works')} data-testid="to-works">
+          How a piece works
+        </a>
       </p>
     </Card>
   );

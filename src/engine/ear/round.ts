@@ -8,7 +8,7 @@
 // be heard.
 
 import type { Grade } from '../schedule/scheduler';
-import type { Game, Question } from './games';
+import type { Question } from './games';
 
 /** So many may go wrong in a round that still counts as got through. */
 export const SLIPS = 1;
@@ -95,17 +95,23 @@ export interface Asked {
 /** The same answer comes at most so many times in a row: a fourth time nobody trusts their ear any more. */
 const IN_A_ROW = 3;
 
-export class Round {
+/** What a round needs of a game: its answers, and questions that have one of them for the right one. */
+export interface Asking<Q extends { right: string }> {
+  answers: readonly string[];
+  make: (level: number, right: string, roll: () => number) => Q;
+}
+
+export class Round<Q extends { right: string } = Question> {
   readonly asked: Asked[] = [];
   readonly of: number;
-  question: Question;
+  question: Q;
   /** The level of the question in hand. */
   at: number;
   /** An answer that was missed comes back in the question after the next. */
   private readonly again: { answer: string; from: number }[] = [];
 
   constructor(
-    private readonly game: Game,
+    private readonly game: Asking<Q>,
     /** The level that this round is about. */
     readonly level: number,
     private readonly roll: () => number,
@@ -115,7 +121,7 @@ export class Round {
     this.question = this.make();
   }
 
-  private make(): Question {
+  private make(): Q {
     const { answers } = this.game;
     const lately = this.asked.slice(-IN_A_ROW).map((one) => one.right);
     const isStale = (answer: string) =>

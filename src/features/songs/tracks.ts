@@ -183,7 +183,7 @@ export async function dropTracks(id: string, { tracks }: Tracks): Promise<void> 
   await store.deleteDoc(TRACKS, id);
   inTracks.value = inTracks.peek().filter((one) => one.id !== id);
   for (const { file } of tracks) await store.deleteBlob(file);
-  keepResting(homeOf(id), []);
+  keepResting(homeOf(id), null);
   docsVersion.value += 1;
 }
 

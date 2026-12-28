@@ -25,7 +25,7 @@ import { currentSong } from '../engine/session/planner';
 import { timeOfBar, type Mark } from '../engine/player/piece';
 import { placeIn, sectionsOf, stepsOf } from '../engine/songs/glance';
 import {
-  heardIn,
+  sayHeard,
   instrumentsOf,
   knownOf,
   pieceNameOf,
@@ -297,7 +297,7 @@ export function SongScreen(props: { songId: string }) {
         </div>
         {(cast.length > 0 || hasDrums) && (
           <p class="small muted played-by" data-testid="song-players">
-            Played by {heardIn(players, hasDrums)}.
+            {sayHeard(players, hasDrums)}
           </p>
         )}
         {/* (While it plays they are in the bar that holds it, at the bottom of the page.) */}

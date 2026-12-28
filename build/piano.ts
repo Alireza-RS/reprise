@@ -1,5 +1,5 @@
-// The piano's recordings (see borrowed/piano) are a file of their own beside
-// the plugin's code. Inside that code they made it too big: Obsidian's own
+// The piano's recordings (see borrowed/piano) are a file of their own, in a
+// folder beside the plugin's code. Inside that code they made it too big: Obsidian's own
 // sync carries no file over 5 MB on its smaller plan.
 //
 // The code has to know the file it was built with from every other, because
@@ -12,9 +12,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { commit, source } from './facts.ts';
 
-/** Where the file lies in the repository, and what it is called beside the plugin's other files. */
-export const PIANO_FILE = 'borrowed/piano/piano.mp3';
-export const PIANO_NAME = 'piano.mp3';
+/** Where the file lies in the repository, and where in the plugin's folder: everything that sounds has a folder in there. */
+export const PIANO_FILE = 'borrowed/piano/piano.flac';
+export const PIANO_NAME = 'sounds/piano.flac';
 
 export interface PianoFacts {
   bytes: number;

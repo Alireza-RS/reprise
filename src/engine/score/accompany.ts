@@ -105,24 +105,30 @@ export function accompany(bars: readonly Bar[]): Touch[] {
 
 const wholeOf = ({ num, den }: { num: number; den: number }) => (num * TICKS_PER_WHOLE) / den;
 
-/** What goes with a tune that has chord letters above it. Nothing where there are none. */
-export function accompanySheet(sheet: Sheet): Touch[] {
+/** What goes with a tune that has chord letters above it, bar by bar in the order in which it is played. Nothing where there are none. */
+export function accompanySheet(
+  sheet: Sheet,
+  order: readonly number[] = [...sheet.bars.keys()],
+): Touch[] {
   const holds = inForce(sheet);
-  return accompany(
-    sheet.bars.map((bar, b) => {
-      const { meter } = holds[b]!;
-      const chords: { at: number; chord: Chord | null }[] = [];
-      let at = 0;
-      for (const event of bar.voices[0]!) {
-        if (event.chord) chords.push({ at, chord: parseChord(event.chord) });
-        at += eventTicks(event);
-      }
-      return { long: barLength(bar), whole: wholeOf(meter), beat: beatTicksFor(meter), chords };
-    }),
-  );
+  let held: Chord | null = null;
+  const bars = sheet.bars.map((bar, b) => {
+    const { meter } = holds[b]!;
+    const chords: { at: number; chord: Chord | null }[] = [];
+    let at = 0;
+    for (const event of bar.voices[0]!) {
+      if (event.chord) chords.push({ at, chord: parseChord(event.chord) });
+      at += eventTicks(event);
+    }
+    // Going back to a bar without a letter: the one that was written before it holds there.
+    if (held && chords[0]?.at !== 0) chords.unshift({ at: 0, chord: held });
+    if (chords.length > 0) held = chords.at(-1)!.chord;
+    return { long: barLength(bar), whole: wholeOf(meter), beat: beatTicksFor(meter), chords };
+  });
+  return accompany(order.map((b) => bars[b]!));
 }
 
-/** The same for a song in the order in which it is played, with its repeats. */
+/** The same for a song. */
 export function accompanyScore(score: Score): Touch[] {
   return accompany(
     score.playOrder.map((i) => {

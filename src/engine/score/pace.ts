@@ -144,6 +144,57 @@ export function clockOf(
   };
 }
 
+/** An eye over a note says that everybody waits on it: for half as long again as it is written, but no less than this and no more. */
+const WAITS = { share: 0.5, least: 0.3, most: 1.2 };
+
+/**
+ * The same clock with those waits in it. Where several voices have the sign over notes of other lengths,
+ * they wait on what they hold together. And where somebody moves on under the sign, nobody waits: it
+ * marks the end of a line in a tune that others play around. `moves` has the places at which something
+ * is struck, those of the notes among them.
+ */
+export function waiting(
+  clock: (place: number) => number,
+  notes: readonly { from: number; to: number; isHeld?: boolean | undefined }[],
+  moves: readonly number[] = [],
+): (place: number) => number {
+  const held: { from: number; to: number }[] = [];
+  const inOrder = notes.filter(({ isHeld }) => isHeld).sort((a, b) => a.from - b.from);
+  for (const { from, to } of inOrder) {
+    const last = held.at(-1);
+    if (last && from < last.to - HAIR) held[held.length - 1] = { from, to: Math.min(last.to, to) };
+    else held.push({ from, to });
+  }
+  if (held.length === 0) return clock;
+  const struck = [...notes.map(({ from }) => from), ...moves].sort((a, b) => a - b);
+  /** Up to `before` all waits are over that lie ahead of this one, and it takes `by` seconds more itself. */
+  const waits: { from: number; to: number; before: number; by: number }[] = [];
+  let next = 0;
+  let before = 0;
+  for (const { from, to } of held) {
+    while (next < struck.length && struck[next]! <= from + HAIR) next += 1;
+    if (next < struck.length && struck[next]! < to - HAIR) continue;
+    const lasts = clock(to) - clock(from);
+    const by = Math.min(WAITS.most, Math.max(WAITS.least, WAITS.share * lasts));
+    waits.push({ from, to, before, by });
+    before += by;
+  }
+  return (place) => {
+    let low = 0;
+    let high = waits.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (waits[middle]!.from <= place) low = middle + 1;
+      else high = middle;
+    }
+    const wait = waits[low - 1];
+    if (!wait) return clock(place);
+    const { from, to } = wait;
+    const share = to > from ? Math.min(1, (place - from) / (to - from)) : 1;
+    return clock(place) + wait.before + share * wait.by;
+  };
+}
+
 /**
  * The speed that some bars of a piece keep for the longest time, as so many times the one with which
  * the piece begins. `now` is the one in which they begin.

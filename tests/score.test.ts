@@ -12,9 +12,9 @@ import {
   performAllNotes,
   performVoice,
   ticksToSeconds,
-  unrollRepeats,
   type ScoreBar,
 } from '../src/engine/score/score';
+import { unrollRepeats } from '../src/engine/score/repeats';
 
 const Q = TICKS_PER_QUARTER;
 
@@ -263,7 +263,7 @@ describe('parseScore: rhythm', () => {
   it('uses a default tempo when none is marked', () => {
     const s = parseScore('X:1\nM:3/4\nL:1/4\nK:C\nC D E |]\n');
     expect(s.tempoGiven).toBe(false);
-    expect(s.tempoBpm).toBe(100);
+    expect(s.tempoBpm).toBe(96);
     expect(s.meter).toEqual({ num: 3, den: 4 });
   });
 

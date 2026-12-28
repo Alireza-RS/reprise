@@ -12,6 +12,7 @@ import { readMidi, type MidiHints } from './midi';
 import { MidiError, isMidi } from './midifile';
 import { isMuseScore, readMuseScore } from './musescore';
 import { isMusicXml, readMusicXml } from './musicxml';
+import { withRoles } from './singers';
 import { XmlError, decodeText, parseXml } from './xml';
 import { ZipError, isZip, openZip } from './zip';
 
@@ -61,7 +62,7 @@ async function open(data: Uint8Array, hints: MidiHints, depth = 0): Promise<File
   if (other) throw new FileTrouble(other);
   const text = decodeText(data);
   const start = text.trimStart();
-  if (start.startsWith('<')) return songs(fromXml(text));
+  if (start.startsWith('<')) return songs(fromXml(text, hints));
   if (start.startsWith('{')) return fromPack(start);
   if (/^X:/m.test(text) || /^K:/m.test(text)) return fromAbc(text);
   if (/\\(version|relative|score|header)\b/.test(text))
@@ -73,14 +74,14 @@ async function open(data: Uint8Array, hints: MidiHints, depth = 0): Promise<File
   );
 }
 
-function fromXml(text: string): FileSong {
+function fromXml(text: string, { forWhat }: MidiHints): FileSong {
   if (/^\s*(<!doctype html|<html)/i.test(text))
     throw new FileTrouble(
       'This is a web page, not a song. The link you saved probably leads to a page that has the file on it: open it there and press its download button.',
     );
   const root = parseXml(text);
-  if (isMusicXml(root)) return readMusicXml(root);
-  if (isMuseScore(root)) return readMuseScore(root);
+  if (isMusicXml(root)) return readMusicXml(root, forWhat);
+  if (isMuseScore(root)) return readMuseScore(root, forWhat);
   throw new FileTrouble('This file is written like a page of music, but holds something else.');
 }
 
@@ -107,11 +108,11 @@ async function unpacked(data: Uint8Array, hints: MidiHints, depth: number): Prom
         .map((found) => found[1]!)
         .find((name) => isPage(name) && zip.names.includes(name)) ??
       zip.names.find((name) => /\.(musicxml|xml)$/i.test(name) && isPage(name));
-    if (page) return songs(fromXml(decodeText(await zip.take(page))));
+    if (page) return songs(fromXml(decodeText(await zip.take(page)), hints));
   }
   // The page itself lies at the top, its separate parts in folders.
   const page = named(/^[^/]+\.mscx$/i) ?? named(/\.mscx$/i);
-  if (page) return songs(fromXml(decodeText(await zip.take(page))));
+  if (page) return songs(fromXml(decodeText(await zip.take(page)), hints));
   if (named(/score\.gpif$/i)) throw new FileTrouble(SAVE_AS('Guitar Pro'));
   if (named(/^score\.dat$/i)) throw new FileTrouble(SAVE_AS('Finale'));
   const inside = zip.names.filter(
@@ -144,7 +145,7 @@ async function unpacked(data: Uint8Array, hints: MidiHints, depth: number): Prom
     }
   }
   if (list.length === 0) throw trouble;
-  return songs(...list);
+  return songs(...(list.length > 1 ? withRoles(list) : list));
 }
 
 const SAVE_AS = (program: string) =>

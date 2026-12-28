@@ -26,7 +26,7 @@ export function lettersIn(said: string): string[] {
   if (/^p{5,}$/.test(name)) return ['pppp'];
   if (/^f{5,}$/.test(name)) return ['ffff'];
   // Struck hard, and soft at once.
-  const falls = /^s?f+(p{1,4})$/.exec(name);
+  const falls = /^[ms]?f+z?(p{1,4})$/.exec(name);
   if (falls) return [SUDDEN, falls[1]!];
   return /^(s?f+z|r?fz?|sff?)$/.test(name) ? [SUDDEN] : [];
 }
@@ -34,8 +34,8 @@ export function lettersIn(said: string): string[] {
 /** Whether words such as "cresc." or "poco a poco dim." say that it gets louder, or softer. */
 export function growsBy(words: string): boolean | null {
   const plain = words.trim().toLowerCase();
-  if (/^((poco|a|e|un|molto|sempre|pi[uù]) )*cresc/.test(plain)) return true;
-  return /^((poco|a|e|un|molto|sempre|pi[uù]) )*(dim|decresc|smorz|morendo|perdend|calando)/.test(
+  if (/^((poco|a|e|un|molto|sempre|pi[uù]) )*cres(c|\b)/.test(plain)) return true;
+  return /^((poco|a|e|un|molto|sempre|pi[uù]) )*(dim|decr|smorz|morendo|perdend|calando)/.test(
     plain,
   )
     ? false

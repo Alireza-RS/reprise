@@ -3874,3 +3874,61 @@ edge of the screen. There the verse now comes after it.
 Not proven here: how any of it sounds. Inside Obsidian the film comes by way of a page of Obsidian's
 own that answers only Obsidian, and that page could not be reached from here. Its address was
 compared with the one in Obsidian's own code.
+
+## Every piece like the two that were approved (28 December 2026)
+
+Version 1.23.0. Two files had been made with much care and little code: the first movement of
+"Spring" with three birds that can be told apart, and a duet from "The Magic Flute" with one real
+person for each singer. They were listened to and approved. Now the app plays every piece like them.
+Slurs, dots, trills, letters, words, repeats, holds and rolled chords are taken as they were typed,
+and no longer worked out from how hard a note is struck. Whoever sings is one person, two, or a
+choir, as the piece wants it. Speeds were held against the page and against recordings. The
+instruments, the singers and the piano are FLAC now. All sound files lie in a folder of their own,
+and one button fetches every one of them.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,041 of 2,041, and the ones that count days in four time zones |
+| Browser tests of what was touched: instruments, songs, pieces, the settings, long songs, what plays now, the piano, drums, guitar, chords, the phone, looks and colours, and the lessons below | 203 of 203 |
+| Inside Obsidian 1.15.1: instruments with their old files, songs, the piano, the lessons, the plugin itself | 28 of 28 |
+| The first movement of "Spring" as the app plays it, against the approved file, bar by bar | each of the 83 bars within 1 dB, but for seven over one held bass note: the tool that made the file had played it twice |
+| The duet against its file | as loud as a whole; both singers and the violins within 3 dB, note for note |
+| Left against right, by ear, in all 77 pieces with an orchestra, 287 stretches of 24 seconds | half of them within 0.3 dB, nine out of ten within 0.9, the worst at 2.3 |
+| 226 recorded long notes against their keys | nine out of ten within 3 hundredths of a half step |
+| Songs that were added with versions before | 2,654 of 2,694 pages and all 1,462 art songs find their page again |
+| The plugin's main file | 4.46 MB; it may have 4.5 |
+
+Found on the way, and mended: 15 pieces played everything twice, because the typist had written the
+repeat into the file and under the page as well. In eleven art songs a hidden number of the program
+that typed them won over the speed that is printed. In 216 of them two versions of the same line
+sounded at once. A harp that stands for plucked strings sat at the very edge, and two pieces leaned
+to the left by 4 to 5 dB. The birds of "Spring" sang as softly as the echo before them, because no letter
+on such a page says that an echo is over: "Solo" and "Tutti" say it now.
+
+Not proven here: nobody has listened to all of it. The sounds have not been tried on a phone or in
+Safari. "Da capo" and "Dal segno" are printed and not taken.
+
+## How a piece works: three subjects on real pieces (28 December 2026)
+
+Version 1.23.0. The lessons said what music is made of and nothing about what a piece does with it.
+A new part begins to close that gap: several tunes at once, on the birdsong of Vivaldi's "Spring";
+musical sentences, on the "Ode to Joy"; and what comes back, on the whole first movement of "Spring".
+Three pages of five steps each, the ear game "Which line?", five lessons, and eight things to try by
+ear. What a page counts is found in the notes when it is opened, and the tests hold it against the
+files of the pieces.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | as above |
+| Browser tests of what was touched: the part, the lessons, the ear games, the map of skills, the ways back | 42 of 42 |
+| Inside Obsidian 1.15.1: the part, the plugin itself | 17 of 17 |
+| The pages at 320 pixels with letters of 140 % | nothing wider than the page, no button under 44 pixels |
+
+Found on the way: the switches of a step showed who had played in the step before; a piano played the
+tune of the "Ode to Joy" alone, because a page of one voice cannot know that it is one of a choir;
+several sentences said more than their sources do. All mended.
+
+Not proven here: nobody has heard any of it. Whether the levels of the game are too easy or too hard,
+and whether the things to try let one hear what the lessons say listeners heard, is for an ear to say.

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { asText, readSongFile } from '../src/engine/files/read';
 import { inflate } from '../src/engine/files/zip';
+import { orderOf } from '../src/engine/score/repeats';
 import { barLength, sounding, type Sheet } from '../src/engine/score/sheet';
 import { TICKS_PER_QUARTER as QUARTER } from '../src/engine/score/ticks';
 import { playersOfSheet } from '../src/engine/score/who';
@@ -98,6 +99,23 @@ describe('the pieces that come with the app', () => {
       'F. Tarrega',
     ]);
     expect(sounding(moon[0]!).length).not.toBe(sounding(forGuitar[0]!).length);
+  });
+
+  it('sing each verse once where the source has them written out, and go back where it only says so', async () => {
+    const lasts = ({ bars }: Sheet, order: readonly number[]) =>
+      order.reduce((sum, b) => sum + barLength(bars[b]!), 0) / QUARTER;
+    // Schubert's little rose on the heath: three verses of sixteen bars.
+    const [rose] = await pagesOf('1555');
+    expect(lasts(rose!, orderOf(rose!))).toBe(3 * 32);
+    const [spring] = await pagesOf('301');
+    expect(orderOf(spring!).length).toBeGreaterThanOrEqual(spring!.bars.length);
+  });
+
+  it('change their speed where the page has only a word for it', async () => {
+    // The storm in Vivaldi's Summer breaks out four times in the slow movement.
+    const [, slow] = await pagesOf('336');
+    const quick = slow!.bars.flatMap(({ paces = [] }) => paces).filter(({ times }) => times > 2);
+    expect(quick).toHaveLength(4);
   });
 
   it('are the whole of Clair de lune: 72 bars of nine eighths, from the top of the keys to the bottom', async () => {

@@ -11,7 +11,7 @@
 // here has it in 80 of 100 bars, where the first violins have it in 64 and the
 // first flute in 39.
 
-import { playersOf, spanOf, type Instrument } from './players';
+import { isSinger, playersOf, spanOf, type Instrument } from './players';
 import { barLength, sounding, type Sheet } from './sheet';
 import { TICKS_PER_QUARTER } from './ticks';
 
@@ -53,12 +53,14 @@ function leansOf(sheet: Sheet, spans: Parameters<typeof playersOf>[1]): number[]
   const players = playersOf(sheet.voices, spans, sheet.title);
   const isMany = players.includes('violins');
   const hasKeys = !isMany && players.some((one) => KEYS.includes(one));
+  /** (Whoever sings is of one kind here: of four voices the highest leads.) */
+  const kinds = players.map((one) => (isSinger(one) ? 'choir' : one));
   const leanOf = (one: Instrument | null): number => {
     if (one === 'choir') return SINGS;
     if (isMany && (one === 'violin' || one === null || one === 'guitar')) return IN_FRONT;
     return (one ? (LEANS[one] ?? 0) : 0) + (hasKeys && !KEYS.includes(one) ? WITH_KEYS : 0);
   };
-  return players.map((one, v) => leanOf(one) + (players.indexOf(one) < v ? SECOND : 0));
+  return kinds.map((one, v) => leanOf(one) + (kinds.indexOf(one) < v ? SECOND : 0));
 }
 
 export interface Eyes {

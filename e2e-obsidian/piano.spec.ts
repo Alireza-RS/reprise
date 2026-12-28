@@ -12,12 +12,12 @@ import { installEar } from '../e2e/ear';
 import { expect, test, type Obsidian } from './obsidian';
 
 const BESIDE = '.obsidian/plugins/reprise';
-const THE_FILE = readFileSync('borrowed/piano/piano.mp3');
-const besideThePlugin = (obsidian: Obsidian) => join(obsidian.vault, BESIDE, 'piano.mp3');
+const THE_FILE = readFileSync('borrowed/piano/piano.flac');
+const besideThePlugin = (obsidian: Obsidian) => join(obsidian.vault, BESIDE, 'sounds/piano.flac');
 const isForThePiano = (url: string) => /piano/i.test(url);
 /** Where the app's code is kept: at the state the plugin was built from, or at the newest. */
 const KEPT_AT =
-  /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([0-9a-f]{40}|main)\/borrowed\/piano\/piano\.mp3$/;
+  /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([0-9a-f]{40}|main)\/borrowed\/piano\/piano\.flac$/;
 
 /** What has sounded since this was last asked: a recording that is played, or a tone the app makes itself. */
 const heard = (page: Page) =>
@@ -46,7 +46,8 @@ test('the piano lies beside the plugin’s code, which is light enough for Obsid
   const { page, web } = obsidian;
   // What Obsidian's sync carries on its smaller plan is 5 MB a file. The build refuses more than 4.5.
   expect(statSync('dist-obsidian/main.js').size).toBeLessThan(4_500_000);
-  expect(obsidian.list(BESIDE)).toEqual(['main.js', 'manifest.json', 'piano.mp3', 'styles.css']);
+  expect(obsidian.list(BESIDE)).toEqual(['main.js', 'manifest.json', 'sounds', 'styles.css']);
+  expect(obsidian.list(`${BESIDE}/sounds`)).toEqual(['piano.flac']);
   expect(readFileSync(besideThePlugin(obsidian)).equals(THE_FILE)).toBe(true);
 
   await installEar(page, 'now');

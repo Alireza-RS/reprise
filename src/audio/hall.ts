@@ -7,17 +7,20 @@
 import { dice } from '../engine/random';
 
 /** How long the hall takes until nothing of a clap is left, in seconds: a thousandth of it, which is sixty decibels less. */
-const SECONDS = 1.5;
+const SECONDS = 1.7;
 /** The nearest wall answers after so many seconds, and the hall fills up over so many. */
 const NEAREST = 0.018;
 const FILLS = 0.02;
-/** The tones from one frequency to another, in hertz, and which share of that time they take to die. */
-const BANDS: readonly (readonly [from: number, to: number, share: number])[] = [
-  [60, 250, 1.05],
-  [250, 1000, 1],
-  [1000, 3000, 0.85],
-  [3000, 7000, 0.6],
-  [7000, 14000, 0.38],
+/**
+ * The tones from one frequency to another, in hertz, which share of that time they take to die, and how much alike the
+ * two ears hear them: a long wave reaches both of them in the same moment, a short one does not.
+ */
+const BANDS: readonly (readonly [from: number, to: number, share: number, alike: number])[] = [
+  [60, 250, 1.05, 0.9],
+  [250, 1000, 1, 0.5],
+  [1000, 3000, 0.85, 0.1],
+  [3000, 7000, 0.6, 0],
+  [7000, 14000, 0.38, 0],
 ];
 /** Under this, in hertz, a hall only makes everything muddy. */
 const MUD = 120;
@@ -54,31 +57,52 @@ function filter(
   }
 }
 
+/**
+ * Noise is made with dice, and no two throws are equally strong at every height. Of sixty this one is the evenest: from
+ * 60 to 8,000 hertz the two ears are never more than .4 decibels apart in any octave.
+ */
+const THROW = 11;
+
+const strengthOf = (x: Float32Array) => x.reduce((sum, one) => sum + one * one, 0);
+
 /** What each ear hears of the clap, as rows of samples. All of it together is as strong as the clap itself. */
 export function hallOf(
   rate: number,
 ): [left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>] {
-  const roll = dice(3);
+  const roll = dice(THROW);
   const before = Math.round(NEAREST * rate);
   const length = Math.round(1.3 * SECONDS * rate);
-  const ear = (): Float32Array<ArrayBuffer> => {
-    const all = new Float32Array(before + length);
-    for (const [from, to, share] of BANDS) {
-      if (from > 0.45 * rate) break;
-      const noise = Float32Array.from({ length }, () => 2 * roll() - 1);
+  const noises = () => BANDS.map(() => Float32Array.from({ length }, () => 2 * roll() - 1));
+  const [one, other] = [noises(), noises()];
+  const both: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] = [
+    new Float32Array(before + length),
+    new Float32Array(before + length),
+  ];
+  for (const [b, [from, to, share, alike]] of BANDS.entries()) {
+    if (from > 0.45 * rate) break;
+    const near = one[b]!;
+    const far = other[b]!.map((x, i) => alike * near[i]! + Math.sqrt(1 - alike ** 2) * x);
+    // (Every band brings as much as it is wide, as white noise does.)
+    const dies = Math.log(1000) / (SECONDS * share * rate);
+    const parts = [near, far].map((noise) => {
       filter(noise, rate, from, 'over');
       filter(noise, rate, Math.min(to, 0.45 * rate), 'under');
-      // (Every band brings as much as it is wide, as white noise does.)
-      const dies = Math.log(1000) / (SECONDS * share * rate);
-      for (let i = 0; i < length; i += 1) all[before + i]! += noise[i]! * Math.exp(-dies * i);
-    }
-    const fills = Math.round(FILLS * rate);
+      return noise.map((x, i) => x * Math.exp(-dies * i));
+    });
+    // (A hall that is louder on one side pulls everybody to it.)
+    const strengths = parts.map(strengthOf);
+    const middle = (strengths[0]! + strengths[1]!) / 2;
+    parts.forEach((part, side) => {
+      const evens = Math.sqrt(middle / strengths[side]!);
+      for (let i = 0; i < length; i += 1) both[side]![before + i]! += evens * part[i]!;
+    });
+  }
+  const fills = Math.round(FILLS * rate);
+  for (const all of both) {
     for (let i = 0; i < fills; i += 1) all[before + i]! *= Math.sqrt(i / fills);
     filter(all, rate, MUD, 'over', EVEN);
-    return all;
-  };
-  const both: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] = [ear(), ear()];
-  const power = both.reduce((sum, one) => sum + one.reduce((s, x) => s + x * x, 0), 0) / 2;
-  for (const one of both) for (let i = 0; i < one.length; i += 1) one[i]! /= Math.sqrt(power);
+  }
+  const whole = Math.sqrt((strengthOf(both[0]) + strengthOf(both[1])) / 2);
+  for (const all of both) for (let i = 0; i < all.length; i += 1) all[i]! /= whole;
   return both;
 }

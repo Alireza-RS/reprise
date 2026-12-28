@@ -9,14 +9,14 @@ import { fetchInstrument } from '../../audio/instruments';
 import { fetchPiano } from '../../audio/piano';
 import { noteName } from '../../engine/music/notes';
 import type { Piece, Running } from '../../engine/player/piece';
-import { playerOf, spanOf } from '../../engine/score/players';
+import { isSinger, playerOf, spanOf } from '../../engine/score/players';
 import { played } from '../../engine/score/playing';
 import type { Score } from '../../engine/score/score';
 import { keyWith } from '../../engine/score/sheet';
 import { mover } from '../../engine/score/transpose';
 import type { Song } from '../../engine/songs/library';
 import { singerIn, type SungLine, type TimedLine } from '../../engine/voice/lines';
-import { atPace, knownOf, pieceOf, songAsPlayed } from '../songs/player';
+import { atPace, breathe, knownOf, pieceOf, songAsPlayed } from '../songs/player';
 import type { Bar } from './Graph';
 import { writtenShift } from './key';
 
@@ -43,11 +43,13 @@ export function notesOf(
   });
 }
 
-/** The same notes as something to be heard: sung by the choir, where the app may play its other sounds. */
+/** Who sings a line to somebody that wants to hear it first: one person who has its notes, where the app may play its other sounds. */
+const singerOfLine = (keys: readonly number[]) =>
+  prefs.value.ownSounds ? playerOf({ name: 'Voice' }, spanOf(keys)) : null;
+
+/** The same notes as something to be heard. */
 export function heardAs(notes: readonly Bar[], moved = (ms: number) => ms): SequenceEvent[] {
-  const as = prefs.value.ownSounds
-    ? playerOf({ name: 'Voice' }, spanOf(notes.map(({ midi }) => midi)))
-    : null;
+  const as = singerOfLine(notes.map(({ midi }) => midi));
   const keys = notes.map(({ ms, lengthMs, midi }) => {
     const at = moved(ms) / 1000;
     const until = moved(ms + lengthMs) / 1000;
@@ -59,12 +61,35 @@ export function heardAs(notes: readonly Bar[], moved = (ms: number) => ms): Sequ
       ...(as ? { as } : {}),
     };
   });
-  return played(keys, {}).map(({ at, dur, midi, gain, swell }) => ({
+  const events: SequenceEvent[] = played(keys, {}).map(({ at, dur, midi, gain, swell }) => ({
     at,
     dur,
     midi,
     how: { gain, ...(as ? { as } : {}), ...(swell ? { swell } : {}) },
   }));
+  // (One after the other, each until the next one: so a voice goes from note to note.)
+  if (isSinger(as))
+    breathe(
+      events,
+      notes.map(({ ms, lengthMs, midi, word }, i) => {
+        const at = moved(ms) / 1000;
+        return {
+          ...{
+            i,
+            at,
+            dur: moved(ms + lengthMs) / 1000 - at,
+            key: midi,
+            loud: 0,
+            voice: 0,
+            lane: 0,
+          },
+          ...(word ? { word } : {}),
+          isOver: false,
+          isLittle: false,
+        };
+      }),
+    );
+  return events;
 }
 
 export interface Band {
@@ -103,7 +128,9 @@ export function bandBehind(song: Song, line: TimedLine, shift: number): Band {
     at: bars[line.origin]!.at,
     fetch: () =>
       Promise.allSettled([
-        ...players.map((one) => (one ? fetchInstrument(one) : fetchPiano())),
+        ...[...players, singerOfLine(line.timeline.onsets.map(({ midi }) => midi! + shift))].map(
+          (one) => (one ? fetchInstrument(one) : fetchPiano()),
+        ),
         ...(hasDrums ? [DRUM_KIT.fetch()] : []),
       ]),
   };

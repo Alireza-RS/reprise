@@ -6,6 +6,7 @@ import { GROUPS, SESSION_LENGTH, type Group, type GroupId, type Slider } from '.
 import { store } from '../app/state';
 import { plural } from '../app/format';
 import { DeviceSettingsOffer, FolderCard } from './RecordFolder';
+import { AllSounds } from './settings/AllSounds';
 import { Backup } from './settings/Backup';
 import { letGo, shown } from '../app/draft';
 import { EXAMPLES, NextSession } from './settings/examples';
@@ -86,6 +87,13 @@ function Rows({ group }: { group: Group }) {
 
 function OneGroup({ id }: { id: GroupId }) {
   if (id === 'record') return <RecordGroup />;
+  if (id === 'sound')
+    return (
+      <>
+        <AllSounds />
+        <Rows group={groupOf('sound')!} />
+      </>
+    );
   if (id === 'app')
     return (
       <>

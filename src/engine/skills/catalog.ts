@@ -16,6 +16,7 @@ import { noteName, spelledToMidi } from '../music/notes';
 import { allOfIt, chunkLabel, chunkPrerequisites, type Chunk } from '../score/chunks';
 import { tempoOf, type ScoreNote } from '../score/score';
 import type { Song } from '../songs/library';
+import { LINES_SKILL } from '../works/which';
 import type { BktParams } from './bkt';
 import { noteSkillId, readNoteSkill } from './noteskill';
 import type { Area, InputNeed, SkillDef } from './types';
@@ -321,6 +322,17 @@ export const EAR_SKILLS: readonly FixedSkill[] = [
     why: 'key',
     seconds: 45,
     needs: 'note',
+  },
+  {
+    // Asked on a real piece: which of three violins comes in, drops out or is missing.
+    id: LINES_SKILL,
+    title: 'Follow one line among several',
+    short: 'Lines',
+    drill: 'ear-lines',
+    why: 'following',
+    options: 3,
+    seconds: 75,
+    needs: 'none',
   },
 ];
 
@@ -835,7 +847,12 @@ export class Catalog {
       : false;
     return {
       guess:
-        def?.drill === 'ear-choice' ? throughByLuck(options) : options > 1 ? 1 / options : 0.05,
+        // A round of questions is got through by luck far more seldom than one question.
+        def?.drill === 'ear-choice' || def?.drill === 'ear-lines'
+          ? throughByLuck(options)
+          : options > 1
+            ? 1 / options
+            : 0.05,
       slip: long ? 0.15 : 0.1,
       learn: 0.1,
     };

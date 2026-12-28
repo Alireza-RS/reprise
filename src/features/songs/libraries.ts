@@ -119,6 +119,7 @@ async function take(piece: Piece): Promise<FileSong[]> {
       ...song.sheet,
       title: titleOf(i),
       composer: song.sheet.composer || piece.by,
+      ...(piece.tempo ? { tempo: piece.tempo } : {}),
     },
   }));
 }
@@ -210,6 +211,8 @@ const DANCES: Readonly<Record<string, string>> = {
   mazurka: '3/4',
   'three-two': '3/2',
 };
+/** Beats a minute for the dances that go in threes: at the usual speed of other such pages they would drag. */
+const JIGS = 96;
 
 /** One way of playing a tune, as the site has it, written out as a whole tune of ABC. */
 export function abcOfSetting(name: string, type: string, key: string, abc: string): string {
@@ -223,11 +226,13 @@ export function abcOfSetting(name: string, type: string, key: string, abc: strin
     .join('\n');
   // "Eminor", "Adorian": a note, and the name of a scale.
   const [, note = 'C', scale = ''] = /^([A-G][b#]?)\s*([a-z]*)/i.exec(key.trim()) ?? [];
+  const meter = DANCES[type.toLowerCase()] ?? '4/4';
   const head = [
     'X:1',
     `T:${name.replace(/\s+/g, ' ').trim()}`,
-    `M:${DANCES[type.toLowerCase()] ?? '4/4'}`,
+    `M:${meter}`,
     'L:1/8',
+    ...(meter.endsWith('/8') ? [`Q:3/8=${JIGS}`] : []),
     `K:${note}${scale.slice(0, 3).toLowerCase()}`,
   ];
   return `${head.join('\n')}\n${body}\n`;

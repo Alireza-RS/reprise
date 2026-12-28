@@ -1,7 +1,7 @@
 // The other instruments: recordings that their players gave away without
 // conditions (see borrowed/instruments), a few notes of each, and a choir
 // (borrowed/choir). The notes in between are the nearest one, run a little
-// faster or slower.
+// faster or slower. Whoever sings alone has no notes: see singers.ts.
 //
 // There are two kinds. A struck or plucked note dies away by itself, as a
 // piano's does. A bowed or blown one lasts as long as the player wants, which
@@ -17,14 +17,31 @@
 // piano plays, and `lacking` says so.
 
 import { signal } from '@preact/signals';
-import sung from '../../borrowed/choir/notes.json';
+import choir from '../../borrowed/choir/notes.json';
 import kept from '../../borrowed/instruments/notes.json';
 import { instrumentFile } from '../app/host';
-import { isManner, type Instrument } from '../engine/score/players';
+import { holdsOf } from '../engine/score/flow';
+import {
+  isManner,
+  isSinger,
+  spanOfVoice,
+  type Instrument,
+  type Singer,
+} from '../engine/score/players';
 import type { Swell } from '../engine/score/playing';
+import { driftOf, ownOf, type Own } from '../engine/score/beside';
 import type { Desk } from '../engine/score/seats';
-import { cutsFor, dying, type Cut, type Recorded, type Stroke } from '../engine/score/strokes';
+import type { Stretch } from '../engine/score/singer';
+import {
+  cutsFor,
+  dying,
+  type Cut,
+  type Phrased,
+  type Recorded,
+  type Stroke,
+} from '../engine/score/strokes';
 import { fetchPiano, withPiano } from './piano';
+import { isSungFile, singHeld, singNote, sungFileOf, SUNG_RATE, type SungFile } from './singers';
 import { makeSteady } from './steady';
 
 interface Kept {
@@ -39,28 +56,42 @@ interface Kept {
 /** The same players once more, as they sound when they play softly or hard: nobody chooses these by name. */
 type Manner = Exclude<keyof typeof kept, Instrument>;
 /** Whatever has a file of its own. */
-export type Recordings = Instrument | Manner;
+export type Recordings = Instrument | Manner | SungFile;
+type Played = Exclude<Recordings, SungFile>;
 /** (Every instrument that a part can be given has recordings: this line does not compile otherwise.) */
-const LIST: Readonly<Record<Recordings, Kept>> = { ...kept, ...sung };
+const LIST: Readonly<Record<Played, Kept>> = { ...kept, ...choir };
 
 /** Under and over so many decibels against an ordinary note, players sound different, and not only softer or louder. */
 const SOFT = -1.5;
 const HARD = 1.5;
 
-/** The file with which a note is played that a page wants so loud, where there is more than one. */
-function fileFor(name: Instrument, loud = 0): Recordings {
+/** The file with which a note is played that a page wants so loud, where there is more than one, or by somebody with an instrument of their own. */
+function fileFor(
+  name: Exclude<Instrument, SungFile>,
+  loud?: number,
+  desks?: readonly Desk[],
+): Played;
+function fileFor(name: Instrument, loud?: number, desks?: readonly Desk[]): Recordings;
+function fileFor(name: Instrument, loud = 0, desks: readonly Desk[] = []): Recordings {
+  const which = desks[0]?.own ?? 0;
+  if (isSinger(name)) return sungFileOf(name, which);
+  const own = `${name}${ownOf(which).file ?? ''}`;
+  if (own !== name && own in LIST) return own as Played;
   const other = `${name}-${loud <= SOFT ? 'soft' : 'loud'}`;
-  return (loud <= SOFT || loud >= HARD) && other in LIST ? (other as Recordings) : name;
+  return (loud <= SOFT || loud >= HARD) && other in LIST ? (other as Played) : name;
 }
 
 /** These are not for a device with little memory: a big orchestra takes 120 MB without them, and 200 with them. */
 const HAS_ROOM = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) > 4;
 
 /** The files besides their players' own that these notes ask for. A piece begins without them if they take long. */
-export const mannersIn = (notes: readonly { as?: Instrument; loud?: number }[]): Recordings[] => [
+export const mannersIn = (
+  notes: readonly { as?: Instrument; loud?: number; desks?: readonly Desk[] }[],
+): Recordings[] => [
   ...new Set(
-    notes.flatMap(({ as, loud }) => {
-      const file = as && HAS_ROOM ? fileFor(as, loud) : as;
+    notes.flatMap(({ as, loud, desks }) => {
+      // (All that a singer needs is a few seconds.)
+      const file = as && (HAS_ROOM || isSinger(as)) ? fileFor(as, loud, desks) : as;
       return file && file !== as ? [file] : [];
     }),
   ),
@@ -68,15 +99,20 @@ export const mannersIn = (notes: readonly { as?: Instrument; loud?: number }[]):
 
 /** The keys between which an instrument was recorded: what it can really play. */
 export function rangeOf(name: Instrument): [low: number, high: number] {
+  if (isSinger(name)) return spanOfVoice(name);
   const { notes } = LIST[name];
   return [Math.round(notes[0]!.midi), Math.round(notes.at(-1)!.midi)];
 }
 
 /** Whether its notes last as long as the key is down. */
-export const isHeld = (name: Instrument): boolean => LIST[name].kind === 'held';
+export const isHeld = (name: Instrument): boolean => isSinger(name) || LIST[name].kind === 'held';
 
 /** The keys that it sounds on at all: beyond what was recorded, its nearest note is stretched this far. */
 export function reachOf(name: Instrument): [low: number, high: number] {
+  if (isSinger(name)) {
+    const [low, high] = spanOfVoice(name);
+    return [low - FURTHEST, high + FURTHEST];
+  }
   const { notes } = LIST[name];
   return [Math.ceil(notes[0]!.midi - FURTHEST), Math.floor(notes.at(-1)!.midi + FURTHEST)];
 }
@@ -146,11 +182,12 @@ async function load(name: Recordings, isPatient: boolean): Promise<void> {
   try {
     const file = await instrumentFile(name, true);
     // This kind of context may work before anybody has touched the page.
-    const rate = LIST[name].short ? RATE_OF_MANY : RATE;
+    const its = isSungFile(name) ? null : LIST[name];
+    const rate = its ? (its.short ? RATE_OF_MANY : RATE) : SUNG_RATE;
     const track = await new OfflineAudioContext(1, 1, rate).decodeAudioData(file);
     const { sampleRate } = track;
-    const late = latenessOf(track.getChannelData(0), sampleRate);
-    for (const { at, long, turn } of LIST[name].notes) {
+    const late = its ? latenessOf(track.getChannelData(0), sampleRate) : 0;
+    for (const { at, long, turn } of its?.notes ?? []) {
       if (!turn) continue;
       const [from, to, end] = [...turn, long].map((s) => Math.round((at + late + s!) * sampleRate));
       // (A choir stands to the left and to the right.)
@@ -206,6 +243,9 @@ export function tookNote(name: Needed, isThere: boolean): void {
 export const hasInstrument = (name: Instrument): boolean => packs.has(name);
 
 const isInstrument = (name: Recordings): name is Instrument => !isManner(name);
+/** The first of these files that is there. */
+const thereOf = <T extends Recordings>(...files: T[]): T =>
+  files.find((file) => packs.has(file)) ?? files.at(-1)!;
 
 /** Fetches an instrument's recordings, if they are not there or on their way. Rejects where they cannot be had. */
 export function fetchInstrument(name: Recordings): Promise<void> {
@@ -238,8 +278,8 @@ export function dropInstruments(): void {
   wanted = new Set();
 }
 
-/** How long a piece waits for its instruments while none of them comes, in ms. An orchestra's are eight megabytes. */
-const WAIT_MS = 15_000;
+/** How long a piece waits for its instruments while none of them comes, in ms. An orchestra's are forty megabytes, a group of strings alone five. */
+const WAIT_MS = 40_000;
 /** And how long, once they are there, for those of the same players when they play softly or hard. */
 const WAIT_LONGER_MS = 4000;
 /** Counts the pieces: one that was stopped long ago has nothing to say about what is lacking now. */
@@ -370,14 +410,17 @@ export interface Sounded {
   when: number;
   /**
    * For a note that stands on a page: how many times its key was struck in its part before. The app
-   * takes other recordings then than the last time, and an orchestra's player begins and ends it as
-   * players do. Where nothing is said, it is played by hand.
+   * takes other recordings then than the last time. Where nothing is said, it is played by hand.
    */
   stroke?: number;
+  /** For such a note, where somebody holds it: how it hangs together with the ones around it. */
+  phrased?: Phrased;
   /** How loud the page wants it, in decibels against an ordinary note: that has been worked into `gain`, but it changes the tone as well. */
   loud?: number;
-  /** Who plays it in an orchestra, each in their seat. */
+  /** Who plays it where everybody has a place of their own. */
   desks?: readonly Desk[];
+  /** Which part of a breath it is, for a note that somebody sings alone. */
+  sung?: Stretch;
   /** As for the piano: 0.28 is an ordinary note. */
   gain: number;
   /** How it grows and fades from there. A string that is plucked, or a key that is struck, cannot. */
@@ -437,8 +480,11 @@ function packOf(name: Recordings): Pack | null {
  */
 const MOST = 2.5;
 const MOST_SEATED = 4;
-const levelOf = (name: Recordings, { desks }: Sounded): number =>
-  Math.min(desks ? MOST_SEATED : MOST, LIST[name].level);
+const levelOf = (name: Played, { desks }: Sounded): number =>
+  Math.min(
+    !desks || desks.some(({ isAmongFew }) => isAmongFew) ? MOST : MOST_SEATED,
+    LIST[name].level,
+  );
 
 /** Where a note goes that is as loud on the left as on the right, however many channels it was recorded in: a seat would take the one channel for less. */
 function handInto(target: AudioNode): GainNode {
@@ -454,6 +500,22 @@ const STEPS = 17;
 const quarter = Array.from({ length: STEPS }, (_, i) => ((i / (STEPS - 1)) * Math.PI) / 2);
 const COMES = new Float32Array(quarter.map(Math.sin));
 const GOES = new Float32Array(quarter.map((x) => Math.max(0, Math.cos(x))));
+
+/** How a note gets lighter by so many decibels, evenly to the ear, and in the last moment goes altogether. */
+const LAST = 0.15;
+const eased = new Map<number, Float32Array<ArrayBuffer>>();
+function easesBy(decibels: number): Float32Array<ArrayBuffer> {
+  const by = Math.round(decibels);
+  const made = eased.get(by);
+  if (made) return made;
+  const curve = Float32Array.from({ length: 3 * STEPS }, (_, i) => {
+    const done = i / (3 * STEPS - 1);
+    const light = 10 ** ((-by * Math.min(1, done / (1 - LAST))) / 20);
+    return light * Math.min(1, (1 - done) / LAST);
+  });
+  eased.set(by, curve);
+  return curve;
+}
 
 /** How many times each key was struck by hand. */
 const byHand = new Map<string, number>();
@@ -474,10 +536,11 @@ function begin(
   how: Sounded,
   lasts?: number,
 ): ((at: number) => number) | null {
+  const key = keyAt(hz);
+  if (isSinger(name)) return sungBy(ctx, name, key, how);
   const pack = packOf(name);
   if (!pack) return null;
   const { kind, notes } = LIST[name];
-  const key = keyAt(hz);
   const near = notes
     .filter((one) => Math.abs(one.midi - key) <= FURTHEST)
     .sort((a, b) => Math.abs(a.midi - key) - Math.abs(b.midi - key));
@@ -485,7 +548,9 @@ function begin(
   const takes = near.filter(
     (one, i) => i === 0 || (kind === 'struck' && Math.abs(one.midi - near[0]!.midi) < NEIGHBOURS),
   );
-  const note = takes[(how.stroke ?? countOf(name, key)) % takes.length]!;
+  // (Of two who play the same the second takes another recording than the first.)
+  const stroke = (how.stroke ?? countOf(name, key)) + (how.desks?.[0]?.own ?? 0);
+  const note = takes[stroke % takes.length]!;
   const speed = 2 ** ((key - note.midi) / 12);
   const source = ctx.createBufferSource();
   source.buffer = pack.track;
@@ -554,6 +619,31 @@ function begin(
   };
 }
 
+/** The recordings of a singer, or of the first one with this voice while those are on their way, or nothing. */
+function singerFor(name: Singer, desks: readonly Desk[] = []) {
+  const which = desks[0]?.own ?? 0;
+  const file = thereOf<SungFile>(sungFileOf(name, which), name);
+  const pack = packOf(file);
+  return pack && { voice: name, which, file, track: pack.track };
+}
+
+/** Begins to sing, for as long as somebody holds a key. Gives back the way to stop. */
+function sungBy(
+  ctx: BaseAudioContext,
+  name: Singer,
+  key: number,
+  { when, gain, target, desks, isJoined }: Sounded,
+): ((at: number) => number) | null {
+  const who = singerFor(name, desks);
+  return who && singHeld(ctx, who, { key, gain, when, isJoined, into: handInto(target) });
+}
+
+/** By how much less two drift apart who pluck or strike: there an ear hears every bit of it. */
+const PLUCKED = 0.5;
+
+/** A finger that trills takes so many seconds to come down on the string. At once it would be a click. */
+const FALLS_ON = 0.008;
+
 /** Has a stretch of a file sound. `beat` is what it counts from, on the audio clock. Says until when it is heard. */
 function soundCut(
   ctx: BaseAudioContext,
@@ -571,6 +661,13 @@ function soundCut(
     const curve = cut.loud === 1 ? COMES : COMES.map((one) => one * cut.loud);
     hand.gain.setValueCurveAtTime(curve, start, cut.comesIn);
   } else hand.gain.setValueAtTime(cut.loud, start);
+  let last = cut.speed;
+  for (const { at, speed } of cut.speeds ?? []) {
+    const moves = Math.max(start, beat + at);
+    source.playbackRate.setValueAtTime(last, moves);
+    source.playbackRate.linearRampToValueAtTime(speed, moves + FALLS_ON);
+    last = speed;
+  }
   source.connect(hand).connect(into);
   let until = start + cut.left / cut.speed;
   if (cut.turn) {
@@ -584,37 +681,48 @@ function soundCut(
   const goes = Math.max(start + cut.comesIn, beat + cut.until);
   if (goes >= until) return until;
   if (cut.isRinging) hand.gain.setTargetAtTime(0, goes, cut.goesIn);
-  else hand.gain.setValueCurveAtTime(GOES, goes, cut.goesIn);
+  else {
+    const curve = cut.easesBy ? easesBy(cut.easesBy) : GOES;
+    hand.gain.setValueCurveAtTime(
+      cut.loud === 1 ? curve : curve.map((one) => one * cut.loud),
+      goes,
+      cut.goesIn,
+    );
+  }
   until = Math.min(until, goes + (cut.isRinging ? 6 : 1) * cut.goesIn);
   source.stop(until);
   return until;
 }
 
-const BOWED: ReadonlySet<Instrument> = new Set(['violins', 'viola', 'cello', 'bass']);
-
-/** Plays a note as an orchestra's player does who has it on the page before them (see engine/score/strokes). */
+/** Plays a note as somebody does who holds it and has the page before them (see engine/score/strokes). */
 function strike(
   ctx: BaseAudioContext,
-  name: Instrument,
+  name: Exclude<Instrument, Singer>,
   hz: number,
   how: Sounded & { dur: number; isSecond?: boolean },
 ): number | null {
-  const wanted = fileFor(name, how.loud);
-  const file = packs.has(wanted) ? wanted : name;
+  const file = thereOf(fileFor(name, how.loud, how.desks), name);
   const pack = packOf(file);
   const { notes, short = [] } = LIST[file];
-  const key = keyAt(hz);
+  const { dur, phrased = {}, already = 0, isSecond = false, swell = [] } = how;
+  const which = how.desks?.[0]?.own ?? 0;
+  const { quick, cents } = ownOf(which);
+  const key = keyAt(hz) + cents / 100;
   if (!pack || notes.every(({ midi }) => Math.abs(midi - key) > FURTHEST)) return null;
-  const { dur, stroke = 0, already = 0, isSecond = false, swell = [] } = how;
-  const isBowed = BOWED.has(name);
-  const cuts = cutsFor({ notes, short }, { key, lasts: dur, stroke, isBowed, isSecond, already });
+  // (Whoever has the same recordings as another takes the next one of them, or on the same key the two would be one.)
+  const stroke = (how.stroke ?? 0) + (file === name ? which : 0);
+  const holds = holdsOf(name)!;
+  const wants = { ...phrased, key, lasts: dur, stroke, holds, isSecond, already, quick };
+  const cuts = cutsFor({ notes, short }, wants);
   const first = Math.min(...cuts.map(({ begins }) => begins));
   // Nothing can begin before now. Where there is no time left for it, all of the note comes a moment later.
   const beat = Math.max(how.when, ctx.currentTime + 0.003 - first);
   const loud = handInto(how.target);
   const full = levelOf(file, how) * how.gain;
   loud.gain.setValueAtTime(full, beat + first);
-  const dies = isBowed && already === 0 && swell.length === 0 ? dying(dur) : null;
+  const isSingle = already === 0 && swell.length === 0 && !phrased.isJoined && !phrased.goesOver;
+  const isBowed = holds === 'bows' || holds === 'bow';
+  const dies = (isBowed || phrased.isDotted) && isSingle ? dying(wants) : null;
   if (dies) loud.gain.exponentialRampToValueAtTime(full * dies.to, beat + first + dies.over);
   for (const { at, times } of swell)
     loud.gain.exponentialRampToValueAtTime(full * times, beat + at);
@@ -622,19 +730,59 @@ function strike(
 }
 
 /** The seats on the way to somewhere: whoever plays from there goes through it. */
-const seats = new WeakMap<AudioNode, Map<number, AudioNode>>();
-function seatIn(target: AudioNode, pan: number): AudioNode {
-  const its = seats.get(target) ?? new Map<number, AudioNode>();
+const seats = new WeakMap<AudioNode, Map<string, AudioNode>>();
+function seatIn(target: AudioNode, name: Instrument, { pan, own }: Desk): AudioNode {
+  const its = seats.get(target) ?? new Map<string, AudioNode>();
   seats.set(target, its);
-  let seat = its.get(pan);
+  const id = `${name} ${pan} ${own}`;
+  let seat = its.get(id);
   if (!seat) {
-    const made = target.context.createStereoPanner();
-    made.pan.value = pan;
-    made.connect(target);
-    seat = made;
-    its.set(pan, seat);
+    if (own === undefined) {
+      const made = target.context.createStereoPanner();
+      made.pan.value = pan;
+      made.connect(target);
+      seat = made;
+    } else seat = standIn(target, pan, name === 'violin' ? ownOf(own).wood : []);
+    its.set(id, seat);
   }
   return seat;
+}
+
+/** What comes from the very side reaches the far ear so many seconds after the near one. */
+const ROUND_A_HEAD = 0.0016;
+
+/**
+ * The place of somebody who plays alone. By its strength alone a sound is put on one side at the cost of the other
+ * ear. A pair of microphones, or of ears, hears it on the near side a moment sooner as well, and that moment tells
+ * more than the strength does: so three can be far from each other, and both ears have enough to hear.
+ */
+function standIn(target: AudioNode, pan: number, wood: Own['wood']): AudioNode {
+  const ctx = target.context;
+  const into = ctx.createGain();
+  into.channelCount = 1;
+  into.channelCountMode = 'explicit';
+  let last: AudioNode = into;
+  for (const [hz, decibels, narrow] of wood) {
+    const hill = ctx.createBiquadFilter();
+    hill.type = 'peaking';
+    hill.frequency.value = hz;
+    hill.gain.value = decibels;
+    hill.Q.value = narrow;
+    last.connect(hill);
+    last = hill;
+  }
+  const ears = ctx.createChannelMerger(2);
+  const turned = ((pan + 1) * Math.PI) / 4;
+  [Math.cos(turned), Math.sin(turned)].forEach((times, side) => {
+    const ear = ctx.createGain();
+    // (In the middle both ears have all of it, as from any other seat.)
+    ear.gain.value = times * Math.SQRT2;
+    const way = ctx.createDelay(0.01);
+    way.delayTime.value = Math.max(0, side === 0 ? pan : -pan) * ROUND_A_HEAD;
+    last.connect(way).connect(ear).connect(ears, 0, side);
+  });
+  ears.connect(target);
+  return into;
 }
 
 /** Sounds a note of a piece, for `dur` seconds. Says until when it is heard, or nothing where the piano has to play it. */
@@ -645,14 +793,25 @@ export function soundInstrument(
   how: Sounded & { dur: number },
 ): number | null {
   const sound = (its: Sounded & { dur: number; isSecond?: boolean }): number | null => {
-    if (LIST[name].short && its.stroke !== undefined) return strike(ctx, name, hz, its);
+    if (isSinger(name)) {
+      const who = singerFor(name, its.desks);
+      return who && singNote(ctx, who, { ...its, key: keyAt(hz), into: handInto(its.target) });
+    }
+    if (its.phrased && holdsOf(name)) return strike(ctx, name, hz, its);
     const letGo = begin(ctx, name, hz, its, its.dur);
     return letGo ? letGo(its.when + its.dur) : null;
   };
   if (!how.desks) return sound(how);
-  const all = how.desks.map(({ pan, times, isSecond = false }) =>
-    sound({ ...how, gain: how.gain * times, target: seatIn(how.target, pan), isSecond }),
-  );
+  const all = how.desks.map((desk) => {
+    const { times, isSecond = false, own = 0 } = desk;
+    // (In a breath nothing moves by itself: whoever made it has seen to that. And fingers on strings are closer together than bows.)
+    const drifts = how.sung ? 0 : isHeld(name) ? 1 : PLUCKED;
+    const late = (at: number) => drifts * driftOf(own, at);
+    const when = how.when + late(how.when);
+    const dur = how.when + how.dur + late(how.when + how.dur) - when;
+    const its = { ...how, when, dur, isSecond, desks: [desk] };
+    return sound({ ...its, gain: how.gain * times, target: seatIn(how.target, name, desk) });
+  });
   return all.reduce((last, one) => (one === null ? last : Math.max(last ?? 0, one)), null);
 }
 

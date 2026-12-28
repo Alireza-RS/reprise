@@ -12,10 +12,12 @@ import { HOMES } from '../../engine/ear/home';
 import { measured } from '../../engine/ear/own';
 import type { TrackVerdicts } from '../../engine/listen/verdicts';
 import { nextForEar } from '../../engine/session/planner';
+import { LINES_LEVELS, LINES_SKILL } from '../../engine/works/which';
 import { PageTop } from '../../ui/PageTop';
 import { allClips } from '../listening/clips';
 import { Agreed, Own } from './Own';
 import { Reached } from './parts';
+import { WHICH } from '../works/words';
 import { WORDS } from './words';
 
 interface Listed {
@@ -78,6 +80,11 @@ const GROUPS: readonly { title: string; games: readonly Listed[] }[] = [
     title: 'Sound',
     games: [game('ear.bright', 'bright'), game('ear.busy', 'busy')],
   },
+  {
+    // Asked on a real piece, and so with the same bars again and again.
+    title: 'Several lines at once',
+    games: [{ skill: LINES_SKILL, name: WHICH.name, good: WHICH.good }],
+  },
 ];
 
 const ALL = GROUPS.flatMap((group) => group.games);
@@ -85,6 +92,7 @@ const ALL = GROUPS.flatMap((group) => group.games);
 const levelsOf = (skill: string): number => {
   if (skill === 'ear.tempo') return GROOVES.levels;
   if (skill === 'ear.tonic') return HOMES.levels;
+  if (skill === LINES_SKILL) return LINES_LEVELS;
   return gameFor(catalog.value.get(skill)!.params)!.levels;
 };
 

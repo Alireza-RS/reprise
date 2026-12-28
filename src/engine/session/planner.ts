@@ -138,6 +138,7 @@ const WIDEN_ORDER = [
   'hands.turns',
   'ear.interval.2',
   'ear.busy',
+  'ear.lines',
   'rhythm.waltz',
   'hands.eighths',
   'ear.swing',

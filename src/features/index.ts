@@ -16,3 +16,4 @@ import './songs';
 import './taste';
 import './time';
 import './voice';
+import './works';

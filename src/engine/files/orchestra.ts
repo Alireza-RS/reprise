@@ -88,11 +88,19 @@ export function seatOrchestra(players: Player[], words: string): string[] {
     remarks.push(
       'Horns, trumpets and double basses do not sound where they are printed, and in this file some of them do. Here they sound where the instruments have them.',
     );
-  if ((namesBoth(players, words) || isOne()) && addBasses(players))
+  if ((namesBoth(players, words) || isOne() || areStrings(players, words)) && addBasses(players))
     remarks.push(
       'Cello and double bass share one line in this score. Here the double bass has a line of its own, an octave lower, where it sounds.',
     );
   return remarks;
+}
+
+/** Strings as a body, "Violin, Strings" or "String Orchestra", and not one of each, as in a quartet. */
+const STRINGS = /\bstrings?\b(?!\s+(trio|quartet|quintet|sextet|septet|octet))/i;
+/** Whether an orchestra of strings plays: it has double basses, whose line is the cellos' an octave lower. */
+function areStrings(players: readonly Player[], words: string): boolean {
+  const count = (kind: Instrument) => players.filter((player) => isCalled(player, kind)).length;
+  return STRINGS.test(words) && count('violin') + count('violins') >= 2 && count('viola') > 0;
 }
 
 /** (A basset horn is a clarinet.) */

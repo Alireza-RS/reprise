@@ -5,7 +5,11 @@
 // the app's recorded instruments that comes nearest, and says nothing where the
 // piano is meant or nothing is known: then the piano plays.
 
-/** The instruments of which the app has recordings (see borrowed/instruments), and the choir (borrowed/choir). */
+/** Those who sing alone, from the highest to the lowest (borrowed/singers). A "bass" is an instrument here. */
+export const SINGERS = ['soprano', 'alto', 'tenor', 'baritone', 'basso'] as const;
+export type Singer = (typeof SINGERS)[number];
+
+/** The instruments of which the app has recordings (see borrowed/instruments), the choir (borrowed/choir), and the singers. */
 export const INSTRUMENTS = [
   'violin',
   'violins',
@@ -32,11 +36,18 @@ export const INSTRUMENTS = [
   'pluckedbass',
   'kettledrums',
   'choir',
+  ...SINGERS,
 ] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 
-/** Some have a second file, in which they play softly or hard. It goes by their name and one of these words. */
-export const isManner = (file: string): boolean => /-(soft|loud)$/.test(file);
+export const isSinger = (one: string | null | undefined): one is Singer =>
+  (SINGERS as readonly (string | null | undefined)[]).includes(one);
+/** Whether it is somebody who sings: one person, or all of a choir. */
+export const isVoice = (one: string | null | undefined): one is Singer | 'choir' =>
+  one === 'choir' || isSinger(one);
+
+/** Some have a second file, in which they play softly or hard, or are somebody else with the same instrument. It goes by their name and one of these. */
+export const isManner = (file: string): boolean => /-(soft|loud|\d)$/.test(file);
 
 /** As they are said in a sentence: "the recordings of the double bass". */
 export const CALLED: Record<Instrument, string> = {
@@ -67,6 +78,11 @@ export const CALLED: Record<Instrument, string> = {
   pluckedbass: 'plucked bass',
   kettledrums: 'kettledrums',
   choir: 'choir',
+  soprano: 'soprano',
+  alto: 'alto',
+  tenor: 'tenor',
+  baritone: 'baritone',
+  basso: 'bass singer',
 };
 
 /** What a file says of a part: its name, and the number of its sound where it gives one. */
@@ -220,6 +236,15 @@ const SOUNDS: Readonly<Record<number, string>> = {
 export const soundNamed = (program: number): string | null => SOUNDS[program] ?? null;
 
 /**
+ * The two sounds by which a page says that a choir sings a line, or one person does. It is found out
+ * once, when a file is read (files/singers.ts). In that list they are synthesisers, "Pad 4 (choir)"
+ * and "Lead 6 (voice)": no typist takes them for singers, who have 52 to 54 in most files, whether
+ * they are one or forty.
+ */
+export const CHOIR = 91;
+export const PERSON = 85;
+
+/**
  * Names, in the order in which they are tried: "bass clarinet" is a clarinet
  * and "violoncello" is no violin, so the longer word is looked for first.
  * English, German, French, Italian and Spanish, and the short forms that stand
@@ -350,15 +375,27 @@ const COMPASS: Partial<Record<Instrument, readonly [low: number, high: number]>>
 /** So many keys beyond what it has are let pass: strings can be tuned down, and a file may be a little off. */
 const LET_PASS = 2;
 
-/** By how many keys a part goes beyond what an instrument has, below and above together. */
+/** What each of the singers has. */
+const RANGE: Readonly<Record<Singer, readonly [low: number, high: number]>> = {
+  soprano: [57, 89],
+  alto: [52, 81],
+  tenor: [45, 74],
+  baritone: [40, 70],
+  basso: [36, 67],
+};
+
+/** The keys between which somebody with this voice sings. */
+export const spanOfVoice = (voice: Singer): [low: number, high: number] => [...RANGE[voice]];
+
+/** By how many keys a part goes beyond what an instrument or a singer has, below and above together. */
 function lacks(name: Instrument, { low, high }: Span): number {
-  const has = COMPASS[name];
+  const has = isSinger(name) ? RANGE[name] : COMPASS[name];
   return has ? Math.max(0, has[0] - low) + Math.max(0, high - has[1]) : 0;
 }
 
 /** The key in the middle of those that an instrument has, where it is known. */
 export function homeOf(name: Instrument | null): number | null {
-  const has = name && COMPASS[name];
+  const has = name && (isSinger(name) ? RANGE[name] : COMPASS[name]);
   return has ? (has[0] + has[1]) / 2 : null;
 }
 
@@ -403,10 +440,59 @@ export function sungAmong(parts: readonly PartSays[], lie: readonly (Span | numb
   );
 }
 
+/** What the names of singers begin with, in the order in which they are tried: a "contratenor" is no tenor. */
+const SUNG_BY: readonly (readonly [RegExp, Singer])[] = [
+  [/mezzo|contr|counter|\balt|\ba\b/, 'alto'],
+  [/sopran|\bsop|discant|superius|\bcant|dessus|\bs\b|girl|fille|boy|knabe|konigin/, 'soprano'],
+  [/tenor|\bten|taille|\bt\b|monostatos/, 'tenor'],
+  [/barit|baryt/, 'baritone'],
+  [/bass|\bbas|\bb\b/, 'basso'],
+];
+const singerCalled = (name = ''): Singer | undefined => {
+  // (What stands in brackets says it better: "Altus (tenor)", or a role that is called Altobello.)
+  const inside = /\(([^()]+)\)[^()]*$/.exec(name)?.[1];
+  const byName = (one: string) => SUNG_BY.find(([rule]) => rule.test(plain(one)))?.[1];
+  return (inside ? byName(inside) : undefined) ?? byName(name);
+};
+
+/** So many keys that a singer does not have are let pass where a name says who sings. */
+const SPARED = 3;
+/** Who sings a line that says nothing of it: by where its middle lies, and a tenor by how low it goes. */
+const near = ({ middle, low, high }: Span): Singer => {
+  if (middle >= 69 || (middle >= 67 && high >= 78)) return 'soprano';
+  if (middle >= 59.5) return low >= 55 || middle >= 64 ? 'alto' : 'tenor';
+  return middle >= 53 ? 'baritone' : 'basso';
+};
+
+/** Whether whoever is called this has the notes of a line. */
+export function reaches(name: string, span: Span): boolean {
+  const singer = singerCalled(name);
+  return !!singer && lacks(singer, span) <= SPARED;
+}
+
+/** Which singer sings a line alone: whom its name says, or who has its notes. */
+export function singerOf({ name }: PartSays, lies: Span | number): Singer {
+  const span = spanAt(lies);
+  const said = singerCalled(name);
+  const has = (one: Singer) => lacks(one, span) <= SPARED;
+  if (said && has(said)) return said;
+  // (Where a man is named another man comes in for him, if one of them has the notes.)
+  const men = SINGERS.slice(2);
+  const other = said && men.includes(said) ? men.find(has) : undefined;
+  if (other) return other;
+  const likely = near(span);
+  return has(likely)
+    ? likely
+    : SINGERS.reduce((a, b) => (lacks(b, span) < lacks(a, span) ? b : a), likely);
+}
+
 /** Pieces in which each plays alone, though there may be two violins, a double bass and horns among them. */
 const FEW =
   /quartet|quatuor|quintet|sextet|sextuor|septet|septuor|o[ck]tet|octuor|nonet|\bduet|\bduo\b|trio ?sonat/i;
 const MANY = /concert|symphon|sinfon|orchest/i;
+/** Names of many who sing together. */
+const SEVERAL =
+  /cho(ir|rus)|\bchor\b|\bcoro\b|ch[oe]+ur|voices|women|\bmen\b|boys|sopranos|altos|tenors|basses/;
 /** Whoever stands in front of an orchestra. */
 const ALONE = /\bsol[oi]|princip|concertino/;
 
@@ -423,13 +509,17 @@ export function playersOf(
   title = '',
 ): (Instrument | null)[] {
   const sung = sungAmong(parts, lie);
-  if (parts.length === 1 && sung[0]) return [null];
+  if (parts.length === 1 && sung[0] && parts[0]!.program !== PERSON) return [null];
+  // Songs that were saved before their page said it: one singer or two, by name, are nobody's choir.
+  const lines = new Set(parts.flatMap(({ staff }, p) => (sung[p] ? [staff ?? p] : [])));
+  const isAlone = ({ name = '', program }: PartSays) =>
+    program === PERSON || (program !== CHOIR && lines.size < 3 && !SEVERAL.test(plain(name)));
   const staves = parts.map(({ staff }, p) => staff ?? p);
   // Two voices on one staff are one player's, and who that is, is seen by the upper one: a violin
   // stays a violin where it plays two notes at once. (The sound of all brass may be a horn's above
   // and a trombone's below.)
   const upper = parts.map((lower, p) => {
-    if (GROUPS.includes(kindOf(lower)!)) return p;
+    if (!sung[p] && GROUPS.includes(kindOf(lower)!)) return p;
     return parts.findIndex(
       ({ name, program }, q) =>
         staves[q] === staves[p] && name === lower.name && program === lower.program,
@@ -437,7 +527,8 @@ export function playersOf(
   });
   const who = parts.map((_, p) => {
     const first = upper[p]!;
-    return sung[p] ? ('choir' as const) : playerOf(parts[first]!, lie[first]);
+    if (!sung[p]) return playerOf(parts[first]!, lie[first]);
+    return isAlone(parts[first]!) ? singerOf(parts[first]!, lie[first] ?? 60) : ('choir' as const);
   });
   if ((FEW.test(title) && !MANY.test(title)) || !isOrchestra(who, staves)) return who;
   const violins = [...new Set(staves.filter((_, p) => who[p] === 'violin'))];
@@ -477,7 +568,7 @@ export function isOrchestra(
   const winds = new Set(who.filter((one) => WINDS.includes(one))).size;
   if (violins >= 2)
     return (
-      winds >= (who.includes('choir') ? 1 : 2) ||
+      winds >= (who.some((one) => one === 'choir' || isSinger(one)) ? 1 : 2) ||
       who.includes('bass') ||
       who.includes('pluckedbass')
     );

@@ -9,16 +9,19 @@ import { spelledToMidi, type SpelledNote } from '../music/notes';
 import type { Mode } from '../music/scales';
 import type { AtHand } from '../score/athand';
 import { speedsOf } from '../score/pace';
-import { soundNamed } from '../score/players';
+import { sungAs } from '../score/names';
+import { kindOf, soundNamed } from '../score/players';
 import { HAIR, TICKS_PER_QUARTER, beatTicksFor } from '../score/score';
 import {
   eventTicks,
   fifthsOf,
   keyWith,
   meterTicks,
+  nameAtFifth,
   sameKey,
   sameMeter,
   type Meter,
+  type Sheet,
   type SheetBar,
   type SheetClef,
   type SheetEvent,
@@ -40,10 +43,25 @@ import {
 import { NOISES, drumsOf } from './beaten';
 import { castBy, isAsPrinted } from './cast';
 import { FileTrouble, likelyTune, withBraces, type FileSong, type Part } from './filesong';
-import { DRUM_CHANNEL, parseMidi, type MidiFile } from './midifile';
+import { DRUM_CHANNEL, parseMidi, type MidiFile, type Remark } from './midifile';
 import { seatOrchestra } from './orchestra';
 import { syllable, titleOf } from './reading';
+import { SUNG, withSingers } from './singers';
 import { signsBehind, unlessSaid, type Said } from './strengths';
+import {
+  aboveOf,
+  besideOf,
+  chordsIn,
+  isShaken,
+  moodIn,
+  signText,
+  trillsOn,
+  turnsIn,
+  typedNames,
+  unlessBeside,
+  withBeside,
+  type Turn,
+} from './typed';
 
 /** Sixteen families of sounds, eight numbers each. */
 const FAMILIES = [
@@ -79,6 +97,14 @@ export interface Note {
   isTune?: boolean;
   /** How it is played on a guitar, where the file says so. */
   atHand?: AtHand;
+  /** The signs that its typist put at it, and those that come while it sounds. */
+  signs?: readonly string[];
+  later?: readonly LaterSign[];
+}
+
+interface LaterSign {
+  at: number;
+  sign: string;
 }
 
 /** What begins together in one voice. */
@@ -87,6 +113,8 @@ interface Group {
   end: number;
   midis: number[];
   grace?: number[];
+  signs?: readonly string[];
+  later?: readonly LaterSign[];
   /** Written longer than it is held, with a dot above it. */
   isShort?: boolean;
   /** Its run goes on with a stroke of another voice of the staff. */
@@ -99,6 +127,8 @@ interface Bar {
   meter: Meter;
   /** Where in a full bar it begins: not at its beginning where only notes before a full bar are in it. */
   place: number;
+  /** The signs of a repeat at its beginning and at its end. */
+  turns?: Pick<SheetBar, 'opens' | 'closes' | 'ending' | 'double'>;
 }
 
 /** One instrument of the file, or one hand of a keyboard whose hands have a track each. */
@@ -111,7 +141,12 @@ export interface Player {
   words: { at: number; text: string }[];
   /** The left hand belongs to the right one, which stands just before it. */
   hand?: 'right' | 'left';
+  /** What its typist wrote beside the notes. Where this is there, all of it is, and nothing is guessed. */
+  said?: Remark[];
 }
+
+/** What the typist of a part calls a key at a moment, where that is known. */
+type Calls = ReturnType<typeof typedNames>;
 
 /** A line of notes on its way to paper. */
 interface Line {
@@ -143,17 +178,18 @@ export const readMidi = (data: Uint8Array, hints: MidiHints = {}): FileSong =>
 export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   const remarks: string[] = [];
   const scale = QUARTER / file.perQuarter;
-  const { players, drums, kit } = playersOf(file, scale, hints.forWhat ?? '');
+  const { forWhat = '' } = hints;
+  const { players, drums, kit } = playersOf(file, scale, forWhat);
   if (players.length === 0)
     throw new FileTrouble(
       drums ? 'There are only drums in this file.' : 'There are no notes in this file.',
     );
-  if (hints.forWhat) remarks.push(...seatOrchestra(players, hints.forWhat));
-  asOneGuitar(players, hints.forWhat ?? '');
+  if (forWhat) remarks.push(...seatOrchestra(players, forWhat));
+  asOneGuitar(players, forWhat);
   // Whatever is done to the times of the notes is done to the drums' as well: they go together.
   const everybody = kit ? [...players, kit] : players;
   if (drums && !kit) remarks.push('The noises in this file are left out.');
-  if (hints.forWhat && lowerGuitars(players, hints.forWhat))
+  if (forWhat && lowerGuitars(players, forWhat))
     remarks.push(
       'Guitar music is printed an octave higher than it sounds, and this file has the printed notes. Here they sound where a guitar has them.',
     );
@@ -175,7 +211,8 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
     );
   const slack = keepsTime(startsOf(players), near) ? near : 0;
   if (slack) straighten(file, everybody, slack, scale);
-  const early = inPlace(barsOf(file, scale, last, pickup), startsOf(players));
+  const turns = turnsIn(file.said).map((turn) => ({ ...turn, at: turn.at * scale }));
+  const early = inPlace(turned(barsOf(file, scale, last, pickup), turns), startsOf(players));
   if (!slack && isFree(players))
     remarks.push(
       'This was played freely, without a beat to go by, so the lengths of the notes are a guess.',
@@ -197,7 +234,7 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   const alone = players.map((player, i) => linesOf(player, grids[i]!));
   const known = players.findIndex((p) => p.notes.some((n) => n.isTune));
   const guessed = () => {
-    const first = pageOf(file, players, alone, bars, keys);
+    const first = pageOf(file, players, alone, bars, keys, forWhat);
     return alone.flat()[likelyTune(first.sheet, first.parts)]!;
   };
   const tune = known >= 0 ? alone[known]![0]! : guessed();
@@ -209,8 +246,11 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
     ...(kit?.notes.map((n) => n.end) ?? []),
   );
   const used = bars.filter(({ start }, i) => i === 0 || start < end - HAIR);
-  const { said, isGuess } = signsBehind(
-    players.map((player, i) => {
+  // (Where the typist's own signs are known, nothing is worked out.)
+  const untold = players.flatMap(({ said }, i) => (said ? [] : [i]));
+  const { said: found, isGuess } = signsBehind(
+    untold.map((i) => {
+      const player = players[i]!;
       const [first] = lines[i]!;
       const tune = new Set(
         first?.groups.flatMap(({ start, midis }) => midis.map((m) => m + start)),
@@ -219,6 +259,7 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
     }),
     used,
   );
+  const said = players.map((_, i): Said => found[untold.indexOf(i)] ?? new Map());
   if (isGuess)
     remarks.push(
       'The file has no signs for loud and soft, only how hard each key was struck. The signs on the page are worked out from that.',
@@ -226,7 +267,7 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   const heard = said.map((own, i) =>
     players[i]!.hand === 'left' && said[i - 1] ? unlessSaid(own, said[i - 1]!) : own,
   );
-  const page = pageOf(file, players, lines, used, keys, heard);
+  const page = pageOf(file, players, lines, used, keys, forWhat, heard);
   const { parts } = page;
   // The drums, each stroke in its bar.
   const beaten = used.map(({ start, length }) =>
@@ -262,7 +303,14 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   return {
     sheet,
     parts,
-    marks: [],
+    marks: chordsIn(file.said).flatMap(({ at, name }) => {
+      const place = Math.round(at * scale);
+      const bar = used.findLastIndex(({ start }) => start <= place + HAIR);
+      const inBar = place - (used[bar]?.start ?? 0);
+      return bar < 0 || inBar >= used[bar]!.length - HAIR
+        ? []
+        : [{ bar, at: Math.max(0, inBar), chord: name }];
+    }),
     tune: lines.flat().indexOf(tune),
     remarks,
     lines: barLines,
@@ -276,12 +324,14 @@ function pageOf(
   lines: readonly (readonly Line[])[],
   bars: readonly Bar[],
   keys: readonly SheetKey[],
+  forWhat: string,
   said: readonly Said[] = [],
 ): Pick<FileSong, 'sheet' | 'parts'> {
   const voices: SheetVoice[] = [];
   const pages: SheetEvent[][][] = [];
   const parts: Part[] = [];
-  const named = namesOf(lines.flat(), bars, keys);
+  const calls = players.map(({ said }) => (said ? typedNames(said) : () => null));
+  const named = namesOf(lines, bars, keys, calls);
   let staves = 0;
   players.forEach(({ name, words, hand, program, notes }, i) => {
     const own = lines[i]!;
@@ -299,19 +349,22 @@ function pageOf(
         name,
         ...(program === undefined ? {} : { program }),
       });
-      pages.push(onPaper(line, bars, keys, named, l === 0 ? words : [], signs, hands));
+      const its = l === 0 ? words : [];
+      pages.push(onPaper(line, bars, keys, named, its, signs, hands, calls[i]!));
     });
     staves += Math.max(...own.map((l) => l.staff)) + 1;
   });
   const { quarters, paces } = speedsIn(file, bars);
   const beat = beatTicksFor(bars[0]!.meter) / QUARTER;
+  const mood = moodIn(file.said);
   const sheet = {
     title: titleIn(file),
     composer: '',
     meter: bars[0]!.meter,
     key: keys[0]!,
     ...(quarters ? { tempo: Math.round((quarters * 10) / beat) / 10 } : {}),
-    voices: withBraces(voices, parts),
+    ...(mood ? { mood } : {}),
+    voices,
     bars: bars.map((bar, b): SheetBar => ({
       id: b,
       voices: pages.map((voice) => voice[b]!),
@@ -319,9 +372,57 @@ function pageOf(
       ...(b > 0 && !sameMeter(bar.meter, bars[b - 1]!.meter) ? { meter: bar.meter } : {}),
       ...(b > 0 && keys[b] !== keys[b - 1] ? { key: keys[b]! } : {}),
       ...(keys[b + 1] && keys[b] !== keys[b + 1] ? { double: true } : {}),
+      ...bar.turns,
     })),
   };
-  return { sheet, parts };
+  const page = { sheet: withWhatIsBeside(sheet, file, players, lines, bars), parts };
+  const cast = withSingers(page, forWhat, chordsIn(file.said).length > 0);
+  return {
+    sheet: { ...cast.sheet, voices: withBraces(cast.sheet.voices, cast.parts) },
+    parts: cast.parts,
+  };
+}
+
+/** The page with what the typists wrote beside the notes: each thing once for the two hands of a keyboard. */
+function withWhatIsBeside(
+  sheet: Sheet,
+  file: MidiFile,
+  players: readonly Player[],
+  lines: readonly (readonly Line[])[],
+  bars: readonly Bar[],
+): Sheet {
+  const starts = bars.map(({ start }) => start);
+  const spotOf = (at: number) => {
+    const bar = Math.max(
+      0,
+      bars.findLastIndex(({ start }) => start <= at + HAIR),
+    );
+    return [bar, Math.max(0, at - starts[bar]!)] as const;
+  };
+  const scale = QUARTER / file.perQuarter;
+  const above = aboveOf(
+    file.said.map((one) => ({ ...one, at: one.at * scale })),
+    spotOf,
+  );
+  let out = sheet;
+  let first = 0;
+  let last: ReturnType<typeof besideOf> | null = null;
+  players.forEach(({ said, hand }, i) => {
+    const voices = lines[i]!.map((_, l) => first + l);
+    first += voices.length;
+    const own = said ? besideOf(said, spotOf) : null;
+    if (own && i === 0) {
+      out = withBeside(out, voices, unlessBeside(above, own), starts);
+      // (What stands beside the number for the speed already is not said again.)
+      own.words = own.words.filter(
+        ({ spot, text }) => text !== sheet.mood || spot.some((n) => n > HAIR),
+      );
+    }
+    const isLeft = hand === 'left' && last;
+    if (own) out = withBeside(out, voices, isLeft ? unlessBeside(own, last!) : own, starts);
+    last = own;
+  });
+  return out;
 }
 
 // ---- who plays ------------------------------------------------------------------
@@ -347,12 +448,13 @@ function playersOf(
   const struckOn = new Set<string>();
   // A sound may be set in one track and used in another.
   const programs = new Map(file.tracks.flatMap((t) => [...t.programs]));
-  /** Words in tracks that hold nothing else. */
-  const alone: { at: number; text: string }[][] = [];
-  /** What the file itself calls the track of each player. */
+  /** Words in tracks that hold nothing else, and the tracks that they say sing them. */
+  const alone: { words: Player['words']; by?: readonly number[] | undefined }[] = [];
+  /** What the file itself calls the track of each player, and which of its tracks that is. */
   const labels: string[] = [];
+  const places: number[] = [];
   const title = titleIn(file);
-  for (const track of file.tracks) {
+  for (const [place, track] of file.tracks.entries()) {
     const programOf = (c: number) => track.programs.get(c) ?? programs.get(c) ?? 0;
     const channels = [...new Set(track.notes.map((n) => n.channel))];
     // LilyPond names the staff and, behind a colon, the voice.
@@ -385,11 +487,12 @@ function playersOf(
       });
     }
     const words = track.words.map((w) => ({ ...w, at: w.at * scale }));
-    if (own.length !== 1 && words.length) alone.push(words);
+    if (own.length !== 1 && words.length) alone.push({ words, by: track.sungBy });
     for (const channel of own) {
       const family = programOf(channel) >> 3;
       const given = track.programs.get(channel) ?? programs.get(channel);
       labels.push(name);
+      places.push(place);
       // The one track of a file is called after the piece, and that is no name for who plays it.
       const isOwn =
         own.length === 1 && name && !NO_NAME.test(name) && !(track === file.tracks[0] && title);
@@ -399,30 +502,57 @@ function playersOf(
         ...(given === undefined ? {} : { program: given }),
         notes: track.notes
           .filter((n) => n.channel === channel)
-          .map(({ midi, start, end, force, isTune, atHand }) => ({
+          .map(({ midi, start, end, force, isTune, atHand, signs, later }) => ({
             midi,
             start: start * scale,
             end: end * scale,
             ...(force === undefined ? {} : { force }),
             ...(isTune ? { isTune } : {}),
             ...(atHand ? { atHand } : {}),
+            ...(signs ? { signs } : {}),
+            ...(later ? { later: later.map((one) => ({ ...one, at: one.at * scale })) } : {}),
           })),
         words: own.length === 1 ? words : [],
+        ...(track.typed ? { said: track.typed.map((s) => ({ ...s, at: s.at * scale })) } : {}),
       });
+      const { notes, said } = players.at(-1)!;
+      if (said) trillsOn(notes, said);
     }
   }
-  // They belong to the line that has a note for each of them. Where a choir sings
-  // together that is any of its voices: then each has the words that come in its turn.
-  for (const words of alone) {
-    const fits = players.map((player) => {
-      if (player.words.length) return -1;
-      const starts = player.notes.map((n) => n.start).sort((a, b) => a - b);
+  // They belong to the line that has a note for each of them: to one of those that they name, where
+  // they do. Where a choir sings together that is any of its voices, and then each has the words
+  // that come in its turn. (A second verse has its line, too, and that has the first one already.
+  // But that can only be told where the file says whose words they are.)
+  const isSaid = alone.some(({ by }) => by);
+  for (const { words, by } of alone.sort((a, b) => Number(!a.by) - Number(!b.by))) {
+    const text = JSON.stringify(words);
+    const fits = players.map(({ notes }) => {
+      const starts = notes.map((n) => n.start).sort((a, b) => a - b);
       const met = words.filter((w) => distance(starts, w.at) < QUARTER / 4).length;
-      return met - starts.length / 1000;
+      // (A quick accompaniment has a note for everything.)
+      return met > words.length / 2 ? met - (starts.length - met) / 10 : -Infinity;
     });
-    const best = fits.indexOf(Math.max(...fits));
-    if (fits[best]! > words.length / 2) players[best]!.words = words;
+    const bestOf = (isMine: (p: number) => boolean) =>
+      players.reduce(
+        (best, _, p) => (isMine(p) && fits[p]! > (fits[best] ?? -Infinity) ? p : best),
+        -1,
+      );
+    const isOpen = (p: number) => players[p]!.words.length === 0;
+    const first = players[bestOf((p) => (by ? by.includes(places[p]!) : isSaid || isOpen(p)))];
+    if (first?.words.length === 0) first.words = words;
+    else if (JSON.stringify(first?.words) === text) {
+      const other = players[bestOf(isOpen)];
+      if (other) other.words = words;
+    }
   }
+  onlyChords(
+    players,
+    labels,
+    chordsIn(file.said).map(({ at }) => at * scale),
+  );
+  nameSingers(players, labels, forWhat);
+  const said = file.said.map((s) => ({ ...s, at: s.at * scale }));
+  partRoles(players, labels, said);
   if (forWhat) recast(players, labels, forWhat);
   onceEach(players, labels);
   joinHands(players, labels);
@@ -430,6 +560,69 @@ function playersOf(
     ? { name: 'Drums', family: -1, notes: struck, words: [] }
     : null;
   return { players, drums, kit };
+}
+
+/** The name that is printed in front of a staff. */
+const printedAt = ({ said = [] }: Player): string =>
+  said.flatMap(({ text }) => /^name (.*?)\s*\|/.exec(text)?.[1]?.trim() || [])[0] ?? '';
+
+/** Gives singers whose track has no name the one that is printed: "Singstimme", "I Soprano", or that of a role. */
+function nameSingers(players: readonly Player[], labels: string[], forWhat: string): void {
+  if (!SUNG.test(forWhat) && players.every(({ words }) => words.length === 0)) return;
+  players.forEach((player, p) => {
+    const hasWords = player.words.length > 0;
+    const isOpen =
+      labels[p] === '' || NO_NAME.test(labels[p]!) || (hasWords && !sungAs(labels[p]!));
+    const { program = 0 } = player;
+    const isOthers = program > 5 && kindOf({ program }) !== 'voice' && !hasWords;
+    const name = printedAt(player);
+    if (!isOpen || isOthers || !sungAs(name)) return;
+    labels[p] = name;
+    player.name = name;
+  });
+}
+
+/** "Sem:" above a staff in an opera: from here on it is Semiramide who sings. */
+const ROLE = /^all ad-hoc (\p{L}{3,}):$/u;
+
+/** A line for each person, where several sing from one staff by turns and it says above it whose turn it is. */
+function partRoles(players: Player[], labels: string[], said: readonly Remark[]): void {
+  const sung = players.filter(({ words }) => words.length > 0);
+  const p = players.indexOf(sung[0]!);
+  const own = labels[p] ?? '';
+  const turns = said.flatMap(({ at, text }) => {
+    const name = ROLE.exec(text)?.[1];
+    return name ? [{ at, name: own.startsWith(name) ? own : name }] : [];
+  });
+  if (sung.length !== 1 || turns.length === 0) return;
+  const { notes, words } = sung[0]!;
+  const first = Math.min(...notes.map(({ start }) => start));
+  // (Once in the middle of a song it only says whom the singer turns to.)
+  if (turns[0]!.at > first + HAIR) {
+    if (turns.length === 1) return;
+    turns.unshift({ at: first, name: own });
+  }
+  const nameAt = (at: number) => (turns.findLast((t) => t.at <= at + HAIR) ?? turns[0]!).name;
+  const names = [...new Set(turns.map(({ name }) => name))];
+  const each = names.map((name) => ({
+    ...{ ...sung[0]!, name },
+    notes: notes.filter(({ start }) => nameAt(start) === name),
+    words: words.filter(({ at }) => nameAt(at) === name),
+  }));
+  players.splice(p, 1, ...each);
+  labels.splice(p, 1, ...names);
+}
+
+/** Takes out whoever only plays the chords that stand above a staff by their names. `at`: where they stand. */
+function onlyChords(players: Player[], labels: string[], at: readonly number[]): void {
+  if (at.length === 0 || !players.some(({ said }) => said)) return;
+  for (let i = players.length - 1; i >= 0; i -= 1) {
+    const { notes, said } = players[i]!;
+    const met = notes.filter(({ start }) => at.some((one) => Math.abs(one - start) <= HAIR));
+    if (said || met.length < 0.8 * notes.length) continue;
+    players.splice(i, 1);
+    labels.splice(i, 1);
+  }
 }
 
 /** Puts right who plays, where the library that a file is from knows better than the file. */
@@ -499,7 +692,12 @@ function asOneGuitar(players: Player[], words: string): void {
     ends.splice(0, ends.length, ...ends.filter((one) => one > start + HAIR), end);
     if (ends.length > STRINGS) return;
   }
+  const said = players.flatMap((p) => p.said ?? []);
   players[0]!.notes = notes;
+  if (players.every((p) => p.said))
+    players[0]!.said = said.filter(
+      ({ at, text }, i) => said.findIndex((one) => one.at === at && one.text === text) === i,
+    );
   players.length = 1;
 }
 
@@ -630,6 +828,42 @@ function barsOf(file: MidiFile, scale: number, last: number, pickup = 0): Bar[] 
   )
     first!.meter = second.meter;
   return bars;
+}
+
+/**
+ * The same bars with the signs of the repeats. A passage that is played again may begin and end in
+ * the middle of a bar, behind an upbeat. Then each side of the sign is a bar of its own.
+ */
+function turned(bars: readonly Bar[], turns: readonly Turn[]): Bar[] {
+  const out = bars.map((bar) => ({ ...bar }));
+  for (const { at, opens, closes, ending, endsBracket, double } of turns) {
+    let b = out.findLastIndex(({ start }) => start <= at + BREATH);
+    const bar = out[b];
+    if (!bar || at > bar.start + bar.length + BREATH) continue;
+    const isEnd = at > bar.start + bar.length - BREATH;
+    if (isEnd) b += 1;
+    else if (at > bar.start + BREATH) {
+      const length = Math.round(at) - bar.start;
+      const { turns: its, ...rest } = bar;
+      const { closes: over, double: line, ...begins } = its ?? {};
+      const ends = { ...(over ? { closes: over } : {}), ...(line ? { double: line } : {}) };
+      out.splice(
+        b,
+        1,
+        { ...rest, length, turns: begins },
+        { ...rest, start: bar.start + length, length: bar.length - length, turns: ends },
+      );
+      b += 1;
+    }
+    const [before, after] = [out[b - 1], out[b]];
+    if (before) {
+      const line = double || endsBracket ? { double: true } : {};
+      before.turns = { ...before.turns, ...(closes ? { closes: true } : line) };
+    }
+    if (after && (ending || (opens && b > 0)))
+      after.turns = { ...after.turns, ...(opens ? { opens } : {}), ...(ending ? { ending } : {}) };
+  }
+  return out;
 }
 
 /** The same bars, and from where each one is counted. */
@@ -860,11 +1094,19 @@ function later(
   isLate: (at: number) => boolean = () => true,
 ): void {
   const moved = (at: number) => (at >= from ? at + by : at);
+  const all = <T extends { at: number }>(some: readonly T[]): T[] =>
+    some.map((one) => ({ ...one, at: moved(one.at) }));
   for (const player of players) {
-    player.notes = player.notes.map((n) => ({ ...n, start: moved(n.start), end: moved(n.end) }));
-    player.words = player.words.map((w) => ({ ...w, at: moved(w.at) }));
+    player.notes = player.notes.map((n) => ({
+      ...n,
+      start: moved(n.start),
+      end: moved(n.end),
+      ...(n.later ? { later: all(n.later) } : {}),
+    }));
+    player.words = all(player.words);
+    if (player.said) player.said = all(player.said);
   }
-  for (const list of [file.meters, file.keys, file.tempos])
+  for (const list of [file.meters, file.keys, file.tempos, file.said])
     for (const change of list)
       if (isLate(change.at * scale)) change.at = Math.max(0, moved(change.at * scale) / scale);
 }
@@ -1192,7 +1434,7 @@ function linesOf(player: Player, grid: Grid): Line[] {
     );
     return lines.map((line, i) => {
       const others = othersOf(lines.filter((other) => other !== line).flat());
-      const groups = closed(together(line), grid, others, isGuitar);
+      const groups = closed(together(line), grid, others, isGuitar, player.said !== undefined);
       return { groups, staff, clef, isSecond: i > 0, others };
     });
   };
@@ -1243,6 +1485,8 @@ function together(notes: readonly Note[]): Group[] {
     group.end = Math.max(group.end, note.end);
     // (Where several notes of a chord have some, those of the highest are printed: a page has room for one row.)
     if (note.grace) group.grace = note.grace;
+    if (note.signs) group.signs = [...new Set([...(group.signs ?? []), ...note.signs])];
+    if (note.later) group.later = [...(group.later ?? []), ...note.later];
   }
   return out;
 }
@@ -1279,7 +1523,13 @@ function othersOf(notes: readonly Note[]): Others {
  * One after the other without overlap, each as long as it is meant to be. The others are the
  * other voices of the same staff.
  */
-function closed(groups: readonly Group[], grid: Grid, others: Others, isPlucked = false): Group[] {
+function closed(
+  groups: readonly Group[],
+  grid: Grid,
+  others: Others,
+  isPlucked = false,
+  isTyped = false,
+): Group[] {
   const steps = groups.map((g, i) => (groups[i + 1]?.start ?? Infinity) - g.start);
   // Players let go of a key a little early. How early is a habit, and it is taken off again.
   const held = groups
@@ -1287,7 +1537,7 @@ function closed(groups: readonly Group[], grid: Grid, others: Others, isPlucked 
     .sort((a, b) => a - b);
   const usual = held[held.length >> 1] ?? 1;
   // Every note three quarters as long as it might be: that is a habit too, though it is exact.
-  const isExact = grid.isExact && (usual < 0.55 || usual > 0.985);
+  const isExact = isTyped || (grid.isExact && (usual < 0.55 || usual > 0.985));
   const habit = isExact ? 1 : Math.max(0.5, usual);
   const lasts = (g: Group | undefined) => (g ? g.end - g.start : 0);
   const isAlike = (a: number, b: number) => Math.abs(a - b) <= HAIR;
@@ -1339,7 +1589,8 @@ function closed(groups: readonly Group[], grid: Grid, others: Others, isPlucked 
       Math.abs(offBy(group.start / half, 1)) * half <= HAIR;
     // (Shorter than a thirty-second and nothing behind it: no more than a dab.)
     const isDab = length < QUARTER / 8 - HAIR && step > QUARTER / 4;
-    if (isExact && isPlace && (Math.abs(length - wanted / 2) <= HAIR || isDab))
+    // (Whoever typed the piece has said himself where the dots are.)
+    if (isExact && !isTyped && isPlace && (Math.abs(length - wanted / 2) <= HAIR || isDab))
       return { ...group, end: group.start + wanted, isShort: true };
     return { ...group, end };
   });
@@ -1459,7 +1710,9 @@ function joined(line: Line, second: Line, bars: readonly Bar[]): Line[] {
           Math.abs(partner.end - group.end) <= HAIR &&
           group.end <= end + HAIR &&
           group.end - group.start >= QUARTER / 16 - HAIR &&
-          !(partner.grace && group.grace)
+          !(partner.grace && group.grace) &&
+          // (A trill below another note is not the upper one's.)
+          !(isShaken(group.signs) && !isShaken(partner.signs))
         );
       });
     for (const group of here)
@@ -1470,10 +1723,14 @@ function joined(line: Line, second: Line, bars: readonly Bar[]): Line[] {
     const its = more.get(group.start);
     if (!its) return group;
     const grace = group.grace ?? its.grace;
+    const signs = [...new Set([...(group.signs ?? []), ...(its.signs ?? [])])];
+    const later = [...(group.later ?? []), ...(its.later ?? [])];
     return {
       ...group,
       midis: [...new Set([...group.midis, ...its.midis])],
       ...(grace ? { grace } : {}),
+      ...(signs.length > 0 ? { signs } : {}),
+      ...(later.length > 0 ? { later } : {}),
     };
   });
   return [{ ...line, groups }, ...(left.length ? [{ ...second, groups: left }] : [])];
@@ -1610,14 +1867,16 @@ function keysOf(
   });
 }
 
-/** What every note is called on the page. */
+/** What every note is called on the page: as its typist calls it, where that is known. */
 function namesOf(
-  lines: readonly Line[],
+  lines: readonly (readonly Line[])[],
   bars: readonly Bar[],
   keys: readonly SheetKey[],
+  calls: readonly Calls[],
 ): Map<Group, SpelledNote[]> {
-  const all: { group: Group; notes: Nameless[]; up: number }[] = [];
-  for (const { groups, clef } of lines) {
+  const all: { group: Group; notes: Nameless[]; up: number; call: Calls }[] = [];
+  const each = lines.flatMap((some, i) => some.map((line) => ({ ...line, call: calls[i]! })));
+  for (const { groups, clef, call } of each) {
     let after: Nameless[] = [];
     for (const group of [...groups].reverse()) {
       const key = keys[bars.indexOf(barAt(bars, group.start))]!;
@@ -1629,15 +1888,34 @@ function namesOf(
           );
           return { midi, start: group.start, end: group.end, key, ...(next ? { next } : {}) };
         });
-      all.push({ group, notes, up: clef === 'treble-8' ? 12 : 0 });
+      all.push({ group, notes, up: clef === 'treble-8' ? 12 : 0, call });
       after = notes;
     }
   }
   const names = namesFor(all.flatMap(({ notes }) => notes));
+  // A part for a clarinet that somebody has typed as one in A sharp, and not in B flat, has all its
+  // names wrong by the same: twelve fifths. They are moved back to where the others are.
+  const off = new Map<Calls, number>();
+  for (const call of new Set(calls)) {
+    const far = all
+      .filter((one) => one.call === call)
+      .flatMap(({ notes }) =>
+        notes.flatMap((n) => {
+          const own = call(Math.round(n.midi), n.start);
+          return own ? [fifthsOf(own) - fifthsOf(names.get(n)!)] : [];
+        }),
+      )
+      .sort((a, b) => a - b);
+    off.set(call, Math.round((far[far.length >> 1] ?? 0) / 12) * 12);
+  }
   return new Map(
-    all.map(({ group, notes, up }) => [
+    all.map(({ group, notes, up, call }) => [
       group,
-      notes.map((n) => placed(Math.round(n.midi) + up, names.get(n)!)),
+      notes.map((n) => {
+        const own = call(Math.round(n.midi), n.start);
+        const name = own && nameAtFifth(fifthsOf(own) - off.get(call)!);
+        return placed(Math.round(n.midi) + up, name ?? names.get(n)!);
+      }),
     ]),
   );
 }
@@ -1651,6 +1929,7 @@ function onPaper(
   words: Player['words'],
   said: Said,
   hands: ReadonlyMap<string, AtHand>,
+  call: Calls,
 ): SheetEvent[][] {
   const { groups } = line;
   const up = line.clef === 'treble-8' ? 12 : 0;
@@ -1661,6 +1940,8 @@ function onPaper(
     const key = keys[b]!;
     const stretches: Stretch[] = [];
     const extras = new Map<number, Partial<SheetEvent>>();
+    /** What each stretch is of. */
+    const made = new Map<Stretch, Group>();
     let at = bar.start;
     const gapOf = (group: Group | undefined) => (group?.isHandedOn ? group.end - group.start : 0);
     /** How long the gaps are that a run has here because another voice strikes in them. */
@@ -1687,6 +1968,7 @@ function onPaper(
         pitches,
         ...(isHeld ? { held: true } : {}),
       });
+      made.set(stretches.at(-1)!, group);
       if (isNew) {
         const signs = `${group.isShort ? '.' : ''}${takenAt(said, group.start)}`;
         extras.set(stretches.length - 1, {
@@ -1696,7 +1978,10 @@ function onPaper(
                 grace: spellLine(
                   group.grace.map((m) => m + up),
                   key,
-                ),
+                ).map((name, n) => {
+                  const own = call(group.grace![n]!, group.start);
+                  return own ? placed(group.grace![n]! + up, own) : name;
+                }),
               }
             : {}),
           ...(signs ? { signs } : {}),
@@ -1715,6 +2000,10 @@ function onPaper(
       );
       const ticks = eventTicks(event);
       const isFilled = ticks <= gap + HAIR && line.others.strikes(bar.start + place);
+      const from = bar.start + place;
+      const its = stretches.find(
+        ({ start, ticks: long }) => start <= place + HAIR && start + long > place + HAIR,
+      );
       place += ticks;
       if (event.pitches.length === 0)
         return line.isSecond || isFilled ? { ...event, unseen: true } : event;
@@ -1727,11 +2016,42 @@ function onPaper(
           return ticks <= HAIR && highest ? [...own, highest] : [];
         });
       before = Math.max(before, s + 1);
-      const its = extras.get(s);
-      const grace = [...small, ...(its?.grace ?? [])];
-      return { ...event, ...its, ...(grace.length > 0 ? { grace } : {}) };
+      const more = extras.get(s);
+      const grace = [...small, ...(more?.grace ?? [])];
+      const typed = signsAt(its && made.get(its), from, from + ticks, event);
+      const signs = `${typed.signs ?? ''}${more?.signs ?? ''}`;
+      return {
+        ...event,
+        ...more,
+        ...typed,
+        ...(signs ? { signs } : {}),
+        ...(grace.length > 0 ? { grace } : {}),
+      };
     });
   });
+}
+
+/** What its typist put at a note, for one of the shapes in which it is written: from one moment to another. */
+function signsAt(
+  group: Group | undefined,
+  from: number,
+  to: number,
+  event: SheetEvent,
+): Pick<SheetEvent, 'signs' | 'over'> {
+  if (!group) return {};
+  const signs = signText(
+    [
+      ...(from <= group.start + HAIR ? (group.signs ?? []) : []),
+      ...(group.later ?? [])
+        .filter(({ at }) => at >= from - HAIR && at < to - HAIR)
+        .map(({ sign }) => sign),
+    ],
+    event,
+  );
+  return {
+    ...(signs ? { signs } : {}),
+    ...(group.signs?.includes('on') ? { over: true } : {}),
+  };
 }
 
 /** Takes the signs that stand at a place out of those that are left, as they are written in the text of a song. */

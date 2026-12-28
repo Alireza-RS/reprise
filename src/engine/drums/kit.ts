@@ -1,7 +1,7 @@
 // The drums of a file. A file numbers its drums by a list that all MIDI
 // instruments share: 36 is the kick, 38 the snare, 42 the closed hi-hat. This
 // says what each number is called and which recording of the kit plays it
-// (borrowed/instruments/drums.mp3, made by scripts/drums.py).
+// (borrowed/instruments/drums.flac, made by scripts/drums.py).
 //
 // A drum does not sound the same struck softly and struck hard: a soft stroke
 // is not only quieter, it is duller. So the main drums were kept at two or

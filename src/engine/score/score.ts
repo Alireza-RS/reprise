@@ -24,12 +24,16 @@ import {
 } from '../music/notes';
 import { type Key, type Mode } from '../music/scales';
 import { parseChord, type Chord } from '../music/chords';
+import { asksOf, type Asks } from './asks';
 import { isLoudSign, type LoudSign } from './loudness';
 import { handIn, takeFor, type AtHand } from './athand';
 import { mainPace, pacesHeld, pacesIn, type Paces, type Timed } from './pace';
-import { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE } from './ticks';
+import { parseEndings, unrollRepeats } from './repeats';
+import type { Said } from './says';
+import { beatTicksFor, HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE } from './ticks';
+import { usualTempo } from './usual';
 
-export { HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE };
+export { beatTicksFor, HAIR, TICKS_PER_QUARTER, TICKS_PER_WHOLE };
 
 export interface ScoreNote {
   /** Position in `Score.notes` (all voices, ordered by voice then time). */
@@ -66,6 +70,8 @@ export interface ScoreNote {
   little?: number[];
   /** How it is played on a guitar, where the song says so. */
   atHand?: AtHand;
+  /** What the signs at it ask of whoever plays it. */
+  asks?: Asks;
 }
 
 export interface ScoreRest {
@@ -114,6 +120,8 @@ export interface ScoreVoice {
   rests: ScoreRest[];
   /** The signs in it that say how loud. */
   loud: LoudSign[];
+  /** The words above it that are not sung. */
+  says: Said[];
 }
 
 /** One sounding of a note in playing order, with repeats unrolled. */
@@ -175,19 +183,22 @@ const ACCIDENTAL_ALTER: Record<string, number> = {
   quarterflat: -0.5,
 };
 
-const DEFAULT_TEMPO = 100;
-
 /** Bar lines that end a section, by abcjs's names for them. */
 const DOUBLE_LINES = ['bar_thin_thin', 'bar_thin_thick', 'bar_thick_thin'];
 
 // The few fields of abcjs's parse tree that this module reads.
-interface AbcPitch {
+/** The curved lines that begin or end somewhere. */
+export interface AbcSlurs {
+  startSlur?: unknown[];
+  endSlur?: unknown[];
+}
+interface AbcPitch extends AbcSlurs {
   pitch: number;
   name?: string;
   accidental?: string;
   startTie?: unknown;
 }
-interface AbcElement {
+interface AbcElement extends AbcSlurs {
   el_type: string;
   type?: string;
   duration?: number;
@@ -244,6 +255,9 @@ interface VoiceState {
   notes: ScoreNote[];
   rests: ScoreRest[];
   loud: LoudSign[];
+  says: Said[];
+  /** How many curved lines are on their way. */
+  slurs: number;
   /** Notes and rests carry the ordinal of their bar until numbering is known. */
   barOrdinals: Map<ScoreNote | ScoreRest | ScoreChordSymbol, number>;
 }
@@ -264,6 +278,20 @@ function heldOver(state: VoiceState, letter: Letter, octave: number): ScoreNote 
     if (note.spelled.letter === letter && note.spelled.octave === octave) return note;
   return undefined;
 }
+
+/** How many curved lines are on their way behind a note, where `before` were on their way ahead of it. */
+export const slursBehind = (before: number, el: AbcSlurs & { pitches?: AbcSlurs[] }): number =>
+  [el, ...(el.pitches ?? [])].reduce(
+    (count, { startSlur = [], endSlur = [] }) =>
+      Math.max(0, count + startSlur.length - endSlur.length),
+    before,
+  );
+
+/** The words that stand above a note and are not sung. */
+export const saysAt = (chord: AbcElement['chord'] = []): string =>
+  chord
+    .flatMap(({ name, position }) => (position === 'above' && name.trim() ? [name.trim()] : []))
+    .join(', ');
 
 function toTicks(wholeNotes: number): number {
   return Math.round(wholeNotes * TICKS_PER_WHOLE);
@@ -318,19 +346,6 @@ function parseKey(key: AbcStaff['key']): Key {
   return { tonic: { letter: LETTERS.includes(letter) ? letter : 'C', alter }, mode };
 }
 
-function parseEndings(text: string): number[] {
-  const out = new Set<number>();
-  for (const part of text.split(/[,\s]+/)) {
-    const range = /^(\d+)-(\d+)$/.exec(part);
-    if (range) {
-      for (let n = Number(range[1]); n <= Number(range[2]); n++) out.add(n);
-    } else if (/^\d+$/.test(part)) {
-      out.add(Number(part));
-    }
-  }
-  return [...out].sort((a, b) => a - b);
-}
-
 function meterFraction(
   meter: AbcStaff['meter'] | AbcElement | undefined,
 ): { num: number; den: number } | null {
@@ -348,24 +363,12 @@ function meterFraction(
   return { num, den };
 }
 
-/** Beat length in ticks for a time signature: compound metres count dotted beats. */
-export function beatTicksFor(meter: { num: number; den: number }): number {
-  let multiplier = 1;
-  if (
-    meter.den === 8 &&
-    (meter.num === 6 || meter.num === 9 || meter.num === 12 || meter.num === 3)
-  ) {
-    multiplier = 3;
-  } else if (meter.den === 8 && (meter.num === 5 || meter.num === 7)) {
-    multiplier = 2;
-  }
-  return Math.round((multiplier / meter.den) * TICKS_PER_WHOLE);
-}
-
 /** What a tune's text says of its speed: so many of this length of note in a minute, in parts of a whole note. */
 export interface SaidTempo {
   bpm?: number;
   duration?: readonly number[];
+  /** Words in front of the number: "Allegro". */
+  preString?: string;
 }
 
 /**
@@ -459,6 +462,8 @@ export function parseScore(abc: string): Score {
             notes: [],
             rests: [],
             loud: [],
+            says: [],
+            slurs: 0,
             barOrdinals: new Map(),
           };
           states.set(id, state);
@@ -517,6 +522,7 @@ export function parseScore(abc: string): Score {
             }
             case 'note': {
               let duration = el.duration ?? 0;
+              const written = toTicks(duration);
               if (el.startTriplet && el.tripletMultiplier) {
                 state.tupletLeft = el.tripletR ?? el.startTriplet;
                 state.tupletMultiplier = el.tripletMultiplier;
@@ -529,6 +535,9 @@ export function parseScore(abc: string): Score {
               for (const name of el.decoration ?? [])
                 if (isLoudSign(name))
                   state.loud.push({ at: state.tick, until: state.tick + durTicks, name });
+              const says = saysAt(el.chord);
+              if (says) state.says.push({ at: state.tick, says });
+              state.slurs = slursBehind(state.slurs, el);
 
               if (isMelody && el.chord) {
                 for (const c of el.chord) {
@@ -589,6 +598,7 @@ export function parseScore(abc: string): Score {
                 return spelledToMidi({ letter, alter, octave }) + state.octaveShift;
               });
 
+              const isOver = state.slurs > 0;
               const sounding: ScoreNote[] = [];
               const nextTies = new Map<number, ScoreNote>();
               for (const p of el.pitches) {
@@ -616,6 +626,7 @@ export function parseScore(abc: string): Score {
                 if (tied) {
                   tied.durTicks += durTicks;
                   tied.tiedChars.push([el.startChar ?? 0, el.endChar ?? 0]);
+                  if (tied.asks || isOver) tied.asks = { ...tied.asks, over: isOver };
                   if (p.startTie) nextTies.set(midi, tied);
                   continue;
                 }
@@ -641,8 +652,18 @@ export function parseScore(abc: string): Score {
               state.openTies = nextTies;
               if (sounding.length > 0) {
                 const syllable = el.lyric?.[0];
+                const asks = asksOf(el.decoration ?? [], {
+                  note: sounding.reduce((a, b) => (b.midi > a.midi ? b : a)).spelled,
+                  alterOf: ({ letter, octave }) =>
+                    state.barAlter.get(7 * (octave - 4) + LETTERS.indexOf(letter)) ??
+                    state.keyAlter.get(letter) ??
+                    0,
+                  written,
+                  ticks: durTicks,
+                });
                 for (const note of sounding) {
                   note.chordSize = sounding.length;
+                  if (isOver || Object.keys(asks).length > 0) note.asks = { ...asks, over: isOver };
                   if (little.length > 0) note.little = little;
                   if (syllable && syllable.syllable.trim() !== '') {
                     note.lyric = syllable.syllable.trim();
@@ -692,6 +713,7 @@ export function parseScore(abc: string): Score {
       notes: state.notes,
       rests: state.rests,
       loud: state.loud,
+      says: state.says,
     };
   });
   for (const symbol of chordSymbols) symbol.bar = numberOf(chordOrdinals.get(symbol) ?? 0);
@@ -731,7 +753,7 @@ export function parseScore(abc: string): Score {
     beatTicks: beatTicksFor(meter),
     barTicks,
     pickupTicks: hasPickup ? first!.lengthTicks : 0,
-    tempoBpm: tempo ?? DEFAULT_TEMPO,
+    tempoBpm: tempo ?? usualTempo(meter),
     tempoGiven: tempo !== null,
     key,
     signature,
@@ -748,60 +770,6 @@ export function parseScore(abc: string): Score {
     ...(drums.some((bar) => bar?.length) ? { drums } : {}),
     ...(paces.some(Boolean) ? { paces } : {}),
   };
-}
-
-/**
- * Works out the order in which bars are played. A repeat sign sends the
- * player back to the start of its section; a bar under a numbered ending is
- * played only on the passes that ending names.
- */
-export function unrollRepeats(bars: readonly ScoreBar[]): number[] {
-  const order: number[] = [];
-  let sectionStart = 0;
-  let pass = 1;
-  let previousHadEndings = false;
-  let i = 0;
-  // Endings for a later pass sit directly after the repeat sign.
-  const laterPassExists = (from: number, current: number): boolean => {
-    for (let j = from; j < bars.length; j++) {
-      const endings = bars[j]!.endings;
-      if (!endings || bars[j]!.startRepeat) return false;
-      if (endings.some((n) => n > current)) return true;
-    }
-    return false;
-  };
-  // A guard against malformed repeat structures: no tune needs more steps.
-  let guard = bars.length * 8 + 16;
-  while (i < bars.length && guard-- > 0) {
-    const bar = bars[i]!;
-    if (bar.startRepeat && i !== sectionStart) {
-      sectionStart = i;
-      pass = 1;
-    } else if (!bar.endings && previousHadEndings && pass > 1) {
-      // Walking out of the last ending closes the repeated section.
-      sectionStart = i;
-      pass = 1;
-    }
-    if (bar.endings && !bar.endings.includes(pass)) {
-      i += 1;
-      continue;
-    }
-    order.push(i);
-    previousHadEndings = !!bar.endings;
-    if (bar.endRepeat) {
-      if (pass === 1 || laterPassExists(i + 1, pass)) {
-        pass += 1;
-        i = sectionStart;
-        previousHadEndings = false;
-        continue;
-      }
-      pass = 1;
-      sectionStart = i + 1;
-      previousHadEndings = false;
-    }
-    i += 1;
-  }
-  return order;
 }
 
 /** The notes of one voice in the order they are played, with repeats unrolled. */

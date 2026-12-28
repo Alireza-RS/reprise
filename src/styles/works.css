@@ -1,0 +1,171 @@
+/*
+ * How a piece works: the way through the three birds, and the rows of a
+ * question once it has been answered.
+ */
+.works .works-term {
+  display: block;
+  margin-top: 0.45rem;
+}
+.works-first .tiles {
+  margin-block: 0.9rem 0.6rem;
+}
+.works-first .tile {
+  background: var(--paper);
+}
+.walk-step:focus {
+  outline: none;
+}
+.walk-step .walk-rows {
+  margin-block: 0.9rem;
+}
+.walk-step .walk-front {
+  margin-top: 0.7rem;
+}
+/* The ways on and back stand apart from what belongs to the step. */
+.walk-step .walk-ways {
+  margin-top: 1.2rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+/* The chosen one is told by a tick as well, and not by its colour alone. */
+.walk-front .chip.on::before {
+  content: '✓ ';
+}
+/* The rows of a question have no switches: each has its name before it. */
+.lines-rows {
+  width: 100%;
+  margin-block: 0.7rem;
+  text-align: left;
+}
+/* What was written and not heard: the outline of each note, and nothing in it. */
+.part-strip .part-notes.rows-gone {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+  stroke-width: 1.2px;
+  stroke-dasharray: 3 2;
+}
+.works-first + .works-first {
+  margin-top: 1rem;
+}
+/* A question inside a step of a walk. */
+.walk-step .walk-ask {
+  margin-block: 1rem 0.4rem;
+  font-weight: var(--strong-weight);
+}
+/*
+ * The whole movement on one line. Where the tune stands is dark, and how it
+ * stands there is told by the filling as well as in words below.
+ */
+.plan-box {
+  margin-block: 0.9rem 0.3rem;
+}
+.plan {
+  position: relative;
+  height: 2.6rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-ctl);
+  background: var(--paper);
+  overflow: hidden;
+}
+.plan-time {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--ink);
+}
+.plan-time.moved {
+  background: repeating-linear-gradient(135deg, var(--ink) 0 3px, transparent 3px 6px);
+}
+.plan-time.changed {
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px);
+}
+.plan-time.mostly {
+  background: linear-gradient(to top, var(--ink) 0 55%, transparent 55%);
+}
+.plan-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+}
+.plan-press {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 0;
+  border-left: 2px dashed var(--bad);
+  margin-left: -1px;
+}
+.plan-bars {
+  position: relative;
+  height: 1.2rem;
+}
+.plan-bars span {
+  position: absolute;
+  top: 0.1rem;
+  font-family: var(--number-font);
+}
+.plan-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin-block: 0.2rem 0.8rem;
+}
+.plan-legend .plan-key {
+  position: static;
+  display: inline-block;
+  width: 1.1rem;
+  height: 0.8rem;
+  vertical-align: -0.08rem;
+  border: 1px solid var(--edge);
+}
+.plan-rows {
+  margin-block: 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+/* On a narrow page the button of a row stands under its words, and not beside them. */
+.plan-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.6rem;
+  padding-block: 0.3rem;
+  border-top: 1px solid var(--line);
+}
+.plan-rows li > span {
+  flex: 1 1 12rem;
+}
+.plan-rows li.is-tune {
+  border-left: 4px solid var(--ink);
+  padding-left: 0.6rem;
+}
+.plan-rows li button {
+  flex: none;
+}
+.blind-desk {
+  align-items: center;
+  margin-block: 0.8rem;
+}
+.blind-desk .blind-press {
+  min-height: 4rem;
+  padding-inline: 1.6rem;
+  font-size: 1.1em;
+}
+/* A sentence of a tune on the line: a light stretch, and a dark edge where it ends. */
+.plan-time.sentence {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  border-right: 4px solid var(--ink);
+}
+.plan-legend .plan-key.plan-pressed {
+  width: 0;
+  border: 0;
+  border-left: 2px dashed var(--bad);
+  margin-inline: 0.5rem;
+}
+.blind-shown {
+  margin-top: 0.9rem;
+}

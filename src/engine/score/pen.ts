@@ -302,6 +302,8 @@ export interface Heard {
   place: Place;
   /** The little notes before it. */
   little?: readonly number[];
+  /** A curved line leads on to the next note. */
+  over?: boolean;
 }
 
 /** What a page sounds like from a bar on, straight through, with all its voices. Notes tied together sound once. */
@@ -320,6 +322,7 @@ export function heard(sheet: Sheet, fromBar = 0): Heard[] {
         midi: [note.midi],
         place,
         ...(note.little ? { little: note.little } : {}),
+        ...(note.over ? { over: true } : {}),
       });
   }
   return [...out.values()].sort((a, b) => a.at - b.at || a.place.voice - b.place.voice);

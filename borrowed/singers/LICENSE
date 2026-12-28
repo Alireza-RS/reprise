@@ -1,0 +1,25 @@
+The files <name>.flac in this folder hold recordings of singers from VocalSet:
+twenty of them sing scales, arpeggios and long tones there.
+
+  Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (2018):
+  VocalSet: A Singing Voice Dataset
+  https://zenodo.org/records/1442513
+  https://doi.org/10.5281/zenodo.1442513
+
+This work is licensed under a Creative Commons Attribution 4.0 International
+License:
+
+  https://creativecommons.org/licenses/by/4.0/
+  https://creativecommons.org/licenses/by/4.0/legalcode
+
+Changed by scripts/singers.py: of eleven of the singers the long tones on "ah"
+were taken that they hold as still as they can (f1, f2, f5, f6, f8, m4, m5, m6,
+m7, m8, m11). Of each the steady middle was cut out. Every single wave of it was
+run a little faster or slower, so that all of them have the same whole number of
+samples, all begin at the same place, and all are equally loud. The tones of one
+singer were laid on each other so that two of them can sound as one, and put one
+after the other into one file. notes.json says where in it each of them lies.
+
+The app plays them wave by wave, at heights and in an order in which nobody has
+sung them. The recordings come without a warranty of any kind, and neither those
+who made them nor those who sing in them have anything to do with this app.

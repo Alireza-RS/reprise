@@ -58,13 +58,14 @@ export interface Sounded {
   taps: { at: number; isHand: boolean }[];
   /** How long each recording is that was played, in seconds. The piano's do not count: they are tones. */
   recordings: number[];
-  /** Each time a recording was played: when, from which second of it, when it was handed over for that, which one, as told by its number of samples and how strong it is on the whole, and how many times as fast. */
+  /** Each time a recording was played: when, from which second of it, when it was handed over for that, which one, as told by its number of samples, how many of them make a second and how strong it is on the whole, and how many times as fast. */
   strokes: {
     at: number;
     from: number;
     made: number;
     ended: number | null;
     samples: number;
+    perSecond: number;
     level: number;
     rate: number;
   }[];
@@ -168,6 +169,7 @@ export async function installEar(page: Page, when: 'next load' | 'now' = 'next l
           samples: this.buffer?.length ?? 0,
           level: this.buffer ? levelOf(this.buffer) : 0,
           rate: this.playbackRate.value,
+          perSecond: this.buffer?.sampleRate ?? 0,
         };
         all.push(recording);
         recorded.set(this, recording);
@@ -249,15 +251,11 @@ export async function sounded(page: Page): Promise<Sounded> {
     .map(({ at, until }) => Math.round(until - at));
   const strokes = all
     .filter(({ type }) => type === 'recording')
-    .map(({ at, from = 0, made = 0, ended = null, samples = 0, level = 0, rate = 1 }) => ({
-      at,
-      from,
-      made,
-      ended,
-      samples,
-      level,
-      rate,
-    }))
+    .map((one) => {
+      const { at, from = 0, made = 0, ended = null } = one;
+      const { samples = 0, perSecond = 0, level = 0, rate = 1 } = one;
+      return { at, from, made, ended, samples, perSecond, level, rate };
+    })
     .sort((a, b) => a.at - b.at);
   const rounds = all
     .filter(({ type }) => type === 'round')
@@ -469,6 +467,15 @@ export function bowedOrBlown({ strokes }: Sounded): { by: string; midi: number; 
       : [];
   });
 }
+
+/**
+ * What one person sang. No recording of theirs is played: every note is made out of single waves
+ * shortly before it is due, as long as it lasts, with as many samples a second as nothing else has.
+ */
+export const sungAlone = ({ strokes }: Sounded): { at: number; lasts: number }[] =>
+  strokes
+    .filter(({ perSecond }) => perSecond === 44100)
+    .map(({ at, samples }) => ({ at, lasts: samples / 44100 }));
 
 /** What is known of the drums' file: how long it is, and where each sound lies in it. */
 const DRUMS = JSON.parse(

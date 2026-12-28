@@ -77,9 +77,8 @@ REPAIRS = [
     # A slip of the pen in the overture to "The Magic Flute": both oboes rest a bar less than everybody else
     # rests or plays, and are ahead of them from there on.
     r"s/(a4\) r r2\n[[:blank:]]*R1\*)4(\n[[:blank:]]*f1\\p ~)/\15\2/; s/(f4 r r2\n[[:blank:]]*R1\*)9(\n[[:blank:]]*d2\.\\f)/\110\2/",
-    # Trills and short notes can be played as they are meant. But whoever has that done also has every other
-    # note end an eighth of its length early, and one that is set apart a quarter. Those are no lengths for a page.
-    r"s/(\\include[[:space:]]*\"articulate\.ly\")/\1 #(define ac:normalFactor '(1 . 1)) #(define ac:portatoFactor '(1 . 1))/g",
+    # LilyPond can write out trills and shorten notes for the sound. The app does that itself, by the signs.
+    r"s/\\articulate([^[:alpha:]])/\1/g",
     # The conductor's score of Mozart's concerto for flute and harp only wants to be printed. Its players
     # have files of their own, but nobody hears them together.
     r"s/(\\bassoNotes([[:space:]]|>>)*\\layout[[:space:]]*\{\})/\1 \\midi {}/g",
@@ -237,10 +236,54 @@ AS_PLAYED = r"""\version "2.24.0"
 #(define-markup-command (piece-title layout props title) (markup?) empty-stencil)
 #(define-markup-command (rehearsal-number layout props number) (markup?) empty-stencil)
 #(define-markup-command (piece-title-with-number layout props number title) (markup? markup?) empty-stencil)
+% A note with a dot is played short in a note file, one with a wedge lasts an eighth of a second there however long
+% it is, and a sign to breathe eats half of the note before it. How long they are written could not be told from that.
+% So all of them last as long as they are written. How short they are played is left to the app: it knows the signs.
+staccato = #(make-articulation 'staccato 'midi-extra-velocity 4)
+staccatissimo = #(make-articulation 'staccatissimo 'midi-extra-velocity 6)
+portato = #(make-articulation 'portato)
+dashDot = \staccato
+dashBang = \staccatissimo
+dashUnderscore = \portato
+breathe = #(define-music-function () () (make-music 'BreathingEvent 'midi-length (lambda (len context) len)))
+#(define (in-words text)
+   (string-map (lambda (c) (if (char-whitespace? c) #\space c))
+               (if (string? text) text (if (markup? text) (markup->string text) ""))))
 #(define ((bar-lines number) context)
    (let ((then #f) (stood 0) (was-counted #t))
+     (define (say what . rest)
+       (display (format #f "~a ~a ~a ~a\n" what number (ly:moment-main (ly:context-current-moment context))
+                        (string-join (map (lambda (one) (format #f "~a" one)) rest) " "))
+                (current-error-port)))
+     (define (says performer event)
+       (say "over all" (car (ly:event-property event 'class))
+            (in-words (ly:event-property event 'text (ly:event-property event 'label "")))))
+     (define (ending performer event)
+       (say "ending" (if (eqv? START (ly:event-property event 'span-direction)) "begins" "ends")
+            (string-join (map number->string (ly:event-property event 'volta-numbers '())) ",")))
      (make-performer
+      ;; (Not all of this is read by the app yet: where a piece goes back.)
+      (listeners
+       ((volta-span-event performer event) (ending performer event))
+       ((volta-repeat-start-event performer event) (say "again" "begins"))
+       ((volta-repeat-end-event performer event) (say "again" "ends" (ly:event-property event 'return-count 1)))
+       ((mark-event performer event) (says performer event))
+       ((text-mark-event performer event) (says performer event))
+       ((segno-mark-event performer event) (says performer event))
+       ((coda-mark-event performer event) (says performer event))
+       ((dal-segno-event performer event) (says performer event))
+       ((ad-hoc-jump-event performer event) (says performer event))
+       ((fine-event performer event) (says performer event))
+       ((section-event performer event) (says performer event))
+       ((section-label-event performer event) (says performer event))
+       ((tempo-change-event performer event)
+        (say "speed" (ly:event-property event 'metronome-count "-")
+             (let ((unit (ly:event-property event 'tempo-unit)))
+               (if (ly:duration? unit) (ly:moment-main (ly:duration-length unit)) "-"))
+             (in-words (ly:event-property event 'text "")))))
       ((stop-translation-timestep performer)
+       (let ((sign (ly:context-property context 'whichBar)))
+         (if (and (string? sign) (not (member sign '("" "|" "-")))) (say "bar sign" sign)))
        (let ((now (ly:moment-main (ly:context-current-moment context)))
              (position (ly:context-property context 'measurePosition))
              (time (ly:context-property context 'timeSignatureFraction '(4 . 4)))
@@ -280,6 +323,162 @@ AS_PLAYED = r"""\version "2.24.0"
                 ;; (Some sources call a piece of their music "first" or "second". So those words mean nothing here.)
                 (display (apply format #f "at hand ~a ~a ~a ~a ~a ~a\n" number (ly:moment-main now) key all)
                          (current-error-port))))))))))
+% What else stands at the notes makes a player join them, or cut them short, or play them louder. A
+% note file knows of it only by what came of it, and of a slur or an "fp" nothing at all. So this is
+% written down as well: for each note whether it is slurred on to the next, and the signs at it; and
+% for each staff its name on the page, and the letters, wedges and words that stand there. Of each
+% staff the first notes say which track of the file it became. A note that is held on under a tie is
+% written down as well, for its slur is the one that counts then. And a note file has no names for its
+% keys: whether a black one was typed as C sharp or as D flat is told where it changes within a staff.
+#(define staves '())
+#(define (staff-of number context)
+   (let* ((staff (or (ly:context-find context 'Staff) context)) (known (assq staff staves)))
+     (if known (cdr known)
+         (let ((its (length staves)) (above (ly:context-parent staff)))
+           (set! staves (acons staff its staves))
+           (display (format #f "staff ~a ~a ~a ~a ~a\n" number its (ly:context-name staff)
+                            (if (ly:context? above) (object-address above) 0)
+                            (if (ly:context? above) (ly:context-name above) "-"))
+                    (current-error-port))
+           its))))
+#(define named '())
+#(define letters (make-hash-table))
+#(define (letter-of pitch)
+   (format #f "~a~a" (string-ref "CDEFGAB" (ly:pitch-notename pitch))
+           (let ((sign (assv (ly:pitch-alteration pitch) '((0 . "") (1/2 . "#") (-1/2 . "b") (1 . "##") (-1 . "bb")))))
+             (if sign (cdr sign) "?"))))
+#(define slurs 0)
+#(define ((signs number) context)
+   (let ((keys '()) (marks '()) (open #f) (starts #f) (stops #f) (told 0)
+         (strokes #f) (tied '()) (ties #f) (own '()) (clef #f))
+     (define (now) (ly:moment-main (ly:context-current-moment context)))
+     (define (is-little) (not (zero? (ly:moment-grace (ly:context-current-moment context)))))
+     (define is-cue (eq? 'CueVoice (ly:context-name context)))
+     (define (say what . rest)
+       (display (format #f "~a ~a ~a ~a ~a\n" what number (staff-of number context) (now)
+                        (string-join (map (lambda (one) (format #f "~a" one)) rest) " "))
+                (current-error-port)))
+     (define (say-seen what event . rest)
+       (apply say what (if (memq 'unseen (ly:event-property event 'tags '())) (cons "heard" rest) rest)))
+     (define (wedge way event)
+       (say-seen "wedge" event (if (eqv? STOP (ly:event-property event 'span-direction)) "!" way)
+                 (in-words (ly:event-property event 'span-text ""))))
+     (define (its-name)
+       (let ((staff (staff-of number context)))
+         (if (not (memv staff named))
+             (begin
+               (set! named (cons staff named))
+               (say "name" (in-words (ly:context-property context 'instrumentName "")) "|"
+                    (in-words (ly:context-property context 'shortInstrumentName "")))))))
+     (define (finger digit) (format #f "f~a" digit))
+     (define (signs-of event kind property)
+       (filter-map (lambda (one) (and (memq kind (ly:event-property one 'class)) (ly:event-property one property #f)))
+                   (ly:event-property event 'articulations)))
+     (make-performer
+      (listeners
+       ((note-event performer event)
+        (let ((pitch (ly:event-property event 'pitch))
+              (moved (ly:context-property context 'instrumentTransposition)))
+          (if (ly:pitch? pitch)
+              (let ((key (+ 60 (ly:pitch-semitones pitch) (if (ly:pitch? moved) (ly:pitch-semitones moved) 0))))
+                ;; (What stands at one note of a chord is not told by itself.)
+                (set! keys (cons (cons key (append (signs-of event 'articulation-event 'articulation-type)
+                                                   (map finger (signs-of event 'fingering-event 'digit))))
+                                 keys))
+                (if (is-little) (say "little" key (ly:moment-main (ly:event-property event 'length))))
+                (if (integer? key)
+                    (let ((its (+ (* 12 (staff-of number context)) (modulo key 12)))
+                          (letter (letter-of (if (ly:pitch? moved) (ly:pitch-transpose pitch moved) pitch))))
+                      (if (not (equal? letter (hashv-ref letters its (vector-ref '#("C" #f "D" #f "E" "F" #f "G" #f "A" #f "B") (modulo key 12)))))
+                          (begin (hashv-set! letters its letter) (say "letter" key letter)))))
+                (if (pair? (signs-of event 'tie-event 'class)) (set! own (cons key own)))))))
+       ((tie-event performer event) (set! ties #t))
+       ((tremolo-event performer event) (set! strokes (ly:event-property event 'tremolo-type #f)))
+       ((fingering-event performer event)
+        (let ((digit (ly:event-property event 'digit #f)))
+          (if (and digit (pair? keys)) (set-cdr! (car keys) (cons (finger digit) (cdar keys))))))
+       ((articulation-event performer event)
+        (let ((name (ly:event-property event 'articulation-type #f)))
+          (if name (set! marks (cons name marks)))))
+       ((slur-event performer event)
+        (if (eqv? START (ly:event-property event 'span-direction)) (set! starts #t) (set! stops #t)))
+       ((phrasing-slur-event performer event)
+        (say "phrase" (if (eqv? START (ly:event-property event 'span-direction)) "begins" "ends")))
+       ((trill-span-event performer event)
+        (say "trill" (if (eqv? START (ly:event-property event 'span-direction)) "begins" "ends")))
+       ((text-span-event performer event)
+        (say "stretch" (if (eqv? START (ly:event-property event 'span-direction)) "begins" "ends")))
+       ((sustain-event performer event)
+        (say "pedal" (if (eqv? START (ly:event-property event 'span-direction)) "down" "up")))
+       ((arpeggio-event performer event) (set! marks (cons 'arpeggio marks)))
+       ((glissando-event performer event) (set! marks (cons 'glissando marks)))
+       ((breathing-event performer event) (say "breath"))
+       ((ottava-event performer event) (say "ottava" (ly:event-property event 'ottava-number 0)))
+       ((absolute-dynamic-event performer event)
+        (say-seen "loud" event (in-words (ly:event-property event 'text))))
+       ((crescendo-event performer event) (wedge "<" event))
+       ((decrescendo-event performer event) (wedge ">" event))
+       ((text-script-event performer event)
+        (say-seen "words" event (in-words (ly:event-property event 'text)))))
+      ((stop-translation-timestep performer)
+       ;; (A slur that never ends is not printed. So each has a number, and those are told that end.)
+       (if (and stops open)
+           (begin (display (format #f "joined ~a\n" open) (current-error-port)) (set! open #f)))
+       (if (and starts (not open)) (begin (set! slurs (1+ slurs)) (set! open slurs)))
+       (if (and (pair? keys) (not (is-little)))
+           (let ((before tied)
+                 (its (list (ly:context-property context 'clefGlyph "-") (ly:context-property context 'clefPosition 0)
+                            (ly:context-property context 'clefTransposition 0))))
+             (its-name)
+             (if (not (equal? its clef)) (begin (set! clef its) (apply say "clef" its)))
+             (for-each
+              (lambda (one)
+                (let ((is-tail (memv (car one) before)))
+                  (if (or open is-tail is-cue strokes (pair? marks) (pair? (cdr one)) (< told 12))
+                      (apply say "note" (car one)
+                             (append (if open (list (format #f "on~a" open)) '()) (if is-tail '("tail") '())
+                                     (if is-cue '("cue") '())
+                                     (delete-duplicates (append marks (cdr one)))
+                                     (if strokes (list (format #f "x~a" strokes)) '()))))
+                  (set! told (1+ told))))
+              keys)
+             (set! tied (if ties (map car keys) own))))
+       (set! keys '()) (set! marks '()) (set! starts #f) (set! stops #f) (set! strokes #f) (set! ties #f)
+       (set! own '())))))
+% A sung word that goes on with the next note has a hyphen on the page, and none in a note file. And
+% nothing there says who sings: the words stand by themselves. Here they know the voice they belong to.
+#(define ((goes-on number) context)
+   (let ((text #f) (is-open #f))
+     (make-performer
+      (listeners
+       ((lyric-event performer event) (set! text (in-words (ly:event-property event 'text ""))))
+       ((hyphen-event performer event) (set! is-open #t)))
+      ((stop-translation-timestep performer)
+       (if text
+           (let ((now (ly:moment-main (ly:context-current-moment context)))
+                 (voice (ly:context-property context 'associatedVoiceContext #f)))
+             (if (ly:context? voice)
+                 (display (format #f "sung ~a ~a ~a ~a\n" number (staff-of number voice) now text) (current-error-port)))
+             (if is-open (display (format #f "hyphen ~a ~a ~a\n" number now text) (current-error-port)))))
+       (set! text #f) (set! is-open #f)))))
+% The names of chords above a line are notes of their own in a note file, and nothing says that they are names.
+#(define ((chords number) context)
+   (let ((notes '()))
+     (define (flag event name) (if (eq? #t (ly:event-property event name #f)) name ""))
+     (make-performer
+      (listeners
+       ((note-event performer event)
+        (let ((pitch (ly:event-property event 'pitch)))
+          (if (ly:pitch? pitch)
+              (set! notes (cons (format #f "~a:~a:~a:~a~a" (ly:pitch-octave pitch) (ly:pitch-notename pitch)
+                                        (ly:pitch-alteration pitch) (flag event 'bass) (flag event 'inversion))
+                                notes))))))
+      ((stop-translation-timestep performer)
+       (if (pair? notes)
+           (display (format #f "chord ~a ~a ~a\n" number (ly:moment-main (ly:context-current-moment context))
+                            (string-join (reverse notes) " "))
+                    (current-error-port)))
+       (set! notes '())))))
 % Where the music goes back to a sign, a bar goes on as it did there the first time, wherever the
 % ending before it stopped.
 #(define (as-the-first-time)
@@ -327,48 +526,138 @@ unfoldRepeats = #(define-music-function (types music) ((symbol-list-or-symbol? '
               (if (memq '$partCombine (ly:music-property m 'tags)) (set! (ly:music-property m 'tags) '()))
               m)
             (apply as-before rest)))))
+% Two notes that tremble become two long ones in a note file, unless each stroke is written out. What
+% stands at them ("p", a slur, "Andante") stands at the first stroke, and does not come with every one.
+#(define (is-said m)
+   (any (lambda (type) (music-is-of-type? m type)) '(post-event tempo-change-event mark-event)))
+#(define (stroke-by-stroke music)
+   (music-map
+    (lambda (m)
+      (if (music-is-of-type? m 'tremolo-repeated-music)
+          (let* ((first (ly:music-property m 'element))
+                 (next (music-filter (lambda (one) (not (is-said one))) (ly:music-deep-copy first))))
+            (make-sequential-music
+             (cons first (map (lambda (i) (ly:music-deep-copy next))
+                              (iota (1- (ly:music-property m 'repeat-count 1)))))))
+          m))
+    music))
+% Some letters and wedges are only there for the sound: their typist made them invisible on the page. In
+% a note file nothing is ever visible, so they are looked for before: those that such an order goes for
+% get a tag, from the order on until it is taken back, or for the next note where it stands there once.
+#(define hideable '((AbsoluteDynamicEvent . DynamicText) (CrescendoEvent . Hairpin) (DecrescendoEvent . Hairpin)
+                    (TextScriptEvent . TextScript)))
+#(define (mark-unseen music)
+   (define (is-hiding m)
+     (let ((path (ly:music-property m 'grob-property-path)) (value (ly:music-property m 'grob-value)))
+       (case (if (pair? path) (car path) (ly:music-property m 'grob-property))
+         ((stencil) (if (not value) 'yes 'no))
+         ((transparent) (if (eq? #t value) 'yes 'no))
+         (else #f))))
+   ;; What comes back is what is invisible behind the music: names of what is drawn, and which of them only once.
+   (define (walk m hidden)
+     (let ((name (ly:music-property m 'name)) (element (ly:music-property m 'element))
+           (elements (ly:music-property m 'elements)) (signs (ly:music-property m 'articulations))
+           (symbol (ly:music-property m 'symbol)))
+       (define (without which) (filter (lambda (one) (not (eq? (car one) which))) hidden))
+       (cond
+        ((eq? 'OverrideProperty name)
+         (case (is-hiding m)
+           ((yes) (cons (cons symbol (eq? #t (ly:music-property m 'once))) (without symbol)))
+           ((no) (without symbol))
+           (else hidden)))
+        ((eq? 'RevertProperty name) (if (is-hiding m) (without symbol) hidden))
+        (else
+         (let ((drawn (assq name hideable)))
+           (if (and drawn (assq (cdr drawn) hidden))
+               (set! (ly:music-property m 'tags) (cons 'unseen (ly:music-property m 'tags)))))
+         (if (pair? signs) (for-each (lambda (one) (walk one hidden)) signs))
+         (let ((behind
+                (cond
+                 ((memq name '(SimultaneousMusic EventChord)) (for-each (lambda (one) (walk one hidden)) elements) hidden)
+                 (else (fold walk (if (ly:music? element) (walk element hidden) hidden) elements)))))
+           (if (and (memq name '(NoteEvent EventChord RestEvent SkipEvent SkipMusic MultiMeasureRestMusic)))
+               (filter (lambda (one) (not (cdr one))) behind)
+               behind))))))
+   (walk music '())
+   music)
+#(define (is-unfolded music)
+   (let ((is-so #f))
+     (music-map (lambda (m) (if (eq? 'UnfoldedRepeatedMusic (ly:music-property m 'name)) (set! is-so #t)) m) music)
+     is-so))
 #(define scores 0)
-#(define (as-played score)
-   (let ((midis (filter (lambda (def) (eq? 'midi (ly:output-def-lookup def 'output-def-kind #f)))
-                        (ly:score-output-defs score))))
-     (if (and asks (null? midis)) (set! midis (list (ly:parser-lookup '$defaultmidi))))
-     (and (pair? midis)
-          (not (ly:score-error? score))
-          (let* ((number (begin (set! scores (1+ scores)) scores))
-                 (music (ly:score-music score))
-                 (word (make-music 'LyricEvent 'duration (ly:make-duration 7)
-                                   'text (format #f "score ~a" number)))
-                 (whole (ly:make-score
-                         (make-simultaneous-music
-                          (list (if goes-back
-                                    (music-map (lambda (m) (set! (ly:music-property m 'length) '()) m)
-                                               (going-back '() music))
-                                    music)
-                                (context-spec-music word 'Lyrics "which score"))))))
-            (if (module? (ly:score-header score)) (ly:score-set-header! whole (ly:score-header score)))
-            (for-each
-             (lambda (def)
-               (let ((own (ly:output-def-clone def)))
-                 (ly:output-def-set-variable! own 'Score
-                   (ly:context-def-modify (ly:output-def-lookup own 'Score)
-                                          #{ \with { \consists #(bar-lines number) } #}))
-                 (if is-plucked
-                     (for-each
-                      (lambda (name)
-                        (let ((voice (ly:output-def-lookup own name)))
-                          (if (ly:context-def? voice)
-                              (ly:output-def-set-variable! own name
-                                (ly:context-def-modify voice #{ \with { \consists #(at-hand number) } #})))))
-                      '(Voice TabVoice CueVoice)))
-                 (ly:score-add-output-def! whole own)))
-             midis)
-            whole))))
+#(define (written-down score kind midis goes-back)
+   (let* ((number (begin (set! scores (1+ scores)) scores))
+          ;; (A bar that is printed as "the same again" makes no sound in a note file.)
+          (music (unfold-repeats 'percent (stroke-by-stroke (mark-unseen (ly:score-music score)))))
+          (word (make-music 'LyricEvent 'duration (ly:make-duration 7) 'text (format #f "score ~a" number)))
+          (whole (ly:make-score
+                  (make-simultaneous-music
+                   (list (if goes-back
+                             (music-map (lambda (m) (set! (ly:music-property m 'length) '()) m)
+                                        (going-back '() music))
+                             music)
+                         (context-spec-music word 'Lyrics "which score"))))))
+     (display (format #f "kind ~a ~a\n" number kind) (current-error-port))
+     (if (module? (ly:score-header score)) (ly:score-set-header! whole (ly:score-header score)))
+     (for-each
+      (lambda (def)
+        (let ((own (ly:output-def-clone def)))
+          (ly:output-def-set-variable! own 'Score
+            (ly:context-def-modify (ly:output-def-lookup own 'Score)
+                                   #{ \with { \consists #(bar-lines number) } #}))
+          (for-each
+           (lambda (name)
+             (let ((voice (ly:output-def-lookup own name)))
+               (if (ly:context-def? voice)
+                   (ly:output-def-set-variable! own name
+                     (ly:context-def-modify voice #{ \with { \consists #(signs number) } #})))))
+           '(Voice TabVoice CueVoice DrumVoice MensuralVoice PetrucciVoice VaticanaVoice KievanVoice
+             GregorianTranscriptionVoice Dynamics))
+          (ly:output-def-set-variable! own 'Lyrics
+            (ly:context-def-modify (ly:output-def-lookup own 'Lyrics)
+                                   #{ \with { \consists #(goes-on number) } #}))
+          (ly:output-def-set-variable! own 'ChordNames
+            (ly:context-def-modify (ly:output-def-lookup own 'ChordNames)
+                                   #{ \with { \consists #(chords number) } #}))
+          (if is-plucked
+              (for-each
+               (lambda (name)
+                 (let ((voice (ly:output-def-lookup own name)))
+                   (if (ly:context-def? voice)
+                       (ly:output-def-set-variable! own name
+                         (ly:context-def-modify voice #{ \with { \consists #(at-hand number) } #})))))
+               '(Voice TabVoice CueVoice)))
+          (ly:score-add-output-def! whole own)))
+      midis)
+     whole))
+% Many typists wrote a piece twice: once for the page, and once for the sound, with trills in small notes
+% and with letters that nobody is to see. So the version for the page is written down as well, in its own
+% file: "kind" says which is which. It goes back where the other one does, and as fast.
+#(define pages '())
+#(define sound-defs #f)
+#(define sound-goes-back #f)
+#(define (as-played score handle)
+   (define (defs kind)
+     (filter (lambda (def) (eq? kind (ly:output-def-lookup def 'output-def-kind #f))) (ly:score-output-defs score)))
+   (define (page-too one) (handle (written-down one "page" sound-defs (or goes-back sound-goes-back))))
+   (if (not (ly:score-error? score))
+       (let ((midis (defs 'midi)) (is-seen (pair? (defs 'layout))))
+         (cond
+          ((pair? midis)
+           (set! sound-defs midis)
+           (set! sound-goes-back (is-unfolded (ly:score-music score)))
+           (for-each page-too (reverse pages))
+           (set! pages '())
+           (handle (written-down score (if is-seen "both" "sound") midis goes-back)))
+          (asks (handle (written-down score "both" (list (ly:parser-lookup '$defaultmidi)) goes-back)))
+          (sound-defs (page-too score))
+          (else (set! pages (cons score pages)))))))
 #(let ((as-before toplevel-score-handler))
-   (set! toplevel-score-handler (lambda (score) (let ((s (as-played score))) (if s (as-before s))))))
+   (set! toplevel-score-handler (lambda (score) (as-played score as-before))))
 #(let ((as-before book-score-handler))
-   (set! book-score-handler (lambda (book score) (let ((s (as-played score))) (if s (as-before book s))))))
+   (set! book-score-handler (lambda (book score) (as-played score (lambda (s) (as-before book s))))))
 #(let ((as-before bookpart-score-handler))
-   (set! bookpart-score-handler (lambda (part score) (let ((s (as-played score))) (if s (as-before part s))))))
+   (set! bookpart-score-handler (lambda (part score) (as-played score (lambda (s) (as-before part s))))))
 """
 # The pieces for an instrument that is held like a guitar, by their title and by who plays in them.
 PLUCKED = re.compile(r"\bguit|\blute\b|vihuela", re.IGNORECASE)
@@ -376,52 +665,114 @@ PLUCKED = re.compile(r"\bguit|\blute\b|vihuela", re.IGNORECASE)
 SLICES = 40
 LANES = 3
 # These sources give LilyPond no speed in numbers, and it plays such a piece at 60 quarter notes a
-# minute, whatever its page says. So here are speeds in quarter notes a minute: the mark that is
-# printed on the page as a mere text ("Adagio, a quarter = 66"), or a usual one for the word on the
-# page ("Allegretto", "Lent et douloureux"), or else for music of its kind. A piece that changes its
-# speed on the way has that of its beginning. A list has one speed for each file of the piece.
+# minute, whatever its page says. Others name a speed that suits a computer, a quarter or a third faster
+# than people play the piece, or slower. So here are speeds in quarter notes a minute: the mark that is
+# printed on the page as a mere text ("Adagio, a quarter = 66"), or the one at which a well-known piece
+# takes as long as it does on records, or a usual one for the word on the page ("Allegretto", "Lent et
+# douloureux"), or else for music of its kind. A list has one speed for each file of the piece.
+# Where a piece changes its speed on the way and the source says so only in words ("Adagio", and then
+# "Presto"), all of its speeds stand here, each with the quarter note behind which it begins.
 # (931 is Für Elise for two guitars. Its source names 48, hides that on the page, and takes the
 # music from the page for the piano, which has 72. In 35 and 36 the source says 7 for 70, in 351 it
 # counts eighths as quarters, in 2202 half notes. And some name their speed where LilyPond does not look.)
 SPEEDS = {
-    "35": 140, "36": 140, "37": 72, "38": 70, "39": 66, "45": 84, "99": [72, 160, None, 144, 88, 100, None], "107": 63,
-    "108": 126, "157": 108, "209": 96, "211": 112, "236": 120, "254": 84, "276": [54, 168, 160],
-    "341": 63, "345": 80, "352": 80, "368": 63, "373": 40, "411": 58, "422": 76, "426": 88,
-    "439": 84, "441": 150, "446": 50, "454": 72, "455": 63, "456": 63, "457": 80, "458": 108,
-    "459": 120, "475": [*[None] * 7, 60, *[None] * 4, 60, *[None] * 3], "548": 120, "590": 84, "591": 66, "607": 92, "611": 69, "648": 84, "649": 100, "651": 70, "711": [None, 72, None],
-    "351": [70, None, None], "713": 40, "898": 96,
-    "929": [82, 90, 90, 90, 98, 90, 82, 90, 90, 104, 98, 94, 84, 94, 78, 90, 98, 92, 88, 78], "931": 72, "941": 192, "942": 66, "943": 78, "949": 120, "972": 120, "978": 72, "979": 52,
-    "980": 100, "981": 80, "982": 88, "983": 72, "989": 160, "995": 84, "996": 108, "999": 40, "1003": 88,
-    "1009": 66, "1010": 66, "1013": 92, "1014": 120, "1015": 92, "1016": 92, "1017": 84, "1019": 88,
-    "1020": 88, "1025": 44, "1029": 50, "1031": 96, "1032": 92, "1034": 84, "1037": 76, "1040": 60, "1057": 69,
-    "1080": [90, None, 96, 66, 126, 126], "1213": 66, "1214": 160, "1215": 103.5, "1216": 240,
-    "1217": 184, "1218": 48, "1322": 72, "1362": 88, "1382": 120, "1383": 50, "1384": 88, "1385": 72, "1386": 69,
-    "1387": 168, "1390": 100, "1399": 132, "1400": 84, "1401": 63, "1402": 60, "1404": 96,
-    "1405": 88, "1407": 108, "1411": 50, "1412": 88, "1413": 80, "1416": 88, "1419": 30, "1420": 80,
-    "1422": 76, "1423": 63, "1424": 116, "1425": 120, "1426": 56, "1429": 24, "1430": 66,
-    "1431": 66, "1432": 66, "1433": 66, "1434": 66, "1435": 66, "1436": 66, "1437": 31, "1438": 72,
-    "1439": 120, "1440": 66, "1441": 66, "1442": 66, "1443": 66, "1444": 66, "1445": 66, "1447": 66,
-    "1448": 40, "1449": 24, "1451": 66, "1452": 66, "1453": 66, "1454": 66, "1455": 76, "1456": 36,
-    "1457": 84, "1458": 34, "1459": 92, "1466": 138, "1467": 28, "1468": 126, "1469": 116,
-    "1470": 76, "1471": 138, "1472": 116, "1473": 112, "1474": 184, "1475": 108, "1476": 108,
-    "1477": 72, "1480": 132, "1481": 112, "1482": 112, "1483": 168, "1484": 102, "1485": 108,
-    "1486": 72, "1494": 126, "1496": 112, "1497": [72, 54, 100, 44, 112, 112], "1498": 168,
-    "1499": 102, "1500": 132, "1501": 112, "1502": 112, "1503": 24, "1504": 116, "1505": 80,
-    "1506": 144, "1507": 144, "1508": 102, "1511": 138, "1512": 104, "1513": 108, "1514": 138,
-    "1515": 54, "1516": 60, "1517": 120, "1518": 108, "1519": 184, "1527": [72, 104, 60, 126],
-    "1528": [72, 104, 60, 126], "1530": 126, "1533": 104, "1536": 58, "1537": 80, "1540": 80,
-    "1541": 80, "1542": 80, "1543": 72, "1563": 54, "1572": 120, "1573": 63, "1576": 76, "1591": 84,
-    "1592": 66, "1593": 88, "1594": 63, "1595": 92, "1597": 86, "1599": 100, "1600": 138,
-    "1601": 60, "1602": 104, "1606": 112, "1616": 56, "1620": 72, "1622": 66, "1627": 72,
-    "1641": 76, "1647": 60, "1650": 54, "1653": 144, "1654": 72, "1662": 76, "1665": 84, "1667": 69,
-    "1671": 84, "1672": 84, "1673": 104, "1676": 104, "1679": 63, "1680": [98, 72, 120],
-    "1682": 104, "1692": [60, 126, 84, 200], "1700": 56, "1731": 54, "1733": [54, 92, 56, 108],
-    "1741": 54, "1742": 60, "1744": 44, "1745": 63, "1770": 112, "1778": 66, "1780": 72,
-    "1781": [108, 72, 108], "1794": 50, "1832": 96, "1835": 108, "1842": 80, "1843": 66, "1855": [88, 144, 144], "1856": [120, 112],
-    "1857": [116, 84], "1889": 88, "1890": 72, "1894": 96, "1896": 80, "1898": 69, "2066": 80,
-    "2068": 138, "2072": 144, "2075": 72, "2076": 112, "2077": 112, "2082": 112, "2083": 138,
-    "2089": [66, 92], "2121": 72, "2137": 80, "2158": 108, "2196": 72, "2202": 200, "2204": 84, "2228": 108,
-    "2232": 30,
+    "3": [None, None, 94], "22": 48, "23": 100, "25": [102, None, 164],
+    "29": [{0: 90, 480: 50, 488: 90}, 28, 84], "35": 140, "36": 140, "37": 72, "38": 70, "39": 66, "45": 84,
+    "50": 72, "51": 74, "61": 116, "68": 80, "81": 50, "84": 160, "99": [72, 160, None, 144, 88, 100, 52],
+    "107": 63, "108": 126, "145": 70, "149": {0: 60, 40: 144}, "157": 108, "159": 56, "160": {0: 112, 147: 60},
+    "164": 112, "171": 66, "172": 48, "175": 62, "189": 64, "199": 50, "200": 52, "205": 84, "209": 96,
+    "210": {0: 108, 105: 50, 110: 108, 369: 50, 374: 108}, "211": 112, "213": 66,
+    "236": {0: 126, 115.5: 56, 128.5: 80, 176.5: 126, 288.5: 56, 304.5: 80, 348.5: 138, 640.5: 84,
+        1084.5: 126, 1174.5: 100, 1346.5: 66}, "244": 74, "246": 42, "247": 42, "249": [80, 64, 124], "252": 36,
+    "254": 84, "256": 60, "257": 66, "259": 51, "260": 86, "266": 132, "268": 92, "276": [54, 168, 160],
+    "284": 44, "288": 48, "295": 30, "301": [97, 41, 130], "302": 60, "303": {0: 54, 40: 104, 92: 58},
+    "309": 94, "310": [None, None, 64], "314": 38, "316": 100,
+    "336": [{0: 42, 45: 104, 129: 54, 186: 88, 216: 48, 225: 44, 283.5: 90}, {0: 33, 10: 120, 16: 33,
+        30: 120, 36: 33, 60: 120, 66: 33, 76: 120, 82: 33}, 134], "337": [None, 40, 112, 132],
+    "341": {0: 57, 182: 120, 310: 100, 376.5: 104, 412.5: 66, 428.5: 54, 454.5: 42, 476.5: 57}, "344": 34,
+    "345": 80, "350": [{0: 90, 420: 112}, None, 72.5], "351": [76, 38, {0: 75, 150: 42, 178.5: 88}], "352": 80,
+    "354": 60, "357": 30, "358": 204, "364": 150, "366": 42, "368": 52, "372": 72, "373": 40, "407": 140,
+    "411": 58, "421": [None, 46, 104, None, 150, 86, 98], "422": 66, "426": 88, "429": 96, "430": 84, "431": 76,
+    "432": 84, "439": 84, "441": 150, "446": 50, "454": 72, "455": 63, "456": 63, "457": 80, "458": 108,
+    "459": 102, "461": 29, "463": {0: 126, 630: 90, 642: 126}, "468": 46, "470": 66, "471": 66, "472": 36,
+    "473": 64, "474": [None, 76, 124, 36, 144, 168],
+    "475": [None, 138, None, 74, *[None] * 3, 60, None, 48, None, None, 50, None, {0: 176, 188: 72,
+        290: 176}, {0: 134, 453: 120, 645: 88}], "484": 120, "486": 40, "487": 176, "494": 44,
+    "499": [None, 33, None], "500": 48, "509": 55, "511": 126,
+    "518": [{0: 42, 104: 72}, 52, 124, 36, None, None, 96] * 2, "521": 72, "535": 64, "548": 120,
+    "571": [None, 168, {0: 60, 164: 40, 196: 84}], "580": 52, "582": 94, "584": 68, "587": 66, "590": 84,
+    "591": 66, "601": 66, "602": [{0: 36, 28: 56, 116: 100}, 56], "605": 90, "606": 100, "607": 92, "611": 69,
+    "612": [128, None, 140, 284], "614": 54, "615": 74, "616": 72, "617": 66, "618": 68, "620": 128, "633": 72,
+    "635": {0: 116, 240: 58}, "636": 78, "640": 62, "641": 66, "647": 84, "648": 116, "649": 100, "651": 70,
+    "652": [42, None, None, 150], "654": [56, *[None] * 3], "674": [32, None, None], "676": 56, "678": 104,
+    "682": 96, "689": 50, "697": 80, "706": 32, "708": 34, "711": [None, 72, None], "713": 40, "714": 48,
+    "739": 124, "740": 184, "742": 45, "745": 114, "753": 48, "754": 60, "755": 42, "756": 29, "777": 112,
+    "778": 210, "779": {0: 166, 453: 60, 457: 166}, "794": 96, "803": 176, "804": [None, 56, None], "806": 34,
+    "810": 64, "894": 85, "898": 76, "900": 136, "906": 134, "912": 70, "913": 144,
+    "922": {0: 32, 53: 284, 444.75: 84, 451.75: 284, 1151.5: 84, 1158.5: 284, 2435.5: 84, 2443.5: 284,
+        2990.5: 72, 3022.5: 284}, "923": {0: 252, 1931.5: 90, 1943.5: 252, 1956: 90, 1968: 252}, "925": 80,
+    "929": [82, 90, 90, 90, 98, 90, 82, 90, 90, 104, 98, 94, 84, 94, 78, 90, 98, 92, 88, 78], "931": 72,
+    "934": {0: 92, 416: 200, 637: 92}, "941": 192, "942": 66, "943": 78, "949": 120, "953": 56,
+    "954": [68, None], "956": 56, "972": {0: 168, 63.5: 56, 89.5: 144, 113: 200}, "978": 72, "979": 52,
+    "980": 100, "981": 80, "982": 88, "983": 72, "986": 44, "989": 160, "995": 84, "996": 108, "997": 29,
+    "999": 40, "1001": 62, "1003": 88, "1007": 56, "1008": {0: 78, 325.75: 44, 357.75: 56, 402.375: 126},
+    "1009": 66, "1010": 66, "1013": 92, "1014": 120, "1015": 92, "1016": 92, "1017": 84, "1019": 88, "1020": 88,
+    "1022": {0: 34, 65.375: 128, 207.375: 104, 217.125: 46, 220.875: 128, 411.375: 104, 421.125: 46,
+        424.875: 128, 675.375: 104, 685.125: 46, 689.125: 128, 706.375: 104, 729.375: 128},
+    "1024": {0: 88, 503: 138, 716: 50, 733.75: 138}, "1025": [{0: 44, 104: 96}, 44, 44],
+    "1026": [None, 38, 134, 38, 134], "1029": 50, "1031": 96, "1032": 92, "1034": 84, "1037": 76, "1040": 60,
+    "1042": [None, 98], "1043": [76, 116], "1044": [None, 96], "1050": 104, "1052": 78, "1053": 27, "1054": 28,
+    "1057": 69, "1080": [74, None, 114, 42, 126, 180], "1081": 32, "1089": 36, "1131": 52,
+    "1171": {0: 66, 87: 54, 183: 66}, "1172": 34, "1174": 20, "1183": 42, "1188": 118, "1194": 100, "1201": 30,
+    "1212": 120, "1213": 52, "1214": 160, "1215": 103.5, "1216": {0: 240, 492: 48, 603.25: 240}, "1217": 184,
+    "1218": {0: 48, 151: 120, 234: 126, 340: 48, 362.5: 120, 394: 126}, "1220": 100, "1232": 110, "1234": 84,
+    "1259": 150, "1266": [None, None, 120], "1269": 50, "1274": 104, "1275": 110, "1277": 216, "1278": 104,
+    "1286": 80, "1301": 104, "1305": 108, "1308": 52, "1322": 72, "1362": 88, "1373": 70, "1377": 46,
+    "1382": 120, "1383": 36, "1384": 88, "1385": 72, "1386": 69, "1387": 168, "1390": 100,
+    "1395": [40, *[None] * 3], "1396": [40, *[None] * 4], "1397": [60, *[None] * 3], "1398": 126,
+    "1399": {0: 132, 52: 69, 66: 56, 104: 60, 205.5: 96, 309.5: 108, 424.5: 116, 456: 108, 570.5: 126},
+    "1400": {0: 84, 48: 120, 76.5: 80, 240: 153, 304: 168, 401.5: 48, 529.5: 56, 700.5: 88, 821.5: 108,
+        889.5: 132, 1041.5: 56}, "1401": {0: 63, 100: 112},
+    "1402": {0: 60, 36: 208, 144: 60, 337.5: 138, 401.5: 96, 605.5: 112}, "1404": 96, "1405": 88, "1407": 108,
+    "1411": 50, "1412": 88, "1413": 80, "1416": 88, "1419": 30, "1420": 80, "1422": 76, "1423": 63, "1424": 116,
+    "1425": {0: 120, 192.5: 160}, "1426": 56, "1427": 40, "1429": 24, "1430": 66, "1431": 66, "1432": 66,
+    "1433": 66, "1434": 66, "1435": 66, "1436": 66, "1437": {0: 38, 306.5: 48, 326.5: 38}, "1438": 72,
+    "1439": 120, "1440": 66, "1441": 66, "1442": 66, "1443": 66, "1444": 66, "1445": 66, "1447": 66, "1448": 40,
+    "1449": 24, "1451": 66, "1452": 66, "1453": 66, "1454": 66, "1455": 76, "1456": 36, "1457": 84, "1458": 34,
+    "1459": {0: 60, 96: 150, 252: 60}, "1466": 138, "1467": 28, "1468": 126, "1469": 116, "1470": 76,
+    "1471": 138, "1472": 116, "1473": 112, "1474": 184, "1475": 108, "1476": 108, "1477": 72, "1480": 132,
+    "1481": 112, "1482": 112, "1483": 168, "1484": 102, "1485": 108, "1486": 72, "1494": 126, "1496": 112,
+    "1497": [60, 54, 76, 44, 112, 112], "1498": 168, "1499": 102, "1500": 132, "1501": 112, "1502": 112,
+    "1503": 24, "1504": 116, "1505": 80, "1506": 144, "1507": 144, "1508": 102, "1511": 138, "1512": 104,
+    "1513": 108, "1514": {0: 138, 80: 132, 539: 184, 999: 192, 1047: 200}, "1515": 54,
+    "1516": {0: 46, 160: 60, 301: 44, 308: 42}, "1517": {0: 132, 38: 186, 62: 132, 100: 186, 124: 132},
+    "1518": {0: 108, 288: 40, 423: 120, 907: 138}, "1519": {0: 184, 208: 58, 253: 76, 367: 48, 400: 160},
+    "1527": [72, 104, 60, 126], "1528": [72, 104, 60, 126], "1530": 126, "1533": 104, "1534": 29, "1536": 58,
+    "1537": 80, "1540": 80, "1541": 80, "1542": 80, "1543": 72, "1544": 72, "1548": 32, "1550": 45, "1552": 140,
+    "1556": {0: 42, 123.5: 56, 160: 144, 202: 42}, "1557": 80, "1561": 38, "1563": 54, "1572": 120, "1573": 92,
+    "1576": 76, "1579": 30, "1580": 54, "1582": 31, "1583": 100, "1584": 82, "1586": 32, "1587": 31, "1588": 96,
+    "1590": 52, "1591": 84, "1592": 82, "1593": 88, "1594": 63, "1595": 92, "1596": 42, "1597": 86, "1599": 100,
+    "1600": 138, "1601": 60, "1602": 104, "1603": 52, "1606": 112, "1616": 56, "1620": 72, "1622": 66,
+    "1627": 72, "1635": [None, 41, 120], "1636": 96, "1641": 76, "1644": [None, 76, None, None], "1647": 60,
+    "1650": 54, "1653": 144, "1654": 72, "1662": 76, "1665": 84, "1667": 69, "1671": 84, "1672": 84,
+    "1673": 104, "1676": 104, "1679": 63, "1680": [98, 54, 102], "1682": 104, "1689": 122,
+    "1692": [60, 126, 84, 200], "1700": 56, "1708": 52, "1709": 72, "1731": 54, "1733": [54, 92, 56, 108],
+    "1738": 66, "1741": 62, "1742": 60, "1744": 44, "1745": 63, "1770": 112, "1776": 84, "1777": 96, "1778": 66,
+    "1780": {0: 46, 12: 76, 506.0625: 66, 516: 44, 530.0625: 96, 543: 56, 560: 40}, "1781": [108, 72, 108],
+    "1794": 42, "1814": {0: 66, 72: 52, 246: 88, 594: 78}, "1832": 96, "1835": 80, "1842": 80, "1843": 66,
+    "1855": [88, 144, 144], "1856": [120, 112], "1857": [116, 84], "1873": 44, "1879": 48, "1889": 88,
+    "1890": 72, "1892": {0: 180, 1728: 108}, "1894": 96, "1896": 80, "1898": 69, "1901": [None, 46, None, None],
+    "1935": [*[None] * 3, 136, *[None] * 3, 42], "1937": {0: 192, 277: 66}, "1951": 56, "1955": 84, "1958": 48,
+    "1990": 80, "2000": 96, "2033": {0: 42, 54: 150, 170: 42}, "2049": 72, "2057": 152, "2066": 80, "2067": 70,
+    "2068": 138, "2070": 37, "2072": 144, "2074": 54, "2074b": 54, "2075": 72, "2076": 112, "2077": 112,
+    "2082": 112, "2083": 138, "2089": [66, 92], "2102": 68, "2114": [None, 50, *[None] * 4, 112],
+    "2121": [None, 84, 54, None, None], "2131": 76, "2137": 80, "2157": 180, "2158": 108, "2174": 76,
+    "2190": 90, "2195": 84, "2196": 72, "2198": 146, "2200": 58, "2202": 200, "2204": 84,
+    "2208": [{0: 120, 163: 76, 179: 120, 183: 76, 191: 120, 197: 76, 207: 120, 233: 138, 271: 120, 323: 76,
+        331: 120, 415: 76, 423: 120, 431: 76, 439: 120, 443: 72}, {0: 140, 190.5: 112, 295.5: 140, 471: 112,
+        549: 140}], "2213": [140, None, 36, None, 136], "2221": 98, "2223": 58,
+    "2224": [126, 24, None, 80, None, None, 104] * 2, "2225": 54, "2226": 46, "2228": 108, "2232": 30,
+    "2233": 62, "2236": 104, "2238": 104,
 }  # fmt: skip
 
 
@@ -432,12 +783,17 @@ ONE_STAFF = set(
     "141 157 162 165 202 203 214 222 224 225 228 229 230 365 369 412 434 443 510 586 610 652 789 851 "
     "1541 1542 1543 1719 1733 2178".split()
 )
+# And here only the sources that are not taken say that it goes back.
+GOES_BACK = {"2157"}
+# Here the version for the sound has everything that comes again written out, verse after verse, and still
+# the signs for going back stand in it. Whoever followed them would sing each verse twice.
+WRITTEN_OUT = set("571 613 650 681 692 1001 1545 1546 1547 1552 1555 1558 1560 1581 1589".split())
 # Of these the library has a source for each player and one for the whole, and whoever wants to hear
 # such a piece wants it whole. (Of Dvořák's Seventh only the players' sources ask for notes. In the
 # others the parts of a clarinet or a horn are written in another key, and are not found in the whole.)
 WHOLE = {
     "459": "combined-score.ly", "1643": "JPSFotFConductorTransposed.ly", "1901": "DvorakSYMPH7_conductor.ly",
-    "2157": "TenthRegScoreTransposed.ly",
+    "2157": "TenthRegScore.ly",
 }  # fmt: skip
 
 
@@ -461,6 +817,41 @@ NAMES = {
 # written: whatever lies on that string sounds a tone lower. As it sounds it is there as well (518).
 # (src/engine/songs/pieces.ts leaves it out too.)
 LEFT_OUT = {"2219"}
+# LilyPond's files play no trill. So the typists of these wrote them out in small notes, in a version of
+# the piece that is only heard. The app plays trills itself: here it takes the version for the page.
+# (Not of 1553 and 1554, where a clarinet or a horn has the notes on the page that it reads and not those
+# that it sounds, and not of 726 and 2234, whose pages say "dal Segno": that the app does not play yet.)
+PRINTED = set(
+    "451 475 536 549 639 729 755 756 774 775 849 850 900 908 932 977 1135 1189 1192 1193 1194 1195 1196 "
+    "1210 1328 1378 1550 1556 1557 1579 1580 1582 1584 1586 1588 1688 1959 2016 2020 2045 2168 2176 2191 "
+    "2195 2220 2227".split()
+)
+# Who reads other notes than those that sound, where the source says nothing of it: by how many half steps,
+# and which sound he has, by what is printed in front of his staff.
+SOUNDS = {
+    "2157": {
+        "Flute": (0, 73), "Oboe": (0, 68), "Bassoon": (0, 70), "Eb Clarinet": (3, 71), "Clarinet": (-2, 71),
+        "Bass Clarinet": (-14, 71), "Alto Sax": (-9, 65), "Tenor Sax": (-14, 66), "Baritone Sax": (-21, 67),
+        "Trumpet": (-2, 56), "Solo Cornet": (-2, 56), "Cornet": (-2, 56), "Horn": (-7, 60), "Trombone": (0, 57),
+        "Euphonium": (0, 58), "Basses": (0, 58), "Timpani": (0, 47), "Bells": (24, 9),
+    },
+}  # fmt: skip
+# What a source has wrong, by the number of its staff among those with notes, or by its name there: by how many
+# half steps it sounds away from what is written, or what the staff is called.
+STAVES = {
+    "1": {1: -12, 2: -12, 3: -12, 4: -12},
+    "198": {"alt": -12, "tenor": 12},
+    "251": {"monostatos": -12},
+    "581": {"basseI": "Viola da gamba 1", "basseII": "Viola da gamba 2", "bassec": "Basso continuo"},
+    "758": {"left": "Right hand", "right": "Left hand"},
+    "940": {0: "Choir"},
+    "1160": {"vIII": 12},
+    "1940": {0: "Tenor 1", 1: "Tenor 2", 2: "Bass 1", 3: "Bass 2", 4: "Violoncello e Basso"},
+    "2121": {"tenFiveVoice": 12},
+    "2158": {5: "Solo soprano 1", 6: "Solo soprano 2", 7: "Solo alto", 8: "Solo bass"},
+}  # fmt: skip
+# (But the ballet of the chicks is printed in two halves, and only the version that is heard has it whole.)
+AS_HEARD = {"475": {"11": "sound", "12": "sound", "13": "page"}}
 # The source that comes first, where it is not the one that is called like the piece.
 FIRST = {"1026": "DirectorScore.ly"}
 
@@ -498,7 +889,7 @@ def wanted():
         mains.sort(key=lambda path: (os.path.basename(path) != own, path))
         music = "".join(re.sub(r"%\{.*?%\}|%[^\n]*", "", text, flags=re.S) for text in texts)
         goes_back = "\\alternative" in music and not re.search(r"unfold-?repeats", music, re.I)
-        goes_back = goes_back and number not in ONE_STAFF
+        goes_back = (goes_back and number not in ONE_STAFF) or number in GOES_BACK
         yield dict(id=number, title=title, by=by, licence=licence, typist=typist, folder=folder, mains=mains,
                    goes_back=goes_back, is_plucked=bool(PLUCKED.search(f"{title} {players}")), is_organ="Organ" in players)  # fmt: skip
 
@@ -761,6 +1152,10 @@ def bar_lines(log):
     lines = collections.defaultdict(list)
     for score, when, above, below in re.findall(r"^bar line (\d+) (\S+) (\d+)/(\d+)$", log, re.MULTILINE):
         lines[score].append((fractions.Fraction(when), int(above), int(below)))
+    for own in lines.values():
+        # (Where the time signature comes a bit too late, the first bar line stands there, and that bar has another time.)
+        if len(own) > 2 and own[0][1:] != own[1][1:] and own[1][0] != (full := fractions.Fraction(*own[1][1:])) == own[2][0] / 2:
+            own[:2] = [(own[0][0], *own[1][1:]), (full, *own[1][1:])]
     return lines
 
 
@@ -770,6 +1165,278 @@ def at_hand(log):
     for score, when, key, how in re.findall(r"^at hand (\d+) (\S+) (\d+) (.*)$", log, re.MULTILINE):
         said[score][fractions.Fraction(when), int(key), OURS + f"at hand {key} {how}".encode("ascii")] = True
     return said
+
+
+class Staff:
+    """A staff as it stands in the source: its notes with the signs at them, and what is written beside them."""
+
+    def __init__(self, parent):
+        self.parent, self.notes, self.held, self.beside = parent, {}, [], []
+        # The words that are sung to it and when, and the tracks of the file it became.
+        self.sung, self.tracks = set(), []
+
+
+# What the steps of a chord above its lowest note make of it, as the app writes its names.
+KINDS = {
+    "0 4 7": "", "0 3 7": "m", "0 3 6": "dim", "0 4 8": "aug", "0 5 7": "sus4", "0 2 7": "sus2", "0 7": "5",
+    "0 4 7 9": "6", "0 3 7 9": "m6", "0 4 7 10": "7", "0 3 7 10": "m7", "0 4 7 11": "maj7", "0 3 7 11": "mMaj7",
+    "0 3 6 9": "dim7", "0 3 6 10": "m7b5", "0 4 8 10": "7#5", "0 4 6 10": "7b5", "0 5 7 10": "7sus4", "0 2 4 7": "add9",
+    "0 2 4 7 10": "9", "0 2 3 7 10": "m9", "0 2 4 7 11": "maj9", "0 1 4 7 10": "7b9", "0 3 4 7 10": "7#9",
+}
+
+
+def chord_name(notes):
+    """The name of a chord whose notes the log gives one by one, or None where this is no chord with a common name."""
+    heard, below = [], None
+    for note in notes:
+        octave, step, bent, *flags = note.split(":")
+        bent = round(2 * float(fractions.Fraction(bent)))
+        key = 12 * int(octave) + (0, 2, 4, 5, 7, 9, 11)[int(step)] + bent
+        name = "CDEFGAB"[int(step)] + ("#" if bent > 0 else "b") * abs(bent)
+        if flags and flags[0]:
+            below = name
+        else:
+            heard.append((key, name))
+    if not heard:
+        return None
+    root, name = min(heard)
+    kind = KINDS.get(" ".join(map(str, sorted({(key - root) % 12 for key, _ in heard}))))
+    return None if kind is None else name + kind + (f"/{below}" if below and below != name else "")
+
+
+def staves_in(log):
+    """What the typists wrote at the notes and beside them (AS_PLAYED), score by score and staff by staff."""
+    scores, over_all = collections.defaultdict(dict), collections.defaultdict(dict)
+    joined = {f"on{number}" for number in re.findall(r"^joined (\d+)$", log, re.M)}
+
+    def signs(words):
+        return ["on" if word in joined else word for word in words if word in joined or not re.match(r"on\d", word)]
+
+    for line in log.split("\n"):
+        what, *rest = line.split(" ")
+        if what == "staff" and len(rest) == 5:
+            scores[rest[0]][rest[1]] = Staff(rest[3])
+        elif what in BESIDE and len(rest) >= 3 and rest[1] in scores[rest[0]]:
+            staff, when, words = scores[rest[0]][rest[1]], fractions.Fraction(rest[2]), rest[3:]
+            if what != "note":
+                # (Letters that their typist made invisible are only heard.)
+                said = ["heard", what, *words[1:]] if words[:1] == ["heard"] else [what, *words]
+                staff.beside.append((when, " ".join(said).strip()))
+            elif "tail" in words:
+                staff.held.append((when, int(words[0]), signs(words[1:])))
+            else:
+                staff.notes.setdefault((when, int(words[0])), set()).update(signs(words[1:]))
+        elif what == "sung" and len(rest) >= 4 and rest[1] in scores[rest[0]]:
+            scores[rest[0]][rest[1]].sung.add((fractions.Fraction(rest[2]), " ".join(rest[3:]).strip()))
+        elif what == "over" and rest[0] == "all" and len(rest) >= 4:
+            said = " ".join(["all", rest[3].removesuffix("-event").removesuffix("-mark"), *rest[4:]]).strip()
+            over_all[rest[1]][fractions.Fraction(rest[2]), said] = True
+        elif what == "speed" and len(rest) >= 5 and any(rest[4:]):
+            over_all[rest[0]][fractions.Fraction(rest[1]), " ".join(["speed", *rest[4:]]).strip()] = True
+        elif what == "bar" and rest[0] == "sign" and len(rest) == 4:
+            over_all[rest[1]][fractions.Fraction(rest[2]), f"bar {rest[3]}"] = True
+        elif what in ("again", "ending", "hyphen") and len(rest) >= 3:
+            over_all[rest[0]][fractions.Fraction(rest[1]), " ".join([what, *rest[2:]]).strip()] = True
+        elif what == "chord" and len(rest) >= 3 and (called := chord_name(rest[2:])):
+            over_all[rest[0]][fractions.Fraction(rest[1]), f"chord {called}"] = True
+    return scores, over_all
+
+
+# What is written down of each staff besides its bar lines, as far as the pack takes it.
+BESIDE = {"note", "name", "clef", "loud", "wedge", "words", "trill", "breath", "little", "letter"}
+# The commonest signs at a note stand where a note file says how fast its key was let go: no version
+# of this app has asked for that, and other programs make next to nothing of it. The rest are remarks.
+LET_GO = {"on": 1, "staccato": 2, "staccatissimo": 4, "tenuto": 8, "accent": 16, "marcato": 32, "portato": 64}
+
+
+class Track:
+    """A track of a file, taken apart to be written anew: what happens when, and each note with what lets it go."""
+
+    def __init__(self, data, at, end):
+        self.happens, self.struck, self.more = [], collections.defaultdict(list), []
+        sounding = collections.defaultdict(list)
+        for time, kind, start, stop in events(data, at, end):
+            what = data[start:stop]
+            if kind >= 0xFF00:
+                self.happens.append([time, bytes([0xFF, kind & 0xFF]) + written(len(what)) + what])
+                continue
+            self.happens.append([time, bytes([kind]) + what])
+            if kind >> 4 == 9 and what[1] > 0:
+                # (When it is struck, which event lets it go and when, the signs at it, and which event strikes it.)
+                note = [time, None, time, set(), len(self.happens) - 1]
+                self.struck[what[0]].append(note)
+                sounding[kind & 15, what[0]].append(note)
+            elif kind >> 4 in (8, 9) and sounding[kind & 15, what[0]]:
+                note = sounding[kind & 15, what[0]].pop(0)
+                note[1], note[2] = len(self.happens) - 1, time
+
+    def near(self, key, time, room):
+        """The note of a key that is struck nearest to a moment, and no further from it than so much."""
+        best = min(self.struck.get(key, ()), key=lambda note: abs(note[0] - time), default=None)
+        return best if best and abs(best[0] - time) < room else None
+
+    def around(self, key, time):
+        """The note of a key that sounds at a moment and was struck before it."""
+        return next((note for note in reversed(self.struck.get(key, ())) if note[0] < time <= note[2]), None)
+
+    def names(self):
+        """What it is called in the source, in front of the colon and behind it."""
+        name = next((what[3:] for _, what in self.happens if what[:2] == b"\xff\x03"), b"")
+        return name.decode("utf8", "replace").split(":")
+
+    def renamed(self, name):
+        """Gives it another name, and prints that in front of it."""
+        title = b"\xff\x03" + written(len(name)) + name.encode("ascii")
+        if own := next((one for one in self.happens if one[1][:2] == b"\xff\x03"), None):
+            own[1] = title
+        else:
+            self.happens.append([0, title])
+        self.more = [(time, f"name {name} |" if text.startswith("name ") else text) for time, text in self.more]
+
+    def moved(self, by, sound=None):
+        """Lets everything sound so many half steps higher, and with another sound."""
+        for one in self.happens:
+            kind, *rest = one[1]
+            if kind >> 4 in (8, 9):
+                one[1] = bytes([kind, rest[0] + by, rest[1]])
+            elif kind >> 4 == 12 and sound is not None:
+                one[1] = bytes([kind, sound])
+        self.struck = collections.defaultdict(list, {key + by: notes for key, notes in self.struck.items()})
+        of_key = re.compile(r"(held|little) (\d+) ")
+        # (What its keys are called is not said any more: they are others.)
+        self.more = [
+            (time, of_key.sub(lambda met: f"{met[1]} {int(met[2]) + by} ", text))
+            for time, text in self.more
+            if by == 0 or not text.startswith("letter ")
+        ]
+
+    def goes_on(self, words, room):
+        """Puts a hyphen behind the sung words that go on with the next note: LilyPond leaves it out. `words`: when each stands."""
+        for one in self.happens:
+            if one[1][:2] == b"\xff\x05" and one[1][2] < 127:
+                text = one[1][3:]
+                if any(abs(when - one[0]) < room for when in words.get(text.decode("utf8", "replace").strip(), ())):
+                    one[1] = b"\xff\x05" + bytes([one[1][2] + 1]) + text + b"-"
+
+    def without_cues(self, others, room):
+        """Takes out what is printed small for a player only to know where the others are, and is played by one of them."""
+        gone = set()
+        for key, notes in self.struck.items():
+            for note in [note for note in notes if "cue" in note[3]]:
+                if any(other.near(like, note[0], room) for other in others for like in range(key % 12, 128, 12)):
+                    gone.update(at for at in (note[1], note[4]) if at is not None)
+                    notes.remove(note)
+        for at in gone:
+            self.happens[at][1] = b""
+
+    def written(self):
+        for key, notes in self.struck.items():
+            for time, end, _, signs, _ in notes:
+                if at_end := sum(LET_GO[sign] for sign in signs if sign in LET_GO):
+                    if end is not None:
+                        status = self.happens[end][1][0]
+                        self.happens[end][1] = bytes([0x80 | status & 15, key, at_end])
+                others = sorted(sign for sign in signs if sign not in LET_GO and sign != "cue")
+                if others:
+                    self.more.append((time, " ".join(["note", str(key), *others])))
+        remarks = [[time, remark(text)] for time, text in dict.fromkeys(self.more)]
+        everything = [*((time, 0, what) for time, what in remarks), *((time, 1, what) for time, what in self.happens if what)]
+        out, now = b"", 0
+        for time, _, what in sorted(everything, key=lambda one: one[:2]):
+            out += written(time - now) + what
+            now = time
+        return b"MTrk" + struct.pack(">I", len(out)) + out
+
+
+def remark(text):
+    what = OURS + text.encode("utf8")
+    return b"\xff\x7f" + written(len(what)) + what
+
+
+def with_signs(tracks, staves, begin, whole):
+    """Writes into each track what stands at the notes and beside the staff it was made of.
+
+    Nothing says which staff became which track. But the first notes of every staff are written down,
+    and all those that have a sign: the track that strikes them is the one.
+    """
+    room = whole / 32
+
+    def strikes(track, note):
+        when, key = note
+        return track.near(key, begin + whole * when, room)
+
+    shares = []
+    for i, staff in enumerate(staves):
+        for j, track in enumerate(tracks):
+            met = sum(strikes(track, note) is not None for note in staff.notes)
+            if staff.notes and met >= 0.8 * len(staff.notes):
+                shares.append((-round(met / len(staff.notes), 2), -len(staff.notes), i, j))
+    of, taken = {}, set()
+    for _, _, i, j in sorted(shares):
+        if i not in of and j not in taken:
+            of[i] = [tracks[j]]
+            taken.add(j)
+    for i, staff in enumerate(staves):
+        if i not in of and staff.notes:
+            # Some typists have every voice of a staff play by itself, and others two staves as one.
+            left, of[i] = set(staff.notes), []
+            while left:
+                track = max(tracks, key=lambda track: sum(strikes(track, note) is not None for note in left))
+                rest = {note for note in left if strikes(track, note) is None}
+                if len(left) - len(rest) < 0.1 * len(staff.notes):
+                    break
+                of[i].append(track)
+                left = rest
+            if len(left) > 0.2 * len(staff.notes):
+                lost.append((piece_now[0], i, len(staff.notes)))
+                of[i] = []
+    for i, staff in enumerate(staves):
+        mine = of.get(i, [])
+        for note, signs in staff.notes.items():
+            if struck := next(filter(None, (strikes(track, note) for track in mine)), None):
+                struck[3].update(signs)
+        # (A note that is held on under a tie is one note in the file. How its last part is joined to the next, it is.)
+        for when, key, signs in sorted(staff.held, key=lambda one: one[0]):
+            time = begin + round(whole * when)
+            for track in mine:
+                if struck := track.around(key, time):
+                    struck[3].discard("on")
+                    struck[3].update(sign for sign in signs if sign == "on")
+                    if others := sorted(sign for sign in signs if sign not in ("on", "tail", "cue")):
+                        track.more.append((time, " ".join(["held", str(key), *others])))
+                    break
+        # What stands between two staves goes for both of them.
+        between = [one for one in staves if not one.notes and one.parent == staff.parent]
+        staff.tracks = mine
+        for track in mine:
+            track.more.append((0, "typed"))
+            for when, text in [*staff.beside, *(said for one in between for said in one.beside)]:
+                track.more.append((max(0, begin + round(whole * when)), text))
+
+
+def with_singers(tracks, staves, begin, whole):
+    """Writes into each track of words which tracks sing them, by their number in the file.
+
+    Only where the typist tied the words to a voice: words that were typed with lengths of their own belong to nobody.
+    """
+    for words in tracks:
+        said = [(time, what[3:].decode("utf8", "replace").strip()) for time, what in words.happens if what[:2] == b"\xff\x05"]
+        said = [(time, text) for time, text in said if text]
+        if not said:
+            continue
+        met = {}
+        for i, staff in enumerate(staves):
+            sung = collections.defaultdict(list)
+            for when, text in staff.sung:
+                sung[text].append(begin + whole * when)
+            met[i] = sum(any(abs(when - time) < whole / 32 for when in sung.get(text, ())) for time, text in said)
+        best = max(met, key=met.get, default=None)
+        if best is not None and met[best] > 0.6 * len(said) and staves[best].tracks:
+            words.more.append((0, " ".join(["sung by", *(str(tracks.index(track)) for track in staves[best].tracks)])))
+
+
+# The staves of which nobody could say which track they became: said at the end.
+lost = []
 
 
 def signs_for(bars):
@@ -809,29 +1476,55 @@ def struck_in(data):
     return found
 
 
-def with_bars(data, lines, said):
+def with_bars(data, lines, said, typed):
     """The file with its bar lines where LilyPond saw them, and when its first bar begins.
 
-    What the typist said of how a note is played stands where that note is struck.
+    What the typist said of how a note is played stands where that note is struck, and so do the signs.
 
     The word that says which score it is (AS_PLAYED) is taken out.
     """
-    chunks, word = [], None
+    tracks, word = [], None
     for at, end in tracks_of(data):
         sung = [(time, data[start:stop]) for time, kind, start, stop in events(data, at, end) if kind == SUNG]
         if sung and sung[0][1].startswith(b"score "):
             word = sung[0]
         else:
-            chunks.append(data[at:end])
+            tracks.append(Track(data, at, end))
     if not word:
         return data, 0
     # (Little notes before the first big one begin the file, and the first bar begins after them.)
     begin, whole = word[0], 4 * struct.unpack(">H", data[12:14])[0]
     score = word[1].decode("ascii").split(" ")[1]
+    staves, over_all = typed
+    with_signs([track for track in tracks if track.struck], list(staves[score].values()), begin, whole)
+    with_singers(tracks, list(staves[score].values()), begin, whole)
+    for staff in staves[score].values():
+        printed = next((text[5:] for _, text in staff.beside if text.startswith("name ")), "")
+        called = re.sub(r" ?\d*( \(.*\))? \|.*", "", printed)
+        for track in staff.tracks if called in SOUNDS.get(piece_now[0], {}) else []:
+            track.moved(*SOUNDS[piece_now[0]][called])
+    for k, track in enumerate([track for track in tracks if track.struck]):
+        for which, what in STAVES.get(piece_now[0], {}).items():
+            if which == k or which in track.names():
+                track.renamed(what) if isinstance(what, str) else track.moved(what)
+    for track in tracks:
+        track.without_cues([other for other in tracks if other is not track], whole / 32)
+    hyphened = collections.defaultdict(list)
+    for when, text in list(over_all[score]):
+        if text.startswith("hyphen "):
+            hyphened[text[7:].strip()].append(begin + whole * when)
+            del over_all[score][when, text]
+    for track in tracks:
+        track.goes_on(hyphened, whole / 32)
+    # The first track holds no notes, but what goes for everybody.
+    head = [(time, kind, data[start:stop]) for time, kind, start, stop in events(data, *next(tracks_of(data)))]
+    for when, text in over_all[score]:
+        if piece_now[0] in WRITTEN_OUT and (text.startswith(("again ", "ending ")) or re.match(r"bar .*:", text)):
+            continue
+        head.append((max(0, begin + round(whole * when)), OWN, OURS + text.encode("utf8")))
     signs = signs_for(lines[score])
     if signs and all(below & (below - 1) == 0 for _, _, below in signs):
-        head = [(time, kind, data[start:stop]) for time, kind, start, stop in events(data, *next(tracks_of(data)))]
-        head = [one for one in head if one[1] not in (OVER, TIMED)]
+        head = [one for one in head if one[1] != TIMED]
         for when, above, below in signs:
             head.append((begin + round(whole * when), TIMED, bytes([above, below.bit_length() - 1, 24, 8])))
         for when, key, what in said[score]:
@@ -839,13 +1532,18 @@ def with_bars(data, lines, said):
             there = min(struck_in(data)[key], key=lambda time: abs(time - begin - whole * when), default=None)
             if there is not None and abs(there - begin - whole * when) < whole / 32:
                 head.append((there, OWN, what))
-        head.sort(key=lambda one: one[0])
-        out, now = b"", 0
-        for time, kind, what in [*head, (head[-1][0], OVER, b"")]:
-            out += written(time - now) + bytes([0xFF, kind & 0xFF]) + written(len(what)) + what
-            now = time
-        chunks[0] = b"MTrk" + struct.pack(">I", len(out)) + out
+    chunks = [track_of(head), *(track.written() for track in tracks[1:])]
     return data[:10] + struct.pack(">H", len(chunks)) + data[12:14] + b"".join(chunks), begin
+
+
+def track_of(head):
+    """A track without notes, from what stands in it: when, of what kind, and what."""
+    head = sorted((one for one in head if one[1] != OVER), key=lambda one: one[0])
+    out, now = b"", 0
+    for time, kind, what in [*head, (head[-1][0], OVER, b"")]:
+        out += written(time - now) + bytes([0xFF, kind & 0xFF]) + written(len(what)) + what
+        now = time
+    return b"MTrk" + struct.pack(">I", len(out)) + out
 
 
 def written(value):
@@ -871,6 +1569,12 @@ def notes(data, begin=0):
 
 def with_speed(data, speeds, own):
     """The file with its own speed from the first note on: LilyPond begins every one with 60 quarter notes a minute."""
+    if isinstance(own, dict):
+        at, end = next(tracks_of(data))
+        head = [(time, kind, data[start:stop]) for time, kind, start, stop in events(data, at, end) if kind != SPED]
+        quarter = struct.unpack(">H", data[12:14])[0]
+        said = [(round(place * quarter), SPED, round(60e6 / speed).to_bytes(3, "big")) for place, speed in own.items()]
+        return data[:at] + track_of([*said, *head]) + data[end:]
     if not speeds:
         return data
     first = speeds[0][1]
@@ -898,36 +1602,92 @@ def with_name(data, name):
 unsped, piece_now = set(), [""]
 
 
+def score_in(data):
+    """Which score of its source a file holds: AS_PLAYED put a word in that says it."""
+    for at, end in tracks_of(data):
+        first = next((data[start:stop] for _, kind, start, stop in events(data, at, end) if kind == SUNG), b"")
+        if first.startswith(b"score "):
+            return first.decode("ascii").split(" ")[1]
+    return None
+
+
+def is_letter(text):
+    return text.removeprefix("heard ").startswith(("loud ", "wedge "))
+
+
+def with_other(staves, others, is_page):
+    """Notes which letters are only printed, and which are only heard, where a piece was typed for the page and for the sound.
+
+    `staves` are those of the version that is taken, `others` those of the other one, and `is_page` says which it is.
+    """
+    here, there = ({(when, text) for staff in all_ for when, text in staff.beside if is_letter(text)} for all_ in (staves, others))
+    if not here and not there:
+        return
+    # (Where the version for the sound has no letters at all, those on the page are heard.)
+    own, foreign = ("seen", "heard") if is_page else ("heard", "seen")
+    if there or not is_page:
+        for staff in staves:
+            staff.beside = [(when, f"{own} {text}" if is_letter(text) and (when, text) not in there else text) for when, text in staff.beside]
+    for other in others:
+        added = [(when, f"{foreign} {text}") for when, text in other.beside if is_letter(text) and (when, text) not in here]
+        # (What stands between two staves goes for both of them.)
+        near = [other] if other.notes else [one for one in others if one.notes and one.parent == other.parent]
+        for one in near if added else []:
+            met = [len(staff.notes.keys() & one.notes.keys()) for staff in staves]
+            if max(met, default=0) > 0:
+                staves[met.index(max(met))].beside.extend(added)
+
+
 def files_of(piece):
     """The files of a piece in the order of its parts. A part for one player is left out where the whole is there as well."""
     piece_now[0] = piece["id"]
     got = []
+    is_page = piece["id"] in PRINTED
     for k in range(len(piece["mains"])):
         room = os.path.join(WORK, piece["id"], str(k))
         names = glob.glob(os.path.join(room, "*.mid*"))
         log = open(os.path.join(room, "log"), encoding="utf8", errors="replace").read() if names else ""
-        lines, said = bar_lines(log), at_hand(log)
+        lines, said, typed = bar_lines(log), at_hand(log), staves_in(log)
+        # A version for the page beside one for the sound: one of them is taken, and the other is only looked at.
+        # (What is only printed beside pieces that are played is an example in a book, or a riddle to be solved.)
+        kinds = dict(re.findall(r"^kind (\d+) (\w+)$", log, re.M)) | AS_HEARD.get(piece["id"], {})
+        if "page" in kinds.values() and len(set(kinds.values())) > 1:
+            taken, left = ("page", "sound") if is_page else ("sound", "page")
+            names = [name for name in names if kinds.get(score_in(open(name, "rb").read())) != left]
+            for number in [number for number, kind in kinds.items() if kind == taken]:
+                staves = list(typed[0][number].values())
+                keys = {note for staff in staves for note in staff.notes}
+                rest = {n: list(typed[0][n].values()) for n, kind in kinds.items() if kind == left}
+                met = {n: len(keys & {note for staff in all_ for note in staff.notes}) for n, all_ in rest.items()}
+                if number in AS_HEARD.get(piece["id"], {}):
+                    continue
+                if (best := max(met, key=met.get)) and met[best] >= 0.5 * len(keys):
+                    with_other(staves, rest[best], is_page)
         for name in sorted(names, key=lambda n: natural(re.sub(r"\.midi?$", "", os.path.basename(n)))):
-            data, begin = with_bars(open(name, "rb").read(), lines, said)
+            data, begin = with_bars(open(name, "rb").read(), lines, said, typed)
             struck, speeds = notes(data, begin)
             if struck.total() >= 8:
                 got.append((data, struck, speeds))
 
-    def is_held(k):
+    def held_by(k):
+        """The part that has everything this one has, or None."""
         mine = got[k][1]
         for j, (_, other, _) in enumerate(got):
             if j != k and (mine & other).total() >= 0.97 * mine.total():
                 if other.total() > mine.total() or (other.total() == mine.total() and j < k):
-                    return True
+                    return j
             # (Or in the key that a clarinet or a horn reads it in.)
             if other.total() > 1.5 * mine.total():
                 for up in (-9, -7, -5, -3, -2, 2, 3, 5, 7, 9):
                     moved = collections.Counter({(at, key + up): n for (at, key), n in mine.items()})
                     if (moved & other).total() >= 0.97 * mine.total():
-                        return True
-        return False
+                        return j
+        return None
 
-    files = [(data, speeds) for k, (data, _, speeds) in enumerate(got) if not is_held(k)]
+    # (What stands in for another one takes its place among the parts.)
+    holds = [held_by(k) for k in range(len(got))]
+    places = {k: min([k, *(j for j, by in enumerate(holds) if by == k)]) for k, by in enumerate(holds) if by is None}
+    files = [(got[k][0], got[k][2]) for k in sorted(places, key=lambda k: (places[k], k))]
     own = SPEEDS.get(piece["id"])
     if isinstance(own, list) and len(own) != len(files):
         raise SystemExit(f"{piece['id']} has {len(files)} files, and {len(own)} speeds")
@@ -1016,5 +1776,7 @@ logs = [os.path.join(room, "converted") for room in rooms if os.path.exists(os.p
 broken = [os.path.relpath(p, WORK) for p in logs if re.search(r"Traceback|Error while converting", open(p, errors="replace").read())]
 if broken:
     print(len(broken), "sources in which the converter breaks off:", ", ".join(broken))
+if lost:
+    print(len(lost), "staves of which it is not clear which track they became:", " ".join(sorted({piece for piece, _, _ in lost}, key=natural)))
 if unsped:
     print(len(unsped), "keep LilyPond's 60 for want of a speed:", " ".join(sorted(unsped, key=natural)))

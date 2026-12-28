@@ -147,8 +147,8 @@ test('the recordings are one file beside the page: nobody else is asked for it, 
   await expect.poll(() => files.length).toBe(1);
   const [file] = files;
   expect(file!.status).toBe(200);
-  expect(new URL(file!.url).pathname).toMatch(/^\/reprise\/assets\/piano-[\w-]+\.mp3$/);
-  expect(file!.bytes).toBe(statSync('borrowed/piano/piano.mp3').size);
+  expect(new URL(file!.url).pathname).toMatch(/^\/reprise\/assets\/piano-[\w-]+\.flac$/);
+  expect(file!.bytes).toBe(statSync('borrowed/piano/piano.flac').size);
   expect(asked.filter((url) => new URL(url).origin !== new URL(baseURL!).origin)).toEqual([]);
 
   // The copy of the app that the browser keeps has it too.
@@ -175,7 +175,7 @@ test.describe('without its recordings', () => {
   test('whoever presses at once hears no bar on another instrument', async ({ page }) => {
     await installRoom(page, { gain: 0 });
     await installEar(page);
-    await page.route(/assets\/piano-.*\.mp3/, async (route) => {
+    await page.route(/assets\/piano-.*\.flac/, async (route) => {
       await new Promise((done) => setTimeout(done, 1200));
       return route.continue();
     });
@@ -197,7 +197,7 @@ test.describe('without its recordings', () => {
     await installEar(page);
     let answer: 'later' | 'never' = 'never';
     let asked = 0;
-    await page.route(/assets\/piano-.*\.mp3/, async (route) => {
+    await page.route(/assets\/piano-.*\.flac/, async (route) => {
       asked += 1;
       if (answer === 'never') return route.abort();
       await new Promise((done) => setTimeout(done, 900));

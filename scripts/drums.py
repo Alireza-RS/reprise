@@ -1,4 +1,4 @@
-# Makes borrowed/instruments/drums.mp3 and its list, drums.json: the drum kit that plays the drum
+# Makes borrowed/instruments/drums.flac and its list, drums.json: the drum kit that plays the drum
 # part of a file.
 #
 #   python scripts/drums.py <virtuosity_drums> <kringel-samples> borrowed/instruments
@@ -17,12 +17,11 @@
 # by the pair above the kit. The two are laid on each other as they were recorded, the far one a
 # little later, as it is in every recording of a kit.
 #
-# It needs numpy, scipy, soundfile and ffmpeg. The app itself needs none of this: the files it
+# It needs numpy, scipy and soundfile. The app itself needs none of this: the files it
 # makes are kept in the repository.
 
 import json
 import os
-import subprocess
 import sys
 from math import gcd
 
@@ -31,11 +30,11 @@ import soundfile as sf
 from scipy.signal import butter, resample_poly, sosfilt
 
 KIT, KRINGEL, DEST = sys.argv[1:4]
-RATE = 44100
-# Silence before each sound, in seconds: a coder smears a little of a sound into what lies before it.
+RATE = 48000
+# Silence before each sound, in seconds.
 GAP = 0.08
 # One sample that stands alone at this moment of the file, and the silence it stands in (as in
-# scripts/instruments.py): the app finds by it how far a coder has shifted the file.
+# scripts/instruments.py): the app finds by it how far a file was shifted on its way.
 MARK = 0.02
 LEAD = 0.15
 
@@ -92,14 +91,9 @@ def loudness(x):
 def piano():
     """How loud the app's piano is at an ordinary stroke of its middle C, by the same measure."""
     folder = f"{DEST}/../piano"
-    back = subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-i", f"{folder}/piano.mp3", "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"],
-        check=True,
-        capture_output=True,
-    ).stdout
-    back = np.frombuffer(back, dtype=np.float32).astype(np.float64)
+    back = read(f"{folder}/piano.flac")
     note = min(json.load(open(f"{folder}/notes.json"))["notes"], key=lambda one: abs(one["midi"] - 60))
-    start = int(note["at"] * RATE) + 1105
+    start = int(note["at"] * RATE)
     # 2.5 is LEVEL in src/audio/piano.ts, and 0.28 what the app calls an ordinary stroke.
     return 2.5 * 0.28 * loudness(back[start : start + int(note["long"] * RATE)])
 
@@ -240,27 +234,9 @@ for name, (make, seconds, fade) in SOUNDS.items():
     track += [x, np.zeros(int(GAP * RATE))]
     at += len(x) + int(GAP * RATE)
 sound = np.concatenate(track)
-wav = "/tmp/instrument-drums.wav"
-sf.write(wav, sound, RATE, subtype="PCM_24")
-mp3 = f"{DEST}/drums.mp3"
-subprocess.run(
-    ["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "0"]
-    + ["-map_metadata", "-1", "-write_xing", "0", "-id3v2_version", "0", mp3],
-    check=True,
-)
-# What the packing did: the file is read back, laid on what went in, and the difference measured.
-back = subprocess.run(
-    ["ffmpeg", "-loglevel", "error", "-i", mp3, "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"],
-    check=True,
-    capture_output=True,
-).stdout
-back = np.frombuffer(back, dtype=np.float32).astype(np.float64)
-late = int(np.argmax(np.abs(back[: int(0.12 * RATE)]))) - int(MARK * RATE)
-both = min(len(sound), len(back) - late)
-lost = back[late : late + both] - sound[:both]
-under = 20 * np.log10(np.sqrt((lost**2).mean()) / np.sqrt((sound[:both] ** 2).mean()))
-print(f"drums: {len(listed)} sounds, {len(sound) / RATE:.1f} s, {os.path.getsize(mp3) / 1e3:.0f} kB,")
-print(f"   the packing lies {-under:.0f} dB under the sound, the mark came {late} samples late")
+flac = f"{DEST}/drums.flac"
+sf.write(flac, sound, RATE, subtype="PCM_16", format="FLAC", compression_level=1.0)
+print(f"drums: {len(listed)} sounds, {len(sound) / RATE:.1f} s, {os.path.getsize(flac) / 1e6:.1f} MB")
 heard = dict((name, loud) for name, _, loud, _ in said)
 beside = lambda name: 20 * np.log10(heard[name] / heard["snare"])
 for name, long, loud, peak in said:

@@ -9,6 +9,7 @@ import type { Piece } from '../../engine/player/piece';
 import { namesOf, type FileSong } from '../../engine/files/filesong';
 import { namesIn } from '../../engine/music/notes';
 import { mainPace } from '../../engine/score/pace';
+import { isVoice } from '../../engine/score/players';
 import {
   hasPickup,
   inTime,
@@ -34,7 +35,7 @@ import { Terms } from '../../ui/Terms';
 import { WordsPicture } from '../../ui/WordsPicture';
 import { Bars } from './Bars';
 import { keyName } from './Head';
-import { hasDrumsIn, heardIn, pieceOfSheet } from './player';
+import { hasDrumsIn, heardIn, pieceOfSheet, sayHeard } from './player';
 
 /** Something found or opened that can be added. */
 export interface Offer {
@@ -53,7 +54,7 @@ export function aboutPage(sheet: Sheet): string {
     keyName(sheet.key),
     `${meter.num}/${meter.den}`,
     plural(bars.length - (hasPickup(sheet) ? 1 : 0), 'bar'),
-    ...(tempo ? [speedPhrase(tempo, tempo * mainPace(inTime(sheet)))] : []),
+    tempo ? speedPhrase(tempo, tempo * mainPace(inTime(sheet))) : 'no speed on the page',
   ].join(', ');
 }
 
@@ -240,7 +241,7 @@ export function Preview(props: {
   );
   const sung = useMemo(() => sungIn(song.sheet), [song]);
   const hasDrums = useMemo(() => hasDrumsIn(song.sheet), [song]);
-  const isSung = players.includes('choir');
+  const isSung = players.some(isVoice);
 
   const page = useMemo(() => pageOf(song, pick), [song, pick]);
   const nameOf = namesIn(signatureOf(song.sheet.key));
@@ -370,8 +371,8 @@ export function Preview(props: {
         {spoken?.words?.length ? <WordsPicture piece={spoken} /> : null}
         {(players.some(Boolean) || hasDrums) && (
           <p class="small muted" data-testid="offer-players">
-            Played by {heardIn(players, hasDrums)}.
-            {isSung && ' The choir sings on an “ah”: words it does not know.'}
+            {sayHeard(players, hasDrums)}
+            {isSung && ' Whoever sings does so on an “ah”, without the words.'}
           </p>
         )}
         {[...song.remarks, ...(lost ? [LOST(lost)] : [])].map((remark) => (

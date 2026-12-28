@@ -24,7 +24,9 @@ microphone. Since version 1.14 everything that plays is held in one player, with
 for each instrument, and any song with words lights them up on the beat, sung or spoken.
 Since version 1.17 you can play your own part into any of it, over the song or in a gap that
 is opened between two of its bars. Version 1.18 brought the lines of a song: said, sung with a
-band, sung alone, and in the end sung as early or as late as you like.
+band, sung alone, and in the end sung as early or as late as you like. Since version 1.23 every
+piece is played the way its page asks, dots and slurs and trills included, one person sings where
+one person is meant, and three real pieces show how music works.
 The next parts are being built, and are marked "Not built yet" on the app's Roadmap page.
 `TESTLOG.md` records what has been tested, and how.
 
@@ -65,8 +67,8 @@ computer.
 
    This writes four files into that folder and touches nothing else: the
    plugin's code (`main.js`), its description, its style sheet and the
-   recordings of the piano (`piano.mp3`). It stops, and writes nothing, if
-   the folder belongs to another plugin.
+   recordings of the piano (`sounds/piano.flac`). It stops, and writes
+   nothing, if the folder belongs to another plugin.
 
 4. **Switch it on.** In Obsidian open Settings, Community plugins, press the
    button that reads the list again, and switch on Reprise. Its icon, three
@@ -79,9 +81,9 @@ otherwise the four files can be copied by hand.
 
 A sync may bring a plugin's three usual files and leave the fourth behind.
 (Whether Obsidian's own Sync does is not said in its documentation, and we
-could not try it.) The app is ready for that. Where `piano.mp3` does not lie
-beside the plugin, it is fetched from this repository the first time a note
-is wanted, once, and kept beside the plugin from then on. A line on the
+could not try it.) The app is ready for that. Where `sounds/piano.flac` does
+not lie in the plugin's folder, it is fetched from this repository the first
+time a note is wanted, once, and kept there from then on. A line on the
 screen says so. Only the very file this version was built with is taken: the
 build writes the file's length and its fingerprint (SHA-256) into the code,
 and whatever comes with another length or fingerprint is thrown away, be it a
@@ -91,16 +93,25 @@ is begun waits for it, three seconds at most.
 
 The other instruments never travel with the plugin. Each is fetched in the same
 way, with the same check of length and fingerprint, when a piece or the page
-"Instruments" first needs it, and is kept beside the plugin as
-`instrument-<name>.mp3`. A piece waits five seconds at most for them, and the
-piano plays whatever part has not got its instrument by then. The recordings
-of the drums are one more such file, `instrument-drums.mp3`. Nothing can stand
-in for them: until they are there, a song plays without its drums. The four beats
-that come with the app (see "Beats, and words over them") are fetched in the same way,
-each when it is first heard, and kept as `instrument-beat-<name>.mp3`, one file for each
-of its instruments. A sound file of your own
-that you make a beat, and the files of a song in separate sound files, are another matter: they
-are yours, and are kept with the practice record.
+"Instruments" first needs it, and is kept in the same folder, as
+`sounds/<name>.flac`. A piece waits for as long as they keep coming, and forty
+seconds at most for the next one, and the piano plays whatever part has not got
+its instrument by then. The recordings of the drums are one more such file,
+`sounds/drums.flac`. Nothing can stand in for them: until they are there, a song
+plays without its drums. The four beats that come with the app (see "Beats, and
+words over them") are fetched in the same way, each when it is first heard, and
+kept as `sounds/beat-<name>.mp3`, one file for each of its instruments. "All
+instruments at once" in the settings, under "Sound", fetches everything in one go:
+92 MB, and nothing has to be waited for after that. A sound file of your own that
+you make a beat, and the files of a song in separate sound files, are another
+matter: they are yours, and are kept with the practice record.
+
+Up to version 1.22.7 these files lay beside the plugin's code, and the
+instruments were packed as MP3. At its first start the plugin moves those that
+have not changed into the folder `sounds`. The old file of an instrument goes when
+its new one has come and was found to be right. Only files that the plugin itself
+had put there are touched, by the names it had given them
+(`src/obsidian/oldfiles.ts`).
 
 Until the icon is clicked the plugin does nothing but show it and read its own
 small file of settings. On the computer the tests run on, that adds about 0.05
@@ -351,7 +362,7 @@ slower. On 22 keys from one end to the other what comes out of the loudspeakers 
 measured, and none was more than six hundredths of a semitone out of tune
 (`e2e/piano.spec.ts`).
 
-The recordings are one file of 1.35 MB, `borrowed/piano/piano.mp3`. The web page
+The recordings are one file of 2.3 MB, `borrowed/piano/piano.flac`. The web page
 has it beside itself and keeps it with the rest of the app, so the piano is there
 without a connection too. The plugin reads it from its own folder (see "In
 Obsidian" for a device on which it is missing).
@@ -377,7 +388,7 @@ notes sound like", there are plainer sounds as well, and lessons in which the to
 subject use their own.
 
 **Changes of speed.** A sonata may begin slowly and run off after ten bars. Every kind of file says
-where, and in 189 of the pieces that come with the app it does. Up to version 1.21.0 such a piece
+where, and in 205 of the pieces that come with the app it does. Up to version 1.21.0 such a piece
 was played at its first speed to the end: the first movement of the Pathétique sonata, as it lies
 there, took 52 minutes instead of 8. Now every change stands in its bar, as so many times the speed
 with which the piece begins, so whoever slows a piece down slows all of it alike
@@ -387,10 +398,37 @@ hundredths.
 
 **How slowly it can be practised.** A passage is practised at one speed, the one that holds longest
 in it, and at first at seven tenths of that. A metronome ends at 40 beats a minute. Music does not:
-129 of the packed pages are marked slower, and up to version 1.22.0 those were asked for faster than
+161 of the packed pages are slower, and up to version 1.22.0 those were asked for faster than
 they go. Now there is a slower speed for every piece. Where a beat lasts longer than a second and a
 half nobody feels it as one any more, so there the click counts its halves or thirds as well, more
 softly (`src/engine/time/timeline.ts`).
+
+**How fast.** A number that stands on the page is the speed. But LilyPond counts sixty beats a
+minute where a source says nothing, and many typists gave all movements of a piece one number. So
+526 of the pieces that come with the app have their speeds in a table (`SPEEDS` in
+`scripts/pieces.py`), set so that each movement lasts about as long as it usually does when people
+play it. An art song without a number has a word as a rule, "Langsam" or "Allegro moderato", and
+goes at the speed that this word means: the middle of what 916 songs have that show both a word and
+a number that somebody chose (`src/engine/score/usual.ts`). 25 songs go as fast as they are sung on
+records (`src/content/sung.ts`). Where nothing at all is known, the page says so.
+
+**What stands at a note.** A dot, a curved line, a trill: with small signs a page says how a note
+begins, how it ends and how it goes on to the next one. They are printed and they are played
+(`src/engine/score/asks.ts`).
+
+- A bow, a breath and a voice go on from note to note. A note lasts until the next one begins, and
+  what lies between the two is a new stroke of the bow or the tongue, and no hole. Under a curved
+  line there is not even that: the one goes over into the other. A gap is heard only where the page
+  asks for one, at a rest or a dot (`src/engine/score/flow.ts`).
+- A trill runs at 12 to 15 notes a second, in the scale of the piece, and ends on the written note.
+  The notes of a mordent or a turn take seven hundredths of a second each
+  (`src/engine/score/ornaments.ts`).
+- A note with strokes through its stem is struck again and again, a chord behind a wavy line comes
+  one key after the other, and everybody waits on a note with an eye above it
+  (`src/engine/score/figures.ts`, `src/engine/score/pace.ts`).
+- Two dots at a bar line send whoever plays back, and the bars under a "1" are left out the second
+  time (`src/engine/score/repeats.ts`). "Da capo" and "Dal segno" are printed, but the way back
+  that they ask for is not taken yet.
 
 **Little notes.** What is printed small before a big note has no time of its own. Whoever plays
 takes it from the note before, so that the big one still comes on its beat, and lets the little
@@ -414,26 +452,23 @@ step of the ladder, from _mf_ to _f_, is 3 decibels here (`src/engine/score/loud
 - A letter holds until the next one, for both hands of a piano alike. A part in which nothing
   is said goes along with its neighbour. A piece that is soft from end to end is lifted as a
   whole, so that it is not hard to hear, and keeps its differences.
+- In Vivaldi's day a page had a letter where an echo is soft, and none where it is over:
+  whoever played knew that "Solo" and "Tutti" begin something new. On a page that has no
+  wedges, and no letters but _pp_, _p_ and _f_, these two words bring a part back to _mf_
+  (`src/engine/score/says.ts`). In "Spring" the birds would else sing as softly as the echo
+  before them.
 - In the bar at the bottom the blocks of a part are thick where it is loud and thin where it
   is soft.
 - "Loud and soft as the page says" in the settings, under "Sound", switches it off.
 
-MusicXML and MuseScore files carry these signs as signs. A MIDI file has none. It only says how
-hard each note is struck, and there the letters have to be worked out
-(`src/engine/files/strengths.ts`). The program that made all of Mutopia's files, LilyPond, gives
-each letter a strength of its own, and squeezes them for some instruments into a range. Of 2,516
-parts in the packed pieces whose strokes differ, 2,399 could be read back that way. The others
-were played by hand or typed otherwise, and there the ordinary stroke of each bar counts against
-that of the whole part. (That was counted in version 1.15.0.) 768 of the 1,990 packed pieces have
-such signs now, and 1,382 of the 1,462 songs of OpenScore. Songs that were added before version
-1.15.0 have none until they are brought up to date.
-
-This way of reading them is not good enough. Held against the sources in December 2026, about one
-letter in ten on the pages of the packed pieces was never typed by anybody: a wedge that ends without
-a letter leaves some strength behind, and by chance that can be the one of a letter. And 277 pieces
-whose source has letters show none, because whoever typed them kept them out of the sound. Since
-version 1.22.1 a rare letter such as _ppp_ that only stands at the ends of wedges is left out. The
-next step is to take all of them from the sources themselves.
+MusicXML and MuseScore files carry these signs as signs, and the pieces that come with the app
+bring them from their sources, as they were typed: 944 of the 1,990 have some, and 1,375 of
+the 1,462 songs of OpenScore. A MIDI file of your own has none. It only says how hard each note is
+struck, and there the letters have to be worked out (`src/engine/files/strengths.ts`). LilyPond,
+from which many such files come, gives each letter a strength of its own, and squeezes them for some
+instruments into a range. Where that does not fit, the ordinary stroke of each bar counts against
+that of the whole part. Up to version 1.22.8 the packed pieces were read like this too, and about
+one letter in ten on their pages was never typed by anybody.
 
 **Nothing is added to the sound,** with one exception that has a switch: the hall around an
 orchestra (see "An orchestra"). Between the notes and the loudspeaker stand two guards,
@@ -459,7 +494,9 @@ lets no other web page read its files. So 1,990 of its pieces come with the app:
 two, which today's LilyPond cannot read, and one that is there twice. `scripts/pieces.py` made their notes with it from
 the library's own sources. Where a page has a first and a second ending, the piece goes back
 in between, but for 30 pieces in which only one staff says so: there the endings follow each
-other. The pieces lie beside the web page and are fetched one at a time.
+other. In 15 others somebody had written out all that comes again, note by note, and left the
+signs for it standing as well: there the signs are taken away, or each verse would be sung
+twice. The pieces lie beside the web page and are fetched one at a time.
 
 Many of these sources are twenty years old, and LilyPond has changed since. A word that it no
 longer knows does not stop it. It complains, puts a beat of silence where the word stood, leaves
@@ -477,11 +514,17 @@ page, or about bars around a cadenza or a repeat that are not meant to come out.
 A file of notes does not say where the bar lines stand, only how long a bar is. Counting from the
 beginning goes wrong behind an upbeat, and wherever a part of a piece ends in the middle of a bar.
 So LilyPond writes down every bar line that it passes, and the script puts them into the files: in
-about two hundred pieces counting would have missed some. Of the 2,694 pages 2,580 have exactly these lines. On
-nearly all others the source has longer bars than its time says, as old music and cadenzas do, and
-the app draws lines in between. What such a file cannot hold is not on the pages:
-slurs, fingerings, words such as "dolce", and the signs for trills. A trill is heard only where
-whoever typed the piece had it played, which is so in eleven of them.
+about two hundred pieces counting would have missed some. Of the 2,694 pages 2,580 have exactly these lines
+(counted in version 1.22.0). On nearly all others the source has longer bars than its time says, as old music and cadenzas do, and
+the app draws lines in between.
+
+And such a file has room for notes only. Slurs, dots, trills, letters and wedges, fingerings, words
+such as "dolce", repeats and the names of the staves are not in it. So LilyPond writes each of them
+down as it passes too, and the script puts them into the files as remarks, which other programs skip
+(`src/engine/files/typed.ts`). 1,230 pieces have curved lines now, 537 have dots, 551 trills,
+mordents or turns, 815 words, and 458 say what comes again. (The fingerings lie in the files too and are not
+printed yet.) All of it was held against another reading of the same sources: 303,211 of 304,341 curved lines are there, 132,510 of 132,888 dots, and 3,508 of 3,510
+trills.
 
 Two more things were asked of every piece, because nothing complains when a whole bar is missing:
 whether each line of a score is as long as the others, and whether a line fits the harmony of the
@@ -495,8 +538,9 @@ the piece again and brings the song up to date: its notes, its signs and whoever
 song from a file of your own it is enough to open that file once more. What you have learned goes
 with its notes, so only bars that are other now start fresh, and a page that you have changed
 yourself stays as you made it. A song finds its page again by its tune, among all pages and voices
-of the piece (`src/engine/songs/again.ts`): of 2,709 pages as version 1.22.0 had stored them, 2,680
-do. Up to that version adding a piece once more was meant to do all this and mostly did nothing. It
+of the piece (`src/engine/songs/again.ts`): of 2,694 pages of Mutopia as version 1.22.7 had stored
+them, 2,654 do, and all 1,462 songs of OpenScore. (27 of the others are one opera, whose roles have
+staves of their own now.) Up to version 1.22.0 adding a piece once more was meant to do all this and mostly did nothing. It
 looked at the tune alone, and where that was the same, the old song stayed with its old players.
 
 And nothing complains when a whole player is in the wrong key. So every player's notes were also held
@@ -599,8 +643,10 @@ instrument. There are twenty-four: a violin by itself and a group of violins, vi
 double bass, the double bass plucked, flute, recorder, oboe, clarinet and bassoon, trumpet, horn,
 trombone and tuba, organ and harpsichord, guitar and harp, marimba, xylophone, vibraphone,
 glockenspiel and kettledrums. Their makers gave the recordings away free of any condition
-(`borrowed/instruments/`). And there is a choir, on an "ah", from the sound collection Fluid
-by Frank Wen and helpers, under the MIT licence (`borrowed/choir/`). A saxophone was among them up
+(`borrowed/instruments/`). There is a choir, on an "ah", from the sound collection Fluid
+by Frank Wen and helpers, under the MIT licence (`borrowed/choir/`). And there are eleven people
+who sing alone, three sopranos and two each of altos, tenors, baritones and basses, from the
+collection VocalSet (`borrowed/singers/`). A saxophone was among them up
 to version 1.21.0. It did not sound good enough, and no better one was found that may be given
 away. A part that is written for one goes to the clarinet, or to the bassoon where it lies low,
 and the bar at the bottom says so.
@@ -630,14 +676,24 @@ middle C is the viola's. An instrument that has not the notes of its part leaves
 size that has. Whoever types a score in often gives every string the sound of the violin,
 and a violin has nothing below the G under middle C. A second voice on somebody's staff is
 played by the same somebody, also where it goes lower than that: Bach wrote two voices for one
-violin. What is sung, the choir sings. A part
-that is only called "bass" is a singer's where others sing beside it, and an instrument's
-beside a mandolin. In MusicXML and MuseScore files a singer is one who is called so there, or a
-part on a single staff with words under it. One sung line by itself stays with the piano: it is
-a tune to learn, and there is nothing beside it that it would have to stand out from. A
-song keeps what its file said in a line of its text (`% reprise-parts`). Songs that were
+violin. A song keeps what its file said in a line of its text (`% reprise-parts`). Songs that were
 added before version 1.7.0 have no such line and stay with the piano until they are brought
 up to date.
+
+**Who sings, one person or a choir.** No kind of file says it. Whoever types in a song writes the
+words under a line and gives the line to an oboe, for the voices of old sound cards were not nice to
+hear. Up to version 1.22.5 that oboe was heard, and up to version 1.22.8 the choir sang wherever
+anybody did. Now everything that is known of a page is taken together once, when its file is read: the
+words under the notes, the names and the sounds of the parts, how many lines are sung at once, and
+what the library says beside the title (`src/engine/files/singers.ts`). One or two lines, the roles
+of an opera and whatever is called "solo" are sung by one person each. Three lines and more, as in
+hymns, motets and masses, are the choir's, unless they are roles that sing together. Which voice it
+is, the name says as far as that voice has the notes, and the notes say it otherwise. In 186 of
+the packed pieces somebody sings alone, in 250 the choir sings, and in the songs of OpenScore it
+is one person as a rule and two in a duet. Nobody sings where only a staff is called so, as in the
+chorales for organ. No instrument ever stands in for a singer. What a page shows only for
+choice, another version of some bars, a further verse, a staff to practise from, rests to begin with and has a
+switch of its own.
 
 **What a part is called** is one plain English name for each player: "Violin 1" and "Violin 2",
 "Solo violin" for a violino principale, "Piano, left hand" (`src/engine/score/names.ts`). It
@@ -648,10 +704,9 @@ not have says which one plays for it: "Mandolin (guitar)".
 For the free pieces the library is believed before the file. It says beside the title what
 a piece is for: "2 Guitars", "Voice (SATB)". Whoever typed the piece in often let the
 computer play all of it with one sound, a piano's as a rule, or stood a flute in for the
-pipes of an organ, or oboes for a choir. In 593 of the 1,990 pieces that come with the app the
+pipes of an organ, or oboes for a choir. In 501 of the 1,990 pieces that come with the app the
 library's word changes who plays (`src/engine/files/cast.ts`). Where it names singers, the parts at
-the top of the page are sung, and up to version 1.22.0 a single one was not. (There is no recording
-of a soloist here: one singer is sung by the choir as well.) And what the library names and nobody
+the top of the page are sung. And what the library names and nobody
 plays goes to the part that has no name of its own. Music for the guitar is printed an octave higher
 than it sounds, and in 150 of those pieces it was typed as it is printed. They are set down
 to where a guitar sounds.
@@ -665,7 +720,7 @@ a bass line with nobody an octave below it. There the right players get their pa
 
 **An orchestra.** Up to version 1.21.0 one violin stood for all the first violins, and a quick note
 was the slow beginning of a long one, cut off. Where a
-piece has two parts for violins and winds or a double bass, as 54 of the packed pieces have, it is
+piece has two parts for violins and winds or a double bass, as 77 of the packed pieces have, it is
 played like this now (`src/engine/score/seats.ts`, `src/engine/score/strokes.ts`):
 
 - **Groups.** The violins, violas and cellos are recordings of groups that play together. The winds
@@ -678,15 +733,26 @@ played like this now (`src/engine/score/seats.ts`, `src/engine/score/strokes.ts`
 - **Soft and loud are other recordings,** not only the volume. A horn that is played softly is
   round, and a trumpet that is played hard is bright. Violins, violas, cellos, basses, oboe and
   horn were recorded softly too, and the trumpet hard. (A device with little memory does without.)
-- **Everybody has a seat.** Violins to the left, cellos and double basses to the right, the winds
-  in the middle behind them, horns left and trumpets right, each as loud beside the others as from
-  a seat in the hall. Ears tell twenty parts apart far better when they come from twenty places.
+- **Everybody has a seat.** The first violins sit to the left and the second ones across from them
+  to the right, as they did when nearly all of this music was written, with cellos and violas between
+  them, the double basses in the middle behind, horns left and trumpets right. Each is as loud beside
+  the others as from a seat in the hall. Ears tell twenty parts apart far better when they come from
+  twenty places, and both ears have the same to hear. (Up to version 1.22.8 all violins sat to the
+  left, and in headphones the right ear had much less.)
 - **The hall.** The walls give back what is played, over one and a half seconds, the high tones for
   a shorter time than the low ones. That answer is made by the app and is no recording of a real
   hall (`src/audio/hall.ts`). "An orchestra plays in a hall" in the settings, under "Sound",
   switches it off. No other music is ever played in it.
 
 A quartet is four soloists and stays so, and so does whatever its title calls a trio or a sextet.
+
+**Several who play the same, each alone.** Three violins that play against each other, two soloists
+of a concerto, the two violins of a quartet: if all of them were one set of recordings, begun in the
+same thousandth of a second, an ear would hear one violin with too many fingers. So each has a wood
+of its own, which makes other overtones strong, begins a little sooner or later than the others and
+trills at another speed, and they stand in different places, without an orchestra too
+(`src/engine/score/beside.ts`). How far two people drift apart was measured with two violinists who
+play together: 28 thousandths of a second as a rule.
 
 **One guitar, several voices.** The thumb's bass rings on while the fingers play the tune over
 it. A MIDI file says only when each note begins and ends, so the voices have to be found again,
@@ -696,15 +762,16 @@ guitar, lute or vihuela that come with the app, 108 had lost more than a tenth o
 notes should sound. Now none has. Songs that were added before version 1.21.0 stay as they were
 until they are brought up to date.
 
-**Where the recordings are.** Each instrument is one file of 0.07 to 1.4 MB, 21 MB together, and
-none of them travels with the app. The web page fetches one from beside itself when a piece first
-needs it, and the browser keeps it from then on. The plugin fetches it from where this code is
-kept, says so once, and keeps it beside itself as `instrument-<name>.mp3`. A piece waits for its
-instruments, and the page counts how many are there. Where one cannot be had, the piano plays its
-part, and the page names it. A whole orchestra is 9 MB, and 15 with the soft and the loud
-recordings. On a line of 1.5 megabits a second a duo for guitars began after 3 seconds, the
-overture to Egmont after 52 and an overture for 26 parts after 58, the first time. After that they
-begin at once. "Each part on its own instrument" in the settings, under "Sound", gives every part
+**Where the recordings are.** Each instrument is one file of 0.1 to 5.4 MB, 82 MB together, packed
+so that nothing of the sound is lost (FLAC). None of them travels with the app. The web page fetches
+one from beside itself when a piece first needs it, and the browser keeps it from then on. The
+plugin fetches it from where this code is kept, says so once, and keeps it in its folder as
+`sounds/<name>.flac`. A piece waits for its instruments, and the page counts how many are there.
+Where one cannot be had, the piano plays its part, and the page names it. The overture to Egmont
+asks for 30 MB, and for 21 more with the soft and the loud recordings. On a line of 20 megabits a
+second that is 12 seconds for the first, once. After that it begins at once. Whoever does not want
+to wait at all fetches everything beforehand: "All instruments at once" in the settings, under
+"Sound", says what is lacking and how much it is, and shows how far it has come. "Each part on its own instrument" in the settings, under "Sound", gives every part
 back to the piano.
 
 **Playing one yourself.** The page "Instruments" puts any of them under your own keys: a
@@ -713,18 +780,28 @@ for as long as its key is down, as on the instrument, and a pedal that holds not
 what is bowed, blown or sung a held key can also grow, or grow and fade, by itself, within 1 to
 30 seconds. And a finger that slides up on a key of the screen makes its note louder. Keys that an instrument has no note for are faint (`src/features/instruments/`).
 
-**Measured.** Every key of every instrument was played by the app's own code and recorded, with no
-hall. The held notes of the orchestra are in tune within two hundredths of a half step as a rule,
-and within nine at the worst. A stroke of a sixth of a second is within one hundredth as a rule and
-nine out of ten are within three. A few low ones of double bass, cello and tuba begin up to four
-tenths of a half step beside their key and slide into it, as they were played. The violin that is
-played by itself wavers on purpose and reads up to 21 hundredths, a plucked string of the double
-bass, which drifts as it rings, 13, and the choir 9. All 516,000 notes of the 53 orchestra pieces
-were followed through the code: all but seven, for a clarinet higher than it was recorded, get a
-stretch of a recording. The densest half minute of Beethoven's fifth symphony took 28 percent of one
-core of the computer that tests the app, and its instruments, once fetched, were ready after 0.6 to
-1.2 seconds. Unpacked, a whole orchestra is 119 MB in memory, or 197 with the soft and the loud
-recordings.
+**Measured.** With the recordings as they lie here since version 1.23.0: of the 226 held notes of
+bows and winds nine out of ten are within three hundredths of a half step of their key, and the
+worst, high in the violins, is 13 beside it. The violin that is played by itself wavers on purpose and
+reads up to 20. Of 403 short strokes nine out of ten are within 13. A few low ones of double bass,
+cello and tuba begin up to three tenths of a half step beside their key and slide into it, as they
+were played. The app's own code played two stretches of 24 seconds out of every movement for an
+orchestra, 287 in all: half of them are as strong in one ear as in the other to within 0.3 decibels,
+nine out of ten to within 0.9, and the worst is 2.3 apart.
+In version 1.22.0 the densest half minute of Beethoven's fifth symphony took 28 percent of one core of
+the computer that tests the app. Unpacked, a whole orchestra is 119 MB in memory, or 197 with the soft
+and the loud recordings.
+
+**One person who sings.** The notes of a singer do not stand beside each other like the keys of a
+piano: the voice goes from one to the next, and what lies between them is sung as well. So no
+recording of a note is played here. For every breath the app draws a line that says how high the
+voice is and how loud, a thousand times a second. Then it takes single waves out of a few seconds in
+which a real singer held an "ah" and sets them down one after the other, as far apart as the line asks
+for at that moment (`src/engine/score/singer.ts`). The vowel lies in the shape of the waves and the
+height in the distance between them, so the voice can glide, sway, grow and fade and stays the same
+voice. It takes a breath at rests, and in a long line without any after five seconds or more, before a
+new syllable. Each syllable is heard as a short dip in loudness. There are no words: what a word
+sounds like lies in no recording that is free to use.
 
 **The choir.** Its fifteen notes are two or three seconds long, too short to be held, and up to
 two fifths of a half step too low. Each is carried on out of its own steady part, piece after
@@ -737,11 +814,11 @@ everywhere else in a choir (`scripts/choir.py`).
 **Not there, and not proven.** A mandolin: no recording free of conditions was found, and the
 guitar plays for it. Plucked violins are in the same collections and are not packed yet, so the
 harp plays them. The free orchestra has one horn player for all its horns, and
-nothing was recorded between C4 and D5: those notes are made of the nearest ones, up to seven keys
-away. The notes of a file
+nothing was recorded between C4 and D5: those notes are made out of the nearest ones. The notes of a file
 are as even as they were typed, and no conductor bends the time. Nobody has listened to all of it
 with ears yet, for example whether a held note of ten seconds sounds alive, or how the hall sounds
-on a phone. The choir sings "ah" and no words. Firefox and Safari have not decoded these files here.
+on a phone. The choir and the single singers sing "ah" and no words. Firefox and Safari have not
+decoded these files here.
 
 ### The drums of a song
 
@@ -767,8 +844,8 @@ minutes is a few hundred letters. They are not printed: the page stays the page 
 that is learned.
 
 **How they sound.** A jazz kit that the drummer Austin McMahon played with sticks, and hand
-percussion: 45 sounds in one file of 0.8 MB, fetched like an instrument when a song with
-drums is first played (`borrowed/instruments/drums.mp3`, made by `scripts/drums.py`). A
+percussion: 45 sounds in one file of 2.1 MB, fetched like an instrument when a song with
+drums is first played (`borrowed/instruments/drums.flac`, made by `scripts/drums.py`). A
 soft stroke is not a hard one turned down. The snare was recorded softly, firmly and as a
 ghost stroke, and the strength of a stroke chooses the recording. An open hi-hat stops
 ringing when the closed one is struck, as it does on the kit. Nothing is added to the
@@ -1411,6 +1488,88 @@ play them on, they come from the first day, beside reading and rhythm. If you ca
 listen just now, one press leaves them out for two hours. The pages are in
 `src/features/ear/`.
 
+One more game stands on the same page and belongs to the next part: which of three
+violins comes in, drops out, or is missing.
+
+## How a piece works
+
+The lessons say what music is made of: notes, scales, chords, the beat. "How a piece
+works", on the "Listening lab" card of the first page, is about what a piece does with
+them, and each subject is heard on a real piece that comes with the app. Three subjects
+are there: several tunes at once, musical sentences, and what comes back. Five more
+stand on the page as not built yet: tension and release, the small idea a tune grows
+from, leaving home, who plays what, and the same piece changed.
+
+- **The three birds.** A good half minute from the first movement of Vivaldi's "Spring", bars
+  13 to 27, where three violins play and nobody else. Five steps: one violin alone, the second added, your own attention moved from one to the
+  other, the third added, and then the bars right after, in which two of the three have
+  the same notes and the third begins every note with them. Each violin has its switch,
+  and one of them can be brought forward while the others step back and go on.
+- **It is the piece itself that plays.** The whole movement is begun at that bar and
+  ended at the other by the one player of the app, with the same recordings and the
+  same switches as on the song's own page. Nothing is cut out and kept as a copy, so
+  whatever the app learns to play better, these pages play better too.
+- **What a page says is counted from the notes.** How many notes a violin has in the
+  stretch, how many of them begin together with a note of another, between which keys
+  it moves: all of it is counted from the written notes when the page is opened. No
+  page here says how anything sounds. That is for your ears.
+- **Which line?** An ear game on the same bars. Two of the three violins play and the
+  third comes in on the way. At the next level one of them drops out, and at the last
+  one is missing from the start. You say which. A round has five questions and one slip
+  to spare, and somebody who only guesses among three gets through about one round in
+  twenty-two. After a miss the bars are drawn with the notes that were not heard as
+  hollow outlines, and you can hear the same again, that violin alone, and all three.
+  Nothing is asked before the recordings of the violins are there: on a piano that
+  stands in for all three it would be another question.
+- **Three lessons go with it.** "How you hear several things at once": one movement
+  reaches the eardrum, and hearing puts together what begins together and what lies
+  close in height. "How you follow one line among several": what it helps to have two
+  ears, a sudden beginning, and an idea of what to listen for. "How a composer keeps
+  tunes apart": the old rules for writing several tunes, read as what hearing needs.
+  What they say about hearing is what listeners did in experiments, and the papers are
+  named under each lesson. Each has something to try by ear, such as two lines that
+  differ only in the side they come from (for headphones), or a sound in which two tones
+  grow louder, suddenly or slowly, with the question which of them was higher.
+- **What comes back.** The whole first movement of "Spring", in five steps. Its opening
+  tune in two halves, each played twice. The first time the tune comes back, after the
+  birds, with a question before the answer: which half was it? Then the movement on one
+  line, with the tune marked wherever it stands and a row for every stretch that can be
+  played from there. Then the line is put away, the movement plays, and you press a
+  button whenever the tune is back; afterwards your presses are shown against the plan.
+  At the end the tune stands beside itself moved and changed.
+- **The returns are found, not written down.** The page is given one thing: where the
+  tune stands for the first time. Everything else is found by laying its notes over the
+  line of the first violins wherever a note of it could fall. In this movement that
+  gives seven places: the same notes four times, once half a bar later than the bar
+  lines would have it; once every note 5 keys lower; once the rhythm and the ups and
+  downs with steps of other sizes; and once 21 of its 24 notes. The first half of the
+  opening tune is found twice, at the beginning, and never again.
+- **A lesson goes with it.** "Why a piece comes back": music cannot be looked at again,
+  so a piece gets its shape from what it lets you hear again, and a tune is known by
+  more than its exact notes. Two experiments are named under it. Five made-up notes can
+  be said again in four ways, and what stays the same in each is counted beside it.
+- **Musical sentences.** The tune of the "Ode to Joy" in a setting for four voices,
+  sixteen bars, in five steps. First the tune alone plays, and you press a button
+  wherever a sentence seems to end; afterwards your presses are shown against the line
+  of the tune. Then its four sentences one by one, the endings of the first two side by
+  side with the question after which of them the tune could stop for good, the two as a
+  question and its answer, and at the end all four voices with what the lowest of them
+  has under each ending. No answer about an ending is called wrong: that is for the ear.
+- **The sentences are found, not written down.** A sentence is taken to end on a long
+  note: one after which the tune waits at least twice as long as it usually does. In
+  this tune that gives four sentences of four bars. Counted from the notes, they end on
+  A, G, D and G in a tune whose home note is G; the second begins with the same 12
+  notes as the first, and the fourth has the very same 15 notes as the second. A long
+  note is one sign of an ending among several, and the page says so.
+- **A lesson goes with it.** "How a musical sentence ends": what marks an ending, why an ending
+  on the home note closes and another leaves open, and how two sentences make a
+  question and its answer. Four experiments are named under it. A row of twelve equal
+  notes can have every third or fourth held longer, a little at a time.
+
+The pages are in `src/features/works/`, the stretch, the counting, the search for a
+tune and the cutting into sentences in `src/engine/works/`, and the lessons in
+`src/content/lessons/piece.ts`.
+
 ## Beats, and words over them
 
 A beat is a piece of music that goes round: some bars that end where they begin, so that it
@@ -1858,7 +2017,10 @@ people of the Mutopia Project. The other instruments are from [VSCO 2 Community 
 [VCSL](https://github.com/sgossner/VCSL) of Versilian Studios and from the
 [Spanish classical guitar](https://github.com/freepats/spanish-classical-guitar) of the FreePats
 project, all three free of any condition (CC0). The choir is from the sound collection
-Fluid (R3) by Frank Wen and helpers, under the MIT licence. The drums of a song are
+Fluid (R3) by Frank Wen and helpers, under the MIT licence. Those who sing alone are eleven of the
+singers of [VocalSet](https://zenodo.org/records/1442513), a collection by Julia Wilkins, Prem
+Seetharaman, Alison Wahl and Bryan Pardo, under the Creative Commons licence Attribution 4.0: a few
+seconds of an "ah" that they held, evened out for the app. The drums of a song are
 [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) of Versilian Studios, a kit
 played by Austin McMahon, with a hand clap from
 [Body Percussion](https://github.com/sfzinstruments/body_percussion), both free of any condition

@@ -243,8 +243,10 @@ export interface PlayOptions {
   already?: number;
   /** For a note that stands on a page, and for one in an orchestra (see instruments.ts). */
   stroke?: number;
+  phrased?: Sounded['phrased'];
   loud?: number;
   desks?: Sounded['desks'];
+  sung?: Sounded['sung'];
 }
 
 /** How loud a struck string of the app's own tones still is after a quarter of a second. */
@@ -259,11 +261,17 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
   const voice = options.voice ?? chosen.voice;
   if (options.as && !options.glideTo) {
     const target = options.target ?? output();
-    const { swell, stroke, loud, desks, isJoined = false, sways = false } = options;
+    const { swell, stroke, phrased, loud, desks, sung } = options;
+    const { isJoined = false, sways = false } = options;
+    // (Whoever sings is in the middle of a breath: what is late begins as far in as the others are.)
+    const late = sung ? when - (options.when ?? when) : 0;
     const until = soundInstrument(ctx, options.as, hz, {
-      ...{ when, dur, gain, target, isJoined, sways, already },
+      ...{ when, gain, target, isJoined, sways },
+      ...{ dur: dur - late, already: already + late },
+      ...(sung ? { sung } : {}),
       ...(swell ? { swell } : {}),
       ...(stroke === undefined ? {} : { stroke }),
+      ...(phrased ? { phrased } : {}),
       ...(loud === undefined ? {} : { loud }),
       ...(desks ? { desks } : {}),
     });
@@ -581,10 +589,12 @@ export interface SequenceEvent {
  * wait there, and whatever happens the next two seconds do: a page that is hidden is still woken
  * about once a second. Anything short is handed over whole, and then nothing can hold it up. (Each
  * player in an orchestra puts a note together out of up to three stretches of a recording, and so
- * counts for three.)
+ * counts for three. What is sung is made at that moment, and must not be much at once.)
  */
 const WAITING = 160;
-const workOf = ({ how }: SequenceEvent): number => (how?.desks ? 3 * how.desks.length : 1);
+const workOf = ({ how }: SequenceEvent): number =>
+  how?.sung ? SUNG : how?.desks ? 3 * how.desks.length : 1;
+const SUNG = 8;
 const LOOK_AHEAD = 2;
 /** How often the page looks whether there is room for more, in ms. */
 const LOOK_EVERY_MS = 300;

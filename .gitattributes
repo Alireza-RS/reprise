@@ -2,4 +2,5 @@
 * text=auto eol=lf
 # Recordings and packed pieces are never text. One byte changed, and the fingerprint the app knows them by is another.
 *.mp3 binary
+*.flac binary
 *.bin binary

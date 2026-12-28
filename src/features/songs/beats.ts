@@ -139,7 +139,7 @@ export const aboutPage = (home: string, title: string) => ({
   name: home,
   title,
   home,
-  silent: () => restingIn(home),
+  silent: () => restingIn(home) ?? [],
   onSwitch: (silent: readonly string[]) => keepResting(home, silent),
 });
 

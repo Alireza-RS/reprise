@@ -139,10 +139,12 @@ describe('a song with drums that is played', () => {
     // A drummer keeps the time to the end: the last note is where it is written, within what a hand strays.
     const last = events[marks.length - 1]!;
     expect(Math.abs(last.at - 16 * 0.5)).toBeLessThan(HAND);
-    // The same from a page, straight through.
+    // The same from a page. While somebody still writes on it, it goes straight through.
     const page = asPlayed(readAbc(TEXT));
     expect(page.hasDrums).toBe(true);
-    expect(beats(page.events.slice(page.marks.length))).toEqual([0, 2, 4, 8]);
+    expect(beats(page.events.slice(page.marks.length))).toEqual([0, 2, 4, 8, 10, 12, 16]);
+    const draft = asPlayed(readAbc(TEXT), false);
+    expect(beats(draft.events.slice(draft.marks.length))).toEqual([0, 2, 4, 8]);
   });
 
   it('says of everything that sounds whose it is, so that anybody can be silent', () => {

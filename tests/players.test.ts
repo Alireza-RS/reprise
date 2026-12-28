@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { INSTRUMENTS, middleOf, playerOf, playersOf, spanOf } from '../src/engine/score/players';
+import {
+  CHOIR,
+  INSTRUMENTS,
+  middleOf,
+  PERSON,
+  playerOf,
+  playersOf,
+  spanOf,
+} from '../src/engine/score/players';
 import { PLAYABLE } from '../src/features/instruments/families';
 import { gainOf, makeHands } from '../src/features/instruments/hands';
 
@@ -75,11 +83,21 @@ describe('who plays a part', () => {
     expect(playerOf({ name: 'bass', program: 0 }, 40)).toBeNull();
   });
 
-  it('gives what is sung to the choir, and leaves one sung line by itself with the piano', () => {
+  it('gives what one person sings to one, what many sing to the choir, and a sung line by itself to the piano', () => {
     expect(playersOf([{ name: 'Voice' }], [65])).toEqual([null]);
     expect(playersOf([{ name: 'Flute' }], [72])).toEqual(['flute']);
-    expect(playersOf([{ name: 'Voice' }, { name: 'Piano' }], [65, 55])).toEqual(['choir', null]);
-    expect(playersOf([{ program: 52 }, { program: 0 }], [40, 55])).toEqual(['choir', null]);
+    expect(playersOf([{ name: 'Voice' }, { name: 'Piano' }], [65, 55])).toEqual(['alto', null]);
+    expect(playersOf([{ program: PERSON }, { program: 0 }], [72, 55])).toEqual(['soprano', null]);
+    expect(playersOf([{ program: CHOIR }, { program: 0 }], [72, 55])).toEqual(['choir', null]);
+    // A song that was saved before it was told apart: one line beside a piano is one person's.
+    expect(playersOf([{ program: 52 }, { program: 0 }], [40, 55])).toEqual(['basso', null]);
+    // Whom a name says, as far as that voice has the notes. Else somebody who has them.
+    const beside = (name: string, middle: number) =>
+      playersOf([{ name, program: PERSON }, { name: 'Piano' }], [middle, 55])[0];
+    expect(['Tenor', 'Altus (tenor)', 'Papageno', 'Mezzo'].map((name) => beside(name, 57))).toEqual(
+      [...['tenor', 'tenor', 'baritone', 'alto']],
+    );
+    expect(beside('Tenor', 84)).toBe('soprano');
     // A "Bass" beside other singers is one of them. Beside a mandolin, or deeper than a man sings, it is not.
     const choir = [{ name: 'Soprano' }, { name: 'Alto' }, { name: 'Tenor' }, { name: 'Bass' }];
     expect(playersOf(choir, [71, 65, 58, 50])).toEqual(['choir', 'choir', 'choir', 'choir']);

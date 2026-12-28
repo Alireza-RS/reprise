@@ -21,6 +21,10 @@ export interface MidiNote {
   force?: number;
   /** How it is played on a guitar, where the file says so. */
   atHand?: AtHand;
+  /** The signs that its typist put at it, by the names that LilyPond has for them, and "on" where it is slurred to the next one. */
+  signs?: string[];
+  /** And those that come while it sounds: at its later part, where it is tied. */
+  later?: { at: number; sign: string }[];
 }
 
 export interface MidiTrack {
@@ -29,6 +33,16 @@ export interface MidiTrack {
   /** The sound each channel is set to, by its number in the list that all instruments share. */
   programs: Map<number, number>;
   words: { at: number; text: string }[];
+  /** What its typist wrote beside the notes: letters, wedges, words. Where this is there, all of it is, and nothing is to be guessed. */
+  typed?: Remark[];
+  /** The words in it are sung to the notes of these tracks. */
+  sungBy?: number[];
+}
+
+/** What a remark of our own says, and when. */
+export interface Remark {
+  at: number;
+  text: string;
 }
 
 export interface MidiFile {
@@ -39,6 +53,8 @@ export interface MidiFile {
   tempos: { at: number; perMinute: number }[];
   meters: { at: number; num: number; den: number }[];
   keys: { at: number; fifths: number; isMinor: boolean }[];
+  /** What the typist said for everybody: bar lines, repeats, speeds in words, chords. */
+  said: Remark[];
 }
 
 export class MidiError extends Error {
@@ -69,7 +85,7 @@ export function parseMidi(data: Uint8Array): MidiFile {
   const perQuarter =
     division & 0x8000 ? ((256 - (division >> 8)) * (division & 0xff)) / 2 : division;
   if (!(perQuarter > 0)) throw new MidiError('The file does not say how fast it counts.');
-  const out: MidiFile = { perQuarter, tracks: [], tempos: [], meters: [], keys: [] };
+  const out: MidiFile = { perQuarter, tracks: [], tempos: [], meters: [], keys: [], said: [] };
   const taken: { at: number; text: string }[] = [];
   let at = head + 8 + view.getUint32(head + 4);
   while (at + 8 <= data.length) {
@@ -79,13 +95,48 @@ export function parseMidi(data: Uint8Array): MidiFile {
     at = end;
   }
   const inTime = (a: { at: number }, b: { at: number }) => a.at - b.at;
-  for (const list of [out.tempos, out.meters, out.keys]) list.sort(inTime);
+  for (const list of [out.tempos, out.meters, out.keys, out.said]) list.sort(inTime);
   sayHands(out, taken);
   return out;
 }
 
 /** The files that come with the app say of a guitar's note how it is played: a remark of our own, at the time of the note. */
-const HAND = /^\x7dat hand (\d+) (\d+|-) (\d+|-) (\d+|-)$/;
+const HAND = /^at hand (\d+) (\d+|-) (\d+|-) (\d+|-)$/;
+/** So such a remark begins. */
+const OURS = 0x7d;
+
+/** The signs that a file says with how fast a key is let go: a bit for each. */
+const LET_GO = ['on', 'staccato', 'staccatissimo', 'tenuto', 'accent', 'marcato', 'portato'];
+
+/** Gives each note the signs that stand at it. What is left stands beside the notes. */
+function sayAtNotes(
+  { notes }: MidiTrack,
+  said: readonly Remark[],
+  ends: ReadonlyMap<MidiNote, number>,
+): Remark[] {
+  const at = new Map<string, MidiNote>();
+  for (const note of notes) {
+    at.set(`${note.start} ${note.midi}`, note);
+    const bits = ends.get(note) ?? 0;
+    const signs = LET_GO.filter((_, bit) => bits & (1 << bit));
+    if (signs.length > 0) note.signs = signs;
+  }
+  return said.filter(({ at: time, text }) => {
+    const [, what, key, words] = /^(note|held) (\d+) (.*)$/.exec(text) ?? [];
+    if (!what) return true;
+    const signs = words!.split(' ');
+    if (what === 'note') {
+      const note = at.get(`${time} ${key}`);
+      if (note) note.signs = [...(note.signs ?? []), ...signs];
+      return false;
+    }
+    const note = notes.findLast(
+      ({ midi, start, end }) => midi === Number(key) && start < time && time <= end,
+    );
+    if (note) note.later = [...(note.later ?? []), ...signs.map((sign) => ({ at: time, sign }))];
+    return false;
+  });
+}
 
 /** Gives each such remark to its note. */
 function sayHands({ tracks }: MidiFile, taken: readonly { at: number; text: string }[]): void {
@@ -120,6 +171,10 @@ function readTrack(
   taken: { at: number; text: string }[],
 ): MidiTrack {
   const track: MidiTrack = { name: '', notes: [], programs: new Map(), words: [] };
+  const said: Remark[] = [];
+  let isTyped = false;
+  /** How fast each key was let go, where the file says so. */
+  const ends = new Map<MidiNote, number>();
   const texts: { at: number; text: string }[] = [];
   /** Keys that are down, the one pressed first in front. */
   const down = new Map<number, MidiNote[]>();
@@ -136,9 +191,11 @@ function readTrack(
     }
     return value;
   };
-  const up = (channel: number, midi: number) => {
+  const up = (channel: number, midi: number, fast: number) => {
     const note = down.get(channel * 128 + midi)?.shift();
-    if (note) note.end = time;
+    if (!note) return;
+    note.end = time;
+    if (fast > 0) ends.set(note, fast);
   };
   while (at < data.length) {
     time += long();
@@ -171,7 +228,7 @@ function readTrack(
         track.notes.push(note);
         const id = channel * 128 + midi;
         down.set(id, [...(down.get(id) ?? []), note]);
-      } else up(channel, midi);
+      } else up(channel, midi, force);
     } else if (kind === 12) {
       const program = byte() & 0x7f;
       // Set while notes sound already, it is a change on the way: the first one counts.
@@ -187,15 +244,24 @@ function readTrack(
   // stands at the very beginning is about the song.
   const sung = texts.filter(({ at, text }) => /^[\\/]/.test(text) || (at > 0 && !/^@/.test(text)));
   if (track.words.length === 0 && sung.length > 3) track.words = sung;
+  if (isTyped) track.typed = sayAtNotes(track, said, ends);
+  else
+    for (const one of said) {
+      const by = /^sung by ([\d ]+)$/.exec(one.text)?.[1];
+      if (by) track.sungBy = by.split(' ').map(Number);
+      else file.said.push(one);
+    }
   return track;
 
   function about(type: number, inside: Uint8Array): void {
     if (type === NAME && !track.name) track.name = decodeText(inside).trim();
     else if (type === LYRIC) track.words.push({ at: time, text: decodeText(inside) });
     else if (type === TEXT) texts.push({ at: time, text: decodeText(inside) });
-    else if (type === OWN) {
-      const text = String.fromCharCode(...inside.subarray(0, 40));
+    else if (type === OWN && inside[0] === OURS) {
+      const text = decodeText(inside.subarray(1));
       if (HAND.test(text)) taken.push({ at: time, text });
+      else if (text === 'typed') isTyped = true;
+      else said.push({ at: time, text });
     } else if (type === TEMPO && inside.length >= 3) {
       const micros = inside[0]! * 65536 + inside[1]! * 256 + inside[2]!;
       if (micros > 0) file.tempos.push({ at: time, perMinute: 60e6 / micros });

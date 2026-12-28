@@ -103,13 +103,13 @@ export default defineConfig({
       },
       workbox: {
         // woff2: the typefaces of the Folio looks, so that they are there without a connection.
-        // mp3: the piano's recordings, for the same reason.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest,wasm,bin,woff2,txt,mp3}'],
+        // flac: the piano's recordings, for the same reason.
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest,wasm,bin,woff2,txt,flac}'],
         // The instruments beside the piano are fetched when a piece needs one, and kept from then on.
         globIgnores: ['pieces/**', 'instruments/**'],
         runtimeCaching: [
           {
-            urlPattern: /\/instruments\/[^/]+\.mp3$/,
+            urlPattern: /\/instruments\/[^/]+\.(flac|mp3)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'reprise-instruments-v1' },
           },

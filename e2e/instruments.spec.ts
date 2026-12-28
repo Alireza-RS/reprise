@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { installMidi, midiSend, openFresh } from './helpers';
-import { installEar, sounded } from './ear';
+import { installEar, sounded, sungAlone } from './ear';
 import { begins, loudAt } from './hearing';
 import { installRoom, recordedSamples, recordStart } from './room';
 
@@ -100,7 +100,7 @@ test('where an instrument cannot be fetched the page says so, the piano plays, a
   await installEar(page);
   await installMidi(page);
   let isCut = true;
-  await page.route('**/instruments/*.mp3', (route) => (isCut ? route.abort() : route.continue()));
+  await page.route('**/instruments/*.flac', (route) => (isCut ? route.abort() : route.continue()));
   await openFresh(page);
   await page.goto('./#/instruments/flute');
   await expect(page.getByTestId('instrument-flute')).toHaveAttribute('aria-pressed', 'true');
@@ -178,4 +178,87 @@ test('a key that is held grows louder by itself, and follows a finger that slide
   // A string that is plucked cannot grow, and nobody is offered that.
   await page.getByTestId('instrument-harp').click();
   await expect(page.getByTestId('held-key')).toHaveCount(0);
+});
+
+test('all recordings can be fetched at once, also while something else is done, and then an instrument plays without a connection', async ({
+  page,
+  context,
+}) => {
+  await installEar(page);
+  await installMidi(page);
+  let isCut = true;
+  let bring = () => {};
+  const rest = new Promise<void>((done) => (bring = done));
+  let came = 0;
+  await page.route(/\/(instruments|choir|singers|beats)\/[^/]+\.(flac|mp3)$/, async (route) => {
+    if (isCut) return route.abort();
+    came += 1;
+    if (came > 12) await rest;
+    return route.continue();
+  });
+  await openFresh(page);
+  await page.goto('./#/settings/sound');
+  const card = page.getByTestId('all-sounds');
+  const press = card.getByTestId('all-sounds-fetch');
+  await expect(press).toHaveText(/^Fetch \d+ files \(\d+ MB\)$/);
+  const [, files, size] = /(\d+) files \((\d+) MB\)/.exec((await press.textContent())!)!;
+
+  // Without a connection it soon gives up, and says so.
+  await press.click();
+  await expect(card.getByTestId('all-sounds-failed')).toContainText('could not be fetched');
+  await expect(press).toHaveText(`Fetch ${files} files (${size} MB)`);
+
+  // With one it counts, and goes on while its learner is on another page.
+  isCut = false;
+  await press.click();
+  await expect(card.getByTestId('all-sounds-far')).toHaveText(
+    new RegExp(`^12 of ${files} files, \\d+ of ${size} MB\\.$`),
+  );
+  await page.getByTestId('page-home').click();
+  bring();
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.goto('./#/settings/sound');
+  await expect(card.getByTestId('all-sounds-here')).toHaveText(
+    `All ${files} files are here, ${size} MB in all.`,
+    { timeout: 30_000 },
+  );
+
+  // An instrument that was never asked for by itself is there without a connection, once the browser keeps the app.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.goto('./#/instruments/oboe');
+  await there(page);
+  await page.getByTestId('instruments-look').click();
+  await expect(page.getByTestId('instruments-heard')).toContainText('Test Keyboard');
+  await sounded(page);
+  await hold(page, 72, 500);
+  expect((await sounded(page)).rounds).toHaveLength(1);
+  await context.setOffline(false);
+});
+
+test('one person who sings is played from the cable: the voice goes over from key to key, and stops with the last', async ({
+  page,
+}) => {
+  await installEar(page);
+  await installMidi(page);
+  await openFresh(page);
+  await page.goto('./#/instruments/soprano');
+  await there(page);
+  await page.getByTestId('instruments-look').click();
+  await expect(page.getByTestId('instruments-heard')).toContainText('Test Keyboard');
+  // Such a voice sways by itself, and so there is no switch for that.
+  await expect(page.getByTestId('held-sways')).toHaveCount(0);
+  await sounded(page);
+  await midiSend(page, [0x90, 72, 100]);
+  await page.waitForTimeout(700);
+  await midiSend(page, [0x90, 74, 100]);
+  await midiSend(page, [0x80, 72, 0]);
+  await page.waitForTimeout(700);
+  await midiSend(page, [0x80, 74, 0]);
+  const sung = await sounded(page);
+  // No tone that the app makes, no recording that runs round: pieces of a voice, one after the other.
+  expect([sung.tones.length, sung.rounds.length]).toEqual([0, 0]);
+  expect(sungAlone(sung).length).toBeGreaterThan(1);
 });

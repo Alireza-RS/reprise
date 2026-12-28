@@ -457,6 +457,12 @@ function AboutScreen() {
           FreePats project. Their makers gave them away free of any condition.
         </p>
         <p>
+          The soprano, the alto, the tenor, the baritone and the bass are made of single waves of
+          real singers, who held long notes on an “ah” for VocalSet, a collection by Julia Wilkins,
+          Prem Seetharaman, Alison Wahl and Bryan Pardo. They shared it under the Creative Commons
+          Attribution licence.
+        </p>
+        <p>
           The choir comes from Fluid, a collection of sounds by Frank Wen and helpers, who shared it
           under the MIT licence. Its fifteen notes were brought into tune here, and made to last for
           as long as a key is down.

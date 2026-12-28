@@ -17,8 +17,12 @@ import {
   Triads,
   TwoHomes,
 } from './harmony';
+import { SuddenPart, TwoPlaces } from './following';
 import { Together, TwoHands } from './hands';
+import { SaidAgain } from './again';
+import { EarlyPart, Gallop, OneWave, TwoLines } from './lines';
 import { BreathRoom, FreeLine } from './line';
+import { LongNotes } from './longer';
 import { Ladder, OneNote } from './loud';
 import { Flux, Forgetting, HiddenTest, KeyBars, Squeeze } from './machine';
 import {
@@ -72,12 +76,14 @@ const DEMOS: Record<string, ComponentType> = {
   delay: Delay,
   divide: Divide,
   'ear-loop': EarLoop,
+  'early-part': EarlyPart,
   fifths: Fifths,
   flips: FlipsDemo,
   flux: Flux,
   forgetting: Forgetting,
   formants: Formants,
   'free-line': FreeLine,
+  gallop: Gallop,
   grid16: Grid16,
   groups: Groups,
   heaps: Heaps,
@@ -88,6 +94,7 @@ const DEMOS: Record<string, ComponentType> = {
   meter: Meter,
   metronome: Metronome,
   numbers: Numbers,
+  'one-wave': OneWave,
   'open-strings': OpenStrings,
   overlap: () => <Overlap />,
   'overlap-chords': OverlapChords,
@@ -97,6 +104,8 @@ const DEMOS: Record<string, ComponentType> = {
   'pulse-fit': PulseFit,
   recipes: Recipes,
   resolve: Resolve,
+  'said-again': SaidAgain,
+  'long-notes': LongNotes,
   scale: Scale,
   'so-far': SoFar,
   squeeze: Squeeze,
@@ -111,6 +120,9 @@ const DEMOS: Record<string, ComponentType> = {
   'twenty-looks': TwentyLooks,
   'two-hands': TwoHands,
   'two-homes': TwoHomes,
+  'two-lines': TwoLines,
+  'two-places': TwoPlaces,
+  'sudden-part': SuddenPart,
   values: Values,
   'vowel-beat': VowelBeat,
   wave: Wave,

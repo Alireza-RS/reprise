@@ -26,7 +26,7 @@ import manifest from './manifest.json' with { type: 'json' };
 const LIST_GOES_HERE = '%%THIRD-PARTY-LICENCES%%';
 
 /** Writes manifest.json, styles.css and the piano beside main.js, and the licence list into it. */
-function pluginFiles(): Plugin {
+function pluginFiles(isVault: boolean): Plugin {
   return {
     name: 'reprise-obsidian-files',
     generateBundle(_options, bundle) {
@@ -40,7 +40,11 @@ function pluginFiles(): Plugin {
         fileName: 'styles.css',
         source: readFileSync('src/obsidian/styles.css', 'utf8'),
       });
-      this.emitFile({ type: 'asset', fileName: PIANO_NAME, source: readFileSync(PIANO_FILE) });
+      // (A sync program carries what is written. The piano is written where it has changed, and not with every build.)
+      const piano = readFileSync(PIANO_FILE);
+      const there = isVault ? join(vaultFolder(), PIANO_NAME) : '';
+      if (!existsSync(there) || !readFileSync(there).equals(piano))
+        this.emitFile({ type: 'asset', fileName: PIANO_NAME, source: piano });
       const chunks = Object.values(bundle).filter((file) => file.type === 'chunk');
       // Obsidian reads one file of code. A second one would never arrive in the learner's vault.
       if (chunks.length !== 1) this.error(`The plugin came out as ${chunks.length} files of code`);
@@ -96,5 +100,5 @@ export default defineConfig(({ mode }) => ({
       output: { exports: 'named', codeSplitting: false },
     },
   },
-  plugins: [packedText(), pluginFiles()],
+  plugins: [packedText(), pluginFiles(mode === 'vault')],
 }));

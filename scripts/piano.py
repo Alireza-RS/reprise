@@ -1,4 +1,4 @@
-# Makes borrowed/piano/piano.mp3 and its list, notes.json: the piano that the app plays.
+# Makes borrowed/piano/piano.flac and its list, notes.json: the piano that the app plays.
 #
 #   python scripts/piano.py <clone of sfzinstruments/SalamanderGrandPiano> borrowed/piano
 #
@@ -6,12 +6,13 @@
 # strengths. One strength is enough here. What this script does to it: one
 # channel, the sound from its first moment on, a shorter end, no key louder than
 # the ones beside it, and all of them one after the other in one file. How high
-# each one is goes into the list, for the app to play it in tune.
-# It needs numpy, scipy, soundfile and ffmpeg. The app itself needs none of
-# this: the files it makes are kept in the repository.
+# each one is goes into the list, for the app to play it in tune. The file is
+# packed without loss (FLAC), at the rate of the recordings and sixteen bits deep.
+# It needs numpy, scipy and soundfile. The app itself needs none of this: the
+# files it makes are kept in the repository.
 
 import json
-import subprocess
+import os
 import sys
 
 import numpy as np
@@ -20,8 +21,8 @@ from scipy.signal import resample_poly
 
 SOURCE, DEST = sys.argv[1:3]
 STRENGTH = 9
-RATE = 32000
-# Silence before each note, in seconds: a coder smears a little of a stroke into what lies before it.
+RATE = 48000
+# Silence before each note, in seconds.
 GAP = 0.08
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -93,12 +94,7 @@ for key in KEYS:
 sound = np.concatenate(track)
 whole = 0.9 / np.abs(sound).max()
 sound *= whole
-sf.write("/tmp/piano.wav", sound, RATE, subtype="PCM_24")
-subprocess.run(
-    ["ffmpeg", "-y", "-loglevel", "error", "-i", "/tmp/piano.wav", "-codec:a", "libmp3lame", "-q:a", "0"]
-    + ["-map_metadata", "-1", "-write_xing", "0", "-id3v2_version", "0", f"{DEST}/piano.mp3"],
-    check=True,
-)
+sf.write(f"{DEST}/piano.flac", sound, RATE, subtype="PCM_16", format="FLAC", compression_level=1.0)
 with open(f"{DEST}/notes.json", "w") as out:
     json.dump({"seconds": round(len(sound) / RATE, 3), "notes": notes}, out)
     out.write("\n")
@@ -106,4 +102,5 @@ for key, one in zip(KEYS, notes):
     print(key, one, "%.1f cents" % (100 * (one["midi"] - key)))
 # LEVEL in src/audio/piano.ts is 0.058 (how loud the middle keys of the app's own tones are at an
 # ordinary stroke) divided by this and by that stroke, 0.28.
-print("%.1f s, the middle key is %.4f loud" % (len(sound) / RATE, whole))
+size = os.path.getsize(f"{DEST}/piano.flac") / 1e6
+print("%.1f s, %.1f MB, the middle key is %.4f loud" % (len(sound) / RATE, size, whole))

@@ -1,6 +1,7 @@
 // What a key does for as long as it is held, on an instrument whose player can
 // make a note grow.
 
+import { isSinger } from '../../engine/score/players';
 import { RangeInput } from '../../ui/RangeInput';
 import type { Playable } from './families';
 import type { Growth } from './hands';
@@ -32,15 +33,18 @@ export function HeldKey({ of }: { of: Playable }) {
               {name}
             </button>
           ))}
-          <button
-            type="button"
-            class={`chip${sways ? ' on' : ''}`}
-            aria-pressed={sways}
-            onClick={() => letSway(of, !sways)}
-            data-testid="held-sways"
-          >
-            Sways after a moment
-          </button>
+          {/* (A voice does that by itself.) */}
+          {!isSinger(of) && (
+            <button
+              type="button"
+              class={`chip${sways ? ' on' : ''}`}
+              aria-pressed={sways}
+              onClick={() => letSway(of, !sways)}
+              data-testid="held-sways"
+            >
+              Sways after a moment
+            </button>
+          )}
         </span>
       </div>
       {growth.value !== 'stays' && (

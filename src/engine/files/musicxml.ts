@@ -21,14 +21,17 @@ import {
 } from '../score/sheet';
 import { spellOne } from '../score/spell';
 import type { FileSong } from './filesong';
-import { growsBy, lettersIn, type Loudness, type Spot } from './loud';
+import { lettersIn, type Loudness, type Spot } from './loud';
 import {
   barAt,
   beat,
+  type Frame,
+  hear,
   meterAt,
   newFrame,
   newPart,
   NO_SHIFT,
+  type PartReading,
   place,
   placesOf,
   plainShapes,
@@ -37,13 +40,13 @@ import {
   setKey,
   setMeter,
   SHAPES,
+  type Shift,
+  type Slur,
   soundingFifths,
   sungAs,
   syllable,
-  type Frame,
-  type PartReading,
-  type Shift,
 } from './reading';
+import { isSpeed, meaning } from './words';
 import { child, childrenOf, numberAt, textAt, type Xml } from './xml';
 
 /** The kinds of chords MusicXML has names for, as a musician writes them. */
@@ -102,7 +105,8 @@ const SIGNS: Readonly<Record<string, string>> = {
 export const isMusicXml = (root: Xml) =>
   root.name === 'score-partwise' || root.name === 'score-timewise';
 
-export function readMusicXml(document: Xml): FileSong {
+/** `forWhat`: who plays, in the words of the library that the file is from. */
+export function readMusicXml(document: Xml, forWhat = ''): FileSong {
   const root = document.name === 'score-timewise' ? byParts(document) : document;
   const list = child(root, 'part-list');
   const frame = newFrame();
@@ -125,7 +129,7 @@ export function readMusicXml(document: Xml): FileSong {
     Object.assign(reading, sungAs(textAt(about, 'score-instrument', 'instrument-sound')));
     return reading;
   });
-  return putTogether(readings, frame, namesIn(root));
+  return putTogether(readings, frame, namesIn(root), forWhat);
 }
 
 /** Turns a file that goes bar by bar through all parts into one that goes part by part through all bars. */
@@ -216,8 +220,9 @@ function readPart(
   /** Small notes that wait for the note they lead to, voice by voice. */
   const small = new Map<string, SpelledNote[]>();
   let written: { fifths: number; mode: string } | undefined;
-  /** Wedges that have begun, by the numbers that the file gives them. */
+  /** Wedges and curved lines that have begun, by the numbers that the file gives them. */
   const growing = new Map<string, Loudness['wedges'][number]>();
+  const curving = new Map<string, Slur>();
 
   let own: Meter | undefined;
 
@@ -275,6 +280,22 @@ function readPart(
     };
     ratio = ratioIn(measure);
 
+    /** Words at a place. What sends the player back to an earlier one is a sign already (see `direction`). */
+    const words = (el: Xml, kind: Xml, spot: Spot) => {
+      const said = childrenOf(kind, 'words');
+      const sound = child(el, 'sound');
+      if (said.length === 0 || JUMPS.some(([name]) => sound?.attrs[name])) return;
+      // (A change of letters in the middle of a line makes several of it.)
+      const text = said.map((one) => one.text).join('');
+      const isFast = sound?.attrs.tempo !== undefined || isSpeed(text);
+      if (isFast && isFirst && b === 0 && spot[1] <= HAIR && !frame.mood)
+        frame.mood = meaning(text).says ?? '';
+      else {
+        hear(out, numberAt(el, 'staff') ?? 1, spot, text);
+        if (isFast && b === 0 && spot[1] <= HAIR) frame.moodOfOthers ??= text;
+      }
+    };
+
     /** The signs for loud and soft that stand at a place, under a note or by themselves. */
     const loudness = (el: Xml, spot: Spot) => {
       const staff = numberAt(el, 'staff') ?? 1;
@@ -288,11 +309,7 @@ function readPart(
       ].flatMap((kind) => kind.children)) {
         const number = one.attrs.number ?? '1';
         if (one.name === 'dynamics') for (const letter of one.children) say(lettersIn(letter.name));
-        else if (one.name === 'words') {
-          const grows = growsBy(one.text);
-          if (grows === null) say(lettersIn(one.text));
-          else wedges.push({ staff, grows, from: spot });
-        } else if (one.name === 'wedge') {
+        else if (one.name === 'wedge') {
           const { type } = one.attrs;
           if (type === 'stop') {
             const wedge = growing.get(number);
@@ -363,6 +380,20 @@ function readPart(
       };
       // Mostly one shape. A length no shape has becomes several that are tied.
       place(out, placesOf(out, staff, voice, b), start, whole, read ? [read] : plainShapes(ticks));
+      const lines = els.flatMap((one) =>
+        childrenOf(one, 'notations').flatMap((kind) => childrenOf(kind, 'slur')),
+      );
+      const ofType = (type: string) => lines.filter(({ attrs }) => attrs.type === type);
+      for (const { attrs } of ofType('stop')) {
+        const slur = curving.get(attrs.number ?? '1');
+        if (slur) slur.to = [b, start];
+        curving.delete(attrs.number ?? '1');
+      }
+      for (const { attrs } of ofType('start')) {
+        const slur: Slur = { voice: id, from: [b, start] };
+        out.slurs.push(slur);
+        curving.set(attrs.number ?? '1', slur);
+      }
     };
 
     for (let i = 0; i < measure.children.length; i += 1) {
@@ -387,6 +418,7 @@ function readPart(
       } else if (el.name === 'direction' || el.name === 'sound') {
         direction(el, frame, b, at, isFirst);
         loudness(el, [b, at]);
+        for (const kind of childrenOf(el, 'direction-type')) words(el, kind, [b, at]);
       } else if (el.name === 'barline' && isFirst) barLine(el, bar);
     }
     frame.lengths[b] = Math.max(frame.lengths[b] ?? 0, Math.round(end));
@@ -515,6 +547,10 @@ function signsOf(el: Xml): string[] {
       if (SIGNS[group.name]) out.push(SIGNS[group.name]!);
       for (const sign of group.children) {
         if (SIGNS[sign.name]) out.push(SIGNS[sign.name]!);
+        // (Strokes through a stem. Those between two notes are another thing.)
+        if (sign.name === 'tremolo' && /^[1-4]$/.test(sign.text.trim()))
+          if (!/^(start|stop)$/.test(sign.attrs.type ?? ''))
+            out.push(`!${'/'.repeat(Number(sign.text))}!`);
         if (sign.name === 'fingering' && /^[0-5]$/.test(sign.text.trim()))
           out.push(`!${sign.text.trim()}!`);
       }
@@ -574,8 +610,15 @@ function direction(el: Xml, frame: Frame, bar: number, at: number, isFirst: bool
   const unit =
     (4 / (SHAPES[textAt(mark, 'beat-unit')] ?? NaN)) * (child(mark, 'beat-unit-dot') ? 1.5 : 1);
   const marked = parseFloat(textAt(mark, 'per-minute')) * unit;
-  const quarters = Number(sound?.attrs.tempo) || marked;
-  if (quarters > 0) frame.speeds.push({ bar, at, quarters });
+  const kept = Number(sound?.attrs.tempo);
+  // What stands on the page counts before what the file keeps to itself. (But a beat of three over a
+  // bar that has none is that of another staff, which goes in six while this one goes in two.)
+  const isOfOthers = unit === 1.5 && meterAt(frame, bar).den === 4 && kept > 0;
+  const quarters = marked > 0 && !isOfOthers ? marked : kept;
+  if (quarters > 0) {
+    const words = kinds.flatMap((k) => (k.name === 'words' ? [k.text] : [])).join(' ');
+    frame.speeds.push({ bar, at, quarters, isPrinted: quarters === marked, words });
+  }
   if (!isFirst) return;
   const put = (signs: string) => frame.marks.push({ bar, at, signs });
   if (kinds.some((k) => k.name === 'segno')) put('!segno!');

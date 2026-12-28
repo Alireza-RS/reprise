@@ -2,6 +2,7 @@
 // is, and how a piece is found by a few words. The list is made by
 // scripts/libraries.mjs. The music is fetched from its library when it is wanted.
 
+import { AS_SUNG } from '../../content/sung';
 import type { SongTerms } from './library';
 import { readWalk, type Walk } from './walks';
 
@@ -26,6 +27,8 @@ export interface Piece {
   sites: string[][];
   /** For a file that does not say where its first full bar begins: the quarter notes before it. */
   pickup?: number;
+  /** Beats a minute at which it is sung on records, where its page names no number. */
+  tempo?: number;
   /** How close it is to what a learner at a keyboard can use: 0 for an orchestra, 3 for a keyboard alone. */
   worth: number;
   /** What its chords do, where the list tells it. */
@@ -173,6 +176,7 @@ export function readCatalogue(text: string): Piece[] {
           .join('. '),
         forWhat: 'Voice and piano',
         ...(words ? { words } : {}),
+        ...(id && AS_SUNG[id] ? { tempo: AS_SUNG[id] } : {}),
         terms: {
           library: LIBRARIES.lieder.name,
           licence: CC0,

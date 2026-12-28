@@ -50,6 +50,7 @@ export function together(
         until: until + shift,
         name,
       })),
+      says: voice.says.map(({ at, says }) => ({ at: at + shift, says })),
     })),
     ...others.voices.map((voice) => ({
       ...voice,

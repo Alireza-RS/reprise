@@ -55,6 +55,10 @@ export interface SheetEvent {
   grace?: readonly SpelledNote[];
   /** Signs that say how to play it, in ABC writing: "!trill!", "." and the like. */
   signs?: string;
+  /** A curved line leads from it to the next note: they are played on one bow, or one breath. */
+  over?: boolean;
+  /** Words above it that are not sung, such as "Solo" or "dolce". */
+  says?: string;
   /** A rest that is not printed, because its voice only comes in now and then. */
   unseen?: boolean;
 }
@@ -118,6 +122,8 @@ export interface Sheet {
   key: SheetKey;
   /** Beats a minute with which it begins, counted in the beats of the time signature. Absent when nothing says. */
   tempo?: number;
+  /** How it goes, in the words above its beginning: "Allegro", "Langsam, zart". */
+  mood?: string;
   voices: readonly SheetVoice[];
   bars: readonly SheetBar[];
 }
@@ -291,6 +297,8 @@ export interface Sounding {
   event: number;
   /** The little notes before it, or before the chord to which it belongs. */
   little?: number[];
+  /** A curved line leads from it, or from the last one that is tied onto it, to the next note. */
+  over?: boolean;
   /** How it is played on a guitar, where that is said. */
   atHand?: AtHand;
 }
@@ -324,6 +332,8 @@ export function sounding(sheet: Sheet): Sounding[] {
           };
           if (!before) out.push(note);
           note.dur += ticks;
+          if (event.over) note.over = true;
+          else delete note.over;
           if (pitch.tie) held.set(midi, note);
         }
         open[voice] = held;

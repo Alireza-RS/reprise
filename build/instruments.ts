@@ -1,7 +1,7 @@
-// The instruments beside the piano (see borrowed/instruments and, for the
-// choir, borrowed/choir): one file of recordings each. None of them is part of
-// the app's code, nor of what a browser keeps for times without a connection:
-// each is fetched when a piece first needs it.
+// The instruments beside the piano (see borrowed/instruments and, for those
+// who sing, borrowed/choir and borrowed/singers): one file of recordings each.
+// None of them is part of the app's code, nor of what a browser keeps for times
+// without a connection: each is fetched when a piece first needs it.
 //
 // The code holds the list of where each note lies in each file, so it has to
 // know the very files it was built with. The build tells it every file's
@@ -14,9 +14,8 @@ import { source } from './facts.ts';
 import { addressesOf, builtFrom, fingerprintOf, type PianoFacts } from './piano.ts';
 
 export const INSTRUMENTS_FOLDER = 'borrowed/instruments';
-/** The choir has a folder of its own, because it is shared under a licence of its own. */
-const CHOIR = 'choir';
-const CHOIR_FOLDER = 'borrowed/choir';
+/** The choir and the single singers have folders of their own, because they are shared under licences of their own. */
+const FOLDERS = [INSTRUMENTS_FOLDER, 'borrowed/choir', 'borrowed/singers'];
 /**
  * The app's own beats (see borrowed/beats) are files of the same kind and are fetched and kept
  * the same way. Among the instruments each goes by its name with this before it.
@@ -24,30 +23,33 @@ const CHOIR_FOLDER = 'borrowed/choir';
 export const BEATS_FOLDER = 'borrowed/beats';
 const BEAT = 'beat-';
 
+/** Instruments are kept as they were made (FLAC). The beats are whole recordings, and packed (MP3). */
+const endingIn = (folder: string) => (folder === BEATS_FOLDER ? '.mp3' : '.flac');
+
 const filesIn = (folder: string): string[] =>
   readdirSync(folder)
-    .filter((one) => one.endsWith('.mp3'))
-    .map((one) => one.slice(0, -'.mp3'.length))
+    .filter((one) => one.endsWith(endingIn(folder)))
+    .map((one) => one.slice(0, -endingIn(folder).length))
     .sort();
 
+/** Where every file lies in the repository, from its top, by the name that the app has for it. */
+const PLACES: ReadonlyMap<string, string> = new Map(
+  [
+    ...FOLDERS.flatMap((folder) => filesIn(folder).map((one) => [one, folder, one] as const)),
+    ...filesIn(BEATS_FOLDER).map((one) => [BEAT + one, BEATS_FOLDER, one] as const),
+  ].map(([name, folder, one]) => [name, `${folder}/${one}${endingIn(folder)}`]),
+);
+
 /** The names of the instruments that have a file, and of the beats. */
-export const instrumentNames = (): string[] => [
-  ...filesIn(INSTRUMENTS_FOLDER),
-  ...filesIn(CHOIR_FOLDER),
-  ...filesIn(BEATS_FOLDER).map((one) => BEAT + one),
-];
+export const instrumentNames = (): string[] => [...PLACES.keys()];
 
-/** Where a file lies in the repository, from its top. */
-const placeOf = (name: string) =>
-  name.startsWith(BEAT)
-    ? `${BEATS_FOLDER}/${name.slice(BEAT.length)}.mp3`
-    : `${name === CHOIR ? CHOIR_FOLDER : INSTRUMENTS_FOLDER}/${name}.mp3`;
-
+const placeOf = (name: string) => PLACES.get(name)!;
 const fileOf = (name: string) => join(...placeOf(name).split('/'));
+const endingOf = (name: string) => placeOf(name).slice(placeOf(name).lastIndexOf('.'));
 
 /** What the file of an instrument is called beside the web page: by its content, so that a kept copy is never an older one. */
 const besideThePage = (name: string, sha256: string) =>
-  `instruments/${name}-${sha256.slice(0, 10)}.mp3`;
+  `instruments/${name}-${sha256.slice(0, 10)}${endingOf(name)}`;
 
 /** For the web page: every file lies beside the page. */
 export function instrumentsOfThePage(): Record<string, PianoFacts> {

@@ -264,7 +264,7 @@ function singersAmong(
     // "S2" and "Tr" do not.
     if (name && !ONLY_WHERE.test(name) && !(isEach && name.length < 4))
       return own[p] === 'voice' ? null : { program: role.program };
-    return { name: 'Choir', ...role };
+    return { name: 'Voice', ...role };
   });
 }
 

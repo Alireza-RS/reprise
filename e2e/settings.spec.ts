@@ -931,21 +931,27 @@ const DOES: Record<OnThePage, Check> = {
         await page.getByTestId('offer-hear').click();
         return all;
       };
-      /** The keys that came from the violin's file, by where in it each was begun and how fast it ran. */
-      const bowed = ({ strokes }: Awaited<ReturnType<typeof sounded>>) =>
-        strokes
-          .filter(({ samples }) => Math.abs(samples / 48000 - violin.seconds) < 0.5)
-          .map(({ from, rate }) => {
-            const { midi } = violin.notes.findLast((note) => note.at < from + 0.01)!;
-            return Math.round((midi + 12 * Math.log2(rate)) * 100) / 100;
-          });
+      /** The keys that came from the violin's file, by where in it each lies and how fast it ran. A tone may run round in its middle, and the last one ends as it was recorded. */
+      const keysAt = (all: { place: number; rate: number }[]) =>
+        all.map(({ place, rate }) => {
+          const { midi } = violin.notes.findLast((note) => note.at < place + 0.01)!;
+          return Math.round(midi + 12 * Math.log2(rate));
+        });
+      const bowed = ({ rounds }: Awaited<ReturnType<typeof sounded>>) =>
+        keysAt(rounds.map(({ start, rate }) => ({ place: start, rate })));
+      const ended = ({ strokes }: Awaited<ReturnType<typeof sounded>>) =>
+        keysAt(
+          strokes
+            .filter(({ samples }) => Math.abs(samples / 48000 - violin.seconds) < 0.5)
+            .map(({ from, rate }) => ({ place: from, rate })),
+        );
 
       const written = await hear();
-      expect(bowed(written)).toEqual([72, 74, 76, 79]);
-      // The long note runs round in its middle for as long as it is written (the end of a piece
-      // slows down, so it is longer than its four seconds), and no key of the piano plays it.
-      expect(written.rounds).toHaveLength(1);
-      const [long] = written.rounds;
+      expect(bowed(written)).toEqual([72, 74, 76, 79, 76]);
+      expect(ended(written)).toEqual([76]);
+      // The long note runs round for as long as it is written (the end of a piece slows down, so it
+      // is longer than its four seconds), and no key of the piano plays it.
+      const long = written.rounds.at(-1);
       expect(long!.until - long!.at).toBeGreaterThan(3.5);
       expect(long!.until - long!.at).toBeLessThan(9);
       const low = (tones: { midi: number }[]) => tones.map(({ midi }) => Math.round(midi));
@@ -953,8 +959,7 @@ const DOES: Record<OnThePage, Check> = {
 
       await choose(page, { ownSounds: false });
       const onThePiano = await hear();
-      expect(bowed(onThePiano)).toEqual([]);
-      expect(onThePiano.rounds).toHaveLength(0);
+      expect([...bowed(onThePiano), ...ended(onThePiano)]).toEqual([]);
       expect(low(onThePiano.tones).sort((a, b) => a - b)).toEqual([
         43, 48, 48, 48, 72, 74, 76, 76, 79,
       ]);

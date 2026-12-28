@@ -12,11 +12,14 @@ import type { Place } from './edit';
 import { handIn, handLine } from './athand';
 import { pacesIn, pacesLine } from './pace';
 import {
+  type AbcSlurs,
   beatTicksFor,
   bracesOf,
   HAIR,
   type SaidTempo,
+  saysAt,
   ScoreError,
+  slursBehind,
   tempoIn,
   TICKS_PER_WHOLE,
 } from './score';
@@ -100,6 +103,8 @@ function lengthToAbc(event: Pick<SheetEvent, 'shape'>): string {
 
 /** Keeps a line of plain text from being taken for notation. */
 const plain = (text: string) => text.replace(/[\r\n%\\]+/g, ' ').trim();
+/** The same between two quotation marks. */
+const quoted = (text: string) => plain(text.replace(/"/g, "'").replace(/;/g, ','));
 
 // ---- writing --------------------------------------------------------------------
 
@@ -169,6 +174,19 @@ function settingsOf(
     });
   });
   return out;
+}
+
+/** Whether a curved line that joins notes to one bow, or one breath, begins at an event or ends there. */
+type Slur = 'begins' | 'ends' | null;
+
+function slursOf(events: readonly SheetEvent[]): Slur[] {
+  const last = events.findLastIndex((event) => !isRest(event));
+  let isOpen = false;
+  return events.map((event, i) => {
+    if (isRest(event) || isOpen === (!!event.over && i < last)) return null;
+    isOpen = !isOpen;
+    return isOpen ? 'begins' : 'ends';
+  });
 }
 
 /** The signs an event needs, for its small notes and for its own. */
@@ -354,7 +372,14 @@ function header(sheet: Sheet, isBare: boolean): string {
         ].filter((line) => line !== null)),
     `M:${sheet.meter.num}/${sheet.meter.den}`,
     'L:1/8',
-    ...(sheet.tempo ? [`Q:${beats}/${den}=${Math.round(sheet.tempo)}`] : []),
+    ...(sheet.tempo || sheet.mood
+      ? [
+          `Q:${[
+            ...(sheet.mood ? [`"${quoted(sheet.mood)}"`] : []),
+            ...(sheet.tempo ? [`${beats}/${den}=${Math.round(sheet.tempo)}`] : []),
+          ].join(' ')}`,
+        ]
+      : []),
     ...(many ? [`%%score ${staffPlan(sheet.voices)}`] : []),
     `K:${keyToAbc(sheet.key)}${!many && clef !== 'treble' ? ` clef=${clef}` : ''}`,
     ...(many ? sheet.voices.map((v, i) => `V:${i + 1} clef=${v.clef}`) : []),
@@ -394,16 +419,25 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
   const many = isNamed(sheet);
   const holds = inForce(sheet);
   const signs = signTable(sheet, holds);
-  const settings = sheet.voices.map((_, v) => {
-    const all = settingsOf(
-      sheet.bars.map((bar) => {
-        const events = bar.voices[v]!;
-        return { events, isShort: barLength(bar) - voiceTicks(events) > HAIR };
-      }),
-    );
+  /** What was found out for all events of a voice, bar by bar. */
+  const byBar = <T>(all: readonly T[], v: number): T[][] => {
     let from = 0;
     return sheet.bars.map((bar) => all.slice(from, (from += bar.voices[v]!.length)));
-  });
+  };
+  const settings = sheet.voices.map((_, v) =>
+    byBar(
+      settingsOf(
+        sheet.bars.map((bar) => {
+          const events = bar.voices[v]!;
+          return { events, isShort: barLength(bar) - voiceTicks(events) > HAIR };
+        }),
+      ),
+      v,
+    ),
+  );
+  const slurs = sheet.voices.map((_, v) =>
+    byBar(slursOf(sheet.bars.flatMap((bar) => bar.voices[v]!)), v),
+  );
   const places: number[][][] = sheet.voices.map(() => []);
   // Some rests are too much for the drawing library, and are written as several. Where a tune
   // opens with bars shorter than a whole note, it takes every whole rest for a rest of one bar.
@@ -457,13 +491,18 @@ export function writeSheet(given: Sheet, options: WriteOptions = {}): Written {
         text += `(${event.tuplet.n}:${event.tuplet.of}:${count}`;
       }
       left -= 1;
+      // (Before the signs: a dot in front of it would make a dotted line of it.)
+      const slur = slurs[v]![b]![e];
+      if (slur === 'begins') text += '(';
       if (event.chord) text += `"${event.chord.replace(/["\n]/g, '')}"`;
+      if (event.says) text += `"^${quoted(event.says)}"`;
       text += event.signs ?? '';
       const { grace: small, notes } = signs[b]![v]![e] ?? NO_SIGNS;
       if (event.grace?.length) text += graceText(event.grace, small);
       const place = text.length;
       text +=
         inParts(event, b).join(' ') || eventText(event, settings[v]![b]![e] ?? NO_SETTING, notes);
+      if (slur === 'ends') text += ')';
       const from = Math.floor((position + HAIR) / beat);
       position += eventTicks(event);
       const next = events[e + 1];
@@ -629,7 +668,7 @@ function staffPlan(voices: readonly SheetVoice[]): string {
 
 // ---- reading --------------------------------------------------------------------
 
-interface AbcPitch {
+interface AbcPitch extends AbcSlurs {
   pitch: number;
   accidental?: string;
   startTie?: unknown;
@@ -640,7 +679,7 @@ interface AbcKey {
   mode?: string;
   accidentals?: { acc: string; note: string }[];
 }
-interface AbcElement extends AbcKey {
+interface AbcElement extends AbcKey, AbcSlurs {
   el_type: string;
   startChar?: number;
   type?: string;
@@ -760,6 +799,8 @@ interface Reading {
   /** How many notes of the triplet that was begun are still to come. */
   left: number;
   tuplet: Tuplet | null;
+  /** How many curved lines have begun and not ended. */
+  slurs: number;
 }
 interface ReadBar {
   events: SheetEvent[];
@@ -849,6 +890,7 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
             held: new Map(),
             signs: signed(key),
             left: 0,
+            slurs: 0,
             tuplet: null,
           };
           voices.set(id, voice);
@@ -901,12 +943,14 @@ export function readPlaced(abc: string): { sheet: Sheet; places: number[][][] } 
     };
   });
   const tempo = tempoIn(tune.metaText?.tempo, firstMeter);
+  const mood = tune.metaText?.tempo?.preString?.trim();
   const sheet: Sheet = {
     title: tune.metaText?.title?.trim() ?? '',
     composer: tune.metaText?.composer?.trim() ?? '',
     meter: firstMeter,
     key: firstKey,
     ...(tempo ? { tempo } : {}),
+    ...(mood ? { mood } : {}),
     voices: read.map(({ staff, clef, name, brace }, v) => ({
       staff,
       clef,
@@ -1025,6 +1069,9 @@ function readNote(voice: Reading, el: AbcElement): void {
         .sort((a, b) => spelledToMidi(a) - spelledToMidi(b));
   voice.held = new Map(pitches.flatMap((p) => (p.tie ? [[placeOf(p), p.alter]] : [])));
   const chord = el.chord?.find((c) => !c.position || c.position === 'default')?.name;
+  const says = saysAt(el.chord);
+  voice.slurs = slursBehind(voice.slurs, el);
+  const isOver = pitches.length > 0 && voice.slurs > 0;
   const lyric = el.lyric?.[0];
   const word = lyric?.syllable.trim();
   const shapes = shapesFor(Math.round((el.duration ?? 0) * TICKS_PER_WHOLE));
@@ -1039,6 +1086,8 @@ function readNote(voice: Reading, el: AbcElement): void {
       ...(i === 0 && word ? { word, ...(lyric!.divider === '-' ? { joined: true } : {}) } : {}),
       ...(i === 0 && grace ? { grace } : {}),
       ...(i === 0 && el.decoration?.length ? { signs: el.decoration.map(signText).join('') } : {}),
+      ...(isOver ? { over: true } : {}),
+      ...(i === 0 && says ? { says } : {}),
       ...(el.rest?.type === 'invisible' ? { unseen: true } : {}),
     };
     put(voice, event, el);

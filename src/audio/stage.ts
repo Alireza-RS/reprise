@@ -72,7 +72,7 @@ export function stageWithDrums(): AudioNode {
 /** Everybody has a seat and a loudness of their own there. This makes all of them together as loud as a piece for the piano. */
 export const MANY = 1.4;
 /** How loud the hall is beside the players themselves, in decibels. */
-const HALL = 10 ** (-9.5 / 20);
+const HALL = 10 ** (-4 / 20);
 /** So much of what reaches the walls is all of the sound together, and the rest comes from the side on which it is played. */
 const TOGETHER = 0.65;
 

@@ -1,9 +1,10 @@
-The files <name>.mp3 in this folder hold recordings of real instruments, made
-and given away by the people named here. They were cut, joined, brought to
-fewer samples a second and most of them to one channel (the groups of strings
-keep their two), made equally loud from key to key, and packed as MP3 by
-scripts/instruments.py. In each held note a stretch was made to run round, by
-fading its end into what lies before its beginning.
+The files <name>.flac in this folder hold recordings of real instruments, made
+and given away by the people named here. They were cut, joined and most of them
+brought to one channel (the groups of strings keep their two), made equally loud
+and equally bright from key to key, and packed as FLAC by
+scripts/instruments.py. Where a key was missing between two that lie far apart,
+it was made out of the waves of its neighbours. In each held note a stretch was
+made to run round, by fading its end into what lies before its beginning.
 
 All of them are under CC0 1.0, which puts them into the public domain
 (https://creativecommons.org/publicdomain/zero/1.0/):
@@ -23,7 +24,7 @@ All of them are under CC0 1.0, which puts them into the public domain
   project: https://github.com/freepats/spanish-classical-guitar
   From it: guitar.
 
-The file drums.mp3 holds a drum kit and hand percussion, packed by
+The file drums.flac holds a drum kit and hand percussion, packed by
 scripts/drums.py: one or a few strengths of each drum, brought to one channel,
 each from its first moment on and one after the other, the long ring of a
 cymbal faded out after a few seconds, and the rumble of the room taken away
@@ -35,7 +36,7 @@ were recorded. Nothing was added. These recordings are under CC0 1.0 as well:
   Austin McMahon and recorded at Virtuosity Musical Instruments in Boston,
   with hand percussion of Versilian Studios and of Karoryfer Samples:
   https://github.com/sfzinstruments/virtuosity_drums
-  From it: everything in drums.mp3 but the hand clap.
+  From it: everything in drums.flac but the hand clap.
 - Body Percussion: https://github.com/sfzinstruments/body_percussion
   From it: the hand clap, in the form in which
   https://github.com/Gradigang-Solutions/kringel-samples keeps it (16 bits,

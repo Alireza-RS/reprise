@@ -14,6 +14,7 @@ import {
   sounding,
   type Sheet,
 } from '../score/sheet';
+import { usualTempo } from '../score/usual';
 
 export interface Demands {
   /** What is hard about it, each as the rest of a sentence that begins with "it": "has five sharps". */
@@ -26,9 +27,6 @@ export interface Demands {
   /** Better kept for later than begun with now. */
   isForLater: boolean;
 }
-
-/** For a page that names no tempo: beats a minute at which most tunes are at home. */
-const USUAL_TEMPO = 96;
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 
@@ -44,7 +42,7 @@ export function demandsOf(sheet: Sheet): Demands {
   const clock = clockOf(
     inTime(sheet),
     [...sheet.bars.keys()],
-    60 / (sheet.tempo ?? USUAL_TEMPO) / beatTicksFor(sheet.meter),
+    60 / (sheet.tempo ?? usualTempo(sheet.meter)) / beatTicksFor(sheet.meter),
   );
   // One place in time after the other: of keys struck together the highest is the tune.
   const at = new Map<number, number[]>();

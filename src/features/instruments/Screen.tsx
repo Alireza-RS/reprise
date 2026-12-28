@@ -7,11 +7,12 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { href } from '../../app/router';
 import { prefs } from '../../app/state';
 import { noteName } from '../../engine/music/notes';
+import { isSinger } from '../../engine/score/players';
 import { Keyboard } from '../../ui/Keyboard';
 import { PageTop } from '../../ui/PageTop';
 import { saveChoice } from '../freestyle/desk';
 import { Cable } from './Cable';
-import { FAMILIES, PLAYABLE, type Playable, wordFor } from './families';
+import { FAMILIES, PLAYABLE, type Playable, VOICES, wordFor } from './families';
 import { HeldKey } from './HeldKey';
 import { KeysTop, rangeFor, reachFor, useKeysShown } from './keys';
 import { canGrow, useLive, useRecordings } from './live';
@@ -44,9 +45,10 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
     <main class="page" ref={page} data-testid="instruments">
       <PageTop title="Instruments" label="Play" tone="gilt" />
       <p class="lede">
-        Twenty-four instruments, a choir and the piano, each recorded note by note, under your own
-        keys. Choose one and play it: on the keyboard at the cable, on the keys below, or on the
-        letters of a computer (A S D F and on are the white keys, W E T Y U the black ones).
+        Twenty-four instruments, five singers, a choir and the piano, all from recordings of real
+        ones, under your own keys. Choose one and play it: on the keyboard at the cable, on the keys
+        below, or on the letters of a computer (A S D F and on are the white keys, W E T Y U the
+        black ones).
       </p>
 
       <section class="card" data-testid="instruments-choice" data-state={fetched}>
@@ -72,6 +74,13 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
         <p data-testid="instruments-range">
           {name === 'piano' ? (
             <>The concert grand that the whole app plays on. All of its 88 keys are here.</>
+          ) : isSinger(name) ? (
+            <>
+              {VOICES[name]} This one sings from {noteName(bottom)} to {noteName(top)}, on an “ah”:
+              every note is put together out of single waves of a real singer’s long ones, so that
+              it can glide into the next. Up to an octave beyond, it sounds less like a voice the
+              further out it lies. Further still nobody sings, and those keys are faint below.
+            </>
           ) : (
             <>
               The {word} was recorded from {noteName(bottom)} to {noteName(top)}: that is what a
@@ -81,8 +90,16 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
             </>
           )}{' '}
           {grows
-            ? 'A note lasts for as long as its key is down.'
+            ? isSinger(name)
+              ? 'A note lasts for as long as its key is down, or for as long as one breath does.'
+              : 'A note lasts for as long as its key is down.'
             : 'A note fades by itself, as a struck or plucked string does.'}
+        </p>
+        <p class="small">
+          {name !== 'piano' && 'An instrument is fetched when it is first needed. '}
+          <a href={href('settings/sound')} data-testid="instruments-all">
+            Fetch all of them at once
+          </a>
         </p>
         {fetched === 'coming' && (
           <p>

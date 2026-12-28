@@ -30,7 +30,7 @@ const GROUPS: { title: string; places: Place[] }[] = [
       {
         path: 'instruments',
         title: 'Instruments',
-        text: 'A violin, a guitar, a choir and twenty-two more, recorded note by note, under your own keys.',
+        text: 'A violin, a guitar, a soprano, a choir and twenty-six more, from recordings of real ones, under your own keys.',
       },
       {
         path: 'freestyle',
@@ -90,6 +90,11 @@ const GROUPS: { title: string; places: Place[] }[] = [
         path: 'ear',
         title: 'Ear games',
         text: 'Intervals, major or minor, three or four in a bar, tempo: with generated sound or your own record.',
+      },
+      {
+        path: 'works',
+        title: 'How a piece works',
+        text: 'What a piece does with its notes, heard on real pieces. First: three violins at once in Vivaldi’s “Spring”, and how to follow one of them.',
       },
       {
         path: 'taste',

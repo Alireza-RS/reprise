@@ -26,6 +26,8 @@ export interface Key {
   loud?: readonly Level[];
   /** One of the little notes before a big one. */
   isLittle?: boolean;
+  /** It has a dot, and the pedal is not to hold what the finger lets go. */
+  isDotted?: boolean;
 }
 
 /** How a note that is held grows and fades: so many seconds after its beginning it is so many times as loud as there. */
@@ -52,6 +54,10 @@ const UNEVEN = { by: 0.006, loud: 0.07 } as const;
 const RISE = { each: 0.014, most: 0.16 } as const;
 /** Many keys at once are each struck more softly: ten of them are not ten times as loud. */
 const TOGETHER = 0.22;
+/** The same for the players of an orchestra, who hear how many of them play. */
+const AMONG_MANY = 0.15;
+/** They begin together less exactly than the ten fingers of one: by so much more. */
+const APART = 2;
 
 /** Struck within so many seconds, notes belong to one moment. */
 const MOMENT = 0.03;
@@ -149,6 +155,8 @@ function slowing(last: number, over: number): (at: number) => number {
 export interface Way {
   /** Lets harmonies ring. A tune by itself, and a guitar, go without. */
   hasPedal?: boolean;
+  /** For an orchestra: how many of its parts play around each key. */
+  crowds?: readonly number[];
   /** Seconds before the last stroke from which on it slows down. None at all where somebody only wants to hear whether the notes are right. */
   slowsOver?: number;
 }
@@ -190,7 +198,10 @@ function swellOf(
 }
 
 /** The keys as somebody strikes them, in the order in which they were given. */
-export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }: Way): Struck[] {
+export function played(
+  keys: readonly Key[],
+  { hasPedal = false, slowsOver = 0, crowds }: Way,
+): Struck[] {
   const last = keys.reduce((most, { at }) => Math.max(most, at), 0);
   const paced = pacing(keys, slowsOver);
   // (The foot takes no notice of little notes, and does not hold them either.)
@@ -213,22 +224,23 @@ export function played(keys: readonly Key[], { hasPedal = false, slowsOver = 0 }
     }
     return changes[from];
   };
-  return keys.map((key) => {
+  const uneven = UNEVEN.by * (crowds ? APART : 1);
+  return keys.map((key, i) => {
     const { at, dur, midi, part } = key;
     const change = nextChange(at);
     const lifted =
-      !hasPedal || key.as || key.isLittle
+      !hasPedal || key.as || key.isLittle || key.isDotted
         ? 0
         : change === undefined
           ? Math.max(last, at) + LAST_RING
           : change.until;
     const until = Math.max(at + dur, lifted);
-    const start = Math.max(0, paced(at) + UNEVEN.by * either());
+    const start = Math.max(0, paced(at) + uneven * either());
     const rise =
       part === 'tune' || part === 'alone'
         ? Math.max(-RISE.most, Math.min(RISE.most, RISE.each * (midi - middle)))
         : 0;
-    const crowd = together.get(moment(key))! ** -TOGETHER;
+    const crowd = crowds ? crowds[i]! ** -AMONG_MANY : together.get(moment(key))! ** -TOGETHER;
     const lasts = Math.max(0.12, paced(until) - start);
     const swell = key.as && swellOf(key, paced, start, lasts);
     return {

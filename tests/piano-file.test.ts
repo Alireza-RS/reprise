@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MAIN_BUDGET, overBudget } from '../build/budget';
 import { addressesOf, fingerprintOf } from '../build/piano';
+import { bringOver, type OldShelf } from '../src/obsidian/oldfiles';
 import { pianoFrom, type PianoFacts, type Shelf } from '../src/obsidian/pianofile';
 
-const PATH = '.obsidian/plugins/reprise/piano.mp3';
+const PATH = '.obsidian/plugins/reprise/sounds/piano.flac';
 const bytes = (...numbers: number[]) => new Uint8Array(numbers).buffer as ArrayBuffer;
 const same = (a: ArrayBuffer, b: ArrayBuffer) => Buffer.from(a).equals(Buffer.from(b));
 
@@ -12,14 +13,15 @@ const THE_ONE = bytes(...Array.from({ length: 40 }, (_, i) => (i * 7) % 256));
 const ANOTHER = bytes(...Array.from({ length: 40 }, (_, i) => (i * 7 + (i === 20 ? 1 : 0)) % 256));
 const A_PAGE = bytes(60, 104, 116, 109, 108, 62);
 const [PINNED, NEWEST] = [
-  'https://kept.example/at-the-build/piano.mp3',
-  'https://kept.example/main/piano.mp3',
+  'https://kept.example/at-the-build/piano.flac',
+  'https://kept.example/main/piano.flac',
 ];
 const FACTS: PianoFacts = { ...fingerprintOf(new Uint8Array(THE_ONE)), from: [PINNED, NEWEST] };
 
 /** The folder beside the plugin, a web that answers as the test says, and what was said to the learner. */
-function place(kept?: ArrayBuffer, facts = FACTS) {
+function place(kept?: ArrayBuffer, facts = FACTS, older?: string) {
   const files = new Map<string, ArrayBuffer>(kept ? [[PATH, kept]] : []);
+  if (older) files.set(older, ANOTHER);
   const shelf: Shelf & { isReadOnly: boolean; isBroken: boolean } = {
     isReadOnly: false,
     isBroken: false,
@@ -33,6 +35,9 @@ function place(kept?: ArrayBuffer, facts = FACTS) {
       if (this.isReadOnly) throw new Error('EROFS');
       files.set(path, data);
     },
+    async remove(path) {
+      files.delete(path);
+    },
   };
   const asked: string[] = [];
   const said: string[] = [];
@@ -40,6 +45,7 @@ function place(kept?: ArrayBuffer, facts = FACTS) {
   const piano = pianoFrom({
     files: shelf,
     path: PATH,
+    ...(older ? { older } : {}),
     facts,
     ask: async (url) => {
       asked.push(url);
@@ -160,21 +166,127 @@ describe('the piano’s file beside the plugin', () => {
   });
 });
 
+describe('what an older version kept', () => {
+  const OLDER = '.obsidian/plugins/reprise/piano.mp3';
+
+  it('goes once the new file is there and is the right one, and not before', async () => {
+    const { piano, files, web } = place(undefined, FACTS, OLDER);
+    await expect(piano(true)).rejects.toThrow('could not be fetched');
+    web.answer = () => ANOTHER;
+    await expect(piano(true)).rejects.toThrow('could not be fetched');
+    expect([...files.keys()]).toEqual([OLDER]);
+    const later = place(undefined, FACTS, OLDER);
+    later.web.answer = () => THE_ONE;
+    await later.piano(true);
+    await vi.waitFor(() => expect([...later.files.keys()]).toEqual([PATH]));
+  });
+
+  it('is not taken away where the new one cannot be kept', async () => {
+    const { piano, files, shelf, web } = place(undefined, FACTS, OLDER);
+    shelf.isReadOnly = true;
+    web.answer = () => THE_ONE;
+    await piano(true);
+    await expect(piano(true, true)).rejects.toThrow('EROFS');
+    expect([...files.keys()]).toEqual([OLDER]);
+  });
+});
+
+describe('a file that is fetched to stay', () => {
+  it('is there when it is said to be, and nobody is told of every single one', async () => {
+    const { piano, said, files, web } = place();
+    await expect(piano(true, true)).rejects.toThrow('could not be fetched');
+    web.answer = () => THE_ONE;
+    await piano(true, true);
+    expect(same(files.get(PATH)!, THE_ONE)).toBe(true);
+    expect(said).toEqual([]);
+  });
+});
+
+describe('the place where the recordings lay until 1.22.7', () => {
+  const FOLDER = '.obsidian/plugins/reprise';
+  const factsOf = (file: ArrayBuffer): PianoFacts => ({
+    ...fingerprintOf(new Uint8Array(file)),
+    from: [],
+  });
+  /** What there is today: an instrument whose file is another now, and two files of a beat that are the same. */
+  const TODAY = {
+    piano: factsOf(THE_ONE),
+    cello: factsOf(THE_ONE),
+    'beat-slow-one-bass': factsOf(ANOTHER),
+    'beat-slow-one-kick': factsOf(THE_ONE),
+  };
+  const placeOf = (name: string) =>
+    `${FOLDER}/sounds/${name}.${name.startsWith('beat-') ? 'mp3' : 'flac'}`;
+  const shelfOf = (files: Map<string, ArrayBuffer>): OldShelf => ({
+    list: async (folder) => ({
+      files: [...files.keys()].filter((path) => path.lastIndexOf('/') === folder.length),
+    }),
+    exists: async (path) => files.has(path),
+    readBinary: async (path) => files.get(path)!,
+    rename: async (from, to) => {
+      files.set(to, files.get(from)!);
+      files.delete(from);
+    },
+    remove: async (path) => void files.delete(path),
+  });
+
+  it('is emptied of what is the same today or has gone for good, and of nothing else', async () => {
+    const files = new Map<string, ArrayBuffer>([
+      [`${FOLDER}/main.js`, A_PAGE],
+      [`${FOLDER}/data.json`, A_PAGE],
+      [`${FOLDER}/piano.mp3`, ANOTHER],
+      [`${FOLDER}/instrument-cello.mp3`, ANOTHER],
+      [`${FOLDER}/instrument-saxophone.mp3`, ANOTHER],
+      [`${FOLDER}/instrument-kazoo.mp3`, ANOTHER],
+      [`${FOLDER}/my own song.mp3`, ANOTHER],
+      [`${FOLDER}/instrument-beat-slow-one-bass.mp3`, ANOTHER],
+      // One that was cut short on its way.
+      [`${FOLDER}/instrument-beat-slow-one-kick.mp3`, THE_ONE.slice(0, 20)],
+    ]);
+    await bringOver(shelfOf(files), FOLDER, TODAY, placeOf);
+    const after = [
+      'main.js',
+      'data.json',
+      'piano.mp3',
+      'instrument-cello.mp3',
+      'instrument-kazoo.mp3',
+      'my own song.mp3',
+      'instrument-beat-slow-one-kick.mp3',
+      'sounds/beat-slow-one-bass.mp3',
+    ].map((name) => `${FOLDER}/${name}`);
+    expect([...files.keys()]).toEqual(after);
+    // And a second time there is nothing left to do.
+    await bringOver(shelfOf(files), FOLDER, TODAY, placeOf);
+    expect([...files.keys()]).toEqual(after);
+  });
+
+  it('goes on with the others where one file cannot be moved', async () => {
+    const files = new Map([
+      [`${FOLDER}/instrument-beat-slow-one-bass.mp3`, ANOTHER],
+      [`${FOLDER}/instrument-saxophone.mp3`, ANOTHER],
+    ]);
+    const shelf = shelfOf(files);
+    shelf.rename = () => Promise.reject(new Error('EBUSY'));
+    await bringOver(shelf, FOLDER, TODAY, placeOf);
+    expect([...files.keys()]).toEqual([`${FOLDER}/instrument-beat-slow-one-bass.mp3`]);
+  });
+});
+
 describe('where the piano’s file can be fetched', () => {
   const HOME = 'https://github.com/somebody/their-copy';
   const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 
   it('is the state the plugin was built from, then the newest', () => {
     expect(addressesOf(HOME, COMMIT)).toEqual([
-      `https://raw.githubusercontent.com/somebody/their-copy/${COMMIT}/borrowed/piano/piano.mp3`,
-      'https://raw.githubusercontent.com/somebody/their-copy/main/borrowed/piano/piano.mp3',
+      `https://raw.githubusercontent.com/somebody/their-copy/${COMMIT}/borrowed/piano/piano.flac`,
+      'https://raw.githubusercontent.com/somebody/their-copy/main/borrowed/piano/piano.flac',
     ]);
   });
 
   it('is only the newest state for a copy that was built without its history', () => {
     for (const none of ['', 'HEAD', 'main', COMMIT.slice(0, 7), `${COMMIT}\n`, `../${COMMIT}`])
       expect(addressesOf(HOME, none)).toEqual([
-        'https://raw.githubusercontent.com/somebody/their-copy/main/borrowed/piano/piano.mp3',
+        'https://raw.githubusercontent.com/somebody/their-copy/main/borrowed/piano/piano.flac',
       ]);
   });
 

@@ -75,8 +75,25 @@ interface Setup {
    * where they cannot be had.
    */
   instrument: (name: string, mayAsk: boolean) => Promise<ArrayBuffer>;
+  /** All of those files at once. Null where nothing can be kept. */
+  sounds: Sounds | null;
   /** The page that shows a film of YouTube in a frame, from so many seconds on. */
   film: (name: string, from: number) => string;
+}
+
+/** A file of recordings, by the name that the app has for it. */
+export interface SoundFile {
+  name: string;
+  bytes: number;
+}
+
+/** The files of recordings that this version of the app plays with. */
+export interface Sounds {
+  all: readonly SoundFile[];
+  /** Those of them that are not here yet, or only as an older version of the app had them. */
+  missing: () => Promise<readonly SoundFile[]>;
+  /** Fetches one of them to stay here. Rejects where it cannot be had, or not be kept. */
+  keep: (name: string) => Promise<void>;
 }
 
 /** What goes to another site along with a question, beside its address. */
@@ -132,6 +149,7 @@ const setup: Setup = {
   // Each host says where it keeps them: the file itself is no part of the code they share.
   piano: () => Promise.reject(new Error('No piano')),
   instrument: () => Promise.reject(new Error('No instruments')),
+  sounds: null,
   // (The press on the page that opens the frame is the press that starts the film.)
   film: (name, from) =>
     `https://www.youtube-nocookie.com/embed/${name}?start=${from}&autoplay=1&rel=0&playsinline=1`,
@@ -148,6 +166,9 @@ export const pianoFile = (mayAsk: boolean): Promise<ArrayBuffer> => setup.piano(
 /** The file of another instrument's recordings. */
 export const instrumentFile = (name: string, mayAsk: boolean): Promise<ArrayBuffer> =>
   setup.instrument(name, mayAsk);
+
+/** All files of recordings, and what of them is here. Null where nothing can be kept. */
+export const allSounds = (): Sounds | null => setup.sounds;
 
 /** The page that shows a film of YouTube in a frame, from so many seconds on. */
 export const filmPage = (name: string, from: number): string => setup.film(name, from);

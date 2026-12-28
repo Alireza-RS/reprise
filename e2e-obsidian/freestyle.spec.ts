@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { installEar, sounded } from '../e2e/ear';
 import { expect, test } from './obsidian';
 
-const CLARINET = 'borrowed/instruments/clarinet.mp3';
+const CLARINET = 'borrowed/instruments/clarinet.flac';
 const { seconds } = (
   JSON.parse(readFileSync('borrowed/instruments/notes.json', 'utf8')) as {
     clarinet: { seconds: number };

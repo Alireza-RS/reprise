@@ -20,14 +20,17 @@ import {
 } from '../score/sheet';
 import { spellOne } from '../score/spell';
 import { FileTrouble, type FileSong, type Placed } from './filesong';
-import { growsBy, lettersIn, type Loudness } from './loud';
+import { lettersIn, type Loudness } from './loud';
 import {
   barAt,
   beat,
+  type Frame,
+  hear,
   known,
   newFrame,
   newPart,
   NO_SHIFT,
+  type PartReading,
   place,
   placesOf,
   plainShapes,
@@ -36,13 +39,13 @@ import {
   setKey,
   setMeter,
   SHAPES,
-  syllable,
+  type Shift,
+  type Slur,
   soundingFifths,
   sungAs,
-  type Frame,
-  type PartReading,
-  type Shift,
+  syllable,
 } from './reading';
+import { isSpeed, meaning } from './words';
 import { child, childrenOf, numberAt, textAt, type Xml } from './xml';
 
 export const isMuseScore = (root: Xml) => root.name === 'museScore';
@@ -91,11 +94,14 @@ interface Going {
   octaves: { from: Place; to?: Place; by: number; id: string }[];
   /** Wedges that have no end yet, by the names that an old file gives them. */
   wedges: Map<string, Loudness['wedges'][number]>;
+  /** The same for curved lines. */
+  slurs: Map<string, Slur>;
   /** Small notes that wait for the note they lead to, voice by voice. */
   small: Map<number, SpelledNote[]>;
 }
 
-export function readMuseScore(root: Xml): FileSong {
+/** `forWhat`: who plays, in the words of the library that the file is from. */
+export function readMuseScore(root: Xml, forWhat = ''): FileSong {
   const score = child(root, 'Score');
   if (!score || !(Number(root.attrs.version) >= 2))
     throw new FileTrouble(
@@ -161,6 +167,7 @@ export function readMuseScore(root: Xml): FileSong {
       bracket: 0,
       octaves: [],
       wedges: new Map(),
+      slurs: new Map(),
       small: new Map(),
     };
     measures.forEach((measure, b) => {
@@ -196,7 +203,7 @@ export function readMuseScore(root: Xml): FileSong {
             const loud = /!accent!|!marcato!/.test(event.signs ?? '') ? ACCENT : FIRM;
             beat(part, b, { at: Math.round(at), key: spelledToMidi(pitch), loud });
           }
-  return putTogether(parts, frame, namesIn(score));
+  return putTogether(parts, frame, namesIn(score), forWhat);
 }
 
 function namesIn(score: Xml): { title: string; composer: string } {
@@ -409,6 +416,34 @@ function readLine(elements: readonly Xml[], where: Where): void {
     const list = placesOf(part, Math.max(1, number), `${staff.number}.${voice + 1}`, b);
     place(part, list, start, whole, shapes);
     before.set(voice, list.at(-1)!);
+    const id = `${Math.max(1, number)}/${staff.number}.${voice + 1}`;
+    for (const line of childrenOf(el, 'Spanner')) {
+      const far = line.attrs.type === 'Slur' && child(child(line, 'next'), 'location');
+      if (!far) continue;
+      const to: Place = [
+        b + (numberAt(far, 'measures') ?? 0),
+        start + (lengthIn(child(far, 'fractions')) ?? 0),
+      ];
+      part.slurs.push({ voice: id, from: [b, start], to });
+    }
+    // Older files say at its other end that it ends there.
+    for (const { attrs } of childrenOf(el, 'Slur')) {
+      const name = attrs.number ?? attrs.id ?? '';
+      if (attrs.type === 'start') {
+        const slur: Slur = { voice: id, from: [b, start] };
+        part.slurs.push(slur);
+        going.slurs.set(name, slur);
+      } else if (going.slurs.has(name)) going.slurs.get(name)!.to = [b, start];
+    }
+  };
+
+  /** Words at a place. The first ones for the speed stand beside its number. */
+  const words = (el: Xml, text: string, isFast: boolean) => {
+    if (textAt(el, 'visible') === '0') return;
+    if (isFast && isFirst && b === 0 && at <= HAIR && !frame.mood) {
+      const { says } = meaning(text);
+      if (says) frame.mood = says;
+    } else hear(part, staff.number, [b, at], text);
   };
 
   for (const el of elements) {
@@ -457,6 +492,8 @@ function readLine(elements: readonly Xml[], where: Where): void {
       case 'Tempo': {
         const perSecond = numberAt(el, 'tempo');
         if (perSecond) frame.speeds.push({ bar: b, at, quarters: perSecond * 60 });
+        // (Behind the words stands the number, as a note and what it is worth.)
+        words(el, wordsIn(child(el, 'text')).replace(/\W*=.*$/, ''), true);
         break;
       }
       case 'Fermata':
@@ -503,8 +540,8 @@ function readLine(elements: readonly Xml[], where: Where): void {
       case 'StaffText':
       case 'SystemText':
       case 'Expression': {
-        const grows = growsBy(wordsIn(child(el, 'text')));
-        if (grows !== null) part.loud.wedges.push({ staff: staff.number, grows, from: [b, at] });
+        const text = wordsIn(child(el, 'text'));
+        words(el, text, isSpeed(text));
         break;
       }
       case 'Volta':
@@ -658,6 +695,11 @@ function signsOf(el: Xml): string {
     for (const [test, written] of SIGNS) if (test.test(name)) out.push(written);
   }
   if (child(el, 'Arpeggio')) out.push('!arpeggio!');
+  // Strokes through the stem: "r8" is one of them, "r16" are two.
+  const strokes = /^r(8|16|32|64)$/.exec(
+    textAt(child(el, 'Tremolo') ?? child(el, 'TremoloSingleChord'), 'subtype'),
+  );
+  if (strokes) out.push(`!${'/'.repeat(Math.log2(Number(strokes[1])) - 2)}!`);
   for (const note of childrenOf(el, 'Note'))
     for (const finger of childrenOf(note, 'Fingering')) {
       const text = wordsIn(child(finger, 'text'));

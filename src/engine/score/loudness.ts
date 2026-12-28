@@ -41,9 +41,10 @@ export interface LoudSign {
 }
 
 export const isLetter = (name: string): name is LoudLetter => name in LETTERS_OF_LOUDNESS;
+export const isAccent = (name: string): boolean => name in ACCENTS;
 const isWedge = (name: string) => /^(crescendo|diminuendo)[()]$/.test(name);
 export const isLoudSign = (name: string): boolean =>
-  isLetter(name) || isWedge(name) || name === SUDDEN || name in ACCENTS;
+  isLetter(name) || isWedge(name) || name === SUDDEN || isAccent(name);
 /** Those among the signs of a note, as they are written in the text of a song. */
 export const loudIn = (signs = ''): string[] =>
   [...signs.matchAll(/!([^!]+)!/g)].map(([, name]) => name!).filter(isLoudSign);

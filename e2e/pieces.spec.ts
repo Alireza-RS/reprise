@@ -4,7 +4,7 @@ import { readSongFile } from '../src/engine/files/read';
 import { readAbc } from '../src/engine/score/abc';
 import { sounding } from '../src/engine/score/sheet';
 import { fromSlice, sliceOf } from '../src/engine/songs/pack';
-import { bowedOrBlown, installEar, sounded } from './ear';
+import { bowedOrBlown, installEar, sounded, sungAlone } from './ear';
 import { loudest, struckIn } from './hearing';
 import { openFresh, storedDocs, withDocs } from './helpers';
 import { installRoom, recordedSamples, recordStart } from './room';
@@ -103,14 +103,15 @@ test('a song is heard with its piano, though the page to be learned has only the
   // The right hand and the left are the piano's.
   const keys = new Set(heard.tones.map(({ midi }) => midi));
   for (const key of [64, 67, 36, 43]) expect(keys, `${key}`).toContain(key);
-  // What is sung, the choir sings.
-  const sung = bowedOrBlown(heard);
-  for (const key of [72, 76])
-    expect(
-      sung.map(({ midi }) => midi),
-      `${key}`,
-    ).toContain(key);
-  expect(new Set(sung.map(({ by }) => by))).toEqual(new Set(['choir']));
+  // The line of one singer is sung by one person, a note for every quarter, and by no choir.
+  expect(bowedOrBlown(heard)).toEqual([]);
+  expect(heard.rounds).toEqual([]);
+  const sung = sungAlone(heard);
+  expect(sung.length).toBeGreaterThan(4);
+  sung.slice(1, 4).forEach(({ at, lasts }, i) => {
+    expect(at - sung[i]!.at).toBeCloseTo(0.6, 1);
+    expect(lasts).toBeGreaterThan(0.6);
+  });
   // One who opens the file hears it whole as well. What is kept is the tune.
   await first.getByTestId('find-add').click();
   await expect(first.getByTestId('added')).toBeVisible();
@@ -193,7 +194,7 @@ test.describe('while the page itself cannot give it', () => {
     let bring = () => {};
     const brought = new Promise<void>((done) => (bring = done));
     let isLost = true;
-    await page.route(/\/guitar-\w+\.mp3$/, async (route) => {
+    await page.route(/\/guitar-[\w-]+\.flac$/, async (route) => {
       if (isLost) return route.abort();
       await brought;
       return route.continue();

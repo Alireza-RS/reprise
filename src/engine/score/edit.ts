@@ -513,6 +513,9 @@ export function isAtBarLine(sheet: Sheet, at: Place): boolean {
   return at.event === events.length - 1 && at.bar < sheet.bars.length - 1;
 }
 
+/** What stands at the beginning of a note, and not at what it is held on into. */
+const AT_THE_FIRST = ['chord', 'word', 'joined', 'grace', 'signs', 'says'] as const;
+
 /** Cuts the events of a voice at a time. A note that sounds across it is held on into the second part. */
 function cutVoice(
   events: readonly SheetEvent[],
@@ -535,14 +538,10 @@ function cutVoice(
       const isNote = event.pitches.length > 0;
       const held = (e: SheetEvent) =>
         isNote ? { ...e, pitches: e.pitches.map((p) => ({ ...p, tie: true })) } : e;
-      first.push(
-        ...a.map((e, i) =>
-          i ? without(held(e), 'chord', 'word', 'joined', 'grace', 'signs') : held(e),
-        ),
-      );
+      first.push(...a.map((e, i) => (i ? without(held(e), ...AT_THE_FIRST) : held(e))));
       second.push(
         ...b.map((e, i) => {
-          const later = without(e, 'chord', 'word', 'joined', 'grace', 'signs');
+          const later = without(e, ...AT_THE_FIRST);
           return i < b.length - 1 ? held(later) : later;
         }),
       );

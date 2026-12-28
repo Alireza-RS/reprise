@@ -93,13 +93,15 @@ const SUNG: readonly (readonly [english: string, words: string])[] = [
     'soprano',
     'soprano sopranos sopran soprane soprani sop dessus cantus superius discantus discant diskant',
   ],
-  ['mezzo-soprano', 'mezzo mezzosoprano'],
+  ['mezzo-soprano', 'mezzo mezzosoprano mezzosopran mezzosopranos'],
   ['alto', 'alto altos alt alti altus contralto'],
   ['countertenor', 'countertenor contratenor hautecontre haute'],
   ['tenor', 'tenor tenors tenore tenori tenoren ten taille'],
   ['baritone', 'baritone bariton baryton baritono'],
   ['bass', 'bass basses basso bassi basse bas bassen bassus'],
-  ['fifth voice', 'quintus quinta quinte'],
+  // (In old music the fifth and the sixth part book are called so, whoever sings from them.)
+  ['fifth voice', 'quintus quinta quinte quinto'],
+  ['sixth voice', 'sextus sexta sesto sesta'],
   ['women', 'women frauen femmes'],
   ['men', 'men manner hommes'],
   ['boys', 'boys knaben'],
@@ -138,6 +140,8 @@ const SOLO = /^(solo|soli|principale|solista)$/;
 const VERSE = /^(verse|vers|strophe|strofa|strofe)$/;
 const OTHERWISE = /^(ossia|cutaway)$/;
 const PRACTICE = /^(practice|rehearsal)$/;
+/** What a line is called that shows how to sing another one otherwise. */
+export const otherwise = (name: string): string => `${name}, another version`;
 
 /** What says nothing about who plays: how a file is made up, what kind of piece it is, and whole families. */
 const EMPTY =
@@ -165,7 +169,9 @@ const TOGETHER: readonly (readonly [RegExp, string])[] = [
   [/\bflauto piccolo\b/g, 'piccolo'],
   [/\bfrench horn\b/g, 'horn'],
   [/\bhaute contre\b/g, 'hautecontre'],
+  [/\bmezzo sopran/g, 'mezzosopran'],
   [/\bkettle drums\b/g, 'kettledrums'],
+  [/\banother version\b/g, 'ossia'],
   [/\bclef de sol\b|\btreble clef\b/g, 'treble'],
   [/\bclef de fa\b|\bbass clef\b/g, 'bassclef'],
   [/\bsa\b/g, 'soprano alto'],
@@ -264,6 +270,9 @@ function read(name: string, isSung = false): Read {
     else if (/^(horn|trumpet)$/.test(out.played?.english ?? '') && /^[a-g]$/.test(word))
       out.tuned = word.toUpperCase();
     else if (all[i - 1] === 'in' && /^[a-g]$/.test(word)) return;
+    // ("altobas", the lower one of two.)
+    else if (isSung && out.sung.length > 0 && /^(haut|bas)$/.test(word))
+      out.number = word === 'haut' ? 1 : 2;
     else if (sung) out.sung.push(sung);
     // ("Prima" is somebody's name for the upper staff too, but not behind another word.)
     else if (side) out.side ??= side;
@@ -273,6 +282,46 @@ function read(name: string, isSung = false): Read {
     } else if (!NOTHING.has(word)) out.strange.push(word);
   });
   return out;
+}
+
+/**
+ * Whether a staff only shows something another way: a further verse, some bars for whoever wants
+ * them easier or higher, or what helps singers to learn their lines. Nobody plays it to begin with.
+ */
+export function isAside(name: string): boolean {
+  const { isOtherwise, isPractice, isVerse, number = 1 } = read(name.trim(), true);
+  return Boolean(isOtherwise || isPractice || (isVerse && number > 1));
+}
+
+/** Names of many who sing one line together. */
+const MANY =
+  /^(choir|chorus|chor|coro|choeur|women|frauen|femmes|men|manner|hommes|boys|knaben|sopranos|soprani|altos|alti|tenors|tenori|tenoren|basses|bassi|bassen)$/;
+/** Names of one, though they say no more than how high it is. */
+const ONE = /^(girl|fille|boy|knabe)$/;
+const SINGS = new Set(VOICE.split(' '));
+
+/** What a name says of whoever sings a line. */
+export interface SungAs {
+  /** The voices that it names, in small letters: "soprano", or two of them for the upper staff of a hymn. */
+  voices: string[];
+  /** It is the name of many who sing together: "Women", "Tenors". */
+  isMany: boolean;
+  /** It is one person's: that of a role, or "solo". */
+  isOne: boolean;
+  /** It says that somebody sings, or that this is the tune, and no more. */
+  isAny: boolean;
+}
+
+/** Reads a name as that of a singer. Null where it is an instrument's, or says nothing of anybody who sings. */
+export function sungAs(name: string): SungAs | null {
+  const { played, sung, isSolo = false, strange } = read(name.trim(), true);
+  const words = wordsOf(name);
+  const isAny = words.some((word) => SINGS.has(word));
+  if (played || (sung.length === 0 && strange.length === 0 && !isSolo && !isAny)) return null;
+  const voices = [...new Set(sung)].filter((voice) => !MANY.test(voice));
+  const isMany = words.some((word) => MANY.test(word));
+  const isRole = strange.length > 0 && !isMany && !isAny;
+  return { voices, isMany, isOne: isSolo || isRole || words.some((word) => ONE.test(word)), isAny };
 }
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
@@ -369,7 +418,7 @@ function nameOf(staff: StaffSays): Named {
   const said = read((staff.name ?? '').trim(), staff.isSung);
   const its = whoseOf(staff, said);
   if (said.isVerse && said.number) return { word: `${its.word}, verse ${said.number}` };
-  if (said.isOtherwise) return { word: `${its.word}, another version` };
+  if (said.isOtherwise) return { word: otherwise(its.word) };
   return said.isPractice ? { ...its, word: `${its.word} for practice` } : its;
 }
 
@@ -377,17 +426,22 @@ function nameOf(staff: StaffSays): Named {
 
 /**
  * The parts of a page. Voices on one staff that the same player plays are one
- * part: nobody switches off half a hand. `heads` holds the first voice of each,
- * and `lanes` says for every voice which part it belongs to.
+ * part: nobody switches off half a hand. (Only what shows some bars another way
+ * is one of its own.) `heads` holds the first voice of each, and `lanes` says
+ * for every voice which part it belongs to.
  */
 export function partsAmong(
-  voices: readonly { staff: number }[],
+  voices: readonly { staff: number; name?: string }[],
   players: readonly (Instrument | null)[],
 ): { heads: number[]; lanes: number[] } {
   const heads: number[] = [];
+  const isOther = voices.map(({ name = '' }) => isAside(name));
   const lanes = voices.map(({ staff }, v) => {
     const lane = heads.findIndex(
-      (head) => voices[head]!.staff === staff && players[head] === players[v],
+      (head) =>
+        voices[head]!.staff === staff &&
+        players[head] === players[v] &&
+        isOther[head] === isOther[v],
     );
     return lane >= 0 ? lane : heads.push(v) - 1;
   });

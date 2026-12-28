@@ -132,6 +132,7 @@ export function pageFor(reading: Reading, wanted: Wanted, title = ''): FileSong 
     tempos: [{ at: 0, perMinute: beats.bpm * quarters }],
     meters: [{ at: 0, ...meter }],
     keys: [],
+    said: [],
   };
   const key = written(reading.key);
   const song = onThePage(file, { pickup: pickup * quarters, key });

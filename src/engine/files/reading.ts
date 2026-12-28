@@ -4,7 +4,7 @@
 
 import { keptDrums, type DrumHit } from '../drums/kit';
 import { spelledToMidi, type SpelledNote } from '../music/notes';
-import { speedsOf, type SaidSpeed } from '../score/pace';
+import { speedsOf } from '../score/pace';
 import { beatTicksFor, HAIR, TICKS_PER_QUARTER } from '../score/score';
 import {
   eventTicks,
@@ -14,7 +14,6 @@ import {
   type Base,
   type Meter,
   type Shape,
-  type Sheet,
   type SheetBar,
   type SheetClef,
   type SheetEvent,
@@ -37,9 +36,12 @@ import {
   type Part,
   type Placed,
 } from './filesong';
-import { standLoud, type Loudness } from './loud';
+import { standLoud, type Loudness, type Spot } from './loud';
+import { withSingers } from './singers';
+import { speedsMeant, type FiledSpeed } from './speeds';
 import { closeCurves, joinVoices } from './ties';
 import { tameTuplets } from './tuplets';
+import { meaning, standWords, type Worded } from './words';
 
 /** The names that notation programs give to the shapes of notes. */
 export const SHAPES: Readonly<Record<string, Base>> = {
@@ -93,9 +95,20 @@ export interface PartReading {
   beaten: Map<number, DrumHit[]>;
   /** Its signs for loud and soft. */
   loud: Loudness;
+  /** Its words that are not sung. */
+  words: Worded[];
+  /** Its curved lines, each over notes of the voice in which it begins. */
+  slurs: Slur[];
 }
 
-/** The number of a choir in the shared list of sounds: whoever has it sings. */
+/** A curved line that joins notes to one bow, or one breath: from a note to another one. */
+export interface Slur {
+  voice: string;
+  from: Spot;
+  to?: Spot;
+}
+
+/** The number of a choir in the shared list of sounds: whoever has it sings, be it one or many (singers.ts). */
 const SINGING = 52;
 
 /**
@@ -115,7 +128,31 @@ export const newPart = (name: string): PartReading => ({
   drums: false,
   beaten: new Map(),
   loud: { letters: [], wedges: [] },
+  words: [],
+  slurs: [],
 });
+
+/** Takes in some words of a part: what they stand for, or the words themselves. */
+export function hear(part: PartReading, staff: number, spot: Spot, words: string): void {
+  const { names, grows, says } = meaning(words);
+  if (names?.length) part.loud.letters.push({ staff, spot, names });
+  if (grows !== undefined) part.loud.wedges.push({ staff, grows, from: spot });
+  if (says) part.words.push({ staff, spot, text: says });
+}
+
+/** Every note under a curved line leads on to the next one, but for the last. */
+function joinSlurs({ slurs, voices }: PartReading): void {
+  const isBefore = (a: Spot, b: Spot) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1] - HAIR);
+  for (const { voice, from, to } of slurs) {
+    if (!to) continue;
+    for (let b = from[0]; b <= to[0]; b += 1)
+      for (const placed of voices.get(voice)?.bars.get(b) ?? []) {
+        const spot: Spot = [b, placed.at];
+        if (placed.event.pitches.length > 0 && !isBefore(spot, from) && isBefore(spot, to))
+          placed.event = { ...placed.event, over: true };
+      }
+  }
+}
 
 /** Notes a stroke on a drum, at its place in a bar. */
 export function beat(part: PartReading, b: number, hit: DrumHit): void {
@@ -132,8 +169,12 @@ export interface Frame {
   key?: SheetKey;
   meter?: Meter;
   /** All that is said of how fast it goes, in the order in which it is read. */
-  speeds: SaidSpeed[];
+  speeds: FiledSpeed[];
   marks: Mark[];
+  /** The name of the speed with which it begins: "Langsam, zart". */
+  mood?: string;
+  /** The same, where it stands at the staff of another part than the first. */
+  moodOfOthers?: string;
   /** A sign sends the player back to an earlier place. */
   jumps: boolean;
 }
@@ -173,7 +214,7 @@ export function place(
   whole: SheetEvent,
   shapes: readonly { shape: Shape; tuplet?: Tuplet }[],
 ): void {
-  const { grace: _g, word: _w, joined: _j, signs: _s, ...bare } = whole;
+  const { grace: _g, word: _w, joined: _j, signs: _s, says: _t, ...bare } = whole;
   let at = start;
   shapes.forEach((one, i) => {
     const goesOn = i < shapes.length - 1 ? { tie: true } : {};
@@ -304,30 +345,12 @@ export const titleOf = (text: string) => {
   return NOBODY.test(line) ? '' : line;
 };
 
-/**
- * A line with words under it is sung, whatever sound its file asks for. (A tune by itself, with the
- * names of chords above it, stays with whoever its file gives it to.)
- */
-function withSingers(sheet: Sheet, parts: readonly Part[]): Sheet {
-  const isSung = ({ voices }: Part) => {
-    const notes = voices
-      .flatMap((v) => sheet.bars.flatMap((bar) => bar.voices[v]!))
-      .filter((event) => event.pitches.length > 0);
-    const isLine = new Set(voices.map((v) => sheet.voices[v]!.staff)).size === 1;
-    return isLine && notes.filter((event) => event.word).length * 4 > notes.length;
-  };
-  const sung = new Set(parts.length > 1 ? parts.filter(isSung).flatMap((part) => part.voices) : []);
-  return {
-    ...sheet,
-    voices: sheet.voices.map((voice, v) => (sung.has(v) ? { ...voice, program: SINGING } : voice)),
-  };
-}
-
 /** Makes one song out of all parts. */
 export function putTogether(
   readings: readonly PartReading[],
   frame: Frame,
   names: { title: string; composer: string },
+  forWhat = '',
 ): FileSong {
   if (frame.bars.length === 0) throw new FileTrouble('There are no bars in this file.');
   const remarks: string[] = [];
@@ -354,6 +377,7 @@ export function putTogether(
   const parts: Part[] = [];
   let staves = 0;
   for (const part of readings) {
+    joinSlurs(part);
     uncover(part);
     joinVoices(part, frame.lengths);
     for (const voice of part.voices.values()) closeCurves(voice, part.held);
@@ -363,6 +387,7 @@ export function putTogether(
       .filter((v) => isOnlyTablature || !part.tablature.has(v.staff))
       .sort((a, b) => a.staff - b.staff);
     standLoud(part.loud, own, starts);
+    standWords(part.words, own, starts);
     parts.push({ name: part.name, voices: own.map((_, i) => voices.length + i) });
     for (const reading of own) {
       const clefs = part.clefs.get(reading.staff) ?? new Map<number, SheetClef>();
@@ -378,7 +403,8 @@ export function putTogether(
   }
 
   // (Every part of a file may say the same of it again.)
-  const said = [...frame.speeds].sort((x, y) => x.bar - y.bar || x.at - y.at);
+  const words = frame.mood ?? frame.moodOfOthers;
+  const said = speedsMeant(frame.speeds, words, (b) => meterAt(frame, b), forWhat !== '');
   const { quarters, paces } = speedsOf(said, frame.bars.length);
   const meter = frame.meter ?? { num: 4, den: 4 };
   const odd = new Set<number>();
@@ -415,6 +441,7 @@ export function putTogether(
     meter,
     key: frame.key ?? keyWith(0, 'major'),
     ...(quarters ? { tempo: (quarters * TICKS_PER_QUARTER) / beatTicksFor(meter) } : {}),
+    ...(frame.mood ? { mood: frame.mood } : {}),
     voices,
     bars,
   });
@@ -425,12 +452,13 @@ export function putTogether(
   const shown = parts
     .map((p) => ({ ...p, voices: p.voices.map((v) => kept.indexOf(v)).filter((v) => v >= 0) }))
     .filter((p) => p.voices.length > 0);
-  const cast = withSingers(sheet, shown);
+  const hasChords = frame.marks.some(({ chord }) => chord);
+  const cast = withSingers({ sheet, parts: shown }, forWhat, hasChords);
   return {
-    sheet: { ...cast, voices: withBraces(cast.voices, shown) },
-    parts: shown,
+    sheet: { ...cast.sheet, voices: withBraces(cast.sheet.voices, cast.parts) },
+    parts: cast.parts,
     marks: frame.marks,
-    tune: likelyTune(cast, shown),
+    tune: likelyTune(cast.sheet, cast.parts),
     remarks,
   };
 }

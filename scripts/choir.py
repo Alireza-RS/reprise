@@ -1,4 +1,4 @@
-# Makes borrowed/choir/choir.mp3 and its list, notes.json: the choir that sings what is sung in a
+# Makes borrowed/choir/choir.flac and its list, notes.json: the choir that sings what is sung in a
 # piece, on an "ah".
 #
 #   python scripts/choir.py <FluidR3_GM.sf2> borrowed/choir
@@ -16,13 +16,12 @@
 # (scripts/instruments.py), and how high each note really is goes into the list, for the app to
 # play it in tune: the recordings lie up to two fifths of a half step too low.
 #
-# It needs numpy, scipy, soundfile and ffmpeg. The app itself needs none of this: the files it
+# It needs numpy, scipy and soundfile. The app itself needs none of this: the files it
 # makes are kept in the repository.
 
 import json
 import os
 import struct
-import subprocess
 import sys
 from fractions import Fraction
 
@@ -35,7 +34,7 @@ RATE = 32000
 # The number of the choir in the list of sounds that such collections share, counted from 0.
 CHOIR = 52
 # As in every file of an instrument: silence before each note, and one sample that stands alone at
-# this moment, by which the app finds how far a coder has shifted the file.
+# this moment, by which the app finds how far a file was shifted on its way.
 GAP = 0.08
 MARK = 0.02
 LEAD = 0.15
@@ -214,22 +213,15 @@ def turning(x):
     return out, a, b, float(lie.max())
 
 
-def decoded(path, channels):
-    back = subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le", "-ac", str(channels)]
-        + ["-ar", str(RATE), "-"],
-        check=True,
-        capture_output=True,
-    ).stdout
-    return np.frombuffer(back, dtype=np.float32).astype(np.float64).reshape(-1, channels)
-
-
 def piano():
     """How loud the app's piano is at an ordinary stroke of its middle C (see scripts/instruments.py)."""
     folder = f"{DEST}/../piano"
     note = min(json.load(open(f"{folder}/notes.json"))["notes"], key=lambda one: abs(one["midi"] - 60))
-    start = int(note["at"] * RATE) + 1105
-    heard = ear(decoded(f"{folder}/piano.mp3", 1)[start : start + int(note["long"] * RATE), 0])
+    sound, rate = sf.read(f"{folder}/piano.flac", always_2d=True)
+    start = int(note["at"] * rate)
+    part = Fraction(RATE, rate)
+    row = resample_poly(sound[start : start + int(note["long"] * rate)].mean(1), part.numerator, part.denominator)
+    heard = ear(row)
     n = int(0.1 * RATE)
     return 2.5 * 0.28 * np.sqrt(np.convolve(heard**2, np.ones(n) / n, mode="same")).max()
 
@@ -267,20 +259,9 @@ sound = np.concatenate(track)
 whole = 0.9 / np.abs(sound[int(LEAD * RATE) :]).max()
 sound[int(LEAD * RATE) :] *= whole
 os.makedirs(DEST, exist_ok=True)
-wav, mp3 = "/tmp/choir-packed.wav", f"{DEST}/choir.mp3"
-sf.write(wav, sound, RATE, subtype="PCM_24")
-subprocess.run(
-    ["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "2"]
-    + ["-map_metadata", "-1", "-write_xing", "0", "-id3v2_version", "0", mp3],
-    check=True,
-)
-back = decoded(mp3, 2)
-late = int(np.argmax(np.abs(back[: int(0.12 * RATE), 0]))) - int(MARK * RATE)
-long = min(len(sound), len(back) - late)
-lost = back[late : late + long] - sound[:long]
-under = 20 * np.log10(np.sqrt((lost**2).mean()) / np.sqrt((sound[:long] ** 2).mean()))
-print(f"{len(listed)} notes, {len(sound) / RATE:.1f} s, {os.path.getsize(mp3) / 1e3:.0f} kB,")
-print(f"the packing lies {-under:.0f} dB under the sound, the mark came {late} samples late")
+flac = f"{DEST}/choir.flac"
+sf.write(flac, sound, RATE, subtype="PCM_16", format="FLAC", compression_level=1.0)
+print(f"{len(listed)} notes, {len(sound) / RATE:.1f} s, {os.path.getsize(flac) / 1e6:.1f} MB")
 level = min(2.5, piano() / whole / 0.28 * 0.6)
 print(f"an ordinary note of it reaches {level * 0.28 * 0.9:.2f} at its highest (1 is all a sound card takes)")
 out = {"kind": "held", "level": round(float(level), 3), "seconds": round(len(sound) / RATE, 3), "notes": listed}

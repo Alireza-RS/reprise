@@ -1,9 +1,9 @@
-The file choir.mp3 in this folder holds the "Ahh Choir" of Fluid (R3), a
+The file choir.flac in this folder holds the "Ahh Choir" of Fluid (R3), a
 collection of sounds by Frank Wen and the people named below. It was taken
 from the package fluid-soundfont-gm of Ubuntu and Debian and changed by
 scripts/choir.py: each of the fifteen notes was carried on out of its own
 steady part, its neighbour was laid beside it, a stretch was made to run
-round, all were made equally loud and packed as MP3 one after the other.
+round, all were made equally loud and put one after the other into one file.
 
 Copyright (c) 2000-2002, 2008 Frank Wen
 Copyright (c) 2008 Toby Smithe
