@@ -16,6 +16,7 @@ import type { PlayList } from '../../engine/next/plays';
 import { singerOf, tally, type Count, type Tip } from '../../engine/next/tips';
 import type { PackVinylTrack } from '../../engine/songs/library';
 import type { SongYear } from '../../engine/taste/years';
+import { Fold } from '../../ui/Fold';
 import { PageTop } from '../../ui/PageTop';
 import { hitsCalled } from '../charts/book';
 import { Sign } from '../taste/Strip';
@@ -317,14 +318,14 @@ function Five({ docs, known }: { docs: Docs; known: AllKnown }) {
         </p>
       )}
       {earlier.length > 0 && (
-        <details>
+        <Fold name="judged-tips">
           <summary>Earlier ones you have judged ({earlier.length})</summary>
           <ol style={{ listStyle: 'none', padding: 0, margin: 0 }} class="stack">
             {earlier.map((tip) => (
               <TipCard key={tip.key} tip={tip} isLiked={verdicts.get(tip.key)} />
             ))}
           </ol>
-        </details>
+        </Fold>
       )}
     </section>
   );

@@ -163,7 +163,7 @@ test('a song in separate sound files is added in one go, plays in step, has a sw
 
   // Removed, it leaves nothing behind.
   expect(await held(page)).toBe(6);
-  await page.getByTestId('track-files').locator('summary').click();
+  // (Its names and files are still open, as they were left.)
   await page.getByTestId('remove-song').click();
   await page.getByTestId('confirm-remove').click();
   await expect(page.getByTestId('songs')).toBeVisible();

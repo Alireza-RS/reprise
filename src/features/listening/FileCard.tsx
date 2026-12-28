@@ -4,6 +4,7 @@ import { useRef, useState } from 'preact/hooks';
 import { plural } from '../../app/format';
 import { now, putDoc, store } from '../../app/state';
 import { emptyListening, type Heard, type TrackVerdicts } from '../../engine/listen/verdicts';
+import { Fold } from '../../ui/Fold';
 import { measureFile } from './file';
 import { HeardCard } from './heard';
 
@@ -55,7 +56,7 @@ export function FileCard(props: {
   };
 
   return (
-    <details class="card" data-testid="file-card">
+    <Fold name={`file-card/${info.key}`} class="card" data-testid="file-card">
       <summary>Or measure a sound file of this song</summary>
       <p class="small muted">
         If you have the song as a file, the app can measure it without a microphone, in a few
@@ -109,6 +110,6 @@ export function FileCard(props: {
         </p>
       )}
       {isDone && last?.heard && <HeardCard heard={last.heard} title="Measured from the file" />}
-    </details>
+    </Fold>
   );
 }

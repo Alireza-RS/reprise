@@ -56,6 +56,26 @@ export function knownOf(line: readonly VoicePoint[], { phrases, home }: Solo): K
   return { line, melody, flips, notes, rungs, home: home ?? homeOf(rungs, notes) };
 }
 
+/** A held note that lasts so long, in ms, is long enough to hear where it is. */
+const LONG_ENOUGH = 1200;
+/** So far from the middle of its rung, in cents, a note is worth half as much, and with leaps of tahrir in it no more than this share. */
+const ASTRAY = 40;
+const LEAPING = 0.3;
+
+/** The note by which a rung is heard best: a long one, close to its middle, without tahrir. Null where nothing was held on it. */
+export function heldOn({ from, to, midi }: Rung, { notes, flips }: Known): Held | null {
+  let best: Held | null = null;
+  let most = 0;
+  for (const note of notes.flat()) {
+    if (note.midi < from || note.midi >= to) continue;
+    const leaps = flips.some(({ ms }) => ms >= note.from && ms <= note.to);
+    const long = Math.min(LONG_ENOUGH, note.to - note.from) * (leaps ? LEAPING : 1);
+    const worth = long / (1 + (100 * Math.abs(note.midi - midi)) / ASTRAY);
+    if (worth > most) [best, most] = [note, worth];
+  }
+  return best;
+}
+
 /** What is known of one phrase, its times counted from where it begins. */
 export interface Phrase extends Sung {
   line: readonly VoicePoint[];

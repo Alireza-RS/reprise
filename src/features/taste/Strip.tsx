@@ -4,6 +4,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { useBoxSize } from '../../app/hooks';
 import type { Comparison, Mark } from '../../engine/taste/judge';
+import { Fold } from '../../ui/Fold';
 
 const ROWS = [
   { side: 'liked', name: 'liked' },
@@ -177,24 +178,27 @@ export function Shares({ comparison }: { comparison: Comparison }) {
 
 /** The songs behind a picture, each with its number. Written only once somebody opens it. */
 export function EverySong({ comparison }: { comparison: Comparison }) {
-  const [isOpen, setOpen] = useState(false);
   const { feature, liked, not } = comparison;
   const marks = [...liked, ...not].sort((a, b) => a.value - b.value);
   return (
-    <details class="every-song" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Every song</summary>
-      {isOpen && (
-        <ul>
-          {marks.map(({ song, value }) => (
-            <li>
-              <Sign isLiked={song.isLiked} />
-              <span>{song.title}</span>
-              <span class="muted">{feature.say(value)}</span>
-            </li>
-          ))}
-        </ul>
+    <Fold name={`every-song/${feature.id}`} class="every-song">
+      {(isOpen) => (
+        <>
+          <summary>Every song</summary>
+          {isOpen && (
+            <ul>
+              {marks.map(({ song, value }) => (
+                <li>
+                  <Sign isLiked={song.isLiked} />
+                  <span>{song.title}</span>
+                  <span class="muted">{feature.say(value)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
-    </details>
+    </Fold>
   );
 }
 

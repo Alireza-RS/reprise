@@ -4,7 +4,6 @@
 // of the home note has its name on it.
 
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { ReadonlySignal } from '@preact/signals';
 import { useBoxSize } from '../../app/hooks';
 import { viewWindow } from '../../app/host';
 import type { Met } from '../../engine/solo/answer';
@@ -25,6 +24,13 @@ const SECOND = 5;
 const NOW_AT = 0.4;
 /** Every so many of the points one is drawn. */
 const EVERY = 2;
+/**
+ * What is drawn now is seen a little later: the picture is put together, and then the screen shows it with
+ * its next beat but one. So the mark is drawn where the sound will be by then. A beat of the screen is
+ * measured, and lies between these two, in ms.
+ */
+const BEATS_AHEAD = 2;
+const BEAT = [4, 25] as const;
 
 /** A line as the path of a pen. */
 export function pathOf(
@@ -57,8 +63,8 @@ export function PhrasePicture(props: {
   /** The learner's line at the singer's times and heights: all of it once it was judged, or as it grows. */
   mine: () => readonly VoicePoint[];
   marks?: readonly Met[] | undefined;
-  /** How far the sound has come, in ms of the phrase. */
-  at: ReadonlySignal<number | null>;
+  /** How far the sound will have come at a moment of the page's clock, in ms of the phrase. */
+  at: (when: number) => number | null;
   isRunning: boolean;
 }) {
   const { phrase, rungs, home, marks, isRunning } = props;
@@ -99,11 +105,12 @@ export function PhrasePicture(props: {
 
   useLayoutEffect(() => {
     if (width === 0) return;
-    const draw = () => {
+    const draw = (seen: number) => {
       const { mine, at } = latest.current;
       const points = mine();
       voice.current?.setAttribute('d', pathOf(points, x, y, 1, STRETCHED));
-      const place = at.value === null ? null : x(Math.min(seconds * 1000, Math.max(0, at.value)));
+      const now = at(seen);
+      const place = now === null ? null : x(Math.min(seconds * 1000, Math.max(0, now)));
       mark.current?.setAttribute('visibility', place === null ? 'hidden' : 'visible');
       if (place !== null) {
         mark.current?.setAttribute('x1', place.toFixed(1));
@@ -115,15 +122,19 @@ export function PhrasePicture(props: {
     const show = (place: number) => {
       if (scroller.current && full > room) scroller.current.scrollLeft = place - room * NOW_AT;
     };
-    draw();
+    draw(performance.now());
     // Of a try the first note that was not met is what matters.
     const wrong = marks?.findIndex(({ outcome }) => outcome !== 'met') ?? -1;
     if (marks) show(wrong < 0 ? 0 : x(notes[wrong]!.from));
     if (!isRunning) return;
     const shown = viewWindow();
     let frame = 0;
-    const step = () => {
-      draw();
+    let last = 0;
+    const step = (time: number) => {
+      const beat = Math.min(BEAT[1], Math.max(BEAT[0], time - last));
+      last = time;
+      // (A window of its own has a clock of its own, and the sound does not go by that one.)
+      draw(performance.now() + BEATS_AHEAD * beat);
       frame = shown.requestAnimationFrame(step);
     };
     frame = shown.requestAnimationFrame(step);

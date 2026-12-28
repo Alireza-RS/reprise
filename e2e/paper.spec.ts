@@ -866,11 +866,10 @@ test.describe('a page that is not finished', () => {
 
     await page.getByTestId('change-notes').click();
     await expect(page.getByTestId('unfinished')).toContainText('You had begun to change this song');
-    await page.getByTestId('fold-text').locator('summary').click();
+    // (The page as text is still open, as it was left.)
     expect(await onPage(page)).toEqual(but({ 0: [62, 1] }));
     await page.getByTestId('start-over').click();
     await expect(page.getByTestId('unfinished')).toHaveCount(0);
-    await page.getByTestId('fold-text').locator('summary').click();
     expect(await onPage(page)).toEqual(PLAIN_NOTES);
     // It is not a new tune, so the page for adding songs does not speak of it.
     await page.goto('./#/add');

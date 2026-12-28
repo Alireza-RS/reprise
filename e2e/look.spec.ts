@@ -715,8 +715,10 @@ V:3 clef=bass
     // One bar with too much in it, so that there is something to say at the end.
     await page.getByTestId('shape-1').click();
     await expect(page.getByTestId('uneven')).toBeVisible();
+    // (The second time round they are still open.)
     for (const fold of ['fold-original', 'fold-text'])
-      await page.getByTestId(fold).locator('summary').click();
+      if ((await page.getByTestId(fold).getAttribute('open')) === null)
+        await page.getByTestId(fold).locator('summary').click();
     await check('what is folded away');
     await page.getByTestId('finish').click();
     await expect(page.getByTestId('finish-uneven')).toBeVisible();

@@ -1001,7 +1001,7 @@ anybody who sings alone.
   plays its first phrase, which lasts 5 seconds. Then there is one thing to do after the other:
   listen, sing the same, see how it went, and on to the next phrase. Further down four words are
   explained that one needs, the home note, dastgah, daramad and tahrir, each with something to
-  hear. All the rest is folded away until you want it.
+  hear. All the rest is folded away until you want it, and stays open once you have opened it.
 - **In Farsi.** This page, those behind it and the two lessons that go with it are written in
   Farsi, with the English under every line, and run from right to left. Titles and poems are in
   Nastaliq, and the two halves of a line of verse are equally wide. What is read or pressed is in
@@ -1020,9 +1020,13 @@ anybody who sings alone.
   has those that it keeps coming back to, and in this music some of them lie between two keys. So
   the app assumes no scale. It counts for how long the singer stays at which height, and shows
   the rungs that come out, each beside the nearest key, with how many keys it lies from the home
-  note: 1.5 is halfway between two of them. It proposes the home note, and you can choose another.
+  note: 1.5 is halfway between two of them. Touch a rung and the singer holds it for you, cut from
+  the recording; touch a key and the piano plays it. The app proposes the home note, and you can
+  choose another.
 - **Hear it, sing it.** At full speed or slower, always at the same height, or moved to where it
-  suits your voice. A drone can hold the home note. Then your line is drawn over the singer's.
+  suits your voice. A drone can hold the home note. A mark goes through the picture with the
+  voice, drawn for the moment at which the screen shows it. Then your line is drawn over the
+  singer's.
 - **What counts** is every note that the singer holds: did you come to it, as near as you want
   to be? The steps from one to the next count too, so one single note hummed all the way through
   is no tune. Where a rung lies between two keys, the key beside it is not near enough. Your own

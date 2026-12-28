@@ -30,6 +30,7 @@ import { findHits } from '../charts/book';
 import { HitList } from '../charts/HitsScreen';
 import { useSheets } from '../charts/own';
 import type { Entry } from '../../engine/charts/book';
+import { Fold } from '../../ui/Fold';
 import { openRecording } from '../recording/take';
 import {
   chordSites,
@@ -750,7 +751,7 @@ export async function takeFile(file: File): Promise<Taken> {
 
 function WhichFiles() {
   return (
-    <details class="fold" data-testid="which-files">
+    <Fold name="which-files" class="fold" data-testid="which-files">
       <summary>Which files work</summary>
       <p>
         A file has to hold notes, not a picture and not sound. These do: <strong>MusicXML</strong>{' '}
@@ -764,7 +765,7 @@ function WhichFiles() {
         are taken out of the sound. Reprise never asks for a file you do not own, and the file does
         not leave this device.
       </p>
-    </details>
+    </Fold>
   );
 }
 

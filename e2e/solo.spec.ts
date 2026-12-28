@@ -2,11 +2,21 @@
 // to through the microphone, and what the learner sings back is held against
 // the singer's own heights. The pages are in Farsi, with the English under it.
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fineLine } from '../src/engine/solo/fine';
+import { middle } from '../src/engine/voice/line';
 import { DARAMAD, solo, tonesOf } from '../tests/helpers/avaz';
+import type { SungTone } from '../tests/helpers/voice';
 import { openFresh, storedDocs, storedEvents } from './helpers';
 import { wavOf } from './records';
-import { audioNow, installRoom, recordedSound, recordStart, roomSound } from './room';
+import {
+  audioNow,
+  installRoom,
+  recordedSamples,
+  recordedSound,
+  recordStart,
+  roomSound,
+} from './room';
 import { singNow } from './voice';
 import { installWeb } from './web';
 
@@ -40,6 +50,38 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
   const heights = await rungs(page);
   for (const cents of [210, 347, 498])
     expect(Math.min(...heights.map((one) => Math.abs(one - cents))), `${cents}`).toBeLessThan(15);
+
+  // Its notes sound as the singer sang them, and the keys beside them as a piano: nothing is made by the app.
+  await page.getByTestId('its-notes').click();
+  const heard = async (part: Locator) => {
+    await part.click();
+    await recordStart(page);
+    await page.waitForTimeout(700);
+    const { samples, rate } = await recordedSamples(page);
+    return middle(fineLine(samples, rate).map(({ midi }) => midi));
+  };
+  await page.evaluate(() => {
+    AudioContext.prototype.createOscillator = () => {
+      throw new Error('A tone of the app itself.');
+    };
+  });
+  const between = page
+    .getByTestId('rung')
+    .nth(heights.findIndex((one) => Math.abs(one - 347) < 15));
+  const its = Number(await between.getAttribute('data-cents'));
+  const explained = page.getByText('Touch a note to hear it in the singer’s own voice');
+  await expect(explained).toBeVisible();
+  const low = await heard(page.locator('[data-testid="ladder-key"][data-cents="0"]'));
+  expect(Math.abs(low - HOME)).toBeLessThan(0.1);
+  expect(Math.abs((await heard(between)) - low - its / 100)).toBeLessThan(0.12);
+  await expect(page.getByTestId('rung-says')).toContainText('It lies between two keys');
+  await expect(explained).toBeVisible();
+
+  // What was open is still open when one comes back.
+  await page.getByTestId('phrase-2').click();
+  await expect(page.getByTestId('solo-try')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('ladder')).toBeVisible();
 
   // Heard first, without a microphone.
   await page.getByTestId('phrase-1').click();
@@ -82,12 +124,65 @@ test('a recording of a solo voice is cut at the breaths, and an answer to a phra
   expect(tries).toHaveLength(2);
   await page.goto('./#/practise/voice.answer');
   await expect(page.locator('.prompt')).toHaveText([
-    '«Blue Lamp»، جملهٔ ۲',
+    '«Blue Lamp»، جمله ۲',
     '“Blue Lamp”, phrase 2',
   ]);
   await inPhase(page, 'rest');
   await page.goto('./#/avaz');
   await expect(page.getByTestId('going-on')).toContainText('you have sung 1 of its 5 phrases well');
+});
+
+test('the mark in the picture is where the voice is, at every speed', async ({ page }) => {
+  await installRoom(page);
+  await openFresh(page);
+  await page.goto('./#/avaz');
+  const [first] = DARAMAD.flatMap((part, i) => ('breath' in part ? [i] : []));
+  const made = solo(DARAMAD.slice(0, first), { home: HOME });
+  await page.getByTestId('solo-file').setInputFiles({
+    name: 'Blue Lamp.wav',
+    mimeType: 'audio/wav',
+    buffer: wavOf(made.sound, 48_000),
+  });
+  await page.getByTestId('phrase-1').click();
+  const [kept] = await storedDocs(page, 'solo');
+  const [from, to] = (kept!.data as { phrases: [number, number][] }).phrases[0]!;
+  // The singer goes from the first note to the second in the middle of this slide.
+  const [one, other] = made.held as [SungTone, SungTone];
+  const turn = other.at + other.slide! / 2 - from;
+  const isAbove = (midi: number) => midi > (one.midi + other.midi) / 2;
+  await page.getByTestId('too-hard').click();
+  await page.getByTestId('only-hear').click();
+  for (const speed of [1, 0.5]) {
+    await page.getByTestId('stop-solo').click();
+    await page.getByTestId(`speed-${speed}`).click();
+    await recordStart(page);
+    await page.getByTestId('only-hear').click();
+    await inPhase(page, 'playing');
+    // With every picture: what is heard, and how far the mark has come, in seconds of the phrase.
+    const seen = await page.evaluate(
+      ([seconds, long]) =>
+        new Promise<[number, number][]>((resolve) => {
+          const all: [number, number][] = [];
+          const heardNow = (window as unknown as { __heardNow: () => number }).__heardNow;
+          const look = () => {
+            const mark = document.querySelector<SVGLineElement>('.solo-graph .vg-now')!;
+            const wide = mark.ownerSVGElement!.width.baseVal.value;
+            all.push([heardNow(), (mark.x1.baseVal.value / wide) * seconds!]);
+            if (all.length < long! * 60) requestAnimationFrame(look);
+            else resolve(all);
+          };
+          requestAnimationFrame(look);
+        }),
+      [to - from, turn / speed + 0.5],
+    );
+    const { samples, rate, from: began } = await recordedSamples(page);
+    const heardAt = began + fineLine(samples, rate).find(({ midi }) => isAbove(midi))!.ms / 1000;
+    const [, place] = seen.findLast(([heard]) => heard <= heardAt)!;
+    // (It is drawn for the moment at which it is seen, two pictures later.)
+    const early = (place - turn) / speed;
+    expect(early, `${speed}`).toBeGreaterThan(-0.01);
+    expect(early, `${speed}`).toBeLessThan(0.06);
+  }
 });
 
 test('the two halves of a line of verse are equally wide, side by side or one under the other', async ({

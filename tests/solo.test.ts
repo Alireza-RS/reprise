@@ -13,6 +13,7 @@ import { phrasesOf, shortPhrasesOf } from '../src/engine/solo/phrases';
 import { slowed } from '../src/engine/solo/slower';
 import {
   cutInTwo,
+  heldOn,
   joined,
   knownOf,
   movedInto,
@@ -52,6 +53,13 @@ describe('a solo', () => {
     const rungs = known.rungs.map(({ midi }) => centsFrom(home, midi));
     expect(rungs).toHaveLength(asked.length);
     rungs.forEach((cents, i) => expect(Math.abs(cents - asked[i]!)).toBeLessThan(15));
+    // To hear one of them there is a note on it that is held, and rather one without tahrir.
+    for (const rung of known.rungs) {
+      const { from, to, midi } = heldOn(rung, known)!;
+      expect(Math.abs(midi - rung.midi)).toBeLessThan(0.25);
+      expect(to - from).toBeGreaterThan(300);
+      expect(known.flips.some(({ ms }) => ms > from && ms < to)).toBe(false);
+    }
   });
 
   it('has its flips found, every one and no other', () => {

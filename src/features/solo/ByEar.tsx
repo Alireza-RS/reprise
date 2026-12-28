@@ -76,7 +76,7 @@ const WORDS: readonly {
   {
     name: ['درآمد', 'Daramad'],
     says: [
-      'شروع آواز: چند تا جملهٔ آروم که گوش رو با اون دستگاه آشنا می‌کنه. «درآمد ماهور» یعنی شروع یه آواز با نت‌های ماهور.',
+      'شروع آواز: چند تا جمله آروم که گوش رو با اون دستگاه آشنا می‌کنه. «درآمد ماهور» یعنی شروع یه آواز با نت‌های ماهور.',
       'The beginning of an avaz: a few calm phrases that let the ear get to know the dastgah. The daramad of Mahur is the beginning of an avaz with the notes of Mahur.',
     ],
     sounds: [],
@@ -91,7 +91,7 @@ const WORDS: readonly {
       { says: ['بدون تحریر', 'Without tahrir'], line: () => sungAs([[0, 1.5]]) },
       { says: ['با تحریر', 'With tahrir'], line: () => heldWith('flips') },
     ],
-    more: { lesson: 'tahrir', says: ['بیشتر دربارهٔ تحریر', 'More about tahrir'] },
+    more: { lesson: 'tahrir', says: ['بیشتر درباره تحریر', 'More about tahrir'] },
   },
 ];
 

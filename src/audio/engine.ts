@@ -451,8 +451,8 @@ export function playSamples(
 }
 
 export interface Playing {
-  /** How far into the recording the sound is, in ms, as heard. */
-  position(): number;
+  /** How far into the recording the sound is, in ms, as heard: now, or at another moment of the page's clock. */
+  position(when?: number): number;
   stop(): void;
 }
 
@@ -488,7 +488,7 @@ export function playRecorded(
   source.start(from);
   noteOwnSound(null, from, from + sounds, level);
   return {
-    position: () => (audioTimeOf(performance.now()) - from) * 1000,
+    position: (when = performance.now()) => (audioTimeOf(when) - from) * 1000,
     stop() {
       source.onended = null;
       source.stop();

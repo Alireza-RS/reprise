@@ -35,6 +35,7 @@ import { CLICK_HZ } from '../../engine/time/clicksound';
 import { OnsetDetector } from '../../engine/time/onsets';
 import { TEMPO_MAX, TEMPO_MIN, clampTempo } from '../../engine/time/tempo';
 import { taps } from '../../input/hub';
+import { Fold } from '../../ui/Fold';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, KIND_WORDS } from './parts';
 import { rem } from '../../ui/rem';
@@ -213,7 +214,7 @@ function Metronome() {
         {prefs.value.clickAccent ? 'The first beat of each bar clicks higher. ' : ''}The same
         loudness is used in every timed drill.
       </p>
-      <details>
+      <Fold name="exact-beat">
         <summary>How the app keeps the beat exact</summary>
         <p class="small">
           {HOST === 'obsidian' ? 'Obsidian' : 'A browser'} has two clocks. Its timers are loose:
@@ -223,7 +224,7 @@ function Metronome() {
           of a second ahead. Each click that falls inside that window is handed to the sound card
           with its exact time. The timer can be sloppy; the click cannot.
         </p>
-      </details>
+      </Fold>
     </section>
   );
 }

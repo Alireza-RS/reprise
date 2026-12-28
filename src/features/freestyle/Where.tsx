@@ -7,6 +7,7 @@ import { plural } from '../../app/format';
 import { barNow, isOn, position } from '../../app/player';
 import { placed, type Place, type Under } from '../../engine/freestyle/plan';
 import type { PiecePart } from '../../engine/player/piece';
+import { Fold } from '../../ui/Fold';
 import { RangeInput } from '../../ui/RangeInput';
 import { change, isPlayingOn, stand, usualUnder, type Desk } from './desk';
 import { backCalled, placeCalled, whoseTurn } from './words';
@@ -224,7 +225,7 @@ function More({ desk }: { desk: Desk }) {
   const hasMany = parts.length > 1;
   if (!canSlow && !hasMany) return null;
   return (
-    <details class="fold" data-testid="free-more">
+    <Fold name="free-more" class="fold" data-testid="free-more">
       <summary>
         {[...(canSlow ? ['Speed'] : []), ...(hasMany ? ['who steps back'] : [])]
           .join(', and ')
@@ -232,7 +233,7 @@ function More({ desk }: { desk: Desk }) {
       </summary>
       {canSlow && <Speed desk={desk} />}
       {hasMany && <WhoStays desk={desk} parts={parts} />}
-    </details>
+    </Fold>
   );
 }
 

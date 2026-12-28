@@ -162,6 +162,11 @@ function buildRoom({ delaySeconds, roomGain }: { delaySeconds: number; roomGain:
     }
   };
   w.__audioNow = () => contexts[0]?.currentTime ?? null;
+  /** What leaves the speakers just now, by when it was made on the audio clock, in seconds. */
+  w.__heardNow = () => {
+    const { contextTime = 0, performanceTime = 0 } = contexts[0]!.getOutputTimestamp();
+    return contextTime + (performance.now() - performanceTime) / 1000;
+  };
   w.__isMicOn = () => isAsked && theRoom().stream.getTracks().some(isLive);
   w.__pullOutMic = () => {
     for (const track of theRoom().stream.getTracks()) {

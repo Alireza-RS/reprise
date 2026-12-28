@@ -45,6 +45,7 @@ import { noteName, spelledToMidi } from '../../engine/music/notes';
 import type { Song } from '../../engine/songs/library';
 import { notes, type NoteEvent } from '../../input/hub';
 import { Dock } from '../../ui/Dock';
+import { Fold } from '../../ui/Fold';
 import { Notation } from '../../ui/Notation';
 import { PageTop } from '../../ui/PageTop';
 import { SoundsLine } from '../../ui/SoundsLine';
@@ -150,21 +151,6 @@ function Beats({ count }: { count: Count }) {
         ))}
       </span>
     </span>
-  );
-}
-
-function Fold(props: { title: string; testId: string; children: () => ComponentChildren }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <details
-      class="fold"
-      open={open}
-      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
-      data-testid={props.testId}
-    >
-      <summary>{props.title}</summary>
-      {open && props.children()}
-    </details>
   );
 }
 
@@ -545,26 +531,36 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
         )}
       </div>
       {first && isOther && (
-        <Fold title="The notes as they first arrived" testId="fold-original">
-          {() => (
+        <Fold name={`fold-original/${draftId}`} class="fold" data-testid="fold-original">
+          {(isOpen) => (
             <>
-              <Notation
-                abc={writeSheet(someBars(readAbc(first), from, last - 1), { bare: true }).abc}
-                label="The notes as they first arrived"
-              />
-              <button
-                type="button"
-                onClick={() => act((p) => onto(p, { ...readAbc(first), title: p.sheet.title }))}
-                data-testid="from-original"
-              >
-                Start again from these
-              </button>
+              <summary>The notes as they first arrived</summary>
+              {isOpen && (
+                <>
+                  <Notation
+                    abc={writeSheet(someBars(readAbc(first), from, last - 1), { bare: true }).abc}
+                    label="The notes as they first arrived"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => act((p) => onto(p, { ...readAbc(first), title: p.sheet.title }))}
+                    data-testid="from-original"
+                  >
+                    Start again from these
+                  </button>
+                </>
+              )}
             </>
           )}
         </Fold>
       )}
-      <Fold title="The page as text" testId="fold-text">
-        {() => <AsText sheet={sheet} onRead={(next) => act((p) => onto(p, next))} />}
+      <Fold name={`fold-text/${draftId}`} class="fold" data-testid="fold-text">
+        {(isOpen) => (
+          <>
+            <summary>The page as text</summary>
+            {isOpen && <AsText sheet={sheet} onRead={(next) => act((p) => onto(p, next))} />}
+          </>
+        )}
       </Fold>
       {isFinishing && (
         <Finish

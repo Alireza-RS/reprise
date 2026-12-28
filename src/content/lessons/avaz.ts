@@ -30,7 +30,7 @@ const BETWEEN_KEYS: LessonInFarsi = {
     'The notes of a piano are fixed. A singer can also sing between two keys, and in traditional avaz that is just what happens.',
   ],
   opening: [
-    'یه نوازنده تارش رو برمی‌داره و یه نت می‌زنه. گوش می‌کنه، یکی از نخ‌هایی رو که دور دستهٔ ساز بسته شده یه کم جابه‌جا می‌کنه، دوباره می‌زنه و سر تکون می‌ده: حالا درست شد. ولی اگه کنارش پیانو بود، این نت رو روی هیچ کلیدی پیدا نمی‌کردی. پس از کجا می‌دونه که درسته؟',
+    'یه نوازنده تارش رو برمی‌داره و یه نت می‌زنه. گوش می‌کنه، یکی از نخ‌هایی رو که دور دسته ساز بسته شده یه کم جابه‌جا می‌کنه، دوباره می‌زنه و سر تکون می‌ده: حالا درست شد. ولی اگه کنارش پیانو بود، این نت رو روی هیچ کلیدی پیدا نمی‌کردی. پس از کجا می‌دونه که درسته؟',
     'A player picks up a tar and plays a note. They listen, move one of the threads that are tied around the neck a little, play it again, and nod: now it is right. But if there were a piano beside them, you would not find this note on any of its keys. So how do they know that it is right?',
   ],
   steps: [
@@ -38,7 +38,7 @@ const BETWEEN_KEYS: LessonInFarsi = {
       title: ['نت‌های تار رو می‌شه جابه‌جا کرد', 'The notes of a tar can be moved'],
       text: [
         [
-          'انگشتت رو بذار روی سیم: حالا فقط یه تیکهٔ کوتاه‌تر از سیم می‌لرزه. هر چی این تیکه کوتاه‌تر باشه، تندتر می‌لرزه، و هر چی تندتر بلرزه، صدا بالاتره. نخ‌هایی که دور دستهٔ تار بسته شده نشون می‌ده انگشتت کجا بره. به این نخ‌ها می‌گن *پرده*.',
+          'انگشتت رو بذار روی سیم: حالا فقط یه تیکه کوتاه‌تر از سیم می‌لرزه. هر چی این تیکه کوتاه‌تر باشه، تندتر می‌لرزه، و هر چی تندتر بلرزه، صدا بالاتره. نخ‌هایی که دور دسته تار بسته شده نشون می‌ده انگشتت کجا بره. به این نخ‌ها می‌گن *پرده*.',
           'Put a finger on the string: now only a shorter piece of it swings. The shorter this piece, the faster it swings, and the faster it swings, the higher it sounds. The threads tied around the neck of the tar show where the finger goes. They are called *parde*, frets.',
         ],
         [
@@ -95,7 +95,7 @@ const BETWEEN_KEYS: LessonInFarsi = {
       ],
       after: [
         [
-          'صدا چند بار به جایی بین ۱ و ۲ برگشت، ولی روی خود ۱ یا ۲ نموند. و ببین وقتی صدا از یه نت به یه نت دیگه سُر می‌خوره چقدر کم شن می‌مونه: از همهٔ ارتفاع‌ها رد می‌شه و روی هیچ‌کدوم نمی‌مونه.',
+          'صدا چند بار به جایی بین ۱ و ۲ برگشت، ولی روی خود ۱ یا ۲ نموند. و ببین وقتی صدا از یه نت به یه نت دیگه سُر می‌خوره چقدر کم شن می‌مونه: از همه ارتفاع‌ها رد می‌شه و روی هیچ‌کدوم نمی‌مونه.',
           'The voice came back to a place between 1 and 2 several times, but never stayed on 1 or on 2. And see how little sand is left where the voice slides from one note to another: it passes through every height and stops at none.',
         ],
       ],
@@ -124,7 +124,7 @@ const BETWEEN_KEYS: LessonInFarsi = {
           'Somebody who wants to sing the note of a key and cannot, sings a little too high one time and a little too low the next. Somebody who wants a note between two keys sings the same one every time. So it does not matter how far a note is from a key. What matters is that it is in the same place every time.',
         ],
         [
-          'محمود کریمی استاد آواز بود و آواز همهٔ دستگاه‌ها رو خونده و ضبط کرده. ۱۵ تا از آوازهایی که توی شور خونده اندازه‌گیری شده. روی پیانو، اولین نت بالای نت اصلی یا ۱ کلید بالاتره یا ۲ کلید. نتی که کریمی می‌خوند به طور متوسط ۱.۴ کلید بالاتر بود، و از اونجا تا نت بعدی ۱.۵ کلید. و از یه آواز به یه آواز دیگه معمولاً کمتر از ۰.۱ کلید فرق می‌کرد. این خارج خوندن نیست. خودش همین نت رو می‌خواسته.',
+          'محمود کریمی استاد آواز بود و آواز همه دستگاه‌ها رو خونده و ضبط کرده. ۱۵ تا از آوازهایی که توی شور خونده اندازه‌گیری شده. روی پیانو، اولین نت بالای نت اصلی یا ۱ کلید بالاتره یا ۲ کلید. نتی که کریمی می‌خوند به طور متوسط ۱.۴ کلید بالاتر بود، و از اونجا تا نت بعدی ۱.۵ کلید. و از یه آواز به یه آواز دیگه معمولاً کمتر از ۰.۱ کلید فرق می‌کرد. این خارج خوندن نیست. خودش همین نت رو می‌خواسته.',
           'Mahmud Karimi was a master who sang and recorded the avaz of every dastgah. Researchers have measured 15 pieces of his Shur. On a piano, the first note above the home note is either 1 key higher or 2. The one that Karimi sings was 1.4 keys higher on average, and from there it was 1.5 keys to the next. And from piece to piece it usually varied by less than 0.1 of a key. That is not singing out of tune. This is the note he wants.',
         ],
       ],
@@ -306,7 +306,7 @@ const BETWEEN_KEYS: LessonInFarsi = {
       ],
       answer: 1,
       explain: [
-        'شن نشون می‌ده صدا هر جا چقدر مونده. وقتی سُر می‌خوره، وقتش کمه و همون رو هم بین همهٔ ارتفاع‌ها پخش می‌کنه.',
+        'شن نشون می‌ده صدا هر جا چقدر مونده. وقتی سُر می‌خوره، وقتش کمه و همون رو هم بین همه ارتفاع‌ها پخش می‌کنه.',
         'The sand shows how much time the voice spent at each place. A slide has little time, and spreads it over all the heights.',
       ],
       because: [
@@ -382,7 +382,7 @@ const BETWEEN_KEYS: LessonInFarsi = {
     },
   ],
   limits: [
-    'این‌ها نت‌های یه خواننده توی یه دستگاهه، و بقیهٔ خواننده‌ها یه کم جور دیگه می‌خونن. تپه فقط نشون می‌ده صدا به کجا برگشته، نه اینکه چرا: ممکنه کسی از روی عادت یه نت رو همیشه یه کم بالا بخونه. اینکه چی قشنگه رو استاد می‌دونه، نه اپ. و اگه یه ساز همراه خواننده بزنه، اپ نت‌ها رو درست پیدا نمی‌کنه.',
+    'این‌ها نت‌های یه خواننده توی یه دستگاهه، و بقیه خواننده‌ها یه کم جور دیگه می‌خونن. تپه فقط نشون می‌ده صدا به کجا برگشته، نه اینکه چرا: ممکنه کسی از روی عادت یه نت رو همیشه یه کم بالا بخونه. اینکه چی قشنگه رو استاد می‌دونه، نه اپ. و اگه یه ساز همراه خواننده بزنه، اپ نت‌ها رو درست پیدا نمی‌کنه.',
     'These are the notes of one singer in one dastgah, and other singers sing them a little differently. A heap only shows where a voice came back to, and not why: somebody may always sing one note a little high out of habit. What is beautiful a master knows, and not the app. And where an instrument plays along with the singer, the app does not find the notes properly.',
   ],
   sources: [
@@ -476,7 +476,7 @@ const TAHRIR: LessonInFarsi = {
       ],
       after: [
         [
-          'ویبراتو تحریر نیست. توی ویبراتو صدا نرم دور نت تاب می‌خوره. صدای ۱۰ تا خوانندهٔ کلاسیک غربی اندازه‌گیری شده: به طور متوسط ۰.۷ کلید پیانو به هر طرف می‌رفت، هر ثانیه ۶ بار. توی تحریر، صدا یه‌دفعه بالا می‌پره و خیلی بالاتر می‌ره.',
+          'ویبراتو تحریر نیست. توی ویبراتو صدا نرم دور نت تاب می‌خوره. صدای ۱۰ تا خواننده کلاسیک غربی اندازه‌گیری شده: به طور متوسط ۰.۷ کلید پیانو به هر طرف می‌رفت، هر ثانیه ۶ بار. توی تحریر، صدا یه‌دفعه بالا می‌پره و خیلی بالاتر می‌ره.',
           'Vibrato is not tahrir. In vibrato the voice swings softly around the note. The voices of 10 Western classical singers were measured: they went 0.7 of a piano key to either side on average, 6 times a second. In tahrir the voice leaps up all at once, and goes much higher.',
         ],
       ],
@@ -506,7 +506,7 @@ const TAHRIR: LessonInFarsi = {
           'They can swing in two ways. Say “ah” in your ordinary voice: the folds are thick and meet firmly. That is the full voice. Now say it high and light, as if you were imitating a child: the folds have become thin, and only their edges swing. That is the thin voice. English calls the two chest voice and falsetto.',
         ],
         [
-          'بین این دو تا چیزی نیست: یا اینه یا اون، مثل چراغ که یا روشنه یا خاموش. برای همین صدا می‌پره. صدای پسرها هم وقتی دورگه می‌شه همین‌طوری می‌پره، ولی دست خودشون نیست. خوانندهٔ آواز یاد گرفته که دست خودش باشه.',
+          'بین این دو تا چیزی نیست: یا اینه یا اون، مثل چراغ که یا روشنه یا خاموش. برای همین صدا می‌پره. صدای پسرها هم وقتی دورگه می‌شه همین‌طوری می‌پره، ولی دست خودشون نیست. کسی که آواز می‌خونه یاد گرفته که دست خودش باشه.',
           'There is nothing between the two: it is the one or the other, like a light that is either on or off. That is why the voice leaps. The voices of boys leap in the same way when they break, but they cannot help it. A singer of avaz has learned to do it at will.',
         ],
       ],
@@ -518,7 +518,7 @@ const TAHRIR: LessonInFarsi = {
       ],
       text: [
         [
-          'یه آزمایشگاه توی پاریس دو تا صفحهٔ کوچیک روی گلوی شجریان گذاشت که نشون می‌ده تارهای صوتی کی به هم می‌خورن. همین کار رو با شاگردش سولماز بدری هم کرد. با هر پرش، تارها توی ۲ یا ۳ لرزش از صدای پُر به صدای نازک می‌رفتن و بعد یه کم نرم‌تر برمی‌گشتن. صدای نازک فقط ۲۵ تا ۸۰ میلی‌ثانیه طول می‌کشید (۱ ثانیه ۱۰۰۰ میلی‌ثانیه‌ست).',
+          'یه آزمایشگاه توی پاریس دو تا صفحه کوچیک روی گلوی شجریان گذاشت که نشون می‌ده تارهای صوتی کی به هم می‌خورن. همین کار رو با شاگردش سولماز بدری هم کرد. با هر پرش، تارها توی ۲ یا ۳ لرزش از صدای پُر به صدای نازک می‌رفتن و بعد یه کم نرم‌تر برمی‌گشتن. صدای نازک فقط ۲۵ تا ۸۰ میلی‌ثانیه طول می‌کشید (۱ ثانیه ۱۰۰۰ میلی‌ثانیه‌ست).',
           'In a laboratory in Paris two small plates were put on Shajarian’s throat that show when the vocal folds meet. The same was done with Solmaz Badri, who had learned from him. In every leap the folds went from the full voice to the thin one within 2 or 3 vibrations, and then came back a little more softly. The thin voice lasted only 25 to 80 milliseconds (1 second is 1000 milliseconds).',
         ],
         [
@@ -543,7 +543,7 @@ const TAHRIR: LessonInFarsi = {
           `Tap the hammer’s on the table with a finger: ${pattern('112')}, ${pattern('112')}. Now there and back: ${pattern('1232')}, ${pattern('1232')}. And this one, which is among the best known: ${pattern('12322')}. Do not sing yet, only count. Once your ear knows a pattern, it will find it in avaz that you have been hearing for years.`,
         ],
         [
-          'چند تا الگو پشت سر هم یه جمله می‌سازن، یه جملهٔ بدون کلمه. ولی این هم اندازه داره: شجریان می‌گه اگه یه الگو بیشتر از ۳ بار تکرار بشه، شنونده خسته می‌شه.',
+          'چند تا الگو پشت سر هم یه جمله می‌سازن، یه جمله بدون کلمه. ولی این هم اندازه داره: شجریان می‌گه اگه یه الگو بیشتر از ۳ بار تکرار بشه، شنونده خسته می‌شه.',
           'A few patterns in a row make a phrase, a phrase without words. But there is a measure to this too: if a pattern comes more than 3 times, says Shajarian, the listener gets tired.',
         ],
       ],
@@ -556,7 +556,7 @@ const TAHRIR: LessonInFarsi = {
           'The blink of an eye takes at least 100 milliseconds. The leap of a voice is shorter still: you hear that something happened, but you do not hear what. And what you have not heard you cannot sing.',
         ],
         [
-          'پس آهسته‌ش کن. اگه ۴ برابر آهسته‌تر بشه، ۴۰ میلی‌ثانیه می‌شه ۱۶۰ میلی‌ثانیه، و این رو می‌شه شنید. صفحهٔ گرامافون رو که آهسته‌تر بچرخونی، صدا پایین هم می‌آد. اینجا نه: جمله کش می‌آد، ولی هر نت سر جای خودش می‌مونه.',
+          'پس آهسته‌ش کن. اگه ۴ برابر آهسته‌تر بشه، ۴۰ میلی‌ثانیه می‌شه ۱۶۰ میلی‌ثانیه، و این رو می‌شه شنید. صفحه گرامافون رو که آهسته‌تر بچرخونی، صدا پایین هم می‌آد. اینجا نه: جمله کش می‌آد، ولی هر نت سر جای خودش می‌مونه.',
           'So slow it down. Where it is 4 times as slow, 40 milliseconds become 160, and that can be heard. Turn a gramophone record more slowly, and the voice gets lower as well. Not here: the phrase is stretched, but every note stays where it is.',
         ],
       ],
@@ -565,7 +565,7 @@ const TAHRIR: LessonInFarsi = {
       title: ['از کجا شروع کنی و کی بس کنی', 'Where to begin, and when to stop'],
       text: [
         [
-          'راحت بشین. نفس خیلی عمیق لازم نیست: شجریان می‌گه اگه سه‌چهارم ریه پر بشه کافیه، و هر چی کمتر فوت کنی بهتره. دهنت رو زیاد باز نکن، اندازهٔ یه انگشت. و زور نزن: وقتی زور می‌زنی، تارهای صوتی کلفت می‌مونن و صدا نمی‌پره.',
+          'راحت بشین. نفس خیلی عمیق لازم نیست: شجریان می‌گه اگه سه‌چهارم ریه پر بشه کافیه، و هر چی کمتر فوت کنی بهتره. دهنت رو زیاد باز نکن، اندازه یه انگشت. و زور نزن: وقتی زور می‌زنی، تارهای صوتی کلفت می‌مونن و صدا نمی‌پره.',
           'Sit comfortably. You need no very deep breath: lungs that are three quarters full are enough, says Shajarian, and the less you blow the better. Do not open your mouth wide, a finger’s width will do. And do not push: when you push, the vocal folds stay thick, and the voice does not leap.',
         ],
         [
@@ -784,7 +784,7 @@ const TAHRIR: LessonInFarsi = {
   sources: [
     {
       text: 'Mohammad-Reza Shajarian (2000), The vocal techniques of the music of Iran. Honar, no. 45',
-      farsi: 'محمدرضا شجریان (۱۳۷۹)، تکنیک‌های آوازی موسیقی ایران. فصلنامهٔ هنر، شمارهٔ ۴۵',
+      farsi: 'محمدرضا شجریان (۱۳۷۹)، تکنیک‌های آوازی موسیقی ایران. فصلنامه هنر، شماره ۴۵',
       url: 'https://www.khabaronline.ir/news/1816945/',
     },
     {
@@ -793,7 +793,7 @@ const TAHRIR: LessonInFarsi = {
     },
     {
       text: 'Encyclopaedia of the World of Islam, Tahrir (music): the words of Maraghi',
-      farsi: 'دانشنامهٔ جهان اسلام، تحریر (موسیقی)',
+      farsi: 'دانشنامه جهان اسلام، تحریر (موسیقی)',
       url: 'https://fa.wikifeqh.ir/%D8%AA%D8%AD%D8%B1%DB%8C%D8%B1_(%D9%85%D9%88%D8%B3%DB%8C%D9%82%DB%8C)',
     },
     {

@@ -3,11 +3,10 @@
 // There is one thing to do at a time, and one large button for it. What makes
 // it easier is folded away under the picture.
 
-import { signal, useSignal } from '@preact/signals';
+import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Both } from '../../app/farsi';
-import { viewWindow } from '../../app/host';
 import { micTrouble } from '../../app/micwords';
 import { learner, prefs } from '../../app/state';
 import { audio, audioReady, feedbackSound, playRecorded, type Playing } from '../../audio/engine';
@@ -23,6 +22,7 @@ import { nameOfPhrase, phraseOf, type Known, type Solo } from '../../engine/solo
 import { middle, type VoicePoint } from '../../engine/voice/line';
 import { Dock } from '../../ui/Dock';
 import { Lines, Named, spoken } from '../../ui/farsi';
+import { Fold } from '../../ui/Fold';
 import { isOwn, useHearing } from '../voice/hearing';
 import { hearsItself } from '../voice/itself';
 import { useResultInView } from '../voice/parts';
@@ -149,7 +149,6 @@ export function PhraseTry(props: {
   const [isMissing, setMissing] = useState(false);
   const [tried, setTried] = useState<Tried | null>(null);
   const [isReplaying, setReplaying] = useState(false);
-  const at = useSignal<number | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const live = useRef({
     isHere: true,
@@ -170,7 +169,6 @@ export function PhraseTry(props: {
     now.playing?.stop();
     now.playing = null;
     now.blocks = null;
-    at.value = null;
     setReplaying(false);
   };
   const rest = () => setPhase('rest');
@@ -225,7 +223,6 @@ export function PhraseTry(props: {
     const ended = () => {
       if (!isWanted()) return;
       live.current.playing = null;
-      at.value = null;
       then();
     };
     // Somebody who answers at once is heard at once: what comes after the singer's last note is silence.
@@ -360,21 +357,11 @@ export function PhraseTry(props: {
   // ---- the picture ----
 
   const isMoving = phase === 'playing' || phase === 'singing';
-  useLayoutEffect(() => {
-    if (phase !== 'playing') return;
-    const view = viewWindow();
-    let frame = 0;
-    const step = () => {
-      const { playing } = live.current;
-      at.value = playing && playing.speed > 0 ? playing.position() * playing.speed : null;
-      frame = view.requestAnimationFrame(step);
-    };
-    frame = view.requestAnimationFrame(step);
-    return () => {
-      view.cancelAnimationFrame(frame);
-      at.value = null;
-    };
-  }, [phase]);
+  /** How far the singer will have come at a moment of the page's clock, in ms of the phrase. Null while nobody sings it. */
+  const at = (when: number): number | null => {
+    const { playing } = live.current;
+    return playing && playing.speed > 0 ? playing.position(when) * playing.speed : null;
+  };
 
   /** The learner's line: as it was judged, or while it is sung as it comes, begun where the singer begins. */
   const centre = useMemo(() => middle(phrase.melody.map(({ midi }) => midi)), [phrase]);
@@ -573,7 +560,7 @@ export function PhraseTry(props: {
             </button>
             {told && !told.isRight && onSkip && (
               <button type="button" class="quiet" onClick={onSkip} data-testid="skip-solo">
-                <Named of={['فعلاً برو جملهٔ بعدی', 'On to the next one for now']} />
+                <Named of={['فعلاً برو جمله بعدی', 'On to the next one for now']} />
               </button>
             )}
           </div>
@@ -586,7 +573,11 @@ export function PhraseTry(props: {
           <Lines of={leaps} />
         </div>
       )}
-      <details class="fold easier" open={speed.value !== 1 || drone.isOn || moved !== 0}>
+      <Fold
+        name="phrase-easier"
+        class="fold easier"
+        open={speed.value !== 1 || drone.isOn || moved !== 0}
+      >
         <summary data-testid="too-hard">
           <Named of={['سخته؟', 'Too hard?']} />
         </summary>
@@ -641,7 +632,7 @@ export function PhraseTry(props: {
           />
         )}
         {props.children}
-      </details>
+      </Fold>
     </div>
   );
 }

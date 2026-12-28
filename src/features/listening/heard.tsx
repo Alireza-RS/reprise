@@ -6,6 +6,7 @@ import { STRAIGHT, SURELY_KEY, SWUNG, type Sound } from '../../engine/listen/sou
 import { tempoRelation } from '../../engine/listen/tempo';
 import { keyLabel, keyRelation } from '../../engine/listen/tonic';
 import type { Heard, Listening } from '../../engine/listen/verdicts';
+import { Fold } from '../../ui/Fold';
 
 /** A beat less plain than this is as good as none: made-up songs without a drum came out around it. */
 const HARDLY_A_BEAT = 0.15;
@@ -136,7 +137,7 @@ export function HeardCard(props: { heard: Heard; yours?: Listening; title?: stri
         </tbody>
       </table>
       {yours && <BesideYours sound={best} yours={yours} />}
-      <details>
+      <Fold name="how-it-knows">
         <summary>How it knows, and how far to believe it</summary>
         <p class="small">
           The app cuts the sound into slices, a hundred to the second. A note or a hit begins where
@@ -154,7 +155,7 @@ export function HeardCard(props: { heard: Heard; yours?: Listening; title?: stri
             ? 'A room and a microphone colour every sound, so the balance point means little by itself. It is good for setting records beside each other that were heard in the same place.'
             : 'Measured straight from the file, so nothing of a room is in it. The app never sets such numbers beside those that came through a microphone.'}
         </p>
-      </details>
+      </Fold>
     </section>
   );
 }

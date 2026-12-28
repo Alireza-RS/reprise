@@ -114,8 +114,8 @@ export function aboutRecording(
 
 export const goOnWith = (phrase: number): Both =>
   phrase === 1
-    ? ['از جملهٔ اول شروع کن', 'Begin with the first phrase']
-    : [`از جملهٔ ${digits(phrase)} ادامه بده`, `Go on from phrase ${phrase}`];
+    ? ['از جمله اول شروع کن', 'Begin with the first phrase']
+    : [`از جمله ${digits(phrase)} ادامه بده`, `Go on from phrase ${phrase}`];
 
 export const roomHears = (seconds: number): Both => [
   `میکروفن روشنه: ${clock(seconds)}. حالا آهنگ رو پخش کن. وقتی اون تیکه تموم شد، «${DONE[0]}» رو بزن.`,
@@ -139,11 +139,11 @@ export const aboutPhrase = (seconds: number, flips: readonly Flip[]): Both => {
 
 /** Where a phrase is named by itself. */
 export const phraseOfAll = (phrase: number, all: number): Both => [
-  `جملهٔ ${digits(phrase)} از ${digits(all)}`,
+  `جمله ${digits(phrase)} از ${digits(all)}`,
   `Phrase ${phrase} of ${all}`,
 ];
 export const phraseIn = (title: string, phrase: number): Both => [
-  `«${title}»، جملهٔ ${digits(phrase)}`,
+  `«${title}»، جمله ${digits(phrase)}`,
   `“${title}”, phrase ${phrase}`,
 ];
 
@@ -217,6 +217,23 @@ export function onPiano(home: number, midi: number): Both {
       ];
 }
 
+/** What there is to know of the ladder of a recording, or of one of which only the notes were kept. */
+export const aboutLadder = (isRecorded: boolean): Both => {
+  const [fa, en] = isRecorded
+    ? [
+        'روی هر نت بزن تا با صدای خود خواننده بشنوی، و روی هر کلید تا با پیانو بشنوی.',
+        'Touch a note to hear it in the singer’s own voice, and a key to hear it on a piano.',
+      ]
+    : [
+        'روی هر نت بزن تا بشنوی، و روی هر کلید تا با پیانو بشنوی. صدای خواننده اینجا ذخیره نشده، برای همین ویولن‌سل به جاش می‌زنه.',
+        'Touch a note to hear it, and a key to hear it on a piano. The singer’s voice was not kept here, so a cello plays instead.',
+      ];
+  return [
+    `${fa} هر چی خطش بلندتره، خواننده بیشتر روش مونده. پررنگ‌ترها بین دو تا کلید می‌افتن: پیانو اون‌ها رو نداره.`,
+    `${en} The longer its bar, the longer the singer stays on it. The stronger ones lie between two keys: a piano does not have them.`,
+  ];
+};
+
 export const stayedFor = (share: number): Both => {
   const [fa, en] = percent(share);
   return [
@@ -230,8 +247,8 @@ export const stayedFor = (share: number): Both => {
 /** Which of the held notes is spoken of, counted from 0. */
 const heldNote = (i: number, all: number): Both =>
   i === all - 1 && all > 2
-    ? ['نت کشیدهٔ آخر', 'The last held note']
-    : [`نت کشیدهٔ ${digits(i + 1)}`, `Held note ${i + 1}`];
+    ? ['نت کشیده آخر', 'The last held note']
+    : [`نت کشیده ${digits(i + 1)}`, `Held note ${i + 1}`];
 
 /** What to say of a note that was not met, where there are others beside it. */
 function aboutNote({ outcome, off, isPianos }: Met, [fa, en]: Both): Both {
@@ -262,7 +279,7 @@ function headOf(met: number, all: number): Both {
   if (met === all)
     return all === 1
       ? ['آفرین! نت رو درست خوندی.', 'Well done! You sang the note right.']
-      : ['آفرین! همهٔ نت‌های کشیده رو درست خوندی.', 'Well done! You sang every held note right.'];
+      : ['آفرین! همه نت‌های کشیده رو درست خوندی.', 'Well done! You sang every held note right.'];
   if (met === 0)
     return [
       `هنوز هیچ‌کدوم از ${digits(all)} نت کشیده درست نیست.`,
@@ -305,9 +322,9 @@ export function toldOf(phrase: Phrase, answer: Answer): Told {
   /** How many of the steps from one note to the next were right. */
   const rightSteps: Both =
     taken === steps
-      ? ['فاصلهٔ نت‌ها از هم درست بود', 'The distances between the notes were right']
+      ? ['فاصله نت‌ها از هم درست بود', 'The distances between the notes were right']
       : [
-          `از ${digits(steps)} فاصلهٔ بین نت‌ها، ${digits(taken)} تاش درست بود`,
+          `از ${digits(steps)} فاصله بین نت‌ها، ${digits(taken)} تاش درست بود`,
           `${taken} of the ${steps} distances between the notes ${taken === 1 ? 'was' : 'were'} right`,
         ];
   const [fa, en] = further(by * 100);
@@ -328,7 +345,7 @@ export function toldOf(phrase: Phrase, answer: Answer): Told {
             'You stopped before the first held note, and the phrase goes on.',
           ]
         : [
-            `بعد از نت کشیدهٔ ${digits(stopped)} تموم کردی، ولی جمله ادامه داره.`,
+            `بعد از نت کشیده ${digits(stopped)} تموم کردی، ولی جمله ادامه داره.`,
             `You stopped after held note ${stopped}, and the phrase goes on.`,
           ],
     );
@@ -346,7 +363,7 @@ export function toldOf(phrase: Phrase, answer: Answer): Told {
     more.push(
       taken === 0
         ? [
-            'فاصلهٔ بین نت‌ها هم هنوز درست نیست.',
+            'فاصله بین نت‌ها هم هنوز درست نیست.',
             'The distances between the notes are not right yet either.',
           ]
         : [`${rightSteps[0]}.`, `${rightSteps[1]}.`],
@@ -360,7 +377,7 @@ export function toldOf(phrase: Phrase, answer: Answer): Told {
     else if (longest && !missed) more.push(aboutNote(longest.note, heldNote(longest.i, all)));
     if (Math.abs(by) >= 0.2)
       more.push([
-        `همه‌ش ${fa} بود. عیبی نداره: مهم اینه که فاصلهٔ نت‌ها از هم درست باشه.`,
+        `همه‌ش ${fa} بود. عیبی نداره: مهم اینه که فاصله نت‌ها از هم درست باشه.`,
         `All of it was ${en}. That is fine: what counts is that the distances between the notes are right.`,
       ]);
   }

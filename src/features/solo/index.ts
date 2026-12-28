@@ -15,5 +15,5 @@ registerScreen(
   'avaz',
   ([id, place]) => (place ? `Phrase ${place}` : (titleOf(id) ?? 'Avaz')),
   AvazScreen,
-  ([id, place]) => (place ? `جملهٔ ${digits(place)}` : (titleOf(id) ?? NAME[0])),
+  ([id, place]) => (place ? `جمله ${digits(place)}` : (titleOf(id) ?? NAME[0])),
 );

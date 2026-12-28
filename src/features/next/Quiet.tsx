@@ -21,11 +21,15 @@ import {
 } from '../../engine/next/plays';
 import { seedFrom, shuffled } from '../../engine/random';
 import type { JudgedSong } from '../../engine/taste/songs';
+import { Fold, forgetLeft } from '../../ui/Fold';
 import { PLAYS } from './known';
 import { listSays, spanSays } from './words';
 
 /** So many are shown at first, and with each press more. */
 const SHOWN = 3;
+
+/** What the place where a list is given is remembered by, open or closed. */
+const GIVE = 'take-in-plays';
 
 /** Months and years a list may be about, the latest first. */
 function spans(date: Date): Span[] {
@@ -68,11 +72,13 @@ function TakeIn({ had }: { had: readonly PlayList[] }) {
   const keep = async () => {
     for (const list of lists) await store.putDoc<PlayList>(PLAYS, list.span, list);
     docsVersion.value += 1;
+    // (With the first list in, the songs are what matters, and not where they came from.)
+    if (isFirst) forgetLeft(GIVE);
     change('');
   };
 
   return (
-    <details open={isFirst && text !== ''} data-testid="take-in-plays">
+    <Fold name={GIVE} data-testid="take-in-plays">
       <summary>{isFirst ? 'Give the app such a list' : 'Another list'}</summary>
       <p class="small muted">
         Most streaming apps keep lists of what you play most, often under a name such as “Your
@@ -187,7 +193,7 @@ function TakeIn({ had }: { had: readonly PlayList[] }) {
           )}
         </>
       )}
-    </details>
+    </Fold>
   );
 }
 

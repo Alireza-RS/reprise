@@ -47,4 +47,18 @@ describe('what the app says in Farsi', () => {
     );
     expect(found).toEqual([]);
   });
+
+  it('has no small sign over the last ه of a word: nobody writes it outside of books', () => {
+    const files = readdirSync('src', { recursive: true, withFileTypes: true })
+      .filter((one) => /\.(tsx?|css|json|html)$/.test(one.name))
+      .map((one) => `${one.parentPath}/${one.name}`);
+    expect(files.length).toBeGreaterThan(300);
+    const found = [...files, 'index.html', 'README.md'].flatMap((name) =>
+      readFileSync(name, 'utf8')
+        .split('\n')
+        .filter((line) => /[\u0654\u0655\u06C0\u06C2]/.test(line))
+        .map((line) => `${name}: ${line.trim()}`),
+    );
+    expect(found).toEqual([]);
+  });
 });

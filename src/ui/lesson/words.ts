@@ -62,7 +62,7 @@ export const TICK: Both = [
   'هر کدوم رو که گفته بودی تیک بزن. کسی جز خودت نمره نمی‌ده.',
   'Tick the ones that were in yours. Nobody marks this but you.',
 ];
-export const IN_SHORT: Both = ['خلاصهٔ درس', 'The whole argument in short'];
+export const IN_SHORT: Both = ['خلاصه درس', 'The whole argument in short'];
 export const ASK_ME: Both = ['یه سؤال ازم بپرس', 'Ask me a question about it'];
 
 export const RIGHT: Both = ['درسته.', 'Right.'];
@@ -76,7 +76,7 @@ export const BUILDS_ON: Both = ['قبل از این درس', 'What it builds on'
 
 // ---- the page of a lesson, and the list of them ------------------------------------------------
 
-export const SHOW_WHOLE: Both = ['همهٔ درس رو یه‌جا نشون بده', 'Show the whole lesson at once'];
+export const SHOW_WHOLE: Both = ['همه درس رو یه‌جا نشون بده', 'Show the whole lesson at once'];
 export const EXPLAIN_AGAIN: Both = ['دوباره توضیح بده', 'Explain it again'];
 export const STEP_BY_STEP: Both = ['قدم‌به‌قدم', 'One step at a time'];
 export const IN_RECORD: Both = [
@@ -86,7 +86,7 @@ export const IN_RECORD: Both = [
 export const nextIs = ([fa, en]: Both): Both => [`درس بعدی: ${fa}`, `Next: ${en}`];
 export const ANOTHER: Both = ['یه سؤال دیگه', 'Another question'];
 export const AGAIN: Both = ['دوباره همین درس', 'The lesson again'];
-export const ALL: Both = ['همهٔ درس‌ها', 'All lessons'];
+export const ALL: Both = ['همه درس‌ها', 'All lessons'];
 export const minutesLong = (minutes: number): Both => [
   `${digits(minutes)} دقیقه`,
   `${minutes} min`,

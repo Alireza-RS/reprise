@@ -14,6 +14,7 @@ import {
   type TrackVerdicts,
 } from '../../engine/listen/verdicts';
 import { songSlug, vinylKey, type PackVinylTrack } from '../../engine/songs/library';
+import { Fold } from '../../ui/Fold';
 import { PageTop } from '../../ui/PageTop';
 import { rem } from '../../ui/rem';
 import { SURENESS } from './cards';
@@ -167,7 +168,7 @@ export function List() {
       </section>
 
       {tracks.length > 0 && (
-        <details class="card" style={{ marginTop: rem(1) }} data-testid="sides">
+        <Fold name="sides" class="card" style={{ marginTop: rem(1) }} data-testid="sides">
           <summary>Let the app measure a whole side at once</summary>
           <p class="small muted">
             For the songs you have judged already. Put the side on, press one button and do
@@ -203,7 +204,7 @@ export function List() {
               );
             })}
           </ul>
-        </details>
+        </Fold>
       )}
 
       {withListening.length > 0 && (
@@ -270,7 +271,7 @@ export function List() {
       </section>
 
       {heardBefore.length > 0 && (
-        <details>
+        <Fold name="judged-on-paper">
           <summary>
             Songs from your list that you have already judged on paper ({heardBefore.length})
           </summary>
@@ -281,7 +282,7 @@ export function List() {
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} class="stack">
             {heardBefore.map(row)}
           </ul>
-        </details>
+        </Fold>
       )}
     </main>
   );

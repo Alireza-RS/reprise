@@ -3,6 +3,7 @@
 import { asShown, type Lesson } from '../../content/lessons';
 import { optionOrder } from '../../content/lessons/ask';
 import { Lines, Named } from '../farsi';
+import { Fold } from '../Fold';
 import { rem } from '../rem';
 import { InShort, useOrder } from './Text';
 import { both, GO_OVER, joined, RIGHT } from './words';
@@ -64,12 +65,12 @@ export function Explanation(props: { lesson: Lesson; number: number; picked: num
       )}
       <Lines of={correct ? joined(RIGHT, both(explain)) : explain} />
       {!correct && (
-        <details class="take-apart" data-testid="go-over">
+        <Fold name={`go-over/${lesson.id}/${number}`} class="take-apart" data-testid="go-over">
           <summary>
             <Named of={GO_OVER} />
           </summary>
           <InShort lesson={lesson} heading={false} />
-        </details>
+        </Fold>
       )}
     </>
   );

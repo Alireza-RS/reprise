@@ -7,6 +7,7 @@ import { go } from '../../app/router';
 import { micSampleRate, onMicFrame, startMic } from '../../audio/mic';
 import { FineEar } from '../../engine/solo/fine';
 import { Lines, Named } from '../../ui/farsi';
+import { Fold } from '../../ui/Fold';
 import { useSoundFiles } from '../songs/soundfiles';
 import { MicGate, SWITCH_ON } from '../voice/parts';
 import { AVAZES, DASTGAHS, keptAs, LICENCE, type Daramad } from './daramad';
@@ -77,13 +78,13 @@ const MOMENTS: readonly {
 
 export function Golha() {
   return (
-    <details class="fold" data-testid="golha">
+    <Fold name="golha" class="fold" data-testid="golha">
       <summary>
         <Named of={['شجریان، تنها و بدون ساز', 'Shajarian, alone and without an instrument']} />
       </summary>
       <Lines
         of={[
-          'شجریان جوون که بود، توی روستای رادکان معلم بود. شب‌ها تا دیروقت بیدار می‌موند تا رادیو برنامهٔ «گلها» رو پخش کنه، و همون آوازها رو تمرین می‌کرد. چند سال بعد، خودش توی همون برنامه خوند.',
+          'شجریان جوون که بود، توی روستای رادکان معلم بود. شب‌ها تا دیروقت بیدار می‌موند تا رادیو برنامه «گلها» رو پخش کنه، و همون آوازها رو تمرین می‌کرد. چند سال بعد، خودش توی همون برنامه خوند.',
           'When Shajarian was young he was a teacher in the village of Radkan. At night he stayed up late for the programme Golha on the radio, and practised the avaz he heard there. A few years later he sang in that programme himself.',
         ]}
       />
@@ -115,7 +116,7 @@ export function Golha() {
           </li>
         ))}
       </ul>
-    </details>
+    </Fold>
   );
 }
 
@@ -142,9 +143,9 @@ export function Daramads({ fetching }: { fetching: Fetching }) {
     </div>
   );
   return (
-    <details class="fold" data-testid="daramads">
+    <Fold name="daramads" class="fold" data-testid="daramads">
       <summary>
-        <Named of={['همهٔ دستگاه‌ها', 'Every dastgah']} />
+        <Named of={['همه دستگاه‌ها', 'Every dastgah']} />
       </summary>
       <Lines
         of={[
@@ -164,7 +165,7 @@ export function Daramads({ fetching }: { fetching: Fetching }) {
           </a>
         </span>
       </p>
-    </details>
+    </Fold>
   );
 }
 
@@ -174,7 +175,7 @@ export function WithYourOwn() {
   const files = useSoundFiles(takeSolo, { testId: 'solo' });
   const [isOpen, setOpen] = useState(false);
   return (
-    <details class="fold" data-testid="your-own">
+    <Fold name="your-own" class="fold" data-testid="your-own">
       <summary>
         <Named of={['با آهنگ خودت', 'With music of your own']} />
       </summary>
@@ -234,7 +235,7 @@ export function WithYourOwn() {
           </button>
         </div>
       )}
-    </details>
+    </Fold>
   );
 }
 

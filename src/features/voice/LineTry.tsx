@@ -41,6 +41,7 @@ import type { VoiceRange } from '../../engine/voice/range';
 import { dueOnTaps, FEWEST_TAPS, pulseOf } from '../../engine/voice/tapped';
 import { taps, type TapEvent } from '../../input/hub';
 import { Dock } from '../../ui/Dock';
+import { Fold } from '../../ui/Fold';
 import { TapPad } from '../../ui/TapPad';
 import { BeatLights, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useTimedRun } from '../time/run';
@@ -766,15 +767,15 @@ export function LineTry(props: {
             </p>
           )}
           {graph && tried.result && (
-            <details class="fold" open={tried.verdict.said === 'pitch'}>
+            <Fold name="line-notes" class="fold" open={tried.verdict.said === 'pitch'}>
               <summary>Your notes</summary>
               <NotesPicture tried={tried} />
-            </details>
+            </Fold>
           )}
         </>
       )}
       {isReady && !tried && (
-        <details class="fold">
+        <Fold name="line-easier" class="fold">
           <summary>Slower, or in another key</summary>
           <TempoRow
             ladder={ladder}
@@ -785,7 +786,7 @@ export function LineTry(props: {
             onPick={onTempo}
           />
           {!isSaid && <KeyRow song={song} at={at} />}
-        </details>
+        </Fold>
       )}
     </div>
   );

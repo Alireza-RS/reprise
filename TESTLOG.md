@@ -3817,3 +3817,28 @@ gliding anew. Quick notes ran away from it, and the line that was played stood c
 
 Not proven here: who has the tune was only held against symphonies. In music for one keyboard the
 picture stays with the staff that looks most like a tune. The choir sings also where one person should.
+
+## The singer holds the notes, and the mark on time (28 December 2026)
+
+Version 1.22.7, after somebody had used the Persian pages. The ladder of an avaz played its notes and
+the keys beside it with one tone made by the app. Now a rung is a note that the singer held, cut from
+the recording and brought to exactly its height, and the keys are the recorded piano. Where only the
+notes were kept, a cello plays them. What explains the ladder no longer goes away when it is touched.
+Every part of the app that is folded away stays the way it was left until the app is closed. The small
+hamza over ه is gone from all Farsi.
+
+The mark that goes through the picture of a phrase came late. Two loops followed the sound, one after
+the other, and nothing allowed for the time until a screen shows what was drawn. There is one loop now,
+and it draws the mark where the voice will be when it is seen.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 1,969 of 1,969, and the ones that count days in four time zones |
+| Browser tests of avaz, and all that open a part that is folded away | 29 of 29 |
+| Inside Obsidian 1.15.1: avaz | 1 of 1 |
+| The mark against the pitch that comes out, three phrases at each of four speeds, before | 13 to 17 ms behind when drawn, and seen one or two pictures later still |
+| The same now | drawn 33 to 35 ms ahead, which is two pictures of the screen, at every speed and for five kinds of files |
+| The drawn line against the changes of note in the sound | -1.4 to +2.8 ms |
+
+Not proven here: a real screen, and headphones that do not tell the browser how late they are.

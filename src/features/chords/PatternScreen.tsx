@@ -21,6 +21,7 @@ import {
   placesOf,
   whatUsuallyComes,
 } from '../../engine/songs/walks';
+import { Fold } from '../../ui/Fold';
 import { PageTop } from '../../ui/PageTop';
 import { addressOf, LONGEST, patternIn, plainName, readAddress, type Asked } from './address';
 import { Others } from './Others';
@@ -193,11 +194,11 @@ export function PatternScreen({ args }: { args: string[] }) {
           onAdd={canAdd}
           testId="own-chords"
         />
-        <details class="fold">
+        <Fold name="more-chords" class="fold">
           <summary data-testid="more-chords">Chords from outside the key</summary>
           <Choice says="" chords={guests} inKey={key} onAdd={canAdd} testId="guest-chords" />
-        </details>
-        <details class="fold">
+        </Fold>
+        <Fold name="known-patterns" class="fold">
           <summary data-testid="known-patterns">Patterns to begin with</summary>
           <ul class="known-patterns">
             {KNOWN[mode].map(({ numerals, name }) => (
@@ -213,7 +214,7 @@ export function PatternScreen({ args }: { args: string[] }) {
               </li>
             ))}
           </ul>
-        </details>
+        </Fold>
       </section>
 
       {looked && <WhatItDoes degree={looked} inKey={key} />}

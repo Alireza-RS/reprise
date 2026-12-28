@@ -8,6 +8,7 @@ import { barNow, isOn, position } from '../../app/player';
 import { prefs } from '../../app/state';
 import { changesIn, fitsIn, keyAround, shiftFor } from '../../engine/freestyle/fitting';
 import type { Home } from '../../engine/player/piece';
+import { Fold } from '../../ui/Fold';
 import { Keyboard } from '../../ui/Keyboard';
 import { chordText } from '../charts/words';
 import { Cable } from '../instruments/Cable';
@@ -240,10 +241,10 @@ export function Keys(props: {
           keyName={key ? keyCalled(black ? key : (keyNow ?? key)) : null}
         />
         {canGrow(name) && (
-          <details class="fold">
+          <Fold name="held-key" class="fold">
             <summary>What a held key does</summary>
             <HeldKey of={name} />
-          </details>
+          </Fold>
         )}
       </section>
       {props.children}

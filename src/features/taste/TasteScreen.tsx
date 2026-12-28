@@ -31,6 +31,7 @@ import {
   type Part,
 } from '../../engine/taste/songs';
 import type { SongYear } from '../../engine/taste/years';
+import { Fold } from '../../ui/Fold';
 import { PageTop } from '../../ui/PageTop';
 import { EverySong, Shares, Sign, Strip } from './Strip';
 import {
@@ -258,14 +259,14 @@ function Findings(props: { songs: JudgedSong[]; verdicts: TrackVerdicts[] }) {
               <OneThing key={one.feature.id} one={one} of={compared.length} />
             ))}
             {compared.length > FIRST && (
-              <details>
+              <Fold name="less-telling">
                 <summary>
                   The other {compared.length - FIRST}, from the most telling to the least
                 </summary>
                 {compared.slice(FIRST).map((one) => (
                   <OneThing key={one.feature.id} one={one} of={compared.length} />
                 ))}
-              </details>
+              </Fold>
             )}
             <p class="small muted">
               Songs on one record have much in common, so each record as a whole counts as one
@@ -311,7 +312,7 @@ function Groupings({ groupings }: { groupings: [Kind, Grouping][] }) {
                 {byLuckWords(best.byLuck, groups.length, KINDS[kind].many)}
               </span>
             </p>
-            <details>
+            <Fold name={`all-by/${kind}`}>
               <summary>All {groups.length}</summary>
               <ul class="tallies">
                 {groups.map(({ name, songs, liked }) => (
@@ -324,7 +325,7 @@ function Groupings({ groupings }: { groupings: [Kind, Grouping][] }) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Fold>
           </div>
         );
       })}
@@ -468,7 +469,7 @@ function Foretold(props: {
           )}
         </>
       )}
-      <details>
+      <Fold name="how-guessed">
         <summary>How such a guess is made</summary>
         <p class="small">
           Every song gets a few numbers: how far its tempo, its busyness, its brightness and so on
@@ -484,7 +485,7 @@ function Foretold(props: {
           guesses on songs it has not seen are counted.{' '}
           <a href={href('why/model')}>When to believe such a model</a>.
         </p>
-      </details>
+      </Fold>
     </section>
   );
 }
@@ -549,7 +550,7 @@ function Seconds(props: { duel: Found['duel']; verdicts: TrackVerdicts[] }) {
 
 function Limits() {
   return (
-    <details class="card">
+    <Fold name="taste-limits" class="card">
       <summary>What this cannot know</summary>
       <p class="small">
         The app counts beats, beginnings of notes, brightness, loudness and which notes there are.
@@ -562,6 +563,6 @@ function Limits() {
         With a few dozen songs, two or three patterns are the most anybody can hope to find for
         certain. What is marked as a lead is a question to take back to your records.
       </p>
-    </details>
+    </Fold>
   );
 }

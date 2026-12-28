@@ -129,8 +129,8 @@ export function Heaps() {
               isAll
                 ? ['همه‌ش', 'All of it']
                 : seconds === 1
-                  ? ['ثانیهٔ اول', 'The first second of it']
-                  : [`${digits(seconds)} ثانیهٔ اول`, `The first ${seconds} seconds of it`]
+                  ? ['ثانیه اول', 'The first second of it']
+                  : [`${digits(seconds)} ثانیه اول`, `The first ${seconds} seconds of it`]
             }
           />
         }
@@ -187,7 +187,7 @@ export function Heaps() {
             isAll
               ? ['همه‌ش رو گوش کن', 'Listen to all of it']
               : seconds === 1
-                ? ['ثانیهٔ اول رو گوش کن', 'Listen to the first second']
+                ? ['ثانیه اول رو گوش کن', 'Listen to the first second']
                 : [`این ${digits(seconds)} ثانیه رو گوش کن`, `Listen to these ${seconds} seconds`]
           }
         />
@@ -211,7 +211,17 @@ export function BesideKeys() {
     const midi = HOME + cents / 100;
     return { midi, share: 1, spread: 0, from: midi, to: midi };
   });
-  return <Ladder rungs={rungs} home={HOME} moved={0} />;
+  return (
+    <Ladder
+      rungs={rungs}
+      home={HOME}
+      moved={0}
+      says={[
+        'اونی که پررنگ‌تره بین دو تا کلید می‌افته: پیانو اون رو نداره. اینجا یه ویولن‌سل نت‌های خواننده رو می‌زنه.',
+        'The stronger one lies between two keys: a piano does not have it. Here a cello plays the notes of the singer.',
+      ]}
+    />
+  );
 }
 
 // ---- tahrir, and vibrato beside it ------------------------------------------------------------

@@ -10,10 +10,11 @@ import { titleFromName } from '../../engine/files/read';
 import type { Piece } from '../../engine/player/piece';
 import { SOLO_SKILL } from '../../engine/skills/catalog';
 import { fineLine, FineEar } from '../../engine/solo/fine';
+import type { Rung } from '../../engine/solo/heights';
 import { packLine, unpackLine } from '../../engine/solo/packed';
 import { phrasesOf, shortPhrasesOf, within, type Span } from '../../engine/solo/phrases';
 import { slowed } from '../../engine/solo/slower';
-import { nameOfPhrase, type Solo } from '../../engine/solo/solo';
+import { heldOn, nameOfPhrase, type Known, type Solo } from '../../engine/solo/solo';
 import { toneOf } from '../../engine/solo/tone';
 import { STRETCH, type Cut } from '../../engine/tracks/cut';
 import type { VoicePoint } from '../../engine/voice/line';
@@ -341,6 +342,30 @@ export async function heardAt(
   made.set(name, buffer);
   for (const old of [...made.keys()].slice(0, -MADE)) made.delete(old);
   return buffer;
+}
+
+/** One note is heard for about so long, in seconds. A shorter one is sung slower, but no slower than this. */
+const ONE_NOTE = 1.1;
+const SLOWEST = 0.5;
+/** The slides from the note before it and to the next are left out, in seconds. */
+const SLIDE = 0.035;
+
+/**
+ * One rung in the singer's own voice: a note that was held on it, brought to exactly its height. Null
+ * where the recording is not on this device, or was never kept.
+ */
+export async function sungOn(
+  id: string,
+  solo: Solo,
+  known: Known,
+  rung: Rung,
+): Promise<AudioBuffer | null> {
+  const note = solo.file ? heldOn(rung, known) : null;
+  if (!note) return null;
+  const span: Span = [note.from / 1000 + SLIDE, note.to / 1000 - SLIDE];
+  const speed = Math.min(1, Math.max(SLOWEST, (span[1] - span[0]) / ONE_NOTE));
+  const cents = (solo.moved ?? 0) + Math.round(100 * (rung.midi - note.midi));
+  return heardAt(id, solo, known.line, span, { speed, cents });
 }
 
 /** The whole recording for the bar at the bottom of the page. */

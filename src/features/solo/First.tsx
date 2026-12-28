@@ -11,6 +11,7 @@ import { solos } from '../../app/state';
 import { audioReady } from '../../audio/engine';
 import type { Solo } from '../../engine/solo/solo';
 import { Beyt, InFarsi, Lines, Named } from '../../ui/farsi';
+import { Fold } from '../../ui/Fold';
 import { FarsiTop } from '../../ui/PageTop';
 import { Unhurt } from '../voice/Unhurt';
 import { ByEar } from './ByEar';
@@ -57,9 +58,9 @@ function Start(props: { fetching: Fetching; one: Daramad; children: ComponentChi
 // ---- for somebody who begins ---------------------------------------------------------------
 
 const STEPS: readonly Both[] = [
-  ['گوش کن: یه جملهٔ کوتاه، ۵\u00a0ثانیه.', 'Listen: one short phrase, 5\u00a0seconds.'],
+  ['گوش کن: یه جمله کوتاه، ۵\u00a0ثانیه.', 'Listen: one short phrase, 5\u00a0seconds.'],
   ['همون رو بخون، فقط با «آ».', 'Sing the same, just on “ah”.'],
-  ['ببین چطور شد. بعد، جملهٔ بعدی.', 'See how it went. Then the next phrase.'],
+  ['ببین چطور شد. بعد، جمله بعدی.', 'See how it went. Then the next phrase.'],
 ];
 
 function Begin({ fetching }: { fetching: Fetching }) {
@@ -69,7 +70,7 @@ function Begin({ fetching }: { fetching: Fetching }) {
         <Named of={['از اینجا شروع کن', 'Begin here']} />
       </h2>
       <Start fetching={fetching} one={MAHUR}>
-        <Named of={['جملهٔ اول رو گوش کن', 'Hear the first phrase']} />
+        <Named of={['جمله اول رو گوش کن', 'Hear the first phrase']} />
       </Start>
       <Lines
         of={[
@@ -137,7 +138,7 @@ function GoOn({ id, solo, fetching }: { id: string; solo: Solo; fetching: Fetchi
         of={
           isAll
             ? ['دوباره از اول گوش کن', 'Hear it from the beginning again']
-            : [`جملهٔ ${digits(open + 1)} رو گوش کن`, `Hear phrase ${open + 1}`]
+            : [`جمله ${digits(open + 1)} رو گوش کن`, `Hear phrase ${open + 1}`]
         }
       />
     </button>
@@ -190,7 +191,7 @@ function GoOn({ id, solo, fetching }: { id: string; solo: Solo; fetching: Fetchi
       <div class="row">
         {isNextShur && hear}
         <a class="button" href={href(pageOf(id))} data-testid="all-phrases">
-          <Named of={['همهٔ جمله‌ها', 'All its phrases']} />
+          <Named of={['همه جمله‌ها', 'All its phrases']} />
         </a>
       </div>
     </section>
@@ -218,7 +219,7 @@ export function FirstPage() {
             <Named
               of={
                 hasBegun
-                  ? ['بقیهٔ آوازهات', 'Your other recordings']
+                  ? ['بقیه آوازهات', 'Your other recordings']
                   : ['آوازهایی که اینجا داری', 'The recordings you have here']
               }
             />
@@ -252,17 +253,17 @@ export function FirstPage() {
           <Named of={['وقتی راه افتادی', 'Once you have got going']} />
         </h2>
         {hasBegun && (
-          <details class="fold">
+          <Fold name="four-words" class="fold">
             <summary>
               <Named of={WORDS} />
             </summary>
             <ByEar />
-          </details>
+          </Fold>
         )}
         <Daramads fetching={fetching} />
         <Golha />
         <WithYourOwn />
-        <details class="fold">
+        <Fold name="cannot-tell" class="fold">
           <summary>
             <Named of={['چیزهایی که اپ نمی‌فهمه', 'What the app cannot tell']} />
           </summary>
@@ -272,7 +273,7 @@ export function FirstPage() {
               'The app can tell which note your voice reaches. It cannot tell whether you are pressing your throat, whether you have understood the poem, or whether your avaz has *hal*, the feeling that moves people. Only a master can. Shajarian said that avaz is not taught, it is nurtured. If you can go to a master, do go. This app is for practising between two lessons.',
             ]}
           />
-        </details>
+        </Fold>
       </section>
       <Unhurt />
     </InFarsi>

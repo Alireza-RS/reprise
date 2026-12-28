@@ -6,6 +6,7 @@ import { HOST } from '../../app/host';
 import type { Degree } from '../../engine/music/degrees';
 import type { Key } from '../../engine/music/scales';
 import type { TheirSong } from '../../engine/songs/trends';
+import { Fold } from '../../ui/Fold';
 import {
   asTheirs,
   nextAfter,
@@ -159,7 +160,7 @@ function SignIn(props: { isBusy: boolean; onSignIn: (name: string, password: str
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   return (
-    <details class="fold">
+    <Fold name="hooktheory-account" class="fold">
       <summary data-testid="open-sign-in">I have an account at Hooktheory</summary>
       <form
         class="sign-in"
@@ -201,7 +202,7 @@ function SignIn(props: { isBusy: boolean; onSignIn: (name: string, password: str
           that lasts for about an hour, or until you close the app.
         </p>
       </form>
-    </details>
+    </Fold>
   );
 }
 

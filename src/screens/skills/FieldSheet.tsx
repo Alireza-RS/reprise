@@ -13,6 +13,7 @@ import { fieldOf, type Field, type Island } from '../../engine/map';
 import { startOfDay } from '../../engine/schedule/scheduler';
 import { shownBy, type Gap } from '../../engine/skills/learner';
 import type { SkillDef } from '../../engine/skills/types';
+import { Fold } from '../../ui/Fold';
 import { InShort } from '../../ui/lesson/Text';
 import { Sheet } from '../../ui/Sheet';
 import { Gauge } from '../board/parts';
@@ -175,13 +176,13 @@ export function FieldSheet(props: {
       {lessons.length > 0 && (
         <Part title="Why it works" testId="field-why">
           {lessons.map((lesson) => (
-            <details class="take-apart">
+            <Fold name={`field-why/${lesson.id}`} class="take-apart">
               <summary>{lesson.title}</summary>
               <InShort lesson={lesson} heading={false} />
               <p>
                 <a href={href(`why/${lesson.id}`)}>The whole lesson</a>
               </p>
-            </details>
+            </Fold>
           ))}
         </Part>
       )}

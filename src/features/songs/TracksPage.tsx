@@ -9,6 +9,7 @@ import { go } from '../../app/router';
 import { inTracks, store } from '../../app/state';
 import { speedOf } from '../../engine/tracks/click';
 import { hasNotes, type Track, type Tracks } from '../../engine/tracks/tracks';
+import { Fold } from '../../ui/Fold';
 import { PageTop } from '../../ui/PageTop';
 import { clock } from '../../ui/PlayerBar';
 import { openRecording } from '../recording/take';
@@ -101,7 +102,7 @@ function Files({ id, song }: { id: string; song: Tracks }) {
   const bytes = tracks.reduce((sum, track) => sum + track.bytes, 0);
   const areLarge = tracks.some((track) => track.bytes > CARRIED);
   return (
-    <details class="fold" data-testid="track-files">
+    <Fold name={`track-files/${id}`} class="fold" data-testid="track-files">
       <summary>Its names and its files</summary>
       <div class="stack">
         <label class="stacked">
@@ -141,7 +142,7 @@ function Files({ id, song }: { id: string; song: Tracks }) {
           onRemove={() => dropTracks(id, song)}
         />
       </div>
-    </details>
+    </Fold>
   );
 }
 

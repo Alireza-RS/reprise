@@ -9,6 +9,7 @@ import { lessonById } from '../../content/lessons';
 import { startOfDay } from '../../engine/schedule/scheduler';
 import type { Found, Talk } from '../../engine/session/sitting';
 import type { Checked } from '../../engine/skills/search';
+import { Fold } from '../../ui/Fold';
 import { GapPicture } from '../../ui/GapPicture';
 import { InShort } from '../../ui/lesson/Text';
 
@@ -56,10 +57,10 @@ function FoundCard(props: { found: Found; hasMore: boolean; onNext: () => void }
         </p>
       )}
       {lesson && (
-        <details class="take-apart" data-testid="gap-lesson">
+        <Fold name={`gap/${lesson.id}`} class="take-apart" data-testid="gap-lesson">
           <summary>All the way down: {lesson.title}</summary>
           <InShort lesson={lesson} heading={false} />
-        </details>
+        </Fold>
       )}
       <Next label={props.hasMore ? 'Try it' : 'Carry on'} onNext={props.onNext} />
     </div>

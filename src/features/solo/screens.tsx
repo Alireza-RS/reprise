@@ -23,6 +23,7 @@ import {
 } from '../../engine/solo/solo';
 import type { VoicePoint } from '../../engine/voice/line';
 import { Beyt, InFarsi, Lines, Named, spoken } from '../../ui/farsi';
+import { Fold, useLeft } from '../../ui/Fold';
 import { FarsiTop } from '../../ui/PageTop';
 import { CARRIED } from '../songs/soundfiles';
 import { MicGate, rangeOf } from '../voice/parts';
@@ -40,11 +41,13 @@ import {
   openIn,
   pageOf,
   pieceOfSolo,
+  sungOn,
 } from './keep';
 import { Ladder } from './Ladder';
 import { SmallLine } from './Picture';
 import { PhraseTry } from './PhraseTry';
 import {
+  aboutLadder,
   aboutPhrase,
   aboutRecording,
   goOnWith,
@@ -122,7 +125,7 @@ const NotThere = () => (
   <InFarsi isPage data-testid="no-solo">
     <Lines of={['این آواز دیگه اینجا نیست.', 'This one is not here any more.']} />
     <a class="button" href={href('avaz')}>
-      <Named of={['همهٔ آوازها', 'All of them']} />
+      <Named of={['همه آوازها', 'All of them']} />
     </a>
   </InFarsi>
 );
@@ -139,7 +142,7 @@ const SOME = 40;
 function SoloScreen({ id }: { id: string }) {
   const solo = solos.value.find((one) => one.id === id)?.solo;
   const { known, share } = useKnown(id, solo);
-  const [shown, setShown] = useState(SOME);
+  const [shown, setShown] = useLeft(`phrases/${id}`, SOME);
   const [asks, setAsks] = useState(false);
   const scale = useMemo(() => {
     if (!known || known === 'missing') return null;
@@ -233,7 +236,7 @@ function SoloScreen({ id }: { id: string }) {
               >
                 <Named
                   of={[
-                    `بقیهٔ جمله‌ها (روی هم ${digits(phrases.length)} تا)`,
+                    `بقیه جمله‌ها (روی هم ${digits(phrases.length)} تا)`,
                     `More phrases (${phrases.length} in all)`,
                   ]}
                 />
@@ -244,7 +247,7 @@ function SoloScreen({ id }: { id: string }) {
       )}
       <section class="card folds">
         {isReady && known.rungs.length > 0 && (
-          <details class="fold">
+          <Fold name={`its-notes/${id}`} class="fold">
             <summary data-testid="its-notes">
               <Named of={['نت‌های این آواز', 'The notes of this avaz']} />
             </summary>
@@ -259,6 +262,8 @@ function SoloScreen({ id }: { id: string }) {
               rungs={known.rungs}
               home={known.home}
               moved={moved}
+              says={aboutLadder(!!file)}
+              sing={(rung) => sungOn(id, solo, known, rung)}
               onHome={(home) => save({ home })}
             />
             <Lines
@@ -283,9 +288,9 @@ function SoloScreen({ id }: { id: string }) {
                 <Named of={['بذار اپ حدس بزنه', 'Let the app guess']} />
               </button>
             )}
-          </details>
+          </Fold>
         )}
-        <details class="fold">
+        <Fold name={`its-file/${id}`} class="fold">
           <summary data-testid="its-file">
             <Named of={['اسم و فایل این آواز', 'Its name and its file']} />
           </summary>
@@ -341,7 +346,7 @@ function SoloScreen({ id }: { id: string }) {
               </button>
             )}
           </div>
-        </details>
+        </Fold>
         {daramad && (
           <p class="credit">
             <span class="cap" lang="en" dir="ltr">
@@ -465,7 +470,7 @@ function PhraseScreen(props: { id: string; place: number }) {
                         says: ['این آخری بود، برگردیم', 'That was the last one, go back'],
                         go: () => goBackToTop('avaz'),
                       }
-                    : { says: ['جملهٔ بعدی', 'The next phrase'], go: onward }
+                    : { says: ['جمله بعدی', 'The next phrase'], go: onward }
               }
             >
               <Moving known={known} moved={moved} onMove={move} />
@@ -474,7 +479,7 @@ function PhraseScreen(props: { id: string; place: number }) {
               </h4>
               <Lines
                 of={[
-                  'اگه این جمله برات بلنده، نصفش کن. اگه نصفه مونده، به جملهٔ بعدی وصلش کن.',
+                  'اگه این جمله برات بلنده، نصفش کن. اگه نصفه مونده، به جمله بعدی وصلش کن.',
                   'If this phrase is too long for you, cut it in two. If it stops halfway, join it to the next.',
                 ]}
               />
@@ -493,7 +498,7 @@ function PhraseScreen(props: { id: string; place: number }) {
                   onClick={() => save({ phrases: joined(phrases, k) })}
                   data-testid="join-phrase"
                 >
-                  <Named of={['به جملهٔ بعدی وصلش کن', 'Join it to the next']} />
+                  <Named of={['به جمله بعدی وصلش کن', 'Join it to the next']} />
                 </button>
               </div>
             </PhraseTry>
@@ -508,7 +513,7 @@ function PhraseScreen(props: { id: string; place: number }) {
           >
             {phrases.map(([from, to], i) => (
               <option key={from} value={i + 1}>
-                جملهٔ {digits(i + 1)}، {digits((to - from).toFixed(1))} ثانیه
+                جمله {digits(i + 1)}، {digits((to - from).toFixed(1))} ثانیه
                 {doneOn(id, solo, i) ? ' ✓' : ''}
               </option>
             ))}
@@ -517,7 +522,7 @@ function PhraseScreen(props: { id: string; place: number }) {
             type="button"
             class="chip"
             disabled={place === 1}
-            aria-label={spoken(['جملهٔ قبلی', 'The phrase before'])}
+            aria-label={spoken(['جمله قبلی', 'The phrase before'])}
             onClick={() => go(path(place - 1))}
             data-testid="phrase-before"
           >
@@ -527,7 +532,7 @@ function PhraseScreen(props: { id: string; place: number }) {
             type="button"
             class="chip"
             disabled={isLast}
-            aria-label={spoken(['جملهٔ بعدی', 'The next phrase'])}
+            aria-label={spoken(['جمله بعدی', 'The next phrase'])}
             onClick={() => go(path(place + 1))}
             data-testid="phrase-after"
           >

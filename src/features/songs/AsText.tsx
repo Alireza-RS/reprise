@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { writeSheet } from '../../engine/score/abc';
 import { hasNotes } from '../../engine/score/pen';
 import type { Sheet } from '../../engine/score/sheet';
+import { Fold } from '../../ui/Fold';
 import { Notation } from '../../ui/Notation';
 import { eventAt, LINES, readTyped, SIGNS } from './typed';
 
@@ -137,7 +138,7 @@ export function AsText({ sheet, onRead }: { sheet: Sheet; onRead: (sheet: Sheet)
           Back to what is on the page
         </button>
       </div>
-      <details class="fold">
+      <Fold name="abc-signs" class="fold">
         <summary data-testid="abc-signs">The signs, each with an example</summary>
         <dl class="abc-signs">
           {[...SIGNS, ...LINES].map(({ example, means }) => (
@@ -149,7 +150,7 @@ export function AsText({ sheet, onRead }: { sheet: Sheet; onRead: (sheet: Sheet)
             </div>
           ))}
         </dl>
-      </details>
+      </Fold>
     </>
   );
 }

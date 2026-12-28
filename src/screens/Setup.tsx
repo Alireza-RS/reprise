@@ -14,6 +14,7 @@ import {
   midiTicks,
   startMidi,
 } from '../midi/midi';
+import { Fold } from '../ui/Fold';
 import { Keyboard } from '../ui/Keyboard';
 import { PageTop } from '../ui/PageTop';
 
@@ -130,7 +131,7 @@ export function SetupScreen() {
             Switch the microphone on
           </button>
         )}
-        <details>
+        <Fold name="mishears">
           <summary>If it mishears</summary>
           <p class="small">
             Put the device close to the instrument and keep the room quiet. On a keyboard, choose a
@@ -139,7 +140,7 @@ export function SetupScreen() {
             apart. Here the microphone follows one note at a time. Several at once it can follow
             only where the app knows what ought to come: in a song for both hands.
           </p>
-        </details>
+        </Fold>
       </section>
 
       <section class="card" data-testid="panel-midi">
@@ -183,7 +184,7 @@ export function SetupScreen() {
             Look for a keyboard
           </button>
         )}
-        <details>
+        <Fold name="nothing-arrives">
           <summary>If nothing arrives</summary>
           <ul class="small">
             <li>
@@ -207,7 +208,7 @@ export function SetupScreen() {
               .
             </li>
           </ul>
-        </details>
+        </Fold>
       </section>
 
       <section class="card" data-testid="panel-keys">
