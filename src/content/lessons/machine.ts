@@ -363,7 +363,7 @@ export const MACHINE_LESSONS: Lesson[] = [
         title: 'So is it enough? That can be counted',
         text: [
           'Liking is quick. When people rated snippets of classical and jazz pieces, three quarters of a second was enough for a rating close to the one they gave after ten seconds. But if a song wins you with its chorus, with its words or with the way it builds up, its opening cannot know that.',
-          'So the app does not take it for granted. In the Listening lab it asks you after fifteen seconds and again at the end, and counts how often the two agree. The taste lab does the same with itself: it tries to foretell your verdicts from the openings alone, then from the whole songs, and shows which came closer.',
+          'So the app does not take it for granted. Under “Judge a song” it asks you after fifteen seconds and again at the end, and counts how often the two agree. “What you like” does the same with itself: it tries to foretell your verdicts from the openings alone, then from the whole songs, and shows which came closer.',
           'There is nothing magic about fifteen. At 120 beats a minute it is seven and a half bars of four, and the openings of seven songs, a whole side of a record, take less than two minutes.',
         ],
       },
@@ -701,7 +701,7 @@ export const MACHINE_LESSONS: Lesson[] = [
         text: [
           'The app puts some songs aside, fits on the rest, and then predicts the ones it has never seen. It does this again and again until every song has been hidden once.',
           'It hides a whole record at a time, not single songs. Likes run along records: if you love one song on an album, you probably like the next one too. Hide only one, and the model could simply recognise the album.',
-          'You can see it happen. The taste lab does it both ways and shows them side by side. If the model is much better when only single songs are hidden, it has learned your records and not your taste.',
+          'You can see it happen. The page “What you like” does it both ways and shows them side by side. If the model is much better when only single songs are hidden, it has learned your records and not your taste.',
         ],
       },
       {

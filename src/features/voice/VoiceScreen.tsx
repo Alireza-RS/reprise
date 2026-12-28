@@ -197,7 +197,7 @@ export function VoiceScreen() {
   const listed = showsAll || songs.length <= SOME + 1 ? songs : songs.slice(0, SOME);
   return (
     <main class="page" data-testid="voice">
-      <PageTop title="Voice" label="Sing" tone="sage" />
+      <PageTop />
       <section class="card" data-testid="your-range">
         <h2>Your range</h2>
         {isFinding ? (

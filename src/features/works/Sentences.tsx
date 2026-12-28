@@ -394,7 +394,7 @@ export function SentencesScreen() {
   const got = usePage(ODE, phrasesOf);
   return (
     <main class="page works" data-testid="sentences" data-state={got.state}>
-      <PageTop title="Musical sentences" label="How a piece works" tone="slate" above="works" />
+      <PageTop title="Musical sentences" label="How a piece works" above="works" />
       {got.state === 'fetching' && (
         <p class="muted" role="status" data-testid="sentences-fetching">
           Fetching the notes of the piece.

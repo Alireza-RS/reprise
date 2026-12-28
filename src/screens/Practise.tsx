@@ -7,12 +7,13 @@ import { keepResult } from '../drills/keep';
 import { hasDrill } from '../drills/registry';
 import type { DrillResult } from '../drills/types';
 import { alikeText } from '../content/gaps';
+import { PAGE_OF } from '../content/places';
 import { heavyDay } from '../engine/session/planner';
 import { diagnose } from '../engine/skills/diagnose';
 import { patternBehind } from '../engine/skills/patterns';
 import { AREA_LABEL, isHeard, isStrummed, isSung } from '../engine/skills/types';
-import { isBuilt } from './registry';
-import { backTo, PageTop, stepBack, type Tone } from '../ui/PageTop';
+import { backTo, stepBack } from '../ui/back';
+import { PageTop } from '../ui/PageTop';
 
 /** The last try, and what it says. */
 interface Last {
@@ -37,15 +38,6 @@ export function PractiseScreen(props: { skillId: string }) {
       wasNew &&
       heavyDay({ learner: learner(), catalog: catalog.value, now: now(), can: sessionCan }),
   );
-  // The page this kind of practice belongs to.
-  const [above, tone] = ((): [string, Tone] => {
-    if (def?.area === 'song') return [`song/${String(def.params.songId)}`, 'rust'];
-    if (def?.area === 'rhythm') return ['time', 'slate'];
-    if (def?.area === 'voice') return ['voice', 'sage'];
-    if (def?.area === 'ear') return ['ear', 'slate'];
-    if (def?.area === 'guitar') return ['guitar', 'rust'];
-    return isBuilt('skills') ? ['skills', 'sage'] : ['', 'gilt'];
-  })();
 
   if (!def || !hasDrill(def.drill)) {
     return (
@@ -57,6 +49,9 @@ export function PractiseScreen(props: { skillId: string }) {
       </main>
     );
   }
+  /** The page this kind of practice belongs to. */
+  const above =
+    def.area === 'song' ? `song/${String(def.params.songId)}` : (PAGE_OF[def.area] ?? 'skills');
   // What is sung or strummed asks for the microphone itself, at the moment it wants it.
   // (A drill for several keys at once offers the microphone and the keys on the screen by itself.)
   const blocked = !isSung(def) && !isStrummed(def) && def.needs !== 'several' && !canRun(def);
@@ -95,7 +90,7 @@ export function PractiseScreen(props: { skillId: string }) {
 
   return (
     <main class="page" data-testid="practise">
-      <PageTop title="Practise" label={AREA_LABEL[def.area]} tone={tone} above={above} brief />
+      <PageTop title="Practise" label={AREA_LABEL[def.area]} above={above} brief />
       {heavy && (
         <p class="note-box" data-testid="heavy-note">
           A lot is due today already. Starting something new adds to it. Carry on if you want to; it
@@ -105,9 +100,9 @@ export function PractiseScreen(props: { skillId: string }) {
       {blocked && (
         <p class="note-box bad" data-testid="needs-input">
           {def.needs === 'mic'
-            ? 'This one listens through the microphone. Switch it on in the Set-up check first.'
+            ? 'This one listens through the microphone. Switch it on under Sound check first.'
             : 'This one needs the keyboard cable: it is how the app reads the chords of your left hand.'}{' '}
-          <a href={href('setup')}>Open the Set-up check</a>
+          <a href={href('setup')}>Open Sound check</a>
         </p>
       )}
       {last ? (

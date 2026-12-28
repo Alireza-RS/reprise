@@ -10,12 +10,13 @@
 
 import { clock, digits, signed, type Both } from '../../app/farsi';
 import { plural } from '../../app/format';
+import { nameOf as doorName } from '../../content/places';
 import { SAME_PLACE, SAME_TUNE, type Answer, type Met } from '../../engine/solo/answer';
 import { tahrirIn, type Flip } from '../../engine/solo/flips';
 import { besidePiano, centsFrom } from '../../engine/solo/heights';
 import type { Phrase } from '../../engine/solo/solo';
 
-export const NAME: Both = ['آواز سنتی', 'Traditional avaz'];
+export const NAME: Both = ['آواز سنتی', doorName('avaz')];
 /** What the door to it says, on the page about singing. */
 export const DOOR: Both = [
   'خواننده یه جمله می‌خونه، تو گوش می‌کنی و همون رو می‌خونی؛ هر چند بار که بخوای، هر قدر آهسته که بخوای. بعد می‌بینی کجا مثل خودش خوندی و کجا نه.',
@@ -191,6 +192,9 @@ export const nameOf = (cents: number): Both => {
   const keys = keysIn(cents);
   return [signed(keys), `${keys > 0 ? '+' : keys < 0 ? '−' : ''}${Math.abs(keys)}`];
 };
+/** The same beside a line or on a rung, where there is little room. */
+export const shortOf = (cents: number, isFarsi: boolean): string =>
+  isFarsi ? nameOf(cents)[0] : cents === 0 ? 'home' : nameOf(cents)[1];
 /** The same in a sentence. */
 const placeOf = (cents: number): Both => {
   const keys = Math.abs(keysIn(cents));

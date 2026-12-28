@@ -3,7 +3,9 @@
 
 import { useState } from 'preact/hooks';
 import { href } from '../../app/router';
+import { nameOf } from '../../content/places';
 import type { Song } from '../../engine/songs/library';
+import { To } from '../../ui/To';
 import { NotFoundAgain, readAgain, readBefore } from '../../features/songs/keep';
 import { whyNoPiece } from '../../features/songs/libraries';
 
@@ -49,8 +51,7 @@ export function Newer({ song }: { song: Song }) {
         since you added this one.{' '}
         {from === 'file' && (
           <>
-            Open its file once more under <a href={href('add')}>Add a song</a>, and it has the
-            better notes. {STAYS}
+            Open its file once more under <To at="bring" />, and it has the better notes. {STAYS}
           </>
         )}
       </p>
@@ -67,10 +68,9 @@ export function Newer({ song }: { song: Song }) {
       {trouble && (
         <p data-testid="newer-trouble">
           {trouble}
-          Look for it under <a href={href(`add/${encodeURIComponent(song.title)}`)}>
-            Add a song
-          </a>{' '}
-          and add it once more.
+          Look for it under{' '}
+          <a href={href(`add/${encodeURIComponent(song.title)}`)}>{nameOf('add')}</a> and add it
+          once more.
         </p>
       )}
     </div>

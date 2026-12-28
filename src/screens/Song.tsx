@@ -38,7 +38,7 @@ import { ToFreestyle } from '../features/freestyle/way';
 import { PageTop } from '../ui/PageTop';
 import { Terms } from '../ui/Terms';
 import { WordsPicture } from '../ui/WordsPicture';
-import { Quest } from './skills/Quest';
+import { goingOn, Quest } from './skills/Quest';
 import { AtAGlance } from './song/AtAGlance';
 import { Newer } from './song/Newer';
 import { Notes } from './song/Notes';
@@ -176,6 +176,9 @@ export function SongScreen(props: { songId: string }) {
     play(piece, from === undefined ? undefined : timeOfBar(piece.bars, from));
   };
 
+  /** The part that comes next. */
+  const next = goingOn({ steps: path.steps }, isLearned);
+
   const kinds: { key: 'notes' | 'time' | 'sing' | 'chords' | 'hands'; label: string }[] = [
     { key: 'notes', label: 'Note by note' },
     { key: 'time', label: 'In time' },
@@ -186,7 +189,61 @@ export function SongScreen(props: { songId: string }) {
 
   return (
     <main class="page" data-testid="song">
-      <PageTop title={song.title} label="Song" tone="rust" above="songs" />
+      <PageTop title={song.title} label="Song" above="songs" />
+      <div class="song-ways">
+        <button
+          type="button"
+          class="song-way"
+          onClick={() => (isPlaying ? stop() : hear(section?.fromBar))}
+          data-testid="play-song"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {isPlaying ? <path d="M6 6h12v12H6Z" /> : <path d="M7 4.5v15l12.5-7.5Z" />}
+          </svg>
+          <strong>{isPlaying ? 'Stop' : 'Hear it'}</strong>
+          <span>
+            {section ? `The app plays it from bar ${section.fromBar}.` : 'The app plays it to you.'}
+          </span>
+        </button>
+        {next ? (
+          <a
+            class="song-way is-first"
+            href={href(`practise/${next.skill}`)}
+            data-testid="learn-song"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 5h18v14H3ZM9 5v14M15 5v14M7.4 5h3.2v8H7.4ZM13.4 5h3.2v8h-3.2Z" />
+            </svg>
+            <strong>{model.introduced(next.skill) ? 'Go on learning it' : 'Learn it'}</strong>
+            <span>
+              You play: {chunkLabel(next.step.chunk)}
+              {next.isInTime ? ', in time' : ''}.
+            </span>
+          </a>
+        ) : (
+          <a class="song-way is-first" href={href(`practise/${path.whole}`)}>
+            <strong>Play all of it</strong>
+            <span>You know every part. Play it through without stopping.</span>
+          </a>
+        )}
+      </div>
+      <nav class="song-more" aria-label="What else can be done with this song">
+        {piece.words && piece.words.length > 0 && song.instrument !== 'guitar' && (
+          <a href={href(`line/${song.id}`)}>Sing it line by line</a>
+        )}
+        <ToFreestyle home={`song/${song.id}`}>Freestyle over it</ToFreestyle>
+        {song.score.chordSymbols.length > 1 && (
+          <a href={href(`walk/${song.id}`)} data-testid="to-walk">
+            What its chords do
+          </a>
+        )}
+        <a href={href(`edit/${song.id}`)} data-testid="change-notes">
+          Change the notes
+        </a>
+        <a href={href(`drums/${song.id}`)} data-testid="change-drums">
+          {hasDrums ? 'Change the drums' : 'Give it drums'}
+        </a>
+      </nav>
       <p class="muted small">
         {song.purpose ? `${song.purpose} ` : ''}
         {song.terms ? '' : `${song.source}. `}
@@ -215,13 +272,6 @@ export function SongScreen(props: { songId: string }) {
       <div class="card">
         {/* (Above the sheet, which on a phone may be three screens long.) */}
         <div class="row">
-          <button
-            type="button"
-            onClick={() => (isPlaying ? stop() : hear(section?.fromBar))}
-            data-testid="play-song"
-          >
-            {isPlaying ? 'Stop' : section ? `Play from bar ${section.fromBar}` : 'Play it'}
-          </button>
           {isSessionSong ? (
             <span class="pill good" data-testid="session-song">
               Your sessions work on this song
@@ -269,20 +319,6 @@ export function SongScreen(props: { songId: string }) {
               )
             }
           />
-        </div>
-        <div class="row">
-          <ToFreestyle home={`song/${song.id}`} />
-          <a class="button" href={href(`edit/${song.id}`)} data-testid="change-notes">
-            Change the notes
-          </a>
-          <a class="button" href={href(`drums/${song.id}`)} data-testid="change-drums">
-            {hasDrums ? 'Change the drums' : 'Give it drums'}
-          </a>
-          {song.score.chordSymbols.length > 1 && (
-            <a class="button" href={href(`walk/${song.id}`)} data-testid="to-walk">
-              What its chords do
-            </a>
-          )}
         </div>
         {(cast.length > 0 || hasDrums) && (
           <p class="small muted played-by" data-testid="song-players">

@@ -1,0 +1,786 @@
+/*
+ * The way around the app: the doors on the cards of the home page, the search
+ * box, and the menu, beside the page or over it.
+ */
+
+/* ---- The doors on a card ---- */
+.doors {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.doors > li + li {
+  border-top: 1px solid var(--card-groove);
+}
+/* The line that is filled under the last door has to be there as well. */
+.doors > li:last-child:has(.door-share) {
+  border-bottom: 1px solid var(--card-groove);
+  margin-bottom: 0.5rem;
+}
+.door {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 1.1rem;
+  align-items: baseline;
+  gap: 0 0.7rem;
+  margin-inline: -0.6rem;
+  padding: 0.42rem 0.6rem 0.48rem;
+  color: var(--card-ink);
+  text-decoration: none;
+}
+.door-name {
+  font-family: var(--font-title);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.door-now {
+  font-size: var(--text-small);
+  color: var(--card-soft);
+}
+.door-arrow {
+  grid-column: 3;
+  align-self: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: var(--card-soft);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.door-says {
+  grid-column: 1 / -1;
+  font-size: var(--text-small);
+  line-height: 1.45;
+  color: var(--card-soft);
+}
+/* How far one has come: the line under a door is filled so far. */
+.door-share {
+  position: absolute;
+  left: 0.6rem;
+  bottom: -2px;
+  width: calc((100% - 1.2rem) * var(--share, 0));
+  height: 3px;
+  background: var(--card-fill);
+}
+button.door {
+  width: calc(100% + 1.2rem);
+  min-height: 0;
+  font: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.door.is-farsi .door-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.9rem;
+}
+.door.is-farsi .nastaliq {
+  font-size: 1.75rem;
+  line-height: 1.75;
+  word-spacing: 0.12em;
+}
+.door-english {
+  font-size: 1rem;
+}
+.door:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--card-ink) 80%, transparent);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .door:hover {
+    /* The veil takes from the contrast, so the quieter words on it are not quiet meanwhile. */
+    --card-soft: var(--card-ink);
+    background: color-mix(in srgb, var(--card-ink) 8%, transparent);
+  }
+  .door .door-arrow {
+    transition: transform 0.2s ease;
+  }
+  .door:hover .door-arrow {
+    transform: translateX(0.2rem);
+  }
+  /* The lines on it are what is pressed, not the card. */
+  .board-card.doors-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+.board-card.doors-card {
+  gap: 0.25rem;
+  min-height: 0;
+  padding: 1rem 1.5rem 0.6rem;
+}
+.board-card.doors-card > h2 {
+  margin: 0;
+  /* With large letters on the narrowest phone, "Understand" still has to fit into a line, in every typeface. */
+  font-size: min(1.55rem, 11.4cqi);
+  line-height: 1.2;
+}
+.board-card.doors-card .day-boxes {
+  margin: 0.35rem 0 0.2rem;
+  grid-template-columns: repeat(7, minmax(0, 2.1rem));
+}
+.board-card.doors-card .day-box {
+  --muted: var(--card-soft);
+  --line: color-mix(in srgb, var(--card-ink) 34%, var(--tone));
+  --edge: color-mix(in srgb, var(--card-ink) 60%, var(--tone));
+  --gilt: var(--card-ink);
+  --accent: var(--card-ink);
+  --accent-ink: var(--tone);
+}
+.board-card.doors-card .day-box i {
+  max-height: 1.8rem;
+}
+
+/* A door with the whole width to itself stands apart from the others. */
+.doors > .is-wide > .door {
+  margin-bottom: 0.1rem;
+}
+.card.door-list {
+  --card-ink: var(--ink);
+  --card-soft: var(--muted);
+  --card-groove: var(--track);
+  --card-fill: var(--accent);
+  padding-block: 0.6rem;
+}
+
+/* ---- Music of one's own ---- */
+.bring > .board-card {
+  container-type: inline-size;
+  margin-bottom: 1.1rem;
+}
+.bring > .board-card > h2 {
+  font-size: min(1.55rem, 17cqi);
+}
+.what-to-do {
+  outline: none;
+}
+.what-to-do .label {
+  margin: 0;
+}
+.what-to-do > .quiet {
+  justify-self: start;
+  margin: 0.5rem 0;
+  color: var(--card-ink);
+  border-color: var(--card-groove);
+}
+.drop {
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1.1rem;
+  padding: 1.6rem 1rem;
+  text-align: center;
+  border: 2px dashed var(--edge);
+}
+/* On a phone a name has the line to itself, and how long a recording may be stands under it. */
+@container (max-width: 28em) {
+  .bring .door {
+    grid-template-columns: minmax(0, 1fr) 1.1rem;
+    column-gap: 0.4rem;
+  }
+  .bring .door-name {
+    font-size: min(1.1rem, 11.2cqi);
+  }
+  .bring .door-now {
+    grid-area: 2 / 1;
+  }
+  .bring .door-arrow {
+    grid-area: 1 / 2;
+  }
+}
+/* A file is held over the page. */
+.bring.is-over .drop,
+.frame.is-over {
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
+}
+.drop strong {
+  font-family: var(--font-title);
+  font-size: var(--h2-size);
+  font-weight: 700;
+}
+
+/* ---- Songs: the search comes first ---- */
+.board-card.is-songs {
+  gap: 0.6rem;
+}
+.is-songs .find-says {
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--card-soft);
+}
+.is-songs .find-says a {
+  position: relative;
+  z-index: 1;
+  color: var(--card-ink);
+  text-underline-offset: 0.25em;
+}
+.find-box {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
+.find-box .lens {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  width: 1.25rem;
+  height: 1.25rem;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.find-box input {
+  width: 100%;
+  min-height: 2.9rem;
+  padding-left: 2.6rem;
+  font-size: 1.05rem;
+}
+.find-box input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.find-box button {
+  min-height: 2.9rem;
+}
+.board-card .find-box button {
+  background: var(--card-ink);
+  border-color: var(--card-ink);
+  color: var(--tone);
+  font-weight: 600;
+}
+.find-box.is-small {
+  grid-template-columns: minmax(0, 1fr);
+}
+.find-box.is-small input {
+  min-height: 2.3rem;
+  padding-left: 2.2rem;
+  font-size: 0.9rem;
+}
+/* The page of what was found: marked as every other page is in the menu, not as a box with the cursor in it. */
+.find-box.is-small.is-here input:not(:focus) {
+  background: color-mix(in srgb, var(--gilt) 24%, transparent);
+  box-shadow: inset 3px 0 0 var(--gilt);
+}
+.find-box.is-small.is-here input:not(:focus)::placeholder {
+  color: var(--ink);
+}
+.find-box.is-small .lens {
+  left: 0.65rem;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+/* ---- Today: the session, and under it the song it works on ---- */
+.board-card.main {
+  padding-bottom: 0.6rem;
+}
+.board-card.main > .gauges {
+  gap: 0.5rem;
+}
+.board-card.main > button.big {
+  margin-top: 0.3rem;
+  padding-block: 0.95rem;
+}
+.board-card.main .your-song {
+  align-items: start;
+  margin-top: auto;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--card-groove);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.your-song .label {
+  grid-column: 1 / -1;
+  margin-bottom: 0.25rem;
+}
+.your-song .door-name {
+  grid-column: 1;
+  font-size: 1.3rem;
+}
+.your-song .door-says {
+  grid-column: 1;
+}
+.your-song .door-arrow {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.5rem;
+}
+.board-card .your-song .island.small {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  align-self: end;
+  width: 5.2rem;
+  max-height: 5.6rem;
+  margin: 0.4rem 0 0.2rem;
+}
+
+/* ---- The board: what is planned at the left, what there is at the right ---- */
+@container (min-width: 38em) {
+  .board-grid > .is-songs {
+    grid-column: 1 / -1;
+  }
+  .is-songs .doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2.4rem;
+  }
+  .is-songs .doors > .is-wide {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 60em) {
+  .board-grid > .is-songs {
+    grid-column: span 2;
+  }
+}
+@container (min-width: 38em) and (width < 60em) {
+  /*
+   * Today lies over the whole width here: at the left what one presses, at the right what the
+   * session holds, and under both the song it works on.
+   */
+  .board-grid > .main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3rem;
+  }
+  .board-grid > .main > * {
+    grid-column: 1;
+  }
+  .board-grid > .main > .gauges {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: center;
+  }
+  .board-grid > .main > .your-song {
+    grid-column: 1 / -1;
+    margin-top: 0.4rem;
+  }
+  .board-grid > .main .island.small {
+    margin-right: 2.4rem;
+  }
+  .board-grid > .is-progress {
+    grid-column: 1 / -1;
+  }
+  .is-progress .doors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 2.4rem;
+  }
+  .is-progress .doors > li + li {
+    border-top: 0;
+  }
+  .is-progress .doors > li {
+    border-bottom: 1px solid var(--card-groove);
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* ---- The button of the menu ---- */
+.menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.8rem;
+}
+.menu-button svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* ---- The menu beside the page ---- */
+/* It takes no room. The app reads from it how wide everything is, and how large the letters are (Frame in app/start.tsx). */
+.frame-rule {
+  height: 1rem;
+  margin-bottom: -1rem;
+  font-size: 1rem;
+  pointer-events: none;
+}
+.frame.has-menu {
+  padding-left: 14.5rem;
+}
+.side-menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: 14.5rem;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  overscroll-behavior: contain;
+  padding: 1rem 0.9rem calc(1.2rem + var(--view-bottom-spacing, 0px));
+  background: var(--card);
+  border-right: 1px solid var(--line);
+}
+.menu-name {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.8rem 0.3rem;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: var(--display-weight);
+  line-height: 1.1;
+  color: var(--ink);
+  text-decoration: none;
+}
+.menu-part {
+  margin-top: 0.75rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--tone, var(--line));
+}
+.menu-part.is-app {
+  --tone: var(--edge);
+}
+.menu-part h2 {
+  margin: 0 0 0.1rem;
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  line-height: 1.6;
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-track);
+  color: var(--muted);
+}
+.menu-part ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.menu-part a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 1.5rem;
+  margin-left: -0.35rem;
+  padding: 0 0.35rem;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  color: var(--ink);
+  text-decoration: none;
+}
+.menu-part a .nastaliq {
+  font-size: 1.12rem;
+  line-height: 1.6;
+}
+.menu-part a.is-farsi > span:last-child {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.menu-part a[aria-current] {
+  background: color-mix(in srgb, var(--gilt) 24%, transparent);
+  font-weight: 500;
+  box-shadow: inset 3px 0 0 var(--gilt);
+  padding-left: 0.65rem;
+}
+@media (hover: hover) {
+  .menu-part a:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+}
+
+/* The bar with what plays stands under the page, not under the menu. */
+.frame.has-menu ~ .now-playing {
+  width: calc(100% - 16.5rem);
+  translate: 7.25rem;
+}
+
+/* ---- The menu over the page ---- */
+.menu-over {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  background-color: var(--paper);
+  background-image: var(--grain);
+  background-size: 200px;
+}
+.menu-over:focus {
+  outline: none;
+}
+.menu-sheet {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0.9rem 1rem 5rem;
+}
+.menu-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+}
+.menu-top .menu-name {
+  margin: 0;
+}
+.menu-sheet .menu-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem 0.9rem;
+  margin-top: 1.1rem;
+}
+.menu-sheet .menu-part {
+  margin: 0;
+}
+.menu-sheet .menu-part a {
+  min-height: max(2.4rem, 40px);
+  font-size: 0.86rem;
+}
+.menu-part .nastaliq {
+  white-space: nowrap;
+}
+
+/* ---- The home page's own head ---- */
+.board-head {
+  --logo-room: 3.9rem;
+  grid-template: 'name points nav' auto 'line points nav' auto / minmax(min-content, 1fr) auto auto;
+  align-items: center;
+  column-gap: 1.4rem;
+  padding: 0 0 0.6rem;
+  margin-bottom: 1rem;
+}
+.board-head nav {
+  margin: 0;
+}
+.board-name {
+  grid-area: name;
+  position: relative;
+  justify-self: start;
+  padding-left: var(--logo-room);
+  color: inherit;
+  text-decoration: none;
+}
+.board-name .logo {
+  position: absolute;
+  left: 0;
+  top: 0.55rem;
+}
+.board-head p {
+  padding-left: var(--logo-room);
+}
+.board-head h1 {
+  font-size: calc(var(--hero-size) * 0.66);
+}
+.board-head .points {
+  grid-area: points;
+}
+.board-head .points strong {
+  font-size: 1.9rem;
+}
+.board-head .menu-button {
+  display: none;
+}
+@container (max-width: 40em) {
+  .board-head {
+    --logo-room: 2.8rem;
+    grid-template: 'name nav' auto 'line line' auto / minmax(0, 1fr) auto;
+    column-gap: 0.6rem;
+    padding-bottom: 0.7rem;
+    margin-bottom: 0.9rem;
+  }
+  .board-head :is(.points, .roomy) {
+    display: none;
+  }
+  .board-head nav {
+    justify-self: end;
+    margin: 0;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+  .board-head .menu-button {
+    display: inline-flex;
+  }
+  .board-head :is(.menu-button, button.scheme) {
+    min-height: 2.75rem;
+  }
+  .board-head .logo {
+    width: 2.2rem;
+  }
+  .board-head h1 {
+    font-size: calc(var(--hero-size) * 0.62);
+    align-self: center;
+  }
+  .board-head p {
+    padding-left: 0;
+    font-size: 1.05em;
+  }
+}
+/* On a phone the session is said in one line: what it holds is one press away. */
+@container (width < 38em) {
+  .board-grid > .main > :is(.gauges, .stop-line),
+  .your-song .island,
+  .is-songs .find-says .roomy,
+  .board-grid .doors > li:not(.is-wide) .door-now {
+    display: none;
+  }
+  .board-grid {
+    gap: 0.9rem;
+  }
+  .board-card.main {
+    gap: 0.6rem;
+    padding-bottom: 0.7rem;
+  }
+  .board-card.doors-card {
+    padding: 1rem 1.1rem 0.4rem;
+  }
+  /* Two doors on a line, each column at least as wide as its longest word. */
+  .board-grid .doors {
+    grid-template-columns: repeat(2, minmax(min-content, 1fr));
+    column-gap: 1.2rem;
+  }
+  .board-grid .doors > .is-wide {
+    grid-column: 1 / -1;
+  }
+  /* (Its whole hint is to be read.) */
+  .find-box:not(.is-small) input {
+    padding-left: 2.2rem;
+    font-size: 0.92rem;
+  }
+  .find-box:not(.is-small) .lens {
+    left: 0.65rem;
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+  .board-grid .doors > li:not(.is-wide) > .door {
+    grid-template-columns: minmax(min-content, 1fr) auto;
+    column-gap: 0.4rem;
+    height: 100%;
+    box-sizing: border-box;
+    align-content: start;
+  }
+  .board-grid .doors > li:not(.is-wide) .door-arrow {
+    display: none;
+  }
+  .board-grid .doors > li:nth-child(1) {
+    border-top: 0;
+  }
+  .board-grid .doors:not(:has(.is-wide)) > li:nth-child(2) {
+    border-top: 0;
+  }
+}
+
+/* On the narrowest phones, and with large letters on others: one door on a line, and the menu's button is its picture. */
+@container (max-width: 19em) {
+  .board-grid .doors,
+  .menu-sheet .menu-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .board-grid .doors:not(:has(.is-wide)) > li:nth-child(2),
+  .board-grid .doors > li + li {
+    border-top: 1px solid var(--card-groove);
+  }
+  .find-box:not(.is-small) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .find-box:not(.is-small) .lens {
+    top: 1.45rem;
+  }
+  :is(.board-head, .page-row) .menu-button {
+    width: max(44px, 2.4rem);
+    min-height: max(44px, 2.4rem);
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+    gap: 0;
+  }
+  .board-head h1 {
+    font-size: min(1.9rem, 10cqi);
+    white-space: nowrap;
+  }
+}
+
+/* ---- A song: the app plays it, or you do ---- */
+.song-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.9rem;
+  margin-bottom: 0.7rem;
+}
+.song-way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1rem;
+  padding: 1rem 1.2rem;
+  font: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--edge);
+}
+.song-way.is-first {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.song-way svg {
+  grid-row: 1 / span 2;
+  width: 2.1rem;
+  height: 2.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.song-way strong {
+  font-family: var(--font-title);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.song-way span {
+  font-size: var(--text-small);
+}
+.song-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.4rem;
+  margin-bottom: 1rem;
+  font-size: var(--text-small);
+}
+.song-more :is(a, button) {
+  min-height: 0;
+  padding: 0.3rem 0;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  color: var(--link);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+/* On paper only the page itself is wanted. */
+@media print {
+  .side-menu {
+    display: none;
+  }
+  .frame.has-menu {
+    padding-left: 0;
+  }
+}

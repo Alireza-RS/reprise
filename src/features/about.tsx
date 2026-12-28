@@ -4,9 +4,10 @@ import { HOST } from '../app/host';
 import { prefs } from '../app/state';
 import { href } from '../app/router';
 import { ENOUGH } from '../engine/schedule/pace';
-import { ALL_PLACES } from '../screens/Roadmap';
-import { isBuilt, registerScreen } from '../screens/registry';
+import { nameOf } from '../content/places';
+import { registerScreen } from '../screens/registry';
 import { PageTop } from '../ui/PageTop';
+import { To } from '../ui/To';
 
 /**
  * How well both hands were followed by ear: measured on 30 recordings that were made up for it, as
@@ -33,10 +34,9 @@ function LicenceLink({ of, children }: { of: string; children: ComponentChildren
 
 /** The limits of the app, said once and plainly. Later parts of the app add their own entries. */
 function AboutScreen() {
-  const unbuilt = ALL_PLACES.filter((p) => !isBuilt(p.path));
   return (
     <main class="page" data-testid="about">
-      <PageTop title="What this app can and cannot know" label="The app itself" />
+      <PageTop />
       <p>
         {APP_NAME} is a practice coach with a memory. It measures a few things exactly, estimates
         others, and cannot see the rest. This page says which is which.
@@ -66,8 +66,7 @@ function AboutScreen() {
           is meant, not that your hand can find it on the instrument.
         </p>
         <p class="small">
-          The <a href={href('setup')}>Set-up check</a> shows live what the app is hearing on this
-          device.
+          <To at="setup" /> shows live what the app is hearing on this device.
         </p>
       </section>
 
@@ -93,8 +92,8 @@ function AboutScreen() {
           generated sound and in a simulated room, where the app's own output was fed back into its
           microphone. It has never been run through a real speaker and a real microphone. A small
           speaker can rattle at lower pitches than the sound it was given, and a filter cannot
-          remove that. The round-trip check on the <a href={href('time')}>Time page</a> tests
-          exactly this on your device and reports what it found.
+          remove that. The round-trip check under <To at="time" /> tests exactly this on your device
+          and reports what it found.
         </p>
         <p>
           <strong>Left-hand chords</strong> are read from the cable only. Three ways of making a
@@ -176,8 +175,8 @@ function AboutScreen() {
         </p>
         <p>
           This ear was tested on made-up voices, with breath, vibrato and vowels, in a pretend room
-          that also gave back the app’s own sound. It has not yet heard a person.{' '}
-          <a href={href('voice')}>“Just look” on the Voice page</a> shows what it makes of you.
+          that also gave back the app’s own sound. It has not yet heard a person. “Just look”, under{' '}
+          <To at="voice" />, shows what it makes of you.
         </p>
       </section>
 
@@ -203,21 +202,20 @@ function AboutScreen() {
           <strong>It tells the chord, not every string.</strong> A muted string whose note another
           string also gives is not noticed, and the app does not hear whether the hand went down or
           up. This ear was tested on plucked strings made up by a computer. It has not yet heard a
-          real guitar: where it mishears yours, the fault is its own.{' '}
-          <a href={href('guitar')}>The tuner on the Guitar page</a> shows what it makes of one
-          string.
+          real guitar: where it mishears yours, the fault is its own. The tuner, under{' '}
+          <To at="guitar" />, shows what it makes of one string.
         </p>
       </section>
 
       <section class="card" data-testid="about-records">
         <h2>What it hears of a record</h2>
         <p>
-          In the <a href={href('listen')}>Listening lab</a> the app can listen along through the
-          microphone while you judge a record, or measure a sound file. It counts how fast the beat
-          goes, how many notes begin in a second, how bright the sound is, how far it goes from soft
-          to loud, and which notes there are most of. It does not know the words, it cannot name the
-          instruments, and it cannot tell a voice you love from one you do not. Programs that name
-          instruments and styles do exist. Their licences do not allow them in an app like this.
+          Under <To at="listen" /> the app can listen along through the microphone while you judge a
+          record, or measure a sound file. It counts how fast the beat goes, how many notes begin in
+          a second, how bright the sound is, how far it goes from soft to loud, and which notes
+          there are most of. It does not know the words, it cannot name the instruments, and it
+          cannot tell a voice you love from one you do not. Programs that name instruments and
+          styles do exist. Their licences do not allow them in an app like this.
         </p>
         <p>
           On records made up for testing, of which everything was known, it had the tempo right in
@@ -226,11 +224,11 @@ function AboutScreen() {
           real record yet.
         </p>
         <p>
-          What the <a href={href('taste')}>Taste lab</a> finds is always held against luck, because
-          in a short list almost anything looks like a pattern somewhere.{' '}
+          What the app finds under <To at="taste" /> is always held against luck, because in a short
+          list almost anything looks like a pattern somewhere.{' '}
           <a href={href('why/luck')}>How luck makes a pattern</a>. The songs under{' '}
-          <a href={href('recommend')}>What to hear next</a> are others by the people who wrote what
-          you like. Whether its guesses do better than luck it tries on your own verdicts, and says.
+          <To at="recommend" /> are others by the people who wrote what you like. Whether its
+          guesses do better than luck it tries on your own verdicts, and says.
         </p>
       </section>
 
@@ -371,12 +369,12 @@ function AboutScreen() {
             Where a feature asks an outside service a question, such as a search for a song, the
             screen says so first, and only the search text is sent. “What to hear next” sends the
             titles of songs you know, and none of your verdicts. There is one exception. If you sign
-            in to Hooktheory on the page <a href={href('chords')}>Chord patterns</a>, your name and
-            password there go to Hooktheory, and are kept nowhere. And one thing the app fetches
-            without being asked: once a day, when you open “Add a song”, it asks the place its code
-            is kept at whether a newer list of the free pieces has come. Nothing is sent with that
-            question, and “Look for new free pieces” in <a href={href('settings/app')}>Settings</a>{' '}
-            switches it off.
+            in to Hooktheory on the page <To at="chords" />, your name and password there go to
+            Hooktheory, and are kept nowhere. And one thing the app fetches without being asked:
+            once a day, when you open “{nameOf('add')}”, it asks the place its code is kept at
+            whether a newer list of the free pieces has come. Nothing is sent with that question,
+            and “Look for new free pieces” in <a href={href('settings/app')}>Settings</a> switches
+            it off.
             {HOST === 'obsidian' &&
               ' Where the recordings of its piano do not lie beside the plugin, it fetches those from the same place, once, when a note is first wanted. And it fetches the recordings of another instrument from there, once, when a piece or the page “Instruments” first needs that instrument.'}
           </li>
@@ -389,7 +387,7 @@ function AboutScreen() {
           Every part was tested on simulated input: generated tones in place of a microphone, and a
           pretend keyboard in place of the cable. No test has heard a real keyboard, guitar or
           voice, and none has run on your own laptop or phone. Where the real thing behaves
-          differently, the Set-up check is the place to see it.
+          differently, <To at="setup" /> is the place to see it.
         </p>
       </section>
 
@@ -498,16 +496,13 @@ function AboutScreen() {
         </p>
       </section>
 
-      {unbuilt.length > 0 && (
-        <section class="card" data-testid="about-building">
-          <h2>What is not built yet</h2>
-          <p>
-            This app is published while it is still being built. What is here has been tested as
-            this page describes. These parts are planned and are not here yet:{' '}
-            {unbuilt.map((p) => p.title).join('; ')}.
-          </p>
-        </section>
-      )}
+      <section class="card" data-testid="about-building">
+        <h2>What is not built yet</h2>
+        <p>
+          A program of its own for the PC is planned: the same app and the same record, started by
+          an icon of its own, without Obsidian.
+        </p>
+      </section>
 
       <p class="small muted" data-testid="version">
         {APP_NAME} version {APP_VERSION}
@@ -518,4 +513,4 @@ function AboutScreen() {
   );
 }
 
-registerScreen('about', 'About', AboutScreen);
+registerScreen('about', AboutScreen);

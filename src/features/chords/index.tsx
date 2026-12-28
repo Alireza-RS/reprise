@@ -6,5 +6,5 @@ import { registerScreen } from '../../screens/registry';
 import { PatternScreen } from './PatternScreen';
 import { WalkScreen } from './WalkScreen';
 
-registerScreen('chords', 'Chord patterns', PatternScreen);
-registerScreen('walk', 'Its chords', WalkScreen);
+registerScreen('chords', PatternScreen);
+registerScreen('walk', WalkScreen, 'Its chords');

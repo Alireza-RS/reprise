@@ -1,4 +1,4 @@
-// The Time page: a metronome, the measurements that make timing marks
+// Rhythm: a metronome, the measurements that make timing marks
 // fair, and the way into rhythm tapping and playing in time.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -41,6 +41,7 @@ import { BeatLights, KIND_WORDS } from './parts';
 import { rem } from '../../ui/rem';
 import { PageTop } from '../../ui/PageTop';
 import { RangeInput } from '../../ui/RangeInput';
+import { To } from '../../ui/To';
 
 const METRO_KEY = 'reprise.metronome';
 
@@ -608,8 +609,8 @@ function RoundTrip() {
       {r && r.micFailed && (
         <p class="note-box bad" data-testid="loop-report" data-ok="no" data-reason="no-mic">
           The microphone could not be switched on
-          {micError.value ? ` (${micError.value})` : ''}. The{' '}
-          <a href={href('setup')}>Set-up check</a> shows what the app is allowed to use.
+          {micError.value ? ` (${micError.value})` : ''}. <To at="setup" /> shows what the app is
+          allowed to use.
         </p>
       )}
       {r && !r.micFailed && r.result && (
@@ -685,7 +686,7 @@ export function TimeScreen() {
   const model = learner();
   return (
     <main class="page" data-testid="time">
-      <PageTop title="Time" label="Play" tone="slate" />
+      <PageTop />
       <p>
         A tune is notes in the right order <em>and</em> at the right moments. This page is for the
         moments: a steady click to play against, rhythms to tap, and your songs played in time.{' '}

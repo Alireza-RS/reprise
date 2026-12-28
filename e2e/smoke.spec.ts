@@ -68,52 +68,17 @@ test('the service worker takes control and the app reloads offline', async ({ pa
   await context.setOffline(false);
 });
 
-test('only parts that exist are offered, parts still to come say so, and no link leads nowhere', async ({
-  page,
-}) => {
+test('every door leads somewhere, and so does every link behind it', async ({ page }) => {
   test.setTimeout(120_000);
-  // The page of parts is called the roadmap, and Home's link to it says so.
-  await page.goto('./');
-  await expect(page.getByTestId('link-roadmap')).toHaveText('Roadmap');
-  await page.getByTestId('link-roadmap').click();
-  await expect(page.getByTestId('roadmap')).toBeVisible();
-  await expect(page.getByTestId('roadmap').locator('h1')).toHaveText('Roadmap');
-  expect(new URL(page.url()).hash).toBe('#/roadmap');
-  const tiles = await page.locator('[data-testid^="place-"]').evaluateAll((els) =>
-    els.map((el) => ({
-      id: el.getAttribute('data-testid')!.slice('place-'.length),
-      built: el.getAttribute('data-built') === 'yes',
-      link: el.tagName === 'A',
-    })),
-  );
-  expect(tiles.length).toBeGreaterThan(10);
-  // A part is a link exactly when it has been built.
-  for (const tile of tiles) expect(tile.link, tile.id).toBe(tile.built);
-  const unbuilt = tiles.filter((t) => !t.built);
-  if (unbuilt.length > 0) {
-    await expect(page.getByTestId('being-built')).toContainText(
-      `${tiles.length - unbuilt.length} of its ${tiles.length} parts are here`,
-    );
-    // Its own address says that it is planned, not that nothing is there.
-    await page.goto(`./#/${unbuilt[0]!.id}`);
-    await expect(page.getByTestId('missing')).toHaveAttribute('data-planned', 'yes');
-    await expect(page.getByTestId('missing')).toContainText('not built yet');
-    await page.goto('./#/about');
-    await expect(page.getByTestId('about-building')).toContainText('still being built');
-    await page.goto('./');
-    await expect(page.getByTestId('building-line')).toBeVisible();
-  } else {
-    await expect(page.getByTestId('being-built')).toHaveCount(0);
-  }
   await page.goto('./#/nowhere-at-all');
-  await expect(page.getByTestId('missing')).toHaveAttribute('data-planned', 'no');
+  await expect(page.getByTestId('missing')).toBeVisible();
 
   // Follow every link inside the app, two steps out from the main pages: none may end on the "missing" page.
   const seen = new Set<string>();
   await installWeb(page);
   let frontier = [
-    ...['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'settings', 'setup'],
-    ...['add', 'write', 'edit/stepping-stones'],
+    ...['', 'bring', 'bring/sing', 'beats', 'songs', 'song/stepping-stones', 'about'],
+    ...['settings', 'setup', 'add', 'write', 'edit/stepping-stones'],
   ];
   for (let depth = 0; depth < 3; depth += 1) {
     const next: string[] = [];
@@ -134,21 +99,21 @@ test('only parts that exist are offered, parts still to come say so, and no link
   expect(seen.size).toBeGreaterThan(20);
 });
 
-test('the address the roadmap had before still arrives, and the address bar then shows the new one', async ({
+test('the addresses that the page of all parts had lead home, which has every part on it now', async ({
   page,
 }) => {
   // Opened cold on the old address, as from a bookmark.
-  await page.goto('./#/explore');
-  await expect(page.getByTestId('roadmap')).toBeVisible();
-  expect(new URL(page.url()).hash).toBe('#/roadmap');
+  await page.goto('./#/roadmap');
+  await expect(page.getByTestId('home')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#/');
   // Reached while the app is already open, as from a link written before the move.
   await page.goto('./#/settings');
   await expect(page.getByTestId('settings')).toBeVisible();
   await page.evaluate(() => {
     location.hash = '#/explore';
   });
-  await expect(page.getByTestId('roadmap')).toBeVisible();
-  expect(new URL(page.url()).hash).toBe('#/roadmap');
+  await expect(page.getByTestId('home')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#/');
   // Back leads to where the learner was, not into a loop between the two addresses.
   await page.goBack();
   await expect(page.getByTestId('settings')).toBeVisible();

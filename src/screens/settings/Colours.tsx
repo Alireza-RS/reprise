@@ -34,8 +34,8 @@ type Pipette = new () => { open(): Promise<{ sRGBHex: string }> };
 const pipetteOf = (element: Element): Pipette | undefined =>
   (element.ownerDocument.defaultView as unknown as { EyeDropper?: Pipette } | null)?.EyeDropper;
 
-/** What is written on the coloured cards of the picture. */
-const CARDS = ['main', 'rust', 'sage', 'slate'];
+/** The coloured cards of the picture, as they lie on the home page. */
+const CARDS = ['main', 'rust', 'slate', 'sage', 'moss', 'bronze', 'umber'];
 
 /** The app in small, in the look and the colours it is given. Any part of it can be clicked to change its colour. */
 function Sample(props: { look: Look; colours: Palette; onPart: (paint: string) => void }) {

@@ -25,7 +25,7 @@ const abc = (head: string, body: string) => `X:1\nT:Listen\n${head}\n${body}\n`;
 
 /** Opens a page of music as somebody would who has its file, and keeps so many seconds of what is heard. */
 async function hear(page: Page, text: string, seconds: number): Promise<Recording> {
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page
     .getByTestId('song-file')
     .setInputFiles({ name: 'a.abc', mimeType: 'text/plain', buffer: Buffer.from(text) });

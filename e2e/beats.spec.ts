@@ -165,7 +165,7 @@ test('a sound file of your own goes round from its first bar line to its last, a
 }) => {
   await installEar(page);
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   const file = page.getByTestId('beat-file');
   await file.setInputFiles({
     name: 'notes.txt',
@@ -180,14 +180,14 @@ test('a sound file of your own goes round from its first bar line to its last, a
     buffer: wavOf(madeUpBeat(100), 22_050),
   });
   await expect(page.getByTestId('beat')).toContainText('100 beats a minute', { timeout: 30_000 });
-  await expect(page.getByTestId('beat-title')).toHaveValue('my first beat');
+  await expect(page.getByTestId('beat-title')).toHaveValue('My first beat');
   await button(page).click();
   const [round] = await started(page, 1);
   expect(madeAnew(round!)).toEqual([]);
   expect([round!.start, round!.seconds, round!.from]).toEqual([0, 19.2, 0]);
   await page.getByTestId('now-stop').click();
   const [doc] = await storedDocs(page, 'beat');
-  expect(doc!.data as OwnBeat).toMatchObject({ title: 'my first beat', bpm: 100, first: 0 });
+  expect(doc!.data as OwnBeat).toMatchObject({ title: 'My first beat', bpm: 100, first: 0 });
 
   await page.getByTestId('beat-title').fill('Glass and rain');
   await page.getByTestId('beat-title').press('Enter');
@@ -241,7 +241,7 @@ test('the words of a sung song light up as they come, before it is added and aft
   page,
 }) => {
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page.getByTestId('song-file').setInputFiles({
     name: 'slow-hands.abc',
     mimeType: 'text/plain',

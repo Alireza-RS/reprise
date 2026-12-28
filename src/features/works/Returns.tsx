@@ -414,7 +414,7 @@ export function ReturnsScreen() {
   const got = useSpring(shapeOf);
   return (
     <main class="page works" data-testid="returns" data-state={got.state}>
-      <PageTop title="What comes back" label="How a piece works" tone="slate" above="works" />
+      <PageTop title="What comes back" label="How a piece works" above="works" />
       {got.state === 'fetching' && (
         <p class="muted" role="status" data-testid="returns-fetching">
           Fetching the notes of the piece.

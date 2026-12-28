@@ -3,6 +3,7 @@
 
 import { digits } from '../../app/farsi';
 import { solos } from '../../app/state';
+import { nameOf } from '../../content/places';
 import { registerDrill } from '../../drills/registry';
 import { registerScreen } from '../../screens/registry';
 import { AvazScreen, SoloDrill } from './screens';
@@ -13,7 +14,7 @@ const titleOf = (id: string | undefined) => solos.value.find((one) => one.id ===
 registerDrill('solo-answer', SoloDrill);
 registerScreen(
   'avaz',
-  ([id, place]) => (place ? `Phrase ${place}` : (titleOf(id) ?? 'Avaz')),
   AvazScreen,
+  ([id, place]) => (place ? `Phrase ${place}` : (titleOf(id) ?? nameOf('avaz'))),
   ([id, place]) => (place ? `جمله ${digits(place)}` : (titleOf(id) ?? NAME[0])),
 );

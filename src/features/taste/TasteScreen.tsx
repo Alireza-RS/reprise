@@ -1,4 +1,4 @@
-// The taste lab: what the songs somebody likes have in common, if anything.
+// What the songs somebody likes have in common, if anything.
 // It looks only at songs that have been judged, and it holds every finding
 // against luck. It never says what it expects of a song without a verdict.
 
@@ -33,6 +33,7 @@ import {
 import type { SongYear } from '../../engine/taste/years';
 import { Fold } from '../../ui/Fold';
 import { PageTop } from '../../ui/PageTop';
+import { To } from '../../ui/To';
 import { EverySong, Shares, Sign, Strip } from './Strip';
 import {
   byLuckWords,
@@ -82,7 +83,7 @@ export function TasteScreen() {
   const isShown = waiting.length === 0 || prefs.value.seeTaste;
   return (
     <main class="page" data-testid="taste">
-      <PageTop title="Taste lab" label="Listen" tone="rust" />
+      <PageTop />
       <p>
         What do the songs you like have in common? The app looks for it in everything it knows about
         the songs you have judged, and asks each time how easily luck would do the same. It says
@@ -557,7 +558,7 @@ function Limits() {
         It does not understand words, and it cannot tell a voice you love from one you do not.
         Ready-made programs exist that name instruments and styles from the sound. They may not be
         used in an app like this one: their licences forbid it. So which instruments there are is
-        for your ear to say, in the Listening lab.
+        for your ear to say, under <To at="listen" />.
       </p>
       <p class="small">
         With a few dozen songs, two or three patterns are the most anybody can hope to find for

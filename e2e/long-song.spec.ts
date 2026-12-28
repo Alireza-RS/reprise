@@ -64,7 +64,7 @@ const tile = (page: Page, i: number, of = sections) =>
 async function add(page: Page, abc: string): Promise<void> {
   const file = test.info().outputPath('song.abc');
   writeFileSync(file, abc);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page.getByTestId('song-file').setInputFiles(file);
   await page.getByTestId('add-practise').click();
   await expect(page.getByTestId('song')).toBeVisible();
@@ -143,7 +143,7 @@ test.describe('a song of six minutes', () => {
     // And of the parts those that it is learned in.
     const its = stepsOf(path, song.plan, sections[i]!);
     await expect(page.locator('table.parts tbody tr')).toHaveCount(its.length);
-    await expect(page.getByTestId('play-song')).toHaveText(`Play from bar ${fromBar}`);
+    await expect(page.getByTestId('play-song')).toContainText(`from bar ${fromBar}.`);
 
     await page.getByTestId('hear-section').click();
     const heard = await nextPiece(page);
@@ -183,7 +183,7 @@ test.describe('a song of six minutes', () => {
     // Choosing it a second time lets it go.
     await tile(page, i).click();
     await expect(picked).toHaveCount(0);
-    await expect(page.getByTestId('play-song')).toHaveText('Play it');
+    await expect(page.getByTestId('play-song')).toContainText('The app plays it to you.');
   });
 
   test('is learned from the chorus on, if that is what the learner wants', async ({ page }) => {

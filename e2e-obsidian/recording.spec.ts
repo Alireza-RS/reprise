@@ -34,8 +34,8 @@ test('a recording is heard by helpers beside the page, and its notes are kept in
   test.setTimeout(150_000);
   let { page } = obsidian;
   await obsidian.openApp();
-  await obsidian.show('add');
-  await page.getByTestId('from-recording').click();
+  await obsidian.show('bring');
+  await page.getByTestId('way-notes').click();
   await countHelpers(page);
   const { score } = await openPlayed(page, 'stepping-stones', { seed: 3 }, '7. stepping about.wav');
   // (One that is asked for nothing says nothing.)

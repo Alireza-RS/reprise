@@ -1,11 +1,14 @@
 // The pages of a solo voice: one recording with its phrases and its ladder,
-// and one phrase to be heard and answered. The first page is in First.tsx.
+// and one phrase to be heard and answered. Avaz is read in Farsi here, and any
+// other voice in English. The first pages of the two are in First.tsx and
+// AnyVoice.tsx.
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { digits, type Both, type Verse } from '../../app/farsi';
 import { isOn, play, stop } from '../../app/player';
 import { go, goBackTo, goBackToTop, href } from '../../app/router';
 import { now, solos } from '../../app/state';
+import { nameOf } from '../../content/places';
 import { audioReady } from '../../audio/engine';
 import { ResultShown } from '../../drills/common';
 import type { DrillProps } from '../../drills/types';
@@ -17,9 +20,9 @@ import {
   type Known,
   type Solo,
 } from '../../engine/solo/solo';
-import { Beyt, InFarsi, Lines, Named, spoken } from '../../ui/farsi';
+import { Beyt, InFarsi, Lines, Named, ReadIn, spoken } from '../../ui/farsi';
 import { Fold, useLeft } from '../../ui/Fold';
-import { FarsiTop } from '../../ui/PageTop';
+import { FarsiTop, PageTop } from '../../ui/PageTop';
 import { CARRIED } from '../songs/soundfiles';
 import { MicGate, rangeOf } from '../voice/parts';
 import { Unhurt } from '../voice/Unhurt';
@@ -30,6 +33,7 @@ import {
   doneOn,
   dropSolo,
   goAndPlay,
+  homeOf,
   keepSolo,
   latest,
   openIn,
@@ -113,7 +117,7 @@ function SoloScreen({ id }: { id: string }) {
   );
   if (!solo) return <NotThere />;
   const save = (change: Partial<Solo>) => void keepSolo(id, { ...solo, ...change });
-  const { file, bytes = 0, phrases, moved = 0 } = solo;
+  const { file, bytes = 0, phrases, moved = 0, inEnglish = false } = solo;
   const daramad = daramadOf(solo);
   const poem = daramad && POEMS[daramad.from];
   const isReady = known !== null && known !== 'missing';
@@ -121,8 +125,12 @@ function SoloScreen({ id }: { id: string }) {
   const isLarge = bytes > CARRIED;
   const size = inMB((bytes / 1_000_000).toFixed(1));
   return (
-    <InFarsi isPage data-testid="solo" data-ready={isReady ? 'yes' : 'no'}>
-      <FarsiTop title={solo.title} under={aboutSinger(solo)} above="avaz" />
+    <ReadIn isFarsi={!inEnglish} isPage data-testid="solo" data-ready={isReady ? 'yes' : 'no'}>
+      {inEnglish ? (
+        <PageTop title={solo.title} label={nameOf('bring/sing')} above={homeOf(solo)} />
+      ) : (
+        <FarsiTop title={solo.title} under={aboutSinger(solo)} above={homeOf(solo)} />
+      )}
       {poem && <Beyt of={poem} />}
       {!isReady || !scale ? (
         <Waiting known={known} share={share} />
@@ -134,7 +142,9 @@ function SoloScreen({ id }: { id: string }) {
                 phrases.length,
                 solo.seconds,
                 phrases.some(([from], k) => from === phrases[k - 1]?.[1]),
-                phrases.filter((span, k) => leapsIn(phraseOf(known, span, k).flips) > 0).length,
+                inEnglish
+                  ? 0
+                  : phrases.filter((span, k) => leapsIn(phraseOf(known, span, k).flips) > 0).length,
               )}
             />
             <div class="row">
@@ -162,12 +172,14 @@ function SoloScreen({ id }: { id: string }) {
               )}
             </div>
           </section>
-          <section class="card" data-testid="map">
-            <h2>
-              <Named of={['نقشه این آواز', 'The map of this avaz']} />
-            </h2>
-            {take && <SoloMap take={take} />}
-          </section>
+          {!inEnglish && (
+            <section class="card" data-testid="map">
+              <h2>
+                <Named of={['نقشه این آواز', 'The map of this avaz']} />
+              </h2>
+              {take && <SoloMap take={take} />}
+            </section>
+          )}
           <section class="card" data-testid="phrases">
             <h2>
               <Named of={['جمله‌ها', 'Its phrases']} />
@@ -175,19 +187,25 @@ function SoloScreen({ id }: { id: string }) {
             <ol class="solo-phrases">
               {phrases.slice(0, shown).map((span, k) => {
                 const one = phraseOf(known, span, k);
+                const about = aboutPhrase(one.seconds, inEnglish ? [] : one.flips);
+                const number = inEnglish ? String(k + 1) : digits(k + 1);
                 return (
                   <li key={span[0]}>
                     <a
                       href={href(`${pageOf(id)}/${k + 1}`)}
-                      aria-label={`${digits(k + 1)}. ${spoken(aboutPhrase(one.seconds, one.flips))}`}
+                      aria-label={`${number}. ${inEnglish ? about[1] : spoken(about)}`}
                       data-testid={`phrase-${k + 1}`}
                     >
                       <span class="solo-number">
-                        {digits(k + 1)}
+                        {number}
                         {doneOn(id, solo, k) ? ' ✓' : ''}
                       </span>
                       <SmallLine points={one.line} seconds={one.seconds} {...scale} />
-                      <span class="fa">{aboutPhrase(one.seconds, one.flips)[0]}</span>
+                      {inEnglish ? (
+                        <span class="small muted">{about[1]}</span>
+                      ) : (
+                        <span class="fa">{about[0]}</span>
+                      )}
                     </a>
                   </li>
                 );
@@ -215,13 +233,13 @@ function SoloScreen({ id }: { id: string }) {
         {isReady && known.rungs.length > 0 && (
           <Fold name={`its-notes/${id}`} class="fold">
             <summary data-testid="its-notes">
-              <Named of={['نت‌های این آواز', 'The notes of this avaz']} />
+              <Named of={['نت‌های این آواز', 'The notes that are sung in it']} />
             </summary>
-            <Beyt of={RUMI} />
+            {!inEnglish && <Beyt of={RUMI} />}
             <Lines
               of={[
                 'هر آواز یه نت اصلی داره: خواننده ازش دور می‌شه و آخرش بهش برمی‌گرده. عددها می‌گن هر نت چند تا کلید پیانو با نت اصلی فاصله داره، سفید و سیاه با هم. ۱.۵ یعنی درست وسط دو تا کلید، جایی که پیانو نت نداره.',
-                'Every avaz has a home note: the singer moves away from it and comes back to it in the end. The numbers say how many piano keys each note lies from the home note, white and black together. 1.5 means exactly halfway between two keys, where a piano has no note.',
+                'There is a home note: the singer moves away from it and comes back to it in the end. The numbers say how many piano keys each note lies from the home note, white and black together. 1.5 means exactly halfway between two keys, where a piano has no note.',
               ]}
             />
             <Ladder
@@ -296,7 +314,7 @@ function SoloScreen({ id }: { id: string }) {
                   class="danger"
                   onClick={() => {
                     stop();
-                    void dropSolo(id, solo).then(() => goBackTo('avaz'));
+                    void dropSolo(id, solo).then(() => goBackTo(homeOf(solo)));
                   }}
                   data-testid="confirm-remove"
                 >
@@ -328,7 +346,7 @@ function SoloScreen({ id }: { id: string }) {
           </p>
         )}
       </section>
-    </InFarsi>
+    </ReadIn>
   );
 }
 
@@ -391,16 +409,22 @@ function PhraseScreen(props: { id: string; place: number }) {
   // What plays in the bar would be in the learner's way.
   useEffect(stop, []);
   if (!solo) return <NotThere />;
-  const { phrases, moved = 0 } = solo;
+  const { phrases, moved = 0, inEnglish = false } = solo;
   const place = Math.min(phrases.length, Math.max(1, props.place));
   const k = place - 1;
   const isLast = place === phrases.length;
   const path = (to: number) => `${pageOf(id)}/${to}`;
   const { save, keep, move } = triesOn(id, solo, k);
   const onward = () => goAndPlay(pageOf(id), place);
+  const here = phraseOfAll(place, phrases.length);
+  const said = (of: Both) => (inEnglish ? of[1] : spoken(of));
   return (
-    <InFarsi isPage data-testid="solo-phrase">
-      <FarsiTop title={solo.title} under={phraseOfAll(place, phrases.length)} above={pageOf(id)} />
+    <ReadIn isFarsi={!inEnglish} isPage data-testid="solo-phrase">
+      {inEnglish ? (
+        <PageTop title={solo.title} label={here[1]} above={pageOf(id)} />
+      ) : (
+        <FarsiTop title={solo.title} under={here} above={pageOf(id)} />
+      )}
       <section class="card line-card">
         {!known || known === 'missing' ? (
           <Waiting known={known} share={share} />
@@ -420,7 +444,7 @@ function PhraseScreen(props: { id: string; place: number }) {
                   : isLast
                     ? {
                         says: ['این آخری بود، برگردیم', 'That was the last one, go back'],
-                        go: () => goBackToTop('avaz'),
+                        go: () => goBackToTop(homeOf(solo)),
                       }
                     : { says: ['جمله بعدی', 'The next phrase'], go: onward }
               }
@@ -458,14 +482,16 @@ function PhraseScreen(props: { id: string; place: number }) {
         )}
         <div class="line-picker">
           <select
-            aria-label={spoken(['کدوم جمله', 'Which phrase'])}
+            aria-label={said(['کدوم جمله', 'Which phrase'])}
             value={place}
             onChange={(event) => go(path(Number(event.currentTarget.value)))}
             data-testid="phrase-choice"
           >
             {phrases.map(([from, to], i) => (
               <option key={from} value={i + 1}>
-                جمله {digits(i + 1)}، {digits((to - from).toFixed(1))} ثانیه
+                {inEnglish
+                  ? `Phrase ${i + 1}, ${(to - from).toFixed(1)} s`
+                  : `جمله ${digits(i + 1)}، ${digits((to - from).toFixed(1))} ثانیه`}
                 {doneOn(id, solo, i) ? ' ✓' : ''}
               </option>
             ))}
@@ -474,7 +500,7 @@ function PhraseScreen(props: { id: string; place: number }) {
             type="button"
             class="chip"
             disabled={place === 1}
-            aria-label={spoken(['جمله قبلی', 'The phrase before'])}
+            aria-label={said(['جمله قبلی', 'The phrase before'])}
             onClick={() => go(path(place - 1))}
             data-testid="phrase-before"
           >
@@ -484,7 +510,7 @@ function PhraseScreen(props: { id: string; place: number }) {
             type="button"
             class="chip"
             disabled={isLast}
-            aria-label={spoken(['جمله بعدی', 'The next phrase'])}
+            aria-label={said(['جمله بعدی', 'The next phrase'])}
             onClick={() => go(path(place + 1))}
             data-testid="phrase-after"
           >
@@ -492,17 +518,20 @@ function PhraseScreen(props: { id: string; place: number }) {
           </button>
         </div>
       </section>
-      <Beyt of={HAFEZ} />
+      {!inEnglish && <Beyt of={HAFEZ} />}
       <Unhurt />
-    </InFarsi>
+    </ReadIn>
   );
 }
 
-/** The page of all of them, of one, or of one of its phrases. */
-export function AvazScreen({ args: [id, place] }: { args: string[] }) {
-  if (!id) return <FirstPage />;
+/** The page of one recording, or of one of its phrases, whichever language it is read in. */
+export function SoloPages({ id, place }: { id: string; place: string | undefined }) {
   if (!place) return <SoloScreen key={id} id={id} />;
   return <PhraseScreen key={id} id={id} place={Number(place) || 1} />;
+}
+
+export function AvazScreen({ args: [id, place] }: { args: string[] }) {
+  return id ? <SoloPages id={id} place={place} /> : <FirstPage />;
 }
 
 /** In a session: the solo that was worked on last, and in it the first phrase that has not been answered well yet. */
@@ -518,9 +547,10 @@ export function SoloDrill({ onDone }: DrillProps) {
   const [began] = useState(() => now().getTime());
   const leave = () =>
     onDone({ correct: false, grade: 1, ms: now().getTime() - began, unmarked: true });
+  const isFarsi = !solo?.inEnglish;
   if (!chosen || !solo || known === 'missing')
     return (
-      <InFarsi class="drill">
+      <ReadIn isFarsi={isFarsi} class="drill">
         <Lines
           of={
             solo
@@ -535,20 +565,20 @@ export function SoloDrill({ onDone }: DrillProps) {
           <button type="button" class="primary" onClick={leave} data-testid="next">
             <Named of={['بعدی', 'Next']} />
           </button>
-          <a class="button" href={href('avaz')}>
+          <a class="button" href={href(solo ? homeOf(solo) : 'avaz')}>
             <Named of={['یکی انتخاب کن', 'Choose one']} />
           </a>
         </div>
-      </InFarsi>
+      </ReadIn>
     );
   if (!known)
     return (
-      <InFarsi>
+      <ReadIn isFarsi={isFarsi}>
         <Waiting known={known} share={share} />
-      </InFarsi>
+      </ReadIn>
     );
   return (
-    <InFarsi>
+    <ReadIn isFarsi={isFarsi}>
       <MicGate>
         <Lines class="prompt" of={phraseIn(solo.title, chosen.k + 1)} />
         <PhraseTry
@@ -560,6 +590,6 @@ export function SoloDrill({ onDone }: DrillProps) {
           onward={() => ({ says: ['بعدی', 'Next'], go: onDone })}
         />
       </MicGate>
-    </InFarsi>
+    </ReadIn>
   );
 }

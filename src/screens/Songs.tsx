@@ -12,6 +12,7 @@ import {
   songs,
   verses,
 } from '../app/state';
+import { HITS, nameOf } from '../content/places';
 import { bpmOf, isSteady, type OwnBeat } from '../engine/beats/beats';
 import { currentSong } from '../engine/session/planner';
 import type { Song } from '../engine/songs/library';
@@ -78,11 +79,11 @@ const saidOwn = (own: OwnBeat): string =>
   isSteady(own) ? 'Your own sound file' : 'Your own sound file, without a steady beat';
 
 /** What goes round and round: the app's own pieces, and sound files that the learner has brought. */
-function Beats() {
+function Beats({ isAlone = false }: { isAlone?: boolean }) {
   const { isBusy, busy, choose, beside } = useSoundFiles(takeBeat, { testId: 'beat' });
   return (
     <section class="card" data-testid="beats-card">
-      <h2>Beats</h2>
+      {!isAlone && <h2>{nameOf('beats')}</h2>}
       <p class="small muted">
         They go round until you stop them, also while you look at other pages. Each instrument has a
         switch that works while it plays.
@@ -110,6 +111,16 @@ function Beats() {
   );
 }
 
+/** The beats by themselves, for whoever wants nothing else. */
+export function BeatsScreen() {
+  return (
+    <main class="page" data-testid="beats">
+      <PageTop />
+      <Beats isAlone />
+    </main>
+  );
+}
+
 export function SongsScreen() {
   const sessionSong = currentSong(learner(), catalog.value, prefs.value.songId);
   const all = [...songs.value, ...verses.value];
@@ -121,7 +132,7 @@ export function SongsScreen() {
 
   return (
     <main class="page" data-testid="songs">
-      <PageTop title="Songs" label="Play" tone="rust" />
+      <PageTop />
       {removed && (
         <p class="note-box row" data-testid="removed">
           <span>“{removed.title}” is removed.</span>
@@ -131,12 +142,12 @@ export function SongsScreen() {
         </p>
       )}
       <section class="card">
-        <h2>My songs</h2>
+        <h2>Yours</h2>
         <InTracks />
         {now.length === 0 && inTracks.value.length === 0 ? (
           <p class="muted" data-testid="no-songs">
             {later.length === 0
-              ? 'None yet. Look one up by its name, put its notes in from a page, or bring a file.'
+              ? 'None yet. Find one by its name, or open music of your own.'
               : 'None that you work on yet. Those below wait until you start on them.'}
           </p>
         ) : (
@@ -149,7 +160,10 @@ export function SongsScreen() {
         ))}
         <div class="row" style={{ marginTop: rem(0.8) }}>
           <a class="button primary" href={href('add')} data-testid="add-song">
-            Add a song
+            {nameOf('add')}
+          </a>
+          <a class="button" href={href('bring')} data-testid="to-bring">
+            {nameOf('bring')}
           </a>
         </div>
       </section>
@@ -163,15 +177,15 @@ export function SongsScreen() {
         </section>
       )}
       <section class="card" data-testid="hits-card">
-        <h2>Hits with their chords</h2>
+        <h2>{nameOf('hits')}</h2>
         <p class="small muted">
-          742 songs from the charts of 1958 to 1991: which chord comes when, a small band that plays
-          them, and a light that runs along with the record. With only C, F and G you can play 70 of
-          them. Any other song joins them when you paste its chords.
+          {HITS} songs from the charts of 1958 to 1991: which chord comes when, a small band that
+          plays them, and a light that runs along with the record. With only C, F and G you can play
+          70 of them. Any other song joins them when you paste its chords.
         </p>
         <div class="row left">
           <a class="button" href={href('hits')} data-testid="to-hits">
-            Play a hit
+            Choose a hit
           </a>
           <a class="button" href={href('sheet')} data-testid="to-sheet">
             Paste the chords of a song

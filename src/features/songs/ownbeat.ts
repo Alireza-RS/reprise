@@ -7,6 +7,7 @@ import { docsVersion, now, ownBeats, putDoc, store } from '../../app/state';
 import { idOfOwn, type OwnBeat } from '../../engine/beats/beats';
 import { NotTaken, UNREADABLE } from './soundfiles';
 import { beginsOf, cutToBars, findBeat, shapeOf, type Found } from '../../engine/beats/find';
+import { nameOfFile } from '../../engine/files/read';
 
 /** What it is kept under in the record: its file, and what is known of it. */
 const BEAT = 'beat';
@@ -20,7 +21,7 @@ const HEARD_AT = 24_000;
 
 /** The largest file that is taken, in bytes, and the longest recording, in seconds. */
 const LARGEST = 50_000_000;
-const LONGEST = 12 * 60;
+export const LONGEST = 12 * 60;
 
 /** Where no beat was found: ninety beats a minute from the beginning. */
 const GUESS: Found = { bpm: 90, first: 0, sure: 0 };
@@ -39,14 +40,6 @@ async function listenTo(file: Blob) {
   const found = findBeat(beginsOf(mixed, HEARD_AT)) ?? GUESS;
   return { seconds, shape: shapeOf(mixed), ...cutToBars(found, seconds) };
 }
-
-/** A name for it from the name of its file: without what comes after the last full stop, and with spaces for what stands for them. */
-const titleFrom = (name: string): string =>
-  name
-    .replace(/\.[A-Za-z0-9]{1,5}$/, '')
-    .replace(/[_\s]+/g, ' ')
-    .trim()
-    .slice(0, 80) || 'A beat';
 
 /** Writes one of them down, and shows it. */
 export async function keepBeat(id: string, beat: OwnBeat): Promise<void> {
@@ -81,7 +74,7 @@ export async function takeBeat([file]: readonly File[]): Promise<string> {
   if (seconds < 1) throw new NotTaken('This recording is shorter than a second.');
   const { id } = await store.putBlob(BEAT, file);
   await keepBeat(id, {
-    title: titleFrom(file.name),
+    title: nameOfFile(file.name).slice(0, 80) || 'A beat',
     file: id,
     bytes: file.size,
     added: now().getTime(),

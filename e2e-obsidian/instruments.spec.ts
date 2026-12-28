@@ -59,13 +59,12 @@ test('a piece for a flute, a singer and a choir fetches the recordings of all th
   };
   await installEar(page, 'now');
   await obsidian.openApp();
-  await obsidian.show('add');
+  await obsidian.show('bring');
   await page
     .getByTestId('song-file')
     .setInputFiles({ name: 'four.abc', mimeType: 'text/plain', buffer: Buffer.from(FOUR) });
   const button = page.getByTestId('offer-hear');
   await expect(button).toBeVisible();
-  // (Opening "Add a song" looks for a newer list of free pieces, which is another matter.)
   const asked = () => web.asked.filter((url) => url.endsWith('.flac'));
   // Looking at a piece fetches nothing.
   await page.waitForTimeout(1500);
@@ -153,7 +152,7 @@ test('the drums of a song are fetched like an instrument: without a connection t
     isConnected && /instruments\/drums\.flac$/.test(url) ? new Uint8Array(fileOf('drums')) : 404;
   await installEar(page, 'now');
   await obsidian.openApp();
-  await obsidian.show('add');
+  await obsidian.show('bring');
   await page
     .getByTestId('song-file')
     .setInputFiles({ name: 'beaten.abc', mimeType: 'text/plain', buffer: Buffer.from(BEATEN) });

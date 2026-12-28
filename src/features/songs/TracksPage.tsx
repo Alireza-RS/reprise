@@ -153,7 +153,7 @@ export function TracksScreen({ args }: { args: string[] }) {
   if (!song || !piece) return <NotHere what="This song is not among your songs." />;
   return (
     <main class="page" data-testid="tracks">
-      <PageTop title={song.title} label="Song" tone="rust" above="songs" />
+      <PageTop title={song.title} label="Song" above="songs" />
       <p class="muted small" data-testid="tracks-about">
         {plural(song.tracks.length, 'recording')} that play together, {clock(song.seconds)} long.{' '}
         {saidBars(song)}

@@ -3,4 +3,4 @@
 import { registerScreen } from '../../screens/registry';
 import { FreestyleScreen } from './Screen';
 
-registerScreen('freestyle', 'Freestyle', FreestyleScreen);
+registerScreen('freestyle', FreestyleScreen);

@@ -16,4 +16,4 @@ registerDrill('guitar-find', FindOnGuitar);
 registerDrill('guitar-chord', ChordDrill);
 registerDrill('guitar-change', ChangeDrill);
 registerDrill('guitar-strum', StrumDrill);
-registerScreen('guitar', 'Guitar', GuitarScreen);
+registerScreen('guitar', GuitarScreen);

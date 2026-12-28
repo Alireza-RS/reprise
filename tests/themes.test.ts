@@ -12,6 +12,7 @@ import {
 } from '../src/app/looks';
 import { ADDED_NAMES, faultsIn, pairsOf } from '../src/app/colours';
 import { COLOURS_KEY } from '../src/app/paint';
+import { SECTIONS } from '../src/content/places';
 import { colourOf, looks, looksCss, paletteOf, readLooks } from './helpers/looks';
 
 // The looks are plain CSS. These tests read that CSS and measure it, so a
@@ -296,9 +297,12 @@ describe('the looks', () => {
       const cards: [string, string, string, string][] = [
         // The card, its colour, the text on it, what fills its bars.
         ['today', c('main'), c('main-ink'), c('main-gilt')],
-        ['song', c('rust'), c('tone-ink'), c('tone-ink')],
-        ['memory', c('sage'), c('tone-ink'), c('tone-ink')],
-        ['time', c('slate'), c('tone-ink'), c('tone-ink')],
+        ...SECTIONS.map(({ id, tone }): [string, string, string, string] => [
+          id,
+          c(tone),
+          c('tone-ink'),
+          c('tone-ink'),
+        ]),
       ];
       const failed = cards
         .flatMap(([card, tone, ink, fill]): [string, string, string, number][] => {

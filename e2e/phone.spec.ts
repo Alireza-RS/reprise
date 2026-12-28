@@ -212,7 +212,7 @@ test('the buttons at the top of a page keep to one row and to the size of a fing
   for (const phone of [[320, 568, 100], [320, 568, 140], ...PHONES] as const) {
     await onPhone(page, phone);
     if (phone[0] !== PHONES[0][0]) await page.addStyleTag({ content: WIDE });
-    for (const from of ['setup', 'listen', 'ear', 'roadmap', 'settings']) {
+    for (const from of ['setup', 'listen', 'ear', 'instruments', 'settings']) {
       const where = `from ${from} on ${phone.join(' by ')}`;
       for (const [path, name] of [
         ['', 'home'],
@@ -223,7 +223,7 @@ test('the buttons at the top of a page keep to one row and to the size of a fing
         await expect(page.getByTestId(name!), where).toBeVisible();
       }
       const buttons = await page
-        .locator('.page-row :is(.back, .corner)')
+        .locator('.page-row :is(.back, .menu-button, .corner)')
         .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
       expect(buttons.length, where).toBe(4);
       const tops = buttons.map((box) => Math.round(box.top));
@@ -245,7 +245,7 @@ test('the buttons at the top of a page keep to one row and to the size of a fing
   }
 });
 
-test('“Add a song” opens as a whole on a phone: no keyboard comes over it before somebody wants to type', async ({
+test('“Find a song” opens as a whole on a phone: no keyboard comes over it before somebody wants to type', async ({
   page,
 }) => {
   await onPhone(page, PHONES[0]);
@@ -268,7 +268,7 @@ test('every drill opens at its beginning, with what is pressed on the screen', a
     ]) {
       const where = `${path} on ${phone.join(' by ')}`;
       // From far down another page.
-      await page.goto('./#/roadmap');
+      await page.goto('./#/about');
       await page.evaluate(() => window.scrollTo(0, 900));
       await page.goto(`./#/practise/${path}`);
       await expect(page.locator('.drill'), where).toBeVisible();

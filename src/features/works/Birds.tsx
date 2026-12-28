@@ -212,7 +212,7 @@ export function BirdsScreen() {
   const got = useBirdsong();
   return (
     <main class="page works" data-testid="birds" data-state={got.state}>
-      <PageTop title="The three birds" label="How a piece works" tone="slate" above="works" />
+      <PageTop title="The three birds" label="How a piece works" above="works" />
       {got.state === 'fetching' && (
         <p class="muted" role="status" data-testid="birds-fetching">
           Fetching the notes of the piece.

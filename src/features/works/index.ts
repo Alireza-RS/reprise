@@ -6,6 +6,7 @@
 
 import type { ComponentType } from 'preact';
 import { h } from 'preact';
+import { nameOf } from '../../content/places';
 import { registerDrill } from '../../drills/registry';
 import { registerScreen } from '../../screens/registry';
 import { BirdsScreen } from './Birds';
@@ -24,4 +25,4 @@ const Screen: ComponentType<{ args: string[] }> = ({ args: [page] }) =>
   h(PAGES[page ?? '']?.screen ?? WorksScreen, {});
 
 registerDrill('ear-lines', WhichLine);
-registerScreen('works', ([page]) => PAGES[page ?? '']?.title ?? 'How a piece works', Screen);
+registerScreen('works', Screen, ([page]) => PAGES[page ?? '']?.title ?? nameOf('works'));

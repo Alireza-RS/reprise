@@ -1,13 +1,17 @@
-// The home page: a board of cards. What the cards say comes from the practice
-// record, so these tests write a small record by hand and read the cards. Then
-// the way through the board: every card, what opens over it, and the way back.
+// The home page: what is planned for today, and a door to every part of the
+// app. What stands beside the doors comes from the practice record, so these
+// tests write a small record by hand and read them. Then the way through:
+// every door, what opens over the page, and the way back.
 
 import { expect, test, type Page } from '@playwright/test';
 import { LOOKS } from '../src/app/looks';
+import { HANDS_SETS } from '../src/content/hands';
 import { LESSONS } from '../src/content/lessons';
+import { SECTIONS } from '../src/content/places';
 import { RHYTHM_SETS } from '../src/content/rhythms';
 import { dayAfter } from '../src/engine/schedule/scheduler';
 import { installClock, openFresh, storedEvents, wear, withLog, type StoredEvent } from './helpers';
+import { installWeb } from './web';
 
 /** A Wednesday. On the Sunday before it the clocks went forward. */
 const TODAY = '2027-03-31';
@@ -47,9 +51,10 @@ function smallLog(): StoredEvent[] {
   return events;
 }
 
-const card = (page: Page, name: string) => page.getByTestId(`${name}-card`);
+const card = (page: Page) => page.getByTestId('today-card');
+const door = (page: Page, path: string) => page.getByTestId(`door-${path}`);
 
-test('the cards say what the record says', async ({ page }) => {
+test('the doors say what the record says', async ({ page }) => {
   await installClock(page);
   await openFresh(page);
   await withLog(page, smallLog(), NOON);
@@ -59,62 +64,41 @@ test('the cards say what the record says', async ({ page }) => {
   await expect(page.getByTestId('points')).toHaveText(/^20\s*days remembered$/);
 
   // The week: a tick for Monday's session, a dot for Tuesday, today still open.
-  await expect(card(page, 'week').locator('h2')).toHaveText('1 of 3 sessions');
-  await expect(page.getByTestId('week-line')).toHaveText(
-    '1 session this week. Three make a full week, on any days. Full weeks so far: 1.',
-  );
-  const boxes = card(page, 'week').locator('.day-box');
+  const now = (path: string) => door(page, path).locator('.door-now');
+  await expect(now('week')).toHaveText('1 of 3');
+  const boxes = page.getByTestId('part-progress').locator('.day-box');
   expect(await boxes.evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.done))) //
     .toEqual(['yes', 'some', 'no', 'no', 'no', 'no', 'no']);
   await expect(boxes.nth(2)).toHaveClass(/today/);
   await expect(boxes.nth(2)).toHaveAttribute('data-day', TODAY);
 
-  // The song: one part of five by its notes, none in time. Played two days ago and due in three more,
-  // so two fifths of the way to half gone.
-  await expect(card(page, 'song').locator('h2')).toHaveText('Stepping Stones');
-  await expect(card(page, 'song')).toContainText('Next come bars 3 to 4.');
-  const bar = (name: string) => card(page, 'song').locator('.gauge', { hasText: name });
-  await expect(bar('Note by note')).toContainText('1 of 5');
-  await expect(bar('Note by note')).toHaveAttribute('data-share', '0.200');
-  await expect(bar('In time')).toHaveAttribute('data-share', '0.000');
-  await expect(page.getByTestId('song-fresh')).toContainText('80%');
-  // A bar is as long as its number says.
-  const drawnShare = (name: string) =>
-    bar(name)
-      .locator('.gauge-track')
-      .evaluate((track) => {
-        const fill = track.querySelector('i')!.getBoundingClientRect().width;
-        return fill / track.getBoundingClientRect().width;
-      });
-  expect(await drawnShare('Note by note')).toBeCloseTo(0.2, 2);
-  expect(await drawnShare('Fresh')).toBeCloseTo(0.8, 2);
-
-  // The tune's own page says the same, and what being fresh means.
-  await card(page, 'song').click();
+  // The song: one part of five by its notes.
+  const song = page.getByTestId('song-card-link');
+  await expect(song).toContainText('Stepping Stones');
+  await expect(song).toContainText('Next come bars 3 to 4. 1 of 5 parts are yours.');
+  // Its own page says how far it has come, and what being fresh means: it was played two days ago and
+  // is due in three more, so it is two fifths of the way to half gone.
+  await song.click();
   const stands = page.getByTestId('song-stands');
   await expect(stands.locator('.gauge')).toHaveText([/1 of 5/, /0 of 5/, /80%/]);
   await expect(stands).toContainText('half');
   await page.goBack();
 
-  // What has stuck: known out of met, area by area, and only areas that were met.
-  const stuck = (area: string) => page.getByTestId(`stuck-${area}`);
-  await expect(stuck('song')).toContainText('1 of 1');
-  await expect(stuck('reading')).toContainText('1 of 1');
-  await expect(stuck('keys')).toContainText('1 of 2');
-  await expect(stuck('rhythm')).toContainText('1 of 1');
-  await expect(card(page, 'stuck').locator('.gauge')).toHaveCount(4);
+  // What has stuck: known out of met. The line under a door is as long as its numbers say.
+  await expect(now('stuck')).toHaveText('4 of 5');
+  const drawn = await door(page, 'stuck').evaluate((el) => {
+    const { paddingLeft, paddingRight, width } = getComputedStyle(el);
+    const line = el.querySelector('.door-share')!.getBoundingClientRect().width;
+    return line / (parseFloat(width) - parseFloat(paddingLeft) - parseFloat(paddingRight));
+  });
+  expect(drawn).toBeCloseTo(0.8, 1);
 
-  // The lesson that was begun, and where it was left.
-  const staff = LESSONS.find((lesson) => lesson.id === 'staff')!;
-  await expect(card(page, 'why').locator('h2')).toHaveText(staff.title);
-  await expect(card(page, 'why')).toContainText(`2 of ${staff.steps.length} steps`);
-  await expect(card(page, 'why')).toContainText(`0 of ${LESSONS.length}`);
-  await expect(card(page, 'time')).toContainText(`1 of ${RHYTHM_SETS.length}`);
-
-  // Nothing has been sung yet, and there is the way to begin.
-  const voice = card(page, 'voice');
-  await expect(voice).toContainText('Find your range');
-  await expect(voice.locator('.gauge')).toHaveText([/Exercises 0 of 11/, /Your song, sung 0 of 5/]);
+  // No lesson has been read to its end, so its door says how many there are. One rhythm is known.
+  await expect(now('why')).toHaveText(String(LESSONS.length));
+  await expect(now('time')).toHaveText(`1 of ${RHYTHM_SETS.length + HANDS_SETS.length}`);
+  // Nothing has been sung yet, and nothing is counted there. What is behind the door stands there all the same.
+  await expect(now('voice')).toHaveCount(0);
+  await expect(door(page, 'voice')).toContainText('Find your range');
 
   // Today: what is due comes back first. The rhythm of yesterday and the two keys are due.
   await expect(page.getByTestId('due-line')).toContainText('3 things to bring back');
@@ -125,13 +109,21 @@ test('the cards say what the record says', async ({ page }) => {
   await expect(rows).toHaveCount(2);
   expect(await rows.evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.full))) //
     .toEqual(['no', 'yes']);
-  const days = page.getByTestId('sheet-week').locator('ul.plain li');
-  await expect(days).toHaveText([
+  const week = page.getByTestId('sheet-week');
+  await expect(week).toContainText(
+    '1 session this week, and 1 full week so far. 3 sessions make a full week, on any days.',
+  );
+  await expect(week.locator('ul.plain li')).toHaveText([
     'Monday: 1 session, 3 right of 4 tries, 1 new, 9 days remembered.',
     'Tuesday: 1 right of 1 try, 1 new, 1 day remembered.',
   ]);
   await page.goto('./#/stuck');
   await expect(page.getByTestId('held-days')).toHaveText('20');
+  // Area by area, and only those that were met.
+  const areas = page.getByTestId('sheet-stuck').locator('.gauge');
+  await expect(areas).toHaveCount(4);
+  await expect(areas.filter({ hasText: '1 known of 2 met' })).toHaveCount(1);
+  await expect(areas.filter({ hasText: '1 known of 1 met' })).toHaveCount(3);
   // Five things on the ladder, by how long each waits now. Longest wait on top.
   expect(
     await page
@@ -141,47 +133,55 @@ test('the cards say what the record says', async ({ page }) => {
   ).toEqual([0, 0, 0, 0, 2, 0, 3]);
 });
 
-test('every card leads to its part of the app, wherever on the card it is pressed', async ({
+test('every part of the app has a door here, pressed anywhere on its line, and the page behind it is called the same', async ({
   page,
 }) => {
-  await installClock(page);
+  test.setTimeout(90_000);
   await openFresh(page);
-  await withLog(page, smallLog(), NOON);
-  for (const [name, path, there] of [
-    ['song', 'song/stepping-stones', 'song'],
-    ['why', 'why/staff', 'why-screen'],
-    ['time', 'time', 'time'],
-    ['voice', 'voice', 'voice'],
-    ['listen', 'listen', 'listen'],
-    ['songs', 'songs', 'songs'],
-    ['roadmap', 'roadmap', 'roadmap'],
-    ['today', 'today', 'sheet-today'],
-    ['week', 'week', 'sheet-week'],
-    ['stuck', 'stuck', 'sheet-stuck'],
-  ] as const) {
-    // Not on the words of the title: near the corner, and for the week on one of its boxes.
-    const all = (await card(page, name).boundingBox())!;
-    const box = await card(page, 'week').locator('.day-box').nth(1).boundingBox();
-    const at =
-      name === 'week'
-        ? { x: box!.x - all.x + box!.width / 2, y: box!.y - all.y + box!.height / 2 }
-        : { x: all.width - 9, y: all.height - 9 };
-    await card(page, name).click({ position: at });
+  const wanted = SECTIONS.flatMap(({ places }) => places);
+  const shown = await page
+    .locator('.board-grid .doors .door')
+    .evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.testid));
+  expect(shown).toEqual(wanted.map(({ path }) => `door-${path}`));
+  for (const { path, name, farsi, says } of wanted) {
+    const line = door(page, path);
+    await expect(line).toContainText(name);
+    await expect(line).toContainText(says);
+    // Not on its words: near the corner of its line.
+    const box = (await line.boundingBox())!;
+    await line.click({ position: { x: box.width - 6, y: box.height - 6 } });
     await expect(page, name).toHaveURL(new RegExp(`#/${path}$`));
-    await expect(page.getByTestId(there), name).toBeVisible();
+    // (Over the home page lie the sheets of the last part. Their title is the only other one.)
+    const title = page.locator('.sheet h1, main:not([inert]) h1');
+    if (farsi) await expect(title).toHaveAccessibleName(farsi);
+    else await expect(title, path).toHaveText(name);
     await page.goBack();
     await expect(page).toHaveURL(/#\/$|\/reprise\/$/);
     await expect(page.locator('.sheet')).toHaveCount(0);
   }
-  // The two things that can be pressed inside a card lie above its link.
-  await page.getByTestId('why-all').click();
-  await expect(page).toHaveURL(/#\/why$/);
-  await page.goBack();
-  await page.getByTestId('points').click();
-  await expect(page.getByTestId('sheet-stuck')).toBeVisible();
-  await page.goBack();
-  await page.getByTestId('start-session').click();
-  await expect(page.getByTestId('session')).toBeVisible();
+  // What has no line of its own among them.
+  for (const [testId, there] of [
+    ['song-card-link', 'song'],
+    ['today-card-link', 'sheet-today'],
+    ['link-setup', 'setup'],
+    ['link-settings', 'settings'],
+    ['start-session', 'session'],
+  ] as const) {
+    await page.getByTestId(testId).click();
+    await expect(page.getByTestId(there), testId).toBeVisible();
+    await page.goto('./#/');
+    await expect(page.getByTestId('home')).toBeVisible();
+  }
+});
+
+test('a song is a name typed into the first page away', async ({ page }) => {
+  await installWeb(page);
+  await openFresh(page);
+  await page.getByTestId('find-box').fill('greensleeves');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/add\/greensleeves$/);
+  await expect(page.getByTestId('which-song')).toHaveValue('greensleeves');
+  await expect(page.getByTestId('results')).toContainText('Greensleeves');
 });
 
 test('what opens over the board closes again in every usual way, and the board is as it was left', async ({
@@ -191,7 +191,7 @@ test('what opens over the board closes again in every usual way, and the board i
   await installClock(page);
   await openFresh(page);
   await withLog(page, smallLog(), NOON);
-  const link = page.getByTestId('stuck-card-link');
+  const link = door(page, 'stuck');
   const sheet = page.getByTestId('sheet-stuck');
   const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
 
@@ -212,7 +212,7 @@ test('what opens over the board closes again in every usual way, and the board i
     await close();
     await expect(sheet, name).toHaveCount(0);
     await expect(page.getByTestId('home')).not.toHaveAttribute('inert', /.*/);
-    // Back at the card it came out of, and at the same place on the page.
+    // Back at the door it came out of, and at the same place on the page.
     await expect(link, name).toBeFocused();
     expect(Math.abs((await scrolled()) - before), name).toBeLessThanOrEqual(2);
   }
@@ -228,7 +228,7 @@ test('what opens over the board closes again in every usual way, and the board i
   // Once it is closed the back button leads away from the board, and not into the sheet again.
   await page.goto('./#/songs');
   await page.goto('./#/');
-  await page.getByTestId('week-card-link').click();
+  await door(page, 'week').click();
   await page.getByTestId('sheet-close').click();
   await expect(page.getByTestId('sheet-week')).toHaveCount(0);
   await page.goBack();
@@ -264,7 +264,7 @@ test('today’s session is laid out before it starts, and is what then comes', a
     expect(part.why, part.id).toBeGreaterThan(40);
   }
   // The bars on the card are the same parts, and together they fill the session.
-  const shares = await card(page, 'today')
+  const shares = await card(page)
     .locator('.gauge')
     .evaluateAll((all) => all.map((el) => Number((el as HTMLElement).dataset.share)));
   expect(shares.length).toBe(parts.length);
@@ -291,18 +291,16 @@ test('a new learner’s board has one thing to press, on the first screen of a p
   ] as const) {
     await page.setViewportSize({ width, height });
     await openFresh(page);
-    await expect(card(page, 'today').locator('h2')).toHaveText('Your first session');
+    await expect(card(page).locator('h2')).toHaveText('Your first session');
     const start = (await page.getByTestId('start-session').boundingBox())!;
     expect(start.y + start.height, `Start at ${width} by ${height}`).toBeLessThanOrEqual(height);
   }
   // Nothing is counted yet, and nothing pretends to be.
   await expect(page.getByTestId('points')).toHaveCount(0);
-  await expect(page.getByTestId('week-line')).toHaveCount(0);
-  await expect(card(page, 'week').locator('h2')).toHaveText('0 of 3 sessions');
-  await expect(card(page, 'stuck')).toContainText('Nothing yet.');
-  await expect(card(page, 'song')).toContainText('It starts with bars 1 to 2.');
-  await expect(page.getByTestId('song-fresh')).toHaveCount(0);
-  await expect(card(page, 'why').locator('h2')).toHaveText(LESSONS[0]!.title);
+  await expect(door(page, 'week').locator('.door-now')).toHaveText('0 of 3');
+  for (const path of ['stuck', 'guitar', 'time', 'voice', 'ear', 'listen'])
+    await expect(door(page, path).locator('.door-now'), path).toHaveCount(0);
+  await expect(page.getByTestId('song-card-link')).toContainText('It starts with bars 1 to 2.');
   // Looking around writes nothing into the record.
   for (const sheet of ['today', 'week', 'stuck']) {
     await page.goto(`./#/${sheet}`);

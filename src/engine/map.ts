@@ -318,7 +318,7 @@ const TITLES: Partial<Record<Area, string>> = {
   ear: 'Ear',
   voice: 'Voice',
   guitar: 'Guitar',
-  theory: 'Why it works',
+  theory: 'Lessons',
 };
 
 function grown(area: Area, input: MapInput): Island | null {

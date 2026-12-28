@@ -23,7 +23,7 @@ test('an instrument is played from the cable, the screen and with the pedal, eac
   await installEar(page);
   await installMidi(page);
   await openFresh(page);
-  await page.getByTestId('to-instruments').click();
+  await page.getByTestId('door-instruments').click();
   await page.getByTestId('instruments-look').click();
   await expect(page.getByTestId('instruments-heard')).toContainText('Test Keyboard');
 

@@ -31,7 +31,7 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
     return slice ? new Uint8Array(readFileSync(slice)) : plenty(url);
   };
   await obsidian.openApp();
-  await page.getByTestId('link-songs').click();
+  await page.getByTestId('door-songs').click();
   await page.getByTestId('add-song').click();
   // The cursor is in the box already: what is typed now is what is looked for.
   const where = page.getByTestId('which-song');
@@ -73,13 +73,14 @@ test('a song is looked up, seen and added from inside Obsidian, which reads what
   await expect(first.getByTestId('find-plays')).toHaveText('For Piano');
   await expect(page.getByTestId('newer-song').locator('ol > li')).toHaveCount(3);
   await first.getByTestId('find-add').click();
-  await expect(first.getByTestId('added')).toBeVisible();
+  await expect(page.getByTestId('song')).toBeVisible();
   await expect.poll(() => songsIn(obsidian).map((song) => song.title)).toHaveLength(1);
   const [kept] = songsIn(obsidian);
   expect(kept!.terms!.library).toBe('Mutopia');
   expect(pitches(kept!.abc).length).toBeGreaterThan(1300);
 
-  // One that the app could not make itself is not among them. Its library gives it to the plugin, though not to a web page.
+  // One step back is what was found. One that the app could not make itself is not among them. Its library gives it to the plugin, though not to a web page.
+  await page.getByTestId('page-back').click();
   await where.fill('here halewijn');
   await expect(first.getByTestId('look')).toContainText('Here Halewijn sanc');
   await expect(first.getByTestId('find-about')).toContainText('G major, 3/4, 8 bars');

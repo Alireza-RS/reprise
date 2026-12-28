@@ -63,7 +63,7 @@ test('the drums of a file are kept with it, are heard with its notes, rest when 
 }) => {
   await installEar(page);
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page
     .getByTestId('song-file')
     .setInputFiles({ name: 'With drums.mid', mimeType: 'audio/midi', buffer: FILE });
@@ -84,7 +84,7 @@ test('the drums of a file are kept with it, are heard with its notes, rest when 
   const hear = async (ms: number) => {
     await sounded(page);
     await page.getByTestId('play-song').click();
-    await expect(page.getByTestId('play-song')).toHaveText('Stop');
+    await expect(page.getByTestId('play-song')).toContainText('Stop');
     await page.waitForTimeout(ms);
     const heard = await sounded(page);
     await page.getByTestId('play-song').click();

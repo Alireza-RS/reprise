@@ -91,9 +91,9 @@ async function addPack(page: Page): Promise<void> {
       })),
     }),
   );
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page.getByTestId('song-file').setInputFiles(file);
-  await expect(page.getByTestId('import-message')).toContainText('8 tracks for the listening lab');
+  await expect(page.getByTestId('import-message')).toContainText('8 tracks for “Judge a song”');
 }
 
 /** Listens to one track from the list: waits for the gut prompt, answers, ends the song, gives the final verdict. */

@@ -19,7 +19,7 @@ import {
 
 // The list of free pieces renews itself. The app is built with one, and a
 // newer one may lie where its code is kept: a daily job puts it there. The app
-// looks for it when "Add a song" is opened, once a day at most, and when the
+// looks for it when "Find a song" is opened, once a day at most, and when the
 // button under the search box is pressed. It takes only the very list that the
 // line beside it names. Whatever else comes, the list on the device stays.
 
@@ -42,7 +42,7 @@ const factsLine = (pieces: number, made: string) =>
 
 const forTheList = (asked: readonly string[]) => asked.filter(isForTheList);
 
-/** Opens "Add a song" from the first page, as a learner does. */
+/** Opens "Find a song" from the first page, as a learner does. */
 async function openAdd(page: Page): Promise<void> {
   await page.goto('./#/');
   await expect(page.getByTestId('home')).toBeVisible();
@@ -84,7 +84,7 @@ test('the page says how many pieces its list has and of which day, and opening i
     return nothing(url);
   });
   await openFresh(page);
-  // Not before "Add a song" is opened: not when the app opens, and not a while after.
+  // Not before "Find a song" is opened: not when the app opens, and not a while after.
   await page.goto('./#/songs');
   await expect(page.getByTestId('songs')).toBeVisible();
   await page.waitForTimeout(2500);

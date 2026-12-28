@@ -87,9 +87,9 @@ describe('reading colours', () => {
 
 describe('the colours that can be changed', () => {
   it('are named and explained, each once', () => {
-    expect(paints).toHaveLength(17);
-    expect(new Set(paints.map((p) => p.id)).size).toBe(17);
-    expect(new Set(paints.map((p) => p.name)).size).toBe(17);
+    expect(paints).toHaveLength(20);
+    expect(new Set(paints.map((p) => p.id)).size).toBe(20);
+    expect(new Set(paints.map((p) => p.name)).size).toBe(20);
     for (const { id, text } of paints) {
       expect(text, id).toMatch(/^[A-Z].*\.$/);
       expect(paintNamed(id).id).toBe(id);

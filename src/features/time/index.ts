@@ -11,4 +11,4 @@ registerDrill('tap-rhythm', TapRhythm);
 registerDrill('play-time', PlayTime);
 registerDrill('chords-chunk', ChordsChunk);
 registerDrill('play-through', PlayThrough);
-registerScreen('time', 'Time', TimeScreen);
+registerScreen('time', TimeScreen);

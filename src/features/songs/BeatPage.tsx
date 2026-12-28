@@ -178,7 +178,7 @@ export function BeatScreen({ args }: { args: string[] }) {
   const spoken = verses.value.filter((song) => beatUnder(song).beat.id === id);
   return (
     <main class="page" data-testid="beat">
-      <PageTop title={beat.title} label="Beat" tone="slate" above="songs" />
+      <PageTop title={beat.title} label="Beat" above="beats" />
       <p class="muted small">
         {own
           ? heardOf(beat, own)
@@ -301,7 +301,7 @@ export function VersePage({ song }: { song: Song }) {
   const piece = useMemo(() => pieceOfVerse(song), [song]);
   return (
     <main class="page" data-testid="verse">
-      <PageTop title={title} label="Song" tone="rust" above="songs" />
+      <PageTop title={title} label="Song" above="songs" />
       <p class="muted small">
         {source && `${source}. `}Spoken over a beat, {Math.round(score.tempoBpm)} beats a minute.
       </p>

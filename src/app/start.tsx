@@ -5,6 +5,7 @@
 import { effect } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { render } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { endAudio, restAudio } from '../audio/engine';
 import { stopMic } from '../audio/mic';
 import { dropDrums } from '../audio/drums';
@@ -15,26 +16,29 @@ import { dropTracks } from '../audio/tracks';
 import { midiPermission, startMidi, stopMidi } from '../midi/midi';
 import { dropTake } from '../features/recording/take';
 import { VersePage } from '../features/songs/BeatPage';
+import { bring } from '../features/songs/brought';
 import { HomeScreen } from '../screens/Home';
 import { PractiseScreen } from '../screens/Practise';
 import { SCREENS } from '../screens/registry';
-import { ALL_PLACES, RoadmapScreen } from '../screens/Roadmap';
 import { SessionScreen } from '../screens/Session';
 import { SkillsScreen } from '../screens/skills/Skills';
 import { SettingsPage, SettingsScreen } from '../screens/Settings';
 import { SetupScreen } from '../screens/Setup';
 import { SongScreen } from '../screens/Song';
-import { SongsScreen } from '../screens/Songs';
+import { BeatsScreen, SongsScreen } from '../screens/Songs';
 import { WhyListScreen, WhyScreen } from '../screens/WhyScreens';
 import { Logo } from '../ui/Logo';
-import { backTo } from '../ui/PageTop';
+import { backTo } from '../ui/back';
+import { useDrop } from '../ui/drop';
+import { isBeside, isMenuOpen, MenuSheet, SideMenu } from '../ui/Menu';
 import { PageBar } from '../ui/PlayerBar';
 import { Title } from '../ui/Title';
 import { APP_NAME } from './brand';
+import { useBoxSize } from './hooks';
 import { HOST, recordPlace } from './host';
 import { followPages, stop } from './player';
 import { styledBox } from './paint';
-import { followLinksIn, href, route, STAYS } from './router';
+import { followLinksIn, route, STAYS } from './router';
 import { boot, bootError, booted, prefs, store, verses } from './state';
 import { isDarkAround, watchLook } from './theme';
 import { endVault, flushFolder, initVault, saveSoon } from './vault';
@@ -45,23 +49,14 @@ export { show } from './router';
 export { lookAround, wearLastLook } from './theme';
 export { flushFolder, saveSoon } from './vault';
 
-function Missing({ name }: { name: string }) {
-  // A planned part that has not been built yet is said to be that, not "nothing".
-  const planned = ALL_PLACES.find((p) => p.path === name);
+function Missing() {
   return (
-    <main class="page" data-testid="missing" data-planned={planned ? 'yes' : 'no'}>
-      <Title text={planned ? `${planned.title}: not built yet` : 'Nothing here'} />
-      <p>
-        {planned
-          ? 'This part of the app is planned and has not been built yet.'
-          : 'This address does not lead to a part of the app.'}
-      </p>
+    <main class="page" data-testid="missing">
+      <Title text="Nothing here" />
+      <p>This address does not lead to a part of the app. All of them are on the home page.</p>
       <div class="row">
         <a class="button primary" {...backTo('')}>
           Home
-        </a>
-        <a class="button" href={href('roadmap')}>
-          Roadmap
         </a>
       </div>
     </main>
@@ -95,6 +90,8 @@ function Screen(): ComponentChildren {
       return <SetupScreen />;
     case 'songs':
       return <SongsScreen />;
+    case 'beats':
+      return <BeatsScreen />;
     case 'song':
       return <SongPage key={args[0]} id={args[0] ?? ''} />;
     case 'practise':
@@ -104,8 +101,6 @@ function Screen(): ComponentChildren {
       return <SkillsScreen at={args[0]} />;
     case 'settings':
       return <SettingsScreen key={args[0]} at={args[0]} />;
-    case 'roadmap':
-      return <RoadmapScreen />;
     case 'why':
       return args[0] ? <WhyScreen key={args[0]} lessonId={args[0]} /> : <WhyListScreen />;
     default: {
@@ -113,7 +108,7 @@ function Screen(): ComponentChildren {
       return Extra ? (
         <Extra key={STAYS.includes(name) ? name : args.join('/')} args={args} />
       ) : (
-        <Missing name={name} />
+        <Missing />
       );
     }
   }
@@ -127,6 +122,49 @@ function StorageAdvice() {
         ? 'Your record is safe in its folder in your vault. Restart Obsidian and open the app again.'
         : 'Private browsing windows often block storage. Try an ordinary window.'}
     </p>
+  );
+}
+
+/** Pages on which nothing should lead away from what is played. */
+const PLAYING: readonly string[] = ['session', 'practise'];
+/** They have no menu, and neither have those that show the whole app themselves. */
+const NO_MENU: readonly string[] = ['', 'today', 'week', 'stuck', 'look', ...PLAYING];
+
+/** A file that is dropped while one plays is left alone: the browser would leave the app and open it. */
+const TAKES_NONE = {
+  onDragOver(event: DragEvent) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+  },
+  onDrop: (event: DragEvent) => event.preventDefault(),
+};
+
+/** From this width on there is room for a page and the menu beside it, in rem. */
+const BOTH = 56;
+
+/** The page, with the menu beside it where there is room for both. */
+function Frame() {
+  const rule = useRef<HTMLDivElement>(null);
+  const { width, unit } = useBoxSize(rule);
+  const { name } = route.value;
+  const isWide = width >= BOTH * unit && !NO_MENU.includes(name);
+  // A file that is dropped where no page takes it is music of the learner's own.
+  const { isOver, onto } = useDrop(bring);
+  useLayoutEffect(() => {
+    isBeside.value = isWide;
+  }, [isWide]);
+  return (
+    <>
+      <div class="frame-rule" ref={rule} aria-hidden="true" />
+      <div
+        class={`frame${isWide ? ' has-menu' : ''}${isOver ? ' is-over' : ''}`}
+        inert={isMenuOpen.value}
+        {...(PLAYING.includes(name) ? TAKES_NONE : onto)}
+      >
+        {isWide && <SideMenu />}
+        <Screen />
+      </div>
+    </>
   );
 }
 
@@ -151,7 +189,8 @@ function App({ notices }: { notices?: ComponentChildren }) {
   }
   return (
     <>
-      <Screen />
+      <Frame />
+      {isMenuOpen.value && <MenuSheet />}
       <PageBar />
       {notices}
     </>

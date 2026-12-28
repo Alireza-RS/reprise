@@ -59,12 +59,7 @@ function Hit({ args: [id = '', by, plain] }: { args: string[] }) {
     return <Opened chart={chart} begins={beginsWith(by, plain)} key={id} />;
   return (
     <main class="page" data-testid={chart === undefined ? 'loading' : 'chart'}>
-      <PageTop
-        title={chart === undefined ? '…' : 'Not here'}
-        label="Chords"
-        tone="slate"
-        above="hits"
-      />
+      <PageTop title={chart === undefined ? '…' : 'Not here'} label="Chords" above="hits" />
       {chart === null && <p>There is no such song in the book of hits.</p>}
       {chart === 'failed' && (
         <p class="note-box warn">
@@ -81,12 +76,7 @@ function OwnChart({ args: [id = '', by, plain] }: { args: string[] }) {
   if (!kept)
     return (
       <main class="page" data-testid={kept === undefined ? 'loading' : 'chart'}>
-        <PageTop
-          title={kept === undefined ? '…' : 'Not here'}
-          label="Chords"
-          tone="slate"
-          above="hits"
-        />
+        <PageTop title={kept === undefined ? '…' : 'Not here'} label="Chords" above="hits" />
         {kept === null && <p>There is no such song among yours any more.</p>}
       </main>
     );
@@ -168,7 +158,6 @@ function Opened(props: {
       <PageTop
         title={chart.title}
         label={[chart.by, chart.year].filter(Boolean).join(', ') || 'Your own'}
-        tone="slate"
         above="hits"
       />
       <Facts chart={shown} tempo={tempo} chords={used.length} />

@@ -10,6 +10,7 @@ import { linesOf, type Wanted } from '../../engine/transcribe/draft';
 import { THERE, type HeardNote } from '../../engine/transcribe/notes';
 import type { Reading, Wishes } from '../../engine/transcribe/reading';
 import { taps } from '../../input/hub';
+import { useDrop } from '../../ui/drop';
 import { PageTop } from '../../ui/PageTop';
 import { Already } from './Already';
 import { BeatCard, Tapping, TAPS } from './Beat';
@@ -402,7 +403,7 @@ function Going({ now }: { now: Take }) {
 
 export function RecordingScreen() {
   const now = take.value;
-  const [isOver, setIsOver] = useState(false);
+  const { isOver, onto } = useDrop(([file]) => void openRecording(file!));
   // Whoever leaves the page has stopped playing. What was heard until then is kept.
   useEffect(() => endLive, []);
   return (
@@ -410,23 +411,9 @@ export function RecordingScreen() {
       class={`page recording${isOver ? ' is-over' : ''}`}
       data-testid="recording"
       data-stage={now?.stage ?? 'start'}
-      onDragOver={(event) => {
-        if (!event.dataTransfer?.types.includes('Files')) return;
-        event.preventDefault();
-        setIsOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (event.currentTarget === event.target) setIsOver(false);
-      }}
-      onDrop={(event) => {
-        setIsOver(false);
-        const [file] = event.dataTransfer?.files ?? [];
-        if (!file) return;
-        event.preventDefault();
-        void openRecording(file);
-      }}
+      {...onto}
     >
-      <PageTop title="A recording into notes" label="Songs" tone="rust" above="add" />
+      <PageTop title="A recording into notes" above="bring" />
       {now?.trouble && (
         <p class="note-box bad" role="alert" data-testid="take-trouble">
           {now.trouble}

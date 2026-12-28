@@ -101,11 +101,9 @@ test("the plan's example: Clair de lune is found, seen, heard and kept as a goal
   await first.getByTestId('find-hear').click();
   await expect(first.getByTestId('find-hear')).toHaveText('Hear it');
 
-  // One tap adds it. It is hard, so it waits, and the sessions leave it alone.
+  // One tap adds it, and leads to its page. It is hard, so it waits, and the sessions leave it alone.
   await first.getByTestId('find-add').click();
-  await expect(first.getByTestId('added')).toHaveText(
-    /^It is in your songs now, as a goal for later\. Open Suite Bergamasque: Clair de Lune$/,
-  );
+  await expect(page.getByTestId('waits')).toBeVisible();
   const [kept] = await songsKept(page);
   expect(kept).toMatchObject({
     title: 'Suite Bergamasque: Clair de Lune',
@@ -236,7 +234,7 @@ test('of a find that holds several pieces, the learner says which one is meant',
   expect(asked.filter((url) => /mutopia/i.test(url))).toEqual([]);
 
   // Adding it does not take the first one unasked.
-  await expect(found.getByTestId('find-add')).toHaveText('Choose and add');
+  await expect(found.getByTestId('find-add')).toHaveText('Choose and learn it');
   await found.getByTestId('find-add').click();
   await expect(page.getByTestId('offer')).toContainText('There are 2 pieces in it');
   await expect(page.getByTestId('offer-which')).toContainText('2. Made to be Hard');
@@ -264,7 +262,7 @@ test('whatever is added to be practised is what the sessions work on from then o
       .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
   };
   for (const name of ['One', 'Two']) {
-    await page.goto('./#/add');
+    await page.goto('./#/bring');
     await give(page, 'x.abc', EASY.replace(/^T:.*$/m, `T:${name}`));
     await page.getByTestId('add-practise').click();
     await expect(page.getByTestId('session-song')).toBeVisible();
@@ -337,8 +335,9 @@ test('Search also asks where folk tunes and printed pages are, and hands over fo
     'href',
     'https://musescore.com/sheetmusic?text=pretend%20reel%20qqq',
   );
-  // From here a page of notes begins with the name that was looked for.
-  await page.getByTestId('from-paper').click();
+  // Whoever has it on paper need not type its name again.
+  await page.getByTestId('have-it').click();
+  await page.getByTestId('way-write').click();
   await expect(page.getByTestId('head-name')).toHaveValue('pretend reel qqq');
 });
 
@@ -433,7 +432,7 @@ V:3 clef=bass
 test('a file with several instruments asks which one is the tune', async ({ page }) => {
   await installRoom(page);
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await give(
     page,
     'three_of_them.mid',
@@ -476,7 +475,7 @@ test('a file with several instruments asks which one is the tune', async ({ page
 
 test('what one player has on two staves stands on one page', async ({ page }) => {
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   const head = 'X:1\nT:With a Piano\nM:4/4\nL:1/4\n%%score 1 {2 | 3}\nK:C\n';
   const voices = 'V:1 name="Voice"\nV:2 name="Piano"\nV:3 clef=bass\n';
   const notes = '[V:1] C D E F | G4 |]\n[V:2] c e g e | c4 |]\n[V:3] C,4 | C,4 |]\n';
@@ -495,7 +494,7 @@ test('what one player has on two staves stands on one page', async ({ page }) =>
 test('a file that has no bar lines: they are moved until the strong beats are right', async ({
   page,
 }) => {
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   // It begins with one beat before the first full bar, and the file does not say so.
   const abc = EASY.replace('G A B | d2 B |', 'D | G A B | d2 B |').replace('G3 |]', 'G2 |]');
   await give(page, 'some_tune.mid', midi(abc, { pickup: 'unsaid', key: 'unsaid' }));
@@ -553,7 +552,7 @@ test('files of every kind are read, a zip with several gives a choice, and what 
     // What it is, is told from what is in it and not from its name.
     ['one.txt', EASY],
   ] as const) {
-    await page.goto('./#/add');
+    await page.goto('./#/bring');
     await give(page, name, contents);
     await expect(page.getByTestId('offer-about'), name).toContainText(
       'G major, 3/4, 8 bars, 90 beats a minute.',
@@ -568,7 +567,7 @@ test('files of every kind are read, a zip with several gives a choice, and what 
   expect(all.map((song) => heard(song.abc))).toEqual(all.map(() => heard(EASY)));
   expect(all).toHaveLength(1);
 
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await give(
     page,
     'several.zip',
@@ -605,8 +604,9 @@ test('files of every kind are read, a zip with several gives a choice, and what 
   for (const kind of ['MusicXML', 'MuseScore', 'MIDI', 'ABC'])
     await expect(page.getByTestId('which-files').getByText(kind, { exact: true })).toBeVisible();
 
-  // A recording has a page of its own, which says what is wrong with this one.
+  // Of a recording the app asks what is to become of it. Its own page says what is wrong with this one.
   await give(page, 'song.mp3', Buffer.concat([Buffer.from('ID3'), Buffer.alloc(400)]));
+  await page.getByTestId('do-notes').click();
   await expect(page.getByTestId('recording')).toBeVisible();
   await expect(page.getByTestId('take-trouble')).toHaveText(
     'This file holds no sound that can be read here.',
@@ -617,7 +617,7 @@ test('a song with a flat: the cards ask for B flat, draw it, and name the black 
   page,
 }) => {
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   // F major: the B is flat all through, without a sign of its own on the page.
   await give(
     page,
@@ -686,7 +686,7 @@ F A B c | B A F2 | c B A F | F4 |]
   );
 });
 
-test('a file is dropped anywhere on the page', async ({ page }) => {
+test('a file may be dropped on the page of the search as well', async ({ page }) => {
   await page.goto('./#/add');
   await expect(page.getByTestId('add')).toBeVisible();
   const files = await page.evaluateHandle((abc) => {
@@ -696,10 +696,12 @@ test('a file is dropped anywhere on the page', async ({ page }) => {
   }, EASY);
   const where = page.getByTestId('which-song');
   await where.dispatchEvent('dragover', { dataTransfer: files });
-  await expect(page.getByTestId('add')).toHaveClass(/is-over/);
+  const frame = page.locator('.frame');
+  await expect(frame).toHaveClass(/is-over/);
   await where.dispatchEvent('drop', { dataTransfer: files });
+  await expect(page.getByTestId('bring')).toBeVisible();
   await expect(page.getByTestId('offer-about')).toContainText('G major, 3/4, 8 bars');
-  await expect(page.getByTestId('add')).not.toHaveClass(/is-over/);
+  await expect(frame).not.toHaveClass(/is-over/);
 });
 
 // ---- a song that is there -----------------------------------------------------------------
@@ -708,13 +710,13 @@ test('a song is laid aside for later, taken out, and put back as it was', async 
   await openFresh(page);
   const file = test.info().outputPath('mine.abc');
   writeFileSync(file, EASY);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page.getByTestId('song-file').setInputFiles(file);
   await page.getByTestId('add-practise').click();
   await expect(page.getByTestId('session-song')).toBeVisible();
   // It is what the next session is about.
   await page.goto('./');
-  await expect(page.getByTestId('due-line')).toContainText('A Made-up Tune');
+  await expect(page.getByTestId('today-card')).toContainText('A Made-up Tune');
 
   await page.goto('./#/song/a-made-up-tune');
   await page.getByTestId('keep-for-later').click();
@@ -722,7 +724,7 @@ test('a song is laid aside for later, taken out, and put back as it was', async 
   await expect(page.getByTestId('keep-for-later')).toHaveCount(0);
   await page.goto('./');
   await expect(page.getByTestId('home')).toBeVisible();
-  await expect(page.getByTestId('due-line')).not.toContainText('A Made-up Tune');
+  await expect(page.getByTestId('today-card')).not.toContainText('A Made-up Tune');
 
   const before = await songsKept(page);
   await page.goto('./#/song/a-made-up-tune');

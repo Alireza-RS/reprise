@@ -26,8 +26,9 @@ Since version 1.17 you can play your own part into any of it, over the song or i
 is opened between two of its bars. Version 1.18 brought the lines of a song: said, sung with a
 band, sung alone, and in the end sung as early or as late as you like. Since version 1.23 every
 piece is played the way its page asks, dots and slurs and trills included, one person sings where
-one person is meant, and three real pieces show how music works.
-The next parts are being built, and are marked "Not built yet" on the app's Roadmap page.
+one person is meant, and three real pieces show how music works. Since version 1.25 everything in
+the app has a door on the first page and in the menu, and music of your own, a recording or notes,
+is opened in one place, where the app asks what you would like to do with it.
 `TESTLOG.md` records what has been tested, and how.
 
 The web copy at <https://alireza-rs.github.io/reprise/> is a personal one. It
@@ -270,18 +271,20 @@ numbers it is a released version, and with something, as in `1.3.0-dev`, it is n
 
 ## Songs
 
-Press "Songs", then "Add a song". The page asks one thing, "Which song?", with the
-cursor in the box already, and looks in your own songs first and then in a list of
+Type the name of a song into the box on the first page, or into the one at the top of the menu.
+The page "Find a song" looks in your own songs first and then in a list of
 3,616 pieces that are free to have. The list is part of the app, so it answers while
-you type. (On a phone the box waits for a tap, or the keyboard would cover the page.) Each piece
+you type. Opened by itself, that page has the cursor in the box already. (On a phone the box waits
+for a tap, or the keyboard would cover the page.) Each piece
 that fits says who plays in it and has a "Hear it" button, which fetches its notes
 and plays all of them. For the first three the notes are fetched without asking,
 so that their first bars are shown, with a sentence on what would be hard about
 them. A row of buttons narrows what was found to one kind of player: piano alone,
-with singing, guitar or harp, strings, winds and brass, orchestra. One press adds
-a piece. If it is far too hard for now it is kept as a goal for later, which
+with singing, guitar or harp, strings, winds and brass, orchestra. "Learn it" makes
+a piece one of your songs. If it is far too hard for now it is kept as a goal for later, which
 sessions leave alone until you choose it. Under them stand the hits whose chords
-the app knows (see "Hits to play along with").
+the app knows (see "Hits with a band"). On a song's own page two buttons come first: the app plays
+it, or you do.
 
 **While a piece plays you see whoever has the tune**, a few bars at a time, with the name of
 the player above the staff. In an orchestra the tune goes from the violins to an oboe and on
@@ -597,7 +600,7 @@ day at 04:23 UTC whether one of the three libraries has changed. If one has, it 
 list anew and puts it on a branch of its own, `lists`, with one line beside it that names
 the list: when it was made, how many pieces it has, how long it is, and its fingerprint.
 No release is made for that, and the main branch is not touched. The app looks at that
-branch when "Add a song" is opened, once a day at most. It fetches the line, which is
+branch when "Find a song" is opened, once a day at most. It fetches the line, which is
 about 110 letters, and the list, which is 0.44 MB, only when the line names a newer one
 than it has.
 Under the search box it says how many pieces its list has and of which day, and "Look for
@@ -626,7 +629,7 @@ there is no such branch, and every copy of the app keeps the list it was built w
 built in a fork looks at the fork's own branch, which exists once the fork's own job has run.
 
 **What the app asks of other sites, and when.** Looking up a piece in the list
-asks nobody. Opening "Add a song" asks `raw.githubusercontent.com`, once a day at most,
+asks nobody. Opening "Find a song" asks `raw.githubusercontent.com`, once a day at most,
 for the one line that says whether a newer list of the free pieces has come, and for the
 list when one has. Nothing is sent with that question, not even the address of the page
 it comes from. It is the one thing the app asks for without having been asked to, and
@@ -1010,7 +1013,8 @@ and `src/features/hands/`.
 
 ## Singing
 
-"Voice" on the first page opens everything that has to do with singing. The app
+Four doors on the first page have to do with singing: "Your voice", which is described here,
+"Line by line", "Persian singing" and "Phrase by phrase", each with a part of its own below. The app
 listens through the microphone and draws how high you are, as a line, while you
 sing. Nothing you sing is sent anywhere.
 
@@ -1109,8 +1113,9 @@ makes the voices for the tests.
 
 Avaz, the singing of the classical music of Iran, has no beat and is hardly ever written down. It
 is learned by ear: a master sings a phrase, and the pupil gives it back. The page آواز سنتی
-(traditional avaz), which opens from the page "Voice", does that with a recording. It works for
-anybody who sings alone.
+(traditional avaz), "Persian singing" on the first page, does that with a recording. "Phrase by
+phrase" does the same in English with any other voice that sings alone, without the lessons and the
+famous singers: a recording that is opened there keeps its pages in English.
 
 - **Unforgettable moments.** The page begins with a famous singer on a dark screen: Mohammad-Reza
   Shajarian, singing beside a desk in the office of the radio station NPR. One press plays the
@@ -1211,7 +1216,7 @@ The code is in `src/engine/solo/` and `src/features/solo/`.
 The page "Guitar" is for a six-string guitar in the usual tuning (E A D G B E), heard
 through the microphone: a tuner, the first eight chords with diagrams of our own, changes
 between two chords counted against the clock, strumming against the metronome, and the
-notes of the first frets. A card on the home page leads to it. Nothing of it comes into a
+notes of the first frets. Nothing of it comes into a
 session before you have tried it from that page; after that it comes back when it is due,
 like everything else (`src/features/guitar/`, `src/engine/guitar/`).
 
@@ -1385,7 +1390,7 @@ keeps going wrong, the app looks for the reason.
 
 You can also press "Find the gap" yourself, after any miss.
 
-**What I know**, on the first page under "Memory", shows all of it as a map. Every
+**The map**, on the first page under "Your progress", shows all of it. Every
 field is one thing to learn and is filled as high as the app is sure that you have
 it. The notes lie as they do on the keys, and what a thing rests on lies beneath it.
 Press a field to see every try you made at it, how each of them moved the app's
@@ -1418,7 +1423,7 @@ The code is in `src/engine/skills/` (what is known, the patterns, the search),
 
 ## Listening, and what you like
 
-"Listening lab" on the first page is for records, or for music from anything else
+"Judge a song" on the first page is for records, or for music from anything else
 that plays in the room.
 
 - **Judge a song twice,** after fifteen seconds and again at its end, and say how
@@ -1434,7 +1439,7 @@ that plays in the room.
   soft to loud, and the likeliest key. The crackle of an old record is taken out
   first.
 
-"Taste lab" then asks what the songs you like have in common.
+"What you like" then asks what these songs have in common.
 
 - **By record, by singer, by songwriter:** where are the likes?
 - **One thing at a time:** every song is a mark on a scale of tempo, brightness and
@@ -1468,7 +1473,7 @@ finds the gaps), `src/engine/taste/`, `src/features/listening/` and
 ## What to hear next
 
 Five songs at a time that you have not judged yet, and old favourites that have gone quiet.
-The page is reached from the listening lab. It never comes up by itself.
+The page has its door on the first page, under "Listen". It never comes up by itself.
 
 - **Where the five come from.** The app asks [Wikidata](https://www.wikidata.org), a free
   catalogue, who wrote the songs you like and what else these people wrote. It sends the titles
@@ -1502,7 +1507,7 @@ the same composers had taken the places of other songs, so they are left out of 
 
 ## Ear games
 
-"Ear games" on the first page trains what the Listening lab asks for. There are
+"Ear games" on the first page trains what "Judge a song" asks for. There are
 eleven kinds of question: which note is higher, a step or a jump, how far apart two
 notes are, major or minor, the note a tune wants to end on, three or four beats in a
 bar, the beat itself, slower or faster than 100, straight or swung, which sound is
@@ -1545,7 +1550,7 @@ violins comes in, drops out, or is missing.
 ## How a piece works
 
 The lessons say what music is made of: notes, scales, chords, the beat. "How a piece
-works", on the "Listening lab" card of the first page, is about what a piece does with
+works", on the first page under "Understand", is about what a piece does with
 them, and each subject is heard on a real piece that comes with the app. Three subjects
 are there: several tunes at once, musical sentences, and what comes back. Five more
 stand on the page as not built yet: tension and release, the small idea a tune grows
@@ -1644,7 +1649,8 @@ songs, and play in the same bar at the bottom as everything else.
   or to go round after a length that is no whole number of samples, makes up every sample from
   its two neighbours from then on. So a beat begins on a whole sample, and its round is a whole
   number of samples long.
-- **Any sound file of your own becomes one.** "Add a sound file of your own" takes MP3, M4A,
+- **Any sound file of your own becomes one.** Choose it under "Your own music" and press
+  "Play or sing over it", or add it on the page "Beats". It may be an MP3, M4A,
   WAV and whatever else the browser can play, up to 50 MB and twelve minutes. A sound file does
   not say how fast its music is, nor where a bar begins, so the app listens for both. Two hundred
   times a second it asks whether a sound begins there: a low one, as of a bass drum, a sharp one,
@@ -1690,8 +1696,8 @@ the player in `src/app/player.ts` and `src/ui/PlayerBar.tsx`, the pages in
 ## A song in separate sound files
 
 Whoever mixes a song has a file for each instrument. Some shops for backing tracks sell famous
-songs in that way, played anew by studio musicians. Under "Add a song", at "A song in separate
-sound files", all of them are chosen at once. They play together, each with a switch that works
+songs in that way, played anew by studio musicians. Under "Your own music" all of them are chosen,
+or dropped, at once. They play together, each with a switch that works
 while they play, and each lights up as it sounds.
 
 - **A few seconds of each at a time.** Fourteen instruments, unpacked, take five million bytes for
@@ -1728,6 +1734,23 @@ Measured, on the computer the tests run on, with made-up files: a set of 14 MP3 
 page held 56 to 76 MB while they played. What reached the loudspeaker was laid over the sum of the
 files: every instrument on the same sample, across the joins too, with a difference of about a
 millionth. MP3, WAV, FLAC, M4A and Ogg files were all in step.
+
+## Your own music
+
+A recording or a file of notes is chosen on the page "Your own music", or dropped anywhere on the
+app. By its first bytes the app sees what it is, and not by its name. It never leaves the device.
+
+- **A recording:** the app asks what you would like to do with it. Sing it, phrase by phrase, where
+  one voice sings alone. Turn it into notes, and learn them. Or play and sing over it, while it goes
+  round and round. A way for which the recording is too long says up to what length it goes.
+- **Several recordings at once:** are they the instruments of one song? Then they play together.
+- **Notes,** as MusicXML, MuseScore, MIDI or ABC: you see and hear them before they become one of
+  your songs.
+- **A PDF or a photo** is a picture, and the app cannot read notes from one. It says so, and says
+  what can.
+
+Below stands what you have brought so far, whatever has become of it, with the newest first. The
+code is in `src/features/songs/brought.ts` and `Bring.tsx`.
 
 ## Freestyle: your own part, played into a song
 
@@ -1784,7 +1807,7 @@ computer.
 
 Move a song to another key and every chord gets another letter, but it sounds like the
 same song. What stays is where each chord stands counted from the home note. So
-"Chord patterns", on the first page under "Why it works", counts chords by numbers: I is
+"Chord patterns", on the first page under "Understand", counts chords by numbers: I is
 home, V is the chord on the fifth note, a small number is a minor chord.
 
 - **Put a pattern together** by tapping, or take one from a song. The app plays it twice
@@ -1815,10 +1838,9 @@ shown and not stored. Its guide does not say how it counts the chords of a minor
 the app asks only about major ones. This was built from its guide and tested with a
 made-up site: nobody has signed in with a real account yet.
 
-## Hits to play along with
+## Hits with a band
 
-"Play a hit" is on the page "Songs", and a link on the first page leads there as well. It
-holds the chords of 742 songs that were in the American charts between 1958 and 1991, from
+"Hits with a band", on the first page among the songs, holds the chords of 742 songs that were in the American charts between 1958 and 1991, from
 the first bar to the last, each bar at its time on the record. Musicians at McGill
 University wrote them down by ear, for research, and gave them away (CC0). There is no tune
 in them and there are no words: you play the chords and sing, or the record does the
@@ -1859,7 +1881,7 @@ is in `src/engine/charts/`, `src/engine/lyrics/`, `src/audio/band.ts` and
 
 The hits end in 1991, and nobody gives away the chords of everything. But of nearly every
 song somebody has written them over the words, on some page on the internet. Copy such a
-page and paste it ("Songs", "Paste the chords of a song"). The app makes a song of it, with
+page and paste it ("Your own music", "Chords from a website"). The app makes a song of it, with
 the same landscape, the same band and any key.
 
 - **It reads what people write:** chords over the words or in brackets between them, bar
@@ -1888,8 +1910,9 @@ it all together) and `src/engine/lyrics/align.ts`.
 
 Somebody who listened closely has written down a great many songs already, and a person does
 that better than any program. So the app looks first ("It may be there already"): in your own
-songs, among the hits and in the free libraries. For everything else there is "Add a song",
-"From a recording". Open a file of a recording you have, or play or sing into the microphone.
+songs, among the hits and in the free libraries. For everything else there is "Your own music",
+"Turn it into notes and learn them". Open a file of a recording you have, or play or sing into the
+microphone.
 What comes out is a page of music, and every part of the way there can be seen, heard and put
 right.
 
@@ -1952,12 +1975,26 @@ the engine in `src/engine/transcribe/`, the page in `src/features/recording/`.
 
 ## The first page
 
-One card for each part of the app that has something to say today. The large
-one holds the session, with the button that starts it. The others show the song
-that is being learned, the week, what has stuck, the lesson that was begun, and
-what can be played with freely. A card opens when any part of it is pressed.
+Everything there is in the app has a door here: a line with its name and with what is behind it.
+The first card holds the session, with the button that starts it, and the song that you are
+learning. The others are what one may want to do:
 
-Two of the numbers on it are worth explaining, since they are what the app
+| Card              | Behind its doors                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| **Find a song**   | the search itself, Your own music, My songs, Hits with a band, Beats, Write a tune |
+| **Play**          | Guitar, Freestyle, Instruments, Rhythm                                             |
+| **Sing**          | Your voice, Line by line, Persian singing (آواز سنتی), Phrase by phrase            |
+| **Listen**        | Ear games, Judge a song, What you like, What to hear next                          |
+| **Understand**    | Lessons, How a piece works, Chord patterns                                         |
+| **Your progress** | This week, What has stuck, The map                                                 |
+
+The same doors stand in the menu, with Sound check, Settings and About this app under them. The
+menu is beside every page where there is room for both, and behind one button where there is
+not. In a session and in an exercise it stays away. A thing is called the same on its door, in the menu and over
+its own page, because all of them take the name from one list, `src/content/places.ts`. A new
+page that is in no part of that list fails a test (`tests/doors.test.ts`).
+
+Two of the numbers on the page are worth explaining, since they are what the app
 works towards:
 
 - **Days remembered.** Bring something back after seven days and it was
@@ -1981,6 +2018,7 @@ straight to the first page from wherever you are. The arrow goes one step back,
 to the page you came from, at the place on it where you left off, and that
 page's name stands beside it. A session is not such a step: when it is over,
 back leads to the page it was begun from. The rules are in `src/app/router.ts`.
+The name of the app, at the top of the menu, leads to the first page as well.
 
 ## The settings
 
@@ -2023,7 +2061,7 @@ for what is switched off. A pointer lays a thin veil in the colour of the writin
 and leaves the button's own colour under it, so a new button with a colour of its own is as safe
 as the rest.
 
-Seventeen of a look's colours can be changed one by one, under "Colours" in the
+Twenty of a look's colours can be changed one by one, under "Colours" in the
 settings, each look for itself. They lie on top of the look and leave it as it
 is, so any of them can be given back. A colour is picked from a field, typed as
 a code, or copied with the pipette from anything that can be seen on the screen,

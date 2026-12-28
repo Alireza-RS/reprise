@@ -8,6 +8,7 @@ import { plural } from '../../app/format';
 import { isOn, position, stop, useLights } from '../../app/player';
 import { href } from '../../app/router';
 import { inTracks, songs } from '../../app/state';
+import { HITS, nameOf, type Door } from '../../content/places';
 import { asFreestyle } from '../../engine/freestyle/takes';
 import { PageTop } from '../../ui/PageTop';
 import { NotHere } from '../songs/BeatPage';
@@ -31,7 +32,7 @@ function Named({ kind, id }: { kind: string; id: string }) {
   if (into === null) return <NotHere what="This is not in your library any more." />;
   return (
     <main class="page" data-testid="loading">
-      <PageTop title="…" label="Freestyle" tone="gilt" above="freestyle" />
+      <PageTop title="…" label="Freestyle" above="freestyle" />
     </main>
   );
 }
@@ -50,7 +51,7 @@ function Opened({ into }: { into: Into }) {
   }, [desk]);
   return (
     <main class="page freestyle" ref={page} data-testid="freestyle" data-home={into.home}>
-      <PageTop title={into.title} label="Freestyle" tone="gilt" above={into.home} />
+      <PageTop title={into.title} label="Freestyle" above={into.home} />
       <section class="card">
         <Turn desk={desk} />
         <Strip desk={desk} />
@@ -101,10 +102,11 @@ function Turn({ desk }: { desk: Desk }) {
 
 // ---- without a song ------------------------------------------------------------------------
 
-const WAYS: readonly { path: string; name: string; says: string }[] = [
-  { path: 'songs', name: 'Songs', says: 'your own, and those that come with the app' },
-  { path: 'hits', name: 'Hits', says: '742 songs from the charts, played by a small band' },
-  { path: 'add', name: 'Add a song', says: 'from the free libraries, or your own sound files' },
+const WAYS: readonly { path: Door; says: string }[] = [
+  { path: 'songs', says: 'your own, and those that come with the app' },
+  { path: 'hits', says: `${HITS} songs from the charts, played by a small band` },
+  { path: 'add', says: 'from the free libraries' },
+  { path: 'bring', says: 'from a sound file or a file of notes' },
 ];
 /** So many of the songs that were added last are offered. */
 const LAST = 6;
@@ -134,7 +136,7 @@ function Begin() {
     .slice(0, LAST);
   return (
     <main class="page" data-testid="freestyle-begin">
-      <PageTop title="Freestyle" label="Play" tone="gilt" />
+      <PageTop />
       <p class="lede">
         A song plays, and you play your own part into it: over some of its bars while the rest steps
         back, or in a gap that you open between two of them. The keys that fit are marked.
@@ -171,10 +173,10 @@ function Begin() {
         <h2>Into any other song</h2>
         <p class="muted">Open it and press Freestyle.</p>
         <ul class="free-ways">
-          {WAYS.map(({ path, name, says }) => (
+          {WAYS.map(({ path, says }) => (
             <li key={path}>
               <a class="button" href={href(path)}>
-                {name}
+                {nameOf(path)}
               </a>
               <span class="muted">{says}</span>
             </li>

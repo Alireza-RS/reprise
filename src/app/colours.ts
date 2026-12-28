@@ -62,9 +62,12 @@ export const PAINTS: readonly { name: string; paints: readonly Paint[] }[] = [
     name: 'Cards on the home page',
     paints: [
       { id: 'main', name: 'Today', text: 'The card with the Start button.' },
-      { id: 'rust', name: 'Your song', text: 'The song you are working on.' },
-      { id: 'sage', name: 'Memory', text: 'What has stuck, and what is slipping.' },
-      { id: 'slate', name: 'Time', text: 'The beat and the metronome.' },
+      { id: 'rust', name: 'Songs', text: 'Finding a song, and everything about songs.' },
+      { id: 'slate', name: 'Play', text: 'The guitar, the instruments, rhythm.' },
+      { id: 'sage', name: 'Sing', text: 'Everything for your voice.' },
+      { id: 'moss', name: 'Listen', text: 'Your ear, and what you like.' },
+      { id: 'bronze', name: 'Understand', text: 'The lessons.' },
+      { id: 'umber', name: 'Your progress', text: 'The week, what has stuck, the map.' },
     ],
   },
   {
@@ -89,7 +92,7 @@ export const COLOUR_NAMES = [
 ] as const;
 
 /** The coloured cards of the home page besides the first. They share one colour of text, until one of them needs its own. */
-const TONES = ['rust', 'sage', 'slate'] as const;
+const TONES = ['rust', 'slate', 'sage', 'moss', 'bronze', 'umber'] as const;
 /** Right, wrong and take care. */
 const SIGNS = ['good', 'bad', 'warn'] as const;
 /** Names a learner's colours can add: the text on one of those cards, where the look's would be hard to read. */

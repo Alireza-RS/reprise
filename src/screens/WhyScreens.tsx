@@ -66,7 +66,7 @@ export function WhyListScreen() {
   const model = learner();
   return (
     <main class="page" data-testid="why-list">
-      <PageTop title="Why it works" label="Understand" />
+      <PageTop />
       <p class="muted">
         Each lesson takes one idea apart from the ground up, in steps that rest on each other, with
         something to hear or move at the step where it matters. At the end you say it back in your
@@ -143,7 +143,7 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
             from={Math.min(model.stepsRead(lesson.id), count)}
             part={null}
             onEnd={ask}
-            isTitled={!!farsi}
+            isTitled
           />
           <p class="center">
             <button
@@ -159,7 +159,7 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
       )}
       {view === 'whole' && (
         <>
-          <Whole lesson={lesson} said={model.explained.get(lesson.id)} isTitled={!!farsi} />
+          <Whole lesson={lesson} said={model.explained.get(lesson.id)} />
           <div class="row center-row">
             <button type="button" class="primary" data-testid="ask-me" onClick={ask}>
               <Named of={ASK_ME} />
@@ -221,7 +221,8 @@ function LessonScreen(props: { lesson: Lesson; def: SkillDef }) {
     </InFarsi>
   ) : (
     <main class="page" data-testid="why-screen" data-view={view}>
-      <PageTop title="Why it works" label="A lesson" above="why" />
+      {/* (While it is asked about, its title would give the answer away.) */}
+      <PageTop title={view === 'ask' ? 'A question' : lesson.title} label="A lesson" above="why" />
       {shown}
     </main>
   );

@@ -7,6 +7,6 @@ import { ChartScreen } from './ChartScreen';
 import { HitsScreen } from './HitsScreen';
 import { SheetScreen } from './SheetScreen';
 
-registerScreen('hits', 'Play a hit', HitsScreen);
-registerScreen('chart', 'Its chords', ChartScreen);
-registerScreen('sheet', 'Chords you found', SheetScreen);
+registerScreen('hits', HitsScreen);
+registerScreen('chart', ChartScreen, 'Its chords');
+registerScreen('sheet', SheetScreen, 'Chords you found');

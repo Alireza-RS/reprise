@@ -6,6 +6,7 @@ import { plural } from '../../app/format';
 import { go, href } from '../../app/router';
 import { prefs, savePrefs } from '../../app/state';
 import { playChord } from '../../audio/engine';
+import { HITS } from '../../content/places';
 import {
   lacks,
   nameOfPlain,
@@ -52,11 +53,11 @@ export function HitsScreen({ args: [words = ''] }: { args: string[] }) {
   }, []);
   return (
     <main class="page" data-testid={book === null ? 'loading' : 'hits'}>
-      <PageTop title="Play a hit" label="Chords" tone="slate" above="songs" />
+      <PageTop />
       <p class="muted">
-        The chords of 742 songs that were in the American charts between 1958 and 1991, as musicians
-        at a university wrote them down from the records. There is no tune in them: you play the
-        chords and sing, or the record does the singing.
+        The chords of {HITS} songs that were in the American charts between 1958 and 1991, as
+        musicians at a university wrote them down from the records. There is no tune in them: you
+        play the chords and sing, or the record does the singing.
       </p>
       <section class="card" data-testid="own-card">
         <h2>Not among them?</h2>
@@ -255,7 +256,7 @@ function Songs(props: {
       )}
       {asked && found && !found.isWhole && (
         <p data-testid="no-hit">
-          None of the 742 songs has {found.items.length > 0 ? 'all of ' : ''}these words.
+          None of the {HITS} songs has {found.items.length > 0 ? 'all of ' : ''}these words.
           {found.items.length > 0 && ' The nearest are:'}
         </p>
       )}

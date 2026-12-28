@@ -4,31 +4,29 @@ import { HOST } from '../app/host';
 import { minutesPhrase } from '../app/format';
 import { longOnesHere, nextSession } from '../app/plan';
 import { go, href } from '../app/router';
+import { scrollToTop } from '../app/scroll';
 import { catalog, learner, now, songs } from '../app/state';
 import { resumeFolder, vaultStatus } from '../app/vault';
+import { nameOf, THE_APP } from '../content/places';
 import { chunkLabel } from '../engine/score/chunks';
 import { milestonesDue, type Milestone } from '../engine/progress';
 import type { SkillDef } from '../engine/skills/types';
 import { Logo } from '../ui/Logo';
 import { Gear } from '../ui/Gear';
+import { MenuButton } from '../ui/Menu';
 import { SchemeButton } from '../ui/SchemeButton';
+import { To } from '../ui/To';
 import {
-  GuitarCard,
-  ListenCard,
-  RoadmapCard,
-  SongCard,
-  SongsCard,
-  StuckCard,
-  TimeCard,
+  ListenPart,
+  PlayPart,
+  ProgressPart,
+  SingPart,
+  SongsPart,
   TodayCard,
-  VoiceCard,
-  WeekCard,
-  WhyCard,
+  UnderstandPart,
 } from './board/cards';
 import { SheetAt } from './board/sheets';
-import { ALL_PLACES } from './Roadmap';
 import { DeviceSettingsOffer, FolderOnHome, useFolderActions } from './RecordFolder';
-import { isBuilt } from './registry';
 
 /** A song that was learned a month ago: two things show whether it stayed. */
 function MilestoneNote({ milestone }: { milestone: Milestone }) {
@@ -72,16 +70,16 @@ function LongNote({ def }: { def: SkillDef }) {
   );
 }
 
-/** The card a sheet belongs to: the way back into the board once it is closed. */
-const CARD_OF: Record<string, string> = {
-  today: 'today-card',
-  week: 'week-card',
-  stuck: 'stuck-card',
+/** What a sheet is opened from: the way back into the board once it is closed. */
+const OPENED_BY: Record<string, string> = {
+  today: 'today-card-link',
+  week: 'door-week',
+  stuck: 'door-stuck',
 };
 
 /**
- * The home page: a board with a card for every part of the app that has
- * something to say today. `sheet` names what is open over it, if anything is.
+ * The home page: what is planned for today, and every part of the app with the
+ * doors that lead into it. `sheet` names what is open over it, if anything is.
  */
 export function HomeScreen({ sheet = '' }: { sheet?: string }) {
   const model = learner();
@@ -104,17 +102,16 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, []);
 
-  // Whoever closes a sheet with the keyboard goes on from the card it came out of.
+  // Whoever closes a sheet with the keyboard goes on from the door it came out of.
   useEffect(() => {
-    const from = CARD_OF[opened.current];
+    const from = OPENED_BY[opened.current];
     if (!sheet && from)
       board.current
-        ?.querySelector<HTMLElement>(`[data-testid="${from}-link"]`)
+        ?.querySelector<HTMLElement>(`[data-testid="${from}"]`)
         ?.focus({ preventScroll: true });
     opened.current = sheet;
   }, [sheet]);
 
-  const stillBuilding = ALL_PLACES.some((p) => !isBuilt(p.path));
   // Something that would be lost if the browser emptied its storage.
   const hasRecord = !first || songs.value.some((s) => s.origin === 'mine');
   // Where the record is kept is said at the foot of the board. That it cannot be kept there now is said before all else.
@@ -133,8 +130,11 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
     <>
       <main class="page board" data-testid="home" ref={board} inert={sheet !== ''}>
         <header class="board-head">
-          <Logo size={58} />
-          <h1>{APP_NAME}</h1>
+          {/* The name leads home on every page, and here to the top of it. */}
+          <a class="board-name" href={href('')} onClick={() => scrollToTop()}>
+            <Logo size={44} />
+            <h1>{APP_NAME}</h1>
+          </a>
           <p class="aside">{APP_TAGLINE}</p>
           {held > 0 && (
             <a class="points" href={href('stuck')} data-testid="points">
@@ -142,13 +142,18 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
               <span class="label">{held === 1 ? 'day remembered' : 'days remembered'}</span>
             </a>
           )}
-          <nav aria-label="The app itself">
-            <a class="button small-button" href={href('setup')} data-testid="link-setup">
-              Set-up check
+          <nav aria-label={THE_APP}>
+            <a class="button small-button roomy" href={href('setup')} data-testid="link-setup">
+              {nameOf('setup')}
             </a>
-            <a class="button small-button" href={href('settings')} data-testid="link-settings">
-              <Gear /> Settings
+            <a
+              class="button small-button roomy"
+              href={href('settings')}
+              data-testid="link-settings"
+            >
+              <Gear /> {nameOf('settings')}
             </a>
+            <MenuButton />
             <SchemeButton />
           </nav>
         </header>
@@ -159,21 +164,18 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
         {unsaved && folder}
         <div class="board-grid">
           <TodayCard plan={plan} onStart={onStart} />
-          <SongCard songId={plan.songId} />
-          <WeekCard />
-          <StuckCard />
-          <WhyCard />
-          <TimeCard />
-          <VoiceCard songId={plan.songId} />
-          <ListenCard />
-          <div class="board-pair">
-            <SongsCard />
-            <GuitarCard />
-            <RoadmapCard />
-          </div>
+          <SongsPart />
+          <PlayPart />
+          <SingPart />
+          <ListenPart />
+          <UnderstandPart />
+          <ProgressPart />
         </div>
         <footer class="board-foot">
           {!unsaved && folder}
+          <p class="small">
+            <To at="about" />
+          </p>
           {hasRecord && (
             <div class="folder-home">
               <DeviceSettingsOffer />
@@ -189,12 +191,6 @@ export function HomeScreen({ sheet = '' }: { sheet?: string }) {
             <p class="small muted" data-testid="own-copy-line">
               This is a personal copy of {APP_NAME}.{' '}
               <a href={href('about')}>How to have your own</a>.
-            </p>
-          )}
-          {stillBuilding && (
-            <p class="small muted" data-testid="building-line">
-              This app is still being built. <a href={href('roadmap')}>The roadmap</a> shows which
-              parts are here.
             </p>
           )}
         </footer>

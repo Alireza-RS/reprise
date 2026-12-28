@@ -7,7 +7,7 @@ import { nameOfPage } from '../registry';
 import { FieldSheet } from './FieldSheet';
 import { IslandMap } from './IslandMap';
 import { mapNow } from './now';
-import { fieldSays, islandSays, TONE } from './words';
+import { fieldSays, islandSays, toneOf } from './words';
 
 /** What the shapes on the map mean, drawn with the shapes themselves. */
 const LEGEND: { field: Partial<Field>; says: string }[] = [
@@ -85,7 +85,7 @@ export function SkillsScreen({ at }: { at?: string | undefined }) {
   return (
     <>
       <main class="page wide" data-testid="skills" inert={open !== null}>
-        <PageTop title="What I know" label="The map" tone="sage" />
+        <PageTop />
         <p>
           Every field is one thing to learn. It fills as the app gets surer that you have it, and
           sinks again when it goes wrong. What a thing rests on lies beneath it; the notes lie as
@@ -111,7 +111,7 @@ export function SkillsScreen({ at }: { at?: string | undefined }) {
         <div class={isList ? 'map-lists' : 'map-sea'}>
           {map.map((island) => (
             <section
-              class={`map-island tone-${TONE[island.area]}`}
+              class={`map-island tone-${toneOf(island.area)}`}
               data-testid={`area-${island.id}`}
               data-says={islandSays(island)}
             >

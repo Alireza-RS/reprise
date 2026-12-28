@@ -22,7 +22,6 @@ export function WalkScreen({ args: [id = '', numerals] }: { args: string[] }) {
       <PageTop
         title={song ? song.title : 'Not here'}
         label="Its chords"
-        tone="rust"
         above={song ? `song/${id}` : 'songs'}
       />
       {own ? (

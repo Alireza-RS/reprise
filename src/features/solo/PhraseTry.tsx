@@ -22,7 +22,7 @@ import { nameOfPhrase, phraseOf, type Known, type Solo } from '../../engine/solo
 import { middle, type VoicePoint } from '../../engine/voice/line';
 import { takeOver } from '../../ui/demos/kit';
 import { Dock } from '../../ui/Dock';
-import { Lines, Named, spoken } from '../../ui/farsi';
+import { Lines, Named, useFarsi, useSpoken } from '../../ui/farsi';
 import { Fold } from '../../ui/Fold';
 import { isOwn, useHearing } from '../voice/hearing';
 import { hearsItself } from '../voice/itself';
@@ -391,11 +391,14 @@ export function PhraseTry(props: {
     }));
   };
 
+  const isFarsi = useFarsi();
+  const spoken = useSpoken();
   const isResting = phase === 'rest';
   const { told } = tried ?? {};
   const lead = tried?.result && onward(tried.result.correct);
   const slower = SPEEDS.find((one) => one < speed.value);
-  const leaps = aboutLeaps(phrase.flips, tried?.result ? tried.flips : null);
+  // (Nobody looks for tahrir in a song that is no avaz.)
+  const leaps = isFarsi ? aboutLeaps(phrase.flips, tried?.result ? tried.flips : null) : null;
   const both = () => void sound(() => void listen());
   /** Brings the singer to where the learner sang. The phrase sounds there at once, and is sung again. */
   const fit = () => {
@@ -437,8 +440,10 @@ export function PhraseTry(props: {
         isRunning={isMoving}
       />
       <div class="solo-key">
-        <span class="is-singer">خواننده</span>
-        {(tried?.answer || phase === 'singing') && <span class="is-you">تو</span>}
+        <span class="is-singer">{isFarsi ? 'خواننده' : 'The singer'}</span>
+        {(tried?.answer || phase === 'singing') && (
+          <span class="is-you">{isFarsi ? 'تو' : 'You'}</span>
+        )}
       </div>
       {isMissing && (
         <div class="note-box bad" data-testid="solo-missing">
@@ -508,9 +513,11 @@ export function PhraseTry(props: {
               onNext={onNext}
             >
               <div data-testid="solo-said">
-                <p class="fa">
-                  <strong>{told.head[0]}</strong> {told.more.map(([fa]) => fa).join(' ')}
-                </p>
+                {isFarsi && (
+                  <p class="fa">
+                    <strong>{told.head[0]}</strong> {told.more.map(([fa]) => fa).join(' ')}
+                  </p>
+                )}
                 <p class="en" lang="en" dir="ltr">
                   <strong>{told.head[1]}</strong> {told.more.map(([, en]) => en).join(' ')}
                 </p>

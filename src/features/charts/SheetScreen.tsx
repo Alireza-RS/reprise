@@ -7,6 +7,7 @@ import { listed, plural } from '../../app/format';
 import { go, goBackTo, href } from '../../app/router';
 import { now } from '../../app/state';
 import { playChord } from '../../audio/engine';
+import { HITS } from '../../content/places';
 import { barsOf } from '../../engine/charts/chart';
 import { keyMoved } from '../../engine/charts/keys';
 import { openSheet, type Opened, type OwnSheet } from '../../engine/charts/own';
@@ -26,7 +27,7 @@ export function SheetScreen({ args: [id = 'new', words = ''] }: { args: string[]
   if (id !== 'new' && kept === undefined)
     return (
       <main class="page" data-testid="loading">
-        <PageTop title="…" label="Chords" tone="slate" above="hits" />
+        <PageTop title="…" label="Chords" above="hits" />
       </main>
     );
   return <Paste kept={kept ?? null} words={words} key={id} />;
@@ -90,12 +91,7 @@ function Paste({ kept, words }: { kept: Kept | null; words: string }) {
 
   return (
     <main class="page" data-testid="sheet" data-bars={bars}>
-      <PageTop
-        title={kept ? 'Change the text' : 'Chords you found'}
-        label="Chords"
-        tone="slate"
-        above="hits"
-      />
+      <PageTop title={kept ? 'Change the text' : 'Chords you found'} label="Chords" above="hits" />
       {!kept && (
         <p>
           Paste a page of chords from any site, just as it is: the words with the chords over them,
@@ -163,7 +159,7 @@ function Paste({ kept, words }: { kept: Kept | null; words: string }) {
       )}
       <p class="small muted">
         It stays with you: what you paste is kept in your own record and goes nowhere else.{' '}
-        <a href={href('hits')}>Or look among the 742 hits</a> whose chords are here already.
+        <a href={href('hits')}>Or look among the {HITS} hits</a> whose chords are here already.
       </p>
     </main>
   );

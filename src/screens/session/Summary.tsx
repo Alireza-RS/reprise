@@ -8,8 +8,9 @@ import { asKept, gapName } from '../../content/gaps';
 import type { Found, Step } from '../../engine/session/sitting';
 import { weekOf } from '../../engine/skills/learner';
 import type { SkillDef } from '../../engine/skills/types';
-import { backTo } from '../../ui/PageTop';
+import { backTo } from '../../ui/back';
 import { Title } from '../../ui/Title';
+import { nameOfPage } from '../registry';
 import { IslandMap } from '../skills/IslandMap';
 import { mountainNow } from '../skills/now';
 
@@ -154,10 +155,7 @@ function NothingWaiting() {
           Home
         </a>
         <a class="button" href={href('songs')}>
-          Songs
-        </a>
-        <a class="button" href={href('roadmap')}>
-          Roadmap
+          {nameOfPage('songs')}
         </a>
       </div>
     </main>
@@ -231,11 +229,11 @@ export function Summary(props: SummaryProps) {
           </a>
         ) : (
           <a class="button" href={href('songs')}>
-            Songs
+            {nameOfPage('songs')}
           </a>
         )}
         <a class="button" href={href('skills')} data-testid="summary-skills">
-          What I know
+          {nameOfPage('skills')}
         </a>
       </div>
       {!look && props.songId && <OnTheWay songId={props.songId} done={done} />}

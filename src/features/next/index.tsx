@@ -3,4 +3,4 @@
 import { registerScreen } from '../../screens/registry';
 import { NextScreen } from './NextScreen';
 
-registerScreen('recommend', () => 'What to hear next', NextScreen);
+registerScreen('recommend', NextScreen);

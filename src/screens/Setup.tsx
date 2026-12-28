@@ -72,7 +72,7 @@ export function SetupScreen() {
 
   return (
     <main class="page" data-testid="setup">
-      <PageTop title="Set-up check" label="The app itself" />
+      <PageTop />
       <p>
         Each panel shows live proof that the app can hear one way of playing. You need only one of
         them to work. The cable is the most dependable, the microphone works with any instrument,

@@ -3,6 +3,7 @@
 // here, so a new setting is an entry in this list, a starting value in prefs.ts
 // and the line of code somewhere in the app that works by it.
 
+import { nameOf } from '../content/places';
 import { SERVICES } from '../engine/listen/services';
 import { ENOUGH } from '../engine/schedule/pace';
 import { AREAS, type Area } from '../engine/skills/types';
@@ -461,7 +462,10 @@ export const GROUPS: readonly Group[] = [
         name: 'Keep recordings of your singing',
         text: 'Of every part of a song the first one and the latest, so that you can hear what a month has done. They stay in your record and go nowhere else. Off, no new ones are kept.',
         control: { kind: 'switch' },
-        more: { words: 'Listen to them, or measure your range, on the Voice page', at: 'voice' },
+        more: {
+          words: `Listen to them, or find your range, under “${nameOf('voice')}”`,
+          at: 'voice',
+        },
       },
     ],
   },
@@ -574,7 +578,7 @@ export const GROUPS: readonly Group[] = [
         name: 'Let the app listen along',
         text: 'While you judge a record, the microphone hears it too, and the app measures it: tempo, busyness, brightness, loudness and key. You see its numbers after your verdict and not before.',
         control: { kind: 'switch' },
-        more: { words: 'Judge a record in the Listening lab', at: 'listen' },
+        more: { words: nameOf('listen'), at: 'listen' },
       },
       {
         key: 'keepClips',
@@ -710,9 +714,9 @@ export const GROUPS: readonly Group[] = [
       {
         key: 'midiChannel',
         name: 'Your keyboard’s channel',
-        text: 'A cable carries sixteen channels, and most keyboards use 1 for the keys you press. The Set-up check shows the channel of everything that arrives.',
+        text: `A cable carries sixteen channels, and most keyboards use 1 for the keys you press. “${nameOf('setup')}” shows the channel of everything that arrives.`,
         control: { kind: 'typed', min: 1, max: 16 },
-        more: { words: 'Open the Set-up check', at: 'setup' },
+        more: { words: nameOf('setup'), at: 'setup' },
       },
       {
         key: 'micTaps',
@@ -748,7 +752,7 @@ export const GROUPS: readonly Group[] = [
       {
         key: 'newPieces',
         name: 'Look for new free pieces',
-        text: 'Once a day, when you open "Add a song", the app asks the place its code is kept at whether the free libraries have new pieces, and fetches their list if they have. Nothing of yours is sent. Switched off, it looks only when you press "Look for new ones" there.',
+        text: `Once a day, when you open “${nameOf('add')}”, the app asks the place its code is kept at whether the free libraries have new pieces, and fetches their list if they have. Nothing of yours is sent. Switched off, it looks only when you press “Look for new ones” there.`,
         control: { kind: 'switch' },
       },
     ],

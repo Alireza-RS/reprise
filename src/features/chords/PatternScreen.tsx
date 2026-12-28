@@ -113,7 +113,7 @@ export function PatternScreen({ args }: { args: string[] }) {
   const guests = patternIn(GUESTS[mode], mode);
   return (
     <main class="page" data-testid="chords">
-      <PageTop title="Chord patterns" label="Understand" tone="gilt" />
+      <PageTop />
       <p class="muted">
         Move a song to another key, and all its chords get other letters. What they do stays the
         same. So a chord is counted here by the note of the key it stands on: a large number for a

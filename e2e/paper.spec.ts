@@ -82,17 +82,16 @@ for (const [name, device] of [
       const link = (label: string | RegExp) => page.getByRole('link', { name: label });
 
       await openFresh(page);
-      await tap(link('Songs'));
-      await tap(link('Add a song'));
-      await expect(page.getByRole('heading', { name: 'Add a song' })).toBeVisible();
+      await tap(link(/^Your own music/));
+      await expect(page.getByRole('heading', { name: 'Your own music' })).toBeVisible();
 
-      // The first page of it asks a question that anybody can answer. No kind of file is named.
+      // It says what one can have in one's hand, in words that anybody knows. No kind of file is named.
       const shown = await page.getByRole('main').innerText();
-      expect(shown).toMatch(/Which song\?/);
-      expect(shown).toMatch(/What do you have in front of you\?/);
+      expect(shown).toMatch(/A recording/);
+      expect(shown).toMatch(/A page out of a book/);
       expect(shown).not.toMatch(/midi|musicxml|\babc\b|\.mxl|\.mid/i);
 
-      await tap(link(/^A page of notes/));
+      await tap(link(/^A page out of a book/));
       // What stands at the beginning of the line: said once.
       await expect(page.getByText('How many sharps or flats stand behind it?')).toBeVisible();
       taps += 2; // One opens the list, the other chooses from it.
@@ -122,7 +121,7 @@ for (const [name, device] of [
 
       await expect(page.getByRole('heading', { name: 'Eight Bars' })).toBeVisible();
       await expect(page.getByText('Your sessions work on this song')).toBeVisible();
-      await tap(button('Play it'));
+      await tap(page.getByRole('button', { name: /^Hear it/ }));
       await expect(page.locator('.notation .n-lit').first()).toBeVisible();
       await tap(button('Stop').first());
 
@@ -160,7 +159,7 @@ C D E F | G2 E2 | F D E2 | C4 |]
 
 /** Brings a tune in as a file, with all that is in it, and opens it to change its notes. */
 async function change(page: Page, abc = PLAIN): Promise<void> {
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page.getByTestId('song-file').setInputFiles({
     name: 'tune.abc',
     mimeType: 'text/plain',

@@ -100,7 +100,7 @@ export function WorksScreen() {
   const waiting = rest.filter(({ isBuilt }) => !isBuilt);
   return (
     <main class="page works" data-testid="works">
-      <PageTop title="How a piece works" label="Listen" tone="slate" />
+      <PageTop />
       <p>
         The lessons say what music is made of: notes, scales, chords, the beat. This part is about
         what a piece does with them, and each subject is heard on a real piece that comes with the

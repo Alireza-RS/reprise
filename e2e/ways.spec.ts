@@ -1,8 +1,8 @@
 // The ways out of a page: straight to the home page, and one step back to
-// where the learner came from. And the cards that lead away from the home page.
+// where the learner came from. And the doors that lead away from the home page.
 
 import { expect, test, type Page } from '@playwright/test';
-import { LESSONS } from '../src/content/lessons';
+import { lessonById, LESSONS } from '../src/content/lessons';
 import { answerDrill, openFresh } from './helpers';
 
 /** The page that is shown, by its address. */
@@ -15,18 +15,18 @@ test('one step back leads to where the learner came from, and home is always one
   page,
 }) => {
   await openFresh(page);
-  // From the home page straight to a lesson: one step back is home, so there is one button and it says so.
-  await page.getByTestId('why-card-link').click();
-  await at(page, `why/${LESSONS[0]!.id}`);
+  // From the home page to the lessons: one step back is home, so there is one button and it says so.
+  await page.getByTestId('door-why').click();
+  await at(page, 'why');
   await expect(back(page)).toHaveCount(0);
   await expect(home(page)).toHaveText('Home');
   await home(page).click();
   await expect(page.getByTestId('home')).toBeVisible();
 
-  // The same lesson from the list of lessons, and from the text of another one.
-  await page.getByTestId('why-all').click();
-  await expect(home(page)).toHaveText('Home');
+  // A lesson from the list of lessons, and from the text of another one.
+  await page.getByTestId('door-why').click();
   await page.getByTestId('lesson-octave').click();
+  await expect(page.locator('h1')).toHaveText(lessonById('octave')!.title);
   await expect(back(page)).toHaveText('Lessons');
   await expect(home(page)).toHaveText('');
   await expect(home(page)).toHaveAccessibleName('Home');
@@ -47,14 +47,16 @@ test('one step back leads to where the learner came from, and home is always one
 
   // Four pages deep: a step at a time, each button naming the page it leads to.
   await home(page).click();
-  await page.getByTestId('link-songs').click();
+  await page.getByTestId('door-songs').click();
   await page.getByTestId('song-small-waltz').click();
-  await expect(back(page)).toHaveText('Songs');
+  await expect(back(page)).toHaveText('My songs');
   await page.locator('[data-testid^="practise-song.small-waltz.notes"]').first().click();
   await expect(page.getByTestId('practise')).toBeVisible();
   const practise = page.url();
   await expect(back(page)).toHaveText('Song');
-  await page.getByTestId('to-settings').click();
+  // (Nothing stands beside what is being practised: the menu is behind its button there.)
+  await page.getByTestId('open-menu').click();
+  await page.getByTestId('menu-settings').click();
   await expect(back(page)).toHaveText('Practise');
   await back(page).click();
   expect(page.url()).toBe(practise);
@@ -70,7 +72,7 @@ test('one step back leads to where the learner came from, and home is always one
   await page.goForward();
   await page.goForward();
   await at(page, 'song/small-waltz');
-  await expect(back(page)).toHaveText('Songs');
+  await expect(back(page)).toHaveText('My songs');
   await page.goForward();
   await expect(back(page)).toHaveText('Song');
   // The button that says "Back" when a task is over is the same step.
@@ -78,7 +80,7 @@ test('one step back leads to where the learner came from, and home is always one
   await page.getByTestId('next').click();
   await page.getByTestId('practise-back').click();
   await at(page, 'song/small-waltz');
-  await expect(back(page)).toHaveText('Songs');
+  await expect(back(page)).toHaveText('My songs');
   await page.goForward();
   await expect(back(page)).toHaveText('Song');
   // And home in one press from the deepest of them.
@@ -90,22 +92,23 @@ test('a page opened by its address, or loaded again, still has a sensible step b
   page,
 }) => {
   await page.goto('./#/song/small-waltz');
-  await expect(back(page)).toHaveText('Songs');
+  await expect(back(page)).toHaveText('My songs');
   await back(page).click();
   await at(page, 'songs');
   await expect(home(page)).toHaveText('Home');
 
   await page.goto('./#/');
-  await page.getByTestId('why-card-link').click();
+  await page.getByTestId('door-why').click();
+  await page.getByTestId('lesson-octave').click();
   await expect(page.getByTestId('why-screen')).toBeVisible();
-  await page.goto('./#/roadmap');
-  await expect(page.getByTestId('roadmap')).toBeVisible();
+  await page.goto('./#/guitar');
+  await expect(page.getByTestId('guitar')).toBeVisible();
   await page.goto('./#/about');
   await expect(page.getByTestId('about')).toBeVisible();
   await page.reload();
-  await expect(back(page)).toHaveText('Roadmap');
+  await expect(back(page)).toHaveText('Guitar');
   await back(page).click();
-  await at(page, 'roadmap');
+  await at(page, 'guitar');
   await expect(back(page)).toHaveText('Lesson');
 });
 
@@ -114,7 +117,7 @@ test('what opens over the home page is gone back to as well, and a session that 
 }) => {
   await openFresh(page);
   await page.getByTestId('today-card-link').click();
-  await page.getByTestId('sheet-today').getByRole('link', { name: 'Set-up check' }).click();
+  await page.getByTestId('sheet-today').getByRole('link', { name: 'Sound check' }).click();
   await at(page, 'setup');
   await expect(back(page)).toHaveText('Today');
   await back(page).click();
@@ -135,7 +138,7 @@ test('a page that is gone back to is where it was left, and a new one begins at 
 }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await openFresh(page);
-  await page.getByTestId('why-all').click();
+  await page.getByTestId('door-why').click();
   const lesson = page.getByTestId(`lesson-${LESSONS[20]!.id}`);
   await lesson.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
@@ -163,32 +166,29 @@ test('a page that is gone back to is where it was left, and a new one begins at 
   await expect.poll(scrolled).toBe(0);
 });
 
-test('every card says without words that it can be pressed, and all of them say it the same way', async ({
+test('every door says without words that it can be pressed, and all of them say it the same way', async ({
   page,
 }) => {
   await openFresh(page);
-  const cards = page.locator('.board-card');
-  await expect(cards).toHaveCount(11);
-  for (const card of await cards.all()) {
-    await expect(card.locator('.card-arrow')).toHaveCount(1);
-    await expect(card.locator('.card-arrow')).toBeVisible();
-    await expect(card).not.toContainText(/for detail|^open$/i);
-    // The whole of it is one link, with the title for a name.
-    const link = card.locator('h2 a');
-    await expect(link).toHaveAccessibleName((await card.locator('h2').innerText()).trim());
-    // The arrow stands in the corner, clear of the title however long that is.
-    const [arrow, title] = [
-      (await card.locator('.card-arrow').boundingBox())!,
-      (await card.locator('h2').boundingBox())!,
-    ];
-    const box = (await card.boundingBox())!;
-    expect(box.x + box.width - (arrow.x + arrow.width)).toBeLessThan(24);
-    expect(arrow.y - box.y).toBeLessThan(24);
-    const words = await link.evaluate((el) => {
+  const doors = page.locator('.board .door');
+  expect(await doors.count()).toBeGreaterThan(20);
+  for (const door of await doors.all()) {
+    const name = await door.locator('.door-name').innerText();
+    await expect(door.locator('.door-arrow'), name).toHaveCount(1);
+    await expect(door.locator('.door-arrow'), name).toBeVisible();
+    await expect(door, name).not.toContainText(/for detail|\bopen\b/i);
+    // The arrow stands at the end of the line, clear of the name however long that is.
+    const { fromEdge, fromName } = await door.evaluate((el) => {
+      const arrow = el.querySelector('.door-arrow')!.getBoundingClientRect();
       const range = document.createRange();
-      range.selectNodeContents(el);
-      return Math.max(...[...range.getClientRects()].map((r) => r.right));
+      range.selectNodeContents(el.querySelector('.door-name')!);
+      const words = Math.max(...[...range.getClientRects()].map((one) => one.right));
+      return {
+        fromEdge: el.getBoundingClientRect().right - arrow.right,
+        fromName: arrow.left - words,
+      };
     });
-    expect(arrow.y + arrow.height <= title.y || words <= arrow.x).toBe(true);
+    expect(fromEdge, name).toBeLessThan(24);
+    expect(fromName, name).toBeGreaterThan(0);
   }
 });

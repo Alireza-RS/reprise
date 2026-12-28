@@ -18,6 +18,7 @@ import type { PackVinylTrack } from '../../engine/songs/library';
 import type { SongYear } from '../../engine/taste/years';
 import { Fold } from '../../ui/Fold';
 import { PageTop } from '../../ui/PageTop';
+import { To } from '../../ui/To';
 import { hitsCalled } from '../charts/book';
 import { Sign } from '../taste/Strip';
 import {
@@ -253,9 +254,8 @@ function Five({ docs, known }: { docs: Docs; known: AllKnown }) {
         <h2>Five songs to hear</h2>
         <p>
           The app looks for them among other songs by the people who wrote what you like. It does
-          not know yet what that is. Judge a few songs in the{' '}
-          <a href={href('listen')}>Listening lab</a>, open your private file under{' '}
-          <a href={href('add')}>Add a song</a>, or give the app a list of what you play most, below.
+          not know yet what that is. Judge a few songs under <To at="listen" />, open your private
+          file under <To at="bring" />, or give the app a list of what you play most, below.
         </p>
       </section>
     );
@@ -404,7 +404,7 @@ export function NextScreen() {
   if (!docs || !known || !said.value) return <main class="page" data-testid="loading" />;
   return (
     <main class="page airy" data-testid="recommend">
-      <PageTop title="What to hear next" label="Listen" tone="rust" />
+      <PageTop />
       <Five docs={docs} known={known} />
       <Quiet lists={docs.lists} judged={known.judged} tracks={docs.tracks} />
       <HowGood docs={docs} known={known} />

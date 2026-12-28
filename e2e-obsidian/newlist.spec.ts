@@ -1,5 +1,5 @@
 // The list of free pieces inside Obsidian. The plugin is built with one, and
-// looks for a newer one where its code is kept when "Add a song" is opened,
+// looks for a newer one where its code is kept when "Find a song" is opened,
 // once a day at most. Here its questions go through Obsidian, which reads
 // what a web page may not, and the list it fetches has to outlast Obsidian
 // being closed.
@@ -26,7 +26,7 @@ const LIST = `${LIST_HOME}/catalogue-1.txt`;
 const counts = (pieces: number) =>
   new RegExp(`has ${String(pieces).replace(/(\d)(\d{3})$/, '$1\\D?$2')} free pieces`);
 
-test('a newer list of free pieces is fetched when “Add a song” is opened, and stays the list after Obsidian was closed and no site answers', async ({
+test('a newer list of free pieces is fetched when “Find a song” is opened, and stays the list after Obsidian was closed and no site answers', async ({
   obsidian,
 }) => {
   let { page } = obsidian;
@@ -40,7 +40,7 @@ test('a newer list of free pieces is fetched when “Add a song” is opened, an
   };
 
   await obsidian.openApp();
-  // Opening the app asks nobody: the look belongs to "Add a song".
+  // Opening the app asks nobody: the look belongs to "Find a song".
   await page.waitForTimeout(2500);
   expect(web.asked).toEqual([]);
 

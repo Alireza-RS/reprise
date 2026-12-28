@@ -310,7 +310,7 @@ test('every find can be heard, says who plays in it, and the list can be narrowe
   await expect(page.getByTestId('kind-all')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the way to a newer song stands at the top, before anything is looked for', async ({
+test('the way to a newer song stands under the box, and what is found comes before it', async ({
   page,
 }) => {
   const asked = await installWeb(page, nothing);
@@ -323,9 +323,9 @@ test('the way to a newer song stands at the top, before anything is looked for',
   await expect(link).toHaveText('Open MuseScore.com');
   await expect(link).toHaveAttribute('href', 'https://musescore.com/sheetmusic');
   await expect(link).toHaveAttribute('target', '_blank');
-  // It stands above the other ways in, and nobody has been asked anything for it.
+  // It stands above the way for those who have the song already, and nobody has been asked anything for it.
   const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
-  expect(await top('newer-song')).toBeLessThan(await top('from-paper'));
+  expect(await top('newer-song')).toBeLessThan(await top('have-it'));
   expect(await top('which-song')).toBeLessThan(await top('newer-song'));
   expect(butTheList(asked)).toEqual([]);
 
@@ -334,7 +334,7 @@ test('the way to a newer song stands at the top, before anything is looked for',
   await expect(link).toHaveText('Look for “all caps” at MuseScore.com');
   await expect(link).toHaveAttribute('href', 'https://musescore.com/sheetmusic?text=all%20caps');
   await expect(page.getByTestId('results')).toBeVisible();
-  expect(await top('newer-song')).toBeLessThan(await top('results'));
+  expect(await top('results')).toBeLessThan(await top('newer-song'));
   expect(asked.filter((url) => /musescore/.test(url))).toEqual([]);
 
   // Its third step takes the file that was saved there.
@@ -555,7 +555,7 @@ test('the words over the notes say what they mean, and while a piece plays its b
   await page.setViewportSize({ width: 390, height: 844 });
   await installRoom(page, { gain: 0 });
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page.getByTestId('song-file').setInputFiles({
     name: 'words.abc',
     mimeType: 'text/plain',

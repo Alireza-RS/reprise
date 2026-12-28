@@ -24,6 +24,7 @@ import {
 } from '../../engine/voice/held';
 import { lengthOf, middle, smoothed, type VoicePoint } from '../../engine/voice/line';
 import { heldPitches } from '../../engine/voice/range';
+import { To } from '../../ui/To';
 import type { Band } from './Graph';
 import { Unhurt } from './Unhurt';
 import { awayWords, jumpWords, offWords } from './words';
@@ -185,7 +186,9 @@ export function matchPlan(target: number, holdSeconds: number): ExercisePlan {
         },
         says:
           place === null ? (
-            <>The microphone heard no voice. The Set-up check shows whether it hears you at all.</>
+            <>
+              The microphone heard no voice. <To at="setup" /> shows whether it hears you at all.
+            </>
           ) : (
             <>
               You were near {noteName(Math.round(place))}, and the note is {name}:{' '}

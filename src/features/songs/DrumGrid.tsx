@@ -215,7 +215,7 @@ function Grid({ song }: { song: Song }) {
 
   return (
     <main class="page" data-testid="drum-grid" data-state={state}>
-      <PageTop title={song.title} label="Its drums" tone="rust" above={`song/${song.id}`} />
+      <PageTop title={song.title} label="Its drums" above={`song/${song.id}`} />
       <p>
         Each row is a drum and each column a step of the bar. Touch a step to put a stroke there,
         and touch it again to take it away. The drums are heard when the song plays, and are not
@@ -468,7 +468,7 @@ export function DrumsScreen({ args }: { args: string[] }) {
   if (!song)
     return (
       <main class="page" data-testid="missing-page">
-        <PageTop title="Not here" label="Songs" tone="rust" above="songs" />
+        <PageTop title="Not here" above="songs" />
         <p>This song is not in your library.</p>
         <a class="button" href={href('songs')}>
           Back to the songs

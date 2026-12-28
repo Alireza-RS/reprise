@@ -19,7 +19,7 @@
  *   --good --bad --warn   right, wrong, take care
  *   --key-*       the on-screen piano keys
  *   --main --main-ink --main-gilt   the card on the home page that starts a session
- *   --rust --sage --slate --tone-ink   the other coloured cards, and the text on them
+ *   --rust --slate --sage --moss --bronze --umber --tone-ink   the other coloured cards, and the text on them
  *   --shine --shade       the lit top edge and the shadow of a raised button
  *
  * 2. Its type and shape, shared by the looks of one family:
@@ -68,6 +68,9 @@
   --rust: #7a2e12;
   --sage: #38552f;
   --slate: #2d3a4a;
+  --moss: #494b27;
+  --bronze: #63470f;
+  --umber: #5c3a22;
   --tone-ink: #f5f0e8;
 }
 /* ---- Nocturne: the same page by lamplight. ---- */
@@ -104,6 +107,9 @@
   --rust: #7a2e12;
   --sage: #38552f;
   --slate: #34465c;
+  --moss: #494b27;
+  --bronze: #63470f;
+  --umber: #5c3a22;
   --tone-ink: #f5f0e8;
 }
 [data-theme='charcoal'] {
@@ -135,6 +141,9 @@
   --rust: #6b3427;
   --sage: #28503a;
   --slate: #2b4663;
+  --moss: #474a2b;
+  --bronze: #5e4813;
+  --umber: #573b2a;
   --tone-ink: #f2f2f2;
 }
 [data-theme='ember'] {
@@ -166,6 +175,9 @@
   --rust: #6e2f24;
   --sage: #314f38;
   --slate: #2f465c;
+  --moss: #494a27;
+  --bronze: #624710;
+  --umber: #5c3a24;
   --tone-ink: #f8efe4;
 }
 [data-theme='midnight'] {
@@ -197,6 +209,9 @@
   --rust: #6b3040;
   --sage: #235042;
   --slate: #2d4a80;
+  --moss: #454b31;
+  --bronze: #5f4814;
+  --umber: #573c2f;
   --tone-ink: #f4f1ea;
 }
 [data-theme='paper'] {
@@ -228,6 +243,9 @@
   --rust: #8a3d1e;
   --sage: #2b5a3d;
   --slate: #35537c;
+  --moss: #50522b;
+  --bronze: #6d5010;
+  --umber: #654026;
   --tone-ink: #fffdf8;
 }
 [data-theme='daylight'] {
@@ -259,6 +277,9 @@
   --rust: #8a3a30;
   --sage: #235c3f;
   --slate: #2e4f7d;
+  --moss: #4f522d;
+  --bronze: #6c510f;
+  --umber: #64412c;
   --tone-ink: #ffffff;
 }
 
@@ -2876,8 +2897,8 @@ button.theme-choice[aria-checked='true'] .theme-name::after {
   display: grid;
   gap: 0.6rem;
   align-content: space-between;
-  min-height: 4.2rem;
-  padding: 0.6rem 0.7rem;
+  min-height: 3.1rem;
+  padding: 0.5rem 0.7rem;
   background: var(--tone);
   color: var(--on-tone);
   border-radius: var(--radius);
@@ -2894,6 +2915,9 @@ button.theme-choice[aria-checked='true'] .theme-name::after {
   width: 60%;
   height: 100%;
   background: var(--on-tone);
+}
+.sample-card.tone-main {
+  grid-column: 1 / -1;
 }
 .sample-card.tone-main .sample-bar span {
   background: var(--main-gilt);

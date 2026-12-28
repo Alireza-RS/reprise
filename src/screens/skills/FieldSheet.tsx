@@ -18,7 +18,7 @@ import { InShort } from '../../ui/lesson/Text';
 import { Sheet } from '../../ui/Sheet';
 import { Gauge } from '../board/parts';
 import { BeliefChart } from './BeliefChart';
-import { fieldSays, percent, skillSays, TONE } from './words';
+import { fieldSays, percent, skillSays, toneOf } from './words';
 
 /** What each way of practising a part of a song is called. */
 const WAY: Readonly<Record<string, string>> = {
@@ -151,7 +151,7 @@ export function FieldSheet(props: {
   return (
     <Sheet
       id="skill"
-      tone={TONE[island.area]}
+      tone={toneOf(island.area)}
       label={island.title}
       title={field.title}
       onClose={props.onClose}

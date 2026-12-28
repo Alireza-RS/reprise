@@ -60,7 +60,7 @@ test('a new learner completes a first session with the on-screen keys', async ({
   expect(shown[1]).toEqual({
     skill: 'theory.staff',
     drill: 'why',
-    label: 'Why it works',
+    label: 'A lesson',
     wrong: false,
     asked: false,
   });
@@ -81,7 +81,7 @@ test('a new learner completes a first session with the on-screen keys', async ({
   );
   await expect(page.getByTestId('summary-next')).toContainText('tomorrow');
   await page.getByTestId('summary-home').click();
-  await expect(page.getByTestId('week-line')).toContainText('1 session this week');
+  await expect(page.getByTestId('door-week')).toContainText('1 of 3');
 
   // Every try is in the log with its skill.
   const events = await storedEvents(page);
@@ -127,7 +127,7 @@ test("tomorrow, yesterday's notes come back first, then something new", async ({
   expect(shown.slice(0, 2).every((s) => s.label === 'Warm-up')).toBe(true);
   expect(reviews.map((s) => s.skill).sort()).toEqual([...FIRST_SESSION].sort());
   // Then the next two bars, the notes they need, and the lesson from where it was left.
-  const isLesson = (s: { label: string }) => s.label === 'Why it works';
+  const isLesson = (s: { label: string }) => s.label === 'A lesson';
   const fresh = [...new Set(shown.filter((s) => s.label === 'New').map((s) => s.skill))];
   expect(fresh).toContain('song.stepping-stones.notes.3-4');
   expect(shown.filter(isLesson).map((s) => s.skill)).toEqual(['theory.staff']);
@@ -457,7 +457,7 @@ test('a private pack is brought in like any file, and its song becomes the sessi
 }) => {
   await page.goto('./#/songs');
   await expect(page.getByTestId('no-songs')).toBeVisible();
-  await page.getByTestId('add-song').click();
+  await page.getByTestId('to-bring').click();
   const pack = test.info().outputPath('pack.private.json');
   writeFileSync(
     pack,
@@ -504,7 +504,7 @@ test('a private pack is brought in like any file, and its song becomes the sessi
   await expect(page.getByTestId('song-test-tune')).toContainText('session song');
 
   await page.goto('./');
-  await expect(page.getByTestId('due-line')).toContainText('Test Tune');
+  await expect(page.getByTestId('today-card')).toContainText('Test Tune');
   await page.getByTestId('start-session').click();
   await expect(page.getByTestId('drill')).toHaveAttribute('data-skill', 'reading.treble.67');
 
@@ -520,7 +520,7 @@ test('a private pack is brought in like any file, and its song becomes the sessi
   await expect(page.getByTestId('no-songs')).toBeVisible();
 
   // Files that are not packs are refused with a reason; a plain ABC tune is accepted.
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   const wrong = test.info().outputPath('other.json');
   writeFileSync(wrong, JSON.stringify({ format: 'something-else' }));
   await page.getByTestId('song-file').setInputFiles(wrong);
@@ -539,7 +539,7 @@ test('a song can be chosen for the sessions, and nothing is locked', async ({ pa
   await page.getByTestId('make-session-song').click();
   await expect(page.getByTestId('session-song')).toBeVisible();
   await page.goto('./');
-  await expect(page.getByTestId('due-line')).toContainText('Five Finger Walk');
+  await expect(page.getByTestId('today-card')).toContainText('Five Finger Walk');
   // Any part can be started on day one, however far along the path it is.
   await page.goto('./#/practise/song.five-finger-walk.notes.9-12');
   await expect(page.getByTestId('drill-wait-chunk')).toBeVisible();

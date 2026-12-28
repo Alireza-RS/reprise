@@ -79,7 +79,6 @@ test("whoever looks for Clair de lune hears Debussy's, whatever its library says
 
   // It can be kept, and says whom it is from.
   await first.getByTestId('find-add').click();
-  await page.getByTestId('open-added').click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Clair de Lune');
   await expect(page.locator('body')).toContainText('Mutopia');
 });
@@ -114,7 +113,7 @@ test('a song is heard with its piano, though the page to be learned has only the
   });
   // One who opens the file hears it whole as well. What is kept is the tune.
   await first.getByTestId('find-add').click();
-  await expect(first.getByTestId('added')).toBeVisible();
+  await expect(page.getByTestId('song')).toBeVisible();
   const [kept] = await storedDocs(page, 'song');
   expect(readAbc((kept!.data as { abc: string }).abc).voices).toHaveLength(1);
 });
@@ -126,11 +125,10 @@ test('a song from before the app read its piece better gets the better notes, on
   await openFresh(page);
   const add = async () => {
     await page.goto(`./#/add/${encodeURIComponent('clair de lune debussy')}`);
-    const first = page.locator('.find').first();
-    await first.getByTestId('find-add').click();
-    return first.getByTestId('added');
+    await page.locator('.find').first().getByTestId('find-add').click();
   };
-  await expect(await add()).toContainText('It is in your songs now');
+  await add();
+  await expect(page.getByTestId('song')).toBeVisible();
   const kept = async () => (await storedDocs(page, 'song')).map(({ data }) => data as Song);
   type Song = { id: string; abc: string; reading?: number };
   const [now] = (await kept()) as [Song];
@@ -156,7 +154,8 @@ test('a song from before the app read its piece better gets the better notes, on
 
   // So does adding it once more, which used to change nothing, or to put a second song beside it.
   await asBefore();
-  const added = await add();
+  await add();
+  const added = page.locator('.find').first().getByTestId('added');
   await expect(added).toContainText('You have it in your songs already');
   await expect(added).toContainText('it has the new notes now');
   expect(await kept()).toMatchObject([{ id: now.id, abc: now.abc }]);

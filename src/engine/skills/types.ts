@@ -21,7 +21,7 @@ export const AREA_LABEL: Readonly<Record<Area, string>> = {
   voice: 'Voice',
   ear: 'Ear',
   guitar: 'Guitar',
-  theory: 'Why it works',
+  theory: 'Lessons',
 };
 
 /**

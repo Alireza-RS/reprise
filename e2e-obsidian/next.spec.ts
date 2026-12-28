@@ -15,7 +15,7 @@ test('songs to hear are looked up from the private file, judged, and there again
       ? wikidata(new URLSearchParams(question.body).get('query')!)
       : 404;
   await obsidian.openApp();
-  await obsidian.show('add');
+  await obsidian.show('bring');
   const pack = {
     ...{ format: 'reprise-private-pack', version: 1, songs: [] },
     vinyl: shelf.map(({ data }) => data),
@@ -25,7 +25,7 @@ test('songs to hear are looked up from the private file, judged, and there again
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(pack)),
   });
-  await expect(page.getByTestId('add')).toContainText('30');
+  await expect(page.getByTestId('import-message')).toContainText('30');
 
   await obsidian.show('recommend');
   await page.getByTestId('look-for-songs').click();

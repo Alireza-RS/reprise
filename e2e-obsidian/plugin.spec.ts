@@ -98,40 +98,40 @@ test('a whole first session works, with a miss that comes back, and Obsidian’s
   expect(shown.filter((s) => s.skill === 'keys.treble.62').length).toBeGreaterThanOrEqual(2);
   expect(shown.at(-1)!.wrong).toBe(false);
   await page.getByTestId('summary-home').click();
-  await expect(page.getByTestId('week-line')).toContainText('1 session this week');
+  await expect(page.getByTestId('door-week')).toContainText('1 of 3');
   const attempts = (await storedEvents(page, VAULT_DATABASE)).filter((e) => e.type === 'attempt');
   expect(attempts.length).toBe(shown.filter((s) => s.asked).length);
 
-  await page.getByTestId('link-roadmap').click();
-  await expect(page.getByTestId('roadmap')).toBeVisible();
-  await page.getByTestId('place-songs').click();
+  await page.getByTestId('door-songs').click();
   await expect(page.getByTestId('songs')).toBeVisible();
+  await page.getByTestId('song-small-waltz').click();
+  await expect(page.getByTestId('song')).toBeVisible();
   await obsidian.command('app:go-back');
-  await expect(page.getByTestId('roadmap')).toBeVisible();
+  await expect(page.getByTestId('songs')).toBeVisible();
   await obsidian.command('app:go-back');
   await expect(page.getByTestId('home')).toBeVisible();
   await obsidian.command('app:go-forward');
-  await expect(page.getByTestId('roadmap')).toBeVisible();
+  await expect(page.getByTestId('songs')).toBeVisible();
 
   // What opens over the board closes with the back button, or by itself. Closed, it is not met again on the way back.
-  await page.getByTestId('place-songs').click();
+  await page.getByTestId('song-small-waltz').click();
   await page.getByTestId('page-home').click();
-  await page.getByTestId('week-card-link').click();
+  await page.getByTestId('door-week').click();
   const sheet = page.getByTestId('sheet-week');
   await expect(sheet).toBeVisible();
   await obsidian.command('app:go-back');
   await expect(sheet).toHaveCount(0);
   await expect(page.getByTestId('home')).toBeVisible();
   for (const close of ['its button', 'the Escape key']) {
-    await page.getByTestId('week-card-link').click();
+    await page.getByTestId('door-week').click();
     await expect(sheet).toBeFocused();
     if (close === 'its button') await page.getByTestId('sheet-close').click();
     else await page.keyboard.press('Escape');
     await expect(sheet, close).toHaveCount(0);
-    await expect(page.getByTestId('week-card-link'), close).toBeFocused();
+    await expect(page.getByTestId('door-week'), close).toBeFocused();
   }
   await obsidian.command('app:go-back');
-  await expect(page.getByTestId('songs')).toBeVisible();
+  await expect(page.getByTestId('song')).toBeVisible();
 });
 
 test('the computer’s keys answer a drill, and words typed in a note beside it stay in the note', async ({
@@ -579,8 +579,8 @@ test('every screen opens in a tab, every link leads somewhere, and nothing is wi
     return some.get(name)! > 5;
   };
   let frontier = [
-    ...['', 'roadmap', 'songs', 'song/stepping-stones', 'about', 'setup', ...SETTINGS],
-    ...['add', 'write', 'edit/stepping-stones'],
+    ...['', 'bring', 'bring/sing', 'beats', 'songs', 'song/stepping-stones', 'about', 'setup'],
+    ...['add', 'write', 'edit/stepping-stones', ...SETTINGS],
   ];
   for (let depth = 0; depth < 3; depth += 1) {
     const next: string[] = [];
@@ -631,7 +631,8 @@ test('in a pane that is narrower than its window nothing is pressed together: th
       `add/${longName}`,
       '',
       'songs',
-      'roadmap',
+      'bring',
+      'beats',
       // Rows of words beside a picture, a switch, a bar or a button.
       'recording',
       'hits',
@@ -674,7 +675,9 @@ test('on a phone the app fits above Obsidian’s own bar, with nothing out of re
     'today',
     'week',
     'stuck',
-    'roadmap',
+    'bring',
+    'bring/sing',
+    'beats',
     'songs',
     'song/small-waltz',
     'add',

@@ -112,7 +112,7 @@ test("practice is saved to a folder, and comes back after the browser's storage 
   await expect(page.getByTestId('due-line')).toContainText('Your first session');
   expect(await storedEvents(page)).toEqual([]);
   await expect(page.getByTestId('folder-home')).toHaveAttribute('data-state', 'none');
-  await expect(page.getByTestId('week-line')).toHaveCount(0);
+  await expect(page.getByTestId('door-stuck').locator('.door-now')).toHaveCount(0);
   // The empty app has written nothing over the record in the folder.
   expect(await folderText(page, 'reprise-record.json')).toBe(fileBefore);
 
@@ -122,7 +122,7 @@ test("practice is saved to a folder, and comes back after the browser's storage 
     `Your record is back from the folder “Reprise”: ${before.length} log entries`,
   );
   await expect(page.getByTestId('due-line')).not.toContainText('Your first session');
-  await expect(page.getByTestId('week-line')).toBeVisible();
+  await expect(page.getByTestId('door-stuck').locator('.door-now')).toBeVisible();
   expect(eventIds(await storedEvents(page))).toEqual(eventIds(before));
   await page.goto('./#/settings/record');
   await expect(page.getByTestId('minutes-value')).toHaveText('9 minutes');
@@ -362,10 +362,10 @@ test('where the browser cannot write to a folder, the app says so and reminds ab
   await expect(page.getByTestId('backup-message')).toContainText('could not be saved');
   // With a backup file saved today there is nothing to remind about.
   await home(page);
-  await expect(page.getByTestId('week-line')).toBeVisible();
+  await expect(page.getByTestId('door-stuck').locator('.door-now')).toBeVisible();
   await expect(page.getByTestId('folder-home')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId('week-line')).toBeVisible();
+  await expect(page.getByTestId('door-stuck').locator('.door-now')).toBeVisible();
   await expect(page.getByTestId('folder-home')).toHaveCount(0);
 });
 

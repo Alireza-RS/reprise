@@ -2,6 +2,7 @@
 
 import { whenPhrase } from '../../app/format';
 import { today } from '../../app/state';
+import { PAGE_OF, sectionOf } from '../../content/places';
 import type { Field, Island } from '../../engine/map';
 import { startOfDay } from '../../engine/schedule/scheduler';
 import { isOpen } from '../../engine/session/planner';
@@ -11,16 +12,7 @@ import type { Area, SkillDef } from '../../engine/skills/types';
 import type { Tone } from '../../ui/PageTop';
 
 /** The colour of an island: that of the part of the app its skills are practised in. */
-export const TONE: Readonly<Record<Area, Tone>> = {
-  song: 'rust',
-  reading: 'main',
-  keys: 'main',
-  rhythm: 'slate',
-  ear: 'slate',
-  voice: 'sage',
-  guitar: 'rust',
-  theory: 'gilt',
-};
+export const toneOf = (area: Area): Tone => sectionOf(PAGE_OF[area] ?? '')?.tone ?? 'main';
 
 const STATE = { ahead: 'not met yet', met: 'on the way', known: 'known' } as const;
 const MARK = { gap: 'found to be missing', due: 'due again' } as const;

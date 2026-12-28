@@ -239,7 +239,7 @@ h2.nastaliq {
   color: var(--link);
 }
 /* (On a narrow page the title stands below the buttons, and its long strokes must not touch them.) */
-@container (max-width: 34em) {
+@container (max-width: 44em) {
   .in-farsi .ways-out {
     float: right;
     margin: 0 0 1.1rem 0.6rem;
@@ -252,6 +252,8 @@ h2.nastaliq {
     clear: both;
     width: auto;
   }
+}
+@container (max-width: 34em) {
   /* (Nothing hangs from the title of the first page. The line under it moves up, to save room.) */
   .way-in .nastaliq + p {
     margin-top: -0.4rem;

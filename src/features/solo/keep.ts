@@ -3,10 +3,11 @@
 
 import { digits, type Both } from '../../app/farsi';
 import { go } from '../../app/router';
+import type { Door } from '../../content/places';
 import { docsVersion, learner, now, putDoc, solos, store } from '../../app/state';
 import { audio } from '../../audio/engine';
 import { heldWhole, playTracks, stretchesOf, type Stretches } from '../../audio/tracks';
-import { titleFromName } from '../../engine/files/read';
+import { nameOfFile } from '../../engine/files/read';
 import type { Piece } from '../../engine/player/piece';
 import { SOLO_SKILL } from '../../engine/skills/catalog';
 import { fineLine, FineEar } from '../../engine/solo/fine';
@@ -28,7 +29,13 @@ import { inMB } from './words';
 const SOLO = 'solo';
 const LINE = 'solo-line';
 
-export const pageOf = (id: string): string => `avaz/${encodeURIComponent(id)}`;
+/** The page of all recordings that this one belongs to. */
+export const homeOf = ({ inEnglish }: Solo): Door => (inEnglish ? 'bring/sing' : 'avaz');
+
+export function pageOf(id: string): string {
+  const solo = solos.peek().find((one) => one.id === id)?.solo;
+  return `${solo ? homeOf(solo) : 'avaz'}/${encodeURIComponent(id)}`;
+}
 
 /** Whether a phrase, counted from 0, has been given back well. */
 export const doneOn = (id: string, solo: Solo, k: number): boolean =>
@@ -41,12 +48,15 @@ export const openIn = (id: string, solo: Solo): number =>
 /** Whether somebody has begun to sing from it. */
 export const isBegun = ({ at }: Solo): boolean => at !== undefined;
 
-/** The one that somebody sang from last, or else the one that was taken in last. */
-export const latest = () =>
-  [...solos.value].sort(
-    ({ solo: a }, { solo: b }) =>
-      Number(isBegun(b)) - Number(isBegun(a)) || (b.sung ?? 0) - (a.sung ?? 0) || b.added - a.added,
-  )[0];
+type Kept = (typeof solos.value)[number];
+/** First the one that somebody sang from last, and after those that were sung from the one that was taken in last. */
+const bySung = ({ solo: a }: Kept, { solo: b }: Kept): number =>
+  Number(isBegun(b)) - Number(isBegun(a)) || (b.sung ?? 0) - (a.sung ?? 0) || b.added - a.added;
+
+export const latest = () => [...solos.value].sort(bySung)[0];
+/** Those of avaz, and those of any other voice, which have a page each. */
+export const avazes = () => solos.value.filter(({ solo }) => !solo.inEnglish).sort(bySung);
+export const voices = () => solos.value.filter(({ solo }) => solo.inEnglish).sort(bySung);
 
 // ---- a phrase that sounds at once ----------------------------------------------------------
 
@@ -144,14 +154,14 @@ export async function dropSolo(id: string, solo: Solo): Promise<void> {
   docsVersion.value += 1;
 }
 
-/** What an avaz is called that brought no name with it. */
-export const NAMELESS = 'آواز بی‌نام';
+/** What a recording is called that brought no name with it. */
+export const NAMELESS: Both = ['آواز بی‌نام', 'A voice without a name'];
 
 /** Takes a recording in, and says which page it has then. `about` is what is known of one that the app has fetched itself. */
 export async function takeSolo(
   [file]: readonly File[],
   onFar: (share: number) => void,
-  about?: Pick<Solo, 'title' | 'from'>,
+  about?: Partial<Pick<Solo, 'title' | 'from' | 'inEnglish'>>,
 ): Promise<string> {
   if (!file) throw new NotTaken(['هیچ فایلی انتخاب نکردی.', 'No file was chosen.']);
   if (file.size > LARGEST)
@@ -183,7 +193,7 @@ export async function takeSolo(
   const { id } = await store.putBlob(SOLO, file);
   await shelve(id, line);
   await keepSolo(id, {
-    title: titleFromName(file.name) || NAMELESS,
+    title: nameOfFile(file.name) || NAMELESS[about?.inEnglish ? 1 : 0],
     ...about,
     added: now().getTime(),
     seconds,
@@ -195,15 +205,24 @@ export async function takeSolo(
   return pageOf(id);
 }
 
+/** The same for music of the learner's own that is no avaz. */
+export const takeVoice = (
+  files: readonly File[],
+  onFar: (share: number) => void,
+): Promise<string> => takeSolo(files, onFar, { inEnglish: true });
+
 /** Keeps the line of what was heard through the microphone. Null where nobody was heard. */
-export async function takeLine(line: readonly VoicePoint[], title: string): Promise<string | null> {
+export async function takeLine(
+  line: readonly VoicePoint[],
+  about: Pick<Solo, 'title' | 'inEnglish'>,
+): Promise<string | null> {
   const from = line[0]?.ms ?? 0;
   const own = line.map((point) => ({ ...point, ms: point.ms - from + 200 }));
   const seconds = ((own.at(-1)?.ms ?? 0) + 400) / 1000;
   const phrases = shortPhrasesOf(own, seconds);
   if (own.length * 0.005 < LEAST || phrases.length === 0) return null;
   const { id } = await store.putBlob(LINE, new Blob([packLine(own)]));
-  await keepSolo(id, { title, added: now().getTime(), seconds, line: id, phrases });
+  await keepSolo(id, { ...about, added: now().getTime(), seconds, line: id, phrases });
   return pageOf(id);
 }
 

@@ -1,13 +1,16 @@
 import type { Both } from '../app/farsi';
-import { goBackTo, href, trail } from '../app/router';
+import { parse, route } from '../app/router';
+import { doorOf, placeAt, sectionOf, THE_APP } from '../content/places';
 import { nameOfPage } from '../screens/registry';
+import { backTo, stepBack } from './back';
 import { useFarsi } from './farsi';
 import { SettingsButton } from './Gear';
+import { isBeside, MenuButton } from './Menu';
 import { SchemeButton } from './SchemeButton';
 import { Title } from './Title';
 
 /** The colour a part of the app has on the home page. Its own pages carry it on. */
-export type Tone = 'main' | 'gilt' | 'rust' | 'sage' | 'slate';
+export type Tone = 'main' | 'gilt' | 'rust' | 'slate' | 'sage' | 'moss' | 'bronze' | 'umber';
 
 function House() {
   return (
@@ -25,27 +28,8 @@ function ArrowBack() {
   );
 }
 
-/**
- * Where one step back leads: to the page the learner came from, which may be
- * the home page. A page that was opened by its address has none before it.
- * Then it is the page it belongs to.
- */
-export const stepBack = (above = ''): string => trail.value.at(-1) ?? above;
-
-/** What makes a link go back to a page. A click that asks for something else, such as a new tab, is left to the browser. */
-export function backTo(path: string) {
-  return {
-    href: href(path),
-    onClick(event: MouseEvent) {
-      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-      event.preventDefault();
-      goBackTo(path);
-    },
-  };
-}
-
 /** The two ways out of a page: straight to the home page, and one step back. Where these are the same there is one button. */
-function WaysOut({ above }: { above: string | undefined }) {
+function WaysOut({ above }: { above: string }) {
   const before = stepBack(above);
   const isFarsi = useFarsi();
   return (
@@ -66,31 +50,33 @@ function WaysOut({ above }: { above: string | undefined }) {
 
 /**
  * The top of a page: the ways out of it; the part of the app the page belongs
- * to; its title; the way to the settings; and light or dark.
+ * to; its title; the menu or the settings; and light or dark. A page that has
+ * a door of its own takes all of that from there (content/places.ts).
  */
 export function PageTop(props: {
-  title: string;
-  /** The part of the app this page belongs to. */
+  title?: string;
+  /** What kind of page this is, where that is more than the part of the app it belongs to. */
   label?: string;
-  tone?: Tone;
   /** The path of the page this one belongs to, where that is not the home page. */
   above?: string;
   /** What is on the page says by itself what it is. On a phone, where that needs the room, the title is left out. */
   brief?: boolean;
-  /** The page is the settings. */
-  isSettings?: boolean;
 }) {
+  const { above = '' } = props;
+  const door = doorOf(route.value);
+  const section = sectionOf(door) ?? sectionOf(doorOf(parse(above)));
+  const label = props.label ?? section?.name ?? THE_APP;
   return (
-    <header class={`page-top tone-${props.tone ?? 'gilt'}${props.brief ? ' brief' : ''}`}>
+    <header class={`page-top tone-${section?.tone ?? 'gilt'}${props.brief ? ' brief' : ''}`}>
       <div class="page-row">
-        <WaysOut above={props.above} />
+        <WaysOut above={above} />
         <div class="page-corner">
-          {!props.isSettings && <SettingsButton />}
+          {!isBeside.value ? <MenuButton /> : door !== 'settings' && <SettingsButton />}
           <SchemeButton />
         </div>
         <div class="page-name">
-          {props.label && <p class="label">{props.label}</p>}
-          <Title text={props.title} />
+          <p class="label">{label}</p>
+          <Title text={props.title ?? placeAt(door)?.name ?? ''} />
         </div>
       </div>
     </header>
@@ -111,7 +97,7 @@ export function FarsiTop(props: {
       <div class="page-row">
         <WaysOut above={above} />
         <div class="page-corner">
-          <SettingsButton />
+          {isBeside.value ? <SettingsButton /> : <MenuButton />}
           <SchemeButton />
         </div>
         <div class="page-name">

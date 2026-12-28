@@ -24,12 +24,13 @@ function decode(part: string): string {
 
 /** Pages that were given a new address, or whose place another one has taken. An old link or bookmark still arrives. */
 const MOVED: readonly [old: RegExp, now: string][] = [
-  [/^explore\b/, 'roadmap'],
+  // A page that listed all parts of the app, up to version 1.24. The home page does that now, and so does the menu.
+  [/^(explore|roadmap)\b.*/, ''],
   // Verses and beats had pages of their own, up to version 1.13. They are among the songs now.
   [/^flow\/on\/(?=.)/, 'song/flow-'],
   [/^flow\/over\/(?=.)/, 'beat/'],
   [/^beats\/(?=.)/, 'beat/own-'],
-  [/^(flow|beats)\b.*/, 'songs'],
+  [/^flow\b.*/, 'songs'],
 ];
 
 /** The path as it is written today. */
@@ -68,16 +69,20 @@ const LEFT_BEHIND: readonly string[] = ['session'];
 const CHANGES_IN_PLACE: readonly string[] = ['add', 'chords', 'line'];
 
 /**
- * Where a song is added or changed, each with the page that shows what has come of it. Once it is done and
- * leads there, going back does not lead into them.
+ * Where a song is written or changed, each with the page that shows what has come of it. Once it is done and
+ * leads there, going back does not lead into them, nor to the search that led there. (What a search itself has
+ * found is gone back to: the next find may be the better one.)
  */
 const UNTIL_DONE: ReadonlyMap<string, string> = new Map([
-  ['add', 'song'],
   ['write', 'song'],
   ['draft', 'song'],
   ['edit', 'song'],
   ['sheet', 'chart'],
 ]);
+const isDoneWith = (page: string) => {
+  const { name } = parse(page);
+  return name === 'add' || UNTIL_DONE.has(name);
+};
 
 /**
  * The pages gone through on the way to the one that is shown, from the home
@@ -105,7 +110,7 @@ export function trailTo(next: string, here: string, before: readonly string[]): 
   const isOver = LEFT_BEHIND.some((page) => here === page || here.startsWith(`${page}/`));
   let way = isOver ? before : [...before, here];
   if (parse(next).name === UNTIL_DONE.get(name))
-    way = way.slice(0, way.findLastIndex((page) => !UNTIL_DONE.has(parse(page).name)) + 1);
+    way = way.slice(0, way.findLastIndex((page) => !isDoneWith(page)) + 1);
   // After a session, at the page it was begun from: one step back is what lay before that page.
   return (way.at(-1) === next ? way.slice(0, -1) : way).slice(-LONGEST_TRAIL);
 }

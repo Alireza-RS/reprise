@@ -10,11 +10,11 @@ test('one step back, and straight home, go together with the back and forward bu
   const [home, back] = [page.getByTestId('page-home'), page.getByTestId('page-back')];
   const isAt = (name: string) => expect(page.getByTestId(name)).toBeVisible();
   await obsidian.openApp();
-  await page.getByTestId('link-songs').click();
+  await page.getByTestId('door-songs').click();
   await expect(back).toHaveCount(0);
   await expect(home).toHaveText('Home');
   await page.getByTestId('song-small-waltz').click();
-  await expect(back).toHaveText('Songs');
+  await expect(back).toHaveText('My songs');
   await page.locator('[data-testid^="practise-song.small-waltz.notes"]').first().click();
   await isAt('practise');
   await expect(back).toHaveText('Song');
@@ -43,15 +43,16 @@ test('a tab that Obsidian puts back when it starts still knows the way back, and
 }) => {
   const { page } = obsidian;
   await obsidian.openApp();
-  await page.getByTestId('link-roadmap').click();
+  await page.getByTestId('door-why').click();
   const app = page.getByTestId('reprise-app');
   const scrolled = () => app.evaluate((el) => Math.round(el.scrollTop));
   await app.evaluate((el) => el.scrollTo(0, 500));
-  await page.getByTestId('place-about').evaluate((el) => (el as HTMLElement).click());
-  await expect(page.getByTestId('about')).toBeVisible();
+  const lesson = page.getByTestId('lesson-octave');
+  await lesson.evaluate((el) => (el as HTMLElement).click());
+  await expect(page.getByTestId('why-screen')).toBeVisible();
   await expect.poll(scrolled).toBe(0);
   await page.getByTestId('page-back').click();
-  await expect(page.getByTestId('roadmap')).toBeVisible();
+  await expect(lesson).toBeAttached();
   await expect.poll(scrolled).toBe(500);
 
   // Obsidian writes down which tabs are open a moment after they have changed. Each page has to be
@@ -60,17 +61,17 @@ test('a tab that Obsidian puts back when it starts still knows the way back, and
     expect
       .poll(() => obsidian.read('.obsidian/workspace.json'), { message: path })
       .toContain(`"path": "${path}"`);
-  await noted('roadmap');
+  await noted('why');
   await page.waitForTimeout(1500);
-  await page.getByTestId('place-about').evaluate((el) => (el as HTMLElement).click());
-  await expect(page.getByTestId('about')).toBeVisible();
-  await noted('about');
+  await lesson.evaluate((el) => (el as HTMLElement).click());
+  await expect(page.getByTestId('why-screen')).toBeVisible();
+  await noted('why/octave');
   await obsidian.quit();
   const again = await obsidian.start();
-  await expect(again.getByTestId('about')).toBeVisible();
-  await expect(again.getByTestId('page-back')).toHaveText('Roadmap');
+  await expect(again.getByTestId('why-screen')).toBeVisible();
+  await expect(again.getByTestId('page-back')).toHaveText('Lessons');
   await again.getByTestId('page-back').click();
-  await expect(again.getByTestId('roadmap')).toBeVisible();
+  await expect(again.getByTestId('lesson-octave')).toBeAttached();
   await again.getByTestId('page-home').click();
   await expect(again.getByTestId('home')).toBeVisible();
 });

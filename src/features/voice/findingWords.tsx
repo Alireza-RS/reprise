@@ -6,6 +6,7 @@ import { plural } from '../../app/format';
 import { noteName } from '../../engine/music/notes';
 import type { SungFinding } from '../../engine/voice/findings';
 import type { SungTarget } from '../../engine/voice/sung';
+import { To } from '../../ui/To';
 import { awayWords } from './words';
 
 const round = (cents: number, to = 5) => to * Math.round(Math.abs(cents) / to);
@@ -17,8 +18,8 @@ function words(finding: SungFinding, targets: readonly SungTarget[]): ComponentC
     case 'faint':
       return finding.heard === 0 ? (
         <>
-          <strong>The microphone heard no voice.</strong> Sing a little louder or nearer to it. The
-          Set-up check shows whether it hears you at all.
+          <strong>The microphone heard no voice.</strong> Sing a little louder or nearer to it.{' '}
+          <To at="setup" /> shows whether it hears you at all.
         </>
       ) : (
         <>

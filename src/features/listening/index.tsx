@@ -1,7 +1,8 @@
-// The Listening lab: play any record or track on another device, tap its
-// tempo, find its resting note, and give a verdict fifteen seconds in and
-// again at the end.
+// Judging a song: play any record or track on another device, tap its tempo,
+// find its resting note, and give a verdict fifteen seconds in and again at the
+// end.
 
+import { nameOf } from '../../content/places';
 import { registerScreen } from '../../screens/registry';
 import { List } from './List';
 import { Side } from './Side';
@@ -14,8 +15,6 @@ function ListenScreen({ args }: { args: string[] }) {
   return <Track key={key} trackKey={key} title={title} artist={artist} album={album} />;
 }
 
-registerScreen(
-  'listen',
-  ([key]) => (!key ? 'Listening lab' : key === 'side' ? 'Side' : 'Song'),
-  ListenScreen,
+registerScreen('listen', ListenScreen, ([key]) =>
+  !key ? nameOf('listen') : key === 'side' ? 'Side' : 'Song',
 );

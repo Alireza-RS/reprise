@@ -4,6 +4,7 @@
 import { href } from '../../app/router';
 import { plural } from '../../app/format';
 import { prefs } from '../../app/state';
+import { nameOf } from '../../content/places';
 import { calKind, type CalKind } from '../../engine/time/calibrate';
 import type { RunJudgement, TimingNote } from '../../engine/time/match';
 import { practiceTempo, tempoStep } from '../../engine/time/tempo';
@@ -172,7 +173,7 @@ export function BasisLine(props: { judgement: RunJudgement }) {
   const kind = calKind(judgement.source);
   const measure = (
     <a href={href('time')} data-testid="measure-link">
-      Measure it on the Time page
+      Measure it under “{nameOf('time')}”
     </a>
   );
   if (choice.stale) {

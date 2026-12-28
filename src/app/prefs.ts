@@ -208,7 +208,7 @@ export interface Prefs {
   guitarlessUntil: number;
   /** Show the taste lab's findings although songs are still waiting for a verdict. */
   seeTaste: boolean;
-  /** The chords the learner says they can play, as "Play a hit" writes them: "0" is C, "9m" is A minor. */
+  /** The chords the learner says they can play, as the hits write them: "0" is C, "9m" is A minor. */
   knownChords: readonly string[];
   /** "What to hear next" may put forward songs that few people know, too. */
   lessKnown: boolean;

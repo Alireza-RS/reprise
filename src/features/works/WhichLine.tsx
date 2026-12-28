@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { listenToKeys } from '../../app/host';
 import { href } from '../../app/router';
-import { backTo, stepBack } from '../../ui/PageTop';
+import { backTo, stepBack } from '../../ui/back';
 import { learner } from '../../app/state';
 import { fetchInstrument } from '../../audio/instruments';
 import type { DrillProps, DrillResult } from '../../drills/types';

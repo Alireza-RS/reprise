@@ -17,5 +17,5 @@ registerDrill('voice-interval', SingJump);
 registerDrill('voice-onset', StartOnBeat);
 registerDrill('sing-chunk', SingPart);
 registerDrill('sing-line', SingLine);
-registerScreen('voice', 'Voice', VoiceScreen);
-registerScreen('line', 'Line by line', LineScreen);
+registerScreen('voice', VoiceScreen);
+registerScreen('line', LineScreen);

@@ -21,7 +21,7 @@ function OfflineNotice() {
 /** What the web page has to say about itself: it now works offline, or a newer version is waiting. */
 export function WebNotices() {
   // Notices wait for a calm screen: nothing pops up over a drill.
-  const calm = ['', 'roadmap', 'settings', 'about'].includes(route.value.name);
+  const calm = ['', 'settings', 'about'].includes(route.value.name);
   if (!calm) return null;
   if (updateReady.value)
     return (

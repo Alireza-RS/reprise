@@ -112,7 +112,7 @@ test('a song of sound files is cut exactly at its bar lines, and steps back as f
   const click = (t: number) =>
     t % 0.5 < 0.03 ? 0.5 * wave(Math.floor(t * 2) % 4 === 0 ? 1600 : 1000, t % 0.5) : 0;
   const files = { Click: samples(click), Keys: samples((t) => 0.3 * wave(220, t)) };
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page.getByTestId('tracks-file').setInputFiles(
     Object.entries(files).map(([name, buffer]) => ({
       name: `Night_Bus(${name}_Custom_Backing_Track).wav`,

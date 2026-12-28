@@ -32,6 +32,18 @@
   --tone: var(--slate);
   --on-tone: var(--slate-ink, var(--tone-ink));
 }
+.tone-moss {
+  --tone: var(--moss);
+  --on-tone: var(--moss-ink, var(--tone-ink));
+}
+.tone-bronze {
+  --tone: var(--bronze);
+  --on-tone: var(--bronze-ink, var(--tone-ink));
+}
+.tone-umber {
+  --tone: var(--umber);
+  --on-tone: var(--umber-ink, var(--tone-ink));
+}
 
 /* ---- The top of a page ---- */
 .page-top {
@@ -119,17 +131,17 @@
 }
 
 /*
- * On a phone the title stands between the buttons where it fits there in one
- * line, and below them, with the whole width to itself, where it does not.
+ * On a narrow page the title stands between the buttons where it fits there in
+ * one line, and below them, with the whole width to itself, where it does not.
  */
-@container (max-width: 34em) {
+@container (max-width: 44em) {
   .page-row {
     display: flow-root;
   }
   .ways-out {
     float: left;
-    /* What the two buttons in the corner leave of the row. */
-    max-width: calc(100% - 7.2rem);
+    /* What the two buttons in the corner leave of the row: one of them has its name on it. */
+    max-width: calc(100% - 10.4rem);
     margin: 0 0.6rem 0.6rem 0;
   }
   .page-corner {
@@ -153,10 +165,20 @@
   }
 }
 /*
- * On the narrowest phones, and with large letters on others, the buttons need
- * the room: the way back is its arrow alone, and all of them keep to one row,
- * each still as large as a finger needs it.
+ * On most phones the way one step back is its arrow alone, so that it stands
+ * in one row with the button of the menu. On the narrowest, and with large
+ * letters on others, all of them are as small as a finger allows.
  */
+@container (max-width: 25em) {
+  .back + .back > .back-to {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 @container (max-width: 20em) {
   .ways-out,
   .page-corner {
@@ -301,7 +323,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-.board-card:is(.tone-main, .tone-rust, .tone-sage, .tone-slate) {
+.board-card:is([class*='tone-']) {
   --card-ink: var(--on-tone);
   --card-soft: color-mix(in srgb, var(--card-ink) 74%, var(--tone));
   --card-groove: color-mix(in srgb, var(--card-ink) 28%, var(--tone));
@@ -312,15 +334,6 @@
 }
 .board-card.tone-main {
   --card-fill: var(--main-gilt);
-}
-.board-card.edge-gilt {
-  border-left: 3px solid var(--gilt);
-}
-.board-card.edge-rust {
-  border-left: 3px solid var(--rust);
-}
-.board-card.edge-sage {
-  border-left: 3px solid var(--sage);
 }
 .board-card.small {
   min-height: 0;
@@ -568,6 +581,8 @@
   inset: 0;
   z-index: 30;
   overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
   overscroll-behavior: contain;
   container-type: inline-size;
   background: color-mix(in srgb, #000 55%, transparent);

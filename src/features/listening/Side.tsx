@@ -12,6 +12,7 @@ import type { Stretch } from '../../engine/listen/side';
 import { emptyListening, type TrackVerdicts } from '../../engine/listen/verdicts';
 import { vinylKey, type PackVinylTrack } from '../../engine/songs/library';
 import { MIC_TEXT } from '../../app/micwords';
+import { nameOf } from '../../content/places';
 import { PageTop } from '../../ui/PageTop';
 import { rem } from '../../ui/rem';
 import { Along, useAlong } from './along';
@@ -62,7 +63,7 @@ export function Side({ id }: { id: string }) {
       <main class="page" data-testid="side-missing">
         <p>This side is not in your list on this device.</p>
         <a class="button" href={href('listen')}>
-          Back to the Listening lab
+          {nameOf('listen')}
         </a>
       </main>
     );
@@ -107,12 +108,7 @@ export function Side({ id }: { id: string }) {
 
   return (
     <main class="page airy" data-testid="listen-side" data-phase={phase}>
-      <PageTop
-        title={`Record ${record}, side ${side}`}
-        label="A whole side"
-        tone="rust"
-        above="listen"
-      />
+      <PageTop title={`Record ${record}, side ${side}`} label="A whole side" above="listen" />
       {recordTitle && <p class="muted small">{recordTitle}</p>}
 
       {(phase === 'ready' || phase === 'lost') && (

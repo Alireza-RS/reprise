@@ -9,6 +9,7 @@ import { listenToKeys, momentOf } from '../../app/host';
 import { href } from '../../app/router';
 import { now, prefs, putDoc, store } from '../../app/state';
 import { micState } from '../../audio/mic';
+import { nameOf } from '../../content/places';
 import { tapTempo, type TapReading } from '../../engine/listen/tempo';
 import {
   emptyListening,
@@ -169,7 +170,7 @@ export function Track(props: { trackKey: string; title: string; artist: string; 
       <main class="page" data-testid="listen-missing">
         <p>This song is not in your list on this device.</p>
         <a class="button" href={href('listen')}>
-          Back to the Listening lab
+          {nameOf('listen')}
         </a>
       </main>
     );
@@ -185,12 +186,7 @@ export function Track(props: { trackKey: string; title: string; artist: string; 
 
   return (
     <main class="page airy" data-testid="listen-track" data-phase={phase}>
-      <PageTop
-        title={info.title}
-        label="A song to judge"
-        tone="rust"
-        above={tip ? 'recommend' : 'listen'}
-      />
+      <PageTop title={info.title} label="A song to judge" above={tip ? 'recommend' : 'listen'} />
       <p class="muted small">
         {[
           info.artist,

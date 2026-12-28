@@ -58,7 +58,7 @@ function Loading() {
 function NotThere({ what }: { what: string }) {
   return (
     <main class="page" data-testid="missing-page">
-      <PageTop title="Not here" label="Songs" tone="rust" above="songs" />
+      <PageTop title="Not here" above="songs" />
       <p>{what}</p>
       <a class="button" href={href('songs')}>
         Back to the songs

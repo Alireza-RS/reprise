@@ -9,6 +9,7 @@ import { listenToKeys } from '../../app/host';
 import { href } from '../../app/router';
 import { learner, record, store, today } from '../../app/state';
 import { playRecording, type Playing } from '../../audio/engine';
+import { nameOf } from '../../content/places';
 import { gameFor, type Piece } from '../../engine/ear/games';
 import { TAPS } from '../../engine/ear/groove';
 import {
@@ -28,7 +29,8 @@ import { homeName } from '../../engine/listen/tonic';
 import type { TrackVerdicts } from '../../engine/listen/verdicts';
 import { dice } from '../../engine/random';
 import { taps } from '../../input/hub';
-import { backTo, PageTop, stepBack } from '../../ui/PageTop';
+import { backTo, stepBack } from '../../ui/back';
+import { PageTop } from '../../ui/PageTop';
 import { TapPad } from '../../ui/TapPad';
 import { allClips, type Clip } from '../listening/clips';
 import { anySeed } from './Choose';
@@ -92,7 +94,6 @@ export function Own({ songKey }: { songKey: string | undefined }) {
       <PageTop
         title={songKey && round?.[0] ? round[0].song.title : 'Your own records'}
         label="Ear games"
-        tone="slate"
         above="ear"
         brief
       />
@@ -105,7 +106,7 @@ export function Own({ songKey }: { songKey: string | undefined }) {
           </p>
           <div class="row">
             <a class="button primary" href={href('listen')}>
-              To the Listening lab
+              {nameOf('listen')}
             </a>
             <a class="button" {...backTo(stepBack('ear'))}>
               Back

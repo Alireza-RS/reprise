@@ -149,7 +149,7 @@ export function SettingsPage({ at, alone = false }: { at?: string | undefined; a
           changed there.
         </p>
       ) : (
-        <PageTop title="Your settings" label="The app itself" isSettings />
+        <PageTop />
       )}
       <Head />
       <div class="set-groups" role="group" aria-label="Groups of settings" ref={groups}>

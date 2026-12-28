@@ -370,7 +370,6 @@ export function Editor({ draftId, song, source, start, note }: EditorProps) {
       <PageTop
         title={isNew ? sheet.title || 'Write a tune' : sheet.title}
         label={isNew ? 'From paper' : 'Change the notes'}
-        tone="rust"
         above={song ? `song/${song.id}` : 'add'}
         brief
       />

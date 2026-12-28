@@ -24,6 +24,7 @@ import './styles/freestyle.css';
 import './styles/skills.css';
 import './styles/farsi.css';
 import './styles/works.css';
+import './styles/menu.css';
 
 /** Where each of the other instruments lies beside the page (build/instruments.ts). */
 declare const __INSTRUMENTS__: WebFiles;

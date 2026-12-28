@@ -34,7 +34,7 @@ export function GuitarScreen() {
 
   return (
     <main class="page" data-testid="guitar">
-      <PageTop title="Guitar" label="Play" tone="rust" />
+      <PageTop />
       <p class="lede">
         Your guitar, heard through the microphone. Tune it, learn the first eight chords, change
         between them against the clock, strum in time, and find the notes of the first frets.

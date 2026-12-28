@@ -6,6 +6,7 @@ import { useDocs } from '../../app/hooks';
 import { href } from '../../app/router';
 import { canRun, catalog, learner, now, prefs } from '../../app/state';
 import { lessonById } from '../../content/lessons';
+import { nameOf } from '../../content/places';
 import { gameFor, type GameId } from '../../engine/ear/games';
 import { GROOVES } from '../../engine/ear/groove';
 import { HOMES } from '../../engine/ear/home';
@@ -127,7 +128,7 @@ function OwnRecords() {
             it. For that it has to have listened along with a record once.
           </p>
           <a class="button" href={href('listen')} data-testid="to-listen">
-            To the Listening lab
+            {nameOf('listen')}
           </a>
         </>
       ) : (
@@ -193,7 +194,7 @@ function Games() {
   const suggested = ALL.find((one) => one.skill === next) ?? ALL[0]!;
   return (
     <main class="page" data-testid="ear">
-      <PageTop title="Ear games" label="Listen" tone="slate" />
+      <PageTop />
       <section class="card" data-testid="ear-next" data-skill={suggested.skill}>
         <h2>Next for your ear</h2>
         <p>

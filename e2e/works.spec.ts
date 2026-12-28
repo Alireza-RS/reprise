@@ -36,7 +36,7 @@ test('the first page leads to the three birds, and they are added one by one', a
   test.setTimeout(120_000);
   await installEar(page);
   await openFresh(page);
-  await page.getByTestId('to-works').click();
+  await page.getByTestId('door-works').click();
   await expect(page.getByTestId('works')).toBeVisible();
   // What is there says so, and what is not there yet says so too.
   await expect(page.locator('[data-testid^=subject-][data-built=yes]')).toHaveCount(3);
@@ -154,7 +154,7 @@ test('what comes back: the tune in its halves, the plan of the movement, and a p
   test.setTimeout(120_000);
   await installEar(page);
   await openFresh(page);
-  await page.getByTestId('to-works').click();
+  await page.getByTestId('door-works').click();
   await page.getByTestId('to-returns').click();
   await expect(page.getByTestId('returns')).toHaveAttribute('data-state', 'here', {
     timeout: 30_000,
@@ -211,7 +211,7 @@ test('musical sentences: a press held against the endings, each sentence, and al
   test.setTimeout(120_000);
   await installEar(page);
   await openFresh(page);
-  await page.getByTestId('to-works').click();
+  await page.getByTestId('door-works').click();
   await page.getByTestId('to-sentences').click();
   await expect(page.getByTestId('sentences')).toHaveAttribute('data-state', 'here', {
     timeout: 30_000,

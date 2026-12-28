@@ -13,9 +13,8 @@ import {
   type LessonStep,
   type Source,
 } from '../../content/lessons';
+import { placeAt } from '../../content/places';
 import type { Explained } from '../../engine/skills/learner';
-import { ALL_PLACES } from '../../screens/Roadmap';
-import { isBuilt } from '../../screens/registry';
 import { Demo } from '../demos';
 import { InFarsi, Lines, Named, spoken, useFarsi } from '../farsi';
 import { Fold } from '../Fold';
@@ -87,24 +86,19 @@ export function StepText(props: {
   note?: ComponentChildren;
 }) {
   const { step } = props;
-  const place = step.describes ? ALL_PLACES.find((p) => p.path === step.describes) : undefined;
+  const place = step.describes && route.value.name === 'why' ? placeAt(step.describes) : undefined;
   return (
     <>
       <h3>
         <span class="unseen">{stepIs(props.number)[useFarsi() ? 0 : 1]}</span>
         <Named of={step.title} isSentence />
       </h3>
-      {place && !isBuilt(place.path) && (
-        <p class="label" data-testid="not-built-note">
-          {place.title}: not built yet
-        </p>
-      )}
       {props.note}
       <StepContent step={step} />
-      {place && isBuilt(place.path) && route.value.name === 'why' && (
+      {place && (
         <p class="small">
           <a href={href(place.path)} data-testid="to-place">
-            Go there: {place.title}
+            Go there: {place.name}
           </a>
         </p>
       )}
@@ -281,21 +275,11 @@ export function InShort(props: { lesson: Lesson; heading?: boolean }) {
 }
 
 /** Everything at once, for somebody who has read it before or wants to see it all. */
-export function Whole(props: {
-  lesson: Lesson;
-  said?: Explained | undefined;
-  /** The title stands at the top of the page already. */
-  isTitled?: boolean;
-}) {
+export function Whole(props: { lesson: Lesson; said?: Explained | undefined }) {
   const { lesson, said } = props;
-  const { title, opening, steps } = asShown(lesson);
+  const { opening, steps } = asShown(lesson);
   return (
     <article class="lesson" data-testid="lesson" data-lesson={lesson.id} data-view="whole">
-      {!props.isTitled && (
-        <h2>
-          <Named of={title} />
-        </h2>
-      )}
       <Lines class="lesson-opening" of={opening} />
       {steps.map((step, i) => (
         <StepFrame number={i + 1}>

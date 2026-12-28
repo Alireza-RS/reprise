@@ -21,12 +21,14 @@ const TEXTS: Record<string, { title: string; text: string }> = {
   'avaz-zar-OFL': { title: 'IRZar', text: zar },
 };
 
-registerScreen('licences', 'Licence', ({ args }) => {
+function LicenceScreen({ args }: { args: string[] }) {
   const found = TEXTS[args[0] ?? ''] ?? TEXTS['third-party']!;
   return (
     <main class="page wide" data-testid="licence">
-      <PageTop title={found.title} label="The app itself" above="about" />
+      <PageTop title={found.title} above="about" />
       <pre class="licence">{found.text}</pre>
     </main>
   );
-});
+}
+
+registerScreen('licences', LicenceScreen, 'Licence');

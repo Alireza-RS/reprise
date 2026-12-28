@@ -5,11 +5,13 @@ import type { ComponentChildren } from 'preact';
 import { minutesPhrase, plural } from '../../app/format';
 import { goBackTo, href } from '../../app/router';
 import { catalog, learner, prefs, today } from '../../app/state';
+import { nameOf, sectionOf } from '../../content/places';
 import { areaProgress, FULL_WEEK, ladder, RUNGS, weeksBack } from '../../engine/progress';
 import type { SessionPlan } from '../../engine/session/planner';
 import { KNOWN_THRESHOLD } from '../../engine/skills/bkt';
 import { AREA_LABEL } from '../../engine/skills/types';
 import { Sheet } from '../../ui/Sheet';
+import { To } from '../../ui/To';
 import { hearingThrough } from './cards';
 import { paceSays } from './pace';
 import { dateOf, DayBoxes, Gauge, weekdayOf } from './parts';
@@ -17,6 +19,10 @@ import { namesOf, partsOf, shortTime, todayLine } from './today';
 
 /** How many weeks the page of weeks goes back. */
 const WEEKS = 12;
+
+const { tone, name } = sectionOf('week')!;
+/** What two of them have over them. */
+const ofProgress = { tone, label: name };
 
 /** The way out of a sheet. The back button then leads away from the home page, and not into the sheet again. */
 const close = () => goBackTo('');
@@ -70,8 +76,8 @@ function TodaySheet(props: { plan: SessionPlan; onStart: () => void }) {
       )}
       <Part title="What it hears you through">
         <p>
-          Now: {hearingThrough()}. The <a href={href('setup')}>Set-up check</a> shows live what the
-          app hears, and lets you switch the cable or the microphone on.
+          Now: {hearingThrough()}. <To at="setup" /> shows live what the app hears, and lets you
+          switch the cable or the microphone on.
         </p>
       </Part>
       <Part title="If you want it otherwise">
@@ -90,7 +96,7 @@ function WeekSheet() {
   const weeks = weeksBack(model, today(), WEEKS);
   const days = weeks[0]!.days.filter((d) => d.practised || d.sessions > 0);
   return (
-    <Sheet id="week" tone="gilt" label="This week" title="Weeks, not streaks" onClose={close}>
+    <Sheet id="week" {...ofProgress} title={nameOf('week')} onClose={close}>
       <p>
         {plural(weeks[0]!.sessions, 'session')} this week, and{' '}
         {plural(model.weeksWithThreeSessions(), 'full week')} so far. {FULL_WEEK} sessions make a
@@ -156,7 +162,7 @@ function StuckSheet() {
   const week = weeksBack(model, today(), 1)[0]!;
   const heldNow = week.days.reduce((sum, d) => sum + (model.days.get(d.day)?.held ?? 0), 0);
   return (
-    <Sheet id="stuck" tone="sage" label="Memory" title="What has stuck" onClose={close}>
+    <Sheet id="stuck" {...ofProgress} title={nameOf('stuck')} onClose={close}>
       <div class="row">
         <a class="button" href={href('skills')} data-testid="sheet-map">
           See it as a map

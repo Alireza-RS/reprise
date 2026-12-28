@@ -4072,3 +4072,42 @@ in which songs are kept has no sign for two notes in turn, so each stroke stands
 own. A song with three verses or more on one tune is still sung with its first.
 
 Not proven here: nobody has listened to it.
+
+## Every part of the app has a door, and music of your own has a place (28 December 2026)
+
+Version 1.25.0. The first page looked good and hid half of the app. Whole parts could be reached only through
+other parts, several lay far down the page, and what a card would open had to be guessed. Every part has a door
+on the first page now, with a plain name and one line that says what is behind it. The same doors stand in a
+menu, beside every page on a computer and behind one button on a phone, with a search box over them. A song
+that was found opens at once. A recording or notes of your own are opened in one place, or dropped anywhere on
+the app, and the app asks what to do with them.
+
+| From the first page, as presses and screens to scroll | Phone (390 by 844), before | now | Laptop (1085 by 640), before | now |
+| --- | --- | --- | --- | --- |
+| A recording of your own, cut into phrases | 4, 11.1 | 2, 0.7 | 4, 8.5 | 2, 0.3 |
+| Persian singing | 2, 4.5 | 1, 0.7 | 2, 2.4 | 1, 0.2 |
+| A well-known piece, heard | 5, 3.7 | 3, 0 | 5, 1.9 | 3, 0 |
+| A recording turned into notes | 3, 4.3 | 2, 0 | 3, 2.3 | 2, 0 |
+| Guitar | 1, 2.5 | 1, 0.3 | 1, 0.9 | 1, 0 |
+
+The map, the lessons and the chord patterns lie a little lower on the laptop than before: 0.5 to 0.8 of a screen
+down, before 0.2 to 0.3. The menu has them at one press from every other page.
+
+A test reads the list of doors and refuses a page without one, a name that is used twice, a line that is too
+long, and a count of pieces that is not the real one. Writing on the coloured cards stands out at 7.3 to 1 or
+more, and the quiet lines at 4.8 to 1 or more, in every look.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,087, all pass |
+| Browser tests | all 354 pass, run in groups, 104 of them once more on top of version 1.24.2, and those that look at the pages also with the widest letters that a device may bring |
+| Inside Obsidian 1.15.1 | the 33 of 64 that go through the changed pages, all pass |
+| The plugin's main file | 4.42 MB of the 4.5 that it may have |
+
+Faults of this version that the tests found, now mended: the quiet lines on a card were too faint under the
+pointer; on a phone 320 points wide with large letters the menu button made the head of the page so high that
+the keys of the piano left the screen; and on small phones with wide letters of their own the names
+"Instruments" and "Understand" were broken in two.
+
+Not proven here: a real phone, and somebody who opens the app for the first time.

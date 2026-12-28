@@ -748,7 +748,7 @@ export async function playSession(page: Page, options: PlayOptions = {}): Promis
 
 /** What a session would hold that began now: the title of each thing in it. */
 export async function planned(page: Page): Promise<string[]> {
-  await page.goto('./#/roadmap');
+  await page.goto('./#/about');
   await page.goto('./#/settings/sessions');
   await expect(page.getByTestId('next-session')).toBeVisible();
   return page
@@ -978,7 +978,9 @@ export const squeezed = (page: Page, within: Locator = page.locator('body')) =>
  * button.
  */
 export const stepsAmiss = (page: Page, within: Locator = page.locator('body')) =>
-  within.evaluate((root: Element) => {
+  within.evaluate(async (root: Element) => {
+    // The page may have been made narrower just now: the menu beside it goes a frame later.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const list = root.querySelector('[data-testid="newer-song"] .steps');
     if (!list) return ['there are no steps'];
     const out: string[] = [];

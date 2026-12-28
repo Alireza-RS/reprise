@@ -52,8 +52,7 @@ test('the first page leads to the games, a round is won by ear, and the next one
 }) => {
   test.setTimeout(120_000);
   await open(page);
-  await expect(page.getByTestId('listen-card')).toContainText(/Ear games\s*0 of 14/);
-  await page.getByTestId('to-ear').click();
+  await page.getByTestId('door-ear').click();
   await expect(page.getByTestId('ear')).toBeVisible();
   await expect(page.locator('[data-testid^=game-]')).toHaveCount(14);
   await expect(page.getByTestId('reached-ear.higher')).toHaveText('6 levels');

@@ -41,8 +41,8 @@ test.describe('a file', () => {
   test('becomes a page of music, and then a song among the others, note for note', async ({
     page,
   }) => {
-    await page.goto('./#/add');
-    await press(page, 'from-recording');
+    await page.goto('./#/bring');
+    await press(page, 'way-notes');
     await expect(recording(page)).toHaveAttribute('data-stage', 'start');
     const { score } = await openPlayed(
       page,
@@ -496,13 +496,14 @@ test.describe('from where it comes', () => {
     await page.dispatchEvent(onto, 'drop', { dataTransfer: data });
   };
 
-  test('it may be dropped on the page, also where another one was, and on “Add a song”', async ({
+  test('it may be dropped on the page, also where another one was, and on “Find a song”', async ({
     page,
   }) => {
     const [waltz, walk] = [played('small-waltz'), played('five-finger-walk')];
     await page.goto('./#/add');
-    await expect(page.getByTestId('from-recording')).toBeVisible();
+    await expect(page.getByTestId('add')).toBeVisible();
     await drop(page, 'main', fileOf(waltz.sound, 'waltz.wav'));
+    await press(page, 'do-notes');
     await expect(recording(page)).toHaveAttribute('data-stage', 'done');
     await expect(page.getByTestId('take-name')).toHaveValue('Waltz');
     await expect(page.getByTestId('take-meter')).toHaveText('3/4');

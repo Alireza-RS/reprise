@@ -98,9 +98,7 @@ test('a new learner gets the Folio look, and can choose another that stays chose
   expect(await shapeOf(page, 'body')).toMatchObject({ face: 'DM Mono' });
   expect(await shapeOf(page, 'h1')).toMatchObject({ face: 'Cormorant Garamond' });
   expect(await shapeOf(page, '[data-testid="rows-look"]')).toMatchObject({ corner: '0px' });
-  // The last word of a title is the one that is stressed.
-  await expect(page.locator('h1')).toHaveText('Your settings');
-  await expect(page.locator('h1 em')).toHaveText('settings');
+  await expect(page.locator('h1')).toHaveText('Settings');
 
   // While it is light, picking the look for the dark changes nothing yet.
   await page.getByTestId('look-charcoal').click();
@@ -164,7 +162,9 @@ test('one button in the corner of every page changes between light and dark, and
       'setup',
       'settings',
       'settings/look',
-      'roadmap',
+      'bring',
+      'bring/sing',
+      'beats',
       'about',
       'time',
       'instruments',
@@ -487,7 +487,11 @@ const EVERY_KIND = [
   'edit/two-hands',
   'drums/two-hands',
   'setup',
-  'roadmap',
+  'bring',
+  'bring/sing',
+  'bring/sing/red-lamp',
+  'bring/sing/red-lamp/1',
+  'beats',
   'about',
   'time',
   'instruments',
@@ -693,7 +697,7 @@ V:3 clef=bass
       if (wide.length > 0)
         cut.push(`${look} ${textSize}, ${width} px, ${where}: ${wide.slice(0, 4).join()}`);
     };
-    await page.goto('./#/add');
+    await page.goto('./#/bring');
     if (width === 320) await page.addStyleTag({ content: '* { letter-spacing: 0.08em }' });
     await page.getByTestId('song-file').setInputFiles({
       name: 'a_file_name_that_goes_on_and_on_without_any_space_in_it.mid',

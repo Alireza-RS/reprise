@@ -3,39 +3,29 @@
 import type { ComponentChildren } from 'preact';
 import { href } from '../../app/router';
 import type { Week, WeekDay } from '../../engine/progress';
-import type { Tone } from '../../ui/PageTop';
+import { Arrow } from '../../ui/DoorLine';
 
 /**
- * A card on the board. All of it leads to one place: its title is the link,
- * and the link is stretched over the card. Other things to press in it lie on
- * top. The arrow in its corner says without a word that it can be pressed.
+ * A card that leads to one place: its title is the link, and the link is
+ * stretched over the card. Other things to press in it lie on top.
  */
 export function Card(props: {
-  /** The card's colour. Without one it is a panel like any other, `edge` giving it a coloured side. */
-  tone?: Exclude<Tone, 'gilt'>;
-  edge?: 'gilt' | 'rust' | 'sage';
-  size?: 'main' | 'small';
-  label?: string;
+  label: string;
   title: string;
   to: string;
   testId: string;
-  /** The test's name for the link, where it is not the card's with "-link" after it. */
-  linkId?: string;
   children?: ComponentChildren;
 }) {
-  const kind = [props.tone && `tone-${props.tone}`, props.edge && `edge-${props.edge}`, props.size];
   return (
-    <section class={`board-card ${kind.filter(Boolean).join(' ')}`} data-testid={props.testId}>
-      {props.label && <p class="label">{props.label}</p>}
+    <section class="board-card main tone-main" data-testid={props.testId}>
+      <p class="label">{props.label}</p>
       <h2>
-        <a href={href(props.to)} data-testid={props.linkId ?? `${props.testId}-link`}>
+        <a href={href(props.to)} data-testid={`${props.testId}-link`}>
           {props.title}
         </a>
       </h2>
       {props.children}
-      <svg class="card-arrow" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m9 5 7 7-7 7" />
-      </svg>
+      <Arrow class="card-arrow" />
     </section>
   );
 }

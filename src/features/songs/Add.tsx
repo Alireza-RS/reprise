@@ -1,19 +1,16 @@
 // Adding a song. One question comes first: which song? Everything that has it
-// is asked at once, and each answer can be seen and heard before it is added.
-// Below that stand the two other ways in: a page of notes, and a file.
+// is asked at once, and each answer can be seen and heard before it is learned.
+// What somebody has already comes in on the page “Your own music”.
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { plural } from '../../app/format';
 import { useSettled } from '../../app/hooks';
 import { NoAnswer, viewWindow } from '../../app/host';
 import { isOn, play, stop } from '../../app/player';
 import { go, href } from '../../app/router';
-import { addSongs, chooseSong, putDoc, songs } from '../../app/state';
-import { FileTrouble } from '../../engine/files/filesong';
-import { isRecording, readSongFile, SONG_FILES } from '../../engine/files/read';
+import { chooseSong, songs } from '../../app/state';
+import { SONG_FILES } from '../../engine/files/read';
 import { saysOf } from '../../engine/songs/demands';
-import { vinylKey } from '../../engine/songs/library';
 import { pageOf, readyToAdd, toKeep, usualPick, wholeOf } from '../../engine/songs/offer';
 import {
   find,
@@ -26,13 +23,13 @@ import {
 } from '../../engine/songs/pieces';
 import { staffOf } from '../../engine/songs/views';
 import { PageTop } from '../../ui/PageTop';
+import { To } from '../../ui/To';
 import { findHits } from '../charts/book';
 import { HitList } from '../charts/HitsScreen';
 import { useSheets } from '../charts/own';
 import type { Entry } from '../../engine/charts/book';
-import { Fold } from '../../ui/Fold';
+import { DoorLine } from '../../ui/DoorLine';
 import { More } from '../../ui/More';
-import { openRecording } from '../recording/take';
 import {
   chordSites,
   fetchFolkTune,
@@ -48,15 +45,14 @@ import {
   type PrintedPage,
 } from './libraries';
 import { Bars } from './Bars';
+import { bring } from './brought';
 import { listChanged } from './fresh';
 import { keep, takePiece, type Added } from './keep';
 import { ListLine } from './ListLine';
-import { takeBeat } from './ownbeat';
+import { AddedLine, Audiveris } from './parts';
 import { pieceOfSheet } from './player';
 import { aboutPage, Preview, type Offer } from './Preview';
 import { Unfinished } from './screens';
-import { isSound, useSoundFiles } from './soundfiles';
-import { takeTracks } from './tracks';
 
 /** How long the words stand still before the list follows them, and before its first pieces are fetched. */
 const LIST_AFTER = 180;
@@ -68,22 +64,6 @@ const SHOWN = 3;
 const TASTE = 2;
 
 const EXAMPLES = ['Für Elise', 'Scarborough Fair', 'Clair de lune', 'The Entertainer'];
-
-// ---- adding -------------------------------------------------------------------------
-
-function AddedLine({ added }: { added: Added }) {
-  return (
-    <p class="note-box good" data-testid="added">
-      {added.isNew ? 'It is in your songs now' : 'You have it in your songs already'}
-      {added.waits ? ', as a goal for later' : ''}.{' '}
-      {added.isRenewed &&
-        'It was an older version of this page, so it has the new notes now. What you have learned of it stays. '}
-      <a href={href(`song/${added.id}`)} data-testid="open-added">
-        Open {added.title}
-      </a>
-    </p>
-  );
-}
 
 // ---- one find -------------------------------------------------------------------------
 
@@ -232,7 +212,7 @@ function Find(props: FindProps) {
             onClick={() => void add()}
             data-testid="find-add"
           >
-            {offer && offer.songs.length > 1 ? 'Choose and add' : 'Add it'}
+            {offer && offer.songs.length > 1 ? 'Choose and learn it' : 'Learn it'}
           </button>
           <button type="button" disabled={isBusy} onClick={() => void look()}>
             {isBusy ? 'Fetching its notes …' : usual ? 'Look closer' : 'Show its notes'}
@@ -342,7 +322,7 @@ function FreePieces(props: Hand & { found: Found<Piece>; words: string }) {
   };
   return (
     <section data-testid="free-pieces">
-      <h2>{isWhole ? 'Free to add' : 'Nothing has all of these words. The nearest are'}</h2>
+      <h2>{isWhole ? 'Free pieces' : 'Nothing has all of these words. The nearest are'}</h2>
       {kinds.length > 1 && (
         <div class="row left kinds" role="group" aria-label="Who plays" data-testid="kinds">
           <button
@@ -519,13 +499,6 @@ function FolkTunes(props: Hand & { words: string }) {
   );
 }
 
-/** A free program that reads notes from a picture. It is far too large to be a part of this app. */
-const Audiveris = () => (
-  <a href="https://github.com/Audiveris/audiveris" target="_blank" rel="noreferrer">
-    Audiveris
-  </a>
-);
-
 /** How a shop says that each instrument of a song is had by itself (looked at on 26 December 2026). */
 const ONE_BY_ONE =
   'https://www.karaoke-version.com/blog/1560-isolate-and-download-each-track-separately-on-version-karaoke.html';
@@ -613,7 +586,7 @@ function NewerSong({ words, onChoose }: { words: string; onChoose: () => void })
         <a href={ONE_BY_ONE} target="_blank" rel="noreferrer">
           how it is done there
         </a>
-        . Then choose all of its files at once, at “A song in separate sound files” below.
+        . Then choose all of its files at once under <To at="bring" />, and each gets a switch.
       </p>
     </section>
   );
@@ -719,56 +692,6 @@ function Mine({ words }: { words: string }) {
   );
 }
 
-// ---- a file ------------------------------------------------------------------------------
-
-interface Taken {
-  offer?: Offer;
-  /** For a pack: what has come in. */
-  said?: string[];
-}
-
-/** Reads a file the learner has chosen: songs to look at, or a pack made for Reprise, which comes in whole. */
-export async function takeFile(file: File): Promise<Taken> {
-  const data = new Uint8Array(await file.arrayBuffer());
-  const contents = await readSongFile(data, file.name);
-  if (contents.kind === 'pack') {
-    const { pack, problems } = contents;
-    const count = await addSongs(pack.songs);
-    for (const track of pack.vinyl) await putDoc('vinyl', vinylKey(track), track);
-    const tracks = pack.vinyl.length
-      ? ` and ${plural(pack.vinyl.length, 'track')} for the listening lab`
-      : '';
-    return { said: [`Added ${plural(count, 'song')}${tracks}.`, ...problems] };
-  }
-  const offer: Offer = { songs: contents.songs, source: `From the file ${file.name}` };
-  if (!contents.songs[0]?.lines) return { offer };
-  const again = async (pickup: number) => {
-    const read = await readSongFile(data, file.name, { pickup });
-    return read.kind === 'songs' ? read.songs : contents.songs;
-  };
-  return { offer: { ...offer, again } };
-}
-
-function WhichFiles() {
-  return (
-    <Fold name="which-files" class="fold" data-testid="which-files">
-      <summary>Which files work</summary>
-      <p>
-        A file has to hold notes, not a picture and not sound. These do: <strong>MusicXML</strong>{' '}
-        (.musicxml, .mxl), which every notation program can save; <strong>MuseScore</strong> (.mscz,
-        .mscx); <strong>MIDI</strong> (.mid), which knows the keys but not how they are written, so
-        look at the bar lines; and <strong>ABC</strong> (.abc), in which folk tunes are typed.
-      </p>
-      <p>
-        A PDF or a photo of a page does not work by itself: let <Audiveris /> turn it into MusicXML
-        first. A recording has a <a href={href('recording')}>page of its own</a>, where its notes
-        are taken out of the sound. Reprise never asks for a file you do not own, and the file does
-        not leave this device.
-      </p>
-    </Fold>
-  );
-}
-
 // ---- the page --------------------------------------------------------------------------------
 
 export function AddScreen({ args }: { args: string[] }) {
@@ -800,60 +723,23 @@ export function AddScreen({ args }: { args: string[] }) {
   const [offer, setOffer] = useState<{ name: string; offer: Offer } | null>(null);
   const [added, setAdded] = useState<ReadonlyMap<string, Added>>(new Map());
   const note = (name: string, one: Added) => setAdded((all) => new Map([...all, [name, one]]));
-  const [file, setFile] = useState<{ ok: boolean; lines: string[] } | null>(null);
-  const [isOver, setIsOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  const beat = useSoundFiles(takeBeat, { testId: 'beat' });
-  const tracks = useSoundFiles(takeTracks, { testId: 'tracks', areMany: true });
-
-  const open = async (given: File | null | undefined) => {
-    if (!given) return;
-    stop();
-    setFile(null);
-    if (isRecording(new Uint8Array(await given.slice(0, 64).arrayBuffer()))) {
-      void openRecording(given);
-      return go('recording');
-    }
-    try {
-      const taken = await takeFile(given);
-      if (taken.offer) setOffer({ name: 'file', offer: taken.offer });
-      if (taken.said) setFile({ ok: true, lines: taken.said });
-    } catch (error) {
-      const text =
-        error instanceof FileTrouble ? error.message : `Something went wrong. (${String(error)})`;
-      setFile({ ok: false, lines: [text] });
-    }
-  };
   const hand: Hand = {
     added,
     onLook: (name, one) => setOffer({ name, offer: one }),
-    onAdded: note,
+    // Whoever wants to learn it goes on where that is done, and the sessions go on with it.
+    // (That a song has better notes now than before is said here first.)
+    onAdded: (name, one) => {
+      note(name, one);
+      if (one.isRenewed) return;
+      if (!one.waits) void chooseSong(one.id);
+      go(`song/${one.id}`);
+    },
   };
-  const fromFile = added.get('file');
 
   return (
-    <main
-      class={`page add ${isOver ? 'is-over' : ''}`}
-      data-testid="add"
-      onDragOver={(event) => {
-        if (!event.dataTransfer?.types.includes('Files')) return;
-        event.preventDefault();
-        setIsOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (event.currentTarget === event.target) setIsOver(false);
-      }}
-      onDrop={(event) => {
-        setIsOver(false);
-        if (!event.dataTransfer?.files.length) return;
-        // (Otherwise the browser leaves the app and opens the file itself.)
-        event.preventDefault();
-        const files = [...event.dataTransfer.files];
-        if (files.length > 1 && files.every(isSound)) tracks.take(files);
-        else void open(files[0]);
-      }}
-    >
-      <PageTop title="Add a song" label="Play" tone="rust" above="songs" />
+    <main class="page add" data-testid="add">
+      <PageTop />
       <Unfinished />
       <section class="card">
         <form
@@ -864,24 +750,22 @@ export function AddScreen({ args }: { args: string[] }) {
             if (words.trim()) go(`add/${encodeURIComponent(words.trim())}`);
           }}
         >
-          <label class="stacked">
-            <span class="ask-label">Which song?</span>
-            <input
-              ref={box}
-              type="search"
-              value={words}
-              onInput={(event) => setWords(event.currentTarget.value)}
-              placeholder="Its name"
-              autocomplete="off"
-              enterkeyhint="search"
-              data-testid="which-song"
-            />
-          </label>
+          <input
+            ref={box}
+            type="search"
+            value={words}
+            onInput={(event) => setWords(event.currentTarget.value)}
+            placeholder="Name of a song"
+            aria-label="Name of a song or a piece"
+            autocomplete="off"
+            enterkeyhint="search"
+            data-testid="which-song"
+          />
           <button type="submit" class="primary" data-testid="search">
-            Search
+            Find it
           </button>
         </form>
-        {words.trim() === '' ? (
+        {words.trim() === '' && (
           <p class="row small muted">
             Its name, or its name and who wrote it. For example{' '}
             {EXAMPLES.map((example) => (
@@ -890,17 +774,8 @@ export function AddScreen({ args }: { args: string[] }) {
               </a>
             ))}
           </p>
-        ) : (
-          <p class="small muted">
-            The list of the free pieces is on this device. The notes of the first three that fit are
-            fetched from their library, and when you press Search, your words are also sent to The
-            Session and to IMSLP.
-          </p>
         )}
-        <ListLine />
       </section>
-
-      <NewerSong words={words} onChoose={() => picker.current?.click()} />
 
       {settled && (
         <section
@@ -923,89 +798,38 @@ export function AddScreen({ args }: { args: string[] }) {
         </section>
       )}
 
+      <NewerSong words={words} onChoose={() => picker.current?.click()} />
+      {/* The file is looked at where all files are. */}
+      <input
+        ref={picker}
+        type="file"
+        accept={SONG_FILES}
+        hidden
+        onChange={(event) => {
+          const input = event.currentTarget;
+          const files = [...(input.files ?? [])];
+          input.value = '';
+          if (files.length > 0) bring(files);
+        }}
+        data-testid="saved-file"
+      />
+      <section class="card door-list">
+        <ul class="doors">
+          <DoorLine
+            name="You have it already?"
+            says="Open your own music: a recording, a file of notes, or a page out of a book."
+            to="bring"
+            testId="have-it"
+          />
+        </ul>
+      </section>
       <section class="card">
-        <h2>What do you have in front of you?</h2>
-        <div class="ways">
-          <a
-            class="tile"
-            href={href(settled ? `write/${encodeURIComponent(settled)}` : 'write')}
-            data-testid="from-paper"
-          >
-            <strong>A page of notes</strong>
-            <span class="small muted">
-              A book, a print, a page on another screen. Press each key, tap the shape of its note.
-              The app draws it, counts the beats, and plays it back.
-            </span>
-          </a>
-          <button
-            type="button"
-            class="tile"
-            onClick={() => picker.current?.click()}
-            data-testid="add-songs"
-          >
-            <strong>A file</strong>
-            <span class="small muted">
-              One you have saved or bought. Choose it here, or drop it anywhere on this page. You
-              see and hear what is in it before it is added.
-            </span>
-          </button>
-          <a class="tile" href={href('recording')} data-testid="from-recording">
-            <strong>A recording</strong>
-            <span class="small muted">
-              An MP3 and the like, or what you play into the microphone. The app listens and writes
-              a first draft of its notes, which you put right.
-            </span>
-          </a>
-          <button
-            type="button"
-            class="tile"
-            disabled={beat.isBusy}
-            onClick={beat.choose}
-            data-testid="from-beat"
-          >
-            <strong>{beat.isBusy ? beat.busy : 'A beat'}</strong>
-            <span class="small muted">
-              An instrumental or a loop that you have as a sound file. The app finds how fast it
-              goes and where its bars begin, and it goes round for as long as you like.
-            </span>
-          </button>
-          <button
-            type="button"
-            class="tile"
-            disabled={tracks.isBusy}
-            onClick={tracks.choose}
-            data-testid="from-tracks"
-          >
-            <strong>{tracks.isBusy ? tracks.busy : 'A song in separate sound files'}</strong>
-            <span class="small muted">
-              One recording for each instrument, as shops for backing tracks sell them. Choose all
-              of them at once. They play together, and each gets a switch.
-            </span>
-          </button>
-        </div>
-        <input
-          ref={picker}
-          type="file"
-          accept={SONG_FILES}
-          hidden
-          onChange={(event) => {
-            const input = event.currentTarget;
-            void open(input.files?.[0]);
-            input.value = '';
-          }}
-          data-testid="song-file"
-        />
-        {beat.beside}
-        {tracks.beside}
-        {file && (
-          <div class={`note-box ${file.ok ? 'good' : 'bad'}`} data-testid="import-message">
-            {file.lines.map((line) => (
-              <p>{line}</p>
-            ))}
-          </div>
-        )}
-        {fromFile && <AddedLine added={fromFile} />}
-        <WhichFiles />
+        <p class="small muted">
+          The list of the free pieces is on this device. The notes of the first three that fit are
+          fetched from their library, and when you press Find it, your words are also sent to The
+          Session and to IMSLP.
+        </p>
+        <ListLine />
       </section>
 
       {offer && (

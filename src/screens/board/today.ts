@@ -36,7 +36,7 @@ const PARTS: Omit<TodayPart, 'items' | 'seconds'>[] = [
   },
   {
     id: 'why',
-    name: 'Why it works',
+    name: 'A lesson',
     because: 'The reason behind something you will just have practised, a few minutes of it.',
   },
   {

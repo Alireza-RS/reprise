@@ -66,7 +66,7 @@ test.beforeEach(async ({ page }) => {
 test('the tuner names the string, says which way to turn its peg, and ticks a string only when it is in tune', async ({
   page,
 }) => {
-  await page.getByTestId('link-guitar').click();
+  await page.getByTestId('door-guitar').click();
   await expect(page.getByTestId('guitar')).toBeVisible();
   await page.getByTestId('open-tuner').click();
   await page.getByTestId('gate-start').click();

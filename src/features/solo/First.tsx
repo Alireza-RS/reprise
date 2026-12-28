@@ -7,7 +7,6 @@ import type { ComponentChildren } from 'preact';
 import { digits, type Both, type Verse } from '../../app/farsi';
 import { plural } from '../../app/format';
 import { href } from '../../app/router';
-import { solos } from '../../app/state';
 import { audioReady } from '../../audio/engine';
 import type { Solo } from '../../engine/solo/solo';
 import { Beyt, InFarsi, Lines, Named } from '../../ui/farsi';
@@ -18,7 +17,7 @@ import { ByEar } from './ByEar';
 import { Course, isUnderWay } from './Course';
 import { daramadOf, keptAs, MAHUR, SHUR, type Daramad } from './daramad';
 import { Coming, useFetching, type Fetching } from './fetching';
-import { doneOn, goAndPlay, isBegun, latest, openIn, pageOf } from './keep';
+import { avazes, doneOn, goAndPlay, isBegun, openIn, pageOf } from './keep';
 import { Moments } from './Moments';
 import { Daramads, Golha, YourOwn } from './More';
 import { aboutOne, inMB, NAME } from './words';
@@ -209,13 +208,13 @@ const WORDS: Both = ['چهار تا کلمه که لازمت می‌شه', 'Four
 
 export function FirstPage() {
   const fetching = useFetching();
-  const last = latest();
+  const [last] = avazes();
   // (One that was fetched and never sung from is no beginning yet.)
   const hasBegun = !!last && isBegun(last.solo);
-  const others = solos.value.filter(({ id }) => !hasBegun || id !== last?.id);
+  const others = avazes().filter(({ id }) => !hasBegun || id !== last?.id);
   return (
     <InFarsi isPage class="way-in" data-testid="solos">
-      <FarsiTop title={NAME[0]} under={NAME[1]} above="voice" />
+      <FarsiTop title={NAME[0]} under={NAME[1]} above="" />
       <Beyt of={FERDOWSI} />
       <Moments />
       <Course />

@@ -3,4 +3,4 @@
 import { registerScreen } from '../../screens/registry';
 import { RecordingScreen } from './RecordingScreen';
 
-registerScreen('recording', 'A recording into notes', RecordingScreen);
+registerScreen('recording', RecordingScreen, 'A recording into notes');

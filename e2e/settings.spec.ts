@@ -320,7 +320,7 @@ const looks: Check = {
 
 /** Where in the app each colour is looked for: a page, something on it, and which of its styles has the colour. */
 const SEEN: Record<string, { at: string; on: string; style: string }> = {
-  paper: { at: 'roadmap', on: 'html', style: 'background-color' },
+  paper: { at: 'about', on: 'html', style: 'background-color' },
   card: { at: 'settings', on: '[data-testid=sessions-head]', style: 'background-color' },
   ink: { at: 'settings', on: '[data-testid=sessions-head] h2', style: 'color' },
   muted: { at: 'settings', on: '.set-words p', style: 'color' },
@@ -332,9 +332,12 @@ const SEEN: Record<string, { at: string; on: string; style: string }> = {
   bad: { at: 'practise/reading.treble.62', on: '.verdict-mark', style: 'color' },
   warn: { at: '', on: '.folder-home .note-box.warn', style: 'border-left-color' },
   main: { at: '', on: '[data-testid=today-card]', style: 'background-color' },
-  rust: { at: '', on: '[data-testid=song-card]', style: 'background-color' },
-  sage: { at: '', on: '[data-testid=stuck-card]', style: 'background-color' },
-  slate: { at: '', on: '[data-testid=time-card]', style: 'background-color' },
+  rust: { at: '', on: '[data-testid=part-songs]', style: 'background-color' },
+  sage: { at: '', on: '[data-testid=part-sing]', style: 'background-color' },
+  slate: { at: '', on: '[data-testid=part-play]', style: 'background-color' },
+  moss: { at: '', on: '[data-testid=part-listen]', style: 'background-color' },
+  bronze: { at: '', on: '[data-testid=part-understand]', style: 'background-color' },
+  umber: { at: '', on: '[data-testid=part-progress]', style: 'background-color' },
   'key-white': { at: 'settings/keys', on: '[data-testid=key-60]', style: 'background-color' },
   'key-black': { at: 'settings/keys', on: '[data-testid=key-61]', style: 'background-color' },
 };
@@ -593,8 +596,8 @@ const DOES: Record<OnThePage, Check> = {
     title: 'less movement: nothing slides or fades',
     run: async (page) => {
       const moving = async () => {
-        await page.goto('./#/roadmap');
-        await expect(page.getByTestId('roadmap')).toBeVisible();
+        await page.goto('./#/songs');
+        await expect(page.getByTestId('songs')).toBeVisible();
         return page.evaluate(
           () =>
             [...document.querySelectorAll('main *')].filter((el) => {
@@ -919,7 +922,7 @@ const DOES: Record<OnThePage, Check> = {
       await installEar(page);
       await openFresh(page);
       const hear = async () => {
-        await page.goto('./#/add');
+        await page.goto('./#/bring');
         await page
           .getByTestId('song-file')
           .setInputFiles({ name: 'duo.abc', mimeType: 'text/plain', buffer: Buffer.from(duo) });
@@ -987,7 +990,7 @@ const DOES: Record<OnThePage, Check> = {
       await openFresh(page);
       /** How many times as loud the note is in its fourth second as in its first. */
       const growth = async () => {
-        await page.goto('./#/add');
+        await page.goto('./#/bring');
         await page
           .getByTestId('song-file')
           .setInputFiles({ name: 'swell.abc', mimeType: 'text/plain', buffer: Buffer.from(swell) });
@@ -1034,7 +1037,7 @@ const DOES: Record<OnThePage, Check> = {
       await openFresh(page);
       /** How loud it still is a second after the chord, as a share of the chord. */
       const rings = async () => {
-        await page.goto('./#/add');
+        await page.goto('./#/bring');
         await page
           .getByTestId('song-file')
           .setInputFiles({ name: 'hall.abc', mimeType: 'text/plain', buffer: Buffer.from(chord) });
@@ -1054,7 +1057,7 @@ const DOES: Record<OnThePage, Check> = {
 
   newPieces: {
     title:
-      'switched off, "Add a song" asks nobody for a newer list of free pieces, and its button still does',
+      'switched off, "Find a song" asks nobody for a newer list of free pieces, and its button still does',
     run: async (page) => {
       await installClock(page);
       const asked = await installWeb(page, nothing);

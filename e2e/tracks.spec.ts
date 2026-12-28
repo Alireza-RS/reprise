@@ -86,7 +86,7 @@ test('a song in separate sound files is added in one go, plays in step, has a sw
     };
   });
   await openFresh(page);
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   await page
     .getByTestId('tracks-file')
     .setInputFiles([

@@ -3,11 +3,10 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { CalledOff, theEars } from '../src/audio/ears';
-import { isRecording, readSongFile } from '../src/engine/files/read';
+import { isRecording, nameOfFile, readSongFile } from '../src/engine/files/read';
 import { called, searched } from '../src/engine/songs/pieces';
 import { takeDown } from '../src/engine/transcribe/whole';
 import { hitsCalled, theBook } from '../src/features/charts/book';
-import { nameOfFile } from '../src/features/recording/take';
 import { listenTo, played } from './helpers/recordings';
 
 describe('the name of a recording', () => {

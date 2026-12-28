@@ -6,7 +6,7 @@ import { batch, signal } from '@preact/signals';
 import { lengthOf, NoSound, soundOf } from '../../audio/decode';
 import { CalledOff, theEars, type Ears } from '../../audio/ears';
 import { inWords, listen } from '../../audio/listen';
-import { titleFromName } from '../../engine/files/read';
+import { nameOfFile } from '../../engine/files/read';
 import type { Heard, Reading, Wishes } from '../../engine/transcribe/reading';
 import type { SoFar } from '../../engine/transcribe/live';
 import { secondsAt, type Activity } from '../../engine/transcribe/net';
@@ -148,10 +148,6 @@ async function work(id: number, sound: Float32Array, known?: ReadonlyMap<number,
     if (ears === helpers) ears = null;
   }
 }
-
-/** What a file says about its song: "03 - Fly me.mp3" is "Fly me". */
-export const nameOfFile = (name: string) =>
-  titleFromName(name.replace(/^\d{1,3}[\s._-]+(?=\D)/, ''));
 
 /** Takes a recording from a file. */
 export async function openRecording(file: File): Promise<void> {

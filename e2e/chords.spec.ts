@@ -79,7 +79,7 @@ test('a pattern is put together by tapping, heard twice through and then home, a
 }) => {
   await installEar(page);
   await openFresh(page);
-  await page.getByTestId('to-chords').click();
+  await page.getByTestId('door-chords').click();
   await goes(page, 'I-IV-V-I');
   await expect(pattern(page).locator('.chord-letters')).toHaveText(['C', 'F', 'G', 'C']);
 

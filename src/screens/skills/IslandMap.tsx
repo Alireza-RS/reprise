@@ -4,7 +4,7 @@ import { useRef, useState } from 'preact/hooks';
 import { href } from '../../app/router';
 import { besideField, type Direction, type Field, type Island, type Spot } from '../../engine/map';
 import { rem } from '../../ui/rem';
-import { fieldSays, islandSays, TONE } from './words';
+import { fieldSays, islandSays, toneOf } from './words';
 
 /** A map is drawn in the pixels of a page whose letters have the usual size, and grows along with them. */
 const REM = 17;
@@ -142,7 +142,7 @@ export function IslandMap(props: {
   return (
     <svg
       ref={box}
-      class={`island tone-${TONE[island.area]}${isSmall ? ' small' : ''}`}
+      class={`island tone-${toneOf(island.area)}${isSmall ? ' small' : ''}`}
       viewBox={`${-SHORE} ${n(-SHORE - above)} ${n(width + 2 * SHORE)} ${n(height + above + 2 * SHORE)}`}
       style={isSmall ? {} : { width: rem(props.width ?? (width + 2 * SHORE) / REM) }}
       {...(isPicture

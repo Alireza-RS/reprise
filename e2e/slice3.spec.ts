@@ -426,7 +426,7 @@ test("the plan's test: the full page at 80, then at 116", async ({ page }) => {
   await page.goto('./#/setup');
   await page.getByTestId('midi-start').click();
   await expect(page.getByTestId('midi-inputs')).toContainText('Test Keyboard');
-  await page.goto('./#/add');
+  await page.goto('./#/bring');
   const file = test.info().outputPath('test-page.abc');
   writeFileSync(file, TEST_PAGE);
   await page.getByTestId('song-file').setInputFiles(file);

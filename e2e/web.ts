@@ -145,7 +145,7 @@ export const isForTheList = (url: string) =>
   );
 export const isTheStamp = (url: string) => isForTheList(url) && url.endsWith('.stamp');
 /**
- * What was asked besides that. Whoever opens "Add a song" has the app look for
+ * What was asked besides that. Whoever opens "Find a song" has the app look for
  * a newer list once a day (e2e/newlist.spec.ts says what it asks and when), so
  * a test that counts what a search asks sets that one question aside.
  */

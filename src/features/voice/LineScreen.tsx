@@ -161,7 +161,6 @@ export function LineScreen({ args: [songId = '', place, asked] }: { args: string
       <PageTop
         title={song?.title ?? 'Line by line'}
         label="Line by line"
-        tone="sage"
         above={song ? `song/${songId}` : 'voice'}
       />
       {song ? (

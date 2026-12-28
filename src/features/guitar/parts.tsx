@@ -19,6 +19,7 @@ import type { ChordVerdict } from '../../engine/guitar/hear';
 import { FIRST_POSITION, midiAt, STRINGS, type Place } from '../../engine/guitar/strings';
 import type { Swing } from '../../engine/guitar/strum';
 import { noteName } from '../../engine/music/notes';
+import { To } from '../../ui/To';
 
 const ORDINAL = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const FINGER = ['', 'First finger', 'Second finger', 'Third finger', 'Fourth finger'];
@@ -188,7 +189,7 @@ export function GuitarGate(props: { children: ComponentChildren }) {
       </p>
       {isRefused && (
         <p class="note-box bad left">
-          The microphone could not be switched on. The Set-up check says why.
+          The microphone could not be switched on. <To at="setup" /> says why.
         </p>
       )}
       <button

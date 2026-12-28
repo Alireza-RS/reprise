@@ -32,10 +32,7 @@ export interface LessonStep<Text = string> {
   hint?: Text;
   /** What the demonstration showed. */
   after?: Text[];
-  /**
-   * The part of the app this step is about, by its place on the Roadmap. While
-   * that part is not built yet, the screen says so here, and then it leads there.
-   */
+  /** The part of the app this step is about, by its address (content/places.ts). The page leads there. */
   describes?: string;
 }
 

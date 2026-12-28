@@ -28,6 +28,7 @@ import type { VoiceRange } from '../../engine/voice/range';
 import { judgeSung, type Sung } from '../../engine/voice/sung';
 import { Dock } from '../../ui/Dock';
 import { Notation } from '../../ui/Notation';
+import { To } from '../../ui/To';
 import { BeatLights, countInWords, RunStatus, TempoRow, lightsOf } from '../time/parts';
 import { useCurrentOnset, useTimedRun, type RunOutcome } from '../time/run';
 import { WithRange } from './Exercise';
@@ -459,8 +460,8 @@ function Passage(props: DrillProps & { song: Song; range: VoiceRange; chosen: nu
           {earlier && (
             <p class="small" data-testid="first-take">
               Your first recording of this, {dayPhrase(earlier.at)}: {earlier.notes.right} of{' '}
-              {earlier.notes.total} at {earlier.notes.bpm}. It is kept on the Voice page, beside
-              this one.
+              {earlier.notes.total} at {earlier.notes.bpm}. It is kept under <To at="voice" />,
+              beside this one.
             </p>
           )}
           <OtherFindings findings={sang.findings} targets={sang.bars} />

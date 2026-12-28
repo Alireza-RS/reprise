@@ -8,7 +8,7 @@ import { digits, type Both } from '../../app/farsi';
 import { go } from '../../app/router';
 import { micSampleRate, onMicFrame, startMic } from '../../audio/mic';
 import { FineEar } from '../../engine/solo/fine';
-import { Lines, Named } from '../../ui/farsi';
+import { Lines, Named, useFarsi } from '../../ui/farsi';
 import { Fold } from '../../ui/Fold';
 import { useSoundFiles } from '../songs/soundfiles';
 import { MicGate, SWITCH_ON } from '../voice/parts';
@@ -275,7 +275,6 @@ export function Daramads({ fetching }: { fetching: Fetching }) {
 /** It stands on the page itself, and is not folded away: whoever has a recording wants to open it. */
 export function YourOwn() {
   const files = useSoundFiles(takeSolo, { testId: 'solo' });
-  const [isOpen, setOpen] = useState(false);
   return (
     <section class="card" data-testid="your-own">
       <h2>
@@ -324,30 +323,37 @@ export function YourOwn() {
             'Look for Bidad, Nava and Astan-e Janan by Mohammad-Reza Shajarian, or Nasim-e Vasl and Shogh-e Doust by Homayoun Shajarian. On most albums the setar or the ney answers the singer, so play a part where the singer is alone.',
           ]}
         />
-        {isOpen ? (
-          <MicGate>
-            <Room onClose={() => setOpen(false)} />
-          </MicGate>
-        ) : (
-          <div class="row">
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(true);
-                void startMic();
-              }}
-              data-testid="listen-to-room"
-            >
-              <Named of={SWITCH_ON} />
-            </button>
-          </div>
-        )}
+        <OutLoud />
       </Fold>
     </section>
   );
 }
 
+/** Takes in what is played out loud in the room. */
+export function OutLoud() {
+  const [isOpen, setOpen] = useState(false);
+  return isOpen ? (
+    <MicGate>
+      <Room onClose={() => setOpen(false)} />
+    </MicGate>
+  ) : (
+    <div class="row">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          void startMic();
+        }}
+        data-testid="listen-to-room"
+      >
+        <Named of={SWITCH_ON} />
+      </button>
+    </div>
+  );
+}
+
 function Room(props: { onClose: () => void }) {
+  const inEnglish = !useFarsi();
   const [title, setTitle] = useState('');
   const [state, setState] = useState<'listening' | 'thinking' | 'nobody'>('listening');
   const [seconds, setSeconds] = useState(0);
@@ -373,7 +379,10 @@ function Room(props: { onClose: () => void }) {
     setState('thinking');
     // (The page says so first.)
     await new Promise((resolve) => window.setTimeout(resolve, 30));
-    const page = await takeLine(it.ear.line(), title.trim() || NAMELESS);
+    const page = await takeLine(it.ear.line(), {
+      title: title.trim() || NAMELESS[inEnglish ? 1 : 0],
+      ...(inEnglish && { inEnglish }),
+    });
     if (page) return go(page);
     heard.current = null;
     setState('nobody');

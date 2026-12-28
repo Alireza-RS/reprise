@@ -25,7 +25,7 @@ const listed = (page: Page) => page.getByTestId('hit-list').getByRole('listitem'
 test('the chords somebody can play open songs, and the app remembers them', async ({ page }) => {
   await openFresh(page);
   // Home has a way there, and so has the page with the songs, which says how many three chords open.
-  await expect(page.getByTestId('card-hits')).toHaveAttribute('href', '#/hits');
+  await expect(page.getByTestId('door-hits')).toHaveAttribute('href', '#/hits');
   await page.goto('./#/songs');
   const card = await page.getByTestId('hits-card').textContent();
   const [, all, three] = /^\D*(\d+) songs.*play (\d+) of them/.exec(card!)!;

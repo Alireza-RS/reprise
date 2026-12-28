@@ -16,6 +16,7 @@ import {
 import { songSlug, vinylKey, type PackVinylTrack } from '../../engine/songs/library';
 import { Fold } from '../../ui/Fold';
 import { PageTop } from '../../ui/PageTop';
+import { To } from '../../ui/To';
 import { rem } from '../../ui/rem';
 import { SURENESS } from './cards';
 import { byPlace, place, sidesOf } from './places';
@@ -86,7 +87,7 @@ export function List() {
 
   return (
     <main class="page airy" data-testid="listen">
-      <PageTop title="Listening lab" label="Listen" tone="rust" />
+      <PageTop />
       <p>
         Put a record on, or a track on another device, and press the button as the song begins.
         Fifteen seconds in, the app asks for your gut verdict; at the end it asks again. In between
@@ -150,9 +151,8 @@ export function List() {
         <h2>Not heard yet</h2>
         {tracks.length === 0 ? (
           <p class="note-box" data-testid="no-vinyl">
-            Your record list is not on this device. It comes from your private file: open{' '}
-            <a href={href('add')}>Add a song</a> and give it that file. Until then, any song can be
-            judged with the box below.
+            Your record list is not on this device. It comes from your private file, which you open
+            under <To at="bring" />. Until then, any song can be judged with the box below.
           </p>
         ) : waiting.length === 0 ? (
           <p data-testid="none-waiting">Every song marked as unheard in your list has a verdict.</p>

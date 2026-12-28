@@ -11,7 +11,7 @@ test('a round is won by ear in a tab, the next one with the keys alone, and the 
   let { page } = obsidian;
   await installEar(page, 'now');
   await obsidian.openApp();
-  await page.getByTestId('to-ear').click();
+  await page.getByTestId('door-ear').click();
   await page.getByTestId('ear-start').click();
   await page.getByTestId('try-it').click();
   await answerRound(page, { miss: [0] });

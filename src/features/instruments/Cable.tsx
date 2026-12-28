@@ -2,8 +2,8 @@
 // plays the app's instruments.
 
 import type { ComponentChildren } from 'preact';
-import { href } from '../../app/router';
 import { midiInputs, midiState, startMidi } from '../../midi/midi';
+import { To } from '../../ui/To';
 
 export function Cable(props: {
   /** How long it takes from a key to its sound, in seconds. Nothing before the first one. */
@@ -30,8 +30,7 @@ export function Cable(props: {
           <button type="button" onClick={() => void startMidi()} data-testid="instruments-look">
             Look for a keyboard
           </button>{' '}
-          If none is found, the <a href={href('setup')}>set-up check</a> shows what the cable
-          carries.
+          If none is found, <To at="setup" /> shows what the cable carries.
         </p>
       )}
       <p class="small">

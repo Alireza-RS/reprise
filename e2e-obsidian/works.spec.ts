@@ -20,7 +20,7 @@ test('the three birds are fetched, shown and played in a tab, and the pages wear
   };
   await installEar(page, 'now');
   await obsidian.openApp();
-  await page.getByTestId('to-works').click();
+  await page.getByTestId('door-works').click();
   await expect(page.getByTestId('works')).toBeVisible();
   // Looking at the page of the part fetches nothing.
   expect(web.asked.filter((url) => url.includes('/borrowed/'))).toEqual([]);

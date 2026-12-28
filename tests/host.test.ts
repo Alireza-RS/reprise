@@ -218,9 +218,9 @@ describe('the address inside another program', () => {
     router.go('song/twinkle');
     expect(router.route.value).toEqual({ name: 'song', args: ['twinkle'] });
     expect(root.scrollTop).toBe(0);
-    router.go('/roadmap');
+    router.go('/guitar');
     router.go('');
-    expect(told).toEqual(['song/twinkle', 'roadmap', '']);
+    expect(told).toEqual(['song/twinkle', 'guitar', '']);
   });
 
   it('is at the top of a new screen even when the one before was still scrolling', async () => {
@@ -285,13 +285,13 @@ describe('the address inside another program', () => {
 
   it('finds the trail again when the program itself goes back, and when a tab is opened where it was', async () => {
     const { router, programBack, here } = await routerInside();
-    for (const page of ['roadmap', 'about', '', 'songs', 'song/waltz']) router.go(page);
+    for (const page of ['guitar', 'about', '', 'songs', 'song/waltz']) router.go(page);
     programBack();
     programBack();
     expect([here(), router.trail.value]).toEqual(['', []]);
     // Beyond the home page lie the pages from before it, with the trail they had.
     programBack();
-    expect([here(), router.trail.value]).toEqual(['about', ['', 'roadmap']]);
+    expect([here(), router.trail.value]).toEqual(['about', ['', 'guitar']]);
     expect(router.show('song/waltz', ['', 'stuck'])).toEqual(['', 'stuck']);
     expect(router.show('song/waltz', ['', 'songs'])).toEqual(['', 'songs']);
     // What an earlier version kept, or nothing at all: then it is a step like any other.
@@ -310,12 +310,14 @@ describe('the address inside another program', () => {
   it('finds the page that has taken the place of an older one', async () => {
     const { parse, pathOf } = await import('../src/app/router');
     const now = (old: string) => pathOf(parse(`#/${old}`));
-    expect(now('explore')).toBe('roadmap');
+    // Two pages listed every part of the app, one after the other. The home page does that now.
+    expect(['explore', 'roadmap'].map(now)).toEqual(['', '']);
     // Verses and beats had pages of their own once, and are among the songs now.
-    expect(['flow', 'flow/record', 'beats'].map(now)).toEqual(['songs', 'songs', 'songs']);
+    expect(['flow', 'flow/record'].map(now)).toEqual(['songs', 'songs']);
     expect(now('flow/on/night%20bus')).toBe('song/flow-night%20bus');
     expect(['flow/over/own-3', 'beats/3'].map(now)).toEqual(['beat/own-3', 'beat/own-3']);
-    expect(['beat/own-3', 'song/flow-x'].map(now)).toEqual(['beat/own-3', 'song/flow-x']);
+    const kept = ['beat/own-3', 'song/flow-x', 'beats'];
+    expect(kept.map(now)).toEqual(kept);
   });
 
   it('always ends at the page the learner came from, and never at the page itself or a session that is over', async () => {
@@ -346,6 +348,15 @@ describe('the address inside another program', () => {
     trail = [];
     for (let i = 0; i < 200; i += 1) trail = trailTo(`why/${i + 1}`, `why/${i}`, trail);
     expect([trail.length, trail[0], trail.at(-1)]).toEqual([50, 'why/150', 'why/199']);
+  });
+
+  it('goes back to what a search has found, and past a song that has been written or pasted', async () => {
+    const { trailTo } = await import('../src/app/router');
+    const after = (...pages: string[]) =>
+      pages.reduce<readonly string[]>((way, next, i) => trailTo(next, pages[i - 1] ?? '', way), []);
+    expect(after('songs', 'add/waltz', 'song/a')).toEqual(['', 'songs', 'add/waltz']);
+    expect(after('songs', 'add/waltz', 'write/waltz', 'song/own-1')).toEqual(['', 'songs']);
+    expect(after('songs', 'add/waltz', 'sheet/waltz', 'chart/own-2')).toEqual(['', 'songs']);
   });
 
   it('is not told of a move it asked for itself, which would send it in circles', async () => {
@@ -388,7 +399,7 @@ describe('the address inside another program', () => {
     expect(router.route.value).toEqual({ name: 'skills', args: ['keys.treble.62'] });
     expect(click('#')).toBe(true);
     stop();
-    expect(click('#/roadmap')).toBe(false);
+    expect(click('#/guitar')).toBe(false);
     expect(router.route.value.name).toBe('');
   });
 });

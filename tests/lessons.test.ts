@@ -10,6 +10,7 @@ import { DEFAULT_PREFS } from '../src/app/prefs';
 import { CHAPTERS, LESSONS, lessonById, type Lesson } from '../src/content/lessons';
 import { inNaturalOrder, nextQuestion, optionOrder } from '../src/content/lessons/ask';
 import { PART_SECONDS, lessonMinutes, nextPart, pieceSeconds } from '../src/content/lessons/parts';
+import { placeAt } from '../src/content/places';
 import { median } from '../src/engine/listen/tempo';
 import { parseChord } from '../src/engine/music/chords';
 import {
@@ -34,7 +35,6 @@ import { lettersOf } from '../src/engine/songs/walks';
 import { chanceOf } from '../src/engine/taste/logistic';
 import { wordAt } from '../src/engine/voice/lines';
 import { homeOf } from '../src/engine/voice/phrasing';
-import { ALL_PLACES } from '../src/screens/Roadmap';
 import { DEMO_NAMES } from '../src/ui/demos';
 import { beliefsAfter, crowdOf } from '../src/ui/demos/belief';
 import { BREATH_MS, breathing, freely, someOf } from '../src/ui/demos/line';
@@ -148,9 +148,8 @@ describe('the shape of every lesson', () => {
     const used = new Set(LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.demo ? [s.demo] : []))));
     for (const name of used) expect(DEMO_NAMES).toContain(name);
     expect([...DEMO_NAMES].filter((name) => !used.has(name))).toEqual([]);
-    const places = ALL_PLACES.map((p) => p.path);
     for (const l of LESSONS)
-      for (const s of l.steps) if (s.describes) expect(places, l.id).toContain(s.describes);
+      for (const s of l.steps) if (s.describes) expect(placeAt(s.describes), l.id).toBeDefined();
   });
 
   it('sources are given in full, and a DOI is only the DOI', () => {

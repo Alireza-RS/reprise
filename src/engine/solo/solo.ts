@@ -19,6 +19,8 @@ export interface Solo {
   title: string;
   /** Where the app has fetched it from, if it has. */
   from?: string;
+  /** It came in as music of the learner's own and not as avaz: its pages are in English, on the page “Phrase by phrase”. */
+  inEnglish?: boolean;
   added: number;
   seconds: number;
   /** The recording, by what it is kept under in the record, how large it is, and where it can be taken apart. */

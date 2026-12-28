@@ -11,6 +11,8 @@ const BEGINS = 'own-';
 /** Whether a chart is one of the learner's own, by its name. */
 export const isOwn = (id: string): boolean => id.startsWith(BEGINS);
 export const newSheetId = (): string => `${BEGINS}${now().getTime().toString(36)}`;
+/** When one of them was pasted: its name says so. */
+export const pastedAt = (id: string): number => parseInt(id.slice(BEGINS.length), 36) || 0;
 
 export const keepSheet = (id: string, own: OwnSheet): Promise<void> =>
   putDoc<OwnSheet>(KIND, id, own);

@@ -1,18 +1,17 @@
-// The cards of the home page, one for each part of the app that has
-// something to say about today. Each says how things stand in a few words and
-// thin bars; what is behind them is one tap further.
+// The cards of the home page. The dark one is what the app has planned for
+// today, and the song it works on. The others are the parts of the app, each
+// with its doors in it (doors.tsx).
 
-import { APP_NAME } from '../../app/brand';
-import { dayPhrase, minutesPhrase, plural } from '../../app/format';
+import { dayPhrase, minutesPhrase } from '../../app/format';
 import { useDocs } from '../../app/hooks';
 import { href } from '../../app/router';
-import { catalog, isLearned, learner, now, prefs, songs, today } from '../../app/state';
+import { catalog, learner, now, songs, today } from '../../app/state';
 import { micState } from '../../audio/mic';
 import { LESSONS } from '../../content/lessons';
 import { HANDS_SETS } from '../../content/hands';
+import { FREE_PIECES, HITS } from '../../content/places';
 import { RHYTHM_SETS } from '../../content/rhythms';
 import { summarise, type TrackVerdicts } from '../../engine/listen/verdicts';
-import { noteName } from '../../engine/music/notes';
 import {
   areaProgress,
   FULL_WEEK,
@@ -22,14 +21,14 @@ import {
 } from '../../engine/progress';
 import type { SessionPlan } from '../../engine/session/planner';
 import { EAR_SKILLS, GUITAR_CHORDS, VOICE_SKILLS } from '../../engine/skills/catalog';
-import { AREA_LABEL } from '../../engine/skills/types';
 import { midiInputs } from '../../midi/midi';
-import { isBuilt } from '../registry';
-import { ALL_PLACES } from '../Roadmap';
+import { Arrow } from '../../ui/DoorLine';
+import { FindBox } from '../../ui/Menu';
 import { IslandMap } from '../skills/IslandMap';
 import { mountainNow } from '../skills/now';
+import { DoorCard, type Now } from './doors';
 import { Card, DayBoxes, Gauge } from './parts';
-import { partsOf, shortTime, songOf, todayLine } from './today';
+import { partsOf, shortTime, todayLine } from './today';
 
 /** What the app would hear the learner through now, in words. */
 export function hearingThrough(): string {
@@ -37,16 +36,55 @@ export function hearingThrough(): string {
   return micState.value === 'on' ? 'the microphone' : 'the on-screen keys';
 }
 
+/** So many of so many, once there is one. Before that a door says only what is behind it. */
+const of = (count: number, all: number): Now | null =>
+  count > 0 ? { says: `${count} of ${all}`, share: count / all } : null;
+
+/** The song that the sessions work on: what comes next in it, and its mountain. */
+function YourSong({ songId }: { songId: string | null }) {
+  const got = songId && songProgress(learner(), catalog.value, songId, now());
+  if (!got)
+    return (
+      <a class="door your-song" href={href('songs')} data-testid="song-card-link">
+        <span class="label">Your song</span>
+        <span class="door-name">Choose one to begin with</span>
+        <span class="door-says">The sessions work through one song at a time.</span>
+      </a>
+    );
+  const song = catalog.value.song(songId)!;
+  const island = mountainNow(song.id);
+  const milestone = milestoneOf(learner(), catalog.value, song.id);
+  return (
+    <a class="door your-song" href={href(`song/${song.id}`)} data-testid="song-card-link">
+      <span class="label">
+        {got.notes > 0 ? 'The song you are learning' : 'The song you begin with'}
+      </span>
+      <span class="door-name">{song.title}</span>
+      <Arrow class="door-arrow" />
+      <span class="door-says">
+        {got.next
+          ? `${got.notes === 0 ? 'It starts with' : 'Next come'} ${got.next}.`
+          : got.time < got.parts
+            ? 'You can play every part of it. Now bring it in time.'
+            : island?.isWon
+              ? 'You have played it through without stopping.'
+              : 'Every part is there. Now play all of it, without stopping.'}
+        {milestone &&
+          !milestone.played &&
+          ` Play it cold on ${dayPhrase(milestone.dueAt)}, a month after you learned it.`}{' '}
+        {got.notes > 0 && `${got.notes} of ${got.parts} parts are yours.`}
+      </span>
+      {island && <IslandMap island={island} isSmall />}
+    </a>
+  );
+}
+
 export function TodayCard(props: { plan: SessionPlan; onStart: () => void }) {
   const { plan } = props;
   const first = learner().skills.size === 0;
-  const song = songOf(plan);
-  const isHeard = plan.items.some(({ skill }) => catalog.value.get(skill)?.needs !== 'none');
   return (
     <Card
-      tone="main"
-      size="main"
-      label="Today"
+      label="Today, picked for you"
       title={
         first
           ? 'Your first session'
@@ -59,13 +97,7 @@ export function TodayCard(props: { plan: SessionPlan; onStart: () => void }) {
     >
       <p data-testid="due-line">
         {todayLine(plan)}
-        {plan.items.length > 0 && (
-          <span class="aside-line">
-            About {minutesPhrase(plan.seconds)}
-            {song ? `, working on “${song.title}”` : ''}.
-            {isHeard ? ` Listening through ${hearingThrough()}.` : ''}
-          </span>
-        )}
+        {plan.items.length > 0 && ` About ${minutesPhrase(plan.seconds)}.`}
       </p>
       <div class="gauges">
         {partsOf(plan).map((part) => (
@@ -80,303 +112,105 @@ export function TodayCard(props: { plan: SessionPlan; onStart: () => void }) {
         Start
       </button>
       <p class="aside stop-line">Stop whenever you like. What you have done is kept.</p>
+      <YourSong songId={plan.songId} />
     </Card>
   );
 }
 
-export function SongCard(props: { songId: string | null }) {
-  const got = props.songId && songProgress(learner(), catalog.value, props.songId, now());
-  if (!got)
-    return (
-      <Card tone="rust" label="Your song" title="No song yet" to="songs" testId="song-card">
-        <p>The sessions work through one song at a time. Choose the one to begin with.</p>
-      </Card>
-    );
-  const song = catalog.value.song(props.songId!)!;
-  const island = mountainNow(song.id);
-  const milestone = milestoneOf(learner(), catalog.value, song.id);
+const EXAMPLES = ['Für Elise', 'Clair de lune', 'The Entertainer'];
+
+export function SongsPart() {
   return (
-    <Card
-      tone="rust"
-      label="Your song"
-      title={song.title}
-      to={`song/${song.id}`}
-      testId="song-card"
+    <DoorCard
+      id="songs"
+      title="Find a song and play it"
+      now={{
+        songs: { says: String(songs.value.length) },
+        hits: { says: String(HITS) },
+      }}
     >
-      <div class="card-beside">
-        <p>
-          {got.next
-            ? `${got.notes === 0 ? 'It starts with' : 'Next come'} ${got.next}.`
-            : got.time < got.parts
-              ? 'You can play every part of it. Now bring it in time.'
-              : island?.isWon
-                ? 'You have played it through without stopping.'
-                : 'Every part is there. Now play all of it, without stopping.'}
-          {milestone &&
-            !milestone.played &&
-            ` Play it cold on ${dayPhrase(milestone.dueAt)}, a month after you learned it.`}
-        </p>
-        {island && <IslandMap island={island} isSmall />}
-      </div>
-      <div class="gauges">
-        <Gauge
-          name="Note by note"
-          says={`${got.notes} of ${got.parts}`}
-          share={got.notes / got.parts}
-        />
-        <Gauge name="In time" says={`${got.time} of ${got.parts}`} share={got.time / got.parts} />
-        {got.fresh !== null && (
-          <Gauge
-            name="Fresh in memory"
-            says={`${Math.round(got.fresh * 100)}%`}
-            share={got.fresh}
-            testId="song-fresh"
-          />
-        )}
-      </div>
-      <a class="card-aside" href={href('hits')} data-testid="card-hits">
-        Or play a hit
-      </a>
-    </Card>
-  );
-}
-
-export function WeekCard() {
-  const model = learner();
-  const [week] = weeksBack(model, today(), 1);
-  const full = model.weeksWithThreeSessions();
-  return (
-    <Card
-      edge="gilt"
-      label="This week"
-      title={week!.full ? 'A full week' : `${week!.sessions} of ${FULL_WEEK} sessions`}
-      to="week"
-      testId="week-card"
-    >
-      <DayBoxes week={week!} letters />
-      {model.skills.size === 0 ? (
-        <p>Three short sessions make a full week, on any days you like.</p>
-      ) : (
-        <p data-testid="week-line">
-          {plural(week!.sessions, 'session')} this week.{' '}
-          {week!.full ? 'Anything more is extra. ' : 'Three make a full week, on any days. '}
-          Full weeks so far: <strong>{full}</strong>.
-        </p>
-      )}
-    </Card>
-  );
-}
-
-export function StuckCard() {
-  const rows = areaProgress(learner(), catalog.value);
-  return (
-    <Card tone="sage" label="Memory" title="What has stuck" to="stuck" testId="stuck-card">
-      {rows.length === 0 ? (
-        <p>Nothing yet. From your first session on, this fills in by itself.</p>
-      ) : (
-        <div class="gauges">
-          {rows.map((row) => (
-            <Gauge
-              name={AREA_LABEL[row.area]}
-              says={`${row.known} of ${row.met}`}
-              share={row.known / row.met}
-              testId={`stuck-${row.area}`}
-            />
+      <FindBox />
+      <p class="find-says">
+        {FREE_PIECES.toLocaleString('en')} free pieces to hear and to learn, and the chords of{' '}
+        {HITS} hits.{' '}
+        <span class="roomy">
+          Try{' '}
+          {EXAMPLES.map((example, k) => (
+            <>
+              {k > 0 && (k === EXAMPLES.length - 1 ? ' or ' : ', ')}
+              <a href={href(`add/${encodeURIComponent(example)}`)}>{example}</a>
+            </>
           ))}
-        </div>
-      )}
-      <a class="card-aside" href={href('skills')} data-testid="link-map">
-        See it as a map
-      </a>
-    </Card>
-  );
-}
-
-export function WhyCard() {
-  const model = learner();
-  const done = (id: string, steps: number) => model.stepsRead(id) >= steps;
-  const read = LESSONS.filter((l) => done(l.id, l.steps.length)).length;
-  // The lesson that was begun last and is not finished, or else the first that has not been read.
-  const begun = LESSONS.filter(
-    (l) => model.stepsRead(l.id) > 0 && !done(l.id, l.steps.length),
-  ).sort((a, b) => model.lessons.get(b.id)!.at - model.lessons.get(a.id)!.at)[0];
-  const next = begun ?? LESSONS.find((l) => !done(l.id, l.steps.length));
-  return (
-    <Card
-      label="Why it works"
-      title={next ? next.title : 'Every lesson read'}
-      to={next ? `why/${next.id}` : 'why'}
-      testId="why-card"
-    >
-      <p>{next ? next.gist : 'All of them are there to go back to.'}</p>
-      <div class="gauges">
-        {begun && (
-          <Gauge
-            name="This lesson"
-            says={`${model.stepsRead(begun.id)} of ${begun.steps.length} steps`}
-            share={model.stepsRead(begun.id) / begun.steps.length}
-          />
-        )}
-        <Gauge
-          name="Lessons read"
-          says={`${read} of ${LESSONS.length}`}
-          share={read / LESSONS.length}
-        />
-      </div>
-      <p class="card-asides">
-        <a class="card-aside" href={href('why')} data-testid="why-all">
-          All {LESSONS.length} lessons
-        </a>
-        <a class="card-aside" href={href('chords')} data-testid="to-chords">
-          Chord patterns
-        </a>
+          .
+        </span>
       </p>
-    </Card>
+    </DoorCard>
   );
 }
 
-export function TimeCard() {
+export function PlayPart() {
   const model = learner();
-  const known = RHYTHM_SETS.filter((set) => model.known(`rhythm.${set.id}`)).length;
-  const inHands = HANDS_SETS.filter((set) => model.known(`hands.${set.id}`)).length;
+  const chords = GUITAR_CHORDS.filter((name) => model.known(`guitar.chord.${name}`)).length;
+  const rhythms =
+    RHYTHM_SETS.filter((set) => model.known(`rhythm.${set.id}`)).length +
+    HANDS_SETS.filter((set) => model.known(`hands.${set.id}`)).length;
   return (
-    <Card tone="slate" label="Play" title="Time" to="time" testId="time-card">
-      <p>
-        A click to play against, rhythms to tap, and your songs at the speed they are marked at.
-      </p>
-      <div class="gauges">
-        <Gauge
-          name="Rhythms"
-          says={`${known} of ${RHYTHM_SETS.length}`}
-          share={known / RHYTHM_SETS.length}
-        />
-        <Gauge
-          name="Two hands"
-          says={`${inHands} of ${HANDS_SETS.length}`}
-          share={inHands / HANDS_SETS.length}
-        />
-      </div>
-    </Card>
+    <DoorCard
+      id="play"
+      now={{
+        guitar: of(chords, GUITAR_CHORDS.length),
+        time: of(rhythms, RHYTHM_SETS.length + HANDS_SETS.length),
+      }}
+    />
   );
 }
 
-export function VoiceCard(props: { songId: string | null }) {
-  const model = learner();
-  const { voice } = prefs.value;
-  const known = VOICE_SKILLS.filter((skill) => model.known(skill.id)).length;
-  const song = props.songId ? catalog.value.song(props.songId) : null;
-  // What is written for a guitar is not there to be sung.
-  const steps = song && song.instrument !== 'guitar' ? catalog.value.path(song.id)!.steps : [];
-  const parts = steps.flatMap(({ sing }) => sing ?? []);
-  const sung = parts.filter(isLearned).length;
-  return (
-    <Card edge="sage" label="Sing" title="Voice" to="voice" testId="voice-card">
-      <p>
-        {voice
-          ? `Easy for you from ${noteName(voice.low)} to ${noteName(voice.high)}. Every tune is moved to lie there.`
-          : 'Find your range, match a note, and sing a tune in a key that fits, with your pitch drawn over the notes.'}
-      </p>
-      <div class="gauges">
-        <Gauge
-          name="Exercises"
-          says={`${known} of ${VOICE_SKILLS.length}`}
-          share={known / VOICE_SKILLS.length}
-        />
-        {parts.length > 0 && (
-          <Gauge
-            name="Your song, sung"
-            says={`${sung} of ${parts.length}`}
-            share={sung / parts.length}
-          />
-        )}
-      </div>
-    </Card>
-  );
+export function SingPart() {
+  const known = VOICE_SKILLS.filter((skill) => learner().known(skill.id)).length;
+  return <DoorCard id="sing" now={{ voice: of(known, VOICE_SKILLS.length) }} />;
 }
 
-export function ListenCard() {
+export function ListenPart() {
   const verdicts = useDocs<TrackVerdicts>('verdict');
   const sum = summarise((verdicts ?? []).map((doc) => doc.data));
   const known = EAR_SKILLS.filter((skill) => learner().known(skill.id)).length;
   return (
-    <Card edge="rust" label="Listen" title="Listening lab" to="listen" testId="listen-card">
-      <p>
-        {sum.judged === 0
-          ? 'Judge a song after fifteen seconds and again at its end, and find its tempo and its key by ear.'
-          : `${plural(sum.judged, 'song')} judged. Your first impression held for ${sum.gutMatched} of ${sum.judged}.`}
-      </p>
-      <div class="gauges">
-        {sum.judged > 0 && (
-          <Gauge
-            name="Liked"
-            says={`${sum.liked} of ${sum.judged}`}
-            share={sum.liked / sum.judged}
-          />
-        )}
-        <Gauge
-          name="Ear games"
-          says={`${known} of ${EAR_SKILLS.length}`}
-          share={known / EAR_SKILLS.length}
-        />
-      </div>
-      <p class="card-asides">
-        <a class="card-aside" href={href('recommend')} data-testid="to-recommend">
-          What to hear next
-        </a>
-        <a class="card-aside" href={href('ear')} data-testid="to-ear">
-          Ear games
-        </a>
-        <a class="card-aside" href={href('works')} data-testid="to-works">
-          How a piece works
-        </a>
-      </p>
-    </Card>
+    <DoorCard
+      id="listen"
+      now={{
+        ear: of(known, EAR_SKILLS.length),
+        listen: sum.judged > 0 ? { says: `${sum.judged} judged` } : null,
+      }}
+    />
   );
 }
 
-export function SongsCard() {
-  const mine = songs.value.filter((s) => s.origin === 'mine').length;
-  return (
-    <Card size="small" title="Songs" to="songs" testId="songs-card" linkId="link-songs">
-      <p>
-        {mine > 0 ? `${mine} of your own, ` : ''}
-        {songs.value.length - mine} that come with {APP_NAME}.
-      </p>
-      <p class="card-asides">
-        <a class="card-aside" href={href('instruments')} data-testid="to-instruments">
-          Instruments
-        </a>
-        <a class="card-aside" href={href('freestyle')} data-testid="to-freestyle-page">
-          Freestyle
-        </a>
-      </p>
-    </Card>
-  );
-}
-
-export function GuitarCard() {
+export function UnderstandPart() {
   const model = learner();
-  const known = GUITAR_CHORDS.filter((name) => model.known(`guitar.chord.${name}`)).length;
+  const read = LESSONS.filter((l) => model.stepsRead(l.id) >= l.steps.length).length;
   return (
-    <Card size="small" title="Guitar" to="guitar" testId="guitar-card" linkId="link-guitar">
-      <p>
-        {known > 0
-          ? `${known} of ${GUITAR_CHORDS.length} chords from memory.`
-          : 'Tuner, chords, changes against the clock, strumming.'}
-      </p>
-    </Card>
+    <DoorCard
+      id="understand"
+      now={{ why: of(read, LESSONS.length) ?? { says: String(LESSONS.length) } }}
+    />
   );
 }
 
-export function RoadmapCard() {
-  const here = ALL_PLACES.filter((p) => isBuilt(p.path)).length;
+export function ProgressPart() {
+  const model = learner();
+  const [week] = weeksBack(model, today(), 1);
+  const rows = areaProgress(model, catalog.value);
+  const met = rows.reduce((sum, row) => sum + row.met, 0);
+  const known = rows.reduce((sum, row) => sum + row.known, 0);
   return (
-    <Card size="small" title="Roadmap" to="roadmap" testId="roadmap-card" linkId="link-roadmap">
-      <p>
-        {here === ALL_PLACES.length
-          ? `All ${here} parts of the app.`
-          : `${here} of ${ALL_PLACES.length} parts are here.`}
-      </p>
-    </Card>
+    <DoorCard
+      id="progress"
+      now={{
+        week: { says: week!.full ? 'full' : `${week!.sessions} of ${FULL_WEEK}` },
+        stuck: met > 0 ? { says: `${known} of ${met}`, share: known / met } : null,
+      }}
+    >
+      <DayBoxes week={week!} letters />
+    </DoorCard>
   );
 }

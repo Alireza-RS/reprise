@@ -43,7 +43,7 @@ export function InstrumentsScreen({ args }: { args: string[] }) {
 
   return (
     <main class="page" ref={page} data-testid="instruments">
-      <PageTop title="Instruments" label="Play" tone="gilt" />
+      <PageTop />
       <p class="lede">
         Twenty-four instruments, five singers, a choir and the piano, all from recordings of real
         ones, under your own keys. Choose one and play it: on the keyboard at the cable, on the keys

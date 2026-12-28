@@ -29,7 +29,7 @@ const REASON_LABEL: Record<Step['reason'], string> = {
   review: 'Bringing back',
   retry: 'Once more',
   new: 'New',
-  why: 'Why it works',
+  why: 'A lesson',
   check: 'Looking underneath',
   fresh: 'Trying it out',
 };

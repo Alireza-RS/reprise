@@ -38,6 +38,22 @@ export function InFarsi(props: {
   );
 }
 
+/** The same page, or part of one, in Farsi or in English alone, as what is on it was brought. */
+export function ReadIn(props: { isFarsi: boolean } & Parameters<typeof InFarsi>[0]) {
+  const { isFarsi, ...rest } = props;
+  if (isFarsi) return <InFarsi {...rest} />;
+  const { isPage = false, class: own = '', children, ...data } = rest;
+  return isPage ? (
+    <main class={`page ${own}`} {...data}>
+      {children}
+    </main>
+  ) : (
+    <div class={own} {...data}>
+      {children}
+    </div>
+  );
+}
+
 const ENGLISH = { lang: 'en', dir: 'ltr' } as const;
 
 /** A paragraph. */
@@ -78,6 +94,11 @@ export function Named(props: { of: Both | string; isSentence?: boolean }) {
 
 /** What a screen reader says of a drawing or a mark: it may speak either language. */
 export const spoken = ([fa, en]: Both): string => `${fa} / ${en}`;
+/** The same on a page that may be in English alone. */
+export function useSpoken(): (of: Both) => string {
+  const isFarsi = useFarsi();
+  return (of) => (isFarsi ? spoken(of) : of[1]);
+}
 
 /** A line of a poet, as large as there is room for it. */
 export function Beyt(props: {

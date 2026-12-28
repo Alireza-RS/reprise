@@ -311,6 +311,10 @@ export function titleFromName(fileName: string): string {
   return bare.charAt(0).toUpperCase() + bare.slice(1);
 }
 
+/** What the file of a recording says about its song: "03 - Fly me.mp3" is "Fly me". */
+export const nameOfFile = (fileName: string): string =>
+  titleFromName(fileName.replace(/^\d{1,3}[\s._-]+(?=\D)/, ''));
+
 /** A sixty-fourth of a quarter note: too little to hear or to print. */
 const SAME_TIME = 315;
 

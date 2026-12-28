@@ -23,7 +23,7 @@ test('a pattern is heard in a tab, and Hooktheory is asked with an account that 
   obsidian.web.answer = site.answer;
   await installEar(page, 'now');
   await obsidian.openApp();
-  await page.getByTestId('to-chords').click();
+  await page.getByTestId('door-chords').click();
   const pattern = page.getByTestId('pattern');
   await expect(pattern).toHaveAttribute('data-pattern', 'I-IV-V-I');
   await expect(page.getByTestId('what-next')).toContainText('old songs that anybody may have');

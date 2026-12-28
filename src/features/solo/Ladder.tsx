@@ -11,9 +11,9 @@ import { fetchInstrument, hasInstrument } from '../../audio/instruments';
 import { fetchPiano, hasPiano } from '../../audio/piano';
 import { besidePiano, centsFrom, type Rung } from '../../engine/solo/heights';
 import { useStage } from '../../ui/demos/kit';
-import { Lines, Named, spoken } from '../../ui/farsi';
+import { Lines, Named, useFarsi, useSpoken } from '../../ui/farsi';
 import { rem } from '../../ui/rem';
-import { aboutKey, BETWEEN, nameOf, onPiano, stayedFor } from './words';
+import { aboutKey, BETWEEN, onPiano, shortOf, stayedFor } from './words';
 
 /** A half step is so high, in rem, and this much is left over at both ends. */
 const STEP = 1.45;
@@ -49,6 +49,8 @@ export function Ladder(props: {
   onHome?: (midi: number) => void;
 }) {
   const { rungs, home, moved, sing, onHome, marked } = props;
+  const isFarsi = useFarsi();
+  const spoken = useSpoken();
   const [chosen, setChosen] = useState<number | null>(null);
   const [isComing, setComing] = useState(false);
   const stage = useStage();
@@ -113,8 +115,8 @@ export function Ladder(props: {
       <Lines of={props.says} />
       <div class="ladder-box" data-testid="ladder">
         <div class="ladder" style={{ height: rem(2 * SPARE + ((top - bottom) / 100) * STEP) }}>
-          <span class="ladder-head">پیانو</span>
-          <span class="ladder-head is-singer">خواننده</span>
+          <span class="ladder-head">{isFarsi ? 'پیانو' : 'Piano'}</span>
+          <span class="ladder-head is-singer">{isFarsi ? 'خواننده' : 'Singer'}</span>
           {keys.map((one) => (
             <button
               type="button"
@@ -125,7 +127,7 @@ export function Ladder(props: {
               data-testid="ladder-key"
               data-cents={one}
             >
-              <span>{signed(one / 100)}</span>
+              <span>{isFarsi ? signed(one / 100) : one === 0 ? '0' : shortOf(one, false)}</span>
             </button>
           ))}
           {rungs.map((one, i) => {
@@ -147,7 +149,7 @@ export function Ladder(props: {
                 data-testid="rung"
                 data-cents={cents}
               >
-                <span>{nameOf(cents)[0]}</span>
+                <span>{shortOf(cents, isFarsi)}</span>
               </button>
             );
           })}

@@ -39,6 +39,9 @@
   --rust: var(--card);
   --sage: var(--card);
   --slate: var(--card);
+  --moss: var(--card);
+  --bronze: var(--card);
+  --umber: var(--card);
   --tone-ink: var(--ink);
 
   --font-body: var(--font-interface);

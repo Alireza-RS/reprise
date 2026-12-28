@@ -10,9 +10,9 @@ import type { Met } from '../../engine/solo/answer';
 import type { Rung } from '../../engine/solo/heights';
 import type { Phrase } from '../../engine/solo/solo';
 import type { VoicePoint } from '../../engine/voice/line';
-import { spoken } from '../../ui/farsi';
+import { useFarsi, useSpoken } from '../../ui/farsi';
 import { SIGN } from '../voice/Graph';
-import { aboutPicture, leapsIn, nameOf } from './words';
+import { aboutPicture, leapsIn, shortOf } from './words';
 
 /** A silence longer than this breaks a line, in ms. */
 const BREAK = 60;
@@ -88,6 +88,8 @@ export function PhrasePicture(props: {
   isWhole?: boolean;
 }) {
   const { phrase, rungs, home, marks, isRunning, isWhole = false } = props;
+  const isFarsi = useFarsi();
+  const spoken = useSpoken();
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const voice = useRef<SVGPathElement>(null);
@@ -155,7 +157,9 @@ export function PhrasePicture(props: {
       class="voice-graph solo-graph"
       ref={box}
       role="img"
-      aria-label={spoken(aboutPicture(notes.length, leapsIn(flips) > 0, seconds, !!marks))}
+      aria-label={spoken(
+        aboutPicture(notes.length, isFarsi && leapsIn(flips) > 0, seconds, !!marks),
+      )}
       data-testid="solo-graph"
       data-notes={notes.length}
       data-flips={flips.length}
@@ -165,7 +169,7 @@ export function PhrasePicture(props: {
           {isHomeIn && (
             <svg class="solo-names" width={names} height={height}>
               <text x={names - 0.35 * unit} y={y(home) + 0.28 * unit}>
-                {nameOf(0)[0]}
+                {shortOf(0, isFarsi)}
               </text>
             </svg>
           )}

@@ -265,11 +265,12 @@ test('colours belong to one look: the others keep theirs, and light and dark eac
   await expect.poll(() => drawn(page)).toMatchObject({ look: 'nocturne', paper: '#0a1420' });
 });
 
-test('the gear leads to the settings from every page, and a link there works a second time', async ({
+test('the settings are in reach from every page, by the gear or in the menu, and a link there works a second time', async ({
   page,
 }) => {
   await openFresh(page);
   const gear = page.getByTestId('to-settings');
+  const menu = page.getByTestId('open-menu');
   for (const [width, height] of [
     [1280, 720],
     [360, 640],
@@ -283,7 +284,9 @@ test('the gear leads to the settings from every page, and a link there works a s
       'edit/small-waltz',
       'drums/small-waltz',
       'setup',
-      'roadmap',
+      'bring',
+      'bring/sing',
+      'beats',
       'about',
       'time',
       'instruments',
@@ -310,25 +313,34 @@ test('the gear leads to the settings from every page, and a link there works a s
     ]) {
       await page.goto(`./#/${path}`);
       await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
+      // The gear, where the menu stands beside the page. Otherwise the button that opens the menu, with the settings in it.
+      const [one, other] =
+        width > 900 && !path.startsWith('practise') ? [gear, menu] : [menu, gear];
+      await expect(other, `${path} at ${width}`).toHaveCount(0);
       const [a, b] = [
-        (await gear.boundingBox())!,
+        (await one.boundingBox())!,
         (await page.getByTestId('flip-scheme').boundingBox())!,
       ];
-      // (A page in Farsi runs from right to left, and so do these two.)
-      if (path === 'avaz') [a.x, b.x] = [b.x, a.x];
       const where = `${path} at ${width}`;
       expect(Math.abs(a.y - b.y), where).toBeLessThanOrEqual(1);
-      expect(b.x - (a.x + a.width), where).toBeGreaterThanOrEqual(4);
-      expect(b.x - (a.x + a.width), where).toBeLessThanOrEqual(12);
+      // (A page in Farsi runs from right to left, and so do these two.)
+      const [left, right] = path === 'avaz' ? [b, a] : [a, b];
+      expect(right.x - (left.x + left.width), where).toBeGreaterThanOrEqual(4);
+      expect(right.x - (left.x + left.width), where).toBeLessThanOrEqual(12);
       expect(Math.min(a.width, a.height), where).toBeGreaterThanOrEqual(38);
     }
   }
+  await menu.click();
+  await page.getByTestId('menu-settings').click();
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('main')).toHaveAttribute('data-testid', /practise|drill/);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('./#/songs');
   await expect(gear).toHaveAccessibleName('Settings');
   await gear.click();
   await expect(page.getByTestId('settings')).toBeVisible();
   await expect(gear).toHaveCount(0);
-  await page.goBack();
-  await expect(page.locator('main')).toHaveAttribute('data-testid', /practise|drill/);
 
   // From the first page by its own button, which has the word beside the gear.
   await page.goto('./#/');
@@ -341,6 +353,7 @@ test('the gear leads to the settings from every page, and a link there works a s
   await page.goto('./#/session');
   await expect(page.locator('main[data-testid]:not([data-testid="loading"])')).toBeVisible();
   await expect(gear).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
   await expect(page.getByTestId('flip-scheme')).toHaveCount(1);
 
   // The rows of looks have a link to their colours. The address then says so already, and it works again.
