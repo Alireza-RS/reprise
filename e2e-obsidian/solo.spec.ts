@@ -16,6 +16,8 @@ test('a recording of a solo voice is kept in the vault, with where it was moved 
   let { page } = obsidian;
   await obsidian.openApp();
   await obsidian.show('avaz');
+  // Its title is drawn as shapes, one for each of its two words.
+  await expect(page.locator('h1 svg')).toHaveCount(2);
   const buffer = wavOf(solo(DARAMAD, { home: 51.3 }).sound, 48_000);
   await page
     .getByTestId('solo-file')

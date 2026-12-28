@@ -16,6 +16,7 @@ import { middle } from '../../engine/voice/line';
 import type { Way } from '../../engine/voice/phrasing';
 import type { VoiceRange } from '../../engine/voice/range';
 import { InFarsi, Lines, Named } from '../../ui/farsi';
+import { Nastaliq } from '../../ui/Nastaliq';
 import { PageTop } from '../../ui/PageTop';
 import { DOOR, NAME as AVAZ } from '../solo/words';
 import { VoiceGraph } from './Graph';
@@ -294,7 +295,9 @@ export function VoiceScreen() {
       </section>
 
       <InFarsi class="card" data-testid="solo-door">
-        <h2 class="nastaliq">{AVAZ[0]}</h2>
+        <h2 class="nastaliq">
+          <Nastaliq text={AVAZ[0]} />
+        </h2>
         <p class="cap" lang="en" dir="ltr">
           {AVAZ[1]}
         </p>

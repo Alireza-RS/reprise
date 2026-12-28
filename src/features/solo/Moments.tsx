@@ -1,6 +1,6 @@
-// What meets somebody who comes to the pages of avaz: a singer they know of, at
-// the moment that makes one ask what that was. Nothing is asked of YouTube
-// before the press. Then its own player plays the film from that moment on.
+// What meets somebody who comes to the pages of avaz: a singer they know of, at a
+// moment that stays with whoever hears it. Nothing is asked of YouTube before the
+// press. Then its own player plays the film from that moment on.
 
 import { useSignalEffect } from '@preact/signals';
 import { useRef } from 'preact/hooks';
@@ -10,6 +10,7 @@ import { now, pause } from '../../app/player';
 import { useSwitch } from '../../ui/demos/kit';
 import { Beyt, Lines, Named, spoken } from '../../ui/farsi';
 import { useLeft } from '../../ui/Fold';
+import { Nastaliq } from '../../ui/Nastaliq';
 import { minutes } from './words';
 import { MOMENTS, ownPage, type Moment } from './famous';
 
@@ -38,7 +39,7 @@ export function Moments() {
   return (
     <section class="great" data-testid="great">
       <h2>
-        <Named of={['این دیگه چی بود؟', 'What on earth was that?']} />
+        <Named of={['لحظه‌های ماندگار', 'Unforgettable moments']} />
       </h2>
       <div class="screen" ref={screen} data-testid="screen">
         {isOn ? (
@@ -55,7 +56,9 @@ export function Moments() {
           />
         ) : (
           <button type="button" onClick={() => show(chosen)} data-testid="show">
-            <span class="nastaliq">{one.who[0]}</span>
+            <span class="nastaliq">
+              <Nastaliq text={one.who[0]} />
+            </span>
             <span class="fa">{one.what[0]}</span>
             <span class="cap" lang="en" dir="ltr">
               {nameOf(one)[1]}
@@ -90,7 +93,9 @@ export function Moments() {
               onClick={() => show(k)}
               data-testid={`moment-${k + 1}`}
             >
-              <span class="nastaliq">{it.who[0]}</span>
+              <span class="nastaliq">
+                <Nastaliq text={it.who[0]} />
+              </span>
               <span class="fa">{it.what[0]}</span>
               <span class="cap" lang="en" dir="ltr">
                 {nameOf(it)[1]}

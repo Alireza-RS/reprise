@@ -2,7 +2,11 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clock, digits, named, signed } from '../src/app/farsi';
+import { clock, digits, isFarsi, named, signed } from '../src/app/farsi';
+import drawn from '../borrowed/typefaces/nastaliq.json';
+import { AVAZ_LESSONS } from '../src/content/lessons/avaz';
+import { AVAZES, DASTGAHS } from '../src/features/solo/daramad';
+import { MOMENTS } from '../src/features/solo/famous';
 import { apartBy, listening, nameOf } from '../src/features/solo/words';
 
 /** Without the marks that keep it in its own order inside a line from right to left. */
@@ -28,6 +32,32 @@ describe('numbers in Farsi', () => {
       ['۳ کلید پیانو', '3 piano keys'],
     ]);
     expect([137, -210, 498].map((cents) => nameOf(cents)[1])).toEqual(['+1.4', '−2.1', '+5']);
+  });
+});
+
+describe('Nastaliq', () => {
+  it('is drawn as shapes wherever the app itself writes it (a new word is added in scripts/typefaces.py)', () => {
+    const source = readdirSync('src', { recursive: true, withFileTypes: true })
+      .filter((one) => /\.tsx?$/.test(one.name))
+      .map((one) => readFileSync(`${one.parentPath}/${one.name}`, 'utf8'))
+      .join('\n');
+    const verses = [...source.matchAll(/halves: \['(.+?)', '(.+?)'\]/g)].flatMap(([, a, b]) => [
+      a!,
+      b!,
+    ]);
+    expect(verses.length).toBeGreaterThanOrEqual(14);
+    const named = [
+      ...verses,
+      ...MOMENTS.map(({ who }) => who[0]),
+      ...[...DASTGAHS, ...AVAZES].map(({ name }) => `درآمد ${name[0]}`),
+      ...AVAZ_LESSONS.map(({ farsi }) => farsi!.title[0]),
+      'آواز سنتی',
+      'نت اصلی',
+      'دستگاه',
+      'تحریر',
+    ];
+    const words = new Set(named.flatMap((line) => line.split(' ')).filter(isFarsi));
+    expect([...words].filter((word) => !(word in drawn.words))).toEqual([]);
   });
 });
 

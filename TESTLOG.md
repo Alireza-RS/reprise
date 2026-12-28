@@ -3932,3 +3932,24 @@ several sentences said more than their sources do. All mended.
 
 Not proven here: nobody has heard any of it. Whether the levels of the game are too easy or too hard,
 and whether the things to try let one hear what the lessons say listeners heard, is for an ear to say.
+
+## Nastaliq with a clean edge (28 December 2026)
+
+Version 1.23.1, after somebody had looked at the titles and verses on the Persian pages: Nastaliq is
+cut by a reed, and here it looked soft at its edges, with its dots pulled apart. 1.22.3 had thinned
+the strokes and moved the dots, because the letters looked heavy. That was the wrong end of it: the
+typeface is as it was drawn again, and the words that the app itself writes in it are shapes now.
+
+| Measured | Before | Now |
+| --- | --- | --- |
+| Smooth joints of the outlines that had become kinks of more than 6 degrees | 2,379 of 22,838 | none: no outline is changed |
+| Light letters on the dark page, on a screenshot from Windows, against their true area | 19 % fatter, with a blue and an orange edge | filled exactly, no colour at the edge |
+| Size of the first verse on a computer | 30 pixels | 43 pixels |
+| The plugin's main file | 4.461 MB | 4.483 MB of the 4.5 that it may have |
+
+The verse that stands in two lines on a phone has more room between them: a dot of the first line
+touched a stroke of the second. The section with the famous singers is called "Unforgettable
+moments" now.
+
+Not proven here: the screen it was seen on. What Windows does to letters was imitated after that
+screenshot, and a shape is no letter to it.

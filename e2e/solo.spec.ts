@@ -205,11 +205,14 @@ test('the two halves of a line of verse are equally wide, side by side or one un
       await expect(verses.last()).toContainText(poem.halves[1]);
       const drawn = await verses.evaluateAll((all) =>
         all.map((verse) =>
-          [...verse.querySelectorAll('span')].map((half) => {
-            const letters = document.createRange();
-            letters.selectNodeContents(half);
-            const { left, right, top } = letters.getBoundingClientRect();
-            return { left, top, width: right - left };
+          [...verse.querySelectorAll(':scope > span')].map((half) => {
+            // Its words are shapes, and no letters of the screen, which have coloured edges on Windows.
+            const words = [...half.querySelectorAll('svg')].map((word) =>
+              word.getBoundingClientRect(),
+            );
+            const left = Math.min(...words.map((word) => word.left));
+            const right = Math.max(...words.map((word) => word.right));
+            return { left, top: words[0]!.top, width: right - left };
           }),
         ),
       );

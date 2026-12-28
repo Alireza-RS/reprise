@@ -1,4 +1,12 @@
 import { isFarsi } from '../app/farsi';
+import { Nastaliq } from './Nastaliq';
+
+/** The last word is the stressed one: what stands before it, and it. */
+function parted(title: string): [before: string, last: string] {
+  const text = title.trim();
+  const cut = text.lastIndexOf(' ') + 1;
+  return [text.slice(0, cut), text.slice(cut)];
+}
 
 /**
  * A heading's words with the last one marked as the stressed word, so that a
@@ -6,12 +14,11 @@ import { isFarsi } from '../app/farsi';
  * looks leave it as it is.
  */
 export function Stressed(props: { text: string }) {
-  const text = props.text.trim();
-  const cut = text.lastIndexOf(' ');
+  const [before, last] = parted(props.text);
   return (
     <>
-      {cut < 0 ? '' : text.slice(0, cut + 1)}
-      <em>{cut < 0 ? text : text.slice(cut + 1)}</em>
+      {before}
+      <em>{last}</em>
     </>
   );
 }
@@ -21,14 +28,20 @@ export function Stressed(props: { text: string }) {
  * title in Farsi is written in Nastaliq, on every page: a song may have one too.
  */
 export function Title(props: { text: string }) {
-  if (isFarsi(props.text))
+  if (isFarsi(props.text)) {
+    const [before, last] = parted(props.text);
     return (
       <h1 class="nastaliq" lang="fa">
         <span dir="rtl">
-          <Stressed text={props.text} />
+          {before && <Nastaliq text={before} />}
+          {before && ' '}
+          <em>
+            <Nastaliq text={last} />
+          </em>
         </span>
       </h1>
     );
+  }
   return (
     <h1>
       <Stressed text={props.text} />

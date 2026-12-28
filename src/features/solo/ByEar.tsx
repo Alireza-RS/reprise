@@ -12,6 +12,7 @@ import type { VoicePoint } from '../../engine/voice/line';
 import { useStage } from '../../ui/demos/kit';
 import { heldWith, HOME, sungAs } from '../../ui/demos/solo';
 import { Lines, Named } from '../../ui/farsi';
+import { Nastaliq } from '../../ui/Nastaliq';
 import { SmallLine } from './Picture';
 
 /** All of it sounds so many half steps higher than in the lessons: there the home note is that of the first opening. */
@@ -164,7 +165,9 @@ export function ByEar() {
         {WORDS.map(({ name, says, sounds, more }) => (
           <div key={name[1]}>
             <dt>
-              <span class="nastaliq">{name[0]}</span>
+              <span class="nastaliq">
+                <Nastaliq text={name[0]} />
+              </span>
               <span class="cap" lang="en" dir="ltr">
                 {name[1]}
               </span>

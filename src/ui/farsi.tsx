@@ -5,6 +5,7 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { Both, Verse } from '../app/farsi';
+import { Nastaliq, widthOf } from './Nastaliq';
 import { Rich } from './Rich';
 
 const FarsiFirst = createContext(false);
@@ -78,13 +79,19 @@ export function Named(props: { of: Both | string; isSentence?: boolean }) {
 /** What a screen reader says of a drawing or a mark: it may speak either language. */
 export const spoken = ([fa, en]: Both): string => `${fa} / ${en}`;
 
-/** A line of a poet. */
+/** A line of a poet, as large as there is room for it. */
 export function Beyt(props: { of: Verse }) {
   const { halves, en, by } = props.of;
+  const wide = halves.map(widthOf);
   return (
     <figure class="beyt" lang="fa" dir="rtl">
-      <blockquote>
-        <span>{halves[0]}</span> <span>{halves[1]}</span>
+      <blockquote style={wide.includes(null) ? {} : { '--half': Math.max(...wide.map(Number)) }}>
+        <span>
+          <Nastaliq text={halves[0]} />
+        </span>{' '}
+        <span>
+          <Nastaliq text={halves[1]} />
+        </span>
       </blockquote>
       <figcaption>
         <p class="en" {...ENGLISH}>

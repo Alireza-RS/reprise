@@ -97,6 +97,22 @@
   font-weight: 400;
   letter-spacing: 0;
 }
+/*
+ * A word drawn as a shape (ui/Nastaliq.tsx). It stands on the line as the letters of a typeface do,
+ * and reaches out of its box as they do.
+ */
+.pen {
+  display: inline-block;
+  height: 1em;
+  overflow: visible;
+  fill: currentColor;
+  vertical-align: baseline;
+}
+/* (What is set in the typeface itself lies on a ground of its own: there Windows leaves out the coloured fringes.) */
+:is(h1, h2) .penned {
+  display: inline-block;
+  will-change: transform;
+}
 h1.nastaliq {
   padding-inline: 0.22em 0.1em;
   font-size: calc(1.62 * var(--bar-title-size));
@@ -124,6 +140,8 @@ h2.nastaliq {
  * ever broken.
  */
 .beyt {
+  /* So many letters are as wide as the longer half of it. No verse of the app is longer than this. */
+  --half: 8.6;
   container-type: inline-size;
   margin: 0.4rem 0 1.7rem;
   text-align: center;
@@ -131,14 +149,15 @@ h2.nastaliq {
 .card .beyt {
   margin-top: 0.9rem;
 }
+/* (So large that both halves, the room between their words and 2.4 letters between the two fill the line.) */
 .beyt blockquote {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 4em;
+  gap: 0 2.4em;
   width: max-content;
   margin: 0 auto;
   padding: 0.5em 0 0.26em;
-  font-size: min(2.2rem, 4cqi);
+  font-size: min(2.9rem, calc(100cqi / (2 * var(--half) + 3.8)));
   line-height: 1.75;
   word-spacing: 0.1em;
   white-space: nowrap;
@@ -171,9 +190,11 @@ h2.nastaliq {
   color: var(--link);
 }
 @container (max-width: 42em) {
+  /* (No dot of the first half may touch a stroke of the second.) */
   .beyt blockquote {
     grid-template-columns: 1fr;
     font-size: min(2.2rem, 8.2cqi);
+    line-height: 2.1;
   }
 }
 
@@ -403,7 +424,7 @@ h2.nastaliq {
 }
 
 /*
- * ---- What the page begins with: a singer at the moment that makes one ask what that was ----
+ * ---- What the page begins with: a famous singer at a moment that stays with whoever hears it ----
  * A screen, dark like the card of the home page that everything begins with, and under it the names
  * of all of them. The film takes the place of what is written on the screen.
  */
@@ -531,7 +552,7 @@ h2.nastaliq {
   align-content: start;
   width: 100%;
   height: 100%;
-  padding: 0.15rem 0.4rem 0.7rem;
+  padding: 0.45rem 0.4rem 0.7rem;
   color: inherit;
   text-align: start;
   background: none;
@@ -544,8 +565,8 @@ h2.nastaliq {
   background: color-mix(in srgb, var(--soft) 45%, transparent);
 }
 .singers .nastaliq {
-  font-size: 1.62rem;
-  line-height: 1.9;
+  font-size: 2.1rem;
+  line-height: 2.05;
 }
 /* (The second it begins at stands at the far end of the line of the name.) */
 .singers .at {
@@ -576,6 +597,9 @@ h2.nastaliq {
 @container (max-width: 34em) {
   .singers {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .singers .nastaliq {
+    font-size: 1.62rem;
   }
 }
 @container (max-width: 20em) {

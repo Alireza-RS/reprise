@@ -1079,7 +1079,7 @@ is learned by ear: a master sings a phrase, and the pupil gives it back. The pag
 (traditional avaz), which opens from the page "Voice", does that with a recording. It works for
 anybody who sings alone.
 
-- **What on earth was that?** The page begins with a famous singer on a dark screen: Mohammad-Reza
+- **Unforgettable moments.** The page begins with a famous singer on a dark screen: Mohammad-Reza
   Shajarian, singing beside a desk in the office of the radio station NPR. One press plays the
   film there, from the second that listeners write about. Seven more stand below it, by him, his
   son Homayoun, Homeyra, Hayedeh and Sohrab Pournazeri. A program cannot hear that a singer is
@@ -1098,9 +1098,11 @@ anybody who sings alone.
   hear. All the rest is folded away until you want it, and stays open once you have opened it.
 - **In Farsi.** This page, those behind it and the two lessons that go with it are written in
   Farsi, with the English under every line, and run from right to left. Titles and poems are in
-  Nastaliq, and the two halves of a line of verse are equally wide. What is read or pressed is in
-  Zar. The Farsi is the spoken one, and it is meant for somebody who knows the language and has
-  never studied the music.
+  Nastaliq, and the two halves of a line of verse are equally wide. The app draws its own titles
+  and verses as shapes, so that their edges are as sharp as a reed cuts them on every screen: the
+  letters of a screen have coloured fringes on Windows. What is read or pressed is in Zar. The
+  Farsi is the spoken one, and it is meant for somebody who knows the language and has never
+  studied the music.
 - **A recording.** The openings of the seven dastgah and the five avaz open when their names are
   touched. Farahnaz Sahebghalam and Reza Zalpour sing them without an instrument, and the app
   fetches them from the archive of the music university in Graz (KUG, CC BY-NC-ND 4.0). A file of
@@ -2005,10 +2007,9 @@ for them: Cormorant Garamond, Playfair Display and DM Mono, each under the
 SIL Open Font License 1.1. So do those of the pages in Farsi, in every look:
 IranNastaliq, drawn by Hossein Zahedi, and IRZar, both of the Information
 Technology Organization of Iran and under the same licence. Only the letters of
-Farsi are left in them, and the Nastaliq is drawn a little lighter, with its dots
-further apart. The licence asks for a new name then, so they are called Avaz
-Nastaliq and Avaz Zar (`borrowed/typefaces/`). The licence texts are in
-`public/licences/`.
+Farsi are left in them, each as it was drawn. The licence asks for a new name
+then, so they are called Avaz Nastaliq and Avaz Zar (`borrowed/typefaces/`). The
+licence texts are in `public/licences/`.
 
 The piano is the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano)
 by Alexander Holm, under the Creative Commons licence Attribution 3.0, cut and evened out for the

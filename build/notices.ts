@@ -66,7 +66,7 @@ export function thirdPartyText(folders: Iterable<string>): string {
   const entries: string[] = [];
   for (const folder of [...folders].sort()) {
     // The typefaces have licence texts of their own, beside this list.
-    if (folder.includes('/node_modules/@fontsource')) continue;
+    if (/\/node_modules\/@fontsource|\/borrowed\/typefaces$/.test(folder)) continue;
     const manifest = join(folder, 'package.json');
     if (!existsSync(manifest)) throw new Error(`No package.json in ${folder}`);
     const pkg = JSON.parse(readFileSync(manifest, 'utf8')) as {
