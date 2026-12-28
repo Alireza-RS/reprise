@@ -33,6 +33,11 @@ export const barNow = computed(() => {
   const { piece } = now.value ?? {};
   return piece ? barAt(piece.bars, position.value) : 0;
 });
+/** Which bar of its page that is. Where a part is played twice its bars come twice. */
+export const pageBarNow = computed(() => {
+  const bar = now.value?.piece.bars[barNow.value];
+  return bar?.page ?? barNow.value;
+});
 /** How much of that bar is over, in eighths of it: a picture need not be drawn more often than that. */
 export const shareNow = computed(() => {
   const { piece } = now.value ?? {};

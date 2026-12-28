@@ -767,7 +767,8 @@ export function asPlayed(
     bars: bars.map(({ at, bar }) => {
       const beat = beatTicksFor(holds[bar]!.meter);
       const beats = timed[bar]!.length / beat;
-      return { at: clock(at), number: barNumber(sheet, bar), beats, ...inThrees(beat) };
+      const number = barNumber(sheet, bar);
+      return { at: clock(at), number, page: bar, beats, ...inThrees(beat) };
     }),
     voices: sheet.voices.map((voice, v) => ({ ...voice, isSung: sung[v]! })),
     players,
@@ -909,11 +910,11 @@ export function songAsPlayed(known: Known, isSteady = false): Performance<number
   );
   const sung = sungAmong(said, spansIn(score));
   let start = 0;
-  const bars = score.playOrder.map((index): PieceBar => {
-    const { number, lengthTicks } = score.bars[index]!;
+  const bars = score.playOrder.map((page): PieceBar => {
+    const { number, lengthTicks } = score.bars[page]!;
     const at = clock(start);
     start += lengthTicks;
-    return { at, number, beats: lengthTicks / score.beatTicks, ...inThrees(score.beatTicks) };
+    return { at, number, page, beats: lengthTicks / score.beatTicks, ...inThrees(score.beatTicks) };
   });
   return performed({
     lines,

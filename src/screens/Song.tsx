@@ -265,6 +265,7 @@ export function SongScreen(props: { songId: string }) {
         <div ref={sheet}>
           <Notation
             abc={cut.abc}
+            need={cut.need}
             lit={{ piece: piece.name, charOf }}
             dim={outside}
             label={`The notation of ${song.title}`}

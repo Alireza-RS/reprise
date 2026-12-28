@@ -3953,3 +3953,34 @@ moments" now.
 
 Not proven here: the screen it was seen on. What Windows does to letters was imitated after that
 screenshot, and a shape is no letter to it.
+
+## Bars of one size, and the words in plain English (28 December 2026)
+
+Version 1.23.2. Whoever followed a piece while it played saw its bars and notes grow and shrink from
+one line to the next. Tried on 196 pieces of the free ones, at the width of a phone, with the words
+that 1.23.0 had put over the notes and without them: the words had a part in it, but the cause was an
+older one. Each line of bars was stretched to the edge of the page by itself, and a crowded one drawn
+smaller. Now the whole piece decides once how wide a beat is. And every word over the notes has its
+meaning on the same page: 3,743 different ones were counted on the pages of the free pieces, and
+looked through.
+
+| Measured | Before | Now |
+| --- | --- | --- |
+| Pieces of 196 whose notes change size by more than 2 % while they play, on a phone | 78 (58 without the words) | none |
+| Pieces of 196 with a bar that is wider than a phone; the page then moves sideways with the music | 0: it was squeezed | 10 |
+| Pieces with repeats in which the picture loses its place once a part comes again | 749 of 751 | none |
+| Words over the notes that are explained or are English | none | 21,606 of 21,914 |
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,048, all pass |
+| 189 of the browser tests, all that draw or play notes | all pass, two of them with new expectations: a piece may be drawn up to a fifth smaller where that brings another bar onto each line |
+| A word pressed inside Obsidian 1.15.1 | says what it means beside itself |
+| The plugin's main file | 4.445 MB of the 4.5 that it may have |
+
+The drawing library's own way of spacing by time knows no bars, so the app has its own now
+(`src/engine/score/room.ts`, `src/ui/grid.ts`), and the half of that library that the app never used is left out.
+
+Not proven here: a real phone. The meanings are written by the app's makers after the usual music
+dictionaries' sense, and nobody who teaches music has read them through.

@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { overBudget } from './build/budget.ts';
+import { drawingOnly } from './build/drawing.ts';
 import { facts, version } from './build/facts.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
 import { packedText } from './build/packed.ts';
@@ -100,5 +101,5 @@ export default defineConfig(({ mode }) => ({
       output: { exports: 'named', codeSplitting: false },
     },
   },
-  plugins: [packedText(), pluginFiles(mode === 'vault')],
+  plugins: [drawingOnly(), packedText(), pluginFiles(mode === 'vault')],
 }));

@@ -1123,6 +1123,65 @@ td {
 .notation .n-wrong {
   color: var(--bad);
 }
+/* Words over the notes that say what they mean when they are pressed. */
+.notation svg .n-said {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+/* What they all mean, under the notes. */
+.said {
+  margin-block: 0.6rem;
+}
+.said p {
+  margin: 0;
+}
+.said dl {
+  margin: 0.3rem 0;
+  columns: 26em auto;
+  column-gap: 1.6rem;
+}
+.said dl > div {
+  break-inside: avoid;
+  padding: 0.12rem 0 0.12rem 0.6rem;
+  border-left: 3px solid transparent;
+}
+/* The words that have come last while the piece plays. */
+.said .now {
+  border-left-color: var(--link);
+}
+.said dt,
+.said-word {
+  font-style: italic;
+  font-weight: 600;
+}
+.said dt {
+  display: inline;
+  margin-right: 0.2em;
+}
+.said dd {
+  display: inline;
+  margin: 0;
+}
+.said-beside {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px color-mix(in srgb, #000 22%, transparent);
+}
+.said-beside p {
+  margin: 0;
+}
+.said-beside p + p {
+  margin-top: 0.3rem;
+}
 /*
  * Shapes drawn beside marked notes, so that the mark does not rest on colour:
  * a pointer under the note to play now, a cross over a note played wrong.

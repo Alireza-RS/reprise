@@ -264,12 +264,11 @@ function Written({ song, piece }: { song: Song; piece: string }) {
     () => (isNarrow ? inHalves(score, isCut ? SOME_BARS : undefined) : null),
     [score, isNarrow, isCut],
   );
-  const cut = useMemo(
-    () =>
-      halves ??
-      (isCut ? excerpt(score, bars[0]!.number, bars[SOME_BARS - 1]!.number) : wholeTune(score)),
-    [score, halves, isCut],
+  const whole = useMemo(
+    () => (isCut ? excerpt(score, bars[0]!.number, bars[SOME_BARS - 1]!.number) : wholeTune(score)),
+    [score, isCut],
   );
+  const cut = halves ?? whole;
   const charOf = useMemo(
     () => (mark: Mark) => (typeof mark === 'number' ? cut.charAt(mark) : null),
     [cut],
@@ -278,6 +277,7 @@ function Written({ song, piece }: { song: Song; piece: string }) {
     <div ref={box}>
       <Notation
         abc={cut.abc}
+        need={whole.need}
         lit={{ piece, charOf }}
         label={`The rhythm of ${title}`}
         asItStands={halves !== null}

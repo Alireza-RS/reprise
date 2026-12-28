@@ -383,7 +383,7 @@ test('in a tune that waits for each note, the note to play is in sight every tim
       .locator('.notation')
       .first()
       .evaluate((el) => el.scrollHeight - el.clientHeight);
-    expect(more, where).toBeGreaterThan(40);
+    expect(more, where).toBeGreaterThan(20);
     const notes = chunkNotes(skill);
     await watch(page, '.dock .keys');
     // A wrong key first: what is said about it takes no room away from the notes.

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
+import { drawingOnly } from './build/drawing.ts';
 import { brand, builtAt, commit, facts, version } from './build/facts.ts';
 import { packageFolders, thirdPartyText } from './build/notices.ts';
 import { packedText } from './build/packed.ts';
@@ -69,7 +70,10 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 900,
   },
+  // (The server for developers packs a library by itself before it hands it out.)
+  optimizeDeps: { rolldownOptions: { plugins: [drawingOnly()] } },
   plugins: [
+    drawingOnly(),
     packedText(),
     pieces(),
     instruments(),

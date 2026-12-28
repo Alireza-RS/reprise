@@ -5,8 +5,10 @@ import { goAlong } from '../app/host';
 import { allLights, isOn, useLights } from '../app/player';
 import { prefs } from '../app/state';
 import type { Mark } from '../engine/player/piece';
+import type { Need } from '../engine/score/room';
 import { draw, type Drawing } from './drawing';
 import { rem } from './rem';
+import { Said, type Telling } from './Said';
 
 export interface NotationProps {
   abc: string;
@@ -29,6 +31,8 @@ export interface NotationProps {
   lit?: { piece: string; charOf: (mark: Mark) => number | null | undefined };
   /** Whoever wrote the text has broken its lines for the room there is. */
   asItStands?: boolean;
+  /** For some bars of a piece: what all of it asks for, so that its notes keep one size wherever it is. */
+  need?: Need;
   /** What lies over the drawing, such as a mark on the note that is being changed. It is asked for whenever the drawing has changed. */
   over?: (drawing: Drawing) => ComponentChildren;
 }
@@ -109,6 +113,7 @@ const MARGIN = 48;
  * of sight is there at once.
  */
 function keepInView(box: HTMLElement, mark: Element): void {
+  keepBeside(box, mark);
   const seen = box.getBoundingClientRect();
   const at = mark.getBoundingClientRect();
   const margin = Math.min(MARGIN, seen.height / 4);
@@ -120,16 +125,34 @@ function keepInView(box: HTMLElement, mark: Element): void {
   });
 }
 
+/**
+ * The same to both sides, for a bar that is wider than its box. Every line is seen from its beginning for as
+ * long as that can be, and further on more of what comes than of what has been.
+ */
+function keepBeside(box: HTMLElement, mark: Element): void {
+  if (box.scrollWidth <= box.clientWidth) return;
+  const seen = box.getBoundingClientRect();
+  const at = mark.getBoundingClientRect();
+  const last = seen.width - Math.min(MARGIN, seen.width / 4);
+  /** How far from the beginning of the line it stands. */
+  const from = at.left - seen.left + box.scrollLeft;
+  const isSeen = at.left >= seen.left && at.right <= seen.left + last;
+  const left = from + at.width <= last ? 0 : isSeen ? box.scrollLeft : from - seen.width / 5;
+  if (left !== box.scrollLeft) box.scrollTo({ left, behavior: 'instant' });
+}
+
 /** Lights up what sounds of a piece, in all voices, note by note. It touches the drawing itself, so that nothing is laid out anew. */
 function Sounding(props: {
   charOf: (mark: Mark) => number | null | undefined;
   drawing: RefObject<Drawing | null>;
-  /** The box that is scrolled to keep them in view. Without one the page goes along. */
   box: HTMLElement | null;
+  /** The box is scrolled to keep them in view. Otherwise the page goes along. */
+  follow: boolean;
   /** Counts the drawings. */
   drawn: number;
+  telling: Telling;
 }) {
-  const { drawing, charOf, box, drawn } = props;
+  const { drawing, charOf, box, follow, drawn, telling } = props;
   useLights();
   useEffect(() => {
     let on = new Set<Element>();
@@ -148,15 +171,19 @@ function Sounding(props: {
       on = next;
       const [first] = next;
       if (!first) return;
-      if (box) keepInView(box, first);
-      else if (last && !first.closest('[role="dialog"]')) goAlong(last, first);
+      telling.current?.(next);
+      if (box && follow) keepInView(box, first);
+      else {
+        if (box) keepBeside(box, first);
+        if (last && !first.closest('[role="dialog"]')) goAlong(last, first);
+      }
       last = first;
     });
     return () => {
       end();
       for (const node of on) node.classList.remove('n-lit');
     };
-  }, [charOf, box, drawn]);
+  }, [charOf, box, follow, drawn]);
   return null;
 }
 
@@ -166,15 +193,13 @@ function staffWidthFor(boxWidth: number, scale: number, size: number): number {
   return Math.round(Math.max(240 / Math.max(1, size), Math.min(760 / Math.min(1, size), fits)));
 }
 
-/** How many times smaller than usual a crowded bar may be drawn. */
-const SMALLEST = 1.3;
-
 /** Draws ABC text as standard notation, and can mark single notes. */
 export function Notation(props: NotationProps) {
   const host = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const drawing = useRef<Drawing | null>(null);
+  const telling: Telling = useRef(null);
   const size = props.size ?? prefs.value.notationSize / 100;
   // The width of the space available, in steps, so that a phone gets fewer bars per line instead of smaller notes.
   const [width, setWidth] = useState(0);
@@ -202,6 +227,7 @@ export function Notation(props: NotationProps) {
     const el = host.current;
     if (!el || width === 0) return;
     const scale = props.scale ?? (props.single ? 1.5 : 1.15);
+    const hadWords = !!drawing.current?.said.length;
     drawing.current = draw(el, props.abc, {
       staffWidth: props.single ? 130 : staffWidthFor(width, scale, size),
       scale,
@@ -209,12 +235,12 @@ export function Notation(props: NotationProps) {
       ...(props.transpose ? { transpose: props.transpose } : {}),
       ...(isCovered ? { isWritten: true } : {}),
       ...(props.asItStands ? { asItStands: true } : {}),
+      ...(props.need ? { need: props.need } : {}),
     });
-    // A bar with very many notes is drawn smaller to fit, but not too small to read: then the page is moved sideways.
-    const { excess } = drawing.current;
-    sheet.current!.style.minWidth = excess > SMALLEST ? `${(100 * excess) / SMALLEST}%` : '';
-    if (isCovered || props.lit) setDrawn((n) => n + 1);
-  }, [props.abc, props.transpose, props.single, props.scale, size, width, isCovered]);
+    const { wider, said } = drawing.current;
+    sheet.current!.style.minWidth = wider > 1 ? `${100 * wider}%` : '';
+    if (isCovered || props.lit || hadWords || said.length > 0) setDrawn((n) => n + 1);
+  }, [props.abc, props.transpose, props.single, props.scale, props.need, size, width, isCovered]);
 
   useEffect(() => {
     const el = host.current;
@@ -240,8 +266,9 @@ export function Notation(props: NotationProps) {
     if (box && mark) keepInView(box, mark);
   });
 
+  const { said = [] } = drawing.current ?? {};
   // The drawing library restyles the element it draws into, so it gets a plain inner element of its own.
-  return (
+  const music = (
     <div
       ref={frame}
       class={`notation${props.single ? ' single' : ''}${props.follow ? ' follow' : ''}`}
@@ -257,10 +284,26 @@ export function Notation(props: NotationProps) {
         <Sounding
           charOf={props.lit!.charOf}
           drawing={drawing}
-          box={props.follow ? frame.current : null}
+          box={frame.current}
+          follow={props.follow === true}
           drawn={drawn}
+          telling={telling}
         />
       )}
     </div>
+  );
+  return (
+    <>
+      {music}
+      {said.length > 0 && (
+        <Said
+          said={said}
+          notes={frame.current}
+          isListed={!isCovered && !props.asItStands}
+          isLit={isLit}
+          telling={telling}
+        />
+      )}
+    </>
   );
 }

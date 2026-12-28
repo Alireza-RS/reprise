@@ -3,8 +3,18 @@
 // afterwards where on the picture each note of the text is.
 
 import abcjs from 'abcjs';
-import { lineStarts, lineStartsAsWritten, relining, wrapsWell } from '../engine/score/lines';
+import { lineStartsAsWritten, relining, type Relined } from '../engine/score/lines';
+import {
+  linesIn,
+  needOf,
+  needsOf,
+  settingOf,
+  textsIn,
+  type Need,
+  type Setting,
+} from '../engine/score/room';
 import { keepWhole } from './edges';
+import { layLine, type Line, type News } from './grid';
 import { setWedges } from './wedges';
 
 export interface HowToDraw {
@@ -19,6 +29,8 @@ export interface HowToDraw {
   isWritten?: boolean;
   /** The lines of the text are the lines of the page. */
   asItStands?: boolean;
+  /** What the piece asks for of which this is a part, so that all its parts are drawn in one size. */
+  need?: Need;
 }
 
 /** A box on the page, in pixels from the top left corner of the element the music is drawn in. */
@@ -41,14 +53,26 @@ export interface Spot extends Box {
 
 export interface Drawing {
   /**
-   * How much wider the music is than the room it was given: 1 when it fits. A
-   * single bar can hold more notes than a phone's line has room for.
+   * How many times wider than its box the picture has to be: 1 when it fits. A single bar can
+   * hold more notes than a phone's line has room for, and then the page is moved sideways.
    */
-  excess: number;
+  wider: number;
   /** What was drawn for the note, chord or rest at a place in the text. */
   at(char: number): Element[];
   /** Where that is. What is not printed has a place too: the one that was kept free for it. */
   spot(char: number): Spot | null;
+  /** The words over the notes, in the order in which they are come to. */
+  said: readonly Words[];
+}
+
+/** Some words over the notes. */
+export interface Words {
+  /** All of them. On the page the last ones may be missing for want of room. */
+  text: string;
+  /** Where they are printed. */
+  printed: readonly SVGElement[];
+  /** The note they stand over, which lights up with them. */
+  notes: readonly Element[];
 }
 
 /** What the drawing library keeps about one note, rest or bar line. */
@@ -64,9 +88,14 @@ interface Tune {
 /** How far to both sides of a note a sign still counts as under it, in pixels: half a finger. */
 const NEAR = 24;
 
-const NOTHING: Drawing = { excess: 1, at: () => [], spot: () => null };
+/** Free room to both sides of the lines. */
+const PADDING = 4;
+/** Where the page is not set in one size, a line that is too long is drawn so many times smaller at the most. */
+const SMALLEST = 1.3;
 
-/** As close as the notes of a tune may stand on a line, and as many bars as it is best to have on one. */
+const NOTHING: Drawing = { wider: 1, at: () => [], spot: () => null, said: [] };
+
+/** As close as the notes of a line may stand that somebody writes, and as many bars as it is best to have on one. */
 const SPACING = { minSpacing: 1.5, maxSpacing: 2.6, preferredMeasuresPerLine: 4 };
 /** Several staves one above the other are tall, so there the notes stand closer and the lines hold more. */
 const SPACING_OF_MANY = 1.2;
@@ -77,45 +106,73 @@ const SPACING_OF_MANY = 1.2;
  * and there they seem to belong to that one. (Whoever says one of these has to say them all.)
  */
 const PLACES = '%%vocal below\n%%volume below\n%%dynamic below\n%%ornament above\n';
-const placed = (abc: string) => abc.replace('\n', `\n${PLACES}`);
 
-/** The text with its lines broken for the room there is, where the drawing library cannot be left to do that. */
-function fitted(abc: string, how: HowToDraw): ReturnType<ReturnType<typeof relining>> | null {
-  if (how.single || how.asItStands || (wrapsWell(abc) && !how.isWritten)) return null;
-  try {
-    const set = relining(abc);
-    // All bars on one line, to see how much room each of them needs.
-    const [measured] = abcjs.tuneMetrics(set([0]).abc, { scale: how.scale } as never);
-    const [line] = measured?.sections ?? [];
-    if (!line) return null;
-    const spacing = /^V:/m.test(abc) ? SPACING_OF_MANY : SPACING.minSpacing;
-    const room = (how.staffWidth - line.left) / spacing / how.scale;
-    const breaks = how.isWritten ? lineStartsAsWritten : lineStarts;
-    return set(breaks(line.measureWidths, room, SPACING.preferredMeasuresPerLine));
-  } catch {
-    // Something the app's own reader does not know. It is drawn as it stands.
-    return null;
-  }
+/** The text with its lines broken for the room there is, and how its bars and its words for the speed are set. */
+interface Fitted extends Relined {
+  setting?: Setting;
+  speed?: number;
+}
+
+type Reading = ReturnType<typeof relining>;
+
+/** For a page that is being written: its lines hold what fits, and the drawing library spaces them. */
+function asWritten(abc: string, { set }: Reading, how: HowToDraw): Fitted | null {
+  // All bars on one line, to see how much room each of them needs.
+  const [measured] = abcjs.tuneMetrics(set([0]).abc, { scale: how.scale } as never);
+  const [line] = measured?.sections ?? [];
+  if (!line) return null;
+  const spacing = /^V:/m.test(abc) ? SPACING_OF_MANY : SPACING.minSpacing;
+  const room = (how.staffWidth - line.left) / spacing / how.scale;
+  return set(lineStartsAsWritten(line.measureWidths, room, SPACING.preferredMeasuresPerLine));
+}
+
+function fitted(abc: string, reading: Reading, how: HowToDraw): Fitted | null {
+  if (how.asItStands) return null;
+  if (how.isWritten) return asWritten(abc, reading, how);
+  const { sheet, set } = reading;
+  const needs = needsOf(sheet);
+  const setting = settingOf(how.need ?? needOf(sheet, needs), how.staffWidth);
+  const texts = textsIn(sheet, setting.room);
+  return { ...set(linesIn(needs, setting), texts.sheet), setting, speed: texts.speed };
 }
 
 /** Draws a text into an element, in place of what was there. */
 export function draw(host: HTMLElement, abc: string, how: HowToDraw): Drawing {
-  const own = fitted(abc, how);
+  let own: Fitted | null = null;
+  let page: Reading | null = null;
+  try {
+    page = how.single ? null : relining(abc);
+    own = page && fitted(abc, page, how);
+  } catch {
+    // Something the app's own reader does not know. It is drawn as it stands.
+  }
+  const setting = own?.setting;
+  let news: News = [];
+  /** (The library calls this for each line, with what puts its notes as close together as they can be.) */
+  const lay = (line: Line, pack: () => void) => {
+    news = layLine(line, pack, setting!, PADDING, news);
+  };
+  const room = setting?.room ?? how.staffWidth;
+  // (The library takes the size of letters in points.)
+  const head = own?.speed
+    ? `${PLACES}%%tempofont "Times New Roman" ${0.75 * own.speed} bold\n`
+    : PLACES;
   let tune: Tune | undefined;
   try {
-    [tune] = abcjs.renderAbc(host, placed(own?.abc ?? abc), {
+    [tune] = abcjs.renderAbc(host, (own?.abc ?? abc).replace('\n', `\n${head}`), {
       add_classes: true,
       responsive: 'resize',
-      staffwidth: how.staffWidth,
+      staffwidth: room,
       scale: how.scale,
       paddingtop: 6,
       // Room under the lowest note for the pointer that marks the note to play.
       paddingbottom: how.single ? 6 : 20,
-      paddingleft: 4,
-      paddingright: 4,
+      paddingleft: PADDING,
+      paddingright: PADDING,
       selectTypes: false,
       // Lines are refilled to the width at hand; the line breaks in the text are only a suggestion.
       ...(how.single || how.asItStands || own ? {} : { wrap: SPACING }),
+      ...(setting ? { timeBasedLayout: { lay } } : {}),
       ...(how.transpose ? { visualTranspose: how.transpose } : {}),
     } as never) as unknown as Tune[];
   } catch {
@@ -143,7 +200,7 @@ export function draw(host: HTMLElement, abc: string, how: HowToDraw): Drawing {
   const find = (char: number) => {
     const inText = own ? own.charAt(char) : char;
     if (inText === null) return null;
-    const here = inText + PLACES.length;
+    const here = inText + head.length;
     let [from, to] = [0, all.length];
     while (from < to) {
       const middle = (from + to) >> 1;
@@ -186,10 +243,29 @@ export function draw(host: HTMLElement, abc: string, how: HowToDraw): Drawing {
     return { ...spot, under: Math.max(...edges) };
   };
 
+  const at = (char: number): Element[] => find(char)?.drawn.abselem?.elemset ?? [];
+  const textsAt = (nodes: readonly Element[], name: string) =>
+    nodes.flatMap((node) => [...node.querySelectorAll<SVGElement>(`text[data-name="${name}"]`)]);
+  const said = (page?.said ?? []).map(({ char, text }): Words => {
+    const notes = at(char);
+    return { text, notes, printed: textsAt(notes, 'annotation') };
+  });
+  const { mood } = page?.sheet ?? {};
+  const [first] = all;
+  if (mood)
+    said.unshift({
+      text: mood,
+      printed: textsAt([host], 'pre'),
+      notes: first?.drawn.abselem?.elemset ?? [],
+    });
+
   const wide = host.querySelector('svg')?.viewBox.baseVal.width ?? 0;
+  const excess = how.single ? 1 : wide / (room + 2 * PADDING);
   return {
-    excess: how.single ? 1 : Math.max(1, wide / (how.staffWidth + 16)),
-    at: (char) => find(char)?.drawn.abselem?.elemset ?? [],
+    // (What is too long by a hair is not worth a page that moves.)
+    wider: setting ? (excess > 1.02 ? excess : 1) : Math.max(1, excess / SMALLEST),
+    at,
+    said,
     spot(char) {
       const found = find(char);
       if (!found) return null;

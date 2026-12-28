@@ -4,6 +4,7 @@
 // there. Notes outside the bars are still shown; the caller dims them.
 
 import { readPlaced, writeSheet } from './abc';
+import { needOf, type Need } from './room';
 import type { Score, ScoreNote } from './score';
 import { onlyVoices, someBars } from './sheet';
 
@@ -13,6 +14,8 @@ export interface Excerpt {
   charAt(startChar: number): number | null;
   /** The notes of the chosen bars, all voices that are shown. */
   notes: ScoreNote[];
+  /** How much room the whole tune asks for. */
+  need: Need;
 }
 
 /** How many bars stand on a line. */
@@ -60,6 +63,7 @@ export function excerpt(
       (n) => n.bar >= fromBar && n.bar <= toBar && voices.includes(n.voice),
     ),
     charAt: (startChar) => moved.get(startChar) ?? null,
+    need: needOf(onlyVoices(sheet, voices)),
   };
 }
 
@@ -88,5 +92,6 @@ export function wholeTune(score: Score): Excerpt {
       const line = shifts.find((l) => startChar >= l.from && startChar < l.to);
       return line ? startChar - line.by : null;
     },
+    need: needOf(pageOf(score).sheet),
   };
 }

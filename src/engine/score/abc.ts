@@ -205,7 +205,7 @@ const heldInto = (sheet: Sheet, bar: number, voice: number): SheetPitch[] =>
  * the order of time, because a sign in one voice changes what the eye reads in
  * another on the same staff.
  */
-function signTable(sheet: Sheet, holds: readonly { key: SheetKey }[]): SignTable {
+export function signTable(sheet: Sheet, holds: readonly { key: SheetKey }[]): SignTable {
   return sheet.bars.map((bar, b) => {
     const inKey = signed(holds[b]!.key);
     const own = sheet.voices.map(() => new Map<string, number>());

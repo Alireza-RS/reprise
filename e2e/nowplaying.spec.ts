@@ -451,3 +451,75 @@ test('on a phone a song keeps the note that sounds in sight, and no sign of its 
   );
   expect(Math.max(...over)).toBeLessThanOrEqual(0);
 });
+
+test('the words over the notes say what they mean, and while a piece plays its bars and notes keep one size', async ({
+  page,
+}) => {
+  // Bars with one note and bars with sixteen, words over some of them, and a bar with two sharps more.
+  const quick = 'CDEF GABc cBAG FEDC'.replace(/([A-Gc])/g, '$1/');
+  const abc = [
+    'X:1',
+    'T:A Walk with Words',
+    'M:4/4',
+    'L:1/8',
+    'Q:"Andante" 1/4=240',
+    'K:C',
+    `C8 | "^dolce"E4 G4 | c8 | C2 E2 G2 c2 | ${quick} | "^poco rit."${quick} | C8 | G8 |`,
+    `${'C8 | E4 G4 | c8 | G8 |\n'.repeat(3)}[K:D] "^a tempo"${quick} | D8 | "^As if half asleep"A8 | D8 |]`,
+    '',
+  ].join('\n');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installRoom(page, { gain: 0 });
+  await openFresh(page);
+  await page.goto('./#/add');
+  await page.getByTestId('song-file').setInputFiles({
+    name: 'words.abc',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(abc),
+  });
+  const offer = page.getByTestId('offer');
+
+  const said = offer.getByTestId('said');
+  await expect(said).toContainText('Andante At a walking pace.', { useInnerText: true });
+  await expect(said).toContainText('Sweetly.');
+  // (What is English already needs no explanation.)
+  await expect(said).not.toContainText('asleep');
+  // A finger on the word itself.
+  const dolce = offer.locator('.notation text', { hasText: 'dolce' }).first();
+  await dolce.scrollIntoViewIfNeeded();
+  await dolce.click();
+  await expect(page.getByTestId('said-beside')).toContainText('Sweetly. (Italian) Gentle and soft');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('said-beside')).toHaveCount(0);
+  await expect(offer).toBeVisible();
+
+  /** How large the notes are, and how wide each kind of line. */
+  const sizes = (box: string) =>
+    // (Asked in one go: a page that is turned has another drawing.)
+    page.evaluate((from) => {
+      const svg = document.querySelector<SVGSVGElement>(`${from} .notation svg`)!;
+      const { a } = svg.getScreenCTM()!;
+      const heads = [...svg.querySelectorAll('.abcjs-notehead')].map(
+        (head) => head.getBoundingClientRect().height,
+      );
+      return `${a.toFixed(3)} ${Math.min(...heads).toFixed(1)}`;
+    }, `[data-testid="${box}"]`);
+  const everywhere = async (box: string) => {
+    const all = new Set([await sizes(box)]);
+    await page.getByTestId(box === 'offer' ? 'offer-hear' : 'play-song').click();
+    for (const seconds of ['0', '5', '9', '14', '20']) {
+      await page.getByTestId('now-where').fill(seconds);
+      await expect(page.locator(`[data-testid="${box}"] .n-lit`).first()).toBeVisible();
+      all.add(await sizes(box));
+    }
+    await page.getByTestId('now-stop').click();
+    return [...all];
+  };
+  expect(await everywhere('offer')).toHaveLength(1);
+  await page.getByTestId('add-later').click();
+  await page.getByRole('link', { name: /words/i }).first().click();
+  await expect(page.getByTestId('song').getByTestId('said')).toContainText(
+    'Slowing down a little.',
+  );
+  expect(await everywhere('song')).toHaveLength(1);
+});

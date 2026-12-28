@@ -1,0 +1,1683 @@
+# What the words over the notes say, for src/engine/words/plain.ts. Written for this app.
+#
+# A line: the forms of a word, separated by commas | what they mean | what the player does | more of it.
+# A form that begins with "=" counts only in just this spelling. The small letter before the meaning says
+# how the word is put together with others (see `Kind` in plain.ts). Each part below is a language;
+# those with a plus belong to all of them.
+
+== it
+# How fast
+grave | a very slow and solemn | | slower and more solemn
+largo | a very slow and broad | The word means “broad”. | slower and broader
+larghetto | a slow and broad | Not quite as slow as largo. | slower and broader
+larghissimo | a as slow and broad as possible
+lento | a slow | | slower
+lentamente | a slowly | | more slowly
+lentissimo, lentiss | a extremely slow
+con lentezza, lentezza | a slowly | | more slowly
+adagio, adag, adº, adgo | a slow | The word means “at ease”. | slower
+adagietto | a fairly slow | A little faster than adagio.
+adagissimo, adagiosissimo | a extremely slow
+andante, andte, and te, andto, andante commodo | a at a walking pace | The word means “walking”. | walking a little faster
+andante molto, molto andante | p at a walking pace, very much so | Composers did not agree whether this is faster or slower than andante alone. Go by the number beside it.
+poco andante, un poco andante, andante poco | p at something like a walking pace
+andantino, andno, and no | a at a light walking pace | As a rule a little faster than andante. | walking a little faster
+moderato, mod, modto, moderatamente, tempo moderato, mezzo tempo moderato | a at a moderate speed | Neither slow nor fast. | more moderately
+allegro moderato, moderato allegro, allegro mod, allegro giusto | a moderately fast | | faster
+allegretto moderato, moderato allegretto | a fairly fast, but without hurry | | faster
+andante moderato, moderato andante, andantino moderato | a at a moderate walking pace | | walking a little faster
+allegro vivace, allegro vivo, allegro e vivace | a fast and lively | | faster and livelier
+adagio sostenuto, adagio e sostenuto | a slow and sustained | Hold every note for its whole length. | slower and more sustained
+quasi allegretto, quasi allegro | p and nearly fast
+quasi andante | p and nearly at a walking pace
+quasi andantino | p and nearly at a light walking pace
+quasi adagio, quasi lento, quasi largo | p and nearly slow
+quasi presto | p and nearly very fast
+allegretto, allegreto, allegretto non, all tto, alltto | a fairly fast | Not quite as fast as allegro. | faster
+allegro, allº, all, allo, allegri | a fast | The word means “cheerful”. | faster
+allegrissimo | a very fast
+allegramente | a cheerfully
+vivace, vivave, viv | a lively and fast | | livelier and faster
+vivacissimo, vivaciss | a very lively and very fast
+vivo, vivamente | a lively | | livelier
+vivacità, vivacita, vivezza | n liveliness
+presto | a very fast | The word means “quick”. | faster
+prestissimo, prestiss | a as fast as possible
+veloce, velocemente, velocita, con velocità | a swiftly | | more swiftly
+velocissimo, velociss | a as swiftly as possible
+rapido, rapidamente | a fast | | faster
+comodo, commodo, comodamente, comodetto | a comfortably, without hurry
+giusto | a exact and steady
+tempo giusto, a tempo giusto | p at a steady, fitting speed
+tempo ordinario, tempo comune | p at an ordinary speed
+scorrevole, scorrendo, scorrevolmente, scorr | a flowing on
+con moto, moto | n movement | Keep it flowing on.
+più moto, più mosso, più mossa, piu moso | c faster
+meno mosso, meno moto, men mosso, meno mossa | c slower
+mosso, mossa | n movement | Keep it flowing on.
+tosto, piuttosto, piùttosto | m fairly
+# Back to a speed
+sempre a tempo, sempre in tempo | p strictly in time all the way
+a tempo, al tempo, =a Tº, =a tº, =a tº., =a Tº., a temp, a temo, a tenpo, atempo, al tp, a tp | p back to speed | Play again as fast as before the last change.
+tempo | P back to speed | Play again as fast as before the last change.
+in tempo | p in time | Keep the beat steady, as before the last change.
+tempo primo, a tempo primo, a tempo i, a tempo 1, primo tempo, tempo i, tempo 1, i tempo, 1 tempo, tempo prima, tempo imo, primo mosso, tempo del principio, tempo di prima, tempo primo moderato, tempo primero, tº primo, tº i, tempo principale | p back to the first speed | Play as fast as at the beginning.
+come prima, come sopra, come al principio, come in principio, come la prima volta | p as before | Play it as it was played the first time.
+come sta | p just as it stands
+come retro | p as before
+l'istesso tempo, lo stesso tempo, listesso tempo, l'istessto tempo, istesso tempo, stesso tempo, il medesimo tempo, medesimo tempo, l'istesso movimento, istesso movimento, l'istesso, lo stesso, l'istessto | p at the same speed | The beat stays as fast as before, even where the bars are written in another way.
+tempo doppio, doppio movimento, doppio tempo, doppio più mosso, doppio più presto | p twice as fast
+doppio più lento, doppio valore | p twice as slow
+alla breve, allabreve | p counted in halves | Feel two slow beats in the bar instead of four quick ones.
+a battuta, battuta | p in strict time again
+ritmo di tre battute | p in groups of three bars | Feel three bars together as one.
+ritmo di quattro battute | p in groups of four bars | Feel four bars together as one.
+ritmo, ritmico, ritmato, ben ritmato, ritmicamente | a with a clear rhythm
+misurato, ben misurato, misuratamente | a strictly in time
+senza misura, fuori di tempo | p without counting | Leave the steady beat and take the time you need.
+misura, a misura | p in strict time
+senza rigore, senza rigore di tempo, senza rigor | p without strictness | The beat may bend a little.
+rigore | n strictness
+con rigore, tempo rigoroso, rigoroso | p strictly in time
+rubato, tempo rubato, rub, rubando | n freedom in time | Linger on one note and make up for it with the next ones.
+tempo a piacere | p at a speed of your choice
+# Slower
+ritardando, ritard, ritar, rit, ritardo, ritart, ritartando, ritardanto, ritardandosi, tardando, ritardare, rtard, ritd, ritt | v slowing down | Every beat takes a little longer than the one before.
+rallentando, rallent, rall, ral, rallen, rallento, rallentanto, rallendo, rallentato, rallentare, rallet, ralletando, rallentand | v slowing down | Every beat takes a little longer than the one before.
+ritenuto, riten, ritenente, ritente, ritenendo, ritenutto, rite, retinuto, rit to, ritenudo, riteneto | v holding back | Slower at once, from this note on.
+slentando, lentando, slent, rilentando | v slowing down | Every beat takes a little longer than the one before.
+allargando, allarg, allargº, slargando, slarg, slargandosi, largando, stargandosi, slargato, allargate, allargado, all'argando | v broadening out | Slower and as a rule louder too, as if the music took up more room.
+stentando, stent, stentato, sten, stentare | v dragging with effort | Hold every note back, as if it were heavy.
+strascinando, strascicando, trascinando, trainando, strascinate | v dragging
+calando, cal, calato, calanto | v fading | Softer, and as a rule slower too.
+morendo, moren, emoriendo, mor, morente | v dying away | Softer and softer until almost nothing is left.
+smorzando, smorz, smorzate, smorzato, smorzare, smorzandosi | v dying away | Softer and softer until almost nothing is left.
+perdendosi, perdendo, perd, perden, perdend | v fading away to nothing
+mancando, manc, mancante | v fading
+estinto | a almost without a sound
+diluendo, sfumato, sfumando, svanendo | v fading away like mist
+esitando, esitante, esitato | v hesitating
+calmando, calmandosi, acquietandosi | v calming down
+raddolcendo, raddolc | v growing gentler
+trattenuto, tratt, trattenendo | v holding back | Slower at once, from this note on.
+# Faster
+accelerando, accel, acceler, accell, accellerando, accelerato, accelerare, acc, acel, accelrando, accelera, accelerand | v speeding up | Every beat comes a little sooner than the one before.
+stringendo, string, strin, stringe, stringere, stringento, stringend | v pressing on | Faster and more urgent from beat to beat.
+affrettando, affrett, affretando, affrettato, affreettando, affrettare, affrettandosi, frettoloso | v hurrying
+senza affrettare, senza affrettando, non affrettare, senza accelerare | p without hurrying
+senza fretta, non fretta | p without haste
+fretta | n haste
+incalzando, incalz, incalzante | v pressing on | Faster and more urgent from beat to beat.
+precipitando, precipitato, precipitoso, precip, precipitosamente, precipitandosi | v rushing headlong
+animando, animandosi, animando sempre, animan | v getting livelier | A little faster, and with more life.
+ravvivando, ravvivando il tempo | v getting livelier again
+stretto, stretta, lo stretto | v pressing on | Faster, as if the music were squeezed together.
+# Loud and soft
+piano, pia, p | a soft | | softer
+pianissimo, pianiss, pp, piano assai, pmo | a very soft | | softer still
+pianississimo, ppp, pppp | a as soft as possible
+mezzo piano, mp | a fairly soft
+mezzo forte, mf, mezzoforte | a fairly loud
+forte, f, for | a loud | | louder
+poco forte, poco f, un poco forte | a fairly loud
+fortissimo, ff, fortiss, fmo | a very loud | | louder still
+fortississimo, fff | a as loud as possible
+crescendo, cresc, cres, cre, crescen, crsc, crescendosi, crecs, creac, cre scen do, cre scendo, crescen do, cre scen, scen do, crescend, crese | v getting louder | Little by little, not at once.
+diminuendo, dimin, dim, dimi, diminuendosi, dimuendo, di mi nu en do, dimi nuendo, dimuen, diminu | v getting softer | Little by little, not at once.
+decrescendo, decresc, decres, decr, decre, descresc, decrec, decrsec | v getting softer | Little by little, not at once.
+scen, scendo, cen | P part of the word “crescendo” | The word is spread over the notes. It means: getting louder.
+do, ndo, en do, tan do, dan do | P the end of a long word | The word is spread over the notes, as in “crescen-do” or “ritardan-do”.
+=do: | P sweetly | Gentle and soft, with nothing hard in the sound.
+rinforzando, rinforz, rinf, rf, rfz, rinforzato, rinforzate | v growing stronger at once | A short push: these notes come out louder than the ones around them.
+sforzando, sforzato, sforz, sfz, forzando, forzato, fz, sf | a with a sudden push | Play this one note harder than the others.
+forte piano, fortepiano, fp | p loud, and at once soft again
+accentuato, accentato, accentando, accentuata | a stressed | Give these notes more weight than the others.
+accento | n stress
+senza accento, senza accenti, senza accentuare | p without stressing any note
+mezza voce, mezza, a mezza voce, mv, m v, mezzavoce, mezza v, mez voce | p at half strength | Sing or play with half of the voice.
+sotto voce, sottovoce, sv, s v, sott voce, soto voce, sotto v | p in an undertone | Quietly, as if you did not want to be overheard.
+piena voce, a piena voce, voce piena, a voce piena, tutta voce, a tutta voce | p with a full voice
+voce velata, velato | p with a veiled voice
+bocca chiusa, a bocca chiusa | p humming with the mouth closed
+tutta forza, a tutta forza, con tutta forza, con tutta la forza, con tutta sua forza, tutta la forza | p with all your strength
+forza | n strength
+più forza | p with more strength
+tenue, tenuemente | a thin and faint
+sonoro, sonore, sonora, sonoramente | a with a full sound
+sonorità, sonorita | n sound
+vibrante | a ringing
+tonante | a like thunder
+# Joined or apart
+legato, leg, ligato, legati, leghiamo, legate, legatto | a smoothly joined | Every note lasts until the next one begins, without a gap. | more smoothly joined
+legatissimo, legatiss, ligatissimo | a as smoothly joined as possible | Every note lasts until the next one begins, without a gap.
+non legato, senza legare | p not joined | Leave a tiny gap after every note.
+staccato, stacc, stac, staccati, staccata, stac to, staccate, staccando | a short and apart | Let go of every note at once, so that there is a gap before the next one. | shorter and further apart
+staccatissimo, staccatiss, stacciss | a as short as possible | Let go of every note at once, so that there is a gap before the next one.
+mezzo staccato, poco staccato, mezzo stacc, portato, quasi staccato | p a little apart | Only a small gap after every note.
+marcato, marc, marcando, marcata, marcate, marcati, marcat | a clearly marked | Give every note a clear beginning, with a little more weight than usual. | more clearly marked
+marcatissimo, marcatiss | a very strongly marked | Give every note a clear beginning, with far more weight than usual.
+martellato, martellando, martellatto, martel, martellare | a hammered | Every note short, hard and heavy.
+tenuto, ten, tenute, tenuti, tenuta, tenutto, tent | a held | Keep the note for its full length, or a touch longer.
+sostenuto, sost, sosten, sostenuti, sustenuto, sostenuta, sostenuso, sostento, sostenendo, sostenutto, sostenute | a sustained | Hold every note for its whole length. As a rule the music grows calmer and a little slower. | more sustained
+portamento, portando, port, col portamento, con portamento | p sliding from note to note | Carry the voice or the finger over to the next note instead of jumping.
+portando la voce, portar la voce | p sliding the voice from note to note
+senza portamento | p without sliding from note to note
+glissando, gliss, glis, glissato, glissandi | p sliding | Slide over all the notes in between.
+arpeggio, arpegg, arpeggiato, arpeggiando, arpeg, arp, arpeggi, arpegiando | p rolled like on a harp | Play the notes of the chord one after the other instead of all at once.
+senza arpeggio, senza arpeggiare, non arpeggiato, non arpeggiando, senza arp, non arpeg | p all notes at once | Do not roll the chord.
+secco, seccho | a dry | Very short, without any ringing on.
+pesante, pesantemente, pes, pesamente, pesant, pesanto | a heavily | Give every note its full weight, and take your time.
+leggiero, leggero, legg, leggier, leggiere, leggieramente, leggiermente, leggermente, leggeramente, legiero, leggieremente, leggio, leggieri, leggeri, leggiera, leggera, leggiadro, leggie, legger, leggeremente | a lightly | With as little weight as possible.
+leggierissimo, leggerissimo, leggeriss, leggierissime, legierissimo, leggieriss | a very lightly | With as little weight as possible.
+leggerezza, legerezza, leggierezza, leggiereza | n lightness
+distinto, ben distinto, distintamente | a clearly, note by note
+articolato, ben articolato, articulato | a clearly, note by note
+chiaro, chiaramente, chiara | a clearly
+liscio | a smoothly
+eguale, egualmente, uguale, ugualmente | a evenly
+# Manner
+dolce, dol, dolc, dolcemente, dolci, dolce te | a sweetly | Gentle and soft, with nothing hard in the sound. | more sweetly
+dolcissimo, dolciss, dolcis, dolcissº, dolciis | a very sweetly | Gentle and soft, with nothing hard in the sound.
+dolcezza | n sweetness
+espressivo, espress, espr, espres, esp, espressiv, expressivo, expresivo, espressiva, espr vo, espressivi, espessivo, espresso, exspressivo, espres vo, espressione, expressione, espressiome, espression, espres ne | n feeling | Let the tune swell and sink, like a voice that tells something.
+espressivissimo, espressivo assai | p with very much feeling
+cantabile, cantab, cantando, cantante, cant, cantanto, cantabil, cantabilemente, canntabile | a in a singing way | Bring the tune out over the rest, its notes joined as in one breath.
+cantare, cantare la melodia | p sing | Let the tune sing out over the rest.
+grazioso, graz, gracioso, gratioso, graziosamente, grazios, graciozo, graziosa | a gracefully | | more gracefully
+grazia | n grace
+gentile, gentilmente | a gently
+amabile, amabilmente | a in a friendly, gentle way
+affettuoso, affetuoso, affettuosamente, affett, affettuosa | a tenderly
+affetto, affetti | n tenderness
+affezione | n affection
+affettazione | n showing off
+amoroso, amorosamente, amorevole | a lovingly
+amore | n love
+tenero, teneramente, teneramante, teneram, teneramento | a tenderly | | more tenderly
+tenerezza, teneressa, tennerezza | n tenderness
+appassionato, appass, appassionata, appassionatamente, appasionato, apassionato, appasssionato, passionato, passionata, appas, appassion, passionatamente, apass, pasionato | a passionately | | more passionately
+appassionatissimo | a with the greatest passion
+passione, pasione | n passion
+agitato, agit, agitata, agitatamente, ajitato | a restlessly | Quick and uneasy. | more restlessly
+agitatissimo | a very restlessly
+agitazione | n unrest
+animato, animata, anim, animatto, animat | a lively | | livelier
+animatissimo | a very lively
+anima, l'anima, animo | n soul | As if it came from the heart.
+senz'anima | p without any feeling
+brillante, brill, brilliante, brilante, brilliant te | a sparkling | Quick, light and bright, a little to show off.
+brillantissimo | a as sparkling as possible
+brio, il brio | n life and sparkle
+brioso | a with life and sparkle
+capriccioso, capricioso, capricciosamente, capricc, a capriccio, al capriccio, capriccio, capricio | a as the fancy takes you | Free and full of surprises.
+scherzando, scherz, scherzoso, schezando, scherzante, scherzevole, scherza, scherzosamente, scherzan | a playfully | As if you were joking.
+giocoso, giojoso, gioioso, giocosamente, giuocoso, gioiosamente | a merrily
+gioia, gioja, gajezza, gaiezza, allegrezza, allegria | n joy
+gaio, gajo, gaiamente, gajamente | a cheerfully
+lieto, lietamente | a happily
+festoso, festivo, festivamente, festosamente, festosetti | a festively
+burlesco, buffo, buffonesco, burlando | a comically
+maestoso, maest, maëstoso, maestosamente, maestoto, maestosa | a majestically | Grand and without hurry.
+maestà, maesta | n majesty
+grandioso, grandiosamente, grandioso assai, gran dioso | a grandly
+grandezza | n grandeur
+nobile, nobilmente | a nobly
+solenne, solennel, solennemente | a solemnly
+pomposo | a with pomp
+marziale, martiale, marzialmente | a like soldiers marching
+eroico | a heroically
+trionfale, trionfante | a in triumph
+energico, energicamente, energ, energetico | a with energy
+energia | n energy
+risoluto, risol, resoluto, risolutamente, risoluta, risolluto, risolutissimo | a with determination | Firm, without hesitating.
+risoluzione | n determination
+deciso, decisamente, decisissimo, decise | a firmly | As if there were no doubt about it.
+decisione | n firmness
+fermo, fermamente, ferma | a firmly
+fermezza | n firmness
+fiero, fieramente, fieramento | a proudly
+ardito, arditamente | a boldly
+audace, con audacia | a daringly
+vigoroso, vigorosamente, con vigore, vigore | a with vigour
+robusto, robustamente | a sturdily
+forzamente, fortemente | a strongly
+fuoco, foco, fucco, fuocco | n fire
+focoso | a with fire
+spirito, spirto | n spirit
+spiritoso, spirituoso, spiritosamente | a with spirit
+slancio, islancio | n a great swing
+bravura | n skill and daring
+impeto | n great force
+impetuoso, impettuoso, impetuosamente, impetuosita | a storming ahead
+impulsivo | a on impulse
+furioso, furiosamente, con furia, con furore, furibondo | a furiously
+feroce, ferocemente | a fiercely
+barbaro, selvaggio, selvaggiamente | a wildly
+tempestoso, tempestuoso, burrascoso, tempestosamente, procelloso | a stormily
+strepitoso, con strepito, strepito | a with a great noise
+violento, violentemente, con violenza | a violently
+irato, con ira, con collera, adirato | a angrily
+minaccioso, minacciando | a threateningly
+tragico | a tragically
+drammatico, drammaticamente, dramatico | a dramatically
+disperato, disperatamente | a in despair
+disperazione | n despair
+terrore, con terrore | a in terror
+lamentoso, lamentabile, lamentevole, lamentando, lamento, lemento, lamentosamente, lamentazione | a lamenting
+dolente, dolorosa, doloroso, dolorosamente, dolentemente, dolor | a sorrowfully
+dolore, duolo | n sorrow
+mesto, mestamente, mestissimo | a sadly
+mestizia | n sadness
+triste, tristamente, tristemente, tristo | a sadly | | more sadly
+tristezza | n sadness
+malinconico, malincolico, melancolico, melanconico, malinconicamente, melancolicamente | a wistfully
+malinconia, melanconia, melancolia | n wistful sadness
+lacrimoso, lagrimoso, lagrimando | a tearfully
+piangendo, piangente, piangevole, flebile, flebilmente | a as if weeping
+pianto | n weeping
+sospirando, sospirante, sospiroso | a sighing
+singhiozzando | a sobbing
+gemendo, gemente | a moaning
+supplichevole, supplicando, pregando, implorando | a pleading
+languido, languidamente, languente, languendo, languidissimo | a faintly, as if tired with longing
+languidezza, languideza, languore | n longing
+patetico, pateticamente | a with deep feeling
+morbido, morbidamente | a softly and gently
+morbidezza | n softness
+misterioso, mister, misteriosamente, misterios | a mysteriously
+mistero | n mystery
+mistico | a mystically
+tenebroso, cupo, oscuro | a darkly
+lugubre | a mournfully
+funebre, funerale | a as at a funeral
+lontano, da lontano, in lontananza, lontananza, lontanissimo | p as if from far away
+tranquillo, tranquillamente, tranq, tranqu, tranquilo, tranquil, tranquilllo, tranquilla, tranq lo, tranquillissimo | a calmly | | more calmly
+tranquillità, tranquillita, calma | n calm
+calmo, calmato, calmo e, con calma, calmissimo | a calmly | | more calmly
+quieto, quietamente | a quietly | | more quietly
+placido, placidamente, pacato, pacatamente, placid | a peacefully
+sereno, serenamente | a serenely
+riposato, con riposo, con abbandono riposato | a restfully
+abbandono, abandono, abbandonatamente, con abbandono | p letting go | Give yourself up to the feeling, with a free beat.
+semplice, sempl, semplicemente, simplice, semplicimente, simplicemente | a simply | No show: just what is written. | more simply
+semplicità, semplicita, simplicita | n simplicity
+innocente, innocentemente, ingenuo, ingenuamente, innocenza | a innocently
+naturale, natur, nat, ord, modo ordinario, l'ordinario, all'ordinario, ordinario, posizione ordinaria, pos nat, posizione naturale, pos ord, modo naturale | p in the ordinary way again | The special way of playing is over.
+pastorale, pastorella, pastoso | a like the music of shepherds
+rustico, villareccio, campestre | a like country people
+popolare | a like a folk song
+religioso, divoto, devoto, con devozione, divozione, religiosamente, divotamente, con divozione | a devoutly
+delicato, delicatamente, delicatiss, delicatissimo, delicatis, delicatissimamente, delicat | a delicately | | more delicately
+delicatezza, delicatessa | n delicacy
+delicatamente possibile | p as delicately as possible
+soave, suave, soavemente | a gently and sweetly
+lusingando, lusinghiero, lusing, lusingato, lusinghando, lusinghevole, lusinghevolmente, lusingh | a coaxingly
+carezzando, accarezzando, accarezzevole, carezzevole | a caressing
+vezzoso, vezzosamente | a charmingly
+piacevole, piacevolmente, piacèvole | a pleasantly
+elegante, elegantemente, con eleganza | a elegantly
+eleganza | n elegance
+nobiltà, nobilta | n nobility
+sentito, ben sentito, sentita, sentimentale | a deeply felt
+sentimento, sent, sentim | n feeling | Let the tune swell and sink, like a voice that tells something.
+intimo, con intimo sentimento, intimissimo sentimento, intimissimo | a from deep inside
+intenso, con intensità, intensamente | a intensely
+caldo, con calore, calore, caloroso, calorosamente | a warmly
+fervore, con fervore, fervente, fervido | a fervently
+ardente, ardentemente, con ardore, ardore | a burning with feeling
+entusiastico, entusiasmo, con entusiasmo, entusiasticamente | a with enthusiasm
+estatico, in estasi, con estasi | a in rapture
+elevamento, elevato, elevazione | n exaltation
+libero, liberamente, libera, libertà, con liberta, a libera, con alcuna licenza, licenza | a freely | The beat may bend.
+fantastico, fantasticamente, fantasia, quasi una fantasia | a like something made up on the spot
+improvviso, improvisato, all'improvviso | a as if made up on the spot
+preludiando | a like something played to try out the keys
+volante, volando | a flying
+ondeggiante, ondeggiando, ondulato | a swaying like waves
+cullando, dondolando | a rocking
+mormorando, mormorato, mormorante, morm, mormorio, sussurrando, sussurrato, bisbigliando, bisbigliato | a murmuring
+parlando, parlante, parlato, quasi parlato, parlan, parl, favellando, quasi parlando | p as if speaking | Closer to talking than to singing.
+recitando, declamando, declamato, declam, narrante, narrando | p like somebody telling a story
+recitativo, recit, rec, recitat, recitative, recitato, quasi recitativo, recitatativo, recito, recitativ | p as if speaking | Sung in the rhythm of speech. Whoever plays along waits for the singer.
+eco, quasi eco, come eco, in eco, echo | p like an echo | Softer than what came just before.
+veloce e leggiero | p swiftly and lightly
+tremante, con tremito | a trembling
+zeffiroso, aereo, arioso | a light and airy
+acceso, infocato | a glowing
+bizzarro, bizzarria, stravagante | a strangely
+grottesco | a grotesquely
+ironico, ironicamente | a mockingly
+severo, severamente | a sternly
+serio, serioso, seriosamente | a seriously
+rigido | a stiffly
+freddo, freddamente, con freddezza | a coldly
+indifferente, indifferenza, con indifferenza | a as if you did not care
+vago | a vaguely
+piccolo, piccola | a small
+grande, gran, gran de | a great
+naturalmente | a naturally
+attento, attentamente | a attentively
+largamente, largam, largament, largamenta, con larghezza, larghezza, largam te | a broadly | Give every note plenty of time and sound. | more broadly
+ampio, ampiamente | a broadly
+stanco, stancamente | a wearily
+affannato, affannoso | a breathlessly
+aspro, aspramente, amaramente, con amarezza | a harshly
+inquieto | a restlessly
+imitando, imitando il corno, imitazione | p imitating
+moderazione | n moderation
+affanno | n distress
+vibrato, vib, vibr, vibrando, vibrati | p with a trembling sound | Let the pitch waver a little and quickly, so that the note comes alive.
+senza vibrato, non vibrato, non vib, senza vib | p without letting the note tremble
+vibrare, lasciar vibrare, lasciare vibrare, lascia vibrare | p let it ring on | Do not stop the strings.
+# As you like, with the singer
+ad libitum, ad lib, ad libit, ad libitam, ad libtum, a libitum, ad libit m, adlib, ad l, ad libidum, libitum | p as you like | Take as much time as you want here.
+a piacere, piacere, al piacere, a piacimento, a piac, a piacer, a placere, a suo piacere, ben placito, a bene placito, a beneplacito | p as you like | Take as much time as you want here.
+a suo arbitrio, arbitrio, ad arbitrio | p as you like | Take as much time as you want here.
+colla voce, col voce, con la voce, col la voce, con voce, colla v, coll voce, voce, colla la voce, colle voce, colla vocé, alla voce, cola voce, colla voc, colla vce, col la vo, seguendo la voce, seguendo il canto, segue la voce, seguite la voce, segue il canto, segue la parte, segue canto | p together with the voice | Whoever plays along follows the singer, faster or slower.
+colla parte, col parte, con la parte, colle parti, colla pte, c p, colla part | p together with the solo part | Whoever plays along follows the singer or the solo player, faster or slower.
+col canto, colla canto, con canto, coll canto, con il canto, col il canto, col cto, col cant | p together with the tune | Whoever plays along follows the singer, faster or slower.
+coi violini, col violini, col violino, coi violoncelli, col basso, col bass, coi bassi, col b, col vi, col vni | p together with that part | Play the same notes as the part that is named.
+canto, il canto, cantilena, la cantilena, cto | o the tune
+melodia, la melodia, melod, la melod, il melodia, le melodia, melodie, melodia la | o the tune
+tema, il tema, il motivo, motivo | o the main tune
+soggetto, sogg | p the main tune | The tune that the whole piece is made from.
+controsoggetto, contra soggetto | p the second tune | It goes together with the main tune.
+risposta | p the answer | The main tune again, begun on another note.
+basso, il basso, bassi, i bassi | o the bass
+accompagnamento, l'accompagnamento, accompagnemento, l'accompagnemento, accompag, accomp, accompto, gli accompagnamenti | o the accompaniment
+note, le note | o the notes
+voce superiore, la voce superiore | o the upper voice
+le voci, voci, la voce, voce sola | o the voice
+sopra, sop | p above | This hand plays above the other one.
+sotto | p below | This hand plays below the other one.
+# Going on, going back
+simile, sim, simili, simil, similes, sempre simile, sempre simili, simila, sempre sim, si mi le | p in the same way | Go on playing as the notes before are marked.
+segue, siegue, segue subito, segui, segue l'aria, seg | p go on | Either in the same way, or straight on with what comes next.
+attacca, attaca, attacca subito, attacca subito il seguente, attaca subito, attaccasubito, attacca il seguente, atacca | p straight on | Begin the next part without a pause.
+volti subito, vs, v s, volti, voltate, si volti, volti presto, vi s | p turn the page quickly
+da capo, dc, d c, d capo, dacapo, d c senza replica, da c, dal capo, da capo senza replica, da capo senza repetizione | p from the beginning | Go back to the beginning and play it again.
+da capo al fine, dc al fine, da capo fine, d c al fine, da capo sin' al fine, dc sin al fine, da capo sin al fine, dal capo al fine, da capo al fine senza repetizione, dc al fin, da capo sino al fine, dc a fine, dc al fino, dc fine | p from the beginning up to “Fine” | Go back to the beginning, play it again, and stop at the word “Fine”.
+da capo al segno, dc al segno, da capo al s, dc al s, da capo sino al segno | p from the beginning up to the sign | Go back to the beginning, play it again, and stop at the sign.
+da capo al coda, dc al coda, dc e coda, da capo e poi la coda, da capo poi la coda, da capo e coda, dc poi la coda, dc e poi la coda, da capo la coda, da capo poi coda, dc e poi coda, da capo sin al coda | p from the beginning, then the ending | Go back to the beginning, play until the words “to the Coda” or the Coda sign, then jump to the part called Coda.
+dal segno, ds, d s, d segno, dal segno poi segue, dal s, segno | p from the sign | Go back to the sign and play on from there.
+dal segno al fine, ds al fine, d s al fine, dal segno sino al fine, dal segno sin al fine, dal s al fine, ds fine | p from the sign up to “Fine” | Go back to the sign, play on from there, and stop at the word “Fine”.
+dal segno al coda, ds al coda, d s al coda, dal segno e coda, ds e coda, ds e poi coda | p from the sign, then the ending | Go back to the sign, play until the words “to the Coda” or the Coda sign, then jump to the part called Coda.
+dal segno al segno, ds al segno, al segno, da segno | p to the sign | The sign shows the place.
+al coda, alla coda, to coda, a la coda, poi la coda, e poi la coda, poi segue la coda, segue la coda, segue coda | p to the ending | The second time jump from here to the part called Coda.
+coda, la coda, codetta | p the ending | The last part, which closes the piece.
+al fine, sin al fine, sino al fine, fin al fine, sin' al fine, al fin, al fino | y up to the end
+che tempo i, che il tempo i, che prima, che la prima volta, che sopra | y than at the beginning
+per il caldo | y from the heat
+per il freddo | y in the cold
+fine, il fine, fine dell'atto, finis, fine dell' opera, fine del, fini | p the end | The piece stops here, as a rule after it has been back at the beginning.
+prima volta, 1ma volta, prima, primo volta, 1a volta, la prima volta, la prima v | p the first time
+seconda volta, 2da volta, seconda, 2a volta, la seconda volta, secondo volta | p the second time
+senza replica, senza repetizione, senza repetizioni, senza ripetizione, senza ripetizioni, senza rep, senza repet | p without the repeats
+con replica, con repetizione, con ripetizione, con repetizioni, con ripetizioni, colle repliche | p with the repeats
+replica, repetizione, ripetizione, repet, ripetizioni | p again
+si replica, si ripete, si repl | p play it again
+bis | p twice | Play these bars two times.
+ossia, oppure, ovvero, ossia più facile, opp, osia | p or else | Another way of playing the same place. Choose one.
+più facile, facilitato, facile | a easier
+lunga, lunga pausa, pausa lunga, lunga corona, molto lunga, lungo, lunghissima, pausa molto lunga, lungha | p for a long time | Hold the note or the silence much longer than it is written.
+breve, corta, corto, pausa breve | p only for a short time
+pausa, pausa generale, gp, g p, generalpause | p silence | Nobody plays.
+tacet, tace, tacciono, tacent, tacet al fine, tac | p be silent | Do not play here.
+senza interruzione, senza pausa, senza respirare, senza respiro | p without a break
+respiro, respirare, resp | p breathe here
+cadenza, cad, quasi cadenza, cadenz, cadenza ad lib, cadenza ad libitum, a guisa di cadenza | p free solo | One player alone shows what they can do, without a steady beat.
+fermata, corona | p hold | Stay on this note as long as you like.
+minore, minor | p in a minor key | From here on the piece uses the darker of the two kinds of scale.
+maggiore, maggior, magg | p in a major key | From here on the piece uses the brighter of the two kinds of scale.
+# Alone or together
+solo, sola, soli, a solo | p alone | One player or singer has the tune, the others step back.
+tutti, tut, tutte, tutto, tutti soli | p all together | Everybody plays or sings again.
+ripieno, rip, ripieni | p the whole group
+concertino, concertato | p the small group of soloists
+primo, =1º, =1°, =1o, =1mo, =I°, =1.º | P the first player
+secondo, =2º, =2°, =2o, =2do, =II° | P the second player
+terzo | p the third player
+divisi, div, divise, divisi a due, div a 2, diviso, divis | p divided | The players of one part share the notes between them.
+divisi in 3, div a 3, divisi a 3, div in 3 | p divided into three
+unisono, unis, unisoni, all unisono, all'unisono, uniti, uni, unis ni, non divisi, non div, unite, unisoni tutti | p on the same note | All players of the part play the same notes.
+a due, a 2, a2, à 2, due, a duo, a 2 voci, a due voci | p both together | Two players or voices.
+a tre, a 3, a3, a tre voci | p three together
+a quattro, a 4, a4, a quattro voci | p four together
+a cinque, a 5, a5 | p five together
+solo voce | p one voice alone
+senza | w without
+# Bow, plucking, mutes
+pizzicato, pizz, pizziccati, pizzicati, pizzic, piz, pizzicatto, pizicato, pizzic to | p plucked | Pull the string with a finger instead of using the bow.
+arco, coll'arco, col arco, col'arco, colla arco, coll arco, c arco, arcato, con arco, l'arco | p with the bow | Play with the bow again, after plucking.
+col legno, legno, c legno, col legno battuto | p with the wood of the bow
+sul ponticello, ponticello, pont, sul pont, s pont, al ponticello, sul ponte, ponticcello | p close to the bridge | Bow near the small piece of wood that carries the strings: the sound grows thin and glassy.
+sul tasto, sulla tastiera, sul tast, sulla tasto, s tasto, flautando, flautato, sul la tastiera, flaut | p over the fingerboard | Bow far from the bridge: the sound grows soft, like a flute.
+punta d'arco, alla punta, a punta d'arco, colla punta dell'arco, punta, colla punta d'arco, a la punta, p a | p with the tip of the bow
+al tallone, tallone, al talone | p with the end of the bow that you hold
+in giù, giù | p bow moving down
+in su, arcata in su | p bow moving up
+tutto l'arco, con tutto l'arco, arcate lunghe, larga l'arcata, con molto arco, arco lungo | p with long strokes of the bow
+arcate | n strokes of the bow
+spiccato, spicc, saltellato, saltato, saltando, sautille, balzato, gettato, jeté | p with a bouncing bow | The bow jumps off the string after every note.
+tremolo, trem, tremolando, tremol, tremol o, tremolato, tremulo, tremolante, tremando, tremalando | p trembling | Repeat the note as quickly as you can.
+trillo, tr, trillo continuo, trill | p shake | Quickly back and forth between this note and the one above it.
+con sordino, con sordini, con sord, con sordina, consordino, sordino, sordini, sordina, sord, con sor, c sord, con sordine, con s, sordine, colla sordina, con sordi, mit sordino | p with the mute | Put the mute on: strings and brass sound softer and duller with it.
+senza sordino, senza sordini, senza sord, senza sordina, senza sor, s sord, senza sordine, senza s, senza sordi, via sordini, via sordino, via sord, via la sordina, levate i sordini, togliere i sordini, si levano i sordini, s sordini | p without the mute | On strings and brass: take the mute off. On a piano: keep the right pedal down, so that the strings ring on.
+sul g, sul sol, sopra il g, corda g, sull g | p on the G string
+sul d, sul re, sopra il d, corda d | p on the D string
+sul a, sul la, sopra il a, corda a | p on the A string
+sul e, sul mi, sopra il e, corda e | p on the E string
+sul c, sul do, sopra il c | p on the C string
+4 corda, 4a corda, iv corda, quarta corda, sulla quarta corda, iva corda, sulla 4a corda, sulla iv corda, 4ª corda, 4ta corda, sopra la 4 corda, iv c | p on the fourth string
+3 corda, 3a corda, iii corda, terza corda, iiia corda, 3za corda, sulla 3a corda, sulla iii corda, 3ª corda, iii c | p on the third string
+2 corda, 2a corda, ii corda, seconda corda, iia corda, 2da corda, sulla 2a corda, sulla ii corda, 2ª corda, ii c | p on the second string
+corda vuota, a vuoto, vuoto, vuota | p open string | Do not press the string down with a finger.
+bouchés, chiuso, chiusi, bouché | p stopped | Close the horn with your hand.
+aperto, aperti | p open | The horn without the hand inside.
+muta, muta in, si muta, mutano | p change over | The player changes to another instrument or tuning.
+colla mano, con la mano | p with the hand
+# Piano, organ, chords
+una corda, uc, u c, un corda, una cord, una corde, 1 corda, a una corda, mit una corda, con una corda, una co, con due pedali, due pedali, 2 ped, i corda | p left pedal down | The hammers move to the side and strike fewer strings: softer and duller.
+tre corde, tc, t c, tre corda, 3 corde, tutte corde, tutte le corde, tutta la corda, tutte le corda, a tre corde, trecorde, tutte corda, tutti le corde, tutti corde, tutti corda, i tre corde, tutte 3 corde | p let go of the left pedal | The hammers strike all the strings again.
+due corde, due corda | p left pedal half down
+pedale, ped, con pedale, con ped, col ped, col pedale, pedal, con ped al, c ped, pedali, con pedali, coll ped, con peda, mit pedale, con il pedale, con pedale simile, ped simile, ped sim, sempre pedale simile, col pedale simile, colla pedale | p right pedal down | The notes ring on together after the fingers have gone.
+senza pedale, senza ped, s ped, senza pedal, senza il pedale | p without the pedal
+con pedale ad libitum | p right pedal as you like
+sempre pedale, sempre ped, sempre con pedale, sempre con ped, sempre col ped, sempre il pedale, pedale sempre | p right pedal all through | Take it anew whenever the harmony changes.
+mano destra, md, m d, destra, colla destra, mano dextra, la destra, man destra, dextra, mano dritta, mano dritte, colla mano destra | p with the right hand
+mano sinistra, ms, m s, sinistra, colla sinistra, la sinistra, man sinistra, manu sinistra, colla mano sinistra | p with the left hand
+a due mani, due mani, a 2 mani | p with both hands
+a quattro mani, quattro mani, a 4 mani | p for two players at one piano
+incrociare, mani incrociate, incrociate | p with crossed hands
+loco, in loco, al loco, loc | p where it is written | Stop playing an octave higher or lower.
+ottava, 8va, 8 va, all ottava, all'ottava, 8a, ott, ottava alta, 8va alta, ottava sopra, 8va sopra, all'8va, =8, =8a | p an octave higher | Play these notes eight keys further up than they are written.
+ottava bassa, 8va bassa, 8va sotto, ottava sotto, 8 bassa, 8vb, 8 va bassa | p an octave lower | Play these notes eight keys further down than they are written.
+coll'ottava, coll'8va, con 8va, coll ottava, col 8va, con ottava, coll'8, con 8, coll' ottava bassa, coll 8 va, coll 8va, con ottave, coll 8 bassa | p with the octave added | Play the same note an octave away together with it.
+ottava ad libitum, 8va ad lib | p an octave higher, if you like
+tasto solo, ts, t s, tasto | p the bass note alone | The player of the chords leaves the chords out.
+continuo, basso continuo | p the bass with its chords
+pieno, organo pieno, organo pleno, pleno organo, plenum, pleno, in organo pleno, tutto pieno | p with the full organ
+stopped pipes, bordone | p a soft organ stop
+manuale, manualiter, man | p with the hands only | No pedals on the organ.
+pedaliter | p with the feet too | On the pedals of the organ.
+senza reeds | p without the reeds
+# Words between other words
+il, lo, la, i, gli, le, l', un, uno, una, dell', del, della, di, de, d', dei, delle, al, all', nel, nella, a, ad, da, dal, dalla, su, sul, sulla, si, che, assieme, tempi | x
+alla, a la, a modo di, alla maniera di, in modo di, in modo, in stile di, nello stile di, a guisa di, a mo' di | k like
+tempo di, tempo d'un, tempo d'una, tempo della, movimento di, mouvimento di, tempo alla, tempo a la, tempo del | t at the speed of
+e, ed, et | j and
+=e, =ed, =E | P and
+ma, mà, però, pero | j but
+o, od | j or
+con, col, colla, collo, coll', coi, colle, cogli | w with
+per | w for
+poco, un poco, pochetto, un pochetto, pochettino, un pochettino, po, un po, un po', poc, pò, pocho, alquanto, poch, un pocco, un pco, un pocchettino | m little
+pochissimo, pochiss, un pochissimo, poch mo | m tiny
+poco a poco, poc a poco, poc a poc, poco a poc, pocco a poco, poco a pocco, a poco a poco, un poco a poco, pocco a pocco, p a p, poco à poco, poco poco | m stepwise
+molto, molta, assai, assay, di molto, moltissimo, mto, moltº, molt, con molto, molti | m very
+tanto, così | m so
+non tanto, non così, non cosi | m notso
+non molto, non assai | m notvery
+non troppo, non tropo, ma non troppo, non tropp | m nottoo
+troppo, tropo | m too
+non | m not
+più, piu, piú, un più, pù, piu', pi | m more
+meno, men | m less
+sempre, semp, sem pre, sempr | m always
+subito, sub, subitamente, tosto subito, improvviso subito | m suddenly
+quasi | m almost
+ben, bene, benissimo, bem | m well
+ancora | m still
+possibile, il più possibile, quanto possibile, possible | m aspossible
+gradatamente, gradualmente, a grado a grado | m stepwise
+tutta, tutta la | m all
+quasi niente, al niente, a niente | p down to almost nothing
+di nuovo, ancora una volta, da nuovo | p once more
+fino, sin, sino, sin' | x
+poi | m then
+sempre più | m moreandmore
+# Slips of the pen and rarer words
+armonioso, armoniosamente, harmonioso | a with a full, blending sound
+mezzo voce | p at half strength | Sing or play with half of the voice.
+tempo io, tempo i0, tempo 1mo, i tempo primo | p back to the first speed | Play as fast as at the beginning.
+alargando, allag | v broadening out | Slower and as a rule louder too, as if the music took up more room.
+augmento, accrescimento, con accrescimento | v getting louder | Little by little.
+decel, decelerando | v slowing down | Every beat takes a little longer than the one before.
+morrendo | v dying away | Softer and softer until almost nothing is left.
+reten, retenendo | v holding back | Slower at once, from this note on.
+reinforz | v growing stronger at once | A short push: these notes come out louder than the ones around them.
+leggeris, legerissimo | a very lightly | With as little weight as possible.
+largemente, languide | a broadly
+meno messo | c slower
+maben | m well
+andate | a at a walking pace | The word means “walking”.
+doce | a sweetly | Gentle and soft, with nothing hard in the sound.
+dolcep | a sweetly and softly
+gracia, graça, grazie | n grace
+enfasi | n emphasis
+lagrime, lacrime | n tears
+sordial | p with the mute | Put the mute on: strings and brass sound softer and duller with it.
+suono | n a full sound
+disperando | a in despair
+aspiratamente | a breathing out softly
+saltellanti | p jumping
+extremamente, estremamente | m extremely
+semi scherzando | a half playfully
+scintillante | a glittering
+zeloso | a eagerly
+tenere | a held
+intenzione | n purpose
+remoto, sono remoto | p as if from far away
+con suono smorzare | v dying away | Softer and softer until almost nothing is left.
+usemento | x
+ritornando, ritornare, ritornando al, ritornare al | p going back to it
+ritmo di due battute | p in groups of two bars | Feel two bars together as one.
+de capo, de capo il scherzino | p from the beginning | Go back to the beginning and play it again.
+senza trio | p without the middle part
+menuetto da capo, m d c, mdc, men d c, min d c | p the minuet from the beginning | Go back to the minuet and play it again.
+da capo per l'ordinario | p from the beginning in the ordinary way
+la 2 parte due volte | p the second part twice
+segno tre volte, tre volte | p three times
+4x fine | p end after the fourth time
+con variazioni, con variationi, variazioni | p with variations | The same tune comes again and again, each time changed.
+thema | p the tune | What the variations are made from.
+ossia piu lento | p or else slower
+tenuto un poco | p held a little
+per l'ordinario | p in the ordinary way
+fine dell'opera, fine dell' atto, fine dell'atto secondo, fine dell' atto secondo | p the end | The last bar of the act or of the whole opera.
+=in B, =in C, =in D, =in E, =in F, =in G, =in A, =in Es, =in B., =in C., =in D., =in E., =in F., =in G., =in A., in es, in re, in la, in mi, cor in c, cor in d, cor in e, cor in f, cor in g | p for the horn or trumpet of that length | It sounds higher or lower than what is written.
+muta in a, muta in b, muta in c, muta in d, muta in e, muta in f, muta in g, c muta in e, e muta in c, muta in b basso, muta in es, muta in as, d muta in a | p change over | The horn or trumpet gets a longer or shorter piece of tube, for another key.
+muta in b & f, muta in flauto piccolo, muta in flauto, ii muta in flauto piccolo, muta in flauto ii, muta in flauto ii gr | p change over | The player changes to another instrument.
+iv a, iva | p on the fourth string
+iii a, iiia | p on the third string
+ii a, iia | p on the second string
+iii a e iv a, iv a e iii a | p on the third and fourth strings
+ii a e iii a, iii a e ii a | p on the second and third strings
+terza e quarta | p on the third and fourth strings
+sul d e g, sul g e d | p on the D and G strings
+sopra il cantino, cantino, sul cantino | p on the highest string
+sopra il tenove e basso, sopra il tenore e basso | p on the two lowest strings
+sopra il canto | p on the A string
+strappato | p torn off the string | Short and rough.
+si deve suonare | p this has to be played
+canon alla quinta, canone alla quinta, alla quinta | p the second voice five notes away
+alla sesta | p the second voice six notes away
+alla terza | p the second voice three notes away
+alla seconda | p the second voice one note away
+alla nona | p the second voice nine notes away
+al riverso | p upside down | Where the tune went up, it now goes down.
+6 d, 6 en re, 6 corde en re, la 6 corde en re, la 6 e corde en re, la 6 e corde en ré, 6 ª en re, 6 in re, 6 corda in re, 6a en re, 6ª en re | p tune the lowest string down to D
+6 e | p tune the lowest string back to E
+la 6 e corde en fa, la 6 corde en fa | p tune the lowest string up to F
+½cii, cii | p one finger across several strings, at the second fret
+armonica, armonici, armonico, art har, har, harm t, arm | p harmonics | Touch the string lightly instead of pressing it: a high, whistling tone.
+tromba marina | p sign
+# The lines of the poems that Vivaldi printed with his “Four Seasons”: the music paints them
+giunt'é la primavera, giunt'è la primavera | p from the poem: “Spring has come”
+e festosetti la salutan gl'augei con lieto canto | p from the poem: “and the birds greet it merrily with happy song”
+canto dè gl' vcelli, canto d' vcelli, canto d'vcelli, canto d'uccelli, canto de gl'uccelli, canto dè gl' augelli, canto d' augelli, canto d'augelli | p the song of the birds | The violins play the birds.
+scorrono i fonti | p from the poem: “the springs are flowing”
+tuoni | p thunder | The music plays the thunder.
+il capraro che dorme | p the goatherd, asleep | The solo violin plays the goatherd.
+mormorio di fronde, mormorio di frondi, mormorio di fronde e piante | p the murmur of the leaves
+e piante | p and of the plants
+il cane che grida | p the dog that barks | The violas play the dog.
+danza pastorale | p dance of the shepherds
+languideza per il caldo, languidezza per il caldo | p limp from the heat
+il cucco | p the cuckoo | The violin plays the cuckoo.
+scioglie il cucco la voce | p from the poem: “the cuckoo lets its voice ring out”
+e tosto intesa canta la tortorella e'l gardelino | p from the poem: “and soon the turtle dove and the goldfinch are heard singing”
+la tortorella | p the turtle dove | The violin plays the dove.
+il gardellino | p the goldfinch | The violin plays the goldfinch.
+zeffiro dolce spira | p from the poem: “a gentle west wind blows”
+venti | p winds | The music plays the winds.
+venti diuersi | p winds from all sides
+venti impettuosi | p stormy winds
+vento borea, il vento borea | p the north wind
+mà contesa muove borea improviso al suo vicino | p from the poem: “but suddenly the north wind picks a quarrel with its neighbour”
+il pianto del villanello | p the young peasant, weeping | He is afraid of the storm that is coming.
+mosche, e mossoni, mossoni | p flies and gnats | The violins play them.
+tempo impettuoso d' estate, tempo impettuoso d'estate | p a summer storm
+ballo e canto dè villanelli, ballo, e canto dè villanelli | p dance and song of the country people
+vbriaco, l'vbriaco, l'vbriaco che dorme | p the drunkard | The solo violin plays him, stumbling and falling asleep.
+vbriachi | p the drunkards
+vbriachi dormienti, dormienti vbriachi | p the drunkards, asleep
+e vbriaco | p and the drunkard
+e del liquor di bacco accesi tanti | p from the poem: “and many are aglow with wine”
+finiscono col sonno il lor godere | p from the poem: “they end their pleasure in sleep”
+il cembalo arpeggio | p the harpsichord rolls its chords | It plays the notes of every chord one after the other.
+la caccia | p the hunt
+la tiera che fugge | p the animal in flight
+fugge la belua | p from the poem: “the beast flees”
+e seguono la traccia | p from the poem: “and they follow its trail”
+scioppi e cani | p guns and dogs
+languida di fuggir | p from the poem: “worn out from fleeing”
+mà oppressa muore | p from the poem: “but overcome, it dies”
+la tiera fuggendo muore | p the animal dies as it flees
+aggiacciato tremar trà nevi algenti | p from the poem: “shivering, frozen, in the icy snow”
+al severo spirar d'orrido vento | p from the poem: “in the harsh breath of a horrid wind”
+orrido vento | p a horrid wind
+correr battendo i piedi ogni momento, correr e batter dè piedi ogni momento, correre e batter li piedi ogni momento | p from the poem: “running and stamping one’s feet all the time”
+batter dè piedi per il freddo, correr e batter piedi per il freddo, e batter li piedi per il freddo | p stamping one’s feet in the cold
+correre | P running
+e pel soverchio gel batter i denti | p from the poem: “and teeth that chatter in the bitter frost”
+batter li denti | p chattering teeth
+la pioggia | p the rain | The plucked violins play the drops.
+caminar sopra'l giaccio | p from the poem: “walking on the ice”
+caminar piano | p walking slowly
+e con tinore, e con timore | p and in fear
+e à passo lento, passo lento | p and with slow steps
+per timor di cader gersene intenti | p from the poem: “going with care, for fear of falling”
+gir forte sdruzziolar | p from the poem: “turning quickly, slipping”
+cader à terra | p falling to the ground
+di nuovo ir sopra 'l giaccio e correr forte | p from the poem: “onto the ice again, running hard”
+correr forte | p running hard
+sin ch'il giaccio si rompe | p from the poem: “until the ice breaks”
+e si disserra | p and opens
+giaccio | p ice
+il vento sirocco, vento sirocco, sirocco | p the warm south wind
+sentir uscir dalle ferrate porte | p from the poem: “hearing them come out of the iron gates”
+borea | p the north wind
+e tutti i venti in guerra | p from the poem: “and all the winds at war”
+il vento borea e tutti li venti | p the north wind and all the winds
+quest'è 'l verno | p from the poem: “this is winter”
+mà tal | p but such
+che gioja apporte | p from the poem: “that it brings joy”
+e tutto sopra il canto | p and all of it on the A string
+# First words of songs in an opera
+addio | p farewell
+ah fors'è lui che l'anima | p the first words of the song: “Ah, perhaps he is the one my soul”
+sempre libera degg'io | p the first words of the song: “I must be free for ever”
+conosca il sagrifizio | p the first words of the song: “Let him know the sacrifice”
+de miei bollenti spiriti | p the first words of the song: “My ardent spirits”
+dell'invito trascorsa e gia l'ora | p the first words of the song: “The hour we asked you for has passed”
+pria ch'io l'impegno | p the first words of the song: “Before I go to work”
+caronte canta al suono del regale | p Charon sings to the sound of a small reed organ
+senza tempo, senza battuta | p without a steady beat | Take the time you like for these notes.
+cont sim, continua simile, continuare simile | p go on in the same way
+1 o tempo, 1 er tempo | p back to the first speed | Play as fast as at the beginning.
+peasante | a heavily | Give every note weight.
+poca, pococ | m little
+narrativo | a as if telling a story
+cordiale, cordialmente | a warmly, from the heart
+sexta en re | p tune the lowest string down to D | It is an E otherwise, two half steps higher.
+ma contesa muove borea improviso al suo vicino | p but suddenly the north wind picks a quarrel with its neighbour | A line of the poem that this music paints.
+
+== de
+# How fast
+langsam, langsames, langsame, iangsam, lamgsam, langsamem, langsamen | a slow | | slower
+langsamer, langsamere, langsameres, langsamer werdend, langsamer werden | c slower
+sehr langsam | a very slow
+geschwind, geschwinde, geschwindes, geschw | a fast | | faster
+geschwinder | c faster
+schnell, schnelle, schnelles | a fast | | faster
+schneller, schneller werdend | c faster
+rasch, rasches, rasche, hurtig, flott | a quick | | quicker
+rascher, rascheres | c quicker
+eilig, eilend | a hurrying
+lebhaft, lebhaftes, lebendig, lebhafte | a lively | | livelier
+lebhafter, lebendiger, belebter, belebteres, bewegtester | c livelier
+munter, muntere, mit munterkeit, frisch und munter | a cheerful and lively
+frisch, frisches, frischer | a fresh and brisk
+bewegt, bewegtes, bewegte, bewegung | n movement | Keep it flowing on, not still.
+bewegter, bewegteres, gehender | c moving on more
+gehend, gehende, gehendes, schreitend | a at a walking pace | | walking a little faster
+fließend, fliessend, fliessendes, fließendes, strömend | a flowing | | more flowing
+fließender, fliessender | c more flowing
+mäßig, mässig, massig, mäßiges, mäßige | m moderately
+im mäßigen tempo, mäßiges zeitmaß, mäßiges tempo, gemäßigt, gemässigt | a at a moderate speed | Neither slow nor fast. | more moderately
+mäßiger, gemäßigter, mässiger | c a little slower
+gemächlich, gemächliches, behaglich, gemütlich, bequem, gemüthlich, behäbig | a comfortable, without hurry
+gemessen, gemessenes | a measured and dignified
+breit, breites, sehr breit | a broad | Give every note plenty of time and sound. | broader
+breiter, breiter werdend | c broader
+schwerfällig, lastend | a heavy and slow
+marschmäßig, marschartig, marschtempo, im marschtempo, im marschtakt | p like a march
+walzertempo, im walzertempo, walstakt', valstakt, valstakt', im walzertakt, walzer | p at the speed of a waltz
+ländlertempo, ländler, im ländlertempo | p like a slow country waltz
+# Back to a speed
+rhythmisch, sehr rhythmisch, rhythmisiert | a with a clear rhythm
+im tempo, im zeitmaß, im zeitmass, zeitmaß, zeitmass, im takt, im tacte, in tempo | p in time | Keep the beat steady, as before the last change.
+erstes zeitmaß, erstes zeitmass, erstes tempo, im ersten tempo, im ersten zeitmaß, ersten tempo, tempo wie im anfang, tempo wie zu anfang, wie zu anfang, wie im anfang, wie anfangs, anfangstempo, zeitmaß wie zu anfang, das erste zeitmaß, haupttempo, im hauptzeitmaß, hauptzeitmaß, wie am anfang, zeitmass wie zu anfang, erstes zeitmass wieder | p back to the first speed | Play as fast as at the beginning.
+voriges zeitmaß, voriges zeitmass, voriges tempo, altes zeitmaß, altes zeitmass, das alte zeitmaß, im vorigen tempo, tempo wie vorher, wie vorher, wie vorhin, im früheren tempo, wie früher, im alten tempo, im vorigen zeitmaß | p back to the speed before | Play again as fast as before the last change.
+wieder im tempo, wieder in tempo, wieder tempo | p back to speed | Play again as fast as before the last change.
+dasselbe tempo, dasselbe zeitmaß, das gleiche tempo, im gleichen tempo, gleiches tempo, das tempo bleibt gleich, immer gleiches tempo, durchweg gleiches tempo | p at the same speed
+streng im tempo, streng im takt, immer im tempo, im strengen tempo, strenges tempo, streng im zeitmaß, genau im tempo, genau im takt | p strictly in time
+nicht streng im tempo, nicht streng im takt, nicht zu streng im tempo | p not strictly in time | The beat may bend a little.
+halb so schnell, noch einmal so langsam, doppelt so langsam, um die hälfte langsamer | p half as fast
+noch einmal so schnell, doppelt so schnell | p twice as fast
+frei, freier, frei im tempo, frei im vortrag, freies tempo | a freely | The beat may bend.
+# Slower, faster
+zurückhaltend, zurückhalten, zurückhaltender, zurückgehalten, zurückh, zurückhaltendes | v holding back | Take a little more time.
+nicht zurückhalten, ohne zurückhalten, ohne zurückzuhalten, nicht zurückhaltend | p without holding back
+zögernd, zögern, zögernder, zögerndes | v hesitating | As if you were not sure about going on.
+verzögernd, verzögert | v slowing down | Every beat takes a little longer than the one before.
+nachlassend, nachlassen, nachgebend | v slackening | Slower and calmer.
+schleppend, schleppender, schleppen, gezogen | v dragging
+nicht schleppen, nicht schleppend, ohne zu schleppen, nicht zu schleppen, nicht zu schleppend, ohne schleppen, nie schleppend | p without dragging | Do not let it become slower.
+nicht eilen, nicht eilend, ohne zu eilen, ohne eile, nicht zu eilen, nicht eilig, nie eilen | p without hurrying | Do not let it become faster.
+etwas schleppend | p dragging a little
+gedehnt, gedehnter, dehnend, dehnen, sehr gedehnt | a drawn out | Take your time over every note.
+verbreiternd, verbreitern | v broadening out | Slower and as a rule louder too.
+beschleunigend, beschleunigt, beschleunigen, beschleunigter | v speeding up | Every beat comes a little sooner than the one before.
+drängend, drängender, drängen, treibend, vorwärts, vorwärtsdrängend | v pressing on | Faster and more urgent from beat to beat.
+belebend, belebt, sich belebend | v getting livelier | A little faster, and with more life.
+steigernd, sich steigernd, gesteigert, steigend, steigern, gesteigertem, steigerung, anwachsend, anwaschend | v growing | Louder, and more and more urgent.
+mit steigerung, in steigerung, mit steigender bewegung | p growing louder and more urgent
+beruhigend, sich beruhigend, beruhigen | v calming down
+einlenken, einlenkend | v easing back
+anhaltend | v holding on
+# Loud and soft
+leise, leis, stille | a soft | | softer
+leiser, leiser werdend | c softer
+laut, laute | a loud | | louder
+lauter | c louder
+stark, starke, starkem | a strong and loud | | louder
+stärker, stärker werdend | c louder
+schwach | a weak | | weaker
+schwächer | c weaker
+halblaut, mit halber stimme, mit halber kraft, halbe stimme | p at half strength
+mit ganzer kraft, mit voller kraft, mit aller kraft, mit ganzer stimme, mit voller stimme, volle stimme, aus voller brust, volles werk | p with all your strength
+abnehmend, schwächer werdend, abnehmen, abnahmend, abschwellend | v getting softer | Little by little.
+zunehmend, zunehmender, zunehmende, anschwellend, wachsend, zunehmend stärker | v getting louder | Little by little.
+verklingend, verhallend, verklingen, ausklingend, verhauchend, verrinnend, verlaufend, verklingen lassen | v dying away | Softer and softer until almost nothing is left.
+ersterbend, verlöschend, erlöschend, sich verlierend, verlierend | v dying away | Softer and softer until almost nothing is left.
+klingen lassen, nachklingen lassen, ausklingen lassen, klingen | p let it ring on
+hauch, wie ein hauch, wie gehaucht, gehaucht | p like a breath
+kaum hörbar | p hardly to be heard
+flüsternd, geflüstert | a whispering
+gedämpft, gedämpftes, dumpf | a muffled
+tonlos | a without any sound in the voice
+# Joined or apart
+gebunden, gebundener, sehr gebunden | a smoothly joined | Every note lasts until the next one begins, without a gap.
+gestoßen, gestossen, abgestoßen, abgesetzt | a short and apart
+kurz | a short | | shorter
+lang, lange | a long | Hold the note or the silence longer than it is written. | longer
+getragen, getragene, getragenes | a solemn, and sustained | Hold every note for its whole length.
+gehalten, gehaltenes, ausgehalten, augehalten, aushalten | a sustained | Hold every note for its whole length.
+verhalten, verhaltener, verhaltene | a held back
+betont, betonter, stark betont | a stressed | Give these notes more weight than the others.
+hervortretend, hervor, hervorgehoben, melodie hervortretend, die melodie hervortretend | p standing out | Louder than what goes on around it.
+markiert, markirt, markig | a clearly marked
+deutlich, deutliche | a clearly
+gewichtig, wuchtig | a with great weight
+schwer, schwerer | a heavy | | heavier
+leicht, leichter, leichthin, leichtes | a light | With as little weight as possible. | lighter
+gehämmert, hämmernd | a hammered
+scharf | a sharply
+zart, zartes, zartem, zarte | a tender | | more tenderly
+zarter | c more tender
+zarteste, aufs zarteste, zartest | p as tenderly as possible
+weich, weicher, weiches | a gentle | | gentler
+sanft, sanftes, sanfte, sanftem | a gentle | | gentler
+sanfter | c gentler
+# Manner
+innig, inniges, innigem, innige | a heartfelt | Quiet, from deep inside. | more heartfelt
+inniger | c more heartfelt
+innigkeit, inngkeit | n deep, quiet feeling
+herzlich, treuherzig | a warm-hearted
+ausdruck, ausdrucke, vortrag | n feeling | Let the tune swell and sink, like a voice that tells something.
+ausdrucksvoll, ausdrucksvolles, mit empfindung, empfindung, empfunden, empfindungsvoll, gefühlvoll, mit gefühl, seelenvoll, ausdrucksvoller | n feeling | Let the tune swell and sink, like a voice that tells something.
+gesangvoll, singend, gesanglich, singbar, sangbar, gesang, gesungen | a in a singing way | Bring the tune out over the rest, its notes joined as in one breath.
+lieblich, liebliches, anmutig, anmuthig, zierlich, gefällig, holdselig | a gracefully
+ruhig, ruhiges, ruhige, ruhigem, ruhevoll, still, mit ruhe, in ruhe | a calm | | calmer
+ruhiger, ruhiger werdend, beruhigter, stiller | c calmer
+einfach, einfaches, schlicht, schlichtes, ungekünstelt | a simple | No show: just what is written. | simpler
+natürlich, unschuldig, naiv | a natural and innocent
+feierlich, feierliches, felierlicher, feierlicher, weihevoll, andächtig, mit andacht, würdig, würdevoll, andacht, erhaben | a solemn
+ernst, ernstes, ernsthaft | a serious | | more serious
+majestätisch, pompös, prächtig, stolz | a majestic
+fröhlich, fröhliches, froh, heiter, heiteres, vergnügt, freudig, lustig, fidel | a cheerful | | more cheerful
+jubelnd, jauchzend | a rejoicing
+keck, kecker, kecklich, verwegen, übermütig, übermüthig, schalkhaft, schelmisch, neckisch | a cheeky
+humor, humoristisch, mit humor, scherzend, scherzhaft | a humorous
+kräftig, kräftiges, kraftvoll, kräftige, derb, rüstig | a strong and firm | | stronger
+kräftiger | c stronger
+kraft | n strength
+nachdruck, nachdrücklich | n emphasis
+bestimmt, bestimmter, entschieden, entschiedener, entschlossen, fest, mutig, muthig, zuversichtlich | a firm and sure
+leidenschaftlich, leidenschaftlichem, leidenschäftlich, leidenschaftliches | a passionate | | more passionate
+leidenschaftlicher | c more passionate
+leidenschaft | n passion
+feurig, feuriges, feurigem, feurige, glühend, mit glut | a fiery | | more fiery
+feuer | n fire
+schwung, schwungvoll, mit feurigem schwung | n a great swing
+begeisterung, begeistert, enthusiasmus | n enthusiasm
+energie, energisch | n energy
+wärme, warm, warmer, mit großer wärme | n warmth
+lebhaftigkeit | n liveliness
+stürmisch, wild, wildes, ungestüm, heftig, heftiger, heftiges | a stormy | | stormier
+unruhig, unruhiges, erregt, erregter, aufgeregt, hastig, ruhelos, bewegt und unruhig, unstet | a restless | | more restless
+ängstlich, angstvoll, bang, zagend, schüchtern | a anxious
+zornig, grimmig, trotzig | a angry
+klagend, klagendes, traurig, trauernd, weinerlich | a mournful
+schmerzlich, schmerzvoll, mit schmerz, schmerz, schmerzvollem, schmerzvollen, leidend | a sorrowful
+wehmütig, wehmüthig, sehnsüchtig, sehnsuchtsvoll, schmachtend, schwermütig, schwermüthig, schwärmerisch, wehmuthsvoll | a full of longing
+düster, finster, dunkel | a dark
+schauerlich, unheimlich, gespenstisch | a eerie
+geheimnisvoll, geheimnißvoll, mystisch | a mysterious
+heimlich, verstohlen | a secret
+träumerisch, traumhaft, verträumt, träumend, wie im traum, wie im traume, traume | a dreamy
+märchenhaft, phantastisch, abenteuerlich | a fantastic, as in a fairy tale
+schwebend, duftig, ätherisch | a floating
+flüchtig, flüchtiger | a fleeting
+wiegend, schaukelnd | a rocking
+erzählend, balladenmäßig, im balladenton, im legendenton, im erzählenden ton | p like somebody telling a story
+volksliedartig, im volkston, volksthümlich, volkstümlich, volksweise | p like a folk song
+gesprochen, sprechend, parlando gesprochen, deklamiert, declamiert, declamirt, deklamieren, declamiren | p spoken more than sung
+bäurisch, ländlich | a like country people
+spöttisch, höhnisch, ironisch | a mocking
+gleichgültig, gleichgültigen | a as if you did not care
+lauernd | a lying in wait
+näselnd | a through the nose
+gleichmäßig, gleichmässig, gleich, gleichmäßiges | a even
+nachahmend, imitierend | p imitating
+tempo, zeitmaßes, tempos, ton, tone, charakter, art | x
+schwankend, schwankender | a swaying
+bedeutend, erheblich | m much
+fortwährend | m always
+# Hands, pedal, parts
+linke hand, lh, l h, links, l, mit der linken, linke, die linke hand, l hand, linke h | p with the left hand
+rechte hand, rh, r h, rechts, r, mit der rechten, rechte, die rechte hand, r hand, rechte h | p with the right hand
+beide hände | p with both hands
+mit verschiebung, verschiebung, mit versch | p left pedal down | The hammers move to the side and strike fewer strings: softer and duller.
+ohne verschiebung | p let go of the left pedal
+mit pedal, mit ped, viel pedal, pedal, pedalgebrauch | p right pedal down | The notes ring on together after the fingers have gone.
+ohne pedal, ohne ped | p without the pedal
+mit dämpfer, mit dämpfern, gedämpft mit dämpfer, dämpfer auf | p with the mute | Put the mute on: strings and brass sound softer and duller with it.
+ohne dämpfer, dämpfer weg, dämpfer ab | p without the mute
+am steg | p close to the bridge
+am griffbrett | p over the fingerboard
+mit bogen, bogen, gestrichen | p with the bow
+gestoßen und kurz | p short and apart
+strophe, vers | p verse
+schluss, schluß, ende, schlus, schluß der strophe | p the end
+für den schluss, zum schluss, zum schluß, schluss der letzten strophe | p for the ending
+anfang, vom anfang, von anfang, von vorn, von vorne, wieder von vorn, vom beginn | p from the beginning
+vom zeichen, vom zeichen bis zum schluss | p from the sign
+wiederholen, wiederholung, wdh | p play it again
+vorspiel, einleitung | p opening before the singer comes in
+nachspiel | p closing after the singer has finished
+zwischenspiel | p a passage between two verses, without the singer
+singstimme, stimme, gesangstimme, die singstimme | p the singer
+begleitung, klavier, clavier, pianoforte, pfte, klav, die begleitung | p the piano
+alle, alle stimmen | p all together
+einer, eine stimme, einzeln | p one alone
+pause, kurze pause | p silence
+lange pause | p a long silence
+sprung, bruch | p break
+triolen, triole | p three in the time of two
+gleiche | x
+# Words between other words
+und, u, und doch, wie auch | j and
+=und | P and
+aber, doch, jedoch, sondern, allein, dennoch | j but
+oder | j or
+mit, mit dem, mit der, mit einem, mit einer, in | w with
+für, für den, für die, für eine | w for
+ohne, ohne jeden, ohne jede, ohne alle | w without
+sehr, ganz, recht, gar, höchst, tief, hohem, überaus, recht sehr | m very
+äußerst, äusserst, ausserst, äußerste, aufs äußerste | m extremely
+ziemlich, einigermaßen | m fairly
+etwas, ein wenig, ein bisschen, wenig, ein klein wenig, um weniges, ein bischen | m little
+viel, viel mehr, um vieles | m much
+mehr | m more
+weniger, minder | m less
+nicht zu, nicht allzu, nicht zu sehr, nur nicht zu, nicht all zu, nicht gar zu | m nottoo
+zu, allzu | m too
+nicht sehr | m notvery
+nicht, kein, keine, nie, nicht so | m not
+so, ebenso | m so
+möglichst, so möglich, so wie möglich | m aspossible
+immer, stets, durchweg, durchaus, beständig, fortwährenden, immerfort, stäts, durchwegs | m always
+immer mehr, mehr und mehr, immer mehr und mehr | m moreandmore
+noch | m still
+wieder, wiederum | m again
+allmählich, allmählig, nach und nach, almählich, allmälig, allmälich, allmähl, almählig, allmähliger, nach u nach, mählich, mählig | m stepwise
+plötzlich, auf einmal | m suddenly
+fast, beinahe, beinah | m almost
+auch, als, nach, es, die rasche, die langsame, der, die, das, des, dem, den, ein, eine, einem, eines, einen, zum, zur, im, am, an, bei, von, vom, ist, werden, werdend, wird, zu spielen, zu singen, vorzutragen, vorgetragen, gesungen werden, vorzugsweise, sein, bis | x
+wie, wie ein, wie eine, wie einen, gleich einem, in der art eines, in der art einer, im ton eines | k like
+dann, hierauf, später | m then
+gut, wohl | m well
+halb, halbes | m half
+großer, grosser, großem, grossem, größter, größtem, grösster, vieler, tiefer, innigster, innigstem, höchster | m very
+=Sp., =sp. | P with the tip of the bow
+=Fr. | P with the end of the bow that you hold
+=M. | P with the middle of the bow
+wie oben | p as above
+zur letzten strophe, zum letzten vers | p for the last verse
+der 5 vers | p the fifth verse
+als zu beginn, als im anfang, als am anfang, als zu anfang, als anfangs | y than at the beginning
+als die vorhergehenden, als vorher, als vorhin | y than before
+bis zum ende, bis zum schluss, bis ans ende | y up to the end
+zeit lassen, zeit nehmen, sich zeit lassen, viel zeit lassen | p take your time
+warten | p wait
+altes lied | p an old song
+ein schr | x
+schr | m very
+mit hohem ausdruck | p with noble feeling
+beduetungsvoll, bedeutungsvoll, mit bedeutung | a full of meaning
+zärtlich, zärtlichen, zärtlichschwermütig | a tender | | more tenderly
+süß, süss, süßes | a sweet | | sweeter
+warnend | a warning
+unmutig, unmuthig, unwillig | a cross
+lockend | a tempting
+genau | a exact
+stetig, stetig steigernd | m always
+drömmande | a dreamy
+fortsetzend, den gesang fortsetzend, continuare il canto, den gesang fortsetzend continuare il canto | p letting the singing go on
+dem sänger folgend, dem sänger folgen, mit der stimme, mit dem sänger, der stimme folgen, mit der singstimme | p together with the voice | Whoever plays along follows the singer, faster or slower.
+lh über greifen, lh übergreifen, lh über rh, linke hand über die rechte | p left hand over the right
+rh über lh, rh übergreifen | p right hand over the left
+lh übernimmt | p the left hand takes over
+auf den fortwährenden tempowechsel ist genau zu achten | p watch the speed, which keeps changing
+mit erschütterung, erschütterung | p deeply shaken
+mit ausbrechendem schmerz | p with grief that breaks out
+proromperando in dolore | p breaking out in grief
+mit allmählicher steigerung der stärke | p growing louder little by little
+mit steigendem ausdruck | p with more and more feeling
+mit wechselnder empfindung | p with changing feelings
+mit verhaltener stimme | p with the voice held back
+in sanfter bewegung, in sanfter bewegungandante | p with gentle movement
+in ruhiger bewegung | p with calm movement
+ohne nachschlage, ohne nachschlag | p without the two little notes at the end of the shake
+aus der ferne, aus der fer ne, wie aus der ferne, von ferne, in der ferne | p as if from far away
+eher langsam als geschwind | p more slow than fast
+nicht ganz langsam | p not altogether slow
+wie gänzlich sich verlierend, gänzlich sich verlierend | p as if it were getting lost altogether
+tempo wie das erste lied | p at the speed of the first song
+recht groß vorgetragen, recht gross vorgetragen | p in a grand manner
+bewegte achtel | p flowing eighth notes
+ursprünglich | p at first it said
+ursprünglich etwas schnell | p at first it said: rather fast
+volles orchester | p the whole orchestra
+bleiben | p stay
+immer im gleichen zeitmass, im gleichen zeitmass | p always at the same speed
+bach, der bach | P the brook sings
+müller, der müller | P the miller sings
+das mädchen | P the girl sings
+der tod | P Death sings
+oberw, oberwerk | p on the organ’s upper keyboard
+rückp, rückpositiv | p on the small organ behind the player
+sechter | x
+schwei gend | p in silence
+zum tempo i, zum tempo i zurückkehrend, zurückkehrend zum tempo i, ritornare al tempo i | p going back to the first speed
+zur ersten bewegung, zur ersten bewegung sich steigernd | p going back to the first speed
+rückkehrend, zurückkehrend, zurückgehend | p going back
+unruhig bewegt | p with restless movement
+allmahig | m stepwise
+liese | a softly | | more softly
+massing | m moderately
+1s zeitmass | p back to the first speed | Play as fast as at the beginning.
+auf den fortwahrenden tempowechsel ist genau zu achten | p watch how the speed changes all the time
+pedal 16 fuss | p the pedals, with pipes 16 feet long | They sound an octave lower than written.
+pedal 4 fuss | p the pedals, with pipes 4 feet long | They sound an octave higher than written.
+dextra 8 fuss | p the right hand, with pipes 8 feet long | They sound as written.
+sinistra 8 fuss | p the left hand, with pipes 8 feet long | They sound as written.
+mit sanfter bewegung, sanfter bewegung, sanfte bewegung | p with gentle movement
+gut zu declamiren, gut zu deklamieren, gut zu declamieren | p as if reciting a poem
+tief bewegt | p deeply moved
+in gehender bewegung | p at a walking pace
+
+== fr
+# How fast
+lent, lente, lentement, plu lent | a slow | | slower
+grave, gravement | a very slow and solemn | | slower and more solemn
+large, largement | a broad | Give every note plenty of time and sound. | broader
+modéré, moderé, modérément, mouvt modéré, mouvement modéré, modere, modéré du | a at a moderate speed | Neither slow nor fast. | more moderately
+animé, animée, anime | a lively | | livelier
+vif, vive, vivement | a lively and fast | | livelier
+vite | a fast | | faster
+rapide, rapidement, prestement | a fast | | faster
+allant, en allant | a moving on | | moving on more
+mouvementé | n movement
+sans lenteur, sans trainer, sans traîner, ne trainez pas, ne pas traîner, sans traînez | p without dragging | Do not let it become slower.
+sans presser, sans hâte, ne pas presser, sans presser le mouvement, sans vitesse, sans se presser, ne pressez pas, sans hate | p without hurrying | Do not let it become faster.
+pas vite | p not fast
+à l'aise, à son aise, aisé, aisément, à l’aise | p comfortably | Without hurry or effort.
+allègrement, allegrement | a cheerfully
+mouvement de valse, mouvt de valse, tempo de valse, temps de valse, valse lente, tpo di valse | p at the speed of a waltz
+mouvement de marche, mouvt de marche, temps de marche, tempo de marche | p at the speed of a march
+mouvement de menuet, tempo de menuet | p at the speed of a minuet
+même mouvement, même mouvt, le même mouvement, le même mouvt, même tempo, dans le même mouvement, toujours même mouvement, dans le même mouvt | p at the same speed
+au mouvement, au mouvt, au mt, mouvement, mouvt, mvt, reprenez le mouvement, reprendre le mouvement, au mouv, mouv, reprenez le mouvt, reprenez, reprise du mouvement, revenez au mouvement, mt, revenez au mouvt, reprenez le 1er mouvement | p back to speed | Play again as fast as before the last change.
+1er mouvement, premier mouvement, 1er mouvt, 1° mouvement, 1er mouv, au 1er mouvement, mouvement du début, au 1er mouvt, tempo du début, mouvt du début, revenez au 1er mouvement, 1er mt, 1er tempo, 1er mouvemt, tempo 1er, i° mouvement, revenir au 1er mouvement | p back to the first speed | Play as fast as at the beginning.
+comme au début, comme au commencement, comme avant, comme précédemment, comme la première fois | p as before
+le double plus lent, le double moins vite, 2 fois plus lent, deux fois plus lent, une fois plus lent | p twice as slow
+le double plus vite, deux fois plus vite, une fois plus vite | p twice as fast
+en mesure, bien en mesure, mesuré, bien mesuré, très mesuré, mesure, en mesure et rythmé, tres mesuré | p strictly in time
+sans rigueur, sans rigueur de mesure, sans rigueur de rythme, sans rigueur de tempo | p without strictness | The beat may bend a little.
+rigueur | n strictness
+avec rigueur | p strictly in time
+rythmé, rythme, rhythmé, bien rythmé, très rythmé, rhythme | a with a clear rhythm
+# Slower, faster
+cédez, cédant, en cédant, céder, cedez | v giving way | Take a little more time.
+ralentir, ralentissez, en ralentissant, ralenti, ralent, ralentissant, ralentie | v slowing down | Every beat takes a little longer than the one before.
+sans ralentir, sans ralentissement, sans rall, ne pas ralentir, ne ralentissez pas, sans rallentir, sans ral | p without slowing down
+sans retenir, sans rit, sans retenu | p without holding back
+retenu, retenez, en retenant, retenir, en retenir, retardez, retardé, en retardant, ret, retenue | v holding back | Take a little more time.
+élargissez, en élargissant, élargir, élargi, en élargissant beaucoup, elargissez, elargir, en elargissant, élargissant | v broadening out | Slower and as a rule louder too.
+trainez, traînez, en traînant, traîné, traînant, en trainant, trainant, traînez beaucoup, trainer, traînée | v dragging
+alanguir, en alanguissant, alangui | v growing faint
+pressez, pressant, en pressant, presser, pressé, serrez, en serrant, serré, serrant, serrer, en serrant le mouvement, pressez le mouvement | v pressing on | Faster and more urgent from beat to beat.
+accélérez, en accélérant, accélérer, accélérant, accelerez, en accelerant, hâtez, en hâtant | v speeding up | Every beat comes a little sooner than the one before.
+animez, en animant, animant, animer, en s'animant, s'animant, en animant beaucoup, s'animer | v getting livelier | A little faster, and with more life.
+précipitez, en précipitant, précipité | v rushing headlong
+suivez, suivre, suivre le chant, suivez la voix, suivez le chant, suivez le chanteur, suivre la voix, avec la voix, avec le chant, suiv, suivez voix, suivez la partie de chant, suivez chant | p together with the voice | Whoever plays along follows the singer, faster or slower.
+attendez, attendre | p wait
+à volonté, a volonté, à volonte, volonté, a volonte, à votre volonté, à vol | p as you like | Take as much time as you want here.
+libre, librement, libres | a freely | The beat may bend. | more freely
+long, longue, très long, longuement | p for a long time | Hold the note or the silence longer than it is written.
+court, courte | p only for a short time
+point d'orgue | p hold | Stay on this note as long as you like.
+silence, arrêt, un silence | p silence
+# Loud and soft
+doux, douce, doucement, adouci, en adoucissant, adoucir | a soft and gentle | | softer
+fort, forte, fortement | a loud | | louder
+sonore, bien sonore, avec sonorité | a with a full sound
+sourd, sourdement | a dull and muffled
+éteint, éteins, éteignant, en s'éteignant, en éteignant | a almost without a sound
+effacé, très effacé, dans l'ombre | a in the background
+à peine, a peine | m hardly
+à mi voix, à mi-voix, à demi voix, à demi-voix, mi voix, a mi voix, a demi voix, à demi | p at half strength | Sing or play with half of the voice.
+à pleine voix, a pleine voix, pleine voix, à toute voix | p with a full voice
+à voix basse, voix basse | p in a low voice
+bouche fermée, bouches fermées, a bouche fermée, à bouche fermée | p humming with the mouth closed
+toute la force, de toute la force, avec force, force, de toute sa force | n strength
+augmentez, en augmentant, augmentant, augmenter, augmentez peu à peu, en augmentant peu à peu, augm | v getting louder | Little by little.
+sans augmenter | p without getting louder
+diminuez, en diminuant, diminuer, diminuant, diminué, en dim, dimin | v getting softer | Little by little.
+sans diminuer | p without getting softer
+en s'éloignant, s'éloignant, s'éloignent, en s'eloignant | v as if going away
+en se perdant, se perdant, perdant, en perdant, en mourant, mourant, expirant | v dying away | Softer and softer until almost nothing is left.
+lointain, de loin, au loin, très lointain, comme de loin, dans le lointain, lointaine, éloigné, plus loin | a as if from far away
+plus près | p as if from nearer by
+murmuré, murmurando, comme un murmure, en murmurant, murmure, murmurez | a murmuring
+dans un souffle, comme un souffle, souffle | p like a breath
+chuchoté | a whispering
+comme un écho, en écho, écho, comme en écho, avec écho | p like an echo | Softer than what came just before.
+# Joined or apart
+lié, bien lié, liés, très lié, lié et soutenu, liez | a smoothly joined | Every note lasts until the next one begins, without a gap.
+détaché, détachées, detaché, détachez, piqué, piqués | a short and apart | Let go of every note at once, so that there is a gap before the next one.
+louré, lourées | p a little apart
+soutenu, soutenue, bien soutenu, soutenez, en soutenant, soutenir | a sustained | Hold every note for its whole length.
+marqué, bien marqué, marquée, marquez, marqués, en marquant, accentuez, accentué, très accentué | a clearly marked | Give every note a clear beginning, with a little more weight than usual. | more clearly marked
+martelé, martelés | a hammered
+appuyé, appuyez, en appuyant | a with a little weight on it
+sec, sèche, sèchement, sec et court, très sec | a dry | Very short, without any ringing on.
+léger, légère, légèrement, leger, légers, legèrement | a light | With as little weight as possible. | lighter
+légèreté | n lightness
+lourd, lourdement, lourde, pesant | a heavy | | heavier
+souple, souplement, souplesse | a supple | | more supple
+égal, également, bien égal, très égal, égales | a even
+net, nettement, clair, clairement, clairs | a clear
+en dehors, bien en dehors, dehors, un peu en dehors, le chant en dehors, le chant bien en dehors, chant en dehors, mettez en dehors, la mélodie en dehors, en dehors le chant, le thème en dehors, très en dehors, en dehor | p standing out | Bring this line out over everything around it.
+coulé | p slurred
+arpégez, arpégé, arpègé, en arpégeant, arpégés | p rolled like on a harp | Play the notes of the chord one after the other instead of all at once.
+sans arpéger, sans arpège, non arpégé, non arpège, ne pas arpéger, non arpégez | p all notes at once | Do not roll the chord.
+glissez, glissé, glissando, glissant, glissez le pouce, en glissant | p sliding | Slide over all the notes in between.
+portez, portez la voix, en portant la voix, portez la, porter la voix, port de voix, en portant, porté | p sliding from note to note | Carry the voice over to the next note instead of jumping.
+laissez vibrer, laisser vibrer, lv, l v, laissez, vibrer, laisser vib, laissez vib, vibrez, laissez vibrez | p let it ring on | Do not stop the strings.
+vibrant, vibré | a ringing
+# Manner
+expressif, expressive, expressivement, express, très expressif, avec expression, bien expressif, expression, expressifs, espressif, tres expressif, exp | n feeling | Let the tune swell and sink, like a voice that tells something.
+sentiment, avec sentiment | n feeling
+avec un sentiment contenu, émotion contenue, contenu, contenue, avec émotion contenue | a with the feeling held back
+émotion, ému, émue, avec émotion | n emotion
+intense, intensément, avec intensité | a intense
+intime, intérieur, intérieure, recueilli, avec recueillement, concentré | a quiet and turned inwards
+chanté, bien chanté, chantant, en chantant, chantez, chant soutenu, chantées, très chanté, chantez bien, bien chantant | a in a singing way | Bring the tune out over the rest, its notes joined as in one breath.
+chanter | p sing
+chanté à pleine voix | p sung with a full voice
+tendre, tendrement, avec tendresse, tendresse | a tender | | more tenderly
+délicat, délicatement, avec délicatesse, délicatesse, delicatement, délicatessement | a delicate | | more delicately
+caressant, câlin, caressante, enveloppé, enveloppant, avec charme, charme | a caressing
+gracieux, gracieusement, avec grâce, grâce, gracieuse, joliment | a gracefully | | more gracefully
+gai, gaiement, gaîment, gaiment, gaieté, gaîté, gaie, gaîement, gayement | a cheerful | | more cheerful
+joyeux, joyeusement, joie, avec joie, joyeuse, allègre | a joyful | | more joyful
+souriant, en souriant, avec un sourire | a smiling
+riant, en riant, rire | a laughing
+badin, en badinant, enjoué, espiègle, malicieux, malicieusement | a playful
+triste, tristement, avec tristesse, tristesse | a sad | | sadder
+douloureux, douloureusement, avec douleur, douleur, plaintif, plaintive, désolé, éploré, déchirant | a sorrowful
+mélancolique, mélancolie, avec mélancolie, nostalgique, langoureux, langueur, avec langueur, rêveur, rêveusement, songeur, songeusement, rêveuse | a wistful and dreamy
+comme en rêve, en rêvant, comme dans un rêve, comme un rêve, rêve | p as in a dream
+calme, calmement, paisible, paisiblement, tranquille, tranquillement, très calme, en calmant, calmé, calmez, sereinement, serein, apaisé, en s'apaisant, calmant, avec calme, calmes | a calm | | calmer
+simple, simplement, simplicité, avec simplicité, sans affectation, naturel, naturellement, sans recherche | a simple | No show: just what is written. | simpler
+naïf, naïvement, naive, ingénument, innocemment | a innocent
+sans nuances, sans nuance, sans expression, inexpressif, uni, sans aucune nuance, sans expression et sans nuances | p plain, with no change of loudness
+monotone, d'une voix monotone, indifférent, avec indifférence, indifférence, impassible, sans accent | a as if you did not care
+passionné, passionnément, avec passion, passion, passionnée | a passionate | | more passionate
+ardent, ardemment, ardeur, avec ardeur, avec feu, feu, fougueux, avec fougue, fiévreux, fiévreusement, enflammé | a fiery | | more fiery
+chaleureux, chaleureusement, avec chaleur, chaleur, chaud, chaudement | a warm | | warmer
+élan, avec élan, dans un élan | n a great swing
+enthousiaste, avec enthousiasme, enthousiasme, exalté, avec exaltation, exubérante | a with enthusiasm
+agité, agitée, avec agitation, agitation, inquiet, inquiète, fébrile, nerveux, nerveusement | a restless | | more restless
+emporté, avec emportement, impétueux, impétueusement, avec impétuosité, tumultueux, orageux, violent, violemment, avec violence, violence, furieux, avec fureur, fureur, colère, avec colère, avec rage | a violently
+sauvage, farouche, rude, rudement, brutal, brusque, brusquement, âpre | a rough and wild
+énergique, énergiquement, avec énergie, vigoureux, vigoureusement, énergie | a with energy
+décidé, résolu, résolument, avec décision, ferme, fermement, avec fermeté | a firm and sure
+fier, fièrement, avec fierté, noble, noblement, avec noblesse | a proud and noble
+éclatant, avec éclat, brillant, brillamment, éclat, brillante | a sparkling
+majestueux, majestueusement, pompeux, avec majesté, solennel, solennellement, grandiose, avec grandeur, avec ampleur | a majestically
+religieux, religieusement, avec ferveur, comme une prière, pieusement, fervent | a devout
+mystérieux, mystérieusement, mystère, avec mystère, mysterieux, vague | a mysterious
+sombre, sombrement, lugubre, funèbre, tragique, sinistre | a dark and mournful
+étrange, étrangement, fantasque, fantastique, bizarre, capricieux, capricieusement, fantaisiste | a strange and full of whims
+avec terreur, terreur, avec effroi, avec angoisse, angoisse, angoissé, effrayé | a in fear
+avec ironie, ironique, ironie, ironiquement, moqueur, narquois, railleur | a mocking
+surpris, avec surprise, étonné | a surprised
+solitaire, seul | p alone
+déclamé, bien déclamé, en déclamant, déclamation | p like somebody telling a story
+parlé, presque parlé, récité, en parlant, dit, comme parlé, quasi parlé | p as if speaking | Closer to talking than to singing.
+récit, récitatif, récitativo, en récitant, comme un récitatif | p as if speaking | Sung in the rhythm of speech. Whoever plays along waits for the singer.
+comme une improvisation, improvisé | p as if made up on the spot
+ondulant, ondoyant, bercé, berceur, en berçant, balancé, bercez, en balançant | a rocking
+flottant, aérien, vaporeux, fluide, fluide et léger | a floating
+las, avec lassitude, avec fatigue | a wearily
+suppliant, implorant, supplication | a pleading
+dansant, comme une danse | a dancing
+rustique, champêtre | a like country people
+populaire, dans le style populaire | a like a folk song
+confidentiel, confidentiellement | p as if telling a secret
+sans rien ajouter | p with nothing added
+le plus possible, autant que possible, possible | m aspossible
+ampleur | n breadth
+gravité, avec gravité | n seriousness
+précaution, avec précaution | n care
+discret, discrètement | a discreetly
+# Hands, pedal, strings
+main gauche, mg, m g, la main gauche, mn g, de la main gauche, gauche, g mg | p with the left hand
+main droite, la main droite, mn d, de la main droite, droite | p with the right hand
+croisez, croisez les mains, mains croisées, en croisant, en croisant les mains, main gauche croisée, en croisant les | p with crossed hands
+les deux pédales, 2 pédales, avec les deux pédales, les 2 pédales, deux pédales, 2 péd, avec 2 pédales, 2 ped, les 2 péd, avec les 2 pédales, avec 2 péd | p both pedals down | The right one lets the notes ring on, the left one makes them softer.
+pédale, avec pédale, péd, pédale forte, avec la pédale, avec péd, mettez la pédale, ped forte, pédales, la pédale, mettez les 2 pédales, pédalle, grande pédale, péd forte | p right pedal down | The notes ring on together after the fingers have gone.
+sans pédale, sans péd, sans ped, sans la pédale | p without the pedal
+petite pédale, pédale douce, péd douce, avec la petite pédale, ped douce, avec la sourdine | p left pedal down | The hammers move to the side and strike fewer strings: softer and duller.
+sans sourdine, sans sourdines, ôtez la sourdine, otez la sourdine, ôtez les sourdines, ôtez sourdine, otez les sourdines | p without the mute | Take the mute off.
+sourdine, avec sourdine, sourdines, mettez la sourdine, mettez les sourdines, avec sourdines, avec les sourdines | p with the mute | Put the mute on: strings and brass sound softer and duller with it.
+archet, avec l'archet, avec archet | p with the bow
+pincé, pincez | p plucked | Pull the string with a finger instead of using the bow.
+au talon, du talon, talon | p with the end of the bow that you hold
+de la pointe, à la pointe, pointe | p with the tip of the bow
+sur la touche, sur la | p over the fingerboard
+sur le chevalet, près du chevalet, chevalet | p close to the bridge
+sur le sol, 4e corde, sur la 4e corde, 4ème corde | p on the fourth string
+sons harmoniques, harmoniques, sons harm | p harmonics | Touch the string lightly instead of pressing it: a high, whistling tone.
+en place, à sa place | p where it is written | Stop playing an octave higher or lower.
+# Going on, going back, parts
+refrain, réfrain | p the part that comes back | Its words stay the same every time.
+couplet, couplets, strophe, strophes | p verse
+reprise, reprenez au signe, reprise du thème | p again
+au signe, retour au signe, dc au signe, au renvoi, renvoi | p to the sign | The sign shows the place.
+da capo au signe | p from the beginning up to the sign
+fin, la fin, fin de | p the end | The piece stops here, as a rule after it has been back at the beginning.
+pour finir, pr finir, pour la fin, pour terminer | p for the ending
+au commencement, au début, reprendre au commencement, retour au début | p from the beginning
+enchaînez, enchainez, enchaîner, enchaînez sans interruption | p straight on | Begin the next part without a pause.
+sans interruption, sans respirer, sans interrompre, sans arrêt | p without a break
+respirez, respirer, respiration | p breathe here
+chœur, choeur, tous, tous ensemble, ensemble, choeurs, chœurs, tout le choeur | p all together
+seule, solo, une voix seule, voix seule, à une voix | p alone
+chant, le chant, ch, voix, la voix | o the voice
+accompagnement, acct, accompt, l'accompagnement | o the accompaniment
+piano | o the piano
+chant et piano | p voice and piano
+ton original, dans le ton, ton d'original | p the key it was written in | A key is the set of notes a piece is built from.
+mineur, mineure | p in a minor key | From here on the piece uses the darker of the two kinds of scale.
+majeur, majeure, majore | p in a major key | From here on the piece uses the brighter of the two kinds of scale.
+thème, le thème | o the main tune
+introduction, intro, prélude | p opening
+sans | w without
+entrée du 2 instrument | p the second instrument comes in here
+entrée | p comes in here
+facilité, plus facile, facile | a easier
+ou bien, ad lib ou, =Ou, =ou | P or else | Another way of playing the same place. Choose one.
+# Organ
+anches, les anches, anch | p reed pipes | The bright, rasping ones among the pipes.
+fonds, jeux de fonds, les fonds, fonds et anches, fonds doux, tous les fonds | p foundation pipes | The plain, round ones that everything else is added to.
+ajoutez, aj, ajoutez les anches, ajoutez anches, ajoutez les fonds | p add these pipes
+ôtez, otez, retirez, ôtez les anches, otez les anches, supprimez | p take these pipes away
+récit expressif, récit fermé, boîte fermée, boite fermée, r fermé, réc | p on the keyboard with the shutters | Its pipes stand in a box that can be opened and closed with the foot.
+boîte ouverte, boite ouverte, ouvrez la boîte, ouvrez | p open the shutters | The sound grows louder.
+fermez la boîte, fermez, fermée | p close the shutters | The sound grows softer.
+grand orgue, go, g o, g d o, gr o, g d orgue, gd o, grand o, gd orgue, gr, g r, gpr, grand choeur, grand chœur, orgue | p on the main keyboard of the organ
+positif, pos, p r, positiv | p on the organ’s second keyboard
+clavier, claviers accouplés, claviers séparés | p keyboard
+tirasse, tirasses, tirasse go, tirasses accouplées | p pedals joined to the keyboard | What the feet play sounds together with the pipes of that keyboard.
+accouplez, claviers réunis, accouplés | p keyboards joined together
+jeux doux | p soft pipes
+# Words between other words
+et, puis, et puis | j and
+=Puis, =puis | P then
+mais, cependant, toutefois | j but
+ou | j or
+pour, pr | w for
+avec, avec un, avec une, avec le, avec la, avec les, avec beaucoup de, avec beaucoup d' | w with
+très, bien, tres, trés, bien plus, tout à fait, infiniment | m very
+beaucoup, beaucoup de | m much
+assez | m fairly
+un peu, peu, un petit peu, un pou, quelque peu | m little
+peu à peu, petit à petit, progressivement, graduellement, de plus en plus en | m stepwise
+de plus en plus | m moreandmore
+de moins en moins | m lessandless
+plus | m more
+moins | m less
+pas trop, sans trop, pas trop de, ni trop | m nottoo
+trop | m too
+pas, non, sans être, ne | m not
+toujours, constamment, sans cesse, tjrs | m always
+encore, toujours plus | m still
+subitement, soudain, tout à coup, subit | m suddenly
+presque, quasi | m almost
+aussi, si | m so
+même, dans, si vous voulez | x
+le, la, les, l', un, une, du, de, des, d', en, à, au, aux, s', se, est, ce, cette, son, sa, ses, tout, toute, jusqu'à la, jusqu'au, dans le, dans la, dans un, dans une, avec un sentiment de | x
+comme, comme un, comme une, ainsi que, à la manière de, dans le style de, comme un air de, dans le goût de | k like
+mouvement de, mouvt de, temps de, tempo de, dans le mouvement d'un, dans le mouvement d'une, au mouvement de | t at the speed of
+grande, grand, une grande | m great
+grand jeu, grands jeux, plein jeu | p with the loud pipes of the organ
+cromorne | p an organ pipe that hums
+cornet | p a bright organ stop | It mixes several pipes for one note.
+bourdon, bom, bombarde | p a deep organ stop
+flûte 8 pieds | p a flute-like organ stop
+ajoutez les 16, ajoutez les 16 pieds | p add the deep pipes
+ajoutez les anches du g d orgue, ajoutez les anches du positif, ajoutez les anches du récit | p add the reed pipes of that keyboard
+ajoutez les fonds du gd orgue | p add the plain pipes of the main keyboard
+ajoutez un jeu de 8 ou 4 à la pédale | p add one stop to the pedals
+otez le jeu de 8 ou 4 | p take one stop away
+sechter | x
+une corde | p left pedal down | The hammers move to the side and strike fewer strings: softer and duller.
+ne pas lever la pédale jusqu'a l'indication sans, ne pas lever la pédale | p keep the right pedal down until it says otherwise
+pédales sur chaque temps | p take the pedal anew on every beat
+au temps | p back to speed | Play again as fast as before the last change.
+au 2 couplet aller au signe | p in the second verse go to the sign
+aller au signe, allez au signe | p go to the sign | The sign shows the place.
+sans répétitions jusqu'à la fin, comme au début et sans répétitions jusqu'à la fin | p as at the beginning, to the end without repeats
+reprendre | p begin again
+revenez au 1 mouvt | p back to the first speed | Play as fast as at the beginning.
+continuez, continuer | p go on in the same way
+bien tenir, tenir, tenez | p hold well
+soyez modéré | p keep to a moderate speed
+gardez le rythme très exact | p keep the rhythm very exact
+les doubles croches sans rigueur | p the sixteenth notes free, not strict
+le triolet serré | p the three notes close together
+la basse un peu appuyée et soutenu, la basse un peu appuyée | p lean on the bass a little and hold it
+mouv t du thème | p at the speed of the tune
+au mouv t | p back to speed | Play again as fast as before the last change.
+imitez le chant | p play it as the singer sings it
+chaque temps | y on every beat
+ces 12 mesures peuvent être chanté une 8ve plus bas, ces 4 mesures peuvent être chantées une 8ve plus bas, ces mesures peuvent être chantées une 8ve plus bas | p these bars may be sung an octave lower
+ces 5 mesures peuvent être chantées une 8ve au dessus | p these bars may be sung an octave higher
+la même en mi pour ténor | p the same song in E, for a tenor
+la 1 fois | p the first time
+la 2 avec toute la voix | p the second time with the whole voice
+une 8ve plus bas | p an octave lower
+une 8ve au dessus | p an octave higher
+harmonieux, harmonieuse, harmonieusement | a with a full, blending sound
+lumineux, lumineuse | a full of light
+fondu, très fondu | a blended in
+sobre, sobrement | a plainly
+frais, avec fraîcheur, fraîcheur | a freshly
+gaillard, gaillardement | a sturdy and merry
+finement | a finely
+confiant | a trusting
+résigné, avec résignation | a resigned
+désespérément, avec désespoir, désespoir, désespéré | a in despair
+amèrement, avec amertume | a bitterly
+méchamment | a nastily
+timidement, timide | a shyly
+profondément, profonde | m very
+douceur | n gentleness
+accablement, avec accablement | a crushed by grief
+abandon, avec abandon | p letting go | Give yourself up to the feeling, with a free beat.
+affectation, avec affectation | a showing off a little
+défi, avec défi | a defiantly
+férocité, avec férocité | a fiercely
+impatience, avec impatience | a impatiently
+volubilité, avec volubilité | a in one quick stream of words
+ennui, avec ennui | a bored
+politesse | n politeness
+recherche | n show
+belliqueux | a warlike
+déjà éteint | p almost without a sound already
+sec comme un coucou | p dry as a cuckoo
+inspiré | a inspired
+triomphal, triomphalement | a in triumph
+languissant | a longing
+sommeillant, sommeillante, d'une voix sommeillante | p in a sleepy voice
+d'une voix entrecoupée par les sanglots | p in a voice broken by sobs
+avec un accent farouche | p in a wild tone
+avec une douceur émue | p gently, and moved
+avec un profonde émotion, avec une profonde émotion | p deeply moved
+avec toute la voix | p with the whole voice
+avec le sentiment contemplatif | p as if lost in thought
+comme dans un souvenir | p as in a memory
+comme de très loin | p as if from very far away
+comme soupiré, soupiré | p as if sighed
+comme une plainte | p like a lament
+comme une lointaine sonnerie de cors | p like horns calling far away
+sur un ton plaintif | p in a plaintive tone
+en pleurant | p weeping
+en un pauvre souffle | p with a poor little breath
+sans couleur | p without colour in the voice
+sans bruit | p without a noise
+sans aucun sentiment | p without any feeling
+sans sécheresse, sécheresse | p without being dry
+sans repirer | p without a breath
+en augmentent peu à peu | v getting louder little by little
+vivement et les chassant | p quickly, chasing them away
+si vous le voulez bien, s'il vous plait, si vous m'en croyez | y , if you please
+effleuré | a hardly touching the keys
+un peu pressé | v pressing on | Faster and more urgent from beat to beat.
+en lisant | p reading aloud
+ralentissement | n slowing down
+nuances | n changes of loudness
+sons bouchés | p stopped notes | Close the horn with your hand.
+4 ténors | p four tenors
+# Who sings, in small scenes
+la femme | p the wife sings
+le mari | p the husband sings
+le père, le pere | p the father sings
+la mère | p the mother sings
+la sœur | p the sister sings
+les filles | p the girls sing
+le 2 frère | p the second brother sings
+le 3 frère | p the third brother sings
+le 4 frère | p the fourth brother sings
+le frère ainé | p the eldest brother sings
+celle qui rêve | p the one who dreams sings
+petite fille | p little girl
+ce qu'en pense un flot | p what a wave thinks of it
+# Remarks by composers who liked to joke, for the player to read and not to say aloud
+plein de subtilité | p full of subtlety
+croyez moi encore | p believe me once more
+du bout des yeux et retenu d'avance | p with the tips of your eyes, and held back in advance
+dans le creux de l'estomac | p in the pit of the stomach
+dans le le gosier, dans le gosier | p in the throat
+sans rougir du doigt | p without letting your finger blush
+sur du velours jauni | p on yellowed velvet
+peu saignant | p not very bloody
+remuez en dedans | p stir inside yourself
+de loin et avec ennui | p from far away, and bored
+montez sur vos doigts | p climb onto your fingers
+pliez doucement | p bend gently
+en traînant les jambes | p dragging your legs
+elargissez votre impression | p broaden your impression
+le porteur de grosses pierres | p the man who carries heavy stones
+il sent que la pierre lui échappe elle va tomber | p he feels the stone slipping: it is going to fall
+ça y est elle tombe | p there it goes: it falls
+ecoute moi | p listen to me
+ecoute moi donc | p do listen to me
+laissez moi parler | p let me speak
+marque d'impatience du pauvre mari | p the poor husband shows his impatience
+le pauvre mari son thème | p the poor husband: his tune
+la mari se meurt d'epuisement | p the husband dies of exhaustion
+j'ai envie d'un chapeau en acajou massif | p I should like a hat of solid mahogany
+madame chose a un parapluie en os | p Mrs What’s-her-name has an umbrella made of bone
+mademoiselle machin épouse un homme | p Miss So-and-so is marrying a man
+qui est sec comme un coucou | p who is as dry as a cuckoo
+la concierge a mal dans les côtés | p the caretaker has a pain in her sides
+une grande tristesse règne sur notre ami | p a great sadness has come over our friend
+il a perdu l'étui de ce binocle | p he has lost the case of his glasses
+il le nettoie tous les jours | p he cleans them every day
+il lui été donné par une belle dame, il lui a été donné par une belle dame | p a beautiful lady gave them to him
+devenez pâle | p turn pale
+se sont de beaux souvenirs mais, ce sont de beaux souvenirs mais | p those are fine memories! But
+les voici indignées | p there they are, indignant
+très en colère | p very angry
+ils sont assis dans l'ombre | p they are sitting in the dark
+ils réfléchissent | p they are thinking
+ils ne pensent qu'à sortir | p they think only of getting out
+il leur semble qu'ils voient le bon vieux soleil | p they seem to see the good old sun
+jonas dit je suis le latude marin | p Jonah says: I am the Latude of the sea
+latude dit je suis le jonas français | p Latude says: I am the French Jonah
+se bien lever | p getting up nicely
+se bien coiffer | p doing one’s hair nicely
+se bien regarder | p looking at oneself nicely
+se bien porter | p keeping well
+se bien promener | p going for a nice walk
+se bien conduire | p behaving nicely
+la journée finie | p the day is over
+pierrot va se coucher | p Pierrot goes to bed
+sa mère l'embrasse | p his mother kisses him
+pierrot s'endort | p Pierrot falls asleep
+tout rempli de fierté | p quite filled with pride
+qui le leur dira ils le verront dans | p who will tell them? They will see it in
+le journal | p the newspaper
+oui | P yes
+répond la maman | p says his mother
+c'est un grand escalier | p it is a great staircase
+très grand | p very great
+il a plus de mille marches | p it has more than a thousand steps
+toutes en | p all of
+ivoire | p ivory
+il est très beau | p it is very beautiful
+personne n'ose s'en servir | p nobody dares to use it
+de peur de | p for fear of
+l'abîmer | p spoiling it
+le roi lui même ne s'en est jamais servi | p the King himself has never used it
+pour sortir de sa | p to get out of his
+chambre | p room
+il saute par la fenêtre | p he jumps out of the window
+dit il souvent | p he often says
+j'aime tant cet escalier | p I love this staircase so much
+que je vais le faire em | p that I shall have it
+pailler | p stuffed
+il faut joüer cecy avec des sourdines | p this has to be played with mutes
+instrumental | p played, not sung
+timidité | n shyness
+le plus legerement possile | p as lightly as possible
+bourdon 8 pieds | p a soft organ stop, 8 feet long | It sounds as written.
+ajoutez un jeu de 8 ou 4 a la pedale | p add one stop to the pedals
+2 e var | p variation 2: the tune again, but changed
+ces 12 mesures peuvent etre chante une 8ve plus bas, ces 4 mesures peuvent etre chantees une 8ve plus bas | p these bars may be sung an octave lower
+ces 5 mesures peuvent etre chantees une 8ve au dessus | p these bars may be sung an octave higher
+harm t 7 | p a harmonic at the seventh fret | Touch the string there without pressing it down: it rings like a small bell.
+t 12 | p at the twelfth fret
+eu animant | v getting livelier
+il a ete tres sage | p he has been very good | A line of the composer’s little story. It is for you to read, not to say aloud.
+tres sage | p very good
+le roi lui meme ne s'en est jamais servi | p the king himself has never used it | A line of the composer’s little story. It is for you to read, not to say aloud.
+le roi n'a t il pas raison | p is the king not right? | A line of the composer’s little story. It is for you to read, not to say aloud.
+il lui ete donne par une belle dame | p a beautiful lady gave it to him | A line of the composer’s little story. It is for you to read, not to say aloud.
+devenez pale | p turn pale
+il sent que la pierre lui echappe elle va tomber | p he feels the stone slipping away: it is about to fall | A line of the composer’s little story. It is for you to read, not to say aloud.
+presque sans voix | p with almost no voice
+haletant, haletante | a out of breath
+coquet, coquette, coquettement, coquetterie | a playful, out to please
+la basse, basse, basses, les basses | o the bass
+c'est un binocle d'argent avec des verres en or fumé | p it is a silver pince-nez with lenses of smoked gold
+ne changez pas de physionomie | p do not change your expression
+
+== en
+# Only what somebody who speaks English may not know from music
+nc, n c, no chord | p no chord | Whoever plays the chords rests here.
+=Tu, =tu | P say “tu” | Begin the note with the tongue, as if you said “tu”.
+charleston chorus | p the part that comes back, for dancing the Charleston
+rag, tempo di rag | p like ragtime | The tune pulls against an even beat.
+plainchant | p old church song | Sung without accompaniment and without a steady beat.
+chorus, choruses | p the part that comes back | Its words stay the same every time.
+verse, verses | p verse | The part whose words change every time.
+bridge, middle eight, release | p the part in between | It stands between two returns of the chorus, and sounds different on purpose.
+vamp, vamp till ready, vamp until ready, vamp till voice, vamp ad lib | p go round and round | Play these bars again and again until the singer begins.
+fill, fill in | p a short run that fills the gap
+tag | p a short ending added on
+turnaround | p bars that lead back to the beginning
+swing, swing feel, swung, medium swing, swingy | p with swing | The first of two short notes is longer than the second.
+straight, straight eighths, even eighths | p evenly | No swing: short notes are all of the same length.
+stop time | p only the first beat of the bar | Everybody but the soloist leaves gaps.
+double time, double time feel | p twice as fast
+half time, half time feel | p half as fast
+tempo ad lib | p at a speed of your choice
+colla voce ad lib | p together with the voice
+hold, hold back | p hold
+let ring, lr, l r | p let it ring on | Do not stop the strings.
+palm mute, pm, p m | p with the side of the hand on the strings | The notes sound short and dull.
+hammer on, ho | p strike the string with a finger of the left hand
+pull off, po | p pull the finger off the string
+barre, barré | p one finger across several strings
+harm, harmonic, harmonics, harmonies | p harmonics | Touch the string lightly instead of pressing it: a high, whistling tone.
+sw, swell | p on the organ’s keyboard with the shutters | Its pipes stand in a box that can be opened and closed with the foot.
+gt, great | p on the organ’s main keyboard
+choir | p the choir, or on an organ its third keyboard
+ch, choir reeds | p on the organ’s third keyboard
+reeds, soft reeds, full with reeds | p reed pipes | The bright, rasping ones among the organ’s pipes.
+diapasons, diap'ns, diap | p the plain, round organ pipes
+manuals, manual | p the keyboards of the organ
+gt to ped, gt to ped off, gt coup to ped, sw to gt, ch to ped | p joining the keyboards of the organ
+divide | p divided
+tacet | p be silent | Do not play here.
+segno serpent | p sign
+half drag, slow drag | p slow and swaying
+spoken | p spoken, not sung
+humming, hum, hummed | p humming with the mouth closed
+tuning | p how the strings are tuned
+capo 1, capo 2, capo 3, capo 4, capo 5, capo 6, capo 7 | p with a clamp on the neck of the guitar | The number says at which fret it sits.
+# English words: they need no meaning, but have to be known as English
+fast, still, long, come, all, die, hold, more, plus, late, bring, sing, plain, strong, gross | E
+a little, a, an, the, and, or, but, of, in, on, at, to, for, from, with, without, not, no, as, is, are, be, by, if, it, its, this, that, these, all, any, each, every, more, less, much, very, rather, quite, too, so, then, until, till, about, last, first, second, third, next, time, times, only, once, again, always, still, ever, never, here, end, beginning, repeat, repeats, repeated, slow, slower, slowly, fast, faster, quick, quicker, quickly, softly, soft, softer, loud, louder, lightly, light, simply, gently, gentle, quietly, quiet, sadly, tenderly, broad, broader, broadly, freely, free, strict, strictly, march, song, melody, words, note, notes, bar, bars, beat, beats, rest, page, may, can, must, have, has, been, sung, played, play, sing, taking, breath, breathe, take, good, optional, original, edition, manuscript, signature, right, left, hand, hands, minor, major, higher, lower, octave, double, single, both, man, men, women, girl, boy, girls, boys, children, he, she, they, them, their, his, her, you, your, my, me, we, us, our, i, i've, tenderness, feeling, expression, dignity, movement, warmly, warmer, intensely, passionately, passion, joy, gaily, gay, merrily, merry, brightly, bright, lively, moderate, moderately, moderato, tempo, time', carefree', dragging, drag, hurry, hurrying, hurried, walking, pace, steady, steadily, rhythm, rhythmic, gradually, becoming, increasing, decreasing, growing, dying, away, like, sweetly, sweet, sustained, sustain, legato, crisp, crisply, heavy, heavily, long, short, whisper, whispered, murmuring, murmured, hushed, solemnly, solemn, stately, majestic, wistfully, wistful, plaintively, mournfully, dreamily, dreamy, playfully, humorously, boldly, bold, boisterously, breezily, brisk, briskly, briefly, brilliantly, brilliant, tranquilly, tranquil, fervently, rapturously, rapturous, enthusiastically, enthusiasm, ecstasy, elastic, restless, contained, emotion, emotional, spirit, spirited, spiritedly, animation, animated, tremulously, mysteriously, mysterious, impressively, expressively, delicately, sonorous, throughout, tone, tones, tune, voice, voices, chord, chords, accidental, accidentals, natural, sharp, flat, key, string, strings, high, old, new, sound, sounds, struck, resolved, make, go, come, see, up, down, over, under, before, after, during, into, out, off, one, two, three, four, five, six, seven, eight, half, quarter, eighth, small, full, big, whole, main, part, parts, pitch, scarcely, perceptible, perceptibly, effective, syllable, preferred, pronounced, than, when, where, which, who, what, will, would, should, could, let, keep, coming, back, follow, following, followed, singer, player, players, accompanist, accompaniment, laughing, laugh, laughingly, cry, crying, calling, answering, declamation, declamatory, confidentially, tragic, dramatic, dramatically, dry, drily, waltz, waltz-time, ragtime, jazz, blues, ballad, folksong, wild, wildly, fierce, fiercely, angrily, angry, cheerfully, happy, happily, joyfully, joyful, joyously, lament, melancholy, graceful, gracefully, grace, flowing, flow, swaying, rocking, singing, speak, speaking, talking, shouted, shout, whistled, whistle, moving, move, along, hint, text, version, added, add, alternate, alternately, open, closed, mute, muted, unison, group, audience, everybody, everyone, forget, cares, listening, clear, clearly, evenly, marked, well, held, holding, very slow, very slowly, ad lib ad lib, begin, begins, continue, continued, finish, variant, verse 1st, sadness, lilt, somewhat, almost, nearly, most, least, same, other, another, between, near, distant, distance, far, afar, off stage, offstage, behind, scene, stage, curtain, street, wall, night, day, morning, evening, spring, summer, autumn, winter, love, death, life, heart, god, lord, amen, hallelujah, alleluia, rumbustiously, flott, declaim, moderation, genuine, monotone, impassible, ironically, ironic, mock, comic, comical, comically, pompous, pompously, pathetic, pathetically, languidly, languid, lazily, lazy, sleepily, sleepy, tired, wearily, weary, tender, caressingly, coaxingly, coyly, shyly, slyly, roguishly, mischievously, proudly, proud, nobly, noble, grandly, grand, deliberately, deliberate, decisively, decided, decidedly, firmly, firm, resolutely, vigorously, vigorous, energetically, energetic, forcefully, force, strong, strongly, weight, slightly, slight, bit, slackening, slacken, broadening, broaden, hastening, hasten, retard, retarding, accompanying | e
+roll | p roll the chord | Play its notes quickly one after the other, from the lowest up.
+rapidly, reverently, deprecatingly, hides, himself, presumably, heartfelt, trouble, period, arbour, herbarium, italic | e
+
+== ru
+скоро, быстро, оживленно, оживлённо | a fast | | faster
+медленно, протяжно | a slow | | slower
+умеренно, умѣренно, умеренной, умѣренной, умеренною, умѣренною | a at a moderate speed | Neither slow nor fast.
+спокойно | a calm | | calmer
+сдержанно | v holding back
+задерживая, замедляя, задерж, расширяя | v slowing down | Every beat takes a little longer than the one before.
+ускоряя | v speeding up | Every beat comes a little sooner than the one before.
+усиливая | v getting louder | Little by little.
+ослабляя, затихая, замирая | v dying away
+очень | m very
+довольно | m fairly
+не очень, не | m not
+не слишком | m nottoo
+более, еще, ещё | m more
+менее | m less
+немного, несколько | m little
+и | j and
+скоростью, съ | x
+певуче | a in a singing way
+выразительно | n feeling
+весело | a cheerful
+торжественно | a solemn
+грустно | a sad
+нежно | a tender
+в темпе, темп | p back to speed
+первый темп | p back to the first speed
+
+== la
+soli deo gloria | p glory to God alone | Composers wrote it under a finished work.
+laus deo | p praise be to God
+gloria patri | p Glory be to the Father | The first words of a prayer.
+nunc dimittis | p Now lettest thou depart | The first words of a prayer.
+cantus firmus, cantus fermo, canto fermo, cf, c f | p the old tune | In long notes, while the other voices move around it.
+sic | p so it stands in the original
+vide, vi - de, vi de | p you may skip from “Vi-” to “-de”
+etc, et cetera | p and so on
+idem | p the same again
+
+== +pieces
+# Kinds of pieces: gloss as in “like a …”, then what it is
+minuetto, menuetto, menuet, minuet, menuett, minuetti, tempo di menuetto | d minuet | A courtly dance with three beats in a bar, neither fast nor slow.
+valse, valzer, walzer, waltz, vals, valsa, valse lente, valce | d waltz | A turning dance with three beats in a bar, the first of them heavy.
+marcia, marche, marsch, march, marsch' | d march | For walking in step: two or four even beats in a bar.
+marcia funebre, marche funèbre, trauermarsch, funeral march | d funeral march | A slow, heavy march.
+gavotte, gavotta, gavotten | d gavotte | A French dance with four beats in a bar, which begins in the middle of a bar.
+sarabande, sarabanda | d sarabande | A slow dance with three beats in a bar and weight on the second.
+allemande, allemanda | d allemande | A calm dance with four beats in a bar.
+courante, corrente, corrento | d courante | A running dance with three beats in a bar.
+gigue, giga, jig | d jig | A quick, skipping dance.
+bourrée, bourree, bouree | d bourrée | A quick French dance with two beats in a bar.
+passepied | d passepied | A quick little dance with three beats in a bar.
+siciliana, siciliano, alla siciliana, sicilienne | d siciliana | A gently rocking dance, like the songs of shepherds.
+polonaise, polacca, pollacca, alla polacca | d polonaise | A proud Polish dance with three beats in a bar.
+polka | d polka | A quick dance with two beats in a bar.
+mazurka, mazurca | d mazurka | A Polish dance with three beats in a bar and weight on the second or third.
+bolero, boléro | d bolero | A Spanish dance with three beats in a bar.
+fandango | d fandango | A lively Spanish dance with three beats in a bar.
+habanera, havanaise | d habanera | A slow, swaying dance from Cuba.
+tango | d tango | A dance from Argentina with a sharp, swaying beat.
+seguidille, seguidilla, seguidilla gitana | d seguidilla | A quick Spanish dance with three beats in a bar.
+tarantella, tarentelle | d tarantella | A very fast Italian dance.
+barcarole, barcarolle, barcarola | d boat song | It rocks like a boat on the water.
+berceuse, wiegenlied, lullaby | d lullaby
+rondo, rondeau, rondò | d rondo | One tune comes back again and again, with others in between.
+scherzo, scherzino | d scherzo | The word means “joke”: a quick, light piece.
+trio | p middle part | A calmer part in between. After it the first part comes back.
+double | p the same again, with more notes
+finale, final | p last part
+intermezzo, interlude, interludio | p a short piece in between
+intrada, introduzione, introduction, introd, preludio, praeludium, präludium, ouverture, overture, ouvert, sinfonia | p opening piece
+ritornello, ritornelle, ritournelle, rittornello, ritorn | p the players’ part that comes back | Between the singer’s lines, without the singer.
+aria, arie, air, arietta, ariette | p song | One singer, with a tune.
+duetto, duett, duo, à deux | p for two
+terzetto | p for three
+quartetto | p for four
+coro, choro, chor, choeur, coro tutti | p choir
+fuga, fugue, fuge, fugatum, fugato | d fugue | One tune enters again and again in one voice after another.
+canon, canone, in canone | p canon | The second voice sings the same as the first, a little later.
+choral, chorale, corale, choralmäßig | d hymn
+pastorale | d shepherds’ piece
+capriccio, caprice | p free piece full of surprises
+ballata, ballade | d story told in music
+ballo, danza, danse, tanz, dance | d dance
+caccia, alla caccia, la caccia, chasse | d hunt
+halling | d halling | A quick Norwegian dance for one man.
+villanella, villanelle | d country song
+serenata, serenade | d serenade
+toccata | p showpiece for the fingers
+notturno, nocturne, nachtstück | d night piece
+recitativo ed aria | p first spoken, then sung
+burlesque | d comic piece
+fughetta | d small fugue
+folksong, folk song, volkslied | d folk song
+zingarese, alla zingarese | p in the manner of gypsy fiddlers
+turca, alla turca | p in the manner of Turkish soldiers’ bands
+russe, alla russa, russico, modo russico, alla russe | p in the Russian manner
+tedesca, alla tedesca | p in the German manner, like a country waltz
+spagnuola, alla spagnuola, all'espagnuola | p in the Spanish manner
+militare, alla militare, militaire | p like a soldiers’ band
+
+== +who
+soprano, sopran, sopranos, sop, s, soprani, dessus, discantus, superius, cantus, canto primo, discant | i the highest voice
+mezzosoprano, mezzo soprano, mezzo sopran | i the middle woman’s voice
+alto, contralto, alt, altos, alti, altus | i the lower woman’s voice
+contratenor | i the voice beside the tenor
+tenore, tenor, tenors, ténor, tenori, ténors | i the high man’s voice
+baritono, baritone, bariton, baryton | i the middle man’s voice
+bass, basse, basses, bassus | i the low man’s voice
+voice, voices, voix, singstimme, gesang, chant / voice, voice/chant, voce, canto e voce | i the singer
+violino, violin, violini, vl, viol, vln, violons, violon, vni, vno, violine | i the violins
+violino primo, violini primi, violini i, vl i, violino i, viol 1mo, vln 1, 1ste viool, vlni i, v1, viol i | i the first violins
+violino secondo, violini ii, vl ii, violino ii, viol 2do, vln 2, 2de viool, viol ii | i the second violins
+viola, viole, vla, altviool, bratsche, vle | i the violas
+violoncello, violoncelli, cello, vcl, vc, celli, vlc, vcello, violonc, violoncell, vcelli, vlns cello | i the cellos
+contrabasso, contrabassi, kontrabass, cb, bassi, violone, vlne, c b | i the double basses
+flauto, flute, flûte, flöte, fl, flauti, flutes, flut, flötenstimme | i the flute
+oboe, ob, oboi, oboè, hautbois, oboen, haub, hb | i the oboe
+clarinetto, clarinet, clar, cl, klar, clarinetti, klarinette | i the clarinet
+fagotto, fag, fagotti, bassoon, bassons, bsn, fg, fagott, bassoni, basson | i the bassoon
+corno, corni, horn, hörn, cor, cors, horns, hörner, cor anglais, hr, fr horn | i the horn
+tromba, trombe, tromp, trumpet, trompete, tr ba, clarino, clarini, trompette | i the trumpet
+trombone, tromboni, posaune, posaunen, trb | i the trombone
+timpani, timp, pauken | i the kettledrums
+arpa, harp, har, harfe, harpe | i the harp
+cembalo, clavicembalo, harm cembalo, clavecin | i the harpsichord
+organo, organ, orgel, harmonium | i the organ
+chitarra, guitar, guitarre, guitare, gitarre | i the guitar
+bells, glocken, campane, cloches, cloche, bell, glöckchen | i the bells
+strings, archi, streichquintett, streicher, streich, str, stromenti, strumenti, istrumenti, quartett | i the strings
+orchestra, orch, orchester | i the orchestra
+piano-forte, pianof | i the piano
+viol s ob, violini senza oboe, viol senza ob | p the violins without the oboes
+viol e ob, violini e oboe, viol ed ob, viol & ob | p the violins and the oboes
+kontrafag, kontrafagott, contrafagotto | i the low bassoon
+vlns | i the violins
+str quart, quart, streichquartett | i the string quartet
+tr bni, trombones | i the trombones
+bl, blaser, fiati | i the wind instruments
+solus | i one alone

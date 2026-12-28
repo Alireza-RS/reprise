@@ -53,6 +53,8 @@ export interface PieceBar {
   at: number;
   /** The number printed at it. A bar that is played twice has it twice. */
   number: number;
+  /** Which bar of the page it is, by its place there. */
+  page?: number;
   beats: number;
   /** Each of its beats falls into three. */
   isThrees?: boolean;

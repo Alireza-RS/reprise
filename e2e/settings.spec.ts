@@ -287,7 +287,8 @@ const sizes: Check = {
     await page.setViewportSize({ width: 360, height: 700 });
     await choose(page, { textSize: 140, notationSize: 180 });
     const phone = await measured();
-    expect(Math.abs(phone.staff / usual.staff - 1.8)).toBeLessThan(0.15);
+    // (A piece is drawn up to a fifth smaller where that brings another bar onto each of its lines.)
+    expect(Math.abs(phone.staff / usual.staff - 1.8)).toBeLessThan(0.36);
     expect(phone.beyond).toBeLessThanOrEqual(0);
   },
 };

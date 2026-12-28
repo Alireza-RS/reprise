@@ -290,6 +290,21 @@ the notes of scholars on eleven symphony movements by Mozart and Beethoven (Le, 
 Levé, Maccarini 2022, https://doi.org/10.1145/3543882.3543884) that is right in 80 of 100
 bars. The picture is calmer than that and does not follow every short answer: 77 of 100.
 
+**Bars and notes keep one size, from the first bar to the last.** The same length of time is the
+same width on the page, whatever stands in it, so a quarter looks like a quarter all the way
+through, while the piece plays as well. How wide that is follows from the whole piece: its most
+crowded bars have to fit (`src/engine/score/room.ts`). A phone shows fewer bars on a line for
+that, one or two as a rule, and squeezes none. A rare bar that is far more crowded than all
+others takes twice the width of its time, or three times.
+
+**The words over the notes are said in plain English.** "Poco a poco animato" is no help to
+somebody who knows no Italian. So under the notes stands every such word with what it means and
+what the player does, and a word that is pressed in the notes says it right there. While the piece
+plays, the line of the words that have just come is marked. The list (`src/content/words.txt`,
+Italian, German, French and some more) knows words and how they are put together: in the 4,317
+pages of the free pieces it covers 99 of 100. What it does not know, it says it does not know.
+The signs are something else, and not explained there.
+
 **What plays is held at the bottom, on every page:** its name, a pause, a stop, and a
 slider that shows how far it has come and moves it to another place. A piece goes
 on while you look at other pages. It pauses when something else is played, and ends

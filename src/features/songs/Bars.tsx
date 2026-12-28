@@ -3,10 +3,11 @@
 // sounds is lit, and above the staff stands whose notes they are.
 
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { barNow, isOn, silent } from '../../app/player';
+import { isOn, pageBarNow, silent } from '../../app/player';
 import type { Mark } from '../../engine/player/piece';
 import { charIn, writeSheet } from '../../engine/score/abc';
 import { partsAmong } from '../../engine/score/names';
+import { needOfViews } from '../../engine/score/room';
 import { onlyVoices, someBars, type Sheet } from '../../engine/score/sheet';
 import { playersOfSheet } from '../../engine/score/who';
 import { seenOf, viewAt, whoIsSeen, type View } from '../../engine/songs/views';
@@ -38,10 +39,12 @@ export function Bars(props: {
   const plays = isOn(piece);
   const off = plays ? silent.value : null;
   const seen = useMemo(
-    () => off && seenOf(sheet, rest, { isLookedAt, silent: voicesOff(sheet, off) }),
+    () => seenOf(sheet, rest, { isLookedAt, silent: off ? voicesOff(sheet, off) : [] }),
     [sheet, rest, isLookedAt, off],
   );
-  const { from, to, voices } = seen ? viewAt(seen, rest, barNow.value, turns) : rest;
+  // Nothing grows or shrinks when it begins to play, or when a page is turned.
+  const need = useMemo(() => needOfViews(sheet, seen), [sheet, seen]);
+  const { from, to, voices } = plays ? viewAt(seen, rest, pageBarNow.value, turns) : rest;
   const written = useMemo(() => {
     // (How fast it goes stands at its beginning, and not on every page that is turned.)
     const { tempo, ...some } = onlyVoices(someBars(sheet, from, to), voices);
@@ -78,6 +81,7 @@ export function Bars(props: {
       )}
       <Notation
         abc={written.abc}
+        need={need}
         label={props.label}
         lit={{ piece, charOf }}
         {...(props.size ? { size: props.size } : {})}
