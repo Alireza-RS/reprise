@@ -322,6 +322,18 @@ plays, and its slider turns the pages. Where there is no room for the notes and 
 other, as on a phone, they are two pages to turn between. The window can be opened and closed while
 a piece plays. It plays on, and the page behind is where it was.
 
+**The stage, seen from above.** In that window "The stage" takes the place of the notes, and "Show
+the stage" on a song's own page opens it there. Everybody who plays has a seat, on the side on which
+they are heard, and lights up as they sound: only the leader where only the leader plays. Drag
+somebody to another seat, and you hear them from there at once, while the piece plays on. To a side
+they are louder in that ear and as loud as before on the whole; whoever plays alone also reaches the
+other ear a moment later. Further back they are softer, their own sound by up to 12 decibels and
+what the walls give back of it by 3, so there is more of the hall in it. Dashed circles show where
+they sat, and one button puts everybody back. It is kept with the song, and until you move somebody
+nothing sounds different (`src/ui/StagePicture.tsx`, `src/engine/player/stage.ts`,
+`src/audio/seats.ts`). Whoever is only pressed is switched off, or on again, as in the player. The
+arrow keys and Enter do the same. A piece with one player has no stage.
+
 **The notes go along with the music.** In the window the line that sounds stands at the top, what
 comes next stands under it, and the notes glide on from line to line. Whoever scrolls takes over,
 with a wheel, a finger, a key or the scroll bar: from then on nothing moves by itself, and the
@@ -811,7 +823,8 @@ played like this now (`src/engine/score/seats.ts`, `src/engine/score/strokes.ts`
 - **The hall.** The walls give back what is played, over one and a half seconds, the high tones for
   a shorter time than the low ones. That answer is made by the app and is no recording of a real
   hall (`src/audio/hall.ts`). "An orchestra plays in a hall" in the settings, under "Sound",
-  switches it off. No other music is ever played in it.
+  switches it off. No other music is played in it, but for a player whom you move to the back of a
+  stage yourself.
 
 A quartet is four soloists and stays so, and so does whatever its title calls a trio or a sextet.
 

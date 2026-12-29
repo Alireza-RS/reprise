@@ -1,5 +1,6 @@
-import { useComputed } from '@preact/signals';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useComputed, useSignal, type Signal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
 import { dayPhrase, speedPhrase } from '../app/format';
 import { showWhole } from '../app/scroll';
@@ -22,6 +23,7 @@ import { chunkLabel } from '../engine/score/chunks';
 import { tempoOf } from '../engine/score/score';
 import { currentSong } from '../engine/session/planner';
 import { timeOfBar } from '../engine/player/piece';
+import { playersOn } from '../engine/player/stage';
 import { placeIn, sectionsOf, stepsOf } from '../engine/songs/glance';
 import {
   sayHeard,
@@ -104,6 +106,11 @@ function MonthLater({ songId }: { songId: string }) {
   );
 }
 
+/** What the words over the notes mean, beside all of the notes: they are too long to look for it at their end. */
+const Meanings = ({ said }: { said: Signal<ComponentChildren> }) => (
+  <>{said.value || <p class="small muted">No words stand over the notes of this part.</p>}</>
+);
+
 /** One song: the notation, playback, and each part to practise. Nothing here is locked. */
 export function SongScreen(props: { songId: string }) {
   const song = catalog.value.song(props.songId);
@@ -112,9 +119,12 @@ export function SongScreen(props: { songId: string }) {
   /** How it goes on, where it is paused. */
   const goOn = resumeOf(pieceNameOf(props.songId));
   const [confirmRemove, setConfirmRemove] = useState(false);
-  /** Whether all of its notes are seen, in a window of their own, and whose they are there and on the page. */
-  const [showsAll, setShowsAll] = useState(false);
+  /** What is seen of it in a window of its own: all of its notes, or the stage. And whose notes are seen, there and on the page. */
+  const [shows, setShows] = useState<'notes' | 'stage' | null>(null);
   const [seen, setSeen] = useState(0);
+  /** What the words over those notes mean. */
+  const said = useSignal<ComponentChildren>(null);
+  const saidIn = useCallback((list: ComponentChildren) => void (said.value = list), []);
   const [showsParts, setShowsParts] = useState(false);
   /** The section that is looked at. */
   const [picked, setPicked] = useState<number | null>(null);
@@ -153,6 +163,8 @@ export function SongScreen(props: { songId: string }) {
   const hasDrums = !!song.score.drums;
   /** All of it as it plays. */
   const piece = useMemo(() => pieceOfSong(song, known), [song, known, ownSounds]);
+  const hasStage = useMemo(() => playersOn(piece.parts).length > 0, [piece]);
+  const hasWords = known.score.voices.some(({ says }) => says.length > 0);
   /** What sounds now, in the picture of the song. */
   const at = useComputed(() => {
     const bar = isOn(piece.name) ? piece.bars[barNow.value] : undefined;
@@ -313,10 +325,19 @@ export function SongScreen(props: { songId: string }) {
                   : [bars[0]!.number, SOME_BARS]
             }
             more={
-              isLong && (
-                <More isWindow onMore={() => setShowsAll(true)} testId="show-all">
-                  Show all {song.score.barCount} bars
-                </More>
+              (isLong || hasStage) && (
+                <div class="mores">
+                  {isLong && (
+                    <More isWindow onMore={() => setShows('notes')} testId="show-all">
+                      Show all {song.score.barCount} bars
+                    </More>
+                  )}
+                  {hasStage && (
+                    <More isWindow onMore={() => setShows('stage')} testId="open-stage">
+                      Show the stage
+                    </More>
+                  )}
+                </div>
               )
             }
           />
@@ -498,14 +519,15 @@ export function SongScreen(props: { songId: string }) {
           )}
         </section>
       )}
-      {showsAll && (
+      {shows && (
         <NotesWindow
           id="notes"
           tone="rust"
           label="Song"
           title={song.title}
-          onClose={() => setShowsAll(false)}
+          onClose={() => setShows(null)}
           piece={piece}
+          isStageFirst={shows === 'stage'}
           notes={
             <Notes
               song={song}
@@ -514,9 +536,13 @@ export function SongScreen(props: { songId: string }) {
               seen={seen}
               onSee={setSeen}
               some={null}
+              saidIn={saidIn}
               fills
             />
           }
+          {...(hasWords
+            ? { beside: { name: 'The words', what: <Meanings said={said} />, isOfNotes: true } }
+            : {})}
         />
       )}
     </main>

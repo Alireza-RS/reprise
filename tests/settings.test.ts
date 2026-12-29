@@ -45,6 +45,7 @@ describe('the list of settings', () => {
       'micOk',
       'songId',
       'resting',
+      'seats',
       'partsOpen',
       'voice',
       'timing',

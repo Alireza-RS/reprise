@@ -666,6 +666,10 @@
 .sheet > header > .page-name {
   flex: 1 1 10em;
 }
+/* (There it cannot stand above it: a long word makes way.) */
+.is-fixed > .sheet > header > .page-name {
+  min-width: 0;
+}
 .sheet-close {
   flex: none;
   margin-left: auto;

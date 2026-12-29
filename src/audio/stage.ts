@@ -76,16 +76,19 @@ const HALL = 10 ** (-4 / 20);
 /** So much of what reaches the walls is all of the sound together, and the rest comes from the side on which it is played. */
 const TOGETHER = 0.65;
 
-let hall: { ctx: BaseAudioContext; into: GainNode; walls: GainNode } | null = null;
+interface Hall {
+  ctx: BaseAudioContext;
+  /** Where somebody is heard by its walls, and by nobody else. */
+  around: readonly AudioNode[];
+  walls: GainNode;
+}
+let hall: Hall | null = null;
 let isOpen = true;
 
-/** Where the notes of an orchestra go. */
-export function stageInHall(): AudioNode {
+/** Builds the hall, if it does not stand yet. That takes a fifth of a second. */
+export function buildHall(): Hall {
   const ctx = audio();
-  if (hall?.ctx === ctx) return hall.into;
-  const into = ctx.createGain();
-  into.gain.value = MANY;
-  into.connect(stage());
+  if (hall?.ctx === ctx) return hall;
   const answer = ctx.createConvolver();
   answer.normalize = false;
   const ears = hallOf(ctx.sampleRate);
@@ -98,9 +101,30 @@ export function stageInHall(): AudioNode {
   middle.gain.value = TOGETHER;
   sides.gain.value = 1 - TOGETHER;
   walls.gain.value = isOpen ? HALL : 0;
-  for (const way of [middle, sides]) into.connect(way).connect(answer);
+  for (const way of [middle, sides]) way.connect(answer);
   answer.connect(walls).connect(stage());
-  hall = { ctx, into, walls };
+  hall = { ctx, around: [middle, sides], walls };
+  return hall;
+}
+
+/** The way to the walls alone, for whoever is so many times as loud on the stage itself. */
+export function wallsAt(times: number): AudioNode {
+  const { ctx, around } = buildHall();
+  const into = ctx.createGain();
+  into.gain.value = times;
+  for (const way of around) into.connect(way);
+  return into;
+}
+
+let many: { ctx: BaseAudioContext; into: AudioNode } | null = null;
+
+/** Where the notes of an orchestra go. */
+export function stageInHall(): AudioNode {
+  const ctx = audio();
+  if (many?.ctx === ctx) return many.into;
+  const into = wallsAt(MANY);
+  into.connect(stage());
+  many = { ctx, into };
   return into;
 }
 

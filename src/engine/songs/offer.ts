@@ -5,6 +5,7 @@
 import type { FileSong } from '../files/filesong';
 import { partnersOf, songOf } from '../files/filesong';
 import { asText } from '../files/read';
+import type { KeptSeats } from '../player/stage';
 import { waysWithin } from '../score/repeats';
 import { someBars, staffByStaff, type Sheet, type SheetBar } from '../score/sheet';
 import { demandsOf, type Demands } from './demands';
@@ -14,6 +15,8 @@ export interface Picked {
   composer: string;
   /** The voice that is learned, as its place in the file. */
   tune: number;
+  /** Who has been given another seat on its stage. */
+  seats?: KeptSeats;
 }
 
 /** What is taken when nobody chooses: the likeliest tune. */

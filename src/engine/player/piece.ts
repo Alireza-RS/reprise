@@ -6,6 +6,7 @@
 import type { Mode } from '../music/scales';
 import type { Place } from '../score/edit';
 import { levelBy, timesOf, type Level } from '../score/loudness';
+import type { Instrument } from '../score/players';
 
 /** Where something stands on the page: by its place in the text of a song, or on a sheet. */
 export type Mark = number | Place;
@@ -20,6 +21,8 @@ export interface Spot {
   mark?: Mark;
   /** How loud it is, where the page says so: at its beginning, at each corner, and at its end. */
   loud?: readonly Level[];
+  /** One player of a whole group has it, and the others rest. */
+  isAlone?: boolean;
 }
 
 /** A syllable, for as long as it is sung or said. */
@@ -31,6 +34,26 @@ export interface SungSpot extends Spot {
   isStressed?: boolean;
   rhyme?: string;
 }
+
+/** Who plays a part, and from where it is heard (see ./stage). */
+export interface Sits {
+  /** Several parts may be one player's: both hands of a pianist. */
+  player: string;
+  /** Null is the piano. */
+  who: Instrument | 'drums' | null;
+  /** From -1, all the way to the left, to 1. Two who share a part have a place each. */
+  pans: readonly number[];
+  /** Many play it together. */
+  isGroup?: boolean;
+}
+
+/** How far somebody has been moved from their own seat: to the right, in steps of `pans`, and back, in shares of the depth of the stage. */
+export interface Shift {
+  side: number;
+  back: number;
+}
+/** Those who have been moved, by the names of their parts. */
+export type Seats = ReadonlyMap<string, Shift>;
 
 export interface PiecePart {
   /** What it is kept under when it is switched off: the number of a voice, "chords", "drums", or its name in a recording. */
@@ -46,6 +69,8 @@ export interface PiecePart {
   shape?: { every: number; loud: readonly number[] };
   /** It is seen and not heard, such as words that nobody says: there is nothing to switch. */
   isUnheard?: boolean;
+  /** Left out where nobody has a seat: in a recording, and where a piano plays everything. */
+  sits?: Sits;
 }
 
 export interface PieceBar {
@@ -87,6 +112,8 @@ export interface Running {
   turn: (part: string, isOn: boolean) => void;
   /** Lets a part step back, and come forward again: how loud it is from each of these moments on, whatever was said before. */
   fade: (part: string, steps: readonly Step[]) => void;
+  /** Lets a part be heard from another seat while all of it goes on, and with null from its own again. */
+  seat?: (part: string, shift: Shift | null) => void;
 }
 
 /** From a second of the sound card's clock on, something is so many times as loud as it is by itself. */
@@ -128,6 +155,9 @@ export interface Piece {
   /** The parts that are silent when it begins, and who is to be told when that changes. */
   silent?: () => readonly string[];
   onSwitch?: (silent: readonly string[]) => void;
+  /** Who sits elsewhere than in their own seat when it begins, and who is to be told when that changes. */
+  seats?: () => Seats;
+  onSeats?: (seats: Seats) => void;
   /** Begins to play so many seconds in. */
   begin: (
     from: number,

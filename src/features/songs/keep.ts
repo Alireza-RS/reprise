@@ -10,6 +10,7 @@ import { READING, type Song } from '../../engine/songs/library';
 import { readyToAdd, toKeep, usualPick, type Picked } from '../../engine/songs/offer';
 import { LIBRARIES, type Piece } from '../../engine/songs/pieces';
 import { fetchPiece, pieceAt } from './libraries';
+import { keepSeats } from './player';
 import type { Offer } from './Preview';
 
 /** What has been added from a page, by the name of the find it came from. */
@@ -54,6 +55,8 @@ export async function keep(
     },
     isEarlier,
   );
+  // (Whoever moved nobody has nothing to say about an arrangement that is there already.)
+  if (Object.keys(pick.seats ?? {}).length > 0) keepSeats(kept.id, pick.seats!);
   return { ...kept, title, waits: songOf(kept.id)?.waits ?? false };
 }
 

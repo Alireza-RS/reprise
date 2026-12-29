@@ -555,6 +555,25 @@ export function calledIn(staves: readonly StaffSays[]): string[] {
   return out;
 }
 
+/** Which of the staves of somebody it is. (In brackets behind that stands which instrument is lent to them.) */
+const SIDED =
+  /, (?:(?:right|left) hand|pedals|(?:middle|upper|lower) staff|staff \d+)(?: \d+)?(?=$| \()/;
+
+/**
+ * Who plays each part, by what the parts are called: both hands of a pianist are one player's. So are the
+ * lines of a fugue on one keyboard, though they are called after singers.
+ */
+export function ownersIn(names: readonly string[], cast: readonly (Instrument | null)[]): string[] {
+  const isLine = names.map(
+    (name, i) => KEYED.includes(cast[i]!) && (sungAs(name)?.voices.length ?? 0) > 0,
+  );
+  return names.map((name, i) => {
+    const who = cast[i]!;
+    const isOne = cast.some((one, at) => one === who && isLine[at]);
+    return isOne ? capital(who ? CALLED[who] : 'piano') : name.replace(SIDED, '');
+  });
+}
+
 /**
  * What the part on each staff is called, and in brackets which instrument
  * plays it for one that the app does not have. The names were given when the

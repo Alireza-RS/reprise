@@ -29,7 +29,7 @@ import {
   type Singer,
 } from '../engine/score/players';
 import type { Swell } from '../engine/score/playing';
-import { driftOf, ownOf, type Own } from '../engine/score/beside';
+import { driftOf, ownOf } from '../engine/score/beside';
 import type { Desk } from '../engine/score/seats';
 import type { Stretch } from '../engine/score/singer';
 import {
@@ -41,6 +41,7 @@ import {
   type Stroke,
 } from '../engine/score/strokes';
 import { fetchPiano, withPiano } from './piano';
+import { seatIn } from './seats';
 import { isSungFile, singHeld, singNote, sungFileOf, SUNG_RATE, type SungFile } from './singers';
 import { makeSteady } from './steady';
 
@@ -727,62 +728,6 @@ function strike(
   for (const { at, times } of swell)
     loud.gain.exponentialRampToValueAtTime(full * times, beat + at);
   return Math.max(...cuts.map((cut) => soundCut(ctx, pack, cut, beat, loud)));
-}
-
-/** The seats on the way to somewhere: whoever plays from there goes through it. */
-const seats = new WeakMap<AudioNode, Map<string, AudioNode>>();
-function seatIn(target: AudioNode, name: Instrument, { pan, own }: Desk): AudioNode {
-  const its = seats.get(target) ?? new Map<string, AudioNode>();
-  seats.set(target, its);
-  const id = `${name} ${pan} ${own}`;
-  let seat = its.get(id);
-  if (!seat) {
-    if (own === undefined) {
-      const made = target.context.createStereoPanner();
-      made.pan.value = pan;
-      made.connect(target);
-      seat = made;
-    } else seat = standIn(target, pan, name === 'violin' ? ownOf(own).wood : []);
-    its.set(id, seat);
-  }
-  return seat;
-}
-
-/** What comes from the very side reaches the far ear so many seconds after the near one. */
-const ROUND_A_HEAD = 0.0016;
-
-/**
- * The place of somebody who plays alone. By its strength alone a sound is put on one side at the cost of the other
- * ear. A pair of microphones, or of ears, hears it on the near side a moment sooner as well, and that moment tells
- * more than the strength does: so three can be far from each other, and both ears have enough to hear.
- */
-function standIn(target: AudioNode, pan: number, wood: Own['wood']): AudioNode {
-  const ctx = target.context;
-  const into = ctx.createGain();
-  into.channelCount = 1;
-  into.channelCountMode = 'explicit';
-  let last: AudioNode = into;
-  for (const [hz, decibels, narrow] of wood) {
-    const hill = ctx.createBiquadFilter();
-    hill.type = 'peaking';
-    hill.frequency.value = hz;
-    hill.gain.value = decibels;
-    hill.Q.value = narrow;
-    last.connect(hill);
-    last = hill;
-  }
-  const ears = ctx.createChannelMerger(2);
-  const turned = ((pan + 1) * Math.PI) / 4;
-  [Math.cos(turned), Math.sin(turned)].forEach((times, side) => {
-    const ear = ctx.createGain();
-    // (In the middle both ears have all of it, as from any other seat.)
-    ear.gain.value = times * Math.SQRT2;
-    const way = ctx.createDelay(0.01);
-    way.delayTime.value = Math.max(0, side === 0 ? pan : -pan) * ROUND_A_HEAD;
-    last.connect(way).connect(ear).connect(ears, 0, side);
-  });
-  ears.connect(target);
-  return into;
 }
 
 /** Sounds a note of a piece, for `dur` seconds. Says until when it is heard, or nothing where the piano has to play it. */

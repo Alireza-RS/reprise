@@ -16,7 +16,7 @@ import { keyWith } from '../../engine/score/sheet';
 import { mover } from '../../engine/score/transpose';
 import type { Song } from '../../engine/songs/library';
 import { singerIn, type SungLine, type TimedLine } from '../../engine/voice/lines';
-import { atPace, breathe, knownOf, pieceOf, songAsPlayed } from '../songs/player';
+import { atPace, breathe, knownOf, pieceOf, seatsIn, songAsPlayed } from '../songs/player';
 import type { Bar } from './Graph';
 import { writtenShift } from './key';
 
@@ -119,7 +119,12 @@ export function bandBehind(song: Song, line: TimedLine, shift: number): Band {
         midi: typeof event.midi === 'number' ? event.midi + by : event.midi.map((one) => one + by),
       })),
     },
-    { name: `line of ${song.id}`, title: song.title, voice: known.isGuitar ? 'pluck' : 'keys' },
+    {
+      name: `line of ${song.id}`,
+      title: song.title,
+      voice: known.isGuitar ? 'pluck' : 'keys',
+      seats: () => seatsIn(song.id, all.parts),
+    },
   );
   return {
     piece,

@@ -6,6 +6,7 @@
 
 import type { Voice } from '../audio/engine';
 import type { ServiceId } from '../engine/listen/services';
+import type { KeptSeats } from '../engine/player/stage';
 import type { SessionShape } from '../engine/session/planner';
 import type { Rules } from '../engine/rules';
 import type { Area } from '../engine/skills/types';
@@ -182,6 +183,8 @@ export interface Prefs {
   songId: string | null;
   /** Who is silent when a piece plays, piece by piece: the voices of a song by their numbers, and any other part by its name. */
   resting: Readonly<Record<string, readonly (number | string)[]>>;
+  /** Who has been given another seat on the stage of a song, song by song (see engine/player/stage). */
+  seats: Readonly<Record<string, KeptSeats>>;
   /** Whether the bar shows who plays, with a switch for each. */
   partsOpen: boolean;
   /**
@@ -288,6 +291,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   micOk: false,
   songId: null,
   resting: {},
+  seats: {},
   partsOpen: true,
   freestyle: { as: 'piano', fits: true, black: false, mute: false, keys: {} },
   voice: null,
@@ -307,6 +311,7 @@ type Beside =
   | 'micOk'
   | 'songId'
   | 'resting'
+  | 'seats'
   | 'partsOpen'
   | 'freestyle'
   | 'voice'

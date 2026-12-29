@@ -2,7 +2,7 @@
 // on: each part has a lane of its own, which can be closed and opened, and
 // turned down and up, while all of it goes on.
 
-import type { Piece, Step } from '../engine/player/piece';
+import type { Piece, Seats, Shift, Step } from '../engine/player/piece';
 import { since, until } from '../engine/score/resume';
 import { audio, playSequence, type Sequence, type SequenceEvent, type Voice } from './engine';
 
@@ -19,8 +19,12 @@ export interface Lanes {
   ) => { stop: () => void };
   /** Somebody is switched on, and needs their recordings now. */
   wants?: (lane: number) => void;
-  /** Where all of it goes. */
+  /** Where all of it goes, and the way to the walls of a hall alone, which hear everybody already or only who sits far back (see ./seats). */
   into: () => AudioNode;
+  around?: () => AudioNode;
+  isInHall?: boolean;
+  /** Who sits elsewhere than in their own seat when it begins. */
+  seats?: () => Seats;
   voice?: Voice;
 }
 
@@ -28,13 +32,20 @@ export interface Lanes {
 const SOON = 0.08;
 
 export const beginLanes =
-  ({ events, laneOf, seconds, whenReady, wants, into, voice = 'keys' }: Lanes): Piece['begin'] =>
+  (its: Lanes): Piece['begin'] =>
   (from, { silent, onEnd, onFail, cue }) => {
+    const { events, laneOf, seconds, whenReady, wants, into, voice = 'keys' } = its;
+    const { around, isInHall = false } = its;
     // A browser lets a page sound only from a click on.
     const ctx = audio();
     /** Who is silent now: it may change before the first note has been handed over. */
     const without = new Set([...silent].flatMap((id) => laneOf.get(id) ?? []));
     const faded = new Map<number, readonly Step[]>();
+    const seats = new Map<number, Shift>();
+    for (const [part, shift] of its.seats?.() ?? []) {
+      const lane = laneOf.get(part);
+      if (lane !== undefined) seats.set(lane, shift);
+    }
     let sequence: Sequence | null = null;
     /** Where it began to play, and where it ends. */
     let begun = from;
@@ -52,7 +63,8 @@ export const beginLanes =
           voice,
           onEnd,
           isPiece: true,
-          without,
+          ...{ without, seats, isInHall },
+          ...(around ? { around } : {}),
         });
         for (const [lane, steps] of faded) sequence.fade(lane, steps);
         return sequence;
@@ -68,6 +80,13 @@ export const beginLanes =
         if (lane === undefined) return;
         faded.set(lane, steps);
         sequence?.fade(lane, steps);
+      },
+      seat: (part, shift) => {
+        const lane = laneOf.get(part);
+        if (lane === undefined) return;
+        if (shift) seats.set(lane, shift);
+        else seats.delete(lane);
+        sequence?.seat(lane, shift);
       },
       turn: (part, isOn) => {
         const lane = laneOf.get(part);

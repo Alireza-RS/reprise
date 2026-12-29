@@ -11,6 +11,8 @@ import {
   barAt,
   type Piece,
   type Running,
+  type Seats,
+  type Shift,
   type Spot,
   type SungSpot,
 } from '../engine/player/piece';
@@ -306,6 +308,19 @@ export function toggle(part: string): void {
   const next = new Set(silent.peek());
   if (!next.delete(part)) next.add(part);
   setSilent(next);
+}
+
+/** Lets a part of a piece be heard from another seat, and with null from its own again. Nothing of that is kept. */
+export function hearFrom({ name }: Piece, part: string, shift: Shift | null): void {
+  if (isOn(name)) running?.seat?.(part, shift);
+}
+
+/** Keeps who sits elsewhere in a piece than in their own seat. */
+export function keepSeated(piece: Piece, seats: Seats): void {
+  piece.onSeats?.(seats);
+  // (What plays may have been begun on another page, which knows nothing of this. After a pause it goes on as this one.)
+  const before = now.peek();
+  if (before && before.piece !== piece && isOn(piece.name)) now.value = { ...before, piece };
 }
 
 /** The pages where the learner plays, sings, writes or listens to something else. */

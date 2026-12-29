@@ -528,6 +528,15 @@ describe('who plays what', () => {
     expect(shapes(sheet)).toEqual(shapes(far));
   });
 
+  it('leaves each part for strings on one staff where several play, though one of them plays high and low at once', () => {
+    const strings = tune(
+      '%%score 1 | 2 | 3 | 4\nK:C\nV:1\nV:2\nV:3\nV:4 clef=bass\n[V:1] c d e f | g4 |\n[V:2] E F G A | B4 |\n[V:3] [C,G,] [C,e] [D,f] [G,g] | [C,G,e]4 |\n[V:4] C, D, E, F, | G,4 |',
+    );
+    const { sheet, parts } = read(strings, { programs: [48, 48, 48, 48] });
+    expect(parts).toHaveLength(4);
+    expect(new Set(sheet.voices.map(({ staff }) => staff)).size).toBe(4);
+  });
+
   it('gives the tune a line of its own above the chords under it, and leaves chords whole elsewhere', () => {
     const thick = tune('K:C\n[EGc]2 [FAd]2 | [GBe]2 [GBd]2 | [EGc] [EGc] [FAd] [FAd] | [EGc]4 |');
     const back = read(thick);

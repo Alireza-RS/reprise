@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { namesOf } from '../src/engine/files/filesong';
 import { readSongFile } from '../src/engine/files/read';
 import { readAbc, writeSheet } from '../src/engine/score/abc';
-import { namesOfStaves, type StaffSays } from '../src/engine/score/names';
+import { namesOfStaves, ownersIn, type StaffSays } from '../src/engine/score/names';
 import { onlyVoices } from '../src/engine/score/sheet';
 import { namesIn } from '../src/engine/score/who';
 import { wholeOf } from '../src/engine/songs/offer';
@@ -48,6 +48,17 @@ describe('the name of a part', () => {
       'Piano 1, left hand',
       'Piano 2, right hand',
       'Piano 2, left hand',
+    ]);
+  });
+
+  it('is one for all that belongs to one player', () => {
+    const four = ['Piano 1, right hand', 'Piano 1, left hand', 'Piano 2, right hand', 'Flute'];
+    expect(ownersIn(four, [null, null, null, 'flute'])).toEqual([
+      ...['Piano 1', 'Piano 1', 'Piano 2', 'Flute'],
+    ]);
+    // The lines of a fugue are called after singers, and one plays them all.
+    expect(ownersIn(['Soprano', 'Alto', 'Bass'], ['organ', 'organ', 'organ'])).toEqual([
+      ...['Organ', 'Organ', 'Organ'],
     ]);
   });
 

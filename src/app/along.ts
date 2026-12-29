@@ -49,11 +49,17 @@ export function goAlong(): void {
 
 // ---- whose doing it is that something moves -------------------------------------------------
 
-/** Until when a box that moves is moved by the reader's hand. */
+/** Until when a box that moves is moved by the reader's hand, and what that hand is on. (Of a key nobody can say it.) */
 let hand = 0;
+let handOn: readonly EventTarget[] | null = null;
 /** So long a box goes on moving after a wheel was turned, or a key pressed, in ms. */
 const GOES_ON = 400;
-const byHand = () => void (hand = performance.now() + GOES_ON);
+const byHand = (event?: Event) => {
+  hand = performance.now() + GOES_ON;
+  handOn = event?.composedPath() ?? null;
+};
+const isByHand = (box: Element) =>
+  performance.now() < hand && (handOn === null || handOn.includes(box));
 /** Until when a finger is taken to be on the screen. (Where what it was put on has gone since, nobody tells when it is lifted.) */
 let touched = 0;
 const RESTS = 1500;
@@ -67,24 +73,25 @@ const SCROLLS: ReadonlySet<string> = new Set([
   'Home',
   'End',
 ]);
-const TYPED_IN = 'input, select, textarea, [contenteditable]';
+/** Where a key does something else: where something is typed in, and on the stage, where it moves a player. */
+const USES_KEYS = 'input, select, textarea, [contenteditable], .stage-picture';
 /** Whether a key moves a box up or down. (The space bar does not: it halts what plays.) */
 export const isToScroll = (event: KeyboardEvent): boolean => {
   const at = event.composedPath()[0] as Partial<Element> | undefined;
-  return SCROLLS.has(event.key) && !at?.closest?.(TYPED_IN);
+  return SCROLLS.has(event.key) && !at?.closest?.(USES_KEYS);
 };
 
 const signs = {
-  wheel: ({ ctrlKey }: WheelEvent) => {
-    if (!ctrlKey) byHand();
+  wheel: (event: WheelEvent) => {
+    if (!event.ctrlKey) byHand(event);
   },
   keydown: (event: KeyboardEvent) => {
     if (isToScroll(event)) byHand();
   },
   touchstart: byFinger,
-  touchmove: () => {
+  touchmove: (event: TouchEvent) => {
     byFinger();
-    byHand();
+    byHand(event);
   },
   touchend: ({ touches }: TouchEvent) => {
     if (touches.length === 0) touched = 0;
@@ -116,21 +123,35 @@ function look(box: Element): void {
   const before = rested.get(box);
   const now = restOf(box);
   rested.set(box, now);
-  const isHand = performance.now() < hand;
+  const isHand = isByHand(box);
   if (!isHand && isOnItsWay(box)) return;
   if (!before || isSamePlace(before, now)) return;
   if (isHand || (before.long === now.long && before.high === now.high)) take(box);
 }
 
+/** Ends the looking out for signs. */
+let stopLooking = () => {};
+function lookOut(box: Element): void {
+  const view = box.ownerDocument.defaultView ?? viewWindow();
+  // Nobody outside the frame that a box is in is told that it scrolls, and in Obsidian the app is in a frame of its own.
+  const frame = box.getRootNode();
+  const all = Object.entries(signs).map(
+    ([sign, on]) => [sign === 'scroll' ? frame : view, sign, on as EventListener] as const,
+  );
+  for (const [where, sign, on] of all)
+    where.addEventListener(sign, on, { capture: true, passive: true });
+  stopLooking = () => {
+    for (const [where, sign, on] of all) where.removeEventListener(sign, on, true);
+  };
+}
+
 /** Takes the page along with a picture for as long as its piece plays. Returns how to end it. */
 export function keepAlong(picture: Picture): () => void {
-  const view = picture.box.ownerDocument.defaultView ?? viewWindow();
-  const all = Object.entries(signs) as [string, EventListener][];
   for (const box of [picture.box, around(picture.box)]) rested.set(box, restOf(box));
   if (pictures.size === 0) {
     hand = 0;
     touched = 0;
-    for (const [sign, on] of all) view.addEventListener(sign, on, { capture: true, passive: true });
+    lookOut(picture.box);
   }
   pictures.add(picture);
   const letMove = moveOnlyByApp(around(picture.box));
@@ -139,7 +160,7 @@ export function keepAlong(picture: Picture): () => void {
   return () => {
     letMove();
     pictures.delete(picture);
-    if (pictures.size === 0) for (const [sign, on] of all) view.removeEventListener(sign, on, true);
+    if (pictures.size === 0) stopLooking();
     const left = [...pictures].flatMap(({ box }) => [box, around(box)]);
     const still = [...taken.peek()].filter((box) => left.includes(box));
     if (still.length < taken.peek().size) taken.value = new Set(still);
@@ -169,7 +190,7 @@ const FAR = 1.5;
 function wholeOf(box: Element, up: number): Span {
   const { top, bottom } = spanOf(box, up);
   const button = box.nextElementSibling;
-  return { top, bottom: button?.matches('.more') ? spanOf(button, up).bottom : bottom };
+  return { top, bottom: button?.matches('.more, .mores') ? spanOf(button, up).bottom : bottom };
 }
 
 /** The line of music that a note stands in. */

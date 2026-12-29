@@ -10,9 +10,19 @@ import { DRUM_KIT, hitDrum } from '../../audio/drums';
 import { audio, type SequenceEvent } from '../../audio/engine';
 import { fetchInstrument, mannersIn, wantNow, withInstruments } from '../../audio/instruments';
 import { beginLanes } from '../../audio/lanes';
-import { BESIDE_DRUMS, MANY, stage, stageInHall, stageWithDrums } from '../../audio/stage';
+import { BESIDE_DRUMS, MANY, stage, stageInHall, stageWithDrums, wallsAt } from '../../audio/stage';
 import { drumsUsed, isSkin, type DrumHit } from '../../engine/drums/kit';
-import type { Mark, Piece, PieceBar, PiecePart, Spot, SungSpot } from '../../engine/player/piece';
+import type {
+  Mark,
+  Piece,
+  PieceBar,
+  PiecePart,
+  Seats,
+  Sits,
+  Spot,
+  SungSpot,
+} from '../../engine/player/piece';
+import { keptOf, seatsFrom, type KeptSeats } from '../../engine/player/stage';
 import { accompanyScore, accompanySheet, type Touch } from '../../engine/score/accompany';
 import type { Place } from '../../engine/score/edit';
 import { heard, type Heard } from '../../engine/score/pen';
@@ -43,7 +53,7 @@ import {
 import { asksOf, namesOfSigns, type Asks } from '../../engine/score/asks';
 import { rolledBy, strikesOf, type Strike } from '../../engine/score/figures';
 import { flowOf, holdsOf } from '../../engine/score/flow';
-import { isAside, namesOfStaves, partsAmong } from '../../engine/score/names';
+import { isAside, namesOfStaves, ownersIn, partsAmong } from '../../engine/score/names';
 import { orderOf } from '../../engine/score/repeats';
 import { lengthOf } from '../../engine/score/resume';
 import { aloneIn, levelsOf, saidIn, type Said } from '../../engine/score/says';
@@ -381,6 +391,9 @@ const again = (phrased: Phrased, isLater: boolean, isLast: boolean): Phrased => 
 /** How loud an ordinary note is. */
 const USUAL = 0.28;
 
+/** Of these an orchestra has many who play one part together. */
+const GROUPS: ReadonlySet<Sits['who']> = new Set(['violins', 'viola', 'cello', 'bass']);
+
 /** A note of somebody who sings alone, before it is known in which breath. */
 export interface Sings extends Omit<Sung, 'isNew'> {
   /** Its place among the events. */
@@ -596,31 +609,74 @@ function performed<M extends Mark>(asked: Asked<M>): Performance<M> {
       high: midi,
       ...(mark === undefined ? {} : { mark }),
       ...(loud ? { loud: loud.map((one) => ({ ...one, at: paced(one.at) })) } : {}),
+      ...(isMany && lines[i]?.isAlone ? { isAlone: true } : {}),
     });
   });
   const used = drumsUsed([strokes.map(({ hit }) => hit)]);
   for (const { at, hit } of strokes)
     spots[drums]!.push({ at, dur: LIT, high: used.indexOf(hit.key) });
-  const partAt = (lane: number, id: string, name: string, role?: PiecePart['role']): PiecePart => ({
+  /** From where each part is heard, and from where when one of a group plays alone. */
+  const pans = Array.from({ length: drums + 1 }, () => ({
+    all: new Set<number>(),
+    alone: new Set<number>(),
+  }));
+  desks.forEach((its = [], i) => {
+    const { all, alone } = pans[laneAt(i)]!;
+    for (const { pan } of its) (lines[i]?.isAlone ? alone : all).add(pan);
+  });
+  const sitsAt = (lane: number, player: string, who: Sits['who']): Sits => {
+    const { all, alone } = pans[lane]!;
+    const its = [...(all.size > 0 ? all : alone)].sort((a, b) => a - b);
+    return {
+      ...{ player, who, pans: its.length > 0 ? its : [0] },
+      ...(who === 'choir' || (isMany && GROUPS.has(who)) ? { isGroup: true } : {}),
+    };
+  };
+  const partAt = (
+    lane: number,
+    { id, name, sits, role }: Pick<PiecePart, 'id' | 'name' | 'role'> & { sits: Sits },
+  ): PiecePart => ({
     id,
     name,
     ...(role ? { role } : {}),
     spots: spots[lane]!.sort(byTime),
+    // (Where the piano plays everything nobody has a seat, nor has what shows something another way.)
+    ...(asWritten() && !asides.includes(id) ? { sits } : {}),
   });
+  const owners = ownersIn(names, cast);
+  const chordsBy = under[0]?.as ?? null;
   return {
     events: [...events, ...more, ...drumEvents(strokes, drums, isMany)],
     marks: lines.map(({ mark }) => mark),
     parts: [
-      // (The first one has the tune, where there are others that go with it.)
       ...names.map((name, lane) =>
-        partAt(lane, String(heads[lane]), name, lane === 0 && drums > 1 ? 'tune' : undefined),
+        partAt(lane, {
+          ...{ id: String(heads[lane]), name, sits: sitsAt(lane, owners[lane]!, cast[lane]!) },
+          // (The first one has the tune, where there are others that go with it.)
+          ...(lane === 0 && drums > 1 ? { role: 'tune' } : {}),
+        }),
       ),
-      ...(under.length > 0 ? [partAt(chords, CHORDS, 'Chords')] : []),
-      ...(strokes.length > 0 ? [partAt(drums, DRUMS, 'Drums', 'drums')] : []),
+      // (Whoever has the tune on the same instrument plays them as well.)
+      ...(under.length > 0
+        ? [
+            partAt(chords, {
+              ...{ id: CHORDS, name: 'Chords' },
+              sits: sitsAt(chords, chordsBy === cast[0] ? owners[0]! : 'Chords', chordsBy),
+            }),
+          ]
+        : []),
+      ...(strokes.length > 0
+        ? [
+            partAt(drums, {
+              ...{ id: DRUMS, name: 'Drums', role: 'drums' },
+              sits: sitsAt(drums, 'Drums', 'drums'),
+            }),
+          ]
+        : []),
     ],
     asides: asides.length < heads.length ? asides : [],
     lanes,
-    players: under.length > 0 ? [...cast, under[0]!.as ?? null] : cast,
+    players: under.length > 0 ? [...cast, chordsBy] : cast,
     hasDrums: strokes.length > 0,
     isOrchestra: isMany,
     bars: bars.map((bar) => ({ ...bar, at: paced(bar.at) })),
@@ -1018,7 +1074,7 @@ const keysOf = (touches: readonly Touch[], clock: (tick: number) => number): Key
 // ---- as a piece for the bar at the bottom of the page -------------------------------------
 
 /** What a performance needs besides to be a piece. */
-interface About extends Pick<Piece, 'name' | 'title' | 'home' | 'onSwitch'> {
+interface About extends Pick<Piece, 'name' | 'title' | 'home' | 'onSwitch' | 'seats' | 'onSeats'> {
   /** Who rests in it, as the learner left it. Null where nobody has been switched off or on yet. */
   silent?: () => readonly string[] | null;
   /** What stands in for the piano until that is there. */
@@ -1035,7 +1091,11 @@ export function pieceOf(performance: Performance<Mark>, about: About): Piece {
   const seconds = lengthOf(events);
   const laneOf = new Map(parts.map(({ id }, lane) => [id, lane]));
   const drums = laneOf.get(DRUMS);
-  const into = isMany ? stageInHall : hasDrums ? stageWithDrums : stage;
+  const [into, times] = isMany
+    ? ([stageInHall, MANY] as const)
+    : hasDrums
+      ? ([stageWithDrums, BESIDE_DRUMS] as const)
+      : ([stage, 1] as const);
   const manners = mannersIn(events.map(({ how }) => how ?? {}));
   const begin = beginLanes({
     events,
@@ -1058,7 +1118,8 @@ export function pieceOf(performance: Performance<Mark>, about: About): Piece {
       );
     },
     wants: (lane) => wantNow(lane === drums ? DRUM_KIT : (players[lane] ?? null)),
-    into,
+    ...{ into, around: () => wallsAt(times), isInHall: isMany },
+    ...(about.seats ? { seats: about.seats } : {}),
     voice,
   });
   return {
@@ -1103,17 +1164,32 @@ export function keepResting(songId: string, silent: readonly string[] | null): v
   void savePrefs({ resting: kept ? { ...others, [songId]: kept } : others });
 }
 
+/** Who sits elsewhere on the stage of a song than in their own seat (see `seats` among the preferences). */
+export const seatsIn = (songId: string, parts: readonly PiecePart[]): Seats =>
+  seatsFrom(parts, prefs.value.seats?.[songId] ?? {});
+
+/** Keeps it. */
+export function keepSeats(songId: string, seats: KeptSeats): void {
+  const { [songId]: _gone, ...others } = prefs.value.seats ?? {};
+  const isAny = Object.keys(seats).length > 0;
+  void savePrefs({ seats: isAny ? { ...others, [songId]: seats } : others });
+}
+
 /** What a song of the library is called among the pieces. */
 export const pieceNameOf = (songId: string): string => `song ${songId}`;
 
-/** A song of the library as a piece, in which those rest whom the learner has switched off before. */
+/** A song of the library as a piece, in which those rest whom the learner has switched off before, and everybody sits where they were put. */
 export function pieceOfSong(song: Song, known = knownOf(song), pace = 1): Piece {
-  return pieceOf(atPace(songAsPlayed(known), pace), {
+  const performance = atPace(songAsPlayed(known), pace);
+  const { parts } = performance;
+  return pieceOf(performance, {
     name: pieceNameOf(song.id),
     title: song.title,
     home: `song/${song.id}`,
     voice: known.isGuitar ? 'pluck' : 'keys',
     silent: () => restingIn(song.id),
     onSwitch: (silent) => keepResting(song.id, silent),
+    seats: () => seatsIn(song.id, parts),
+    onSeats: (seats) => keepSeats(song.id, keptOf(parts, seats)),
   });
 }

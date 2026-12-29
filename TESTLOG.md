@@ -4258,3 +4258,44 @@ the window was cut off.
 
 Not proven here: whether Obsidian's own Sync brings the folder `parts` to a second device. If it does not, the files
 are fetched there. And nobody has listened to the tune in the lesson, or to how a sound is held.
+
+## The stage, seen from above (29 December 2026)
+
+Version 1.28.0. In the window with all of the notes "The stage" takes their place: everybody who plays, in their seat,
+and whoever sounds lights up. A player who is dragged to another seat is heard from there at once, that is kept with
+the song, and one button puts everybody back.
+
+Nobody can listen here, so it was measured. Seven pieces, three with an orchestra, a choir with drums, a singer with a
+piano, a quartet and a violin with chords, were played by version 1.27.0 and by this one and recorded at the loudspeaker.
+
+| Measured | Result |
+| --- | --- |
+| Nobody has been moved: the largest difference between the two versions | 132 decibels under the loudest note, which is none |
+| Moved from the middle most of the way to a side: that ear against the other | 7 to 7.7 decibels more (cellos 4.8) |
+| How loud they are there on the whole, against before | within 0.7 decibels |
+| Moved to the back | 5 to 7.3 decibels softer, with more of the hall |
+| Moved in the middle of a note, or dragged about | no click |
+| The stage of all 1,002 pages of the free pieces that have more than one player, in windows of four sizes | no chair and no name lies on another |
+| Who sits where in a find and in the song that is made of it, 109 pieces | the same, to half a hundredth of the stage |
+
+Two faults of 1.27.0 are mended. In Obsidian the notes could stop following the music, and "Back to the music" came up
+by itself: a tab is not told when something in it has scrolled, and what the app had moved was taken for the reader's
+doing. And where many words stand over the notes of a song, their meanings left room for one line of them in the window:
+they stand beside the notes now.
+
+The stage showed a third one. Dvořák's Seventh had a violin in front of its orchestra that plays alone, and that symphony
+has none. Its violas play high and low, were taken for the two hands of a piano, and so there was one part for strings too
+many. Parts for strings stay whole now where several play. Of all 2,698 pages of the free pieces 11 are other than before,
+all of them for this reason.
+
+| Run here | Result |
+| --- | --- |
+| Type check, formatting | clean |
+| Unit tests | 2,132, all pass |
+| Browser tests, those that the change touches | 87 of 367, all pass |
+| Inside Obsidian 1.15.1, those that the change touches | 9 of 66, all pass |
+
+Found by these tests and mended: no key of the computer reached the players on the stage. And a wheel turned over the
+stage would have kept the notes behind it from following the music.
+
+Not proven here: nobody has listened to a player who was moved.

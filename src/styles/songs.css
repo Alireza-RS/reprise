@@ -759,29 +759,223 @@ button.tile {
   gap: 0.5rem;
   margin-bottom: 0.6rem;
 }
-.reading.shows-other > .reading-notes,
+/* (The stage lies over the notes, which stay where they are and go on following the music.) */
+.reading.shows-stage > .reading-notes,
+.reading.shows-other > :is(.reading-notes, .reading-stage),
 .reading.has-two:not(.shows-other) > .reading-beside {
   visibility: hidden;
+}
+.reading-ways {
+  display: none;
 }
 @container (min-width: 66em) {
   .reading-pages {
     display: none;
+  }
+  .reading-ways {
+    flex: none;
+    display: flex;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+  .reading-ways + .sheet-close {
+    margin-left: 0.8rem;
   }
   .reading.has-two {
     grid-template:
       'notes other' minmax(0, 1fr) 'player other' auto /
       minmax(0, 1fr) 23rem;
   }
-  .reading.has-two > .reading-notes {
+  .reading.has-two > :is(.reading-notes, .reading-stage) {
     grid-area: notes;
   }
   .reading.has-two > .reading-beside {
     grid-area: other;
   }
-  .reading.has-two > .reading-notes,
+  .reading.has-two:not(.shows-stage) > .reading-notes,
+  .reading.has-two.shows-stage > .reading-stage,
   .reading.has-two:not(.shows-other) > .reading-beside {
     visibility: visible;
   }
+  /* What is about the notes alone makes room for the stage. */
+  .reading.shows-stage.is-of-notes > .reading-beside {
+    visibility: hidden;
+  }
+  .reading.shows-stage.is-of-notes > :is(.reading-stage, .reading-player) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- The stage from above, with everybody who plays ---- */
+.reading-stage {
+  grid-area: main;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+/* (The way back to notes that are not seen would lead nowhere.) */
+.shows-stage .to-music {
+  display: none;
+}
+/* What can be done there, and once somebody has been moved the button that undoes it: neither moves the stage. */
+.stage-row {
+  flex: none;
+  display: grid;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.stage-row > * {
+  grid-area: 1 / 1;
+}
+.stage-row > button {
+  justify-self: start;
+}
+.stage-row > .is-done {
+  visibility: hidden;
+}
+/* (On a small screen it is under the stage, near to the thumb.) */
+@container (max-width: 66em) {
+  .stage-row {
+    order: 1;
+  }
+  .stage-row > button {
+    justify-self: stretch;
+  }
+}
+/* (Where the window is low, the room is for the stage.) */
+@container (max-height: 36em) {
+  .stage-row > span {
+    display: none;
+  }
+  .stage-row:not(:has(button)) {
+    display: none;
+  }
+}
+.stage-picture {
+  flex: 1 0 12rem;
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.stage-picture > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.stage-floor {
+  fill: color-mix(in srgb, var(--ink) 4.5%, transparent);
+  stroke: var(--line);
+}
+.stage-step {
+  fill: none;
+  stroke: var(--line);
+}
+.stage-edge {
+  fill: none;
+  stroke: var(--gilt);
+  stroke-width: 1.5px;
+}
+.stage-you {
+  fill: var(--card);
+  stroke: var(--muted);
+  stroke-width: 1.3px;
+  stroke-linejoin: round;
+}
+text.stage-you {
+  fill: var(--muted);
+  stroke: none;
+  font-family: var(--font-body);
+}
+.player {
+  cursor: grab;
+}
+.player-ground,
+.player,
+.player-name,
+.chair-back {
+  transition: transform 0.35s ease;
+}
+/* Whoever is held goes along with the finger. */
+.player-ground.is-held,
+.player.is-held,
+.player.is-held .chair-back,
+.player-name.is-held {
+  transition: none;
+}
+.stage-picture:has(.player.is-held) * {
+  cursor: grabbing;
+}
+/* Several who play as one sit on one floor. */
+.player-ground {
+  fill: var(--under);
+  stroke: var(--under);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  --under: color-mix(in srgb, var(--ink) 7%, var(--card));
+}
+.player-ground.is-lit {
+  --under: color-mix(in srgb, var(--accent) 17%, var(--card));
+}
+.chair-seat {
+  fill: var(--card);
+  stroke: var(--muted);
+  stroke-width: 1.3px;
+}
+.chair-back {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+}
+.chair-glow {
+  fill: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.chair.is-lit .chair-seat {
+  fill: var(--accent);
+  stroke: var(--link);
+}
+.chair.is-lit .chair-back {
+  stroke: var(--link);
+}
+/* Where somebody sat who has been moved. */
+.chair-was {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1px;
+  stroke-dasharray: 2 3;
+  opacity: 0.7;
+}
+:is(.player, .player-ground).is-off {
+  opacity: 0.45;
+}
+.player-name {
+  pointer-events: none;
+  white-space: pre;
+  text-anchor: middle;
+  font-family: var(--font-body);
+  fill: var(--ink);
+  /* (It can be read also where it lies on something.) */
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.player-name .is-lit {
+  fill: var(--link);
+  font-weight: 500;
+}
+.player-name .is-off {
+  fill: var(--muted);
+  stroke: none;
+  text-decoration: line-through;
 }
 
 /* ---- What was understood of a file, before it is added ---- */

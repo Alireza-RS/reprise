@@ -7,11 +7,12 @@ import { signal } from '@preact/signals';
 import { hzToMidi, midiToHz } from '../engine/music/pitch';
 import { CLICK_ACCENT_HZ, CLICK_HZ, CLICK_SECONDS, clickEnvelope } from '../engine/time/clicksound';
 import type { Instrument } from '../engine/score/players';
-import type { Step } from '../engine/player/piece';
+import type { Shift, Step } from '../engine/player/piece';
 import type { Swell } from '../engine/score/playing';
 import { vowelLevels } from '../engine/voice/vowels';
 import { holdInstrument, soundInstrument, type HeldNote, type Sounded } from './instruments';
 import { holdPiano, strikePiano } from './piano';
+import { holdAt, pianoIn, placeInto, type Place } from './seats';
 
 let context: AudioContext | null = null;
 /** Everything the app sounds passes through here: it is turned down for a moment when a tune is stopped. */
@@ -467,9 +468,10 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
       return when + dur;
     }
   }
+  const out = options.target ?? output();
+  const into = options.desks ? pianoIn(out) : out;
   if (voice === 'keys' && !options.glideTo) {
-    const target = options.target ?? output();
-    const until = strikePiano(ctx, hz, { when, dur, gain, target, already });
+    const until = strikePiano(ctx, hz, { when, dur, gain, target: into, already });
     if (until !== null) {
       noteOwnSound(hz, when, until, options.target);
       return when + dur;
@@ -498,7 +500,7 @@ export function playHz(hz: number, options: PlayOptions = {}): number {
     filter.connect(env);
     target = filter;
   }
-  env.connect(options.target ?? output());
+  env.connect(into);
   const partials: [OscillatorType, number, number][] =
     voice === 'sine'
       ? [['sine', 1, 1]]
@@ -766,6 +768,8 @@ export interface Sequence {
   turn(lane: number, isOn: boolean): void;
   /** Lets a lane step back, and come forward again. */
   fade(lane: number, steps: readonly Step[]): void;
+  /** Lets a lane be heard from another place on the stage, and with null from its own again. */
+  seat(lane: number, shift: Shift | null): void;
 }
 
 export interface SequenceEvent {
@@ -824,21 +828,16 @@ export function wayInto(target: AudioNode, isOn: boolean): Way {
   open.gain.value = isOn ? 1 : 0;
   open.connect(hand).connect(target);
   leadsTo.set(open, target);
-  /** From what it is now, without a crack. */
-  const hold = ({ gain }: GainNode, t: number) => {
-    gain.cancelScheduledValues(t);
-    gain.setValueAtTime(gain.value, t);
-  };
   return {
     into: open,
     turn(opens) {
       const t = ctx.currentTime;
-      hold(open, t);
+      holdAt(open.gain, t);
       open.gain.linearRampToValueAtTime(opens ? 1 : 0, t + SWITCHED_IN);
     },
     fade(steps) {
       const t = ctx.currentTime;
-      hold(hand, t);
+      holdAt(hand.gain, t);
       let level = steps.findLast(({ at }) => at <= t + STEPPED_IN)?.level ?? 1;
       hand.gain.linearRampToValueAtTime(level, t + STEPPED_IN);
       for (const step of steps) {
@@ -869,6 +868,10 @@ export function playSequence(
     isPiece?: boolean;
     /** The lanes that are not heard at first. */
     without?: ReadonlySet<number>;
+    /** Those that are heard from elsewhere than their own place on the stage, and what is around it (see ./seats). */
+    seats?: ReadonlyMap<number, Shift>;
+    around?: () => AudioNode;
+    isInHall?: boolean;
   } = {},
 ): Sequence {
   if (!options.isPiece) makeWay();
@@ -881,15 +884,29 @@ export function playSequence(
   const target = options.target ?? output();
   tap.connect(target);
   leadsTo.set(tap, target);
-  /** The ways of the lanes into that tap, and which of them are closed. */
-  const lanes = new Map<number, Way>();
-  const closed = new Set(options.without);
-  const wayOf = (lane: number): Way => {
-    let way = lanes.get(lane);
-    if (!way) {
-      way = wayInto(tap, !closed.has(lane));
-      lanes.set(lane, way);
+  /** What goes to the walls of a hall alone has one of its own, as soon as somebody needs it. */
+  let behind: GainNode | null = null;
+  const around = () => {
+    if (!behind) {
+      behind = ctx.createGain();
+      if (options.around) behind.connect(options.around());
     }
+    return behind;
+  };
+  /** The ways of the lanes into those, and which of them are closed. */
+  const lanes = new Map<number, Way & Pick<Place, 'move'>>();
+  const closed = new Set(options.without);
+  const wayOf = (lane: number) => {
+    const made = lanes.get(lane);
+    if (made) return made;
+    const { as, desks } = events.find((e) => e.lane === lane)?.how ?? {};
+    const about = { around, isInHall: options.isInHall === true, ...(as ? { name: as } : {}) };
+    const { into, move } = placeInto(tap, about, () => (desks ? way.into : null));
+    leadsTo.set(into, tap);
+    const way = { ...wayInto(into, !closed.has(lane)), move };
+    const shift = options.seats?.get(lane);
+    if (shift) move(shift, true);
+    lanes.set(lane, way);
     return way;
   };
   const end = events.reduce((last, e) => Math.max(last, start + e.at + e.dur), start);
@@ -940,6 +957,9 @@ export function playSequence(
     start,
     end,
     fade: (lane, steps) => wayOf(lane).fade(steps),
+    seat(lane, shift) {
+      if (!stopped) wayOf(lane).move(shift);
+    },
     turn(lane, isOn) {
       wayOf(lane).turn(isOn);
       if (!isOn) return void closed.add(lane);
@@ -956,11 +976,14 @@ export function playSequence(
       later.callOff();
       isOver();
       const t = ctx.currentTime;
-      tap.gain.setValueAtTime(1, t);
-      tap.gain.linearRampToValueAtTime(0, t + 0.03);
+      const taps = behind ? [tap, behind] : [tap];
+      for (const { gain } of taps) {
+        gain.setValueAtTime(1, t);
+        gain.linearRampToValueAtTime(0, t + 0.03);
+      }
       for (const way of [tap, ...Array.from(lanes.values(), ({ into }) => into)])
         endOwnSounds(way, t + 0.03);
-      window.setTimeout(() => tap.disconnect(), 100);
+      window.setTimeout(() => taps.forEach((one) => one.disconnect()), 100);
     },
   };
 }

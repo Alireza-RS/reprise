@@ -67,6 +67,8 @@ export function Notes(props: {
   fills?: boolean;
   /** Stands right under the notes. */
   more?: ComponentChildren;
+  /** Takes what the words over them mean, where that is to stand somewhere else than under them. */
+  saidIn?: (said: ComponentChildren) => void;
 }) {
   const { song, known, piece, seen, some, fills = false } = props;
   const everybody = useMemo(() => everybodyIn(song, known, piece), [song, known, piece.parts]);
@@ -147,6 +149,7 @@ export function Notes(props: {
         {...(cut.outside ? { dim: cut.outside } : {})}
         label={other ? `The notes of ${other.name}` : `The notation of ${song.title}`}
         more={props.more}
+        {...(props.saidIn ? { saidIn: props.saidIn } : {})}
       />
     </>
   );

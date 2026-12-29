@@ -248,7 +248,8 @@ export function onThePage(file: MidiFile, hints: MidiHints = {}): FileSong {
   const { key } = hints;
   const keys = key ? bars.map(() => key) : keysOf(file, scale, players, bars, remarks);
 
-  const alone = players.map((player, i) => linesOf(player, grids[i]!));
+  const isMany = players.filter(isBowed).length > 2;
+  const alone = players.map((player, i) => linesOf(player, grids[i]!, isMany && isBowed(player)));
   const known = players.findIndex((p) => p.notes.some((n) => n.isTune));
   const guessed = () => {
     const first = pageOf(file, players, alone, bars, keys, forWhat);
@@ -1470,8 +1471,15 @@ function divisionFor(places: readonly number[], isThree: boolean, isFine = false
 
 // ---- lines ----------------------------------------------------------------------------
 
-/** The voices of one instrument: a single line, or the top line and what goes with it, or two hands. */
-function linesOf(player: Player, grid: Grid): Line[] {
+/** Whether a part is played with bows, by its sound: one of the strings, or all of them together. */
+const isBowed = ({ program = -1 }: Player): boolean =>
+  (program >= 40 && program <= 45) || (program >= 48 && program <= 51);
+
+/**
+ * The voices of one instrument: a single line, or the top line and what goes with it, or two hands. Strings that play
+ * among others have a line for each part, however wide it is, and though some of them play higher than the rest.
+ */
+function linesOf(player: Player, grid: Grid, isAmongStrings = false): Line[] {
   const { notes } = player;
   const isGuitar = isGuitars(player);
   const clefFor = (some: readonly Note[]): SheetClef => {
@@ -1509,7 +1517,8 @@ function linesOf(player: Player, grid: Grid): Line[] {
     ];
   }
   if (player.hand) return onStaff(notes, 0, player.hand === 'left');
-  if (!isGuitar && share((n) => n.midi < 55) > 0.15 && share((n) => n.midi > 64) > 0.15) {
+  const isWide = share((n) => n.midi < 55) > 0.15 && share((n) => n.midi > 64) > 0.15;
+  if (isWide && !isGuitar && !isAmongStrings) {
     const { left, right } = isOneLine(notes) ? { left: [], right: [] } : twoHands(notes);
     if (left.length && right.length) return [...onStaff(right, 0), ...onStaff(left, 1, true)];
   }

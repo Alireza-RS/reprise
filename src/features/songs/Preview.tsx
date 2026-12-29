@@ -7,7 +7,8 @@ import { useCallback, useMemo, useState } from 'preact/hooks';
 import { plural, speedPhrase } from '../../app/format';
 import { isOn, play, resumeOf, setSilent, silent, stop } from '../../app/player';
 import { prefs } from '../../app/state';
-import type { Piece } from '../../engine/player/piece';
+import type { Piece, Seats } from '../../engine/player/piece';
+import { keptOf } from '../../engine/player/stage';
 import { namesOf, type FileSong } from '../../engine/files/filesong';
 import { namesIn } from '../../engine/music/notes';
 import { mainPace } from '../../engine/score/pace';
@@ -203,7 +204,17 @@ export function Preview(props: {
   const order = useMemo(() => orderOf(song), [song]);
   const mine = useMemo(() => voicesOnPage(song, pick), [song, pick.tune]);
   const title = [pick.title, pick.composer].filter(Boolean).join(', ');
-  const made = useMemo(() => pieceOfSheet(whole, { name, title: '' }), [whole, name, ownSounds]);
+  /** Who has been given another seat on its stage. That goes with it when it is added. */
+  const seats = useSignal<Seats>(new Map());
+  const made = useMemo(
+    () =>
+      pieceOfSheet(whole, {
+        ...{ name, title: '' },
+        seats: () => seats.value,
+        onSeats: (next) => void (seats.value = next),
+      }),
+    [whole, name, ownSounds],
+  );
   const piece = useMemo((): Piece => ({ ...made, title }), [made, title]);
   /** Everybody in the player but the one who plays a voice of the file. */
   const othersOf = (voice: number): string[] => {
@@ -227,6 +238,7 @@ export function Preview(props: {
 
   const choose = (next: number) => {
     if (isOn(name)) stop();
+    seats.value = new Map();
     setAt(next);
     setPick(usualPick(songs[next]!));
   };
@@ -246,7 +258,8 @@ export function Preview(props: {
     setIsBusy(true);
     setProblem('');
     try {
-      await props.onAdd(offer, song, pick, waits);
+      const arranged = { ...pick, seats: keptOf(piece.parts, seats.peek()) };
+      await props.onAdd(offer, song, arranged, waits);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
       setIsBusy(false);

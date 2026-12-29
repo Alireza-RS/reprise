@@ -706,6 +706,18 @@ button.more,
   border: 2px solid var(--primary);
   font-weight: 600;
 }
+/* Two of them beside each other, where there is room for that. */
+.mores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-block: 0.7rem 1rem;
+}
+.mores > button.more {
+  flex: 1 1 12rem;
+  width: auto;
+  margin-block: 0;
+}
 .more::after {
   content: '';
   flex: none;

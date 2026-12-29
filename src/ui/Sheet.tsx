@@ -16,6 +16,8 @@ export function Sheet(props: {
   closing?: string;
   /** It is as large as there is room and stays so, and does not scroll itself: that is left to what is in it. */
   isFixed?: boolean;
+  /** Buttons between its name and the one that closes it. */
+  ways?: ComponentChildren;
   children: ComponentChildren;
 }) {
   const { isFixed = false } = props;
@@ -51,6 +53,7 @@ export function Sheet(props: {
             <p class="label">{props.label}</p>
             <Title text={props.title} />
           </div>
+          {props.ways}
           <button
             type="button"
             class="sheet-close"
