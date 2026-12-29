@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test';
 import { ALL_SIGNS } from '../src/content/signs';
-import { answerDrill, storedEvents, walkOn } from './helpers';
+import { answerDrill, keptSettings, storedEvents, walkOn } from './helpers';
 
 test('every sign is on its page, and a round shows the new ones, asks for them and keeps the answers', async ({
   page,
@@ -67,6 +67,7 @@ test('the list of lessons begins with the app itself, and a chapter that is fold
   await expect(app!).toContainText('0 of 3 done');
   await app!.locator('summary').click();
   await expect(page.getByTestId('lesson-start')).toBeHidden();
+  await expect.poll(async () => (await keptSettings(page)).chaptersFolded).toEqual(['app']);
   await page.reload();
   await expect(signs!.locator('.tile').first()).toBeVisible();
   await expect(page.getByTestId('lesson-start')).toBeHidden();

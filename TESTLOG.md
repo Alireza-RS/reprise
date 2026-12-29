@@ -4298,4 +4298,9 @@ all of them for this reason.
 Found by these tests and mended: no key of the computer reached the players on the stage. And a wheel turned over the
 stage would have kept the notes behind it from following the music.
 
+GitHub's first run was stopped by the new test inside Obsidian. Its two players rest for half of every bar of half a
+second, and it looked once a second: on a quick machine every look fell into a rest, and it saw nobody play. Now it waits
+until somebody does. Another test opened the page anew before a folded chapter had been kept, and passed the second time.
+It waits for that as well.
+
 Not proven here: nobody has listened to a player who was moved.

@@ -40,16 +40,22 @@ test('the notes in their window go along with the music in a tab, and a player w
   await page.getByRole('link', { name: 'A Made Up Duet' }).first().click();
   await page.getByTestId('show-all').click();
 
-  // Which line sounds, and how far under the top of the box it stands.
+  // Which line sounds, and how far under the top of the box it stands. (They rest for half of each bar, and whoever
+  // looks once a second, after every second bar, may see nothing but rests. So it waits until somebody plays.)
   const sounds = () =>
     page
       .getByTestId('sheet-notes')
       .locator('.notation')
-      .evaluate((box) => {
-        const lines = [...box.querySelectorAll('.abcjs-staff-wrapper')];
-        const at = lines.findIndex((line) => line.querySelector('.n-lit'));
-        const { top = NaN } = lines[at]?.getBoundingClientRect() ?? {};
-        return { at, under: top - box.getBoundingClientRect().top };
+      .evaluate(async (box) => {
+        const look = () => {
+          const lines = [...box.querySelectorAll('.abcjs-staff-wrapper')];
+          const at = lines.findIndex((line) => line.querySelector('.n-lit'));
+          const { top = NaN } = lines[at]?.getBoundingClientRect() ?? {};
+          return { at, under: top - box.getBoundingClientRect().top };
+        };
+        for (let looks = 0; look().at < 0 && looks < 40; looks += 1)
+          await new Promise((done) => setTimeout(done, 20));
+        return look();
       });
   // Sent on to a rest while nothing plays, and played a while later: it was the app that moved them, and nobody else.
   await page.getByTestId('now-where').fill('15');
